@@ -9,6 +9,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 |---|---|---|---|---|
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
 | Fran (Claude Code) | `fran/inicio-aldena` | Paso 8: rediseño del inicio inspirado en la web de referencia (Agustín dio su OK sobre el PR #8) | `index.html`, `assets/css/home.css`, `assets/css/public-experience.css`, `assets/js/modules/home-motion.js`, `renderHome` en `assets/js/app.js` | 27/11 |
+| Fran (Claude Code) | `fran/ficha-viaje-borrador` (desde `main`) | Ficha: ofrecer solo viajes habilitados (`GET /api/public/viajes`) y conservar el borrador en la pestaña. Commits locales, sin push | `lib/db.js`, `server.js`, `assets/js/app.js` (solo ficha pública), `scripts/inscripcion-online.test.js`, `scripts/e2e/ficha.e2e.js` | 01/12 |
 | Agustín (Codex) | `agustin/correo-automatico` | Activación segura del correo de fichas | lib/email.js, PDF estable para reintentos, consulta de recuperación, pruebas y docs. Sin activar claves ni enviar correos todavía | 28/11 |
 
 ## Estado actual de la propuesta — 28/11/2026
