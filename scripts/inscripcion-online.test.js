@@ -70,6 +70,19 @@ test("viajes habilitados: la ficha pública lista solo los estudiantiles cargado
   assert.deepEqual(await respuesta.json(), { ok: true, viajes: [{ nivel: "Secundaria", destino: "Bariloche 2027" }] });
 });
 
+test("un viaje inactivo no se ofrece, pausa su contrato y no recibe fichas", async () => {
+  const estado = (valor) => pool.query("update viajes set estado = $1 where destino = 'Bariloche 2027'", [valor]);
+  await estado("inactivo");
+  try {
+    assert.deepEqual((await (await request("/api/public/viajes")).json()).viajes, []);
+    const params = new URLSearchParams({ colegioId: COLEGIO, nivel: "Secundaria", viaje: "Bariloche 2027", grado: "5°", division: "B" });
+    assert.equal((await (await request(`/api/public/inscripcion-context?${params}`)).json()).estado, "pausada");
+    const envio = await request("/api/public/fichas", require("./helpers/ficha-ficticia")({ colegioId: COLEGIO, planPagoId: "" }));
+    assert.equal(envio.status, 400);
+    assert.match((await envio.json()).error, /todavía no está habilitado/);
+  } finally { await estado("borrador"); }
+});
+
 test("inscripción online: selección, validación, guardado, tutor, admin y PDF", async () => {
   const listado = await (await request("/api/public/colegios")).json();
   assert.equal(listado.colegios[0].nombre, "Colegio San José");
