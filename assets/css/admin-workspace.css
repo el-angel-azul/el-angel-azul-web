@@ -447,6 +447,8 @@ body[data-app-entry="admin"] .admin-tutor-table th:last-child { width:42%; }
 .admin-tutor-review .admin-tutor-check { display:flex; align-items:center; gap:12px; min-height:44px; }
 .admin-tutor-review input[type="checkbox"] { width:22px; min-width:22px; height:22px; min-height:22px; accent-color:#07528d; }
 .admin-tutor-review [role="alert"] { color:#a02b35; }
+.admin-tutor-table .admin-tutor-name-alert,.admin-tutor-table .admin-tutor-review [data-tutor-name-warning] { color:#a02b35; font-weight:600; }
+.admin-tutor-table .admin-tutor-name-alert { display:block; margin-top:8px; white-space:normal; overflow-wrap:anywhere; }
 @media(max-width:900px) {
  body[data-app-entry="admin"] .admin-tutor-table thead { display:none; }
  body[data-app-entry="admin"] .admin-tutor-table,body[data-app-entry="admin"] .admin-tutor-table tbody { display:block; width:100%; }

@@ -4847,6 +4847,17 @@
         }).join("");
       }
 
+      // El tutor escribe el nombre a mano: se compara sin tildes, mayúsculas ni
+      // orden contra el de la persona con ese DNI. Avisa, no bloquea.
+      function nombreComparable(nombre, apellido) {
+        return normalizeFichaSearchText(`${nombre || ""} ${apellido || ""}`).split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+      }
+
+      function avisoNombreTutor(tutor, persona) {
+        if (nombreComparable(tutor.pasajero_nombre, tutor.pasajero_apellido) === nombreComparable(persona.nombre, persona.apellido)) return "";
+        return `El nombre no coincide: el tutor escribió «${fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre)}» y con ese documento figura «${fichaNombreCompleto(persona.apellido, persona.nombre)}».`;
+      }
+
       function renderTutorReviewForm(tutor) {
         if (!adminTutorReviewDrafts.has(tutor.id)) adminTutorReviewDrafts.set(tutor.id, {
           estado_revision:tutor.estado_revision,pasajero_id:tutor.pasajero_id||"",observaciones:tutor.observaciones||"",identidad_verificada:false,version:window.ElAngelAzulPersistence.adminSheetVersion("FICHAS_TUTOR",tutor.id),open:false
@@ -4856,9 +4867,11 @@
         const reviewKey=passenger=>passenger.id||passenger.pasajeroUuid||"";
         const label=({group,passenger})=>`${passenger.tipoDocumento||"DNI"} ${passenger.dni} · ${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
         const current=matches.find(({passenger,group})=>reviewKey(passenger)===draft.pasajero_id);
+        const aviso=current?avisoNombreTutor(tutor,current.passenger):"";
         return `<strong>${escapeHtml({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}[tutor.estado_revision]||tutor.estado_revision)}</strong><details class="admin-tutor-review-details" ${draft.open?"open":""}><summary>Revisar y vincular al viaje</summary><form class="admin-tutor-review" data-tutor-review="${escapeHtml(tutor.id)}"><fieldset ${adminTutorReviewSaving?"disabled":""}>
-          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
+          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" data-aviso="${escapeHtml(avisoNombreTutor(tutor,entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
           <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del tipo y número de documento indicados.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
+          <p role="alert" data-tutor-name-warning ${aviso?"":"hidden"}>${escapeHtml(aviso)}</p>
           <label>Estado<select name="estado_revision">${Object.entries({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}).map(([value,text])=>`<option value="${value}" ${draft.estado_revision===value?'selected':''}>${text}</option>`).join("")}</select></label>
           <label class="admin-tutor-check"><input type="checkbox" name="identidad_verificada" ${draft.identidad_verificada?'checked':''}>Verifiqué la identidad y autorización de esta persona como responsable del viaje elegido.</label>
           <label>Observaciones<textarea name="observaciones" rows="2" maxlength="1000">${escapeHtml(draft.observaciones)}</textarea></label>
@@ -4873,8 +4886,21 @@
         const search = normalizeFichaSearchText(adminFichasSearch);
         const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_tipo_documento, tutor.pasajero_dni]
           .some((value) => normalizeFichaSearchText(value).includes(search)));
-        const documentosConFicha = new Set(adminPasajerosRows()
-          .map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)).filter(Boolean));
+        const pasajeros = adminPasajerosRows().map(({ passenger }) => passenger);
+        const fichas = loadFichasAdhesionDemo();
+        // Tener una ficha no es estar dado de alta: son dos etiquetas distintas.
+        const estadoPasajero = (tutor) => {
+          const documento = fichaDocumentoKey(tutor.pasajero_tipo_documento, tutor.pasajero_dni);
+          const altas = documento ? pasajeros.filter((passenger) => fichaDocumentoKey(passenger.tipoDocumento, passenger.dni) === documento) : [];
+          const personas = altas.length ? altas : !documento ? [] : fichas
+            .filter((ficha) => fichaDocumentoKey(ficha.pasajeroTipoDocumento, ficha.pasajeroNumeroDocumento) === documento)
+            .map((ficha) => ({ nombre: ficha.pasajeroNombre, apellido: ficha.pasajeroApellido }));
+          const estado = altas.length ? ["is-ok", "Pasajero registrado"]
+            : personas.length ? ["is-pending", "Tiene ficha, todavía no es pasajero"]
+            : ["is-pending", "Pasajero todavía no registrado"];
+          const avisos = personas.map((persona) => avisoNombreTutor(tutor, persona));
+          return `<span class="admin-pasajeros-status ${estado[0]}">${estado[1]}</span>${avisos.length && avisos.every(Boolean) ? `<span class="admin-tutor-name-alert">${escapeHtml(avisos[0])}</span>` : ""}`;
+        };
         return `
           <div class="admin-pasajeros-table-wrap">
             <table class="admin-pasajeros-table admin-fichas-table admin-tutor-table">
@@ -4897,9 +4923,7 @@
                     <td>
                       <strong>${escapeHtml(fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre))}</strong>
                       <span>${escapeHtml(tutor.pasajero_tipo_documento||"DNI")} ${escapeHtml(tutor.pasajero_dni)}</span>
-                      ${documentosConFicha.has(fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni))
-                        ? `<span class="admin-pasajeros-status is-ok">Pasajero registrado</span>`
-                        : `<span class="admin-pasajeros-status is-pending">Pasajero todavía no registrado</span>`}
+                      ${estadoPasajero(tutor)}
                     </td>
                     <td>
                       <strong>${escapeHtml(tutor.celular)}</strong>
@@ -7149,7 +7173,7 @@ ${renderTutorReviewForm(tutor)}
           const read=()=>{draft.error="";form.querySelector("[data-tutor-review-message]").textContent="";draft.estado_revision=form.elements.estado_revision.value;draft.pasajero_id=form.elements.pasajero_id.value;draft.observaciones=form.elements.observaciones.value;draft.identidad_verificada=form.elements.identidad_verificada.checked;};
           form.oninput=read;
           form.onchange=event=>{
-            if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";}
+            if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";const warning=form.querySelector("[data-tutor-name-warning]");warning.textContent=option?.dataset.aviso||"";warning.hidden=!warning.textContent;}
             read();
           };
           form.onsubmit=async event=>{
