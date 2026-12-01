@@ -63,6 +63,13 @@ test.after(async () => {
   if (pool) await pool.close();
 });
 
+test("viajes habilitados: la ficha pública lista solo los estudiantiles cargados", async () => {
+  await pool.query("insert into viajes (categoria, destino, titulo) values ('turismo', 'Iguazú', 'Iguazú')");
+  const respuesta = await request("/api/public/viajes");
+  assert.equal(respuesta.status, 200);
+  assert.deepEqual(await respuesta.json(), { ok: true, viajes: [{ nivel: "Secundaria", destino: "Bariloche 2027" }] });
+});
+
 test("inscripción online: selección, validación, guardado, tutor, admin y PDF", async () => {
   const listado = await (await request("/api/public/colegios")).json();
   assert.equal(listado.colegios[0].nombre, "Colegio San José");
