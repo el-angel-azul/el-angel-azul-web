@@ -7,6 +7,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 
 | Quién | Rama | Paso | Archivos que toca | Actualizado |
 |---|---|---|---|---|
+| Fran (Claude Code) | `fran/tutor-verificacion` (desde `main`) | Tutores: distinguir «tiene ficha» de «pasajero registrado» y avisar nombre distinto antes de vincular. Commits locales, sin push | `assets/js/app.js` (tabla y revisión de tutores), `assets/css/admin-workspace.css`, `scripts/e2e/tutores.e2e.js` | 01/12 |
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
 | Fran (Claude Code) | `fran/inicio-aldena` | Paso 8: rediseño del inicio inspirado en la web de referencia (Agustín dio su OK sobre el PR #8) | `index.html`, `assets/css/home.css`, `assets/css/public-experience.css`, `assets/js/modules/home-motion.js`, `renderHome` en `assets/js/app.js` | 27/11 |
 | Agustín (Codex) | `agustin/correo-automatico` | Activación segura del correo de fichas | lib/email.js, PDF estable para reintentos, consulta de recuperación, pruebas y docs. Sin activar claves ni enviar correos todavía | 28/11 |
