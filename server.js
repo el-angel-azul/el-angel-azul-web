@@ -1520,6 +1520,9 @@ function createAppServer() {
       if (url.pathname === "/api/public/colegios" && req.method === "GET") {
         return json(res, 200, { ok: true, colegios: await db.listColegiosPublicos() });
       }
+      if (url.pathname === "/api/public/viajes" && req.method === "GET") {
+        return json(res, 200, { ok: true, viajes: await db.listViajesInscripcion() });
+      }
       if (url.pathname === "/api/public/inscripcion-context" && req.method === "GET") {
         const params = url.searchParams;
         const contexto = await db.contextoInscripcion({
