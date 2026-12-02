@@ -154,7 +154,7 @@ export async function mountCashRegister(root, onSession) {
   async function refresh(message = '') {
     if (!root.isConnected) return;
     try {
-      const {actual,historial} = await request('');
+      const {actual,historial,correcciones} = await request('');
       if (!root.isConnected) return;
       onSession(actual?.id || '');
       root.innerHTML = heading + `
@@ -187,6 +187,11 @@ export async function mountCashRegister(root, onSession) {
         <button type="button" class="admin-pasajeros-secondary" data-cash-refresh>Actualizar Caja</button>
         <details data-cash-proofs><summary>Comprobantes recibidos</summary><div></div></details>
         <details data-cash-transfers><summary>Conciliación de transferencias</summary><div></div></details>
+        ${correcciones.length ? `<details><summary>Correcciones posteriores al cierre</summary><ul>
+          ${correcciones.map(row=>`<li><strong>${escape(row.concepto)}${row.paquete_turismo ? ' · '+escape(row.paquete_turismo) : ''}</strong> ·
+            ${escape(row.moneda)} ${amount(row.monto_centavos)} · Cierre: ${escape(date(row.cerrada_en))}<br>
+            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}</li>`).join('')}
+        </ul></details>` : ''}
         <h3>Últimos cierres</h3>
         ${historial.length ? historial.map(session=>`<details><summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary><ul>${Object.entries(session.arqueo.contado).map(([code,counted])=>`<li>${escape(code)} · Esperado ${amount(session.arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(session.arqueo.diferencia[code])}</li>`).join('')}</ul><h4>Ingresos</h4><ul>${session.arqueo.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('') || '<li>Sin ingresos</li>'}</ul><h4>Egresos</h4><ul>${(session.arqueo.egresos || []).map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`).join('') || '<li>Sin egresos</li>'}</ul></details>`).join('') : '<p>Todavía no hay cierres.</p>'}`;
       const proofPanel = root.querySelector('[data-cash-proofs]');

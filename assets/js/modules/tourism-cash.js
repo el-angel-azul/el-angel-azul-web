@@ -1,4 +1,4 @@
-import {mountCashRegister} from './cash-register.js?v=5';
+import {mountCashRegister} from './cash-register.js?v=6';
 
 const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -63,8 +63,8 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span></td>
           <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
           <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
-          <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && pago.caja_sesion_id === sessionId ? `<details><summary>Anular cobro</summary>
-            <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form"><label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>Todavía no hay cobros de Turismo.</p>'}`;
+          <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && (pago.caja_sesion_id === sessionId || pago.caja_cerrada) ? `<details><summary>Anular cobro</summary>
+            <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form">${pago.caja_cerrada ? '<label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>' : ''}<label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>Todavía no hay cobros de Turismo.</p>'}`;
     const form = root.querySelector('[data-tourism-payment]');
     form.elements.paqueteId.onchange = () => {
       const manual = !form.elements.paqueteId.value;
@@ -119,7 +119,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
         busy = true;
         button.disabled = true;
         try {
-          await request('/'+encodeURIComponent(pago.id)+'/anular',{motivo:annulForm.elements.motivo.value,version:pago._version});
+          await request('/'+encodeURIComponent(pago.id)+'/anular',{motivo:annulForm.elements.motivo.value,version:pago._version,correccionSinDevolucion:annulForm.elements.correccionSinDevolucion?.checked === true});
           const refreshCash = await cashReady;
           await refreshCash('Cobro anulado.');
           await render('Anulación guardada.');

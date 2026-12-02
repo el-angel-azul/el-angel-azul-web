@@ -163,3 +163,17 @@ desde la sesión privada, rechazo con motivo, cobros ajenos, dos revisiones
 concurrentes, duplicados y acceso al archivo. Próximo tramo: correcciones o
 reversiones después del cierre y, en paralelo, avanzar con estados de mora
 configurables por contrato.
+
+### Correcciones posteriores al cierre
+
+La migración 0027 registra las correcciones de cobros que pertenecen a una
+Caja cerrada. El administrador indica el motivo y confirma que fue un error
+de registro sin devolución de dinero. En una sola transacción se anula el
+cobro, se actualiza el saldo vivo y se audita al operador. El cierre original
+y el efectivo de una Caja nueva se conservan. La Caja compartida muestra
+la corrección con fecha, importe y referencia al cierre.
+
+Verificado en la demo 3073 con un cobro ficticio de ARS 50 y por HTTP con
+reintentos concurrentes, confirmación obligatoria, saldo vigente y comparación
+exacta del arqueo histórico. Suite local 308/308. Las devoluciones reales
+mantienen su flujo separado pendiente, junto con la mora por contrato.

@@ -120,6 +120,32 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['7001','7090','101']);
     const audit = (await pool.query("select accion from eventos_administrativos where entidad='caja' and entidad_id=$1 order by id",[sessionId])).rows;
     assert.deepEqual(audit.map(row=>row.accion),['abrir','egreso','cerrar']);
+    const row = (await (await call('/api/admin/pagos')).json()).pagos.find(payment=>payment.id===movement);
+    const correction = {motivo:'Movimiento cargado por error',version:row._version};
+    const annulPath = '/api/admin/pagos/'+movement+'/anular';
+    assert.equal(row.caja_cerrada,true);
+    assert.equal((await call(annulPath,correction)).status,409);
+    assert.equal((await call(annulPath,{...correction,correccionSinDevolucion:true},'')).status,401);
+    const livePaid = async () => (await (await call('/api/admin/finanzas/pasajeros/'+pax)).json()).pagado_centavos;
+    const beforeCorrection = BigInt(await livePaid());
+    const outcomes = await Promise.all([
+      call(annulPath,{...correction,correccionSinDevolucion:true}),
+      call(annulPath,{...correction,correccionSinDevolucion:true})
+    ]);
+    assert.deepEqual(outcomes.map(response=>response.status),[200,200]);
+    const updated = await outcomes[0].json();
+    assert.equal(updated.pago.estado,'anulado');
+    assert.equal(BigInt(await livePaid()),beforeCorrection-5001n);
+    const corrected = await (await call(root)).json();
+    assert.deepEqual(corrected.historial[0].arqueo,history[0].arqueo);
+    assert.equal(corrected.correcciones.length,1);
+    assert.equal(corrected.correcciones[0].pago_id,movement);
+    assert.equal(corrected.correcciones[0].monto_centavos,'5001');
+    const correctionAudit = (await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='corregir_cobro_cerrado'",[movement])).rows[0].n;
+    assert.equal(correctionAudit,1);
+    assert.equal((await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'11'}})).status,200);
+    assert.deepEqual((await current()).esperado,{ARS:'1100'});
+
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));
     await pool.close();
