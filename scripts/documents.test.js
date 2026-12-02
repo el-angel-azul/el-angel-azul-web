@@ -34,7 +34,57 @@ test('el contrato firmado es privado hasta aprobación y visibilidad explícitas
  const doc=docs[0];assert.equal((await(await request(ownList(pax[0]),null,portal)).json()).documentos.some(row=>row.id===doc.id),false);assert.equal((await request(ownList(pax[0])+'/'+doc.id+'/archivo',null,portal)).status,404);const reviewed=await review(doc,'aprobado',true);assert.equal(reviewed.status,200,await reviewed.clone().text());docs[0]=(await reviewed.json()).documento;const listed=(await(await request(ownList(pax[0]),null,portal)).json()).documentos;assert.equal(listed.some(row=>row.id===doc.id),true);for(const row of listed)for(const key of ['contrato_id','pasajero_id','visible_familia','storage_path','uploaded_actor','_version'])assert.equal(Object.hasOwn(row,key),false);assert.equal((await request(ownList(pax[0])+'/'+doc.id+'/archivo',null,portal)).status,200);assert.equal((await request(ownList(pax[0])+'/'+docs[1].id+'/archivo',null,otherPortal)).status,404);
 });
 test('revisión concurrente no pisa cambios; el rechazo explica qué corregir y conserva el archivo',async()=>{
- const original=(await list('pasajeros',pax[0])).documentos.find(row=>row.id===docs[1].id);assert.equal((await review(original,'rechazado',true,'')).status,400);const responses=await Promise.all([review(original,'rechazado',true,'La imagen está borrosa.'),review(original,'aprobado',true)]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);const saved=(await list('pasajeros',pax[0])).documentos.find(row=>row.id===original.id);const rejected=await review(saved,'rechazado',true,'La imagen está borrosa.');assert.equal(rejected.status,200);assert.equal((await request(ownList(pax[0])+'/'+original.id+'/archivo',null,portal)).status,200);assert.ok(objects.size>=3);
+ const upload=await request(ownList(pax[0]),uploadData('autorizacion'),portal);assert.equal(upload.status,201);
+ const {documento}=await upload.json();
+ const original=(await list('pasajeros',pax[0])).documentos.find(row=>row.id===documento.id);assert.equal((await review(original,'rechazado',true,'')).status,400);const responses=await Promise.all([review(original,'rechazado',true,'La imagen está borrosa.'),review(original,'aprobado',true)]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);const saved=(await list('pasajeros',pax[0])).documentos.find(row=>row.id===original.id);const rejected=await review(saved,'rechazado',true,'La imagen está borrosa.');assert.equal(rejected.status,200);assert.equal((await request(ownList(pax[0])+'/'+original.id+'/archivo',null,portal)).status,200);assert.ok(objects.size>=3);
+});
+test('Caja revisa comprobantes privados solo contra transferencias conciliadas del mismo pasajero',async()=>{
+ const queue='/api/admin/caja/comprobantes';
+ assert.equal((await request(queue,null,portal)).status,401);
+ const read=async()=> (await(await request(queue,null,agency)).json()).comprobantes;
+ const proof=(await read()).find(row=>row.id===docs[1].id);
+ assert.equal(proof.estado,'pendiente');
+ assert.deepEqual(proof.pagos,[]);
+ assert.equal((await review(proof,'aprobado',true)).status,409);
+ const prepare=async pasajeroId=>{
+   const id=crypto.randomUUID();
+   const paid=await request('/api/admin/pagos',{id,pasajeroId,fecha:'2026-11-27',monto:'120.01',medio:'transferencia',concepto:'Transferencia ficticia'});
+   assert.equal(paid.status,201);
+   return id;
+ };
+ const reconcile=async(id,reference)=>{
+   const response=await request('/api/admin/caja/conciliar',{pagoId:id,cuenta:'Cuenta ficticia',referencia:reference,
+     moneda:'ARS',monto:'120.01',fechaAcreditacion:'2026-11-27'},agency);
+   assert.equal(response.status,200);
+ };
+ const own=await prepare(pax[0]),foreign=await prepare(pax[1]);
+ const reviewPath=queue+'/'+proof.id+'/revisar';
+ const approve={estado:'aprobado',pagoId:own,version:proof._version};
+ assert.equal((await request(reviewPath,approve,agency)).status,409);
+ await reconcile(own,'BANCO-123');
+ await reconcile(foreign,'BANCO-456');
+ assert.equal((await request(reviewPath,{...approve,pagoId:foreign},agency)).status,409);
+ assert.equal((await request(reviewPath,approve,agency,'https://ajeno.invalid')).status,403);
+ assert.equal((await request(reviewPath,approve,portal)).status,401);
+ assert.deepEqual((await read()).find(row=>row.id===proof.id).pagos.map(row=>row.id),[own]);
+ const duplicate=(await(await request(ownList(pax[0]),uploadData('comprobante_pago'),portal)).json()).documento;
+ const duplicateRow=(await read()).find(row=>row.id===duplicate.id);
+ const concurrent=await Promise.all([request(reviewPath,approve,agency),
+   request(queue+'/'+duplicate.id+'/revisar',{...approve,version:duplicateRow._version},agency)]);
+ assert.deepEqual(concurrent.map(row=>row.status).sort(),[200,409]);
+ const rows=await read();
+ const approved=rows.find(row=>row.pago_transferencia_id===own);
+ const rejected=rows.find(row=>[proof.id,duplicate.id].includes(row.id)&&row.estado==='pendiente');
+ const rejectPath=queue+'/'+rejected.id+'/revisar';
+ assert.equal(approved.estado,'aprobado');
+ assert.equal((await request(rejectPath,{estado:'rechazado',version:rejected._version},agency)).status,400);
+ assert.equal((await request(rejectPath,{estado:'rechazado',version:rejected._version,observaciones:'Comprobante duplicado.'},agency)).status,200);
+ const ownFiles=(await(await request(ownList(pax[0]),null,portal)).json()).documentos;
+ assert.equal(ownFiles.find(row=>row.id===approved.id).estado,'aprobado');
+ assert.equal(ownFiles.find(row=>row.id===rejected.id).observaciones,'Comprobante duplicado.');
+ assert.equal((await request(ownList(pax[0])+'/'+approved.id+'/archivo',null,otherPortal)).status,404);
+ const total=(await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n;
+ assert.equal(total,2);
 });
 test('la base protege pertenencia, contenido, metadatos completos y RLS',async()=>{
  const doc=docs[0];await assert.rejects(pool.query('update documentos set contrato_id=$2 where id=$1',[doc.id,crypto.randomUUID()]));await assert.rejects(pool.query("update documentos set nombre_original='Reemplazo.pdf' where id=$1",[doc.id]),/no se reemplazan/);await assert.rejects(pool.query('delete from contratos where id=$1',[contract]));await assert.rejects(pool.query("insert into documentos(entidad_tipo,entidad_id,tipo_documento,storage_path,nombre_original) values('pasajero',$1,'otro','ruta','Archivo.pdf')",[pax[0]]));assert.equal((await pool.query("select relrowsecurity from pg_class where oid='public.documentos'::regclass")).rows[0].relrowsecurity,true);

@@ -85,6 +85,68 @@ async function showTransfers(root, notice = '') {
   }
 }
 
+async function showPaymentEvidence(root, notice = '') {
+  if (!root.isConnected) return;
+  try {
+    const {comprobantes} = await request('/comprobantes');
+    if (!root.isConnected) return;
+    root.innerHTML = `<p role="status">${escape(notice)}</p>
+      <p>Descargá el archivo y comparalo con el extracto. Para aprobarlo, elegí el cobro conciliado del pasajero.</p>
+      ${comprobantes.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <caption>Comprobantes pendientes primero, hasta 100 archivos</caption>
+        <thead><tr><th>Pasajero y archivo</th><th>Estado</th><th>Revisión</th></tr></thead>
+        <tbody>${comprobantes.map(row=>`<tr>
+          <td><strong>${escape(row.pasajero)}</strong><span>${escape(date(row.uploaded_at))}</span>
+            <a href="/api/admin/documentos/${encodeURIComponent(row.id)}/archivo">${escape(row.nombre_original)}</a></td>
+          <td>${row.estado === 'pendiente' ? 'Pendiente' : row.estado === 'rechazado' ? 'Rechazado' : 'Aprobado'}
+            ${row.estado_cobro === 'anulado' ? '<span>El cobro vinculado fue anulado.</span>' : ''}
+            ${row.observaciones ? `<span>${escape(row.observaciones)}</span>` : ''}</td>
+          <td>${row.estado === 'pendiente' ? `<details><summary>Revisar comprobante</summary>
+            <form class="admin-pasajeros-form" data-review-proof="${escape(row.id)}">
+              <fieldset>
+                <label>Transferencia conciliada<select name="pagoId">
+                  <option value="">Elegí un cobro</option>
+                  ${row.pagos.map(pay=>`<option value="${escape(pay.id)}">${escape(pay.fecha_acreditacion.split('-').reverse().join('/'))} · ${escape(pay.moneda)} ${amount(pay.monto_centavos)} · ${escape(pay.referencia)}</option>`).join('')}
+                </select></label>
+                ${row.pagos.length ? '' : '<p>Este pasajero todavía no tiene una transferencia conciliada disponible. Registrá y conciliá el cobro si el banco confirma la acreditación.</p>'}
+                <label>Mensaje para la familia<textarea name="observaciones" rows="2" maxlength="2000" placeholder="Obligatorio si se rechaza"></textarea></label>
+                <button name="decision" value="aprobado" type="submit" class="admin-pasajeros-primary" ${row.pagos.length ? '' : 'disabled'}>Aprobar comprobante</button>
+                <button name="decision" value="rechazado" type="submit" class="admin-pasajeros-secondary">Rechazar comprobante</button>
+              </fieldset><p role="alert"></p>
+            </form></details>` : row.pago_transferencia_id ? `<a href="/api/admin/pagos/${encodeURIComponent(row.pago_transferencia_id)}/comprobante.pdf">Ver comprobante del cobro</a>` : 'Revisión finalizada'}</td></tr>`).join('')}</tbody>
+        </table></div>` : '<p>Todavía no hay comprobantes de transferencia.</p>'}`;
+    for (const form of root.querySelectorAll('[data-review-proof]')) {
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const fieldset = form.querySelector('fieldset');
+        if (fieldset.disabled || !event.submitter) return;
+        const row = comprobantes.find(item=>item.id===form.dataset.reviewProof);
+        const fields = new FormData(form);
+        const estado = event.submitter.value;
+        const alert = form.querySelector('[role=alert]');
+        alert.textContent = '';
+        fieldset.disabled = true;
+        try {
+          await request('/comprobantes/'+encodeURIComponent(row.id)+'/revisar',{
+            estado,version:row._version,observaciones:fields.get('observaciones'),
+            pagoId:estado === 'aprobado' ? fields.get('pagoId') : null
+          });
+          await showPaymentEvidence(root,estado === 'aprobado' ? 'Comprobante aprobado y vinculado al cobro.' : 'Comprobante rechazado.');
+        } catch (error) {
+          alert.textContent = error.message;
+        } finally {
+          fieldset.disabled = false;
+        }
+      };
+    }
+  } catch (error) {
+    if (!root.isConnected) return;
+    root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
+    root.querySelector('p').textContent = error.message;
+    root.querySelector('button').onclick = () => showPaymentEvidence(root);
+  }
+}
+
 export async function mountCashRegister(root, onSession) {
   const heading = '<h2>Caja</h2>';
   let operationId = crypto.randomUUID();
@@ -123,9 +185,14 @@ export async function mountCashRegister(root, onSession) {
             <div><button type="submit" class="admin-pasajeros-primary">Abrir Caja</button></div>
           </fieldset><p role="alert"></p></form>`}
         <button type="button" class="admin-pasajeros-secondary" data-cash-refresh>Actualizar Caja</button>
+        <details data-cash-proofs><summary>Comprobantes recibidos</summary><div></div></details>
         <details data-cash-transfers><summary>Conciliación de transferencias</summary><div></div></details>
         <h3>Últimos cierres</h3>
         ${historial.length ? historial.map(session=>`<details><summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary><ul>${Object.entries(session.arqueo.contado).map(([code,counted])=>`<li>${escape(code)} · Esperado ${amount(session.arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(session.arqueo.diferencia[code])}</li>`).join('')}</ul><h4>Ingresos</h4><ul>${session.arqueo.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('') || '<li>Sin ingresos</li>'}</ul><h4>Egresos</h4><ul>${(session.arqueo.egresos || []).map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`).join('') || '<li>Sin egresos</li>'}</ul></details>`).join('') : '<p>Todavía no hay cierres.</p>'}`;
+      const proofPanel = root.querySelector('[data-cash-proofs]');
+      proofPanel.ontoggle = () => {
+        if (proofPanel.open) void showPaymentEvidence(proofPanel.querySelector('div'));
+      };
       const transferPanel = root.querySelector('[data-cash-transfers]');
       transferPanel.ontoggle = () => {
         if (transferPanel.open) void showTransfers(transferPanel.querySelector('div'));

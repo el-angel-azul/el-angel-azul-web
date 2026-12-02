@@ -144,3 +144,22 @@ diferencias de monto, moneda y registro único de auditoría. Suite 307/307.
 En la demo 3071 se concilió una transferencia ficticia de ARS 1.234,50 desde
 Cobranzas de Turismo. Quedan por incorporar la recepción de comprobantes
 desde el portal y las decisiones de aprobación, rechazo y corrección.
+
+### Comprobantes de transferencia desde Mi viaje
+
+Historial de pagos ofrece un acceso a la carga privada de comprobante.
+Se reutilizan la validación de PDF/JPG/PNG, el almacenamiento privado y la
+sesión del pasajero. En Caja → Comprobantes recibidos, el operador descarga
+el archivo y puede rechazarlo con un mensaje visible para la familia o
+aprobarlo contra una transferencia confirmada y conciliada del mismo pasajero.
+La migración 0026 garantiza que un cobro solo se vincule una vez. La revisión
+no crea pagos ni altera saldos. Para un depósito nuevo, Caja registra el
+cobro tras verificar el extracto y luego lo concilia antes de aprobar el archivo.
+Los comprobantes revisados antes de 0026 conservan su estado anterior.
+
+Se comprobó en navegador, en la demo 3072, la aprobación de un archivo
+ficticio contra una transferencia previamente conciliada. HTTP cubre carga
+desde la sesión privada, rechazo con motivo, cobros ajenos, dos revisiones
+concurrentes, duplicados y acceso al archivo. Próximo tramo: correcciones o
+reversiones después del cierre y, en paralelo, avanzar con estados de mora
+configurables por contrato.
