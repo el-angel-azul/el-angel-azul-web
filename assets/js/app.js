@@ -4555,13 +4555,15 @@
         if (!fichas.length) {
           return `
             <tr>
-              <td colspan="7">No hay fichas en esta bandeja.</td>
+              <td colspan="4">No hay fichas en esta bandeja.</td>
             </tr>
           `;
         }
         return fichas.map((ficha) => {
           const estadoRevision = ficha.estadoRevision || "pendiente";
           const estadoClass = estadoRevision === "aprobada" ? "is-ok" : ["rechazada", "duplicada"].includes(estadoRevision) ? "is-alert" : "is-pending";
+          const curso = [ficha.nivel, ficha.grado, ficha.division].filter(Boolean).join(" ") || "Pendiente";
+          const detalle = [ficha.viaje, `Contrato ${ficha.codigoContrato || "pendiente"}`, ficha.planNombre].filter(Boolean).join(" · ");
           return `
           <tr class="${ficha.id === adminFichasSelectedId ? "is-selected" : ""}">
             <td class="admin-fichas-main-cell">
@@ -4572,15 +4574,13 @@
             <td>
               <strong>${escapeHtml(ficha.colegio || "Pendiente")}</strong>
               ${ficha.colegioVinculado ? "" : `<span class="admin-pasajeros-status is-alert">Sin vincular</span>`}
-              <span>${escapeHtml(ficha.viaje || "")}</span>
+              <span>${escapeHtml(curso)}</span>
+              <span>${escapeHtml(detalle)}</span>
             </td>
-            <td>
-              <strong>${escapeHtml([ficha.nivel, ficha.grado, ficha.division].filter(Boolean).join(" ") || "Pendiente")}</strong>
-              <span>Contrato: ${escapeHtml(ficha.codigoContrato || "Pendiente")}</span>
+            <td class="admin-fichas-estado-cell">
+              <span class="admin-pasajeros-status ${estadoClass}">${escapeHtml(estadoRevision)}</span>
+              <span class="admin-fichas-correo">Correo: ${renderFichaEmailBadge(ficha)}</span>
             </td>
-            <td>${escapeHtml(ficha.planNombre || "Pendiente")}</td>
-            <td><span class="admin-pasajeros-status ${estadoClass}">${escapeHtml(estadoRevision)}</span></td>
-            <td>${renderFichaEmailBadge(ficha)}</td>
             <td>
               <div class="admin-pasajeros-row-actions admin-fichas-row-actions">
                 <button type="button" data-ficha-select="${escapeHtml(ficha.id)}">Ver ficha</button>
@@ -5295,16 +5295,13 @@ ${renderTutorReviewForm(tutor)}
             </div>
             ${renderAdminFichasFilters(colegios, viajes)}
             ${adminFichasSearch ? `<p class="admin-fichas-search-note">La búsqueda revisa fichas de todos los estados.</p>` : ""}
-            <div class="admin-pasajeros-table-wrap">
+            <div class="admin-pasajeros-table-wrap admin-fichas-table-wrap">
               <table class="admin-pasajeros-table admin-fichas-table">
                 <thead>
                   <tr>
-                    <th>Apellido y nombre</th>
-                    <th>Colegio</th>
-                    <th>Curso / División</th>
-                    <th>Plan</th>
+                    <th>Pasajero</th>
+                    <th>Colegio y curso</th>
                     <th>Estado</th>
-                    <th>Correo</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
