@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { PDFDocument } = require("pdf-lib");
-const { generarPdfFicha, nombreArchivoPdf, textoSeguro } = require("../lib/ficha-pdf");
+const { generarPdfFicha, nombreArchivoPdf, textoSeguro, ubicarFirma, FIRMA } = require("../lib/ficha-pdf");
 
 const fila = {
   id: "3f1c2a8e-5b6d-4c7e-8f9a-0b1c2d3e4f5a", codigo_contrato: "C-2027-01", viaje: "Bariloche 2027",
@@ -73,4 +73,20 @@ test("la fecha de inscripción del PDF es la de Argentina, no la UTC", () => {
   assert.equal(fechaArgentina("2026-09-16T01:30:00Z"), "2026-09-15");
   assert.equal(fechaArgentina("2026-09-15T12:00:00Z"), "2026-09-15");
   assert.equal(fechaArgentina(""), "");
+});
+
+test("la firma se apoya sobre la línea, centrada, y una firma chica no se agranda de más", () => {
+  const chica = ubicarFirma(100, 40);
+  assert.deepEqual([chica.ancho, chica.alto], [100, 40]);
+  assert.ok(Math.abs(chica.y + chica.alto - (FIRMA.y + FIRMA.alto)) < 1e-9);
+  assert.equal(chica.x, FIRMA.x + (FIRMA.ancho - 100) / 2);
+});
+
+test("una firma grande o con mucho margen entra en el recuadro sin deformarse", () => {
+  for (const [ancho, alto] of [[720, 220], [600, 300], [300, 200]]) {
+    const caja = ubicarFirma(ancho, alto);
+    assert.ok(caja.ancho <= FIRMA.ancho && caja.alto <= FIRMA.alto, `${ancho}x${alto} se sale del recuadro`);
+    assert.ok(Math.abs(caja.ancho / caja.alto - ancho / alto) < 0.001, `${ancho}x${alto} se deforma`);
+    assert.ok(Math.abs(caja.y + caja.alto - (FIRMA.y + FIRMA.alto)) < 1e-9);
+  }
 });
