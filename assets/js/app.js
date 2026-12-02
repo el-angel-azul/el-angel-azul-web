@@ -7024,7 +7024,7 @@ ${renderTutorReviewForm(tutor)}
 
       function newAdminPagoDraft() {
         const today = new Date();
-        return { id: crypto.randomUUID(), pasajeroId: "", fecha: new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10), monto: "", medio: "", concepto: "", referencia: "" };
+        return { id: crypto.randomUUID(), pasajeroId: "", fecha: new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
       }
 
       async function loadAdminCuentas() {
@@ -7087,7 +7087,7 @@ ${renderTutorReviewForm(tutor)}
         document.getElementById("app").innerHTML = renderAdminShell("pagos", `
           <section class="admin-turismo-panel">
             <h1>Pagos</h1>
-            <p>Registrá los cobros manuales en pesos argentinos. Cada movimiento conserva su fecha, medio y usuario responsable.</p>
+            <p>Registrá cobros en pesos o en moneda extranjera. La cuenta del pasajero se lleva en pesos y Caja conserva la moneda recibida.</p>
             ${adminPagosLoaded ? `<div class="admin-payment-dashboard">
               <article><strong>${escapeHtml(formatAdminMoney(total))}</strong><span>Total cobrado confirmado</span></article>
               <article><strong>${confirmed.length}</strong><span>Pagos confirmados</span></article>
@@ -7105,7 +7105,10 @@ ${renderTutorReviewForm(tutor)}
               <fieldset class="admin-payment-fields" ${adminPagoSaving ? "disabled" : ""}>
                 <label class="admin-payment-wide">Pasajero<select name="pasajeroId" required><option value="">Elegí un pasajero</option>${passengers.map(({passenger,group}) => `<option value="${escapeHtml(passengerPaymentKey(passenger,group))}" ${draft.pasajeroId === passengerPaymentKey(passenger,group) ? "selected" : ""}>${escapeHtml(adminPasajeroNombreCompleto(passenger))} · DNI ${escapeHtml(passenger.dni)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</option>`).join("")}</select></label>
                 ${field("fecha", "Fecha del cobro", 'type="date" required')}
-                ${field("monto", "Importe (ARS)", 'type="text" inputmode="decimal" placeholder="Ej.: 12.500,50" required')}
+                ${field("monto", "Importe recibido", 'type="text" inputmode="decimal" placeholder="Ej.: 12.500,50" required')}
+                ${field("moneda", "Código de moneda (ARS, USD u otra)", 'required maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters"')}
+                <label data-payment-rate hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" value="${escapeHtml(draft.cotizacion)}" disabled></label>
+                <label data-payment-rate hidden><input name="cotizacionConfirmada" type="checkbox" ${draft.cotizacionConfirmada ? "checked" : ""} disabled> Confirmo la cotización acordada con el dueño</label>
                 <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option>${Object.entries(adminPagoMedios).map(([key,label])=>`<option value="${key}" ${draft.medio === key ? "selected" : ""}>${label}</option>`).join("")}</select></label>
                 ${field("concepto", "Concepto", 'required maxlength="200" placeholder="Ej.: Cuota de marzo"')}
                 ${field("referencia", "Referencia o comprobante (opcional)", 'maxlength="120"')}
@@ -7121,7 +7124,7 @@ ${renderTutorReviewForm(tutor)}
             <form data-payment-search-form class="admin-payment-search"><label>Buscar por pasajero, DNI, concepto o referencia<input type="search" name="buscar" value="${escapeHtml(adminPagoSearch)}"></label><button type="submit" class="admin-pasajeros-secondary">Buscar</button></form>
             <p>${filtered.length} movimientos${adminPagoSearch ? " encontrados" : " registrados"}. Los anulados se conservan para poder revisar el historial.</p>
             ${annul ? `<form data-payment-annul-form class="admin-payment-annul"><h3>Anular pago de ${escapeHtml(annul.pasajero_nombre)} ${escapeHtml(annul.pasajero_apellido)}</h3><p>${escapeHtml(formatAdminMoney(Number(annul.monto_centavos) / 100))} · ${escapeHtml(annul.concepto)}. Esta acción excluye el importe del total cobrado.</p><label>Motivo de anulación<textarea name="motivo" required minlength="3" maxlength="500" ${adminPagoSaving ? "disabled" : ""}>${escapeHtml(adminPagoMotivo)}</textarea></label><div class="admin-payment-actions"><button type="submit" class="admin-pasajeros-primary" ${adminPagoSaving ? "disabled" : ""}>${adminPagoSaving ? "Guardando…" : "Confirmar anulación"}</button><button type="button" class="admin-pasajeros-secondary" data-payment-annul-cancel ${adminPagoSaving ? "disabled" : ""}>Cancelar</button></div><p role="alert" data-payment-annul-error class="admin-form-error">${escapeHtml(adminPagoAnnulError)}</p></form>` : ""}
-            <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table admin-payment-ledger"><thead><tr><th>Fecha</th><th>Pasajero</th><th>Concepto y referencia</th><th>Medio</th><th>Importe (ARS)</th><th>Estado y responsable</th><th>Acciones</th></tr></thead><tbody>${filtered.map((pago)=>`<tr><td>${escapeHtml(pago.fecha.split('-').reverse().join('/'))}</td><td><strong>${escapeHtml([pago.pasajero_apellido,pago.pasajero_nombre].filter(Boolean).join(', '))}</strong><span>DNI ${escapeHtml(pago.pasajero_dni)}</span></td><td>${escapeHtml(pago.concepto)}<span>${escapeHtml(pago.referencia || "Sin referencia")}</span></td><td>${escapeHtml(adminPagoMedios[pago.medio] || pago.medio)}</td><td>${escapeHtml(formatAdminMoney(Number(pago.monto_centavos)/100))}</td><td><strong>${pago.estado === "anulado" ? "Anulado" : "Confirmado"}</strong><span>Cargó: ${escapeHtml(pago.actor_username)}</span>${pago.estado === "anulado" ? `<span>Anuló: ${escapeHtml(pago.anulado_por)} · ${escapeHtml(pago.motivo_anulacion)}</span>` : ""}</td><td><div class="admin-payment-actions"><button class="admin-pasajeros-secondary" data-payment-profile="${escapeHtml(pago.pasajero_dni)}" data-payment-passenger-id="${escapeHtml(pago.pasajero_legacy_id||pago.pasajero_id)}">Ver ficha</button><a class="admin-pasajeros-secondary" href="/api/admin/pagos/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${adminCanDelete() && pago.estado === "confirmado" ? `<button class="admin-pasajeros-secondary" data-payment-annul="${escapeHtml(pago.id)}" ${adminPagoSaving ? "disabled" : ""}>Anular pago</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan="7">${adminPagoSearch ? "No hay movimientos que coincidan con la búsqueda." : "Todavía no hay pagos registrados."}</td></tr>`}</tbody></table></div>
+            <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table admin-payment-ledger"><thead><tr><th>Fecha</th><th>Pasajero</th><th>Concepto y referencia</th><th>Medio</th><th>Importe (ARS)</th><th>Estado y responsable</th><th>Acciones</th></tr></thead><tbody>${filtered.map((pago)=>`<tr><td>${escapeHtml(pago.fecha.split('-').reverse().join('/'))}</td><td><strong>${escapeHtml([pago.pasajero_apellido,pago.pasajero_nombre].filter(Boolean).join(', '))}</strong><span>DNI ${escapeHtml(pago.pasajero_dni)}</span></td><td>${escapeHtml(pago.concepto)}<span>${escapeHtml(pago.referencia || "Sin referencia")}</span></td><td>${escapeHtml(adminPagoMedios[pago.medio] || pago.medio)}</td><td>${escapeHtml(formatAdminMoney(Number(pago.monto_centavos)/100))}${pago.moneda_recibida ? `<span>Recibido: ${escapeHtml(pago.moneda_recibida)} ${(Number(pago.recibido_centavos)/100).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2})}</span>` : ""}</td><td><strong>${pago.estado === "anulado" ? "Anulado" : "Confirmado"}</strong><span>Cargó: ${escapeHtml(pago.actor_username)}</span>${pago.estado === "anulado" ? `<span>Anuló: ${escapeHtml(pago.anulado_por)} · ${escapeHtml(pago.motivo_anulacion)}</span>` : ""}</td><td><div class="admin-payment-actions"><button class="admin-pasajeros-secondary" data-payment-profile="${escapeHtml(pago.pasajero_dni)}" data-payment-passenger-id="${escapeHtml(pago.pasajero_legacy_id||pago.pasajero_id)}">Ver ficha</button><a class="admin-pasajeros-secondary" href="/api/admin/pagos/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${adminCanDelete() && pago.estado === "confirmado" ? `<button class="admin-pasajeros-secondary" data-payment-annul="${escapeHtml(pago.id)}" ${adminPagoSaving ? "disabled" : ""}>Anular pago</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan="7">${adminPagoSearch ? "No hay movimientos que coincidan con la búsqueda." : "Todavía no hay pagos registrados."}</td></tr>`}</tbody></table></div>
           </section>` : ""}
         `);
         bindAdminShell();
@@ -7145,8 +7148,28 @@ ${renderTutorReviewForm(tutor)}
         const remember = () => {
           if (!form) return;
           Object.assign(adminPagoDraft, Object.fromEntries(new FormData(form)));
+          adminPagoDraft.cotizacionConfirmada = form.elements.cotizacionConfirmada.checked && !form.elements.cotizacionConfirmada.disabled;
           if (cashField && !cashField.disabled) adminPagoDraft.cajaSesionId = cashField.checked ? cashField.value : '';
+          else adminPagoDraft.cajaSesionId = null;
         };
+        const updateCurrency = () => {
+          const foreign = form.elements.moneda.value.trim().toUpperCase() !== 'ARS';
+          for (const label of form.querySelectorAll('[data-payment-rate]')) {
+            label.hidden = !foreign;
+            label.querySelector('input').disabled = !foreign;
+            label.querySelector('input').required = foreign;
+          }
+        };
+        if (form) {
+          updateCurrency();
+          form.elements.moneda.addEventListener('input', () => {
+            form.elements.cotizacionConfirmada.checked = false;
+            updateCurrency();
+          });
+          form.elements.cotizacion.addEventListener('input', () => {
+            form.elements.cotizacionConfirmada.checked = false;
+          });
+        }
         form?.addEventListener('input', remember);
         form?.addEventListener('change', remember);
         form?.addEventListener('submit', async (event) => {
@@ -7160,7 +7183,9 @@ ${renderTutorReviewForm(tutor)}
           adminPagoSaving = true;
           form.querySelector('fieldset').disabled = true;
           try {
-            await sendAdminPago('/api/admin/pagos', {...adminPagoDraft, monto});
+            const moneda = adminPagoDraft.moneda.trim().toUpperCase();
+            const cotizacion = moneda === 'ARS' ? '' : String(adminPagoDraft.cotizacion).trim().replace(',','.');
+            await sendAdminPago('/api/admin/pagos', {...adminPagoDraft, moneda, cotizacion, monto});
             adminPagoDraft = newAdminPagoDraft();
             adminPagoMessage = 'Pago guardado en la base de datos.';
           } catch (failure) { adminPagoMessage = ''; adminPagoError = failure.message || 'No se pudo confirmar el guardado. Conservamos los datos: revisá el historial y volvé a intentar.'; }

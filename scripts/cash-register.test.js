@@ -41,14 +41,31 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await create(movement,'efectivo','50.01')).status,201);
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     assert.equal((await create(randomUUID(),'transferencia','70.90')).status,201);
+    const foreign = {id:randomUUID(),pasajeroId:pax,fecha:'2027-07-10',monto:'1.01',
+      medio:'efectivo',concepto:'Cobro ficticio en dólares',moneda:'USD',
+      cajaSesionId:sessionId,cotizacion:'1000.50',cotizacionConfirmada:true};
+    assert.equal((await call('/api/admin/pagos',{...foreign,cotizacionConfirmada:false})).status,400);
+    assert.equal((await call('/api/admin/pagos',{...foreign,cajaSesionId:null})).status,400);
+    const fx = await call('/api/admin/pagos',foreign);
+    assert.equal(fx.status,201);
+    const {pago} = await fx.json();
+    assert.equal(pago.moneda,'ARS');
+    assert.equal(pago.monto_centavos,'101051');
+    assert.equal(pago.moneda_recibida,'USD');
+    assert.equal(String(pago.recibido_centavos),'101');
+    assert.equal((await call('/api/admin/pagos',{...foreign,cotizacion:'1000.500000'})).status,200);
+    assert.equal((await call('/api/admin/pagos',{...foreign,cotizacion:'1000.500001'})).status,409);
+    const total = (await pool.query("select sum(monto_centavos)::text as total from pagos_manuales where caja_sesion_id=$1",[sessionId])).rows[0].total;
+    assert.equal(total,'113142');
+
     const expense = {id:randomUUID(),sesionId:sessionId,moneda:'USD',monto:'5.55',concepto:'Gasto operativo ficticio'};
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),monto:'50'})).status,409);
-    assert.deepEqual((await current()).esperado,{ARS:'15006',USD:'1445'});
+    assert.deepEqual((await current()).esperado,{ARS:'15006',USD:'1546'});
     const incomplete = await call(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'150'}});
     assert.equal(incomplete.status,400);
-    const close = {sesionId:sessionId,contado:{ARS:'150',USD:'14.45'}};
+    const close = {sesionId:sessionId,contado:{ARS:'150',USD:'15.46'}};
     assert.equal((await call(root+'/cerrar',close)).status,200);
     assert.equal((await call(root+'/cerrar',close)).status,200);
     assert.equal((await current()),null);
@@ -56,7 +73,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     const history = (await (await call(root)).json()).historial;
     assert.deepEqual(history[0].arqueo.diferencia,{ARS:'-6',USD:'0'});
-    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['5001','7090']);
+    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['5001','7090','101']);
     const audit = (await pool.query("select accion from eventos_administrativos where entidad='caja' and entidad_id=$1 order by id",[sessionId])).rows;
     assert.deepEqual(audit.map(row=>row.accion),['abrir','egreso','cerrar']);
   } finally {

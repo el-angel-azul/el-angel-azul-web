@@ -95,3 +95,19 @@ Suite local 307/307. El registro de cobros actual sigue en ARS. Próximo tramo:
 registrar divisas y cotización confirmada presencialmente, conservar el
 importe original y aplicar el equivalente ARS al estado de cuenta. Luego
 incorporar los cobros de paquetes tradicionales al mismo arqueo.
+
+### Cobros en moneda extranjera
+
+La migración local 0023 guarda código de moneda recibida, centavos originales
+y cotización en pesos por unidad con hasta seis decimales. Requiere una Caja
+abierta y confirmación de la cotización acordada para cada cobro. La cuenta,
+las imputaciones y la consolidación siguen en ARS. La conversión usa enteros,
+con redondeo al centavo más próximo y mitad hacia arriba. Caja usa el valor
+original por moneda y medio. Los pagos históricos en ARS permanecen válidos.
+
+Pruebas: 307/307. Se verificó por HTTP la conversión, el reintento y el
+rechazo de una cotización cambiada con el mismo identificador. En la demo
+3069, USD 1,01 a ARS 1.000,50 quedó en Caja como USD 1,01 y acreditó
+ARS 1.010,51. El comprobante reúne el importe recibido y la cotización.
+Próxima tarea: incorporar cobros de paquetes de Turismo tradicional a la
+misma Caja, con seña o pago total y opción de registrar un paquete fuera del catálogo.
