@@ -5,7 +5,7 @@ const attention = require('../../lib/attention');
 const ledger = require('../../lib/payments-ledger');
 const fixture = require('./ficha-ficticia');
 
-async function seedStudentDemo(pool, {withDeparture=false}={}) {
+async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false}={}) {
   const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
   const school = await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
   const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
@@ -31,6 +31,14 @@ async function seedStudentDemo(pool, {withDeparture=false}={}) {
       [demoDeparture.id,group.id,trip.id]);
   }
 
+  const shift = days => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate()+days);
+    return date.toISOString().slice(0,10);
+  };
+  if (withDelinquency) await require('../../lib/student-delinquency').configure(contract.id,{
+    vigenteDesde:shift(-40), calendarioHasta:shift(400), diasHabiles:10, feriados:[shift(-28)]
+  },'admin');
   const configured = [];
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
     const plan = await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);
@@ -40,8 +48,8 @@ async function seedStudentDemo(pool, {withDeparture=false}={}) {
       condiciones: 'Demostración. Vencimientos ficticios con última cuota en agosto de 2027.',
       cuotas: Array.from({length: count}, (_, i) => ({
         concepto: 'Cuota ' + (i + 1),
-        vencimiento: new Date(Date.UTC(2027, 8 - count + i, 10)).toISOString().slice(0, 10),
-        segundoVencimiento: new Date(Date.UTC(2027, 8 - count + i, 20)).toISOString().slice(0, 10),
+        vencimiento: withDelinquency && count === 6 && i === 0 ? shift(-35) : new Date(Date.UTC(2027, 8 - count + i, 10)).toISOString().slice(0, 10),
+        segundoVencimiento: withDelinquency && count === 6 && i === 0 ? shift(-25) : new Date(Date.UTC(2027, 8 - count + i, 20)).toISOString().slice(0, 10),
         recargoSegundo: '20000', // Valor exclusivamente ficticio del escenario local.
         monto: String(amount)
       }))
@@ -64,6 +72,11 @@ async function seedStudentDemo(pool, {withDeparture=false}={}) {
       planVersion: plan.planVersion, planCondicionesVersion: plan.version
     }, 'admin');
     if (demoDeparture) await pool.query('update pasajeros set contingente_id=$1 where id=$2',[demoDeparture.id,approved.pasajeroId]);
+    if (index === 1 && withDelinquency) {
+      await attention.addNote('pasajeros',approved.pasajeroId,{
+        id:randomUUID(),texto:'Seguimiento ficticio: la familia consultó en persona por su próxima visita a Caja.'
+      },'admin');
+    }
     if (index === 0) {
       const { pago } = await ledger.create({
         id: randomUUID(), pasajeroId: approved.pasajeroId, fecha: '2027-07-10',

@@ -216,3 +216,19 @@ registra embarques ni reemplaza la confirmación operativa de la empresa.
 Verificado en la demo 3076 con los tres pasajeros ficticios de Villa Carlos
 Paz. Las pruebas cubren los filtros, el aislamiento por contingente, los
 requisitos faltantes y el cambio de bloqueo tras rehabilitar en Caja.
+
+### Seguimiento de mora y aviso en Mi viaje
+
+Atención → Seguimiento de mora reúne cuotas vencidas y rehabilitaciones
+pendientes. Desde cada fila se abre la cuenta o la nota presencial del
+mismo pasajero. Las filas distinguen deuda vencida y cobros sin imputar.
+El portal muestra automáticamente un aviso destacado en la cuenta privada
+del pasajero, con saldo vencido o el aviso de rehabilitación pendiente.
+El aviso cambia con la cuenta y no genera avisos externos ni modifica pagos.
+
+La demo 3077 con `--mora` incorpora un caso ficticio con suspensión y una
+nota presencial. Se verificaron en el navegador la fila y su enlace a la
+nota. La suite local pasó 310/310; la prueba de mora también cubre la
+proyección privada del aviso, el rechazo a otro pasajero y la salida de
+la bandeja al rehabilitar. Pendientes: entrega externa cuando se configure
+el canal y procesos de liquidación y devoluciones.

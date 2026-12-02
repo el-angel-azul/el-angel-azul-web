@@ -11297,6 +11297,8 @@
 .portal-private-heading > p { flex-basis: 100%; }
 .angel-passenger-portal .portal-private-section { margin-bottom: 24px; padding: clamp(20px, 3vw, 32px); border: 1px solid #d9e7ef; border-radius: 12px; background: #fff; }
 .portal-private-section p { margin-block: 12px; }
+.angel-passenger-portal .portal-payment-notice { border-color: #c89853; background: #fff8eb; }
+.portal-payment-notice h2 { color: #633508; }
 .portal-private-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .portal-private-picker { min-width: 0; display: grid; gap: 8px; font-weight: 500; }
 .portal-private-picker select { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid #aebdcc; border-radius: 10px; background: #fff; font: inherit; color: inherit; }

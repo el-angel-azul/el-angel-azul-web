@@ -7,6 +7,8 @@ const delinquency = require('../lib/student-delinquency');
 const accounts = require('../lib/student-accounts');
 const ledger = require('../lib/payments-ledger');
 const academic = require('../lib/academic');
+const attention = require('../lib/attention');
+const portal = require('../lib/passenger-portal');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
 
 test('la mora espera diez días hábiles, conserva la inscripción y requiere rehabilitación de Caja',async()=>{
@@ -41,6 +43,20 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal((await accounts.summary(pax[0],'2024-06-18')).mora.estado,'cuotas_vencidas');
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
+    await attention.addNote('pasajeros',pax[0],{id:randomUUID(),texto:'Seguimiento presencial ficticio'},'admin');
+    const queue=async (query='')=>(await attention.delinquencyQueue(new URLSearchParams({q:query}))).rows;
+    const listed=(await queue('99000100'))[0];
+    assert.equal(listed.id,pax[0]);
+    assert.equal(listed.estado_mora,'suspendido');
+    assert.equal(listed.vencido_centavos,'10000');
+    assert.ok(listed.ultimo_seguimiento);
+    assert.equal(Object.hasOwn(listed,'documento'),false);
+    assert.equal((await queue('99000101')).some(row=>row.id===pax[0]),false);
+    const identity = await row('insert into portal_identidades(persona_id) select persona_id from pasajeros where id=$1 returning id',[pax[0]]);
+    assert.equal((await portal.account(identity,pax[0])).mora.estado,'suspendido');
+    await assert.rejects(portal.account(identity,pax[1]),error=>error.statusCode===404);
+
+
     assert.equal((await row('select estado from pasajeros where id=$1',[pax[0]])).estado,'activo');
 
     const pay = async (id,date)=>{
@@ -55,9 +71,14 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     await assert.rejects(accounts.rehabilitate(pax[0],{motivo:'Pagó en Caja'},'admin'),e=>e.statusCode===409);
     await allocate(pax[0],late);
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
+    assert.equal((await queue('99000100'))[0].estado_mora,'pendiente_rehabilitacion');
+    assert.equal((await queue('99000100'))[0].vencido_centavos,'0');
+
     const concurrent = await Promise.allSettled([0,1].map(()=>accounts.rehabilitate(pax[0],{motivo:'Cuotas vencidas verificadas'},'admin')));
     assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
     assert.equal((await accounts.summary(pax[0])).mora.estado,'al_dia');
+    assert.deepEqual(await queue('99000100'),[]);
+    assert.equal((await portal.account(identity,pax[0])).mora.estado,'al_dia');
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'sin_bloqueo_registrado');
     await ledger.annul(late.id,{motivo:'Corrección ficticia',version:late._version},'admin');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'suspendido');
