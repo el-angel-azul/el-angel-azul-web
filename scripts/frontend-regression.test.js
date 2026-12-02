@@ -324,10 +324,10 @@ test("la bandeja hidrata fichas de tutor, colegios y planes", () => {
   for (const hoja of ["FICHAS_TUTOR", "COLEGIOS", "PLANES_PAGO"]) assert.match(source, new RegExp(`"${hoja}"`));
 });
 
-test("los planes de pago se administran dentro del contrato con 1 a 18 cuotas", () => {
+test("los planes de pago se administran dentro del contrato con 1 a 24 cuotas", () => {
   const source = functionSource("renderAdminContratoPlanes", "adminPasajeroNombreCompleto");
   assert.match(source, /Planes de pago/);
-  assert.match(source, /min="1" max="18"/);
+  assert.match(source, /min="1" max="24"/);
   assert.match(functionSource("renderAdminContratoEditModal", "openAdminContratoEdit"), /renderAdminContratoPlanes\(contract\)/);
 });
 

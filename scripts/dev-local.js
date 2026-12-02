@@ -10,7 +10,12 @@ process.env.EAA_ADMIN_PASSWORD = "TestAdmin-123456"; // nunca usar ni imprimir u
 // Aunque estén exportadas en la terminal, acá nunca se usan servicios reales (Storage, correo).
 for (const k of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY", "EAA_EMAIL_FROM", "EAA_EMAIL_COPIA"]) delete process.env[k];
 const PORT = process.env.PORT === "0" ? 0 : Number(process.env.PORT) || 3057;
-const accesoLibre = process.argv.includes("--libre");
+const atencionLocal = process.argv.includes("--atencion");
+const accesoLibre = process.argv.includes("--libre") || atencionLocal;
+if(atencionLocal) {
+  process.env.EAA_ATENCION_USERS = "agente1";
+  process.env.EAA_AGENTE1_PASSWORD = "Prueba-local-atencion-123";
+}
 process.env.PORT = String(PORT);
 
 const db = require("../lib/db");
@@ -60,6 +65,10 @@ async function sembrar(pool) {
   }, "admin");
   const pax = (await pool.query("select id from pasajeros where contrato_id=$1", [contrato])).rows[0].id;
   await accounts.confirm(pax, { planId: plan, version: configured.version, planVersion: configured.planVersion }, "admin");
+  // Una ficha pendiente ficticia permite recorrer revisión y aprobación sin servicios externos.
+  const contractCode=(await pool.query('select inscripcion_codigo from contratos where id=$1',[contrato])).rows[0].inscripcion_codigo;
+  const pending={...require('./helpers/ficha-ficticia')({colegioId:ids[0],planPagoId:plan,documento:'45999002'}),division:'B',inscripcionCodigo:contractCode};
+  await db.insertFichaPublica(pending,await db.contextoInscripcion({codigo:contractCode}));
   const promotion = (await pool.query("insert into promociones(colegio_id,nivel,anio_egreso,nombre) values($1,'Secundaria',2027,'Promoción ficticia 2027') returning id", [ids[0]])).rows[0].id;
   await pool.query("update grupos set promocion_id=$1 where id=$2", [promotion, grupo]);
   const departure = (await pool.query("insert into contingentes(viaje_id,nombre,fecha_salida,fecha_regreso) values($1,'Salida ficticia de noviembre','2027-11-10','2027-11-17') returning id", [viaje])).rows[0].id;
@@ -111,7 +120,7 @@ async function sembrar(pool) {
         ingresoPendiente = fetch(`${base}/api/admin/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Origin: base },
-          body: JSON.stringify({ username: "admin", password: process.env.EAA_ADMIN_PASSWORD })
+          body: JSON.stringify({ username: atencionLocal ? "agente1" : "admin", password: atencionLocal ? process.env.EAA_AGENTE1_PASSWORD : process.env.EAA_ADMIN_PASSWORD })
         }).then(async (response) => {
           await response.arrayBuffer();
           if (!response.ok) throw new Error("No se pudo iniciar la sesión local de prueba.");
