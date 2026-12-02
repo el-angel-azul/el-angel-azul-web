@@ -556,3 +556,16 @@ body[data-app-entry="admin"] .admin-pasajeros-profile [hidden] { display: none !
   body[data-app-entry="admin"] .admin-pasajeros-tabs { overflow-x: auto; flex-wrap: nowrap; }
   body[data-app-entry="admin"] .admin-pasajeros-profile .admin-pasajeros-profile-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Accesibilidad: foco visible sobre el encabezado azul y en tablas desplazables, y aviso visual de scroll lateral. */
+body[data-app-entry="admin"] .admin-shell-header :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+body[data-app-entry="admin"] .admin-pasajeros-table-wrap:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+body[data-app-entry="admin"] .admin-pasajeros-table-wrap {
+  background:
+    linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15, 30, 45, .22), rgba(15, 30, 45, 0)) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 30, 45, .22), rgba(15, 30, 45, 0)) right center / 12px 100% no-repeat scroll;
+  background-color: #fff;
+}
+body[data-app-entry="admin"] .admin-pasajeros-table thead th { background: var(--admin-wash); }

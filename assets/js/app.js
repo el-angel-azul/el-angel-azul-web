@@ -2412,7 +2412,21 @@
         `;
       }
 
+      // Accesibilidad común del panel: tablas desplazables con teclado y fondo inerte detrás de un panel lateral.
+      function adminAccesibilidad() {
+        document.querySelectorAll(".admin-pasajeros-table-wrap").forEach((wrap) => {
+          const titulo = wrap.closest("section")?.querySelector("h1, h2, h3")?.textContent?.trim();
+          wrap.setAttribute("tabindex", "0");
+          wrap.setAttribute("role", "region");
+          wrap.setAttribute("aria-label", titulo ? `Tabla: ${titulo}` : "Tabla");
+        });
+        const panel = document.querySelector("[data-admin-fichas-detail], [data-admin-pasajeros-profile]");
+        const fondo = [".admin-shell-header", ".admin-sidebar", ".admin-main > :not(.admin-fichas-scrim):not(.admin-modal-backdrop):not([data-admin-fichas-detail]):not([data-admin-pasajeros-profile])"];
+        document.querySelectorAll(fondo.join(",")).forEach((nodo) => { nodo.inert = Boolean(panel); });
+      }
+
       function bindAdminShell() {
+        adminAccesibilidad();
         document.querySelectorAll("[data-admin-payment-for]").forEach((button) => button.addEventListener("click", () => {
           adminPagoDraft = { ...newAdminPagoDraft(), pasajeroId: button.dataset.adminPaymentFor };
           location.hash = "/admin/pagos";
