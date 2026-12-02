@@ -400,7 +400,7 @@ body[data-app-entry="admin"] .portal-admin-access [role="alert"] { color: var(--
 /* Organización académica: flujo de edición en el ancho útil del panel. */
 .academic-admin .academic-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0; }
 body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed="true"],
-body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed="true"]:hover { background:var(--admin-blue,#0765a4); color:#fff; border-color:var(--admin-blue,#0765a4); }
+body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed="true"]:hover { background: var(--admin-selected); color: var(--admin-accent); border-color: var(--admin-accent); font-weight: 600; }
 .academic-admin .academic-toolbar { display:flex; align-items:end; gap:16px; flex-wrap:wrap; }
 .academic-admin .academic-toolbar label { flex:1 1 420px; }
 .academic-admin label { display:grid; gap:8px; font-weight:600; min-width:0; }

@@ -3044,7 +3044,6 @@
           <section class="admin-turismo-panel admin-overview admin-settings-overview">
             <div class="admin-dashboard-head">
               <div>
-                <p>Configuración</p>
                 <h1>Estado del sistema</h1>
                 <span>Información operativa. Las credenciales se administran de forma privada en el servidor.</span>
               </div>
@@ -5874,14 +5873,12 @@ ${renderTutorReviewForm(tutor)}
 
         document.getElementById("app").innerHTML = renderAdminShell("contratos", `
           <section class="admin-turismo-panel admin-overview">
-            <p>Base operativa</p>
-            <h2>Contratos</h2>
+            <h1>Contratos</h1>
             <div class="admin-pasajeros-breadcrumb">
               <span>Total: ${contracts.length}</span>
               <span>Activos: ${activeContracts}</span>
               <span>Grupos vinculados: ${linkedGroups}</span>
               <span>Códigos duplicados: ${duplicatedCodes}</span>
-              <span>${escapeHtml(googleSheetsSyncState.message)}</span>
             </div>
             <p>Esta vista permite validar el número real que carga Hugo. Solo los contratos en estado Activo habilitan inscripción pública automática.</p>
             <div class="admin-fichas-message">
@@ -6164,14 +6161,12 @@ ${renderTutorReviewForm(tutor)}
 
         document.getElementById("app").innerHTML = renderAdminShell("grupos", `
           <section class="admin-turismo-panel admin-overview">
-            <p>Base operativa</p>
-            <h2>Grupos y contratos</h2>
+            <h1>Grupos y contratos</h1>
             <div class="admin-pasajeros-breadcrumb">
               <span>Grupos: ${groups.length}</span>
               <span>Colegios únicos: ${uniqueSchools}</span>
               <span>Pasajeros: ${totalPassengers}</span>
               <span>Sin contrato: ${groupsWithoutContract}</span>
-              <span>${escapeHtml(googleSheetsSyncState.message)}</span>
             </div>
             <p>Organizá la estructura de colegio, viaje, curso y división que alimenta contratos y pasajeros.</p>
             <div class="admin-actions-row admin-grupos-primary-actions">
@@ -7156,7 +7151,6 @@ ${renderTutorReviewForm(tutor)}
             <section class="admin-turismo-hero">
               <div class="admin-turismo-hero-head">
                 <div class="admin-turismo-hero-copy">
-                  <p>Contenido público</p>
                   <h1>Turismo web</h1>
                   <span>Administrá los destinos que se muestran en la web sin salir del panel.</span>
                 </div>
@@ -7171,7 +7165,6 @@ ${renderTutorReviewForm(tutor)}
 
             <section class="admin-turismo-panel admin-turismo-create-panel">
               <div>
-                <p>Nuevo contenido</p>
                 <h2>Crear un nuevo viaje</h2>
                 <span>Cargá el destino, sus fechas, precio y fotos. Podés guardarlo como borrador antes de activarlo en la web.</span>
               </div>
@@ -7181,7 +7174,6 @@ ${renderTutorReviewForm(tutor)}
             <section class="admin-turismo-panel admin-turismo-list-panel">
               <div class="admin-turismo-section-head">
                 <div>
-                  <p>Biblioteca de viajes</p>
                   <h2>Destinos cargados</h2>
                 </div>
                 <span class="admin-turismo-list-count"><strong>${summary.total}</strong> viaje${summary.total === 1 ? "" : "s"}</span>
