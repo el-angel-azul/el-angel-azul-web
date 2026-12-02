@@ -604,3 +604,30 @@ body[data-app-entry="admin"] .admin-fichas-table .admin-fichas-row-actions butto
   body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head > .admin-pasajeros-profile-actions { flex: 1 1 100%; min-width: 0; }
   body[data-app-entry="admin"] .admin-pasajeros-profile-actions button { flex: 1 1 auto; min-width: 0; }
 }
+
+body[data-app-entry="admin"] .admin-unit-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / .12);
+}
+body[data-app-entry="admin"] .admin-unit-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  color: white;
+  font: 500 13px/1.35 var(--admin-font);
+  text-decoration: none;
+}
+body[data-app-entry="admin"] .admin-unit-nav a:hover { background: rgb(255 255 255 / .14); }
+body[data-app-entry="admin"] .admin-unit-nav a[aria-current="true"] {
+  background: white;
+  color: var(--admin-accent);
+}
+@media (max-width: 760px) {
+  body[data-app-entry="admin"] .admin-shell-header { flex-wrap: wrap; }
+}

@@ -1,7 +1,7 @@
 # Núcleo estudiantil
 
 El estado de todas las áreas y la próxima tarea se registran en el
-[seguimiento estudiantil](SEGUIMIENTO-ESTUDIANTIL.md).
+[seguimiento estudiantil](PROGRESO.md).
 
 ## Integración inicial
 

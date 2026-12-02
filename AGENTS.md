@@ -58,3 +58,15 @@ Decisiones del dueño: cuándo escribir en Supabase y cuándo desplegar. Permiso
 ## Núcleo de turismo estudiantil
 
 Consultar `docs/superpowers/plans/2026-12-02-auditoria-prompt-maestro.md` y `docs/NUCLEO-ESTUDIANTIL.md` antes de implementar cambios de este circuito. Prioridad: producto, contrato grupal, adhesión, pasajero, contrato individual, financiación, cuotas, cobros y saldo. Separar Caja, Atención y turismo tradicional. Usar reglas versionadas por contrato y datos ficticios en pruebas. No inicializar numeraciones históricas ni aplicar recargos, liberados o liquidaciones con parámetros sin validar.
+
+## Continuidad del objetivo maestro
+
+El objetivo permanente es completar e integrar las dos unidades de negocio,
+con rutas y permisos por función y una fuente de verdad por entidad.
+Antes de trabajar, leer el [alcance](docs/OBJETIVO-MAESTRO.md),
+[progreso](docs/PROGRESO.md), [reglas](docs/REGLAS-DE-NEGOCIO.md),
+[decisiones](docs/DECISIONES-PENDIENTES.md) y
+[aceptación](docs/CRITERIOS-DE-ACEPTACION.md). Complementar con la arquitectura,
+estructura del panel, modelo de datos y flujos operativos. Actualizar el
+progreso tras cada etapa y seguir con las tareas independientes que puedan
+verificarse en local.

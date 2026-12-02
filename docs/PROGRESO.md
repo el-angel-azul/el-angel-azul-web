@@ -33,3 +33,21 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 - Pruebas: `npm run check` pasó 305/305. La demo actualizada se abrió en el puerto 3065 para conservar la sesión anterior en 3064.
 - Siguiente tarea: formalizar el comprobante de un cobro a partir del movimiento confirmado, y seguir con apertura, egresos y arqueo de una Caja única. Conservar el historial ante anulaciones y no reintegrar movimientos al volver a abrir una sesión.
 - Autorizaciones externas: los despliegues y las escrituras en la base oficial siguen el procedimiento del proyecto.
+
+## Objetivo maestro y reorganización
+
+Fuentes y decisiones se registran en los documentos enlazados por
+`AGENTS.md`. Se conserva el alcance completo en `docs/OBJETIVO-MAESTRO.md`.
+
+- Fase actual: consolidación de rutas y panel. Se revisó la navegación y la
+  coexistencia de ficha de pasajero en Atención y en administración. Las
+  variantes se conservan hasta verificar equivalencia de permisos y acciones.
+- Implementado: selector de unidad y filtros de navegación que reutilizan el
+  panel, las rutas y permisos existentes. Turismo tradicional abre el catálogo.
+- Archivos del cambio: `assets/js/app.js`, `assets/css/admin-workspace.css`,
+  `AGENTS.md` y documentación enlazada.
+- Medición: 0 de 8 fases declaradas cerradas (0% de cierre integral). Hay
+  implementaciones parciales en varias fases, detalladas en la tabla anterior.
+- Próximo trabajo: unificar el acceso a la ficha del pasajero con permisos
+  equivalentes y continuar comprobantes y Caja. La validación de la matriz
+  completa de roles, documentos históricos y reglas comerciales sigue pendiente.

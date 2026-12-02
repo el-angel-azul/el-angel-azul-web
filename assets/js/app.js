@@ -2180,7 +2180,8 @@
         },
         {
           id: "turismo",
-          label: "Turismo web",
+          label: "Paquetes turísticos",
+          unit: "tradicional",
           path: "/admin/turismo",
           icon: "flight"
         },
@@ -2385,6 +2386,10 @@
       }
 
       function renderAdminShell(moduleId, contentHtml) {
+        const modules = adminVisibleModules();
+        const unit = adminModuleOf(moduleId)?.unit || "estudiantil";
+        const hasTourism = modules.some((module) => module.unit === "tradicional");
+        const shared = adminModuleOf(moduleId)?.inHeader;
         return `
           <div class="layout admin-layout">
             <section class="admin-shell-header">
@@ -2395,10 +2400,14 @@
                   <small>Panel interno</small>
                 </span>
               </a>
+              ${hasTourism ? `<nav class="admin-unit-nav" aria-label="Unidad de negocio">
+                <a href="${adminRouteHref("/admin")}" ${unit === "estudiantil" && !shared ? 'aria-current="true"' : ""}>Estudiantil</a>
+                <a href="${adminRouteHref("/admin/turismo")}" ${unit === "tradicional" ? 'aria-current="true"' : ""}>Turismo tradicional</a>
+              </nav>` : ""}
               <div class="admin-shell-session">
                 ${adminIconSvg("account_circle", "admin-session-icon")}
                 <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
-                ${adminVisibleModules().filter((module) => module.inHeader).map((module) => `
+                ${modules.filter((module) => module.inHeader).map((module) => `
                   <a class="admin-secondary-action admin-shell-link" aria-label="${module.label}" title="${module.label}" ${module.id === moduleId ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">${adminIconSvg(module.icon, "admin-nav-icon")}<span>${module.label}</span></a>
                 `).join("")}
                 <button type="button" data-admin-logout>Cerrar sesión</button>
@@ -2412,8 +2421,8 @@
                   <span class="admin-nav-toggle-hint">Cambiar sección</span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
-                <nav id="admin-module-nav">
-                  ${adminVisibleModules().filter((module) => !module.inHeader).map((module) => {
+                <nav id="admin-module-nav" aria-label="${unit === "tradicional" ? "Turismo tradicional" : "Turismo estudiantil"}">
+                  ${modules.filter((module) => !module.inHeader && (module.unit || "estudiantil") === unit).map((module) => {
                     const current = adminModuleOf(moduleId)?.id === module.id;
                     return `
                     <a class="${current ? "active" : ""}" ${current ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">
