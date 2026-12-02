@@ -250,7 +250,9 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
   await caso("Dirección: Georef sugiere localidades", async () => {
     const page = await nuevaPagina(); await abrirPax(page);
     await page.locator('[name="domicilioLocalidad"]').fill("Cor");
-    await page.waitForFunction(() => document.querySelectorAll("#localidades-lista option").length === 2);
+    // Con la CSP del sitio (sin unsafe-eval) waitForFunction no puede evaluar: se consulta con un selector.
+    for (let i = 0; i < 80 && (await page.locator("#localidades-lista option").count()) !== 2; i++) await page.waitForTimeout(100);
+    assert.equal(await page.locator("#localidades-lista option").count(), 2);
   });
   await caso("Dirección: Georef caído (500/abort/html) → localidad a mano y envío OK", async () => {
     for (const modo of ["500", "abort", "html"]) {

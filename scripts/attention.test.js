@@ -13,7 +13,8 @@ test.before(async()=>{
  school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio Atención') returning id")).rows[0].id;
  trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027','activo') returning id")).rows[0].id;
  group=(await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5°','A') returning id",[trip,school])).rows[0].id;
- contract=(await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'ATENCION-FICTICIA','activo') returning id",[trip,group])).rows[0].id;
+ contract=(await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'66727','activo') returning id",[trip,group])).rows[0].id;
+ await pool.query("insert into numeracion_estudiantil(clave,siguiente) values('cliente',43187),($1,1)",['contrato:'+contract]);
  plan=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'24 cuotas ficticias',24) returning id",[contract])).rows[0].id;
  const row=(await accounts.plans()).find(p=>p.id===plan);
  configured=await accounts.configure(plan,{version:0,planVersion:row.planVersion,moneda:'ARS',total:'2400',cuotas:Array.from({length:24},(_,i)=>({concepto:'Cuota ficticia '+(i+1),vencimiento:`${2027+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}-10`,monto:'100'}))},'admin');
@@ -60,7 +61,7 @@ test('aprobación revalida condiciones y pertenencia: un error revierte pasajero
 test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registra cobros ni correos',async()=>{
  const responses=await Promise.all([review(approval()),review(approval())]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);pax=(await pool.query('select id from pasajeros')).rows[0].id;
  assert.equal((await pool.query('select count(*)::int as n from cuotas_pasajeros')).rows[0].n,24);assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
- const data=await get('/pasajeros/'+pax);assert.equal(data.cuenta.saldo_centavos,'240000');assert.equal(data.tutores.length,1);assert.equal(data.tutores[0].numero_documento,'12345678');assert.equal((await get('/pasajeros?q=45111222')).rows.length,1);
+ const data=await get('/pasajeros/'+pax);assert.equal(data.cuenta.saldo_centavos,'240000');assert.equal(data.pasajero.contrato_individual,'66727-01');assert.equal(data.pasajero.numero_cliente,'43187');assert.equal(data.tutores.length,1);assert.equal(data.tutores[0].numero_documento,'12345678');assert.equal((await get('/pasajeros?q=45111222')).rows.length,1);
  assert.deepEqual((await get('/pasajeros/'+pax+'/notas')).fichas,[fichaId]);
  assert.equal((await review({...approval(),version:(await get('/fichas/'+fichaId)).version,estado:'observada',nota:'No cambiar'})).status,409);
 });

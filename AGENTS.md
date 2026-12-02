@@ -54,3 +54,7 @@ Si una regla nueva se puede chequear, agregala a `scripts/guardas.test.js` en ve
 | | Dependencias nuevas; cambiar este archivo o las guardas; configuración de GitHub; borrar ramas | |
 
 Decisiones del dueño: cuándo escribir en Supabase y cuándo desplegar. Permisos del rol agencia (definidos el 27/11/2026): crea y edita, no elimina; Configuración y diagnóstico solo del administrador.
+
+## Núcleo de turismo estudiantil
+
+Consultar `docs/superpowers/plans/2026-12-02-auditoria-prompt-maestro.md` y `docs/NUCLEO-ESTUDIANTIL.md` antes de implementar cambios de este circuito. Prioridad: producto, contrato grupal, adhesión, pasajero, contrato individual, financiación, cuotas, cobros y saldo. Separar Caja, Atención y turismo tradicional. Usar reglas versionadas por contrato y datos ficticios en pruebas. No inicializar numeraciones históricas ni aplicar recargos, liberados o liquidaciones con parámetros sin validar.

@@ -1,0 +1,55 @@
+/* Ficha médica: mismo formulario en el panel y en Mi viaje. Colores y foco heredan los del sitio. */
+.medical-record { display: grid; gap: 14px; min-width: 0; }
+.medical-record h3 { margin: 0; }
+.medical-intro, .medical-summary { margin: 0; color: var(--color-muted, #4f6472); }
+.medical-empty { padding: 10px 12px; border-radius: 8px; background: var(--color-surface-soft, #eef6fb); }
+.medical-form { display: grid; gap: 22px; }
+.medical-form section { display: grid; gap: 14px; padding-top: 4px; border-top: 1px solid var(--color-border, #d9e7ef); }
+.medical-form h4 { margin: 10px 0 0; font-size: 1.05rem; }
+.medical-field { display: grid; gap: 6px; min-width: 0; }
+.medical-field label { font-weight: 600; }
+.medical-field small { color: var(--color-muted, #4f6472); }
+.medical-form input:not([type="checkbox"]):not([type="radio"]), .medical-form select, .medical-form textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #aebdcc; border-radius: 8px; background: #fff; color: inherit; font: inherit;
+}
+.medical-form textarea { resize: vertical; }
+.medical-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.medical-form legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.medical-question, .medical-contact { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-border, #d9e7ef) !important; border-radius: 10px; }
+.medical-choices, .medical-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.medical-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.medical-choices label, .medical-checks label, .medical-consent { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.medical-consent { align-items: flex-start; padding: 8px 0; line-height: 1.5; }
+.medical-form input[type="checkbox"], .medical-form input[type="radio"] { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; accent-color: var(--color-deep-blue, #083b7a); }
+.medical-form [aria-invalid="true"] { border-color: #a82d3a !important; outline: 2px solid #a82d3a; outline-offset: 1px; }
+.medical-error { margin: 0; color: #8f1f1f; font-weight: 600; }
+.medical-error[hidden], .medical-form [hidden] { display: none !important; }
+.medical-form :is(input, select, textarea, button):focus-visible { outline: 3px solid var(--color-primary, #0d69a1); outline-offset: 2px; }
+.medical-status { margin: 0; min-height: 1.5em; font-weight: 600; }
+.medical-actions { display: flex; justify-content: flex-end; }
+.medical-save { min-height: 48px; padding: 10px 22px; border: 0; border-radius: 10px; background: var(--color-deep-blue, #083b7a); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.medical-save:hover { background: var(--color-primary-strong, #0a4f79); }
+.medical-save:disabled { background: #edf0f4; color: #627383; cursor: not-allowed; }
+@media (max-width: 640px) { .medical-actions .medical-save { width: 100%; } }
+/* La leyenda queda dentro de la tarjeta (sin cortar el borde). */
+.medical-question > legend, .medical-contact > legend { float: left; width: 100%; margin-bottom: 4px; }
+.medical-question > legend + *, .medical-contact > legend + * { clear: both; }
+/* El panel del admin pinta los párrafos en gris: los errores siguen en rojo oscuro (contraste 7:1). */
+html body .medical-record p.medical-error { color: #8f1f1f; font-weight: 600; }
+html body .medical-record p.medical-status { color: inherit; }
+.medical-pdf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
+.medical-pdf a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid #aebdcc; border-radius: 10px; background: #fff; color: var(--color-deep-blue, #083b7a); font-weight: 600; text-decoration: none; }
+.medical-pdf a:hover { background: var(--color-surface-soft, #eef6fb); border-color: var(--color-deep-blue, #083b7a); }
+.medical-pdf span { color: var(--color-muted, #4f6472); font-size: .9rem; }
+/* Aviso en Mi viaje: la ficha médica pendiente se ve antes que el resto. */
+.portal-medical-notice { border: 2px solid #b45309 !important; background: #fff8eb !important; }
+.portal-medical-notice h2 { color: #7a3a05; }
+.portal-medical-notice button { min-height: 48px; padding: 10px 22px; border: 0; border-radius: 10px; background: var(--color-deep-blue, #083b7a); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.portal-medical-notice button:hover { background: var(--color-primary-strong, #0a4f79); }
+.portal-medical-notice button:focus-visible { outline: 3px solid var(--color-primary, #0d69a1); outline-offset: 2px; }
+/* Aviso de la agencia a la familia (en el panel). */
+.medical-notify { display: grid; gap: 8px; padding: 14px; border: 1px solid #e3c389; border-radius: 10px; background: #fff8eb; }
+.medical-notify p { margin: 0; }
+.medical-notify-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.medical-notify-actions a, .medical-notify-actions button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 1px solid #aebdcc; border-radius: 10px; background: #fff; color: var(--color-deep-blue, #083b7a); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.medical-notify-actions a:hover, .medical-notify-actions button:hover { background: var(--color-surface-soft, #eef6fb); border-color: var(--color-deep-blue, #083b7a); }

@@ -81,7 +81,8 @@ body[data-app-entry="admin"] .admin-layout h3 { font-size: 17px; }
 body[data-app-entry="admin"] .admin-layout p { margin: 0; line-height: 1.6; color: var(--admin-muted); }
 body[data-app-entry="admin"] .admin-layout :is(button, input, select, textarea) { font-family: var(--admin-font); font-size: 14px; font-weight: 500; }
 body[data-app-entry="admin"] .admin-layout button,
-body[data-app-entry="admin"] .admin-layout a.admin-secondary-action {
+body[data-app-entry="admin"] .admin-layout a.admin-secondary-action,
+body[data-app-entry="admin"] .admin-layout a.admin-action-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -105,7 +106,8 @@ body[data-app-entry="admin"] .admin-layout a.admin-secondary-action {
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 body[data-app-entry="admin"] .admin-layout button:hover,
-body[data-app-entry="admin"] .admin-layout a.admin-secondary-action:hover { background: var(--admin-selected); border-color: var(--admin-accent); transform: none; filter: none; }
+body[data-app-entry="admin"] .admin-layout a.admin-secondary-action:hover,
+body[data-app-entry="admin"] .admin-layout a.admin-action-primary:hover { background: var(--admin-selected); border-color: var(--admin-accent); transform: none; filter: none; }
 body[data-app-entry="admin"] .admin-layout :is(.admin-pasajeros-primary-button, .admin-action-primary, .admin-turismo-btn-guardar, [data-admin-new], [data-ficha-aprobar], button[type="submit"]) {
   background: var(--admin-accent); border-color: var(--admin-accent); color: #fff; font-weight: 600;
 }
@@ -398,7 +400,7 @@ body[data-app-entry="admin"] .portal-admin-access [role="alert"] { color: var(--
 /* Organización académica: flujo de edición en el ancho útil del panel. */
 .academic-admin .academic-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0; }
 body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed="true"],
-body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed="true"]:hover { background:var(--admin-blue,#0765a4); color:#fff; border-color:var(--admin-blue,#0765a4); }
+body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed="true"]:hover { background: var(--admin-selected); color: var(--admin-accent); border-color: var(--admin-accent); font-weight: 600; }
 .academic-admin .academic-toolbar { display:flex; align-items:end; gap:16px; flex-wrap:wrap; }
 .academic-admin .academic-toolbar label { flex:1 1 420px; }
 .academic-admin label { display:grid; gap:8px; font-weight:600; min-width:0; }
@@ -449,3 +451,156 @@ body[data-app-entry="admin"] .admin-tutor-table th:last-child { width:42%; }
 .catalog-photo-url summary { cursor:pointer; min-height:44px; align-content:center; font-weight:600; }
 .admin-turismo-foto-error[hidden],[data-admin-catalog-photo][hidden] { display:none!important; }
 @media(max-width:640px) { .catalog-file-upload input[type="file"] { font-size:.8rem; } }
+
+/* Simplificación del panel (01/12/2026): menú de 6 secciones, Inicio con pendientes y acciones de riesgo discretas. */
+body[data-app-entry="admin"] .admin-shell-session { flex-wrap: nowrap; white-space: nowrap; }
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link {
+  min-height: 44px; padding: 10px 14px; border: 1px solid #8caac8; border-radius: 10px;
+  background: transparent; color: #fff; box-shadow: none;
+  font: 500 14px/1.4 var(--admin-font); text-transform: none; letter-spacing: 0; text-decoration: none;
+}
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link:hover,
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link[aria-current="page"] { background: #174d8b; border-color: #fff; color: #fff; }
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link > span { color: inherit; font: inherit; text-transform: none; letter-spacing: 0; opacity: 1; }
+body[data-app-entry="admin"] .admin-shell-session button { white-space: nowrap; }
+body[data-app-entry="admin"] .admin-shell-link .admin-nav-icon { width: 18px; height: 18px; fill: currentColor; color: inherit; }
+
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--admin-line); background: none; box-shadow: none; }
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; margin: 0 0 -1px;
+  border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; box-shadow: none;
+  color: var(--admin-muted); font: 500 14px/1.4 var(--admin-font); text-transform: none; letter-spacing: 0; text-decoration: none;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs a:hover { color: var(--admin-accent); background: none; }
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs a.is-active { color: var(--admin-accent); border-bottom-color: var(--admin-accent); font-weight: 600; }
+
+body[data-app-entry="admin"] .admin-todo { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-todo li { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-todo li > span { color: var(--admin-text); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger { border-color: var(--admin-control-line); color: var(--admin-danger); }
+body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger:hover { background: #fff1f3; border-color: var(--admin-danger); }
+
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-main > .admin-section-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  body[data-app-entry="admin"] .admin-todo li > a { width: 100%; }
+  body[data-app-entry="admin"] .admin-shell-session { flex-wrap: wrap; }
+  body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link span { display: none; }
+}
+
+/* Inscripciones: buscador siempre a la vista, filtros secundarios plegados. */
+body[data-app-entry="admin"] .admin-fichas-filters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+body[data-app-entry="admin"] .admin-fichas-filters > label { max-width: 520px; }
+body[data-app-entry="admin"] .admin-fichas-more > summary {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 4px; cursor: pointer;
+  color: var(--admin-accent); font-size: 14px; font-weight: 600; list-style: none;
+}
+body[data-app-entry="admin"] .admin-fichas-more > summary::-webkit-details-marker { display: none; }
+body[data-app-entry="admin"] .admin-fichas-more > summary::before { content: "▸"; margin-right: 6px; font-size: 12px; transition: transform 160ms ease; }
+body[data-app-entry="admin"] .admin-fichas-more[open] > summary::before { transform: rotate(90deg); }
+body[data-app-entry="admin"] .admin-fichas-more-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; gap: 16px; padding: 8px 0 4px; }
+
+/* Ficha de inscripción como panel lateral: la lista queda a la vista y no hay que bajar la página. */
+body[data-app-entry="admin"] .admin-fichas-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(15, 30, 45, .35); }
+body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(580px, 100vw); margin: 0;
+  overflow-y: auto; overscroll-behavior: contain; border: 0; border-left: 1px solid var(--admin-line); border-radius: 0;
+  background: var(--admin-surface); box-shadow: -8px 0 24px rgba(15, 30, 45, .14); padding: 24px 24px 0;
+  animation: admin-drawer-in 200ms cubic-bezier(.16, 1, .3, 1);
+}
+body[data-app-entry="admin"] .admin-fichas-detail-head { position: sticky; top: -24px; z-index: 1; margin: -24px -24px 0; padding: 24px; background: var(--admin-surface); border-bottom: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-fichas-detail-head h2 { font-size: 20px; outline: none; }
+body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-actions {
+  position: sticky; bottom: 0; z-index: 1; margin: 0 -12px -12px; padding: 12px;
+  background: var(--admin-surface); border-top: 1px solid var(--admin-line);
+}
+body[data-app-entry="admin"] .admin-fichas-detail-layout { padding-bottom: 24px; }
+@keyframes admin-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail { animation: none; } }
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail { width: 100vw; padding: 16px 16px 0; }
+  body[data-app-entry="admin"] .admin-fichas-detail-head { top: -16px; margin: -16px -16px 0; padding: 16px; }
+}
+body[data-app-entry="admin"] .admin-fichas-detail-head { flex-wrap: nowrap; align-items: center; }
+body[data-app-entry="admin"] .admin-fichas-detail-head > div:first-child { min-width: 0; flex: 1 1 auto; }
+body[data-app-entry="admin"] .admin-fichas-detail-head-actions { flex: 0 0 auto; flex-wrap: nowrap; }
+body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-assignment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-fichas-detail-head { flex-wrap: wrap; }
+  body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-assignment-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Ficha de pasajero: panel lateral con pestañas (Datos, Pagos, Documentos, Acceso). */
+body[data-app-entry="admin"] .admin-turismo-panel.admin-pasajeros-profile {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(640px, 100vw); margin: 0;
+  overflow-y: auto; overscroll-behavior: contain; border: 0; border-left: 1px solid var(--admin-line); border-radius: 0;
+  background: var(--admin-surface); box-shadow: -8px 0 24px rgba(15, 30, 45, .14); padding: 0 24px 24px; gap: 0;
+  animation: admin-drawer-in 200ms cubic-bezier(.16, 1, .3, 1);
+}
+body[data-app-entry="admin"] .admin-pasajeros-profile-top { position: sticky; top: 0; z-index: 2; margin: 0 -24px 16px; padding: 20px 24px 0; background: var(--admin-surface); border-bottom: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head > div:first-child { min-width: 0; flex: 1 1 auto; }
+body[data-app-entry="admin"] .admin-pasajeros-profile h2 { font-size: 20px; outline: none; }
+body[data-app-entry="admin"] .admin-pasajeros-profile-actions { display: flex; flex-wrap: nowrap; flex: 0 0 auto; gap: 8px; }
+body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-profile-statuses { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; padding: 12px 0; }
+body[data-app-entry="admin"] .admin-pasajeros-tabs { margin: 0; padding: 0; border: 0; background: none; }
+body[data-app-entry="admin"] .admin-pasajeros-profile .admin-pasajeros-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-app-entry="admin"] .admin-pasajeros-profile [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] .admin-turismo-panel.admin-pasajeros-profile { animation: none; } }
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-turismo-panel.admin-pasajeros-profile { width: 100vw; padding: 0 16px 16px; }
+  body[data-app-entry="admin"] .admin-pasajeros-profile-top { margin: 0 -16px 16px; padding: 16px 16px 0; }
+  body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head { flex-wrap: wrap; }
+  body[data-app-entry="admin"] .admin-pasajeros-profile-actions { flex-wrap: wrap; }
+  body[data-app-entry="admin"] .admin-pasajeros-tabs { overflow-x: auto; flex-wrap: nowrap; }
+  body[data-app-entry="admin"] .admin-pasajeros-profile .admin-pasajeros-profile-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Accesibilidad: foco visible sobre el encabezado azul y en tablas desplazables, y aviso visual de scroll lateral. */
+body[data-app-entry="admin"] .admin-shell-header :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+body[data-app-entry="admin"] .admin-pasajeros-table-wrap:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+body[data-app-entry="admin"] .admin-pasajeros-table-wrap {
+  background:
+    linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15, 30, 45, .22), rgba(15, 30, 45, 0)) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 30, 45, .22), rgba(15, 30, 45, 0)) right center / 12px 100% no-repeat scroll;
+  background-color: #fff;
+}
+body[data-app-entry="admin"] .admin-pasajeros-table thead th { background: var(--admin-wash); }
+
+/* Acento de marca (rosa de la esfera), usado con poca frecuencia: ícono del menú activo y una marca corta bajo el título de cada pantalla. */
+body[data-app-entry="admin"] .admin-sidebar a.active > .admin-nav-icon { color: var(--color-accent-strong); }
+body[data-app-entry="admin"] .admin-main h1::after { content: ""; display: block; width: 36px; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--color-accent); }
+
+/* Inscripciones: lista de 4 columnas que entra sin scroll lateral y pasa a tarjetas en pantallas angostas. */
+body[data-app-entry="admin"] .admin-fichas-table-wrap { max-height: none; overflow: visible; background: none; border: 0; border-radius: 0; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) { min-width: 0; width: 100%; table-layout: fixed; border: 1px solid var(--admin-line); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) th:nth-child(1) { width: 27%; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) th:nth-child(2) { width: 33%; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) th:nth-child(3) { width: 18%; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) th:nth-child(4) { width: 22%; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td { vertical-align: top; overflow-wrap: anywhere; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td > strong,
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td > span { display: block; }
+body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td > .admin-pasajeros-status { display: inline-block; width: fit-content; margin: 2px 0; }
+body[data-app-entry="admin"] .admin-fichas-table td > .admin-fichas-correo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; color: var(--admin-muted); font-size: 13px; }
+body[data-app-entry="admin"] .admin-fichas-table .admin-fichas-row-actions { flex-wrap: wrap; }
+body[data-app-entry="admin"] .admin-fichas-table .admin-fichas-row-actions button { min-width: 0; white-space: nowrap; }
+@media (max-width: 760px) {
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table),
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) tbody { display: block; border: 0; }
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) tr { display: grid; gap: 10px; margin-bottom: 12px; padding: 14px; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-surface); }
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) tr.is-selected { background: var(--admin-selected); border-color: var(--admin-accent); }
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td { display: block; width: auto; padding: 0; border: 0; background: none; }
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td.admin-fichas-estado-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) .admin-fichas-row-actions button { flex: 1 1 120px; }
+}
+
+/* Ficha de pasajero en 320 px: los botones del encabezado pasan a su propia fila y se parten en líneas. */
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head > .admin-pasajeros-profile-actions { flex: 1 1 100%; min-width: 0; }
+  body[data-app-entry="admin"] .admin-pasajeros-profile-actions button { flex: 1 1 auto; min-width: 0; }
+}
