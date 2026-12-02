@@ -51,3 +51,13 @@ Fuentes y decisiones se registran en los documentos enlazados por
 - Próximo trabajo: unificar el acceso a la ficha del pasajero con permisos
   equivalentes y continuar comprobantes y Caja. La validación de la matriz
   completa de roles, documentos históricos y reglas comerciales sigue pendiente.
+
+### Acceso entre fichas
+
+Atención abre la ficha administrativa del mismo pasajero para el rol
+administrador, usando el identificador único del registro. Las altas, la
+edición y los documentos siguen en la ficha existente. Se comprobó en el
+navegador el recorrido de Lucía en la demo del puerto 3066 y la presencia
+de la pestaña Documentos. La suite pasó 305/305. Falta consolidar las vistas
+comunes y ampliar la verificación por rol. El próximo tramo independiente
+es emitir un comprobante desde el cobro confirmado con su estado de anulación.

@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=chequera"],
-          ["script", "assets/js/modules/attention.js?v=chequera"]
+          ["script", "assets/js/modules/attention.js?v=ficha-administrativa"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -9197,7 +9197,7 @@ ${renderTutorReviewForm(tutor)}
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
-              });
+              }, { canManagePassenger: session.role === "admin" });
             } catch (error) {
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;
               document.querySelector("[data-attention-retry]").onclick = render;
@@ -9227,6 +9227,15 @@ ${renderTutorReviewForm(tutor)}
           return;
         }
         if (path === "/admin/pasajeros") {
+          const requestedPassenger = currentHashParams().get("ficha");
+          if (requestedPassenger) {
+            adminPasajerosSelectedDni = "";
+            adminPasajerosSelectedKey = requestedPassenger;
+            adminPasajerosEditMode = false;
+            adminPasajerosEditError = "";
+            adminPasajerosTab = "datos";
+            history.replaceState(history.state, "", adminRouteHref(path));
+          }
           renderAdminPasajeros();
           return;
         }

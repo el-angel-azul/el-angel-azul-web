@@ -34,6 +34,10 @@ test('Villa Carlos Paz: tres planes exactos, pago imputado, total grupal y preci
     const ordered = rows.sort((a,b) => a.contrato_individual.localeCompare(b.contrato_individual));
     assert.deepEqual(ordered.map(row => row.contrato_individual), ['66727-01','66727-02','66727-03']);
     assert.deepEqual(ordered.map(row => row.numero_cliente), ['43187','43188','43189']);
+    const detail = await attention.passenger(ordered[0].id);
+    assert.ok(detail.pasajero.legacy_id);
+    assert.equal(detail.pasajero.legacy_id, ordered[0].legacy_id);
+    assert.notEqual(detail.pasajero.legacy_id, ordered[1].legacy_id);
     const details = await Promise.all(ordered.map(row => accounts.summary(row.id,'2027-07-10')));
     assert.deepEqual(details.map(row => row.cuotas.length), [2,6,12]);
     assert.equal(details[0].cuotas[0].estado,'pagada');
