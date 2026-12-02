@@ -26,6 +26,7 @@ Leer esto ANTES de abrir código. `assets/js/app.js` pesa ~474 KB: nunca leerlo 
 ## Rutas
 - Públicas: `GET /api/public/colegios`, `GET /api/public/inscripcion-context`, `POST /api/public/fichas`, `POST /api/public/fichas-tutor`.
 - Admin: `/api/admin/login|logout|me`, `/api/admin/fichas/:id/pdf`, `/reenviar-correo`.
+- Ficha médica (datos de salud, sensibles): `GET|PUT /api/admin/pasajeros/:id/ficha-medica` (agencia con sesión) y `GET|PUT /api/portal/pasajeros/:id/ficha-medica` (familia dueña del pasajero). Lógica en `lib/medical-record.js`, reglas compartidas con el formulario en `assets/js/modules/medical-validation.js`, tabla `fichas_medicas` (migración `0018_ficha_medica.sql`, sin aplicar en Supabase hasta decidirlo). No viaja en `/api/google-sheets`, no se cachea y la auditoría guarda quién y qué campos, nunca el contenido.
 - Datos admin: `/api/google-sheets?sheet=X` con cookie de sesión.
   - Con `EAA_POSTGRES_MIGRATION_ENABLED=true` van a Postgres: GRUPOS, CONTRATOS, PASAJEROS, TURISMO, CONFIG, FICHAS_TUTOR, PLANES_PAGO, COLEGIOS.
   - Sin esa variable (o para hojas fuera de la lista) van a Google Sheets.

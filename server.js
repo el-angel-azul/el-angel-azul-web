@@ -7,6 +7,7 @@ const academic = require('./lib/academic');
 const enrollment = require('./lib/enrollment');
 const documents = require('./lib/documents');
 const contractInformation = require('./lib/contract-information');
+const medicalRecord = require('./lib/medical-record');
 const passengerPortal = require('./lib/passenger-portal');
 const studentAccounts = require('./lib/student-accounts');
 const db = require("./lib/db");
@@ -1492,6 +1493,37 @@ function createAppServer() {
           return json(res,405,{ok:false,error:"Método no permitido"});
         }catch(error) {
           if(error.code==="42P01"||error.code==="42703")return json(res,503,{ok:false,error:"Los requisitos y avisos todavía no están habilitados en esta base."});
+          throw error;
+        }
+      }
+      // Ficha médica: datos sensibles. La agencia (con sesión) o la familia dueña del pasajero (portal); nunca caché.
+      const medicalRoute=/^\/api\/(admin|portal)\/pasajeros\/([^/]+)\/ficha-medica(\.pdf)?$/.exec(url.pathname);
+      if(medicalRoute) {
+        if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"La ficha médica requiere la base habilitada."});
+        const isPortal=medicalRoute[1]==="portal";
+        const admin=isPortal?null:currentAdminSession(req);
+        const identity=isPortal?await passengerPortal.session(parseCookies(req)[passengerPortal.COOKIE]):null;
+        if(!admin&&!identity)return json(res,401,{ok:false,error:"Iniciá sesión para consultar la ficha médica."});
+        res.setHeader("Cache-Control","no-store");
+        const context=admin?{admin:admin.user}:{identity};
+        try {
+          const id=safeDecode(medicalRoute[2]);
+          if(medicalRoute[3]) {
+            if(req.method!=="GET")return json(res,405,{ok:false,error:"Método no permitido"});
+            const file=await medicalRecord.pdf(id,context);
+            res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`inline; filename="${file.nombreArchivo}"`,"Cache-Control":"no-store",...securityHeaders(req)});
+            return res.end(Buffer.from(file.bytes));
+          }
+          if(req.method==="GET")return json(res,200,{ok:true,ficha:await medicalRecord.read(id,context)});
+          if(req.method==="PUT") {
+            if(requireSameOrigin(req,res))return;
+            const body=await readJsonBody(req,60000);
+            return json(res,200,{ok:true,ficha:await medicalRecord.save(id,body,context)});
+          }
+          return json(res,405,{ok:false,error:"Método no permitido"});
+        }catch(error) {
+          if(error.code==="42P01"||error.code==="42703")return json(res,503,{ok:false,error:"La ficha médica todavía no está habilitada en esta base."});
+          if(error.errores)return json(res,400,{ok:false,error:error.message,errores:error.errores});
           throw error;
         }
       }

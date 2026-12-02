@@ -2431,6 +2431,28 @@
         }
       }
 
+      // Al guardar la ficha médica el servidor la marca «Cargada»: se refleja acá para que un guardado
+      // posterior del pasajero no devuelva el estado a «Pendiente» con datos viejos.
+      window.addEventListener("eaa-medical-saved", (event) => {
+        for (const group of adminPasajerosDemo) {
+          const passenger = (group.pasajeros || []).find((item) => passengerPaymentKey(item, group) === event.detail?.id);
+          if (!passenger) continue;
+          passenger.fichaMedica = "Cargada";
+          const chip = document.querySelector("[data-pax-medica-chip]");
+          if (chip) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
+        }
+      });
+
+      // La ficha médica se pide al servidor solo cuando la pestaña está abierta.
+      function adminMontarFichaMedica() {
+        if (adminPasajerosTab !== "medica") return;
+        document.querySelectorAll("[data-medical-record]").forEach((root) => {
+          if (root.dataset.medicalMounted) return;
+          root.dataset.medicalMounted = "1";
+          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin", contacto: { pasajero: root.dataset.medicalNombre, responsable: root.dataset.medicalResponsable, telefono: root.dataset.medicalTelefono, viaje: root.dataset.medicalViaje } });
+        });
+      }
+
       function bindAdminShell() {
         adminAccesibilidad();
         document.querySelectorAll("[data-admin-payment-for]").forEach((button) => button.addEventListener("click", () => {
@@ -2464,6 +2486,7 @@
           window.ElAngelAzulAcademic?.clear();
           window.ElAngelAzulContractInformation?.clear();
           window.ElAngelAzulDocuments?.clear("admin");
+          window.ElAngelAzulMedicalRecord?.clear();
           window.ElAngelAzulCatalogMedia?.clear();
           adminPasajerosDemo = [];
           adminContratosDemo = [];
@@ -2496,6 +2519,7 @@
           return estado.includes("activo") && !estado.includes("inactivo");
         }).length;
         const cuenta = adminPlural;
+        const sinFichaMedica = passengerRows.filter(({ passenger }) => String(passenger.estado || "").toLowerCase().includes("activo") && String(passenger.fichaMedica || "Pendiente").toLowerCase() === "pendiente").length;
         const pendientes = [
           {
             texto: fichasNuevas ? `${cuenta(fichasNuevas, "inscripción nueva", "inscripciones nuevas")} para revisar` : "No hay inscripciones nuevas para revisar",
@@ -2505,6 +2529,10 @@
             texto: adminPagosLoaded ? `${cuenta(pasajerosConCobros, "pasajero con cobros", "pasajeros con cobros")} de ${pasajerosActivos} activos` : `${cuenta(pasajerosActivos, "pasajero activo", "pasajeros activos")}`,
             accion: "Registrar un pago", path: "/admin/pagos"
           },
+          ...(sinFichaMedica ? [{
+            texto: `${cuenta(sinFichaMedica, "pasajero sin ficha médica", "pasajeros sin ficha médica")}`,
+            accion: "Ver pasajeros", path: "/admin/pasajeros"
+          }] : []),
           {
             texto: `${cuenta(gruposActivos, "grupo activo", "grupos activos")}`,
             accion: "Ver grupos", path: "/admin/grupos"
@@ -4555,13 +4583,15 @@
         if (!fichas.length) {
           return `
             <tr>
-              <td colspan="7">No hay fichas en esta bandeja.</td>
+              <td colspan="4">No hay fichas en esta bandeja.</td>
             </tr>
           `;
         }
         return fichas.map((ficha) => {
           const estadoRevision = ficha.estadoRevision || "pendiente";
           const estadoClass = estadoRevision === "aprobada" ? "is-ok" : ["rechazada", "duplicada"].includes(estadoRevision) ? "is-alert" : "is-pending";
+          const curso = [ficha.nivel, ficha.grado, ficha.division].filter(Boolean).join(" ") || "Pendiente";
+          const detalle = [ficha.viaje, `Contrato ${ficha.codigoContrato || "pendiente"}`, ficha.planNombre].filter(Boolean).join(" · ");
           return `
           <tr class="${ficha.id === adminFichasSelectedId ? "is-selected" : ""}">
             <td class="admin-fichas-main-cell">
@@ -4572,15 +4602,13 @@
             <td>
               <strong>${escapeHtml(ficha.colegio || "Pendiente")}</strong>
               ${ficha.colegioVinculado ? "" : `<span class="admin-pasajeros-status is-alert">Sin vincular</span>`}
-              <span>${escapeHtml(ficha.viaje || "")}</span>
+              <span>${escapeHtml(curso)}</span>
+              <span>${escapeHtml(detalle)}</span>
             </td>
-            <td>
-              <strong>${escapeHtml([ficha.nivel, ficha.grado, ficha.division].filter(Boolean).join(" ") || "Pendiente")}</strong>
-              <span>Contrato: ${escapeHtml(ficha.codigoContrato || "Pendiente")}</span>
+            <td class="admin-fichas-estado-cell">
+              <span class="admin-pasajeros-status ${estadoClass}">${escapeHtml(estadoRevision)}</span>
+              <span class="admin-fichas-correo">Correo: ${renderFichaEmailBadge(ficha)}</span>
             </td>
-            <td>${escapeHtml(ficha.planNombre || "Pendiente")}</td>
-            <td><span class="admin-pasajeros-status ${estadoClass}">${escapeHtml(estadoRevision)}</span></td>
-            <td>${renderFichaEmailBadge(ficha)}</td>
             <td>
               <div class="admin-pasajeros-row-actions admin-fichas-row-actions">
                 <button type="button" data-ficha-select="${escapeHtml(ficha.id)}">Ver ficha</button>
@@ -5114,6 +5142,7 @@ ${renderTutorReviewForm(tutor)}
           { id: "datos", label: "Datos" },
           { id: "pagos", label: "Pagos" },
           { id: "documentos", label: "Documentos" },
+          { id: "medica", label: "Ficha médica" },
           ...(adminCanDelete() ? [{ id: "acceso", label: "Acceso" }] : [])
         ];
         if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
@@ -5138,7 +5167,7 @@ ${renderTutorReviewForm(tutor)}
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">Pago: ${escapeHtml(payment.estadoPago || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">Documentación: ${escapeHtml(passenger.documentacion || "Pendiente")}</span>
-              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
+              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip>Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
             </div>
 
             <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
@@ -5149,6 +5178,7 @@ ${renderTutorReviewForm(tutor)}
             ${panel("datos", datosHtml)}
             ${panel("pagos", pagosHtml)}
             ${panel("documentos", documentosHtml)}
+            ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`)}
             ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}
           </section>
         `;
@@ -5295,16 +5325,13 @@ ${renderTutorReviewForm(tutor)}
             </div>
             ${renderAdminFichasFilters(colegios, viajes)}
             ${adminFichasSearch ? `<p class="admin-fichas-search-note">La búsqueda revisa fichas de todos los estados.</p>` : ""}
-            <div class="admin-pasajeros-table-wrap">
+            <div class="admin-pasajeros-table-wrap admin-fichas-table-wrap">
               <table class="admin-pasajeros-table admin-fichas-table">
                 <thead>
                   <tr>
-                    <th>Apellido y nombre</th>
-                    <th>Colegio</th>
-                    <th>Curso / División</th>
-                    <th>Plan</th>
+                    <th>Pasajero</th>
+                    <th>Colegio y curso</th>
                     <th>Estado</th>
-                    <th>Correo</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
@@ -6596,7 +6623,9 @@ ${renderTutorReviewForm(tutor)}
             other.setAttribute("aria-selected", String(activa));
           });
           document.querySelectorAll("[data-pax-panel]").forEach((panel) => { panel.hidden = panel.dataset.paxPanel !== adminPasajerosTab; });
+          adminMontarFichaMedica();
         }));
+        adminMontarFichaMedica();
         document.querySelector("[data-admin-pasajeros-open-edit]")?.addEventListener("click", () => {
           adminPasajerosEditMode = true;
           adminPasajerosEditError = "";
