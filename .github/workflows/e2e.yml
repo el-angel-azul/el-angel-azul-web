@@ -1,0 +1,47 @@
+# Corre los guiones de navegador de `scripts/e2e/` con Chrome en cada PR hacia main.
+# No usa secretos ni toca Supabase: el servidor corre con PGlite en memoria y datos ficticios.
+# Playwright y la biblioteca XLSX se instalan en una carpeta temporal del runner (no son dependencias del repo).
+name: e2e
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar Playwright y XLSX fuera del repo
+        run: |
+          npm install --prefix "$RUNNER_TEMP/e2e-tools" playwright@1.49.1 xlsx@0.18.5
+          echo "PLAYWRIGHT_PATH=$RUNNER_TEMP/e2e-tools/node_modules/playwright" >> "$GITHUB_ENV"
+          echo "E2E_XLSX_PATH=$RUNNER_TEMP/e2e-tools/node_modules/xlsx/dist/xlsx.full.min.js" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_CHANNEL=chrome" >> "$GITHUB_ENV"
+      - name: Correr los guiones e2e
+        run: |
+          fallos=0
+          for f in scripts/e2e/*.e2e.js; do
+            echo "::group::$f"
+            if ! timeout 600 node "$f"; then
+              echo "::error file=$f::falló $f"
+              fallos=$((fallos + 1))
+            fi
+            echo "::endgroup::"
+          done
+          echo "Guiones con fallas: $fallos"
+          [ "$fallos" -eq 0 ]
