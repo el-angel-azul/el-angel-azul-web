@@ -121,3 +121,44 @@ test('la tabla no es legible desde el cliente y las hojas del panel no incluyen 
   assert.equal(sheet.includes('maní'), false);
   assert.equal(sheet.includes('Medicación ficticia'), false);
 });
+
+test('el PDF imprimible exige permiso, existe solo con ficha guardada y registra quién lo imprimió', async () => {
+  const { PDFDocument } = require('pdf-lib');
+  assert.equal((await request(route(other) + '.pdf', null, null)).status, 401);
+  assert.equal((await request(route(other) + '.pdf', null, agency)).status, 404, 'sin ficha cargada no hay PDF');
+  const response = await request(route() + '.pdf', null, agency);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/pdf');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.match(response.headers.get('content-disposition'), /^inline; filename="ficha-medica-.+\.pdf"$/);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+  assert.equal((await PDFDocument.load(bytes)).getPageCount(), 1, 'una ficha común entra en una sola hoja, con la firma');
+  assert.equal((await request(route() + '.pdf', body(ficha()), agency)).status, 405);
+  const mine = await request(route(pax, 'portal') + '.pdf', null, portal);
+  assert.equal(mine.status, 200);
+  assert.equal((await request(route(other, 'portal') + '.pdf', null, portal)).status, 404);
+  assert.equal((await request(route(pax, 'portal') + '.pdf', null, null)).status, 401);
+  assert.equal((await pool.query("select count(*)::int n from eventos_administrativos where entidad='ficha_medica' and accion='imprimir'")).rows[0].n, 2);
+});
+
+test('el PDF aguanta textos largos y letras fuera de Latin-1 sin cortar la ficha', async () => {
+  const { PDFDocument } = require('pdf-lib');
+  const { generarPdfFichaMedica } = require('../lib/medical-pdf');
+  const largo = 'Texto largo de prueba con Mićić y palabras seguidas. '.repeat(9).trim().slice(0, 500);
+  const datos = validarFichaMedica(ficha({
+    alergias: { tiene: true, detalle: largo }, medicacion: { tiene: true, detalle: largo }, dieta: { tiene: true, detalle: largo },
+    cirugias: { tiene: true, detalle: largo }, limitaciones: { tiene: true, detalle: largo },
+    condiciones: ['asma', 'diabetes', 'otra'], condicionesOtra: largo.slice(0, 200), necesidadesEspeciales: largo, observaciones: largo.repeat(2).slice(0, 1000),
+    contactos: [{ nombre: 'Contacto Mićić', parentesco: 'Madre', telefono: '3794123456' }, { nombre: 'Segundo contacto', parentesco: 'Padre', telefono: '3794000000' }],
+    medico: { nombre: 'Doctora Ficticia', telefono: '3794555555' }
+  }));
+  assert.equal(datos.ok, true);
+  const bytes = await generarPdfFichaMedica({
+    pasajero: { nombre: 'José María', apellido: 'Núñez Mićić', tipo_documento: 'DNI', numero_documento: '45111222', nacimiento: '2009-03-14', colegio: 'Colegio ficticio', curso: '5°', division: 'B', viaje: 'Bariloche 2027', codigo_contrato: 'C-1' },
+    ficha: { revision: 3, datos: datos.datos, actualizadoEn: '2026-12-02T15:00:00Z', actualizadoPor: { tipo: 'familia', nombre: 'Familia' } }
+  });
+  const documento = await PDFDocument.load(bytes);
+  assert.ok(documento.getPageCount() >= 2, 'con tantos textos el detalle pasa a una segunda página');
+  require('node:fs').writeFileSync(process.env.EAA_PDF_MUESTRA || '/dev/null', bytes);
+});

@@ -1497,7 +1497,7 @@ function createAppServer() {
         }
       }
       // Ficha médica: datos sensibles. La agencia (con sesión) o la familia dueña del pasajero (portal); nunca caché.
-      const medicalRoute=/^\/api\/(admin|portal)\/pasajeros\/([^/]+)\/ficha-medica$/.exec(url.pathname);
+      const medicalRoute=/^\/api\/(admin|portal)\/pasajeros\/([^/]+)\/ficha-medica(\.pdf)?$/.exec(url.pathname);
       if(medicalRoute) {
         if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"La ficha médica requiere la base habilitada."});
         const isPortal=medicalRoute[1]==="portal";
@@ -1508,6 +1508,12 @@ function createAppServer() {
         const context=admin?{admin:admin.user}:{identity};
         try {
           const id=safeDecode(medicalRoute[2]);
+          if(medicalRoute[3]) {
+            if(req.method!=="GET")return json(res,405,{ok:false,error:"Método no permitido"});
+            const file=await medicalRecord.pdf(id,context);
+            res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`inline; filename="${file.nombreArchivo}"`,"Cache-Control":"no-store",...securityHeaders(req)});
+            return res.end(Buffer.from(file.bytes));
+          }
           if(req.method==="GET")return json(res,200,{ok:true,ficha:await medicalRecord.read(id,context)});
           if(req.method==="PUT") {
             if(requireSameOrigin(req,res))return;

@@ -37,3 +37,7 @@
 /* El panel del admin pinta los párrafos en gris: los errores siguen en rojo oscuro (contraste 7:1). */
 html body .medical-record p.medical-error { color: #8f1f1f; font-weight: 600; }
 html body .medical-record p.medical-status { color: inherit; }
+.medical-pdf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
+.medical-pdf a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid #aebdcc; border-radius: 10px; background: #fff; color: var(--color-deep-blue, #083b7a); font-weight: 600; text-decoration: none; }
+.medical-pdf a:hover { background: var(--color-surface-soft, #eef6fb); border-color: var(--color-deep-blue, #083b7a); }
+.medical-pdf span { color: var(--color-muted, #4f6472); font-size: .9rem; }

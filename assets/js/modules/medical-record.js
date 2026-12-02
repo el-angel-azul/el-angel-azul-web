@@ -179,7 +179,7 @@
       const estado = ficha.revision
         ? `<p class="medical-summary">Última actualización: ${escape(fecha(ficha.actualizadoEn))} por ${ficha.actualizadoPor?.tipo === 'familia' ? 'la familia' : `la agencia (${escape(ficha.actualizadoPor?.nombre || '')})`}.</p>`
         : '<p class="medical-summary medical-empty">Todavía no hay una ficha médica cargada para este pasajero.</p>';
-      root.innerHTML = `<h3>Ficha médica</h3><p class="medical-intro">Datos de salud para cuidar al pasajero durante el viaje. Son confidenciales: solo los ve la agencia y la familia del pasajero.</p>${estado}${formulario(ficha.datos, mode)}`;
+      root.innerHTML = `<h3>Ficha médica</h3><p class="medical-intro">Datos de salud para cuidar al pasajero durante el viaje. Son confidenciales: solo los ve la agencia y la familia del pasajero.</p>${estado}${ficha.revision ? `<p class="medical-pdf"><a href="${path}.pdf" target="_blank" rel="noopener">Abrir PDF para imprimir</a> <span>Muestra lo último guardado.</span></p>` : ''}${formulario(ficha.datos, mode)}`;
       const form = root.querySelector('form');
       form.addEventListener('change', (event) => {
         const n = event.target;

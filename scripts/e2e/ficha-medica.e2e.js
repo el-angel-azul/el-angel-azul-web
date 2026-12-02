@@ -73,6 +73,10 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     assert.equal((await pool.query("select ficha_medica_estado e from pasajeros where legacy_id='medica-pasajero-ui'")).rows[0].e, 'cargada');
     await page.reload(); await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click(); await page.locator('[data-pax-tab="medica"]').click();
     assert.equal(await page.locator('[name="alergias.detalle"]').inputValue(), 'Alergia ficticia al maní');
+    const enlace = page.locator('.medical-pdf a'); await enlace.waitFor();
+    const pdf = await page.request.get(base + await enlace.getAttribute('href'));
+    assert.equal(pdf.status(), 200); assert.equal(pdf.headers()['content-type'], 'application/pdf');
+    assert.equal((await pdf.body()).subarray(0, 5).toString(), '%PDF-');
   });
 
   await caso('Familia: ve la ficha en Mi viaje con los datos de la agencia y la corrige', async () => {
