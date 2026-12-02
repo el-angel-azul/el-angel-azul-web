@@ -16,6 +16,13 @@ async function seedStudentDemo(pool) {
     values('demo-vcp-contrato','66727',$1,$2,'activo') returning id,inscripcion_codigo`, [trip.id, group.id]);
   await pool.query("insert into numeracion_estudiantil(clave,siguiente) values('cliente',43187),($1,1)", ['contrato:' + contract.id]);
 
+  await require('../../lib/group-contract').save(contract.id, {
+    revision:0, fecha_limite_pago:'2027-08-31', suscriptores:[
+      {nombre:'Ana Suscriptora de Prueba',dni:'99006701'},
+      {nombre:'Luis Suscriptor de Prueba',dni:'99006702'}
+    ]
+  }, 'admin');
+
   const configured = [];
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
     const plan = await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);

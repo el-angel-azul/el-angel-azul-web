@@ -14,6 +14,17 @@ test('Villa Carlos Paz: tres planes exactos, pago imputado, total grupal y preci
   try {
     await seedStudentDemo(pool);
     const [contract] = await attention.contracts();
+    const groups = require('../lib/group-contract');
+    const {contract: detailsGroup, options} = await groups.read(contract.id);
+    assert.equal(detailsGroup.fecha_limite_pago,'2027-08-31');
+    assert.equal(detailsGroup.suscriptores.length,2);
+    assert.equal(options.length,3);
+    await assert.rejects(groups.save(contract.id,{
+      revision:1,suscriptores:[detailsGroup.suscriptores[0],detailsGroup.suscriptores[0]]
+    },'admin'), /personas distintas/);
+    await assert.rejects(groups.save(contract.id,{
+      revision:0,suscriptores:detailsGroup.suscriptores
+    },'admin'), error=>error.statusCode===409);
     const statement = await attention.contractStatement(contract.id);
     assert.deepEqual(statement, {
       codigo_contrato: '66727', cuentas: 3, total: '444600000',

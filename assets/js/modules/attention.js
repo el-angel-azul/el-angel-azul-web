@@ -37,8 +37,43 @@
       }else if(view==='cuenta-grupal'){
         const id=params.get('id');
         if(id){
-          const data=await request(API+'/contratos/'+encodeURIComponent(id)+'/cuenta');
-          show(`<section class="at-section"><a class="at-back" href="${link('cuenta-grupal')}">Contratos</a><h1>Cuenta grupal · ${esc(data.codigo_contrato)}</h1>${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}<p>Los totales incluyen únicamente cuentas confirmadas y cobros vigentes.</p></section>`);
+          const endpoint=API+'/contratos/'+encodeURIComponent(id);
+          const [data, info]=await Promise.all([request(endpoint+'/cuenta'),request(endpoint)]);
+          const contract=info.contract;
+          const subscribers=contract.suscriptores || [{},{}];
+          const fields=[['nombre','Nombre completo','text',120],['dni','DNI','text',8],['telefono','Teléfono','tel',40],['email','Correo','email',160]];
+          const edit=info.editable? `<form data-group-contract>
+            ${subscribers.map((row,i)=>`<fieldset><legend>Suscriptor ${i+1}</legend>${fields.map(([key,label,type,length])=>`<label>${label}<input type="${type}" name="${key}${i}" value="${esc(row[key])}" maxlength="${length}" ${key==='dni'?'inputmode="numeric" pattern="[0-9]{7,8}"':''} ${key==='nombre'||key==='dni'?'required':''}></label>`).join('')}</fieldset>`).join('')}
+            <label>Fecha límite de pago<input type="date" name="fecha_limite_pago" value="${esc(contract.fecha_limite_pago)}"></label>
+            <button class="at-button" type="submit">Guardar contrato</button><p data-group-feedback role="status"></p>
+          </form>`:subscribers.map((row,i)=>dl([`Suscriptor ${i+1}`, 'DNI', 'Teléfono', 'Correo'].map((label,index)=>[label,row[fields[index][0]]]))).join('');
+          show(`<section class="at-section"><a class="at-back" href="${link('cuenta-grupal')}">Contratos</a>
+            <h1>Cuenta grupal · ${esc(data.codigo_contrato)}</h1>
+            ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
+            ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
+            <p>Los totales incluyen únicamente cuentas confirmadas y cobros vigentes.</p>
+            <a class="at-button at-secondary" href="${link('pasajeros',{q:data.codigo_contrato})}">Ver pasajeros del contrato</a>
+            </section><section class="at-section"><h2>Opciones de financiación</h2>
+            ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
+            </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
+          const form=content.querySelector('[data-group-contract]');
+          if(form) {
+            let revision=contract.revision;
+            form.onsubmit=async event=>{
+              event.preventDefault();
+              const values=new FormData(form), feedback=form.querySelector('[data-group-feedback]'), button=form.querySelector('button');
+              button.disabled=true; feedback.textContent='Guardando…';
+              try {
+                const saved=await request(endpoint,{revision,fecha_limite_pago:values.get('fecha_limite_pago'),
+                  suscriptores:subscribers.map((_,i)=>Object.fromEntries(fields.map(([key])=>[key,values.get(key+i)])))});
+                revision=saved.revision;
+                await mount(root,renderShell);
+                const current=root.querySelector('[data-group-feedback]');
+                if(current) current.textContent='Contrato actualizado.';
+              } catch(error) { feedback.textContent=error.message; }
+              finally { button.disabled=false; }
+            };
+          }
         }else{
           const data=await request(API+'/contratos');
           show(`<section class="at-section"><h1>Cuenta grupal</h1><p>Elegí un contrato con inscripción abierta.</p>${table(['Contrato','Colegio','Viaje'],data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a></td><td>${esc(row.colegio)}</td><td>${esc(row.destino)}</td></tr>`))}</section>`);

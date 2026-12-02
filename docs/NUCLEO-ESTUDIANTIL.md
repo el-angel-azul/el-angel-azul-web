@@ -30,3 +30,7 @@ un cobro imputado de $675.000 y un saldo grupal de $3.771.000. Verifica
 que cambiar el plan futuro mantenga el total de las cuentas confirmadas.
 Los vencimientos de la demo son ficticios. El módulo no agrega todavía
 suscriptores grupales, segundo vencimiento ni caja con arqueo.
+
+## Ficha del contrato grupal en la demo
+
+En Atención → Cuenta grupal → 66727 se muestran producto, colegio, fecha de salida, fecha límite de pago, financiación, suscriptores y saldo. Administración puede editar los dos suscriptores y la fecha límite. Atención conserva acceso de consulta. La migración 0021 protege estos datos con RLS y la edición exige dos DNI distintos y la revisión vigente. La auditoría registra quién cambió el contrato y su revisión. Los suscriptores no son los tutores individuales ni representan una firma digital. Esta ficha todavía no bloquea la activación de contratos históricos incompletos.

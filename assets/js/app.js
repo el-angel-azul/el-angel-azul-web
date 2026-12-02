@@ -48,8 +48,8 @@
       function loadAttentionResources() {
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
-          ["link", "assets/css/attention.css?v=admin-compartido-2"],
-          ["script", "assets/js/modules/attention.js?v=admin-compartido"]
+          ["link", "assets/css/attention.css?v=contrato-grupal"],
+          ["script", "assets/js/modules/attention.js?v=contrato-grupal"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";

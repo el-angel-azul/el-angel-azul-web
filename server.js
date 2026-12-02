@@ -1429,6 +1429,8 @@ async function handleStudentAccounts(req, res, url) {
   }
 }
 
+const groupContract = require('./lib/group-contract');
+
 async function handleAttention(req,res,url) {
  const session=currentAdminSession(req);
  if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para acceder a Atención."});
@@ -1437,6 +1439,14 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
+ const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
+ if(contractDetail && req.method==='GET') {
+  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),editable:session.role==='admin'});
+ }
+ if(contractDetail && req.method==='POST') {
+  if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede editar el contrato grupal.'});
+  return json(res,200,{ok:true,...await groupContract.save(contractDetail[1],await readJsonBody(req,10000),session.user)});
+ }
  if(req.method==='GET') {
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);

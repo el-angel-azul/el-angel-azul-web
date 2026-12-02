@@ -123,3 +123,10 @@ body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="sea
  .attention .at-review .at-table-scroll table { min-width:340px; }
  .attention .at-contract { align-items:flex-start; flex-direction:column; gap:16px; }
 }
+
+.attention [data-group-contract] { display:grid; gap:16px; }
+.attention [data-group-contract] fieldset { margin:0; padding:16px; min-width:0; border:1px solid var(--admin-line); border-radius:12px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.attention [data-group-contract] legend { font-weight:600; padding-inline:6px; }
+.attention [data-group-contract] > label { max-width:260px; }
+.attention [data-group-contract] > button { justify-self:start; }
+@media(max-width:600px) { .attention [data-group-contract] fieldset { grid-template-columns:1fr; } }
