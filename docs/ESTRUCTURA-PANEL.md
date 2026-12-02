@@ -8,7 +8,7 @@ siguen comprobando la sesión y permisos independientemente de la navegación.
 
 | Unidad | Disponible | Destino de la reorganización |
 |---|---|---|
-| Tradicional | Paquetes y publicación en la web | Inicio comercial, paquetes, ventas y reservas, operaciones, reportes |
+| Tradicional | Paquetes, publicación en la web y cobranzas en Caja | Inicio comercial, paquetes, ventas y reservas, operaciones, reportes |
 | Estudiantil | Inicio, Atención, Inscripciones, Colegios y grupos, Pasajeros, Pagos | Inicio, Comercial, Contratos y grupos, Atención, Finanzas y Caja, Operaciones, Reportes |
 | Compartida | Configuración y sesión | Usuarios, permisos, numeración, cuentas bancarias, reglas, automatizaciones, importaciones y auditoría |
 

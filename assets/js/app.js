@@ -7133,7 +7133,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=2').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=3').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7303,7 +7303,28 @@ ${renderTutorReviewForm(tutor)}
       }
 
       function renderAdminTurismo() {
-        document.getElementById("app").innerHTML = renderAdminShell("turismo", renderAdminTurismoContent());
+        const onCash = currentHashParams().get("vista") === "cobranzas";
+        const tabs = `<nav class="admin-section-tabs" aria-label="Secciones de Turismo tradicional">
+          <a href="#/admin/turismo" ${onCash ? "" : 'class="is-active" aria-current="page"'}>Paquetes</a>
+          <a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>
+        </nav>`;
+        const content = onCash ? `
+          <section class="admin-turismo-panel"><h1>Cobranzas de Turismo</h1><p>Registrá señas y pagos totales en la Caja compartida.</p></section>
+          <section class="admin-turismo-panel" data-tourism-cash><p role="status">Consultando Caja…</p></section>
+          <section class="admin-turismo-panel" data-tourism-sales><p role="alert"></p></section>
+        ` : renderAdminTurismoContent();
+        document.getElementById("app").innerHTML = renderAdminShell("turismo", tabs + content);
+        if (onCash) {
+          bindAdminShell();
+          const root = document.querySelector("[data-tourism-sales]");
+          const cashRoot = document.querySelector("[data-tourism-cash]");
+          import('./modules/tourism-cash.js?v=1').then(({mountTourismCash}) => {
+            if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
+          }).catch(() => {
+            if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
+          });
+          return;
+        }
         bindAdminShell();
         bindAdminTurismo();
         bindTurismoCardCarousels(document.querySelector(".admin-turismo-layout"));

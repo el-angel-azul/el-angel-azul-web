@@ -1279,25 +1279,32 @@ async function handleCashRegister(req, res, url) {
 }
 
 async function handleAdminPayments(req, res, url) {
+  const tourism = url.pathname === "/api/admin/caja/turismo" || url.pathname.startsWith("/api/admin/caja/turismo/");
+  const path = tourism ? url.pathname.replace("/api/admin/caja/turismo","/api/admin/pagos") : url.pathname;
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, { ok: false, error: "Iniciá sesión para ver los pagos." });
+  if (tourism && !["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a cobranzas de Turismo."});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, { ok: false, error: "Los pagos manuales requieren la base de datos habilitada." });
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   try {
-    if (url.pathname === "/api/admin/pagos" && req.method === "GET") return json(res, 200, { ok: true, pagos: await paymentsLedger.list() });
-    if (url.pathname === "/api/admin/pagos" && req.method === "POST") {
-      const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user);
+    if (path === "/api/admin/pagos" && req.method === "GET") {
+      const pagos = await paymentsLedger.list(tourism);
+      const paquetes = tourism ? await paymentsLedger.tourismCatalog() : undefined;
+      return json(res, 200, {ok:true,pagos,paquetes});
+    }
+    if (path === "/api/admin/pagos" && req.method === "POST") {
+      const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user,tourism);
       return json(res, result.creado ? 201 : 200, { ok: true, ...result });
     }
-    const receipt = /^\/api\/admin\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(url.pathname);
+    const receipt = /^\/api\/admin\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(path);
     if (receipt && req.method === "GET") {
       if (!["admin", "agencia"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso al comprobante."});
-      return sendPaymentReceipt(req, res, await paymentsLedger.receipt(receipt[1]));
+      return sendPaymentReceipt(req, res, await paymentsLedger.receipt(receipt[1],tourism));
     }
-    const match = url.pathname.match(/^\/api\/admin\/pagos\/([^/]+)\/anular$/);
+    const match = path.match(/^\/api\/admin\/pagos\/([^/]+)\/anular$/);
     if (match && req.method === "POST") {
       if (session.role !== "admin") return json(res, 403, { ok: false, error: "Solo el administrador puede anular pagos." });
-      const pago = await paymentsLedger.annul(match[1], await readJsonBody(req, 10000), session.user);
+      const pago = await paymentsLedger.annul(match[1], await readJsonBody(req, 10000), session.user,tourism);
       return json(res, 200, { ok: true, pago });
     }
     return json(res, 405, { ok: false, error: "Método no permitido" });
@@ -1637,6 +1644,7 @@ function createAppServer() {
       if (url.pathname === "/api/admin/academico" || url.pathname.startsWith("/api/admin/academico/")) return await handleAcademic(req,res,url);
       if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/admin/portal/")) return await handlePassengerPortal(req,res,url);
       if (url.pathname.startsWith("/api/admin/finanzas/")) return await handleStudentAccounts(req,res,url);
+      if (url.pathname === "/api/admin/caja/turismo" || url.pathname.startsWith("/api/admin/caja/turismo/")) return await handleAdminPayments(req, res, url);
       if (url.pathname === "/api/admin/caja" || url.pathname.startsWith("/api/admin/caja/")) return await handleCashRegister(req, res, url);
       if (url.pathname === "/api/admin/pagos" || url.pathname.startsWith("/api/admin/pagos/")) return await handleAdminPayments(req, res, url);
       if (url.pathname.startsWith("/api/admin/fichas/")) {

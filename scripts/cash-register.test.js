@@ -57,15 +57,39 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call('/api/admin/pagos',{...foreign,cotizacion:'1000.500001'})).status,409);
     const total = (await pool.query("select sum(monto_centavos)::text as total from pagos_manuales where caja_sesion_id=$1",[sessionId])).rows[0].total;
     assert.equal(total,'113142');
+    const packageId = (await pool.query("insert into viajes(categoria,destino,titulo,estado) values('turismo','Iguazú','Paquete de prueba','activo') returning id")).rows[0].id;
+    const tourismPath = root+'/turismo';
+    const tourism = {id:randomUUID(),paqueteId:packageId,cliente:'Cliente ficticio',tipo:'sena',fecha:'2027-07-10',monto:'20',medio:'efectivo',cajaSesionId:sessionId};
+    const catalog = await (await call(tourismPath)).json();
+    assert.ok(catalog.paquetes.some(row=>row.id===packageId));
+    assert.equal((await call(tourismPath,tourism)).status,201);
+    await pool.query("update viajes set titulo='Nombre posterior',estado='inactivo' where id=$1",[packageId]);
+    assert.equal((await call(tourismPath,tourism)).status,200);
+    assert.equal((await call(tourismPath,{...tourism,id:randomUUID()})).status,409);
+    const anonymous = {id:randomUUID(),paquete:'Paquete manual',tipo:'total',fecha:'2027-07-10',monto:'30',medio:'transferencia',cajaSesionId:sessionId};
+    assert.equal((await call(tourismPath,anonymous)).status,201);
+    const tourismLedger = (await (await call(tourismPath)).json()).pagos;
+    assert.equal(tourismLedger.length,2);
+    assert.equal(tourismLedger.find(row=>row.id===tourism.id).paquete_turismo,'Paquete de prueba');
+    const unassigned = tourismLedger.find(row=>row.id===anonymous.id);
+    assert.equal(unassigned.cliente_turismo,null);
+    assert.equal((await call(tourismPath+'/'+tourism.id+'/comprobante.pdf')).status,200);
+    assert.equal((await call('/api/admin/pagos/'+tourism.id+'/comprobante.pdf')).status,404);
+    const studentLedger = (await (await call('/api/admin/pagos')).json()).pagos;
+    assert.ok(studentLedger.every(row=>row.pasajero_id));
+    const quota = (await pool.query('select id from cuotas_pasajeros limit 1')).rows[0];
+    await assert.rejects(pool.query('insert into imputaciones_pagos(id,pago_id,cuota_id,monto_centavos,actor_username) values($1,$2,$3,1,$4)',[randomUUID(),tourism.id,quota.id,'admin']), error=>error.code==='23514');
+    assert.equal((await call(tourismPath+'/'+anonymous.id+'/anular',{version:unassigned._version,motivo:'Prueba de anulación'})).status,200);
+
 
     const expense = {id:randomUUID(),sesionId:sessionId,moneda:'USD',monto:'5.55',concepto:'Gasto operativo ficticio'};
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),monto:'50'})).status,409);
-    assert.deepEqual((await current()).esperado,{ARS:'15006',USD:'1546'});
-    const incomplete = await call(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'150'}});
+    assert.deepEqual((await current()).esperado,{ARS:'17006',USD:'1546'});
+    const incomplete = await call(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'170'}});
     assert.equal(incomplete.status,400);
-    const close = {sesionId:sessionId,contado:{ARS:'150',USD:'15.46'}};
+    const close = {sesionId:sessionId,contado:{ARS:'170',USD:'15.46'}};
     assert.equal((await call(root+'/cerrar',close)).status,200);
     assert.equal((await call(root+'/cerrar',close)).status,200);
     assert.equal((await current()),null);
@@ -73,7 +97,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     const history = (await (await call(root)).json()).historial;
     assert.deepEqual(history[0].arqueo.diferencia,{ARS:'-6',USD:'0'});
-    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['5001','7090','101']);
+    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['7001','7090','101']);
     const audit = (await pool.query("select accion from eventos_administrativos where entidad='caja' and entidad_id=$1 order by id",[sessionId])).rows;
     assert.deepEqual(audit.map(row=>row.accion),['abrir','egreso','cerrar']);
   } finally {

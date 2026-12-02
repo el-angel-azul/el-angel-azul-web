@@ -107,4 +107,5 @@ export async function mountCashRegister(root, onSession) {
     }
   }
   await refresh();
+  return refresh;
 }

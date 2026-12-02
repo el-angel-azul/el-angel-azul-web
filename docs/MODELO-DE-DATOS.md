@@ -8,7 +8,7 @@
 | Adhesión | Inscripción y ficha de adhesión | La aprobación de Atención vincula la ficha con el pasajero y crea la cuenta atómicamente |
 | Identidad | Personas, responsables y sus vínculos | El portal comprueba titularidad y viaje en el servidor |
 | Cuenta y cuotas | Cuenta confirmada, versión de condiciones y cuotas | El saldo deriva de las obligaciones y pagos vigentes. No se guarda un saldo editable |
-| Cobros | Pagos manuales e imputaciones | Un pago se registra una sola vez. La anulación conserva historial y libera imputaciones |
+| Cobros | Pagos manuales e imputaciones | Un pago se registra una sola vez, vinculado a un pasajero o identificado como cobro de Turismo. Solo los pagos de pasajeros admiten imputaciones |
 | Catálogo tradicional | Paquetes del catálogo | Independiente de las cuentas estudiantiles |
 | Comprobantes | Cobro original | El PDF usa su identificador y estado. El portal verifica titularidad y pertenencia del movimiento |
 | Caja | Sesiones de Caja, egresos y referencia opcional en pagos manuales | Una sesión abierta por vez. El arqueo congela los efectivos esperados y contados, ingresos por medio y egresos |

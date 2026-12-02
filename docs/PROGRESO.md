@@ -111,3 +111,21 @@ rechazo de una cotización cambiada con el mismo identificador. En la demo
 ARS 1.010,51. El comprobante reúne el importe recibido y la cotización.
 Próxima tarea: incorporar cobros de paquetes de Turismo tradicional a la
 misma Caja, con seña o pago total y opción de registrar un paquete fuera del catálogo.
+
+### Cobranzas de Turismo
+
+Turismo tradicional → Cobranzas usa la misma sesión y el mismo registro de
+pagos. La migración local 0024 permite un cobro vinculado a un pasajero o un
+cobro de Turismo, nunca ambos. Turismo exige Caja abierta y admite un paquete
+activo del catálogo o una descripción manual, seña o pago total y un nombre
+de cliente opcional. Conserva el título cobrado aunque cambie el catálogo.
+Los paquetes con movimientos vinculados admiten inactivación y se conservan
+como referencia histórica. Los cobros de Turismo quedan fuera de la cuenta
+estudiantil, incluso al intentar una imputación directa en SQL.
+
+La demo 3070 verificó un pago total anónimo de ARS 35.000 en efectivo por
+paquete manual y una seña de ARS 5.000 por transferencia para un paquete
+activo. La prueba HTTP comprobó también reintentos, cierre consolidado,
+anulación y aislamiento de ambos comprobantes. Suite 307/307. Quedan
+pendientes la gestión completa de reservas de Turismo, verificación de
+transferencias y ajustes posteriores al cierre.

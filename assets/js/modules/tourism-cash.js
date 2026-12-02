@@ -1,0 +1,143 @@
+import {mountCashRegister} from './cash-register.js?v=3';
+
+const endpoint = '/api/admin/caja/turismo';
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
+}[char]));
+const amount = cents => (Number(cents)/100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+async function request(suffix = '', body) {
+  const response = await fetch(endpoint+suffix,{
+    credentials:'same-origin',cache:'no-store',
+    ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'No se pudo consultar la cobranza.');
+  return data;
+}
+
+export async function mountTourismCash(root, cashRoot, {canAnnul}) {
+  let sessionId = '';
+  let busy = false;
+  let operationId = crypto.randomUUID();
+
+  function updateAvailability() {
+    const button = root.querySelector('[data-tourism-save]');
+    if (!button) return;
+    button.disabled = !sessionId || busy;
+    root.querySelector('[data-tourism-cash-state]').textContent = sessionId ? '' : 'Abrí Caja para registrar un cobro.';
+  }
+
+  const cashReady = mountCashRegister(cashRoot, id => { sessionId = id; updateAvailability(); });
+
+  async function render(message = '') {
+    if (!root.isConnected) return;
+    const {paquetes,pagos} = await request();
+    if (!root.isConnected) return;
+    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
+    root.innerHTML = `
+      <h2>Registrar cobro de Turismo</h2>
+      <p role="status">${escape(message)}</p>
+      <p data-tourism-cash-state></p>
+      <form data-tourism-payment class="admin-pasajeros-form">
+        <fieldset class="admin-payment-fields">
+          <label class="admin-payment-wide">Paquete<select name="paqueteId"><option value="">Ingresar descripción manual</option>${paquetes.map(item=>`<option value="${escape(item.id)}">${escape(item.titulo)}</option>`).join('')}</select></label>
+          <label class="admin-payment-wide" data-manual-package>Descripción del paquete<input name="paquete" maxlength="200" required></label>
+          <label>Cliente (opcional)<input name="cliente" maxlength="120"></label>
+          <label>Tipo de cobro<select name="tipo" required><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
+          <label>Fecha<input name="fecha" type="date" value="${escape(today)}" required></label>
+          <label>Importe recibido<input name="monto" inputmode="decimal" required></label>
+          <label>Código de moneda<input name="moneda" value="ARS" maxlength="3" pattern="[A-Za-z]{3}" required></label>
+          <label data-tourism-rate hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" disabled></label>
+          <label data-tourism-rate hidden><input name="cotizacionConfirmada" type="checkbox" disabled> Confirmo la cotización acordada con el dueño</label>
+          <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="otro">Otro</option></select></label>
+          <label>Referencia (opcional)<input name="referencia" maxlength="120"></label>
+          <div><button type="submit" data-tourism-save class="admin-pasajeros-primary">Guardar cobro</button></div>
+        </fieldset>
+        <p role="alert"></p>
+      </form>
+      <h3>Últimos 100 cobros de Turismo</h3>
+      ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
+          <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span></td>
+          <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
+          <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
+          <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && pago.caja_sesion_id === sessionId ? `<details><summary>Anular cobro</summary>
+            <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form"><label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>Todavía no hay cobros de Turismo.</p>'}`;
+    const form = root.querySelector('[data-tourism-payment]');
+    form.elements.paqueteId.onchange = () => {
+      const manual = !form.elements.paqueteId.value;
+      form.querySelector('[data-manual-package]').hidden = !manual;
+      form.elements.paquete.disabled = !manual;
+      form.elements.paquete.required = manual;
+    };
+    form.elements.moneda.oninput = () => {
+      const foreign = form.elements.moneda.value.trim().toUpperCase() !== 'ARS';
+      for (const label of form.querySelectorAll('[data-tourism-rate]')) {
+        label.hidden = !foreign;
+        label.querySelector('input').disabled = !foreign;
+        label.querySelector('input').required = foreign;
+      }
+      form.elements.cotizacionConfirmada.checked = false;
+    };
+    form.elements.cotizacion.oninput = () => { form.elements.cotizacionConfirmada.checked = false; };
+    updateAvailability();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!sessionId || busy) return;
+      const fields = Object.fromEntries(new FormData(form));
+      const monto = window.ElAngelAzulPayments.amountText(fields.monto);
+      const alert = form.querySelector('[role=alert]');
+      if (!monto) { alert.textContent = 'Ingresá un importe válido.'; return; }
+      const fieldset = form.querySelector('fieldset');
+      busy = true;
+      fieldset.disabled = true;
+      alert.textContent = '';
+      try {
+        await request('', {...fields,id:operationId,cajaSesionId:sessionId,monto,
+          cotizacion:fields.cotizacion?.trim().replace(',','.'),
+          cotizacionConfirmada:fields.cotizacionConfirmada === 'on'});
+        operationId = crypto.randomUUID();
+        const refreshCash = await cashReady;
+        await refreshCash('Cobro registrado en Caja.');
+        await render('Cobro guardado.');
+      } catch (error) {
+        alert.textContent = error.message;
+      } finally {
+        busy = false;
+        fieldset.disabled = false;
+        updateAvailability();
+      }
+    };
+    for (const annulForm of root.querySelectorAll('[data-tourism-annul]')) {
+      annulForm.onsubmit = async event => {
+        event.preventDefault();
+        if (busy) return;
+        const button = annulForm.querySelector('button');
+        const pago = pagos.find(row=>row.id===annulForm.dataset.tourismAnnul);
+        busy = true;
+        button.disabled = true;
+        try {
+          await request('/'+encodeURIComponent(pago.id)+'/anular',{motivo:annulForm.elements.motivo.value,version:pago._version});
+          const refreshCash = await cashReady;
+          await refreshCash('Cobro anulado.');
+          await render('Anulación guardada.');
+        } catch (error) {
+          annulForm.querySelector('[role=alert]').textContent = error.message;
+        } finally {
+          busy = false;
+          button.disabled = false;
+          updateAvailability();
+        }
+      };
+    }
+  }
+
+  try {
+    await cashReady;
+    await render();
+  } catch (error) {
+    if (root.isConnected) root.querySelector('[role=alert]').textContent = error.message;
+  }
+}
