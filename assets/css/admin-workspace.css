@@ -569,3 +569,7 @@ body[data-app-entry="admin"] .admin-pasajeros-table-wrap {
   background-color: #fff;
 }
 body[data-app-entry="admin"] .admin-pasajeros-table thead th { background: var(--admin-wash); }
+
+/* Acento de marca (rosa de la esfera), usado con poca frecuencia: ícono del menú activo y una marca corta bajo el título de cada pantalla. */
+body[data-app-entry="admin"] .admin-sidebar a.active > .admin-nav-icon { color: var(--color-accent-strong); }
+body[data-app-entry="admin"] .admin-main h1::after { content: ""; display: block; width: 36px; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--color-accent); }

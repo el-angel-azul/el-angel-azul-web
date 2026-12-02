@@ -2917,7 +2917,7 @@
           <section class="admin-turismo-panel admin-colegios">
             <div class="admin-pasajeros-table-head">
               <div>
-                <h2>Colegios</h2>
+                <h1>Colegios</h1>
                 <p>Lista que ven las familias al inscribirse. ${sinVincular ? `<strong>${sinVincular} ficha(s)</strong> tienen un colegio escrito a mano sin vincular (se resuelven desde Inscripciones).` : "No hay colegios escritos a mano pendientes de vincular."}</p>
               </div>
               <label class="admin-colegios-toggle"><input type="checkbox" data-admin-colegios-inactivos ${adminColegiosVerInactivos ? "checked" : ""}> Mostrar dados de baja</label>
