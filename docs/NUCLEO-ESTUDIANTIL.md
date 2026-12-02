@@ -15,3 +15,18 @@ Los dos meses y los $20.000 son referencias actuales configurables. Primer venci
 ## Verificación y avance
 
 La prueba HTTP de Atención usa un contrato ficticio 66727, aprueba dos veces en simultáneo y comprueba que el pasajero conserve 66727-01 y el cliente 43187 junto con sus cuotas. También verifica rechazo por permisos y reversión ante condiciones desactualizadas. Falta ampliar al escenario de Villa Carlos Paz con las tres financiaciones, suscriptores, los dos vencimientos, recibos y estado grupal, además de comprobar el recorrido nuevo en navegador.
+
+## Demostración local 66727
+
+Desde esta rama: `PORT=3064 npm run dev -- --libre --nucleo`. Abrir
+[Atención local](http://localhost:3064/admin/#/admin/atencion).
+En Cuenta grupal abrir 66727. En Inscripciones queda Mateo para ensayar la
+aprobación. En Pasajeros buscar 66727 para consultar los tres contratos
+individuales y las cuentas. En Panel general → Pagos se puede registrar otro
+cobro ficticio. Reiniciar descarta los cambios de la base en memoria.
+
+El caso de prueba genera tres planes (2, 6 y 12 cuotas), tres cuentas,
+un cobro imputado de $675.000 y un saldo grupal de $3.771.000. Verifica
+que cambiar el plan futuro mantenga el total de las cuentas confirmadas.
+Los vencimientos de la demo son ficticios. El módulo no agrega todavía
+suscriptores grupales, segundo vencimiento ni caja con arqueo.

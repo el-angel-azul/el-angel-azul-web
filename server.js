@@ -1439,6 +1439,8 @@ async function handleAttention(req,res,url) {
  try {
  if(req.method==='GET') {
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
+  const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
+  if(statement)return json(res,200,{ok:true,...await attention.contractStatement(statement[1])});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});

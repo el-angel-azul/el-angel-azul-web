@@ -1,0 +1,59 @@
+const { randomUUID } = require('node:crypto');
+const db = require('../../lib/db');
+const accounts = require('../../lib/student-accounts');
+const attention = require('../../lib/attention');
+const ledger = require('../../lib/payments-ledger');
+const fixture = require('./ficha-ficticia');
+
+async function seedStudentDemo(pool) {
+  const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
+  const school = await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
+  const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
+    values('demo-vcp','estudiantil','Primaria','Villa Carlos Paz 2027','Villa Carlos Paz Primaria 2027',2027,'activo','2027-09-15','2027-09-20') returning id`);
+  const group = await first(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division,pasajeros_esperados)
+    values('demo-vcp-grupo',$1,$2,'6°','A',4) returning id`, [trip.id, school.id]);
+  const contract = await first(`insert into contratos(legacy_id,codigo_contrato,viaje_id,grupo_id,estado)
+    values('demo-vcp-contrato','66727',$1,$2,'activo') returning id,inscripcion_codigo`, [trip.id, group.id]);
+  await pool.query("insert into numeracion_estudiantil(clave,siguiente) values('cliente',43187),($1,1)", ['contrato:' + contract.id]);
+
+  const configured = [];
+  for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
+    const plan = await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);
+    const current = (await accounts.plans()).find(row => row.id === plan.id);
+    configured.push(await accounts.configure(plan.id, {
+      version: current.version, planVersion: current.planVersion, moneda: 'ARS', total: String(count * amount),
+      condiciones: 'Demostración. Vencimientos ficticios con última cuota en agosto de 2027.',
+      cuotas: Array.from({length: count}, (_, i) => ({
+        concepto: 'Cuota ' + (i + 1),
+        vencimiento: new Date(Date.UTC(2027, 8 - count + i, 10)).toISOString().slice(0, 10),
+        monto: String(amount)
+      }))
+    }, 'admin'));
+  }
+
+  const context = await db.contextoInscripcion({codigo: contract.inscripcion_codigo});
+  for (const [index, name] of ['Lucía', 'Bruno', 'Sofía', 'Mateo'].entries()) {
+    const plan = configured[index % configured.length];
+    const data = fixture({colegioId: school.id, planPagoId: plan.id, documento: String(45996701 + index)});
+    const record = await db.insertFichaPublica({
+      ...data, pasajeroNombre: name, pasajeroApellido: 'Demo Villa Carlos Paz',
+      pasajeroNacimiento: '2015-03-14', nivel: 'Primaria', destino: 'Villa Carlos Paz', grado: '6°',
+      inscripcionCodigo: contract.inscripcion_codigo
+    }, context);
+    if (index === 3) break;
+    const detail = await attention.ficha(record.id);
+    const approved = await attention.review(record.id, {
+      estado: 'aprobada', familiaConfirmo: true, version: detail.version,
+      planVersion: plan.planVersion, planCondicionesVersion: plan.version
+    }, 'admin');
+    if (index === 0) {
+      const { pago } = await ledger.create({
+        id: randomUUID(), pasajeroId: approved.pasajeroId, fecha: '2027-07-10',
+        monto: '675000', medio: 'efectivo', concepto: 'Cobro ficticio cuota 1'
+      }, 'admin');
+      const summary = await accounts.summary(approved.pasajeroId);
+      await accounts.allocate({id: randomUUID(), pagoId: pago.id, cuotaId: summary.cuotas[0].id, monto: '675000'}, 'admin');
+    }
+  }
+}
+module.exports = { seedStudentDemo };
