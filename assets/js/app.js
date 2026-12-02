@@ -44,8 +44,30 @@
       }
 
 
+      let attentionResources = null;
+      function loadAttentionResources() {
+        if (attentionResources) return attentionResources;
+        attentionResources = Promise.all([
+          ["link", "assets/css/attention.css?v=20261202"],
+          ["script", "assets/js/modules/attention.js?v=20261202"]
+        ].map(([tag, url]) => new Promise((resolve, reject) => {
+          const node = document.createElement(tag);
+          node.dataset.attentionResource = "true";
+          if (tag === "link") { node.rel = "stylesheet"; node.href = url; }
+          else node.src = url;
+          node.onload = resolve;
+          node.onerror = () => reject(new Error("No pudimos cargar Atención. Volvé a intentar."));
+          document.head.append(node);
+        }))).catch(error => {
+          attentionResources = null;
+          document.querySelectorAll("[data-attention-resource]").forEach(node => node.remove());
+          throw error;
+        });
+        return attentionResources;
+      }
+
       function isAdminPath(path) {
-        return path === "/admin" ||
+        return path === "/admin/atencion" || path === "/admin" ||
           path === "/admin-turismo" ||
           path === "/admin/turismo" ||
           path === "/admin/fichas" ||
@@ -2123,6 +2145,7 @@
 
 
       const adminModules = [
+        { id:"atencion", label:"Atención estudiantil", path:"/admin/atencion", icon:"assignment", adminOnly:true },
         {
           id: "home",
           label: "Resumen",
@@ -2421,6 +2444,7 @@
           }
           window.ElAngelAzulPersistence.clearPrivateCollections();
           window.ElAngelAzulAccounts?.clear();
+          window.ElAngelAzulAttention?.clear();
           window.ElAngelAzulAcademic?.clear();
           window.ElAngelAzulContractInformation?.clear();
           window.ElAngelAzulDocuments?.clear("admin");
@@ -5639,7 +5663,7 @@ ${renderTutorReviewForm(tutor)}
         }).join("");
       }
 
-      // Ficha v2: planes de pago por contrato (1 a 18 cuotas). Se eligen en la
+      // Ficha v2: planes de pago por contrato (1 a 24 cuotas). Se eligen en la
       // ficha pública y quedan visibles en Fichas y Pasajeros.
       function renderAdminContratoPlanes(contract) {
         const planes = adminPlanesPago.filter((plan) => plan.contrato_id === contract.id);
@@ -5663,7 +5687,7 @@ ${renderTutorReviewForm(tutor)}
             ` : "<p>Este contrato todavía no tiene planes cargados.</p>"}
             <div class="admin-contrato-plan-form">
               <label><span>Nombre del plan</span><input data-plan-nombre maxlength="80" placeholder="Ej.: 12 cuotas sin interés"></label>
-              <label><span>Cuotas</span><input data-plan-cuotas type="number" min="1" max="18" step="1" placeholder="1 a 18"></label>
+              <label><span>Cuotas</span><input data-plan-cuotas type="number" min="1" max="24" step="1" placeholder="1 a 24"></label>
               <label><span>Descripción (opcional)</span><input data-plan-descripcion maxlength="200"></label>
               <button type="button" data-plan-agregar>Agregar plan</button>
             </div>
@@ -5919,8 +5943,8 @@ ${renderTutorReviewForm(tutor)}
           const cuotas = Number(document.querySelector("[data-plan-cuotas]")?.value || 0);
           const descripcion = document.querySelector("[data-plan-descripcion]")?.value.trim() || "";
           const errorNode = document.querySelector("[data-plan-error]");
-          if (nombre.length < 2 || !Number.isInteger(cuotas) || cuotas < 1 || cuotas > 18) {
-            errorNode.textContent = "Cargá un nombre y una cantidad de cuotas entre 1 y 18.";
+          if (nombre.length < 2 || !Number.isInteger(cuotas) || cuotas < 1 || cuotas > 24) {
+            errorNode.textContent = "Cargá un nombre y una cantidad de cuotas entre 1 y 24.";
             errorNode.hidden = false;
             return;
           }
@@ -8950,6 +8974,7 @@ ${renderTutorReviewForm(tutor)}
 
       async function render() {
         const path = currentPath();
+        window.ElAngelAzulAttention?.clear();
         if (path === "/" || path.startsWith("/turismo")) turismoPublicPackagesCache = null;
         const page = routes[path] || routes["/"];
         document.body.classList.toggle("home-page", path === "/");
@@ -9059,6 +9084,22 @@ ${renderTutorReviewForm(tutor)}
           }
           if (!adminCanAccessPath(path)) {
             location.replace(adminRouteHref("/admin"));
+            return;
+          }
+          if (session.role === "atencion" && path !== "/admin/atencion") {
+            location.replace(adminRouteHref("/admin/atencion"));
+            return;
+          }
+          if (path === "/admin/atencion") {
+            try {
+              await loadAttentionResources();
+              if (currentPath() !== "/admin/atencion") return;
+              await window.ElAngelAzulAttention.mount(document.getElementById("app"), session);
+            } catch (error) {
+              document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;
+              document.querySelector("[data-attention-retry]").onclick = render;
+            }
+            bindAdminShell();
             return;
           }
           await hydrateGoogleSheetsData();
