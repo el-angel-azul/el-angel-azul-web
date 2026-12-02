@@ -2421,8 +2421,14 @@
           wrap.setAttribute("aria-label", titulo ? `Tabla: ${titulo}` : "Tabla");
         });
         const panel = document.querySelector("[data-admin-fichas-detail], [data-admin-pasajeros-profile]");
-        const fondo = [".admin-shell-header", ".admin-sidebar", ".admin-main > :not(.admin-fichas-scrim):not(.admin-modal-backdrop):not([data-admin-fichas-detail]):not([data-admin-pasajeros-profile])"];
-        document.querySelectorAll(fondo.join(",")).forEach((nodo) => { nodo.inert = Boolean(panel); });
+        const main = document.querySelector(".admin-main");
+        document.querySelectorAll(".admin-shell-header, .admin-sidebar").forEach((nodo) => { nodo.inert = Boolean(panel); });
+        // El panel puede estar anidado dentro de una sección: se vuelve inerte cada hermano de su rama, salvo la capa oscura y los modales.
+        for (let actual = panel; actual && main && actual !== main; actual = actual.parentElement) {
+          [...actual.parentElement.children].forEach((hermano) => {
+            if (hermano !== actual && !hermano.matches(".admin-fichas-scrim, .admin-modal-backdrop")) hermano.inert = true;
+          });
+        }
       }
 
       function bindAdminShell() {
@@ -4198,7 +4204,7 @@
         `;
 
         return `
-          <div class="admin-fichas-scrim" data-ficha-cerrar aria-hidden="true"></div>
+          <div class="admin-fichas-scrim" data-ficha-scrim aria-hidden="true"></div>
           <section class="admin-turismo-panel admin-fichas-detail" data-admin-fichas-detail role="dialog" aria-label="Ficha de ${escapeHtml(fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "pasajero")}">
             <div class="admin-fichas-detail-head">
               <div>
@@ -5113,7 +5119,7 @@ ${renderTutorReviewForm(tutor)}
         if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
         const panel = (id, inner) => `<div class="admin-pasajeros-profile-grid" role="tabpanel" data-pax-panel="${id}" ${adminPasajerosTab === id ? "" : "hidden"}>${inner}</div>`;
         return `
-          <div class="admin-fichas-scrim" data-admin-pasajeros-close-profile aria-hidden="true"></div>
+          <div class="admin-fichas-scrim" data-admin-pasajeros-scrim aria-hidden="true"></div>
           <section class="admin-turismo-panel admin-pasajeros-profile" data-admin-pasajeros-profile role="dialog" aria-label="Ficha de ${escapeHtml(adminPasajeroNombreCompleto(passenger))}">
             <div class="admin-pasajeros-profile-top">
             <div class="admin-pasajeros-section-head">
@@ -6574,7 +6580,7 @@ ${renderTutorReviewForm(tutor)}
           renderAdminPasajeros();
         });
         bindAdminPasajerosProfileButtons();
-        document.querySelectorAll("[data-admin-pasajeros-close-profile]").forEach((button) => button.addEventListener("click", () => {
+        document.querySelectorAll("[data-admin-pasajeros-close-profile], [data-admin-pasajeros-scrim]").forEach((button) => button.addEventListener("click", () => {
           adminPasajerosSelectedDni = "";
           adminPasajerosSelectedKey = "";
           adminPasajerosEditMode = false;
@@ -6744,7 +6750,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminFichasRecibidas();
           });
         });
-        document.querySelectorAll("[data-ficha-cerrar]").forEach((button) => {
+        document.querySelectorAll("[data-ficha-cerrar], [data-ficha-scrim]").forEach((button) => {
           button.addEventListener("click", () => {
             adminFichasManuallyClosed = true;
             adminFichasSelectedId = "";
