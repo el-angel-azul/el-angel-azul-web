@@ -4452,27 +4452,33 @@
       }
 
       function renderAdminFichasFilters(colegios = [], viajes = []) {
+        const activos = [adminFichasFilterColegio, adminFichasFilterViaje, adminFichasSinVincular].filter(Boolean).length;
         return `
           <div class="admin-fichas-filters" aria-label="Filtros de fichas">
             <label>Buscar por nombre, apellido, DNI o colegio
               <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666" data-admin-fichas-search>
             </label>
-            <label>Colegio
-              <select data-admin-fichas-filter-colegio>
-                <option value="">Todos los colegios</option>
-                ${colegios.map((colegio) => `<option value="${escapeHtml(colegio)}" ${colegio === adminFichasFilterColegio ? "selected" : ""}>${escapeHtml(colegio)}</option>`).join("")}
-              </select>
-            </label>
-            <label>Viaje
-              <select data-admin-fichas-filter-viaje>
-                <option value="">Todos los viajes</option>
-                ${viajes.map((viaje) => `<option value="${escapeHtml(viaje)}" ${viaje === adminFichasFilterViaje ? "selected" : ""}>${escapeHtml(viaje)}</option>`).join("")}
-              </select>
-            </label>
-            <label class="admin-fichas-sin-vincular">
-              <input type="checkbox" data-admin-fichas-sin-vincular ${adminFichasSinVincular ? "checked" : ""}>
-              Solo colegio sin vincular
-            </label>
+            <details class="admin-fichas-more" ${activos ? "open" : ""}>
+              <summary>Más filtros${activos ? ` (${activos})` : ""}</summary>
+              <div class="admin-fichas-more-body">
+                <label>Colegio
+                  <select data-admin-fichas-filter-colegio>
+                    <option value="">Todos los colegios</option>
+                    ${colegios.map((colegio) => `<option value="${escapeHtml(colegio)}" ${colegio === adminFichasFilterColegio ? "selected" : ""}>${escapeHtml(colegio)}</option>`).join("")}
+                  </select>
+                </label>
+                <label>Viaje
+                  <select data-admin-fichas-filter-viaje>
+                    <option value="">Todos los viajes</option>
+                    ${viajes.map((viaje) => `<option value="${escapeHtml(viaje)}" ${viaje === adminFichasFilterViaje ? "selected" : ""}>${escapeHtml(viaje)}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="admin-fichas-sin-vincular">
+                  <input type="checkbox" data-admin-fichas-sin-vincular ${adminFichasSinVincular ? "checked" : ""}>
+                  Solo colegio sin vincular
+                </label>
+              </div>
+            </details>
           </div>
         `;
       }
@@ -5208,11 +5214,6 @@ ${renderTutorReviewForm(tutor)}
           const dni = String(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni || "").trim();
           return dni && passengerDnis.has(dni) && (ficha.estadoRevision || "pendiente") !== "aprobada";
         }).length;
-        const fichaSummary = fichas.reduce((summary, ficha) => {
-          const estado = ficha.estadoRevision || "pendiente";
-          summary[estado] = (summary[estado] || 0) + 1;
-          return summary;
-        }, { pendiente: 0, revisada: 0, observada: 0, duplicada: 0, aprobada: 0, rechazada: 0 });
         const filterMap = {
           nuevas: { label: "Nuevas", states: ["pendiente"] },
           revision: { label: "En revisión", states: ["revisada"] },
@@ -5240,32 +5241,16 @@ ${renderTutorReviewForm(tutor)}
         const selectedFicha = adminFichasManuallyClosed ? null : selectedFichaCandidate || null;
         adminFichasSelectedId = selectedFicha?.id || "";
         document.getElementById("app").innerHTML = renderAdminShell("fichas", `
-          <section class="admin-turismo-panel">
-            <h1>Inscripciones</h1>
-            <p>Bandeja operativa para revisar fichas, asignar grupo y aprobar la creación del pasajero.</p>
-            <div class="admin-fichas-flow-summary">
-              <span>${fichaSummary.pendiente || 0} nuevas</span>
-              <span>${fichaSummary.revisada || 0} en revisión/asignación</span>
-              <span>${fichaSummary.observada || 0} observadas</span>
-              <span>${fichaSummary.duplicada || 0} duplicadas</span>
-              <span>${fichaSummary.aprobada || 0} aprobadas</span>
-              <span>${fichaSummary.rechazada || 0} rechazadas</span>
-              <span>${fichasConPasajeroExistente} con DNI ya cargado</span>
-            </div>
-            <div class="admin-sync-status is-${escapeHtml(googleSheetsSyncState.status)}">
-              <span>${escapeHtml(googleSheetsSyncState.message)}</span>
-            </div>
-            ${adminFichasMessage ? `<div class="admin-fichas-message">${escapeHtml(adminFichasMessage)}</div>` : ""}
-          </section>
-
           <section class="admin-turismo-panel admin-pasajeros-table-panel">
             <div class="admin-pasajeros-table-head">
               <div>
-                <h2>Bandeja de fichas</h2>
-                <p>Filtrá por estado y ejecutá la acción siguiente sin salir de la tabla.</p>
+                <h1>Inscripciones</h1>
+                <p>Revisá cada ficha, asignale un grupo y aprobala para crear al pasajero.</p>
               </div>
               <strong>${esTutor ? `${adminFichasTutor.length} fichas de tutor` : `${visibleFichas.length} / ${fichas.length} fichas`}</strong>
             </div>
+            ${adminFichasMessage ? `<div class="admin-fichas-message" role="status">${escapeHtml(adminFichasMessage)}</div>` : ""}
+            ${!esTutor && fichasConPasajeroExistente ? `<p class="admin-fichas-search-note">${adminPlural(fichasConPasajeroExistente, "ficha tiene", "fichas tienen")} un DNI que ya está cargado como pasajero.</p>` : ""}
             <div class="admin-fichas-tabs admin-fichas-tipo" role="group" aria-label="Tipo de ficha">
               <button type="button" class="${esTutor ? "" : "is-active"}" data-admin-fichas-tipo="pax" aria-pressed="${esTutor ? "false" : "true"}">Pasajeros (PAX) <span>${fichas.length}</span></button>
               <button type="button" class="${esTutor ? "is-active" : ""}" data-admin-fichas-tipo="tutor" aria-pressed="${esTutor ? "true" : "false"}">Tutores <span>${adminFichasTutor.length}</span></button>

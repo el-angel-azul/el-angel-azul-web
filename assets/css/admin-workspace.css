@@ -488,3 +488,15 @@ body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger:hover { ba
   body[data-app-entry="admin"] .admin-shell-session { flex-wrap: wrap; }
   body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link span { display: none; }
 }
+
+/* Inscripciones: buscador siempre a la vista, filtros secundarios plegados. */
+body[data-app-entry="admin"] .admin-fichas-filters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+body[data-app-entry="admin"] .admin-fichas-filters > label { max-width: 520px; }
+body[data-app-entry="admin"] .admin-fichas-more > summary {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 4px; cursor: pointer;
+  color: var(--admin-accent); font-size: 14px; font-weight: 600; list-style: none;
+}
+body[data-app-entry="admin"] .admin-fichas-more > summary::-webkit-details-marker { display: none; }
+body[data-app-entry="admin"] .admin-fichas-more > summary::before { content: "▸"; margin-right: 6px; font-size: 12px; transition: transform 160ms ease; }
+body[data-app-entry="admin"] .admin-fichas-more[open] > summary::before { transform: rotate(90deg); }
+body[data-app-entry="admin"] .admin-fichas-more-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; gap: 16px; padding: 8px 0 4px; }
