@@ -1,9 +1,9 @@
 // Organización operativa. Los borradores privados viven solo en esta sesión.
 (() => {
-  const fresh = () => ({ tab: 'promociones', selected: {}, drafts: {}, data: null });
+  const fresh = () => ({ tab: 'promociones', selected: {}, drafts: {}, data: null, controlQuery: '' });
   let state = fresh();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
-  const title = { promociones: 'Promociones', contingentes: 'Salidas', grupos: 'Vincular grupos', pasajeros: 'Asignar pasajeros' };
+  const title = { promociones: 'Promociones', contingentes: 'Salidas', grupos: 'Vincular grupos', pasajeros: 'Asignar pasajeros', control: 'Control previo a la salida' };
   const option = (id, name, selected) => `<option value="${escape(id)}" ${id === selected ? 'selected' : ''}>${escape(name)}</option>`;
   const label = (text, content) => `<label>${text}${content}</label>`;
   const select = (name, rows, selected, empty = 'Elegí una opción') => `<select name="${name}">${option('', empty, selected)}${rows.map(row => option(row.id, row.label, selected)).join('')}</select>`;
@@ -60,12 +60,79 @@
     if (form.elements.namedItem('activo')) value.activo = form.elements.activo.checked;
     if (state.tab === 'grupos') value.contingentes = [...form.querySelectorAll('[name="contingentes"]:checked')].map(node => node.value);
   }
+  const tabs = type => `<nav class="academic-tabs" aria-label="Organización del viaje">${Object.entries(title).map(([key,name])=>
+    `<button type="button" data-academic-tab="${key}" aria-pressed="${key===type}">${name}</button>`).join('')}</nav>`;
+  function bindTabs(root) {
+    root.querySelectorAll('[data-academic-tab]').forEach(button=>button.onclick=()=>{state.tab=button.dataset.academicTab;render(root);});
+  }
+
+  function renderControl(root) {
+    const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
+      no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
+      al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
+    const control = {bloqueado:'Bloqueado',requiere_revision:'Requiere revisión',sin_bloqueo_registrado:'Sin bloqueo registrado'};
+    const documentary = {completa:'Completa',pendiente:'Pendiente',rechazada:'Rechazada'};
+    const medical = {cargada:'Cargada',pendiente:'Pendiente',observada:'Observada'};
+    const requirements = {dni_frente:'DNI frente',dni_dorso:'DNI dorso',ficha_medica:'Ficha médica adjunta',
+      autorizacion:'Autorización',comprobante_pago:'Comprobante de transferencia',otro:'Otro documento'};
+    const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
+    const choices = state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
+    root.innerHTML = `<h2>Promociones y salidas</h2>${tabs('control')}
+      <h3>Control previo a la salida</h3><p>Consultá a los pasajeros asignados y revisá su situación actual antes de viajar.</p>
+      <form data-departure-control class="academic-toolbar">
+        ${label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
+        ${label('Buscar pasajero',input('q',state.controlQuery,'type="search" maxlength="100" placeholder="Nombre, DNI, colegio o contrato"'))}
+        <button type="submit">Consultar</button>
+      </form><section data-departure-result aria-live="polite"></section>`;
+    bindTabs(root);
+    const form = root.querySelector('[data-departure-control]');
+    const result = root.querySelector('[data-departure-result]');
+    let ticket = 0;
+    async function load(offset=0) {
+      const current = ++ticket;
+      const id = form.elements.contingente.value;
+      state.selected.control = id;
+      state.controlQuery = form.elements.q.value;
+      if (!id) { result.innerHTML = '<p>Elegí un contingente para revisar sus pasajeros.</p>'; return; }
+      result.innerHTML = '<p role="status">Consultando el estado de la salida…</p>';
+      try {
+        const query = new URLSearchParams({q:state.controlQuery,offset});
+        const data = await request('/contingentes/'+encodeURIComponent(id)+'/control?'+query);
+        if (current!==ticket || !result.isConnected) return;
+        result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.activo?'':' · Salida inactiva'}</p>
+          ${data.pasajeros.length ? `<div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Pasajeros asignados"><table class="admin-pasajeros-table">
+            <caption>Pasajeros asignados</caption><thead><tr><th>Pasajero</th><th>Finanzas</th><th>Documentación</th><th>Control de salida</th></tr></thead>
+            <tbody>${data.pasajeros.map(row=>`<tr>
+              <td><strong>${escape([row.nombre,row.apellido].filter(Boolean).join(' '))}</strong>
+                <span>${escape([row.colegio,[row.curso,row.division].filter(Boolean).join(' '),row.codigo_contrato].filter(Boolean).join(' · '))}</span></td>
+              <td><strong>${escape(financial[row.estado_financiero])}</strong><span>Saldo: ${formatMoney(row.saldo_centavos)}</span>
+                ${Number(row.vencido_centavos)>0?`<span>Cuotas vencidas: ${formatMoney(row.vencido_centavos)}</span>`:''}</td>
+              <td><span>General: ${escape(documentary[row.documentacion_estado] || 'Por revisar')}</span>
+                <span>Ficha médica: ${escape(medical[row.ficha_medica_estado] || 'Por revisar')}</span>
+                ${row.requisitos.length ? `<details><summary>Requisitos del contrato</summary>
+                  <ul>${row.requisitos.map(item=>`<li>${escape(requirements[item.tipo] || item.tipo)} · ${escape(item.estado)}</li>`).join('')}</ul></details>`:''}</td>
+              <td><strong>${escape(control[row.control])}</strong></td>
+            </tr>`).join('')}</tbody></table></div>` : '<p>No hay pasajeros asignados que coincidan con la búsqueda.</p>'}
+          ${offset ? '<button type="button" data-departure-prev>Anterior</button>' : ''}
+          ${data.siguiente!==null ? '<button type="button" data-departure-next>Siguiente</button>' : ''}`;
+        result.querySelector('[data-departure-prev]')?.addEventListener('click',()=>load(offset-20));
+        result.querySelector('[data-departure-next]')?.addEventListener('click',()=>load(data.siguiente));
+      } catch (error) {
+        if (current===ticket && result.isConnected) show(result.querySelector('p'),error);
+      }
+    }
+    form.onsubmit = event=>{event.preventDefault();void load();};
+    form.elements.contingente.onchange = ()=>{void load();};
+    void load();
+  }
+
   function render(root, notice = '') {
     if (!root.isConnected) return;
+    if (state.tab==='control') { renderControl(root); return; }
     const type = state.tab, collection = state.data[type], creating = ['promociones', 'contingentes'].includes(type);
     const id = state.selected[type] || '', value = draft(type, id);
-    root.innerHTML = `<h2>Promociones y salidas</h2><p>Separá la pertenencia al colegio de la salida en la que viaja cada pasajero.</p><nav class="academic-tabs" aria-label="Organización del viaje">${Object.entries(title).map(([key, name]) => `<button type="button" data-academic-tab="${key}" aria-pressed="${key === type}">${name}</button>`).join('')}</nav><div class="academic-toolbar">${label(creating ? 'Crear o editar' : title[type], select('registro', collection.map(row => ({ id: row.id, label: type === 'grupos' ? groupName(row) : type === 'pasajeros' ? `${row.apellido} ${row.nombre} · ${groupName(state.data.grupos.find(group => group.id === row.grupo_id) || {})}` : type === 'promociones' ? `${row.nombre} · ${schoolName(row.colegio_id)} · ${row.anio_egreso}${row.activo ? '' : ' · Inactiva'}` : `${row.nombre} · ${tripName(row.viaje_id)}${row.activo ? '' : ' · Inactiva'}` })), id, creating ? `Nueva ${type === 'promociones' ? 'promoción' : 'salida'}` : 'Elegí un registro'))}<button type="button" data-academic-refresh>Volver a consultar</button></div><p data-academic-notice role="status">${escape(notice)}</p>${value ? `<form data-academic-form><fieldset class="academic-fields">${fields(type, id, value)}${creating ? `${label('Nombre', input('nombre', value.nombre, 'required minlength="2" maxlength="150"'))}${label('Notas internas · opcional', `<textarea name="observaciones" maxlength="5000" rows="3">${escape(value.observaciones)}</textarea>`)}<label class="academic-check"><input type="checkbox" name="activo" ${value.activo ? 'checked' : ''}>Activa</label><p>Desactivar conserva el historial y sus vínculos.</p>` : ''}<div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">${creating ? 'Guardar ' + (type === 'promociones' ? 'promoción' : 'salida') : type === 'grupos' ? 'Guardar vínculos del grupo' : 'Guardar asignación'}</button><button type="button" data-academic-discard>Descartar cambios del formulario</button></div></fieldset><p data-academic-message role="status"></p></form>` : `<p>${collection.length ? 'Elegí un registro para revisar y guardar sus vínculos.' : 'Todavía no hay ' + title[type].toLowerCase() + ' disponibles. Cargá primero el grupo y sus pasajeros.'}</p>`}`;
-    root.querySelectorAll('[data-academic-tab]').forEach(button => button.onclick = () => { state.tab = button.dataset.academicTab; render(root); });
+    root.innerHTML = `<h2>Promociones y salidas</h2><p>Separá la pertenencia al colegio de la salida en la que viaja cada pasajero.</p>${tabs(type)}<div class="academic-toolbar">${label(creating ? 'Crear o editar' : title[type], select('registro', collection.map(row => ({ id: row.id, label: type === 'grupos' ? groupName(row) : type === 'pasajeros' ? `${row.apellido} ${row.nombre} · ${groupName(state.data.grupos.find(group => group.id === row.grupo_id) || {})}` : type === 'promociones' ? `${row.nombre} · ${schoolName(row.colegio_id)} · ${row.anio_egreso}${row.activo ? '' : ' · Inactiva'}` : `${row.nombre} · ${tripName(row.viaje_id)}${row.activo ? '' : ' · Inactiva'}` })), id, creating ? `Nueva ${type === 'promociones' ? 'promoción' : 'salida'}` : 'Elegí un registro'))}<button type="button" data-academic-refresh>Volver a consultar</button></div><p data-academic-notice role="status">${escape(notice)}</p>${value ? `<form data-academic-form><fieldset class="academic-fields">${fields(type, id, value)}${creating ? `${label('Nombre', input('nombre', value.nombre, 'required minlength="2" maxlength="150"'))}${label('Notas internas · opcional', `<textarea name="observaciones" maxlength="5000" rows="3">${escape(value.observaciones)}</textarea>`)}<label class="academic-check"><input type="checkbox" name="activo" ${value.activo ? 'checked' : ''}>Activa</label><p>Desactivar conserva el historial y sus vínculos.</p>` : ''}<div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">${creating ? 'Guardar ' + (type === 'promociones' ? 'promoción' : 'salida') : type === 'grupos' ? 'Guardar vínculos del grupo' : 'Guardar asignación'}</button><button type="button" data-academic-discard>Descartar cambios del formulario</button></div></fieldset><p data-academic-message role="status"></p></form>` : `<p>${collection.length ? 'Elegí un registro para revisar y guardar sus vínculos.' : 'Todavía no hay ' + title[type].toLowerCase() + ' disponibles. Cargá primero el grupo y sus pasajeros.'}</p>`}`;
+    bindTabs(root);
     root.querySelector('[name="registro"]').onchange = event => { state.selected[type] = event.target.value; render(root); };
     root.querySelector('[data-academic-refresh]').onclick = async event => { event.currentTarget.disabled = true; try { state.data = await request(); render(root, 'Datos consultados. Conservamos tus borradores; si había un conflicto, descartá el formulario para cargar la versión actual.'); } catch (error) { show(root.querySelector('[data-academic-notice]'), error); } finally { if (root.isConnected) root.querySelector('[data-academic-refresh]').disabled = false; } };
     const form = root.querySelector('form');

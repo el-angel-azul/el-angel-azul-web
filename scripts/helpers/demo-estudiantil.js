@@ -5,7 +5,7 @@ const attention = require('../../lib/attention');
 const ledger = require('../../lib/payments-ledger');
 const fixture = require('./ficha-ficticia');
 
-async function seedStudentDemo(pool) {
+async function seedStudentDemo(pool, {withDeparture=false}={}) {
   const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
   const school = await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
   const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
@@ -22,6 +22,14 @@ async function seedStudentDemo(pool) {
       {nombre:'Luis Suscriptor de Prueba',dni:'99006702'}
     ]
   }, 'admin');
+
+  let demoDeparture;
+  if (withDeparture) {
+    demoDeparture = await first(`insert into contingentes(viaje_id,nombre,fecha_salida,fecha_regreso)
+      values($1,'Salida ficticia Villa Carlos Paz','2027-09-15','2027-09-20') returning id`,[trip.id]);
+    await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',
+      [demoDeparture.id,group.id,trip.id]);
+  }
 
   const configured = [];
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
@@ -55,6 +63,7 @@ async function seedStudentDemo(pool) {
       estado: 'aprobada', familiaConfirmo: true, version: detail.version,
       planVersion: plan.planVersion, planCondicionesVersion: plan.version
     }, 'admin');
+    if (demoDeparture) await pool.query('update pasajeros set contingente_id=$1 where id=$2',[demoDeparture.id,approved.pasajeroId]);
     if (index === 0) {
       const { pago } = await ledger.create({
         id: randomUUID(), pasajeroId: approved.pasajeroId, fecha: '2027-07-10',

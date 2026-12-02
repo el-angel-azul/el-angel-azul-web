@@ -105,7 +105,7 @@ async function sembrar(pool) {
   require("../lib/documents").__test.setStorage(fakeStorage());
   require("../lib/catalog-media").__test.setStorage(fakeStorage());
   await sembrar(pool);
-  if (process.argv.includes("--nucleo")) await require("./helpers/demo-estudiantil").seedStudentDemo(pool);
+  if (process.argv.includes("--nucleo")) await require("./helpers/demo-estudiantil").seedStudentDemo(pool, {withDeparture:true});
   const server = require("../server").createAppServer();
   if (accesoLibre) {
     // La autenticación normal del servidor se conserva. Solo este adaptador

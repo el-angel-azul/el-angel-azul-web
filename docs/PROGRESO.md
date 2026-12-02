@@ -199,3 +199,20 @@ Verificado en la demo 3074 al guardar la regla de diez días y en la suite
 local 309/309 con feriado, cobro tardío, doble rehabilitación, anulación y
 nueva acreditación. Siguiente tramo: exponer estado financiero y documental
 en la operación previa a la salida, y conectar el seguimiento de mora.
+
+### Control previo por contingente
+
+En Colegios y grupos → Grupos → Promociones y salidas → Control previo a la
+salida, el operador elige un contingente y busca en su padrón. El servidor
+devuelve hasta 20 filas por página con saldo, mora, documentación general,
+requisitos vigentes y estado de carga de la ficha médica. No entrega datos
+clínicos. Consulta las fuentes de la cuenta y los documentos privados sin
+copiar registros.
+
+Una suspensión, la espera de rehabilitación, una inscripción inactiva o
+un contingente inactivo aparecen bloqueados en el padrón. La información
+financiera o documental incompleta requiere revisión. El control no
+registra embarques ni reemplaza la confirmación operativa de la empresa.
+Verificado en la demo 3076 con los tres pasajeros ficticios de Villa Carlos
+Paz. Las pruebas cubren los filtros, el aislamiento por contingente, los
+requisitos faltantes y el cambio de bloqueo tras rehabilitar en Caja.

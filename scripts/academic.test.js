@@ -58,3 +58,23 @@ test('los tipos inválidos se rechazan y omitir datos opcionales al editar no lo
  const edited=await save('contingentes',{id:departure.id,version:departure._version,viajeId:departure.viaje_id,nombre:'Salida renombrada',activo:departure.activo});assert.equal(edited.fecha_salida,departure.fecha_salida);assert.equal(edited.fecha_regreso,departure.fecha_regreso);assert.equal(edited.observaciones,'Nota de prueba');
  const person=(await meta()).pasajeros.find(row=>row.id===passengers[0]);assert.equal((await request('/api/admin/academico/pasajeros/'+person.id,{version:person._version})).status,400);assert.equal((await meta()).pasajeros.find(row=>row.id===person.id).contingente_id,person.contingente_id);
 });
+
+
+test('control previo: restringe el padrón al contingente y expone estados sin documentos privados',async()=>{
+ const path='/api/admin/academico/contingentes/'+departures[0].id+'/control';
+ assert.equal((await request(path,null,null)).status,401);
+ assert.equal((await request(path+'?offset=incorrecto',null,agency)).status,400);
+ const response=await request(path,null,agency);
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.salida.activo,false);
+ assert.equal(result.siguiente,null);
+ assert.deepEqual(result.pasajeros.map(row=>row.id),[passengers[0]]);
+ const [pax]=result.pasajeros;
+ assert.equal(pax.control,'bloqueado');
+ assert.equal(pax.estado_financiero,'sin_cuenta');
+ assert.equal(pax.ficha_medica_estado,'pendiente');
+ for (const key of ['numero_documento','storage_path','requisitos_medicos','actor_username']) assert.equal(Object.hasOwn(pax,key),false);
+ const filtered=await (await request(path+'?q='+encodeURIComponent('Colegio B'))).json();
+ assert.equal(filtered.pasajeros.length,0);
+});

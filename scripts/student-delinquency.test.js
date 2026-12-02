@@ -6,6 +6,7 @@ const db = require('../lib/db');
 const delinquency = require('../lib/student-delinquency');
 const accounts = require('../lib/student-accounts');
 const ledger = require('../lib/payments-ledger');
+const academic = require('../lib/academic');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
 
 test('la mora espera diez días hábiles, conserva la inscripción y requiere rehabilitación de Caja',async()=>{
@@ -18,6 +19,9 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const group = await row("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5','A') returning id",[trip.id,school.id]);
     const contract = await row("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'MORA-TEST','activo') returning id",[trip.id,group.id]);
     const plan = await row("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio',1) returning id",[contract.id]);
+    const departure = await row("insert into contingentes(viaje_id,nombre,fecha_salida,fecha_regreso) values($1,'Salida ficticia','2027-07-10','2027-07-17') returning id",[trip.id]);
+    await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',[departure.id,group.id,trip.id]);
+    const inspectDeparture = async () => (await academic.departureControl(departure.id,new URLSearchParams())).pasajeros;
     const [entry] = await accounts.plans();
     const configured = await accounts.configure(plan.id,{version:entry.version,planVersion:entry.planVersion,moneda:'ARS',
       total:'100',cuotas:[{concepto:'Cuota 1',vencimiento:'2024-06-03',monto:'100'}]},'admin');
@@ -27,6 +31,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       const passenger = await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
         values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
       await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
+      await pool.query("update pasajeros set contingente_id=$1, documentacion_estado='completa', ficha_medica_estado='cargada' where id=$2",[departure.id,passenger.id]);
       pax.push(passenger.id);
     }
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'sin_regla');
@@ -35,6 +40,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);
     assert.equal((await accounts.summary(pax[0],'2024-06-18')).mora.estado,'cuotas_vencidas');
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
+    assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
     assert.equal((await row('select estado from pasajeros where id=$1',[pax[0]])).estado,'activo');
 
     const pay = async (id,date)=>{
@@ -52,6 +58,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const concurrent = await Promise.allSettled([0,1].map(()=>accounts.rehabilitate(pax[0],{motivo:'Cuotas vencidas verificadas'},'admin')));
     assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
     assert.equal((await accounts.summary(pax[0])).mora.estado,'al_dia');
+    assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'sin_bloqueo_registrado');
     await ledger.annul(late.id,{motivo:'Corrección ficticia',version:late._version},'admin');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'suspendido');
     await allocate(pax[0],await pay(pax[0],'2024-06-24'));
@@ -60,6 +67,11 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     await allocate(pax[1],await pay(pax[1],'2024-06-18'));
     assert.equal((await accounts.summary(pax[1])).mora.estado,'al_dia');
+    await require('../lib/contract-information').save(contract.id,{revision:0,requisitos:['autorizacion'],avisos:[]},'admin');
+    const missing = (await inspectDeparture()).find(row=>row.id===pax[1]);
+    assert.deepEqual(missing.requisitos,[{tipo:'autorizacion',estado:'faltante'}]);
+    assert.equal(missing.control,'requiere_revision');
+
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
   } finally {
     await pool.close();

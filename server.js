@@ -1325,6 +1325,12 @@ async function handleAcademic(req,res,url) {
   if(req.method==="POST" && requireSameOrigin(req,res))return;
   try {
     if(url.pathname==="/api/admin/academico" && req.method==="GET")return json(res,200,{ok:true,...await academic.metadata()});
+    const control=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/control$/.exec(url.pathname);
+    if (control && req.method==="GET") {
+      if (!["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
+      return json(res,200,{ok:true,...await academic.departureControl(control[1],url.searchParams)});
+    }
+
     if(req.method!=="POST")return json(res,405,{ok:false,error:"Método no permitido"});
     const body=await readJsonBody(req,100000);
     if(!body||typeof body!=="object"||Array.isArray(body))return json(res,400,{ok:false,error:"Enviá un objeto con los datos del registro."});
