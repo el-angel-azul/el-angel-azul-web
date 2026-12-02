@@ -10,7 +10,7 @@ Atención usa `/api/admin/atencion/`: inicio, búsqueda paginada de fichas y pas
 
 La revisión permite marcar Revisada u Observada con explicación. Aprobar requiere confirmar la revisión con la familia, firma y consentimiento existentes, pertenencia académica válida, contrato activo y condiciones actuales del plan ya configuradas. Crea pasajero, tutor/vínculo y cuenta con cuotas en una transacción; un error revierte todo. El plan es el elegido en la ficha firmada: Atención no puede inventar importes ni sustituirlo. La aprobación no envía correos, no cobra y no genera acceso al portal.
 
-La migración `supabase/migrations/0018_atencion_estudiantil.sql` agrega seguimiento privado (RLS sin políticas públicas, historial inmutable e índices de claves foráneas) y amplía a 24 el límite de cuotas de planes y cuentas. No modifica cronogramas ni registros existentes. Se prueba en PGlite; no se aplica a Supabase sin autorización explícita.
+La migración `supabase/migrations/0019_atencion_estudiantil.sql` agrega seguimiento privado (RLS sin políticas públicas, historial inmutable e índices de claves foráneas) y amplía a 24 el límite de cuotas de planes y cuentas. No modifica cronogramas ni registros existentes. Se prueba en PGlite; no se aplica a Supabase sin autorización explícita.
 
 ## Límites acordados y pendientes
 
@@ -24,4 +24,6 @@ La migración `supabase/migrations/0018_atencion_estudiantil.sql` agrega seguimi
 
 ## Publicación
 
-Primero revisión del servidor y después de la interfaz. Antes de aplicar migración o integrar a main se requiere autorización del dueño. No se cambiaron variables de Hostinger ni la base oficial durante la implementación. Tras la autorización: aplicar solo la migración nueva, integrar servidor e interfaz y desplegar; activar el rol para los agentes que el dueño elija. Verificar con cuentas distintas, sin registrar cobros de prueba en la base oficial.
+Primero revisión del servidor y después de la interfaz. Antes de aplicar migración o integrar a main se requiere autorización del dueño. No se cambiaron variables de Hostinger ni la base oficial durante la implementación. Tras la autorización: aplicar solo la migración 0019 de Atención, integrar servidor e interfaz y desplegar; activar el rol para los agentes que el dueño elija. Verificar con cuentas distintas, sin registrar cobros de prueba en la base oficial.
+
+Numeración coordinada el 02/12/2026: 0018 queda reservada para ficha médica (PR #81 de Fran); Atención usa 0019. Este cambio no integra los PR #77/#81 ni aplica sus migraciones. Ambas ampliaciones se verifican juntas solo en PGlite.
