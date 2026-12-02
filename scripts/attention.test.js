@@ -81,3 +81,39 @@ test('el seguimiento se pagina sin truncar el historial y valida el destino de c
  assert.equal((await request('/api/admin/atencion/pasajeros/'+randomUUID()+'/notas',{id:randomUUID(),texto:'No guardar sin pasajero'})).status,404);
  assert.equal((await request('/api/admin/atencion/fichas/'+fichaId+'/notas',{id:randomUUID(),texto:'x'.repeat(4001)})).status,400);
 });
+
+test('Atención registra solicitudes de baja y administración documenta la decisión sin dar de baja ni liquidar',async()=>{
+ const path='/api/admin/atencion/pasajeros/'+pax+'/bajas';
+ const before=await get('/pasajeros/'+pax);
+ const data={id:randomUUID(),canal:'presencial',motivo:'Pedido ficticio de la familia'};
+ assert.equal((await request(path,data,cookie,'https://ajeno.invalid')).status,403);
+ assert.equal((await request(path,data,agency)).status,403);
+ const results=await Promise.all([request(path,data),request(path,data)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,201]);
+ assert.equal((await request(path,{...data,id:randomUUID()})).status,409);
+ const firstQueue=await get('/bajas?q=66727');
+ assert.equal(firstQueue.rows.length,1);
+ assert.equal(firstQueue.rows[0].id,data.id);
+ const decisionPath=path+'/'+data.id+'/decision';
+ const decision={estado:'rechazada',nombreAutoriza:'Dueño ficticio',decision:'Decisión de prueba',decisionConfirmada:true};
+ assert.equal((await request(decisionPath,decision)).status,403);
+ assert.equal((await request(decisionPath,{...decision,decisionConfirmada:false},admin)).status,400);
+ assert.equal((await request(decisionPath,decision,admin)).status,200);
+ assert.equal((await request(decisionPath,decision,admin)).status,200);
+ assert.equal((await request(decisionPath,{...decision,estado:'autorizada'},admin)).status,409);
+
+ const written={...data,id:randomUUID(),canal:'escrito'};
+ assert.equal((await request(path,written)).status,201);
+ const authorization=await request(path+'/'+written.id+'/decision',{...decision,estado:'autorizada'},admin);
+ assert.equal(authorization.status,200);
+ const {solicitud}=await authorization.json();
+ assert.equal(solicitud.cuenta_al_decidir.pagado_centavos,'5000');
+ assert.equal(solicitud.cuenta_al_decidir.saldo_centavos,'235000');
+ assert.equal((await get('/bajas?estado=autorizada')).rows[0].id,written.id);
+ assert.equal((await get('/pasajeros/'+pax+'/bajas')).solicitudes.length,2);
+ assert.equal((await get('/pasajeros/'+pax)).pasajero.estado,'activo');
+ assert.equal((await get('/pasajeros/'+pax)).cuenta.saldo_centavos,before.cuenta.saldo_centavos);
+ const events=(await pool.query("select count(*)::int as n from eventos_administrativos where entidad='solicitud_baja'")).rows[0].n;
+ assert.equal(events,4);
+ await assert.rejects(pool.query('update solicitudes_baja set decision=$2 where id=$1',[written.id,'Reescritura indebida']),/historial/);
+});

@@ -232,3 +232,19 @@ nota. La suite local pasó 310/310; la prueba de mora también cubre la
 proyección privada del aviso, el rechazo a otro pasajero y la salida de
 la bandeja al rehabilitar. Pendientes: entrega externa cuando se configure
 el canal y procesos de liquidación y devoluciones.
+
+### Solicitudes de baja
+
+Atención → Bajas lista pedidos pendientes, autorizados y rechazados. Desde
+la ficha del pasajero, Atención registra el pedido escrito o presencial con
+motivo. Administración documenta la decisión comunicada por el dueño y
+conserva la cuenta al decidir, incluido el importe vencido. Un pedido
+autorizado queda pendiente de ejecución. El registro no modifica la
+inscripción, los pagos, el saldo ni el contingente.
+
+La migración 0029 protege el pedido original y su decisión, evita dos casos
+en trámite y conserva la atribución. En la demo local 3078 se verificó el
+pedido y el registro de una decisión ficticia. La suite local pasó 311/311,
+con concurrencia, reintentos, permisos y conservación del saldo. Próximo
+tramo: preparar la liquidación con importes y cláusula autorizados, y
+vincular su ejecución a las reglas vigentes de baja y devolución.

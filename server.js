@@ -1492,6 +1492,7 @@ async function handleStudentAccounts(req, res, url) {
 }
 
 const groupContract = require('./lib/group-contract');
+const withdrawals = require('./lib/student-withdrawals');
 
 async function handleAttention(req,res,url) {
  const session=currentAdminSession(req);
@@ -1512,11 +1513,25 @@ async function handleAttention(req,res,url) {
  if(req.method==='GET') {
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
+  if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
   if(statement)return json(res,200,{ok:true,...await attention.contractStatement(statement[1])});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
+ }
+ const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/decision)?$/.exec(path);
+ if(withdrawalsPath) {
+  const [,passengerId,withdrawalId]=withdrawalsPath;
+  if(req.method==='GET'&&!withdrawalId)return json(res,200,{ok:true,solicitudes:await withdrawals.list(passengerId)});
+  if(req.method==='POST') {
+   if(withdrawalId && session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede registrar la decisión del dueño.'});
+   const body=await readJsonBody(req,10000);
+   if(withdrawalId)return json(res,200,{ok:true,solicitud:await withdrawals.decide(passengerId,withdrawalId,body,session.user)});
+   const result=await withdrawals.open(passengerId,body,session.user);
+   return json(res,result.creada?201:200,{ok:true,...result});
+  }
+  return json(res,405,{ok:false,error:'Método no permitido'});
  }
  const match=/^\/(fichas|pasajeros)\/([0-9a-f-]+)(?:\/(notas|revision))?$/.exec(path);
  if(!match)return json(res,404,{ok:false,error:"No encontramos esa opción de Atención."});
