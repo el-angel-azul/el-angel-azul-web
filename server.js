@@ -1166,6 +1166,7 @@ async function handlePublicFicha(req, res) {
   json(res, 201, {
     ok: true,
     id: guardada.id,
+    referencia: fichaValidation.referenciaFicha(guardada.id),
     emailDestino: email.enmascararEmail(validacion.datos.responsableEmail),
     emailEstado: email.correoConfigurado() ? "pendiente" : "sin_configurar"
   });
