@@ -8,7 +8,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 | Quién | Rama | Paso | Archivos que toca | Actualizado |
 |---|---|---|---|---|
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
-| Fran (Claude Code) | `fran/ficha-comprobante` (desde `main`) | Ficha: número de ficha y resumen en la pantalla de confirmación; el admin busca por ese número. Commits locales, sin push | `assets/js/app.js` (confirmación y fichas del admin), `assets/js/modules/ficha-validation.js`, `server.js`, `assets/css/styles.css`, `scripts/e2e/ficha-comprobante.e2e.js` | 01/12 |
+| Fran (Claude Code) | `fran/ficha-comprobante` (desde `main`) | Ficha: número de ficha y resumen en la pantalla de confirmación; el admin busca por ese número. PR abierto | `assets/js/app.js` (confirmación y fichas del admin), `assets/js/modules/ficha-validation.js`, `server.js`, `assets/css/styles.css`, `scripts/e2e/ficha-comprobante.e2e.js` | 01/12 |
 | Fran (Claude Code) | `fran/inicio-aldena` | Paso 8: rediseño del inicio inspirado en la web de referencia (Agustín dio su OK sobre el PR #8) | `index.html`, `assets/css/home.css`, `assets/css/public-experience.css`, `assets/js/modules/home-motion.js`, `renderHome` en `assets/js/app.js` | 27/11 |
 | Agustín (Codex) | `agustin/correo-automatico` | Activación segura del correo de fichas | lib/email.js, PDF estable para reintentos, consulta de recuperación, pruebas y docs. Sin activar claves ni enviar correos todavía | 28/11 |
 
