@@ -2431,6 +2431,28 @@
         }
       }
 
+      // Al guardar la ficha médica el servidor la marca «Cargada»: se refleja acá para que un guardado
+      // posterior del pasajero no devuelva el estado a «Pendiente» con datos viejos.
+      window.addEventListener("eaa-medical-saved", (event) => {
+        for (const group of adminPasajerosDemo) {
+          const passenger = (group.pasajeros || []).find((item) => passengerPaymentKey(item, group) === event.detail?.id);
+          if (!passenger) continue;
+          passenger.fichaMedica = "Cargada";
+          const chip = document.querySelector("[data-pax-medica-chip]");
+          if (chip) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
+        }
+      });
+
+      // La ficha médica se pide al servidor solo cuando la pestaña está abierta.
+      function adminMontarFichaMedica() {
+        if (adminPasajerosTab !== "medica") return;
+        document.querySelectorAll("[data-medical-record]").forEach((root) => {
+          if (root.dataset.medicalMounted) return;
+          root.dataset.medicalMounted = "1";
+          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin" });
+        });
+      }
+
       function bindAdminShell() {
         adminAccesibilidad();
         document.querySelectorAll("[data-admin-payment-for]").forEach((button) => button.addEventListener("click", () => {
@@ -2464,6 +2486,7 @@
           window.ElAngelAzulAcademic?.clear();
           window.ElAngelAzulContractInformation?.clear();
           window.ElAngelAzulDocuments?.clear("admin");
+          window.ElAngelAzulMedicalRecord?.clear();
           window.ElAngelAzulCatalogMedia?.clear();
           adminPasajerosDemo = [];
           adminContratosDemo = [];
@@ -5114,6 +5137,7 @@ ${renderTutorReviewForm(tutor)}
           { id: "datos", label: "Datos" },
           { id: "pagos", label: "Pagos" },
           { id: "documentos", label: "Documentos" },
+          { id: "medica", label: "Ficha médica" },
           ...(adminCanDelete() ? [{ id: "acceso", label: "Acceso" }] : [])
         ];
         if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
@@ -5138,7 +5162,7 @@ ${renderTutorReviewForm(tutor)}
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">Pago: ${escapeHtml(payment.estadoPago || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">Documentación: ${escapeHtml(passenger.documentacion || "Pendiente")}</span>
-              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
+              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip>Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
             </div>
 
             <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
@@ -5149,6 +5173,7 @@ ${renderTutorReviewForm(tutor)}
             ${panel("datos", datosHtml)}
             ${panel("pagos", pagosHtml)}
             ${panel("documentos", documentosHtml)}
+            ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}"></article>`)}
             ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}
           </section>
         `;
@@ -6593,7 +6618,9 @@ ${renderTutorReviewForm(tutor)}
             other.setAttribute("aria-selected", String(activa));
           });
           document.querySelectorAll("[data-pax-panel]").forEach((panel) => { panel.hidden = panel.dataset.paxPanel !== adminPasajerosTab; });
+          adminMontarFichaMedica();
         }));
+        adminMontarFichaMedica();
         document.querySelector("[data-admin-pasajeros-open-edit]")?.addEventListener("click", () => {
           adminPasajerosEditMode = true;
           adminPasajerosEditError = "";

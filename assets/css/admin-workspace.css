@@ -598,3 +598,9 @@ body[data-app-entry="admin"] .admin-fichas-table .admin-fichas-row-actions butto
   body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) td.admin-fichas-estado-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   body[data-app-entry="admin"] .admin-fichas-table:not(.admin-tutor-table) .admin-fichas-row-actions button { flex: 1 1 120px; }
 }
+
+/* Ficha de pasajero en 320 px: los botones del encabezado pasan a su propia fila y se parten en líneas. */
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head > .admin-pasajeros-profile-actions { flex: 1 1 100%; min-width: 0; }
+  body[data-app-entry="admin"] .admin-pasajeros-profile-actions button { flex: 1 1 auto; min-width: 0; }
+}

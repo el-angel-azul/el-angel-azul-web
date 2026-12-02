@@ -1,0 +1,116 @@
+// Ficha médica: la agencia la carga en el panel y la familia la ve y la corrige en Mi viaje.
+// Solo servidor propio, PGlite en memoria y datos ficticios.
+require('../helpers/sin-secretos');
+Object.assign(process.env, { NODE_ENV: 'test', DATABASE_URL: 'pglite-en-memoria', EAA_POSTGRES_MIGRATION_ENABLED: 'true', EAA_ADMIN_PASSWORD: 'Prueba-medica-local-42', EAA_AGENTE1_PASSWORD: 'Prueba-medica-agencia-42' });
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { crearPoolLocal } = require('../helpers/pglite-pool');
+const db = require('../../lib/db');
+const { createAppServer } = require('../../server');
+let pool, server, browser, base;
+const results = [];
+async function caso(name, fn) { try { await fn(); results.push(['ok', name]); } catch (error) { results.push(['FALLA', name, error.message]); } console.log(results.at(-1).join(' | ')); }
+
+async function seed() {
+  const school = (await pool.query("insert into colegios(nombre) values('Colegio ficticio médico') returning id")).rows[0].id;
+  const trip = (await pool.query("insert into viajes(categoria,nivel,destino,titulo,anio,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027',2027,'activo') returning id")).rows[0].id;
+  const group = (await pool.query("insert into grupos(legacy_id,viaje_id,colegio_id,curso,division) values('medica-grupo-ui',$1,$2,'5°','A') returning id", [trip, school])).rows[0].id;
+  const contract = (await pool.query("insert into contratos(legacy_id,viaje_id,grupo_id,codigo_contrato,estado) values('medica-contrato-ui',$1,$2,'MEDICA-UI-001','activo') returning id", [trip, group])).rows[0].id;
+  const person = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Lucía','González de Prueba','45111222') returning id")).rows[0].id;
+  const pax = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-ui',$1,$2,$3,$4) returning id", [person, trip, group, contract])).rows[0].id;
+  const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;
+  await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax, guardian]);
+  return pax;
+}
+
+// Completa lo mínimo válido. `form` es el formulario de la ficha médica.
+async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
+  await form.locator('[name="grupoSanguineo"]').selectOption('0+');
+  await form.locator('[name="cobertura.tipo"]').selectOption('obra_social');
+  await form.locator('[name="cobertura.nombre"]').fill('Obra social ficticia');
+  await form.locator('[name="cobertura.afiliado"]').fill('12345');
+  await form.locator('[name="vacunaAntitetanica"][value="si"]').check();
+  for (const clave of ['alergias', 'medicacion', 'dieta', 'cirugias', 'limitaciones']) await form.locator(`[name="${clave}.tiene"][value="${clave === 'alergias' ? 'si' : 'no'}"]`).check();
+  await form.locator('[name="alergias.detalle"]').fill(alergia);
+  await form.locator('[name="contactos.0.nombre"]').fill('Contacto Ficticio');
+  await form.locator('[name="contactos.0.parentesco"]').selectOption('Madre');
+  await form.locator('[name="contactos.0.telefono"]').fill('3794123456');
+  await form.locator('[name="autorizaciones.atencionUrgencia"]').check();
+  await form.locator('[name="consentimiento"]').check();
+}
+
+(async () => {
+  pool = await crearPoolLocal(); db.__test.setPool(pool); server = createAppServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
+  const adminContext = await browser.newContext(), familyContext = await browser.newContext();
+  for (const context of [adminContext, familyContext]) await context.route('**/*', (route) => (new URL(route.request().url()).origin === base || (process.env.E2E_FONTS === 'online' && ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(route.request().url()).hostname))) ? route.continue() : route.abort());
+  assert.equal((await adminContext.request.post(base + '/api/admin/login', { headers: { Origin: base }, data: { username: 'admin', password: process.env.EAA_ADMIN_PASSWORD } })).status(), 200);
+  await seed();
+  const page = await adminContext.newPage(), client = await familyContext.newPage();
+  const errors = []; for (const p of [page, client]) p.on('pageerror', (error) => errors.push(error.message));
+  let link;
+
+  await caso('Agencia: la pestaña no consulta datos de salud hasta abrirla, y guardar vacío marca los campos', async () => {
+    let consultas = 0; page.on('request', (r) => { if (r.url().includes('/ficha-medica')) consultas += 1; });
+    await page.goto(base + '/admin/#/admin/pasajeros');
+    await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click();
+    await page.locator('[data-admin-pasajeros-profile]').waitFor();
+    assert.equal(consultas, 0);
+    await page.locator('[data-pax-tab="medica"]').click();
+    const form = page.locator('.medical-form'); await form.waitFor();
+    assert.equal(consultas, 1);
+    await form.locator('.medical-save').click();
+    assert.ok(await page.locator('.medical-error:not([hidden])').count() >= 8);
+    assert.equal(await page.evaluate(() => document.activeElement.name), 'grupoSanguineo');
+  });
+
+  await caso('Agencia: carga la ficha, queda «Cargada» y se conserva al volver a abrirla', async () => {
+    const form = page.locator('.medical-form'); await completar(form);
+    await form.locator('.medical-save').click();
+    await page.getByText('Ficha médica guardada.').waitFor();
+    assert.match(await page.locator('[data-pax-medica-chip]').innerText(), /Cargada/);
+    assert.equal((await pool.query("select ficha_medica_estado e from pasajeros where legacy_id='medica-pasajero-ui'")).rows[0].e, 'cargada');
+    await page.reload(); await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click(); await page.locator('[data-pax-tab="medica"]').click();
+    assert.equal(await page.locator('[name="alergias.detalle"]').inputValue(), 'Alergia ficticia al maní');
+  });
+
+  await caso('Familia: ve la ficha en Mi viaje con los datos de la agencia y la corrige', async () => {
+    await page.locator('[data-pax-tab="acceso"]').click();
+    const widget = page.locator('[data-portal-access-admin]');
+    await widget.locator('[name="destinatario"]').selectOption('0'); await widget.locator('[name="verificado"]').check(); await widget.locator('[type="submit"]').click();
+    await widget.locator('[data-portal-link]').waitFor(); link = await widget.locator('[data-portal-link]').inputValue();
+    await client.goto(link);
+    const form = client.locator('[data-portal-medical] .medical-form'); await form.waitFor();
+    assert.equal(await form.locator('[name="alergias.detalle"]').inputValue(), 'Alergia ficticia al maní');
+    assert.match(await client.locator('[data-portal-medical] .medical-summary').innerText(), /agencia/);
+    await form.locator('[name="alergias.detalle"]').fill('Alergia ficticia al maní y a la penicilina');
+    await form.locator('[name="consentimiento"]').check();
+    await form.locator('.medical-save').click();
+    await client.getByText('Ficha médica guardada.').waitFor();
+    assert.match(await client.locator('[data-portal-medical] .medical-summary').innerText(), /la familia/);
+  });
+
+  await caso('Familia: sin consentimiento no se guarda; la sesión cerrada vacía la ficha de la pantalla', async () => {
+    const form = client.locator('[data-portal-medical] .medical-form');
+    await form.locator('.medical-save').click();
+    assert.match(await client.locator('[data-error-for="consentimiento"]').innerText(), /consentimiento/);
+    await client.locator('[data-portal-logout]').click();
+    await client.getByRole('heading', { name: /Acceso a Mi viaje/ }).waitFor();
+    assert.equal(await client.locator('.medical-form').count(), 0);
+    assert.equal((await familyContext.request.get(base + '/api/portal/pasajeros/' + (await pool.query("select id from pasajeros where legacy_id='medica-pasajero-ui'")).rows[0].id + '/ficha-medica')).status(), 401);
+  });
+
+  await caso('Celular: la ficha entra en 390 y 320 px sin scroll lateral', async () => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload(); await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click(); await page.locator('[data-pax-tab="medica"]').click();
+      await page.locator('.medical-form').waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.querySelector('[data-admin-pasajeros-profile]').scrollWidth <= document.querySelector('[data-admin-pasajeros-profile]').clientWidth), true, 'desborde a ' + width + ' px');
+    }
+  });
+
+  assert.deepEqual(errors, []);
+  console.log(`${results.filter((r) => r[0] === 'ok').length}/${results.length} aprobados; solo PGlite.`);
+  if (results.some((r) => r[0] !== 'ok')) process.exitCode = 1;
+})().catch((error) => { console.error(error); process.exitCode = 1; }).finally(async () => { await browser?.close(); if (server?.listening) await new Promise((r) => server.close(r)); await pool?.close(); });
