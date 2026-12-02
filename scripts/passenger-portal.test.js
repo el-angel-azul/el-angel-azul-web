@@ -48,6 +48,28 @@ test('el PDF propio se descarga con sesión y otro pasajero no puede solicitarlo
  const pdf=await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,cookie);assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');assert.equal((await pdf.text()).slice(0,5),'%PDF-');
  assert.equal((await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,null)).status,401);
 });
+test('el comprobante exige pertenencia y refleja la anulación del cobro',async()=>{
+ const payments=(await(await request(`/api/portal/pasajeros/${pax[0]}/pagos`,null,cookie)).json()).pagos;
+ const receipt = `/api/portal/pasajeros/${pax[0]}/pagos/${payments[0].id}/comprobante.pdf`;
+ const download = await request(receipt,null,cookie);
+ assert.equal(download.status,200);
+ assert.equal(download.headers.get('cache-control'),'private, no-store');
+ assert.equal(Buffer.from(await download.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+ assert.equal((await request(receipt,null,null)).status,401);
+ assert.equal((await request(receipt.replace(pax[0],pax[1]),null,cookie)).status,404);
+ assert.equal((await request(receipt.replace(pax[0],pax[2]),null,cookie)).status,404);
+ const adminReceipt = `/api/admin/pagos/${payments[0].id}/comprobante.pdf`;
+ assert.equal((await request(adminReceipt,null,admin)).status,200);
+ assert.equal((await request(adminReceipt,null,null)).status,401);
+ const original = await (await request(adminReceipt,null,admin)).arrayBuffer();
+ const { PDFDocument } = require('pdf-lib');
+ assert.equal((await PDFDocument.load(original)).getTitle(),'Comprobante de cobro confirmado');
+ const row = (await (await request('/api/admin/pagos',null,admin)).json()).pagos.find(p=>p.id===payments[0].id);
+ const annulled = await request(`/api/admin/pagos/${row.id}/anular`,{motivo:'Prueba de comprobante',version:row._version},admin);
+ assert.equal(annulled.status,200);
+ const corrected = await (await request(receipt,null,cookie)).arrayBuffer();
+ assert.equal((await PDFDocument.load(corrected)).getTitle(),'Comprobante de cobro anulado');
+});
 test('revocar invalida sesiones y enlaces sin usar, incluido un acceso simultáneo',async()=>{
  const raw=await invite();const responses=await Promise.all([access(raw),request('/api/admin/portal/pasajeros/'+pax[0]+'/revocar',{tipo:'responsable',destinatarioId:guardian,motivo:'Revocación de prueba'})]);assert.equal(responses[1].status,200);
  assert.equal((await request('/api/portal/me',null,cookie)).status,401);if(responses[0].status===200)assert.equal((await request('/api/portal/me',null,cookieOf(responses[0]))).status,401);else assert.equal(responses[0].status,401);assert.equal((await access(raw)).status,401);

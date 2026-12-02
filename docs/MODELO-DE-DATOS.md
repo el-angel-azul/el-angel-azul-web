@@ -10,4 +10,5 @@
 | Cuenta y cuotas | Cuenta confirmada, versión de condiciones y cuotas | El saldo deriva de las obligaciones y pagos vigentes. No se guarda un saldo editable |
 | Cobros | Pagos manuales e imputaciones | Un pago se registra una sola vez. La anulación conserva historial y libera imputaciones |
 | Catálogo tradicional | Paquetes del catálogo | Independiente de las cuentas estudiantiles |
-| Caja y recibos | Pendiente | La sesión deberá referenciar al cobro original. El comprobante se identifica con el movimiento que lo respalda |
+| Comprobantes | Cobro original | El PDF usa su identificador y estado. El portal verifica titularidad y pertenencia del movimiento |
+| Caja | Pendiente | La sesión deberá referenciar al cobro original |

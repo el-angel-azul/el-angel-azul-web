@@ -18,6 +18,7 @@ const email = require("./lib/email");
 const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
 const paymentsLedger = require("./lib/payments-ledger");
+const paymentReceipt = require("./lib/payment-receipt");
 const catalog = require("./lib/catalog");
 const catalogMedia = require("./lib/catalog-media");
 
@@ -1253,6 +1254,17 @@ async function handleAdminFicha(req, res, url) {
   return true;
 }
 
+async function sendPaymentReceipt(req, res, payment) {
+  const pdf = await paymentReceipt.generate(payment);
+  res.writeHead(200, {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="comprobante-${payment.id}.pdf"`,
+    "Cache-Control": "private, no-store",
+    ...securityHeaders(req)
+  });
+  return res.end(Buffer.from(pdf));
+}
+
 async function handleAdminPayments(req, res, url) {
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, { ok: false, error: "Iniciá sesión para ver los pagos." });
@@ -1263,6 +1275,11 @@ async function handleAdminPayments(req, res, url) {
     if (url.pathname === "/api/admin/pagos" && req.method === "POST") {
       const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user);
       return json(res, result.creado ? 201 : 200, { ok: true, ...result });
+    }
+    const receipt = /^\/api\/admin\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(url.pathname);
+    if (receipt && req.method === "GET") {
+      if (!["admin", "agencia"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso al comprobante."});
+      return sendPaymentReceipt(req, res, await paymentsLedger.receipt(receipt[1]));
     }
     const match = url.pathname.match(/^\/api\/admin\/pagos\/([^/]+)\/anular$/);
     if (match && req.method === "POST") {
@@ -1384,6 +1401,8 @@ async function handlePassengerPortal(req,res,url) {
     const identity=await passengerPortal.session(raw);
     if(!identity)return json(res,401,{ok:false,error:"Necesitás un acceso individual vigente. Pedilo a El Ángel Azul."});
     if(url.pathname==="/api/portal/me" && req.method==="GET")return json(res,200,{ok:true,...await passengerPortal.me(identity)});
+    const receipt = /^\/api\/portal\/pasajeros\/([^/]+)\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(url.pathname);
+    if (receipt && req.method === "GET") return sendPaymentReceipt(req, res, await passengerPortal.receipt(identity,receipt[1],receipt[2]));
     const resource=/^\/api\/portal\/pasajeros\/([^/]+)\/(cuenta|pagos|ficha.pdf)$/.exec(url.pathname);
     if(resource && req.method==="GET") {
       if(resource[2]==="cuenta")return json(res,200,{ok:true,...await passengerPortal.account(identity,resource[1])});

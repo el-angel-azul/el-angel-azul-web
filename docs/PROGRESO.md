@@ -61,3 +61,19 @@ navegador el recorrido de Lucía en la demo del puerto 3066 y la presencia
 de la pestaña Documentos. La suite pasó 305/305. Falta consolidar las vistas
 comunes y ampliar la verificación por rol. El próximo tramo independiente
 es emitir un comprobante desde el cobro confirmado con su estado de anulación.
+
+### Comprobante de cobro
+
+Pagos y Mi viaje ofrecen la descarga del comprobante interno en PDF. Se
+genera con el pago original, sin duplicar movimientos ni consumir una serie
+de numeración. La descarga vuelve a verificar la sesión y, en el portal, la
+pertenencia simultánea del pasajero y del pago. Una nueva descarga después
+de anular identifica el comprobante como anulado. Las copias ya descargadas
+conservan el estado que tenían al emitirse. Falta validar la serie y el
+formato definitivo con la agencia.
+
+Se renderizó una muestra ficticia anulada con Poppler y se revisó su diseño.
+El enlace de Pagos se verificó en la demo 3067; la entrega binaria y los
+permisos se verificaron mediante HTTP de prueba (306/306 en la suite). Siguiente tramo: sesión única de
+Caja, movimientos por moneda, egresos y arqueo. Vincular cobros por su
+identificador original.
