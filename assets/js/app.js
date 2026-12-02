@@ -2125,7 +2125,7 @@
       const adminModules = [
         {
           id: "home",
-          label: "Resumen",
+          label: "Inicio",
           path: "/admin",
           icon: "space_dashboard"
         },
@@ -2136,16 +2136,12 @@
           icon: "assignment"
         },
         {
-          id: "grupos",
-          label: "Grupos y contratos",
-          path: "/admin/grupos",
-          icon: "groups"
-        },
-        {
           id: "colegios",
-          label: "Colegios",
+          label: "Colegios y grupos",
           path: "/admin/colegios",
-          icon: "school"
+          icon: "school",
+          // Las pestañas de la sección viven en adminSectionTabs.
+          children: ["grupos", "contratos"]
         },
         {
           id: "pasajeros",
@@ -2170,9 +2166,24 @@
           label: "Configuración",
           path: "/admin/configuracion",
           icon: "settings",
-          adminOnly: true
+          adminOnly: true,
+          inHeader: true
         }
       ];
+
+      function adminPlural(n, uno, varios) {
+        return `${n} ${n === 1 ? uno : varios}`;
+      }
+
+      const adminSectionTabs = [
+        { id: "colegios", label: "Colegios", path: "/admin/colegios" },
+        { id: "grupos", label: "Grupos", path: "/admin/grupos" },
+        { id: "contratos", label: "Contratos", path: "/admin/contratos" }
+      ];
+
+      function adminModuleOf(moduleId) {
+        return adminModules.find((module) => module.id === moduleId || module.children?.includes(moduleId));
+      }
 
       function adminIconSvg(name, extraClass = "") {
         const paths = {
@@ -2363,6 +2374,9 @@
               <div class="admin-shell-session">
                 ${adminIconSvg("account_circle", "admin-session-icon")}
                 <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
+                ${adminVisibleModules().filter((module) => module.inHeader).map((module) => `
+                  <a class="admin-secondary-action admin-shell-link" aria-label="${module.label}" title="${module.label}" ${module.id === moduleId ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">${adminIconSvg(module.icon, "admin-nav-icon")}<span>${module.label}</span></a>
+                `).join("")}
                 <button type="button" data-admin-logout>Cerrar sesión</button>
               </div>
             </section>
@@ -2370,21 +2384,27 @@
             <div class="admin-shell">
               <aside class="admin-sidebar" aria-label="Navegación interna">
                 <button type="button" class="admin-nav-toggle" data-admin-nav-toggle aria-expanded="false" aria-controls="admin-module-nav">
-                  <span>${escapeHtml(adminVisibleModules().find((module) => module.id === moduleId)?.label || "Navegación")}</span>
+                  <span>${escapeHtml(adminModuleOf(moduleId)?.label || "Navegación")}</span>
                   <span class="admin-nav-toggle-hint">Cambiar sección</span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <nav id="admin-module-nav">
-                  ${adminVisibleModules().map((module) => `
-                    <a class="${module.id === moduleId ? "active" : ""}" ${module.id === moduleId ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">
+                  ${adminVisibleModules().filter((module) => !module.inHeader).map((module) => {
+                    const current = adminModuleOf(moduleId)?.id === module.id;
+                    return `
+                    <a class="${current ? "active" : ""}" ${current ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">
                       ${adminIconSvg(module.icon, "admin-nav-icon")}
                       <span>${module.label}</span>
                     </a>
-                  `).join("")}
+                  `;}).join("")}
                 </nav>
               </aside>
               <main class="admin-main">
                 ${googleSheetsSyncState.status === "error" ? `<section class="admin-turismo-panel admin-form-error" role="alert"><strong>Revisá la conexión antes de seguir</strong><p>${escapeHtml(googleSheetsSyncState.message)}</p><p>Conservá lo que escribiste. Si el error indica que otro usuario modificó el registro, recargá la página antes de volver a editar.</p></section>` : ""}
+                ${adminModuleOf(moduleId)?.children ? `
+                  <nav class="admin-section-tabs" aria-label="Secciones de ${escapeHtml(adminModuleOf(moduleId).label)}">
+                    ${adminSectionTabs.map((tab) => `<a ${tab.id === moduleId ? 'class="is-active" aria-current="page"' : ""} href="${adminRouteHref(tab.path)}">${tab.label}</a>`).join("")}
+                  </nav>` : ""}
                 ${contentHtml}
               </main>
             </div>
@@ -2455,38 +2475,37 @@
           const estado = String(group.estado || "Activo").toLowerCase();
           return estado.includes("activo") && !estado.includes("inactivo");
         }).length;
+        const cuenta = adminPlural;
+        const pendientes = [
+          {
+            texto: fichasNuevas ? `${cuenta(fichasNuevas, "inscripción nueva", "inscripciones nuevas")} para revisar` : "No hay inscripciones nuevas para revisar",
+            accion: "Revisar inscripciones", path: "/admin/fichas", principal: fichasNuevas > 0
+          },
+          {
+            texto: adminPagosLoaded ? `${cuenta(pasajerosConCobros, "pasajero con cobros", "pasajeros con cobros")} de ${pasajerosActivos} activos` : `${cuenta(pasajerosActivos, "pasajero activo", "pasajeros activos")}`,
+            accion: "Registrar un pago", path: "/admin/pagos"
+          },
+          {
+            texto: `${cuenta(gruposActivos, "grupo activo", "grupos activos")}`,
+            accion: "Ver grupos", path: "/admin/grupos"
+          }
+        ];
         document.getElementById("app").innerHTML = renderAdminShell("home", `
           <section class="admin-turismo-panel admin-overview admin-dashboard-home">
             <div class="admin-dashboard-head">
               <div>
-                <p>Vista general</p>
-                <h1>Tablero operativo</h1>
-                <span>Entrada rápida para revisar inscripciones, pasajeros, pagos y grupos activos.</span>
+                <h1>Inicio</h1>
+                <span>Lo que necesita tu atención hoy.</span>
               </div>
-              <a class="admin-secondary-action" href="${adminRouteHref("/admin/fichas")}">Revisar inscripciones</a>
             </div>
-            <div class="admin-dashboard-grid">
-              <a class="admin-dashboard-card is-attention" href="${adminRouteHref("/admin/fichas")}">
-                <span>Fichas nuevas pendientes</span>
-                <strong>${fichasNuevas}</strong>
-                <small>Inscripciones por revisar</small>
-              </a>
-              <a class="admin-dashboard-card" href="${adminRouteHref("/admin/pasajeros")}">
-                <span>Pasajeros activos</span>
-                <strong>${pasajerosActivos}</strong>
-                <small>Personas cargadas como activas</small>
-              </a>
-              <a class="admin-dashboard-card is-warning" href="${adminRouteHref("/admin/pagos")}">
-                <span>Pasajeros con cobros</span>
-                <strong>${adminPagosLoaded ? pasajerosConCobros : "Sin consultar"}</strong>
-                <small>Con pagos registrados</small>
-              </a>
-              <a class="admin-dashboard-card" href="${adminRouteHref("/admin/grupos")}">
-                <span>Grupos activos</span>
-                <strong>${gruposActivos}</strong>
-                <small>Colegios/cursos operativos</small>
-              </a>
-            </div>
+            <ul class="admin-todo">
+              ${pendientes.map((item) => `
+                <li>
+                  <span>${escapeHtml(item.texto)}</span>
+                  <a class="${item.principal ? "admin-action-primary" : "admin-secondary-action"}" href="${adminRouteHref(item.path)}">${item.accion}</a>
+                </li>
+              `).join("")}
+            </ul>
           </section>
         `);
         bindAdminShell();
@@ -2924,7 +2943,7 @@
                       <td><span class="admin-pasajeros-status ${colegio.activo === "TRUE" ? "is-ok" : "is-alert"}">${colegio.activo === "TRUE" ? "Activo" : "De baja"}</span></td>
                       <td class="admin-colegios-actions">
                         <button type="button" class="admin-pasajeros-secondary-button" data-admin-colegios-editar="${escapeHtml(colegio.id)}" aria-label="Editar ${escapeHtml(colegio.nombre)}">Editar</button>
-                        <button type="button" class="admin-pasajeros-secondary-button" data-admin-colegios-estado="${escapeHtml(colegio.id)}" aria-label="${colegio.activo === "TRUE" ? "Dar de baja" : "Reactivar"} ${escapeHtml(colegio.nombre)}">${colegio.activo === "TRUE" ? "Dar de baja" : "Reactivar"}</button>
+                        <button type="button" class="admin-pasajeros-secondary-button${colegio.activo === "TRUE" ? " admin-action-quiet-danger" : ""}" data-admin-colegios-estado="${escapeHtml(colegio.id)}" aria-label="${colegio.activo === "TRUE" ? "Dar de baja" : "Reactivar"} ${escapeHtml(colegio.nombre)}">${colegio.activo === "TRUE" ? "Dar de baja" : "Reactivar"}</button>
                       </td>
                     </tr>
                   `).join("") : `<tr><td colspan="5">Todavía no hay colegios cargados.</td></tr>`}
@@ -3649,8 +3668,8 @@
           googleSheetsSyncState = {
             status: "ok",
             message: adminEntry
-              ? `Base de datos activa: ${grupos.length} grupos, ${contratos.length} contratos, ${pasajerosRows.length} pasajeros y ${fichasRows.length} fichas.`
-              : `Base de datos activa: ${grupos.length} grupos y ${contratos.length} contratos.`
+              ? `Cargados: ${adminPlural(grupos.length, "grupo", "grupos")}, ${adminPlural(contratos.length, "contrato", "contratos")}, ${adminPlural(pasajerosRows.length, "pasajero", "pasajeros")} y ${adminPlural(fichasRows.length, "ficha", "fichas")}.`
+              : `Cargados: ${adminPlural(grupos.length, "grupo", "grupos")} y ${adminPlural(contratos.length, "contrato", "contratos")}.`
           };
           return true;
         } catch (error) {

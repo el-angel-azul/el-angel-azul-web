@@ -81,7 +81,8 @@ body[data-app-entry="admin"] .admin-layout h3 { font-size: 17px; }
 body[data-app-entry="admin"] .admin-layout p { margin: 0; line-height: 1.6; color: var(--admin-muted); }
 body[data-app-entry="admin"] .admin-layout :is(button, input, select, textarea) { font-family: var(--admin-font); font-size: 14px; font-weight: 500; }
 body[data-app-entry="admin"] .admin-layout button,
-body[data-app-entry="admin"] .admin-layout a.admin-secondary-action {
+body[data-app-entry="admin"] .admin-layout a.admin-secondary-action,
+body[data-app-entry="admin"] .admin-layout a.admin-action-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -105,7 +106,8 @@ body[data-app-entry="admin"] .admin-layout a.admin-secondary-action {
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 body[data-app-entry="admin"] .admin-layout button:hover,
-body[data-app-entry="admin"] .admin-layout a.admin-secondary-action:hover { background: var(--admin-selected); border-color: var(--admin-accent); transform: none; filter: none; }
+body[data-app-entry="admin"] .admin-layout a.admin-secondary-action:hover,
+body[data-app-entry="admin"] .admin-layout a.admin-action-primary:hover { background: var(--admin-selected); border-color: var(--admin-accent); transform: none; filter: none; }
 body[data-app-entry="admin"] .admin-layout :is(.admin-pasajeros-primary-button, .admin-action-primary, .admin-turismo-btn-guardar, [data-admin-new], [data-ficha-aprobar], button[type="submit"]) {
   background: var(--admin-accent); border-color: var(--admin-accent); color: #fff; font-weight: 600;
 }
@@ -449,3 +451,40 @@ body[data-app-entry="admin"] .admin-tutor-table th:last-child { width:42%; }
 .catalog-photo-url summary { cursor:pointer; min-height:44px; align-content:center; font-weight:600; }
 .admin-turismo-foto-error[hidden],[data-admin-catalog-photo][hidden] { display:none!important; }
 @media(max-width:640px) { .catalog-file-upload input[type="file"] { font-size:.8rem; } }
+
+/* Simplificación del panel (01/12/2026): menú de 6 secciones, Inicio con pendientes y acciones de riesgo discretas. */
+body[data-app-entry="admin"] .admin-shell-session { flex-wrap: nowrap; white-space: nowrap; }
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link {
+  min-height: 44px; padding: 10px 14px; border: 1px solid #8caac8; border-radius: 10px;
+  background: transparent; color: #fff; box-shadow: none;
+  font: 500 14px/1.4 var(--admin-font); text-transform: none; letter-spacing: 0; text-decoration: none;
+}
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link:hover,
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link[aria-current="page"] { background: #174d8b; border-color: #fff; color: #fff; }
+body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link > span { color: inherit; font: inherit; text-transform: none; letter-spacing: 0; opacity: 1; }
+body[data-app-entry="admin"] .admin-shell-session button { white-space: nowrap; }
+body[data-app-entry="admin"] .admin-shell-link .admin-nav-icon { width: 18px; height: 18px; fill: currentColor; color: inherit; }
+
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--admin-line); background: none; box-shadow: none; }
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; margin: 0 0 -1px;
+  border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; box-shadow: none;
+  color: var(--admin-muted); font: 500 14px/1.4 var(--admin-font); text-transform: none; letter-spacing: 0; text-decoration: none;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs a:hover { color: var(--admin-accent); background: none; }
+body[data-app-entry="admin"] .admin-main > .admin-section-tabs a.is-active { color: var(--admin-accent); border-bottom-color: var(--admin-accent); font-weight: 600; }
+
+body[data-app-entry="admin"] .admin-todo { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-todo li { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-todo li > span { color: var(--admin-text); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger { border-color: var(--admin-control-line); color: var(--admin-danger); }
+body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger:hover { background: #fff1f3; border-color: var(--admin-danger); }
+
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-main > .admin-section-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  body[data-app-entry="admin"] .admin-todo li > a { width: 100%; }
+  body[data-app-entry="admin"] .admin-shell-session { flex-wrap: wrap; }
+  body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link span { display: none; }
+}
