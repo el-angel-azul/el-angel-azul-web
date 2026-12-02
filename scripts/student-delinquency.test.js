@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {randomUUID} = require('node:crypto');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria'});
+const db = require('../lib/db');
+const delinquency = require('../lib/student-delinquency');
+const accounts = require('../lib/student-accounts');
+const ledger = require('../lib/payments-ledger');
+const {crearPoolLocal} = require('./helpers/pglite-pool');
+
+test('la mora espera diez días hábiles, conserva la inscripción y requiere rehabilitación de Caja',async()=>{
+  const pool = await crearPoolLocal();
+  db.__test.setPool(pool);
+  try {
+    const row = async (sql,params)=> (await pool.query(sql,params)).rows[0];
+    const school = await row("insert into colegios(nombre) values('Colegio ficticio mora') returning id");
+    const trip = await row("insert into viajes(categoria,destino,titulo) values('estudiantil','Prueba','Viaje ficticio') returning id");
+    const group = await row("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5','A') returning id",[trip.id,school.id]);
+    const contract = await row("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'MORA-TEST','activo') returning id",[trip.id,group.id]);
+    const plan = await row("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio',1) returning id",[contract.id]);
+    const [entry] = await accounts.plans();
+    const configured = await accounts.configure(plan.id,{version:entry.version,planVersion:entry.planVersion,moneda:'ARS',
+      total:'100',cuotas:[{concepto:'Cuota 1',vencimiento:'2024-06-03',monto:'100'}]},'admin');
+    const pax = [];
+    for (const num of ['99000100','99000101']) {
+      const person = await row('insert into personas(nombre,numero_documento) values($1,$2) returning id',['Pasajero ficticio',num]);
+      const passenger = await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+        values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
+      await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
+      pax.push(passenger.id);
+    }
+    assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'sin_regla');
+    const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
+    await delinquency.configure(contract.id,settings,'admin');
+    await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);
+    assert.equal((await accounts.summary(pax[0],'2024-06-18')).mora.estado,'cuotas_vencidas');
+    assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
+    assert.equal((await row('select estado from pasajeros where id=$1',[pax[0]])).estado,'activo');
+
+    const pay = async (id,date)=>{
+      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:'100',medio:'efectivo',concepto:'Cobro ficticio'},'admin');
+      return pago;
+    };
+    const allocate = async (id,payment)=>{
+      const {cuotas} = await accounts.summary(id);
+      await accounts.allocate({id:randomUUID(),pagoId:payment.id,cuotaId:cuotas[0].id,monto:'100'},'admin');
+    };
+    const late = await pay(pax[0],'2024-06-20');
+    await assert.rejects(accounts.rehabilitate(pax[0],{motivo:'Pagó en Caja'},'admin'),e=>e.statusCode===409);
+    await allocate(pax[0],late);
+    assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
+    const concurrent = await Promise.allSettled([0,1].map(()=>accounts.rehabilitate(pax[0],{motivo:'Cuotas vencidas verificadas'},'admin')));
+    assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
+    assert.equal((await accounts.summary(pax[0])).mora.estado,'al_dia');
+    await ledger.annul(late.id,{motivo:'Corrección ficticia',version:late._version},'admin');
+    assert.equal((await accounts.summary(pax[0])).mora.estado,'suspendido');
+    await allocate(pax[0],await pay(pax[0],'2024-06-24'));
+    assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
+    await accounts.rehabilitate(pax[0],{motivo:'Nueva acreditación comprobada'},'admin');
+
+    await allocate(pax[1],await pay(pax[1],'2024-06-18'));
+    assert.equal((await accounts.summary(pax[1])).mora.estado,'al_dia');
+    assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
+  } finally {
+    await pool.close();
+  }
+});

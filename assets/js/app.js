@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=chequera"],
-          ["script", "assets/js/modules/attention.js?v=ficha-administrativa"]
+          ["script", "assets/js/modules/attention.js?v=mora"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -7128,7 +7128,7 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete() });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');

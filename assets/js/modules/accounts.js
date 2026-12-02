@@ -12,7 +12,7 @@
     catch (_) { throw Error('No recibimos la confirmación del servidor. Conservamos los datos: revisá la conexión y volvé a intentar.'); }
     const payload=await response.json();if(!response.ok || !payload.ok){const error=Error(payload.error || 'No pudimos consultar la cuenta. Volvé a intentar.');error.status=response.status;throw error;}return payload;
   }
-  async function mount(root,{initialPassenger='',onSessionLost=()=>{}}={}){
+  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false}={}){
     if(!root)return;
     let plans=[],passengers=[],ticket=0;
     const notice=(node,error)=>{node.textContent=error.message||error;node.setAttribute('role',error instanceof Error?'alert':'status');node.classList.toggle('admin-form-error',error instanceof Error);if(error.status===401)onSessionLost();};
@@ -21,11 +21,16 @@
       const [p,pax]=await Promise.all([request('/api/admin/finanzas/planes'),request('/api/google-sheets?sheet=PASAJEROS')]);
       if(!root.isConnected)return;
       plans=p.planes;passengers=pax.rows;
-    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost});return;}
+    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora});return;}
     if(initialPassenger)memory.passengerId=initialPassenger;
+    const contracts = [...new Map(plans.map(plan=>[plan.contrato_id,plan.codigo_contrato])).entries()];
     root.innerHTML=`<h2>Planes, cuotas y saldos</h2><p>Configurá las condiciones acordadas y confirmá la cuenta de cada pasajero. Los cobros sin imputar reducen el saldo general; cada cuota se cancela al asignarle un pago.</p>
       <details class="admin-account-plans"><summary>Configurar importes y vencimientos de un plan</summary><p>Editar un plan cambia futuras cuentas. Las cuentas ya confirmadas conservan sus condiciones.</p>
       <label>Plan de pago<select data-account-plan><option value="">Elegí un plan</option>${plans.map(plan=>`<option value="${escape(plan.id)}">${escape(plan.nombre)} · Contrato ${escape(plan.codigo_contrato || 'sin código')}${plan.activo?'':' · Inactivo'}</option>`).join('')}</select></label><div data-account-plan-form></div></details>
+      ${canConfigureMora ? `<details data-mora-config><summary>Reglas de mora por contrato</summary>
+        <label>Contrato de la regla<select data-mora-contract><option value="">Elegí un contrato</option>
+        ${contracts.map(([id,code])=>`<option value="${escape(id)}">${escape(code||id)}</option>`).join('')}</select></label>
+        <div data-mora-rules></div></details>` : ''}
       <div class="admin-account-passenger"><h3>Cuenta del pasajero</h3><label>Pasajero<select data-account-passenger><option value="">Elegí un pasajero</option>${passengers.map(pax=>`<option value="${escape(pax.id)}">${escape([pax.apellido,pax.nombre].filter(Boolean).join(', '))} · DNI ${escape(pax.dni)}</option>`).join('')}</select></label><div data-account-result aria-live="polite"></div></div>`;
     const select=root.querySelector('[data-account-plan]');const editor=root.querySelector('[data-account-plan-form]');
     function renderPlan(){
@@ -45,6 +50,53 @@
       editor.querySelector('[data-account-plan-reload]').onclick=async()=>{if(!confirm('Se descartarán los cambios de este formulario. ¿Volver a consultar las condiciones guardadas?'))return;try{plans=(await request('/api/admin/finanzas/planes')).planes;memory.drafts.delete(plan.id);renderPlan();}catch(error){notice(message,error);}};
     }
     select.value=memory.planId;select.onchange=renderPlan;renderPlan();
+    const contractSelect = root.querySelector('[data-mora-contract]');
+    if (contractSelect) {
+      const panel = root.querySelector('[data-mora-rules]');
+      let ruleRequest = 0;
+      const showRules = async () => {
+        const contractId = contractSelect.value;
+        const current = ++ruleRequest;
+        if (!contractId) { panel.replaceChildren(); return; }
+        const path = '/api/admin/finanzas/mora/contratos/'+encodeURIComponent(contractId);
+        panel.innerHTML = '<p role="status">Consultando reglas de mora…</p>';
+        try {
+          const {reglas} = await request(path);
+          if (!panel.isConnected || current!==ruleRequest) return;
+          panel.innerHTML = `<ul>${reglas.map(row=>`<li>Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}</li>`).join('')}</ul>
+            <form data-mora-rule class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+              <label>Vigencia desde<input type="date" name="vigenteDesde" required></label>
+              <label>Calendario verificado hasta<input type="date" name="calendarioHasta" required></label>
+              <label>Días hábiles después del primer vencimiento<input type="number" name="diasHabiles" value="10" min="1" max="60" required></label>
+              <label class="admin-payment-wide">Feriados (una fecha AAAA-MM-DD por línea)<textarea name="feriados" rows="3"></textarea></label>
+              <p class="admin-payment-wide">La regla aplica a cuotas cuyo primer vencimiento esté dentro de esta vigencia. Revisá los feriados antes de guardar.</p>
+              <button type="submit" class="admin-pasajeros-primary">Guardar regla de mora</button>
+            </fieldset><p data-mora-message role="status"></p></form>`;
+          const form = panel.querySelector('form');
+          form.onsubmit = async event => {
+            event.preventDefault();
+            const fieldset = form.querySelector('fieldset');
+            if (fieldset.disabled) return;
+            const fields = Object.fromEntries(new FormData(form));
+            fields.diasHabiles = Number(fields.diasHabiles);
+            fields.feriados = fields.feriados.split(/\r?\n/).map(day=>day.trim()).filter(Boolean);
+            fieldset.disabled = true;
+            try {
+              await request(path,fields);
+              if (!panel.isConnected || current!==ruleRequest) return;
+              await showRules();
+              if (contractSelect.value===contractId) notice(panel.querySelector('[data-mora-message]'),'Regla de mora guardada.');
+              await renderAccount();
+            } catch (error) {
+              if (form.isConnected) notice(form.querySelector('[data-mora-message]'),error);
+            } finally { fieldset.disabled = false; }
+          };
+        } catch (error) {
+          if (panel.isConnected && current===ruleRequest) notice(panel.querySelector('p'),error);
+        }
+      };
+      contractSelect.onchange = showRules;
+    }
     const passengerSelect=root.querySelector('[data-account-passenger]');const result=root.querySelector('[data-account-result]');
     async function renderAccount(){
       const id=passengerSelect.value;memory.passengerId=id;const current=++ticket;
@@ -63,10 +115,33 @@
         const payments=paymentData.pagos.filter(row=>row.pasajero_id===data.cuenta.pasajero_id && row.estado==='confirmado');
         const quotas=data.cuotas.filter(row=>Number(row.pendiente_centavos)>0);
         result.innerHTML=`<dl class="admin-account-totals"><div><dt>Precio confirmado</dt><dd>${escape(money(data.cuenta.total_centavos))}</dd></div><div><dt>Cobros confirmados</dt><dd>${escape(money(data.pagado_centavos))}</dd></div><div><dt>Saldo pendiente</dt><dd data-account-balance>${escape(money(data.saldo_centavos))}</dd></div>${Number(data.saldo_favor_centavos)>0?`<div><dt>Saldo a favor</dt><dd>${escape(money(data.saldo_favor_centavos))}</dd></div>`:''}<div><dt>Cobros sin imputar</dt><dd>${escape(money(data.sin_imputar_centavos))}</dd></div></dl>
+          ${data.mora?.estado === 'suspendido' ? `<p role="status"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}.</p>` : ''}
+          ${data.mora?.estado === 'calendario_incompleto' ? '<p>Falta cobertura de feriados para calcular la suspensión.</p>' : ''}
+          ${data.mora?.estado === 'pendiente_rehabilitacion' ? `<form data-mora-rehabilitate class="admin-pasajeros-form">
+            <p>Las cuotas vencidas están pagadas. Caja debe rehabilitar el viaje.</p>
+            <fieldset><label>Motivo de rehabilitación<input name="motivo" required minlength="3" maxlength="500"></label>
+            <button type="submit" class="admin-pasajeros-primary">Rehabilitar viaje</button></fieldset>
+            <p data-mora-message role="status"></p></form>` : ''}
           <p>Condiciones del plan, versión ${data.cuenta.plan_version}. Confirmó: ${escape(data.cuenta.actor_username)}.</p>${data.cuenta.condiciones?`<details><summary>Ver condiciones confirmadas</summary><p class="admin-account-terms">${escape(data.cuenta.condiciones)}</p></details>`:''}
           <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table admin-account-table"><caption>Cuotas del pasajero</caption><thead><tr><th>Cuota</th><th>Primer vencimiento</th><th>Importe</th><th>Segundo vencimiento</th><th>Imputado</th><th>Pendiente</th><th>Estado</th></tr></thead><tbody>${data.cuotas.map(row=>`<tr><td>${row.numero} · ${escape(row.concepto)}</td><td>${escape(row.vencimiento.split('-').reverse().join('/'))}</td><td>${escape(money(row.monto_centavos))}</td><td>${row.segundo_vencimiento ? escape(row.segundo_vencimiento.split("-").reverse().join("/")+" · "+money(row.segundo_importe_centavos)) : "Sin 2.º vencimiento"}</td><td>${escape(money(row.imputado_centavos))}</td><td>${escape(money(row.pendiente_centavos))}</td><td>${escape({pagada:'Pagada',pendiente:'Pendiente',vencida:'Vencida'}[row.estado])}</td></tr>`).join('')}</tbody></table></div>
           ${payments.length&&quotas.length?`<details class="admin-account-allocation"><summary>Asignar un cobro a una cuota</summary><p>Elegí el movimiento y el importe a imputar. El sistema verifica que no superen el pago disponible ni el saldo de la cuota.</p><form data-account-allocation><fieldset><div class="admin-account-form-grid"><label>Cobro confirmado<select name="pagoId" required><option value="">Elegí un cobro</option>${payments.map(row=>`<option value="${escape(row.id)}">${escape(row.fecha)} · ${escape(money(row.monto_centavos))} · ${escape(row.concepto)}</option>`).join('')}</select></label><label>Cuota<select name="cuotaId" required><option value="">Elegí una cuota</option>${quotas.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · Pendiente ${escape(money(row.pendiente_centavos))}</option>`).join('')}</select></label><label>Importe a imputar (ARS)<input name="monto" inputmode="decimal" required></label></div><button class="admin-pasajeros-primary" type="submit">Confirmar imputación</button></fieldset><p data-account-allocation-message></p></form></details>`:'<p>No hay cobros confirmados o cuotas pendientes para imputar.</p>'}
           <button type="button" data-account-refresh>Actualizar cuenta</button>`;
+        result.querySelector('[data-mora-rehabilitate]')?.addEventListener('submit',async event=>{
+          event.preventDefault();
+          const form = event.currentTarget;
+          const fieldset = form.querySelector('fieldset');
+          if (fieldset.disabled) return;
+          fieldset.disabled = true;
+          try {
+            await request('/api/admin/finanzas/mora/pasajeros/'+encodeURIComponent(id)+'/rehabilitar',{motivo:form.elements.motivo.value});
+            if (current===ticket && root.isConnected) {
+              await renderAccount();
+              if (root.isConnected && passengerSelect.value===id) result.insertAdjacentHTML('afterbegin','<p role="status">Viaje rehabilitado.</p>');
+            }
+          } catch (error) {
+            if (form.isConnected) notice(form.querySelector('[data-mora-message]'),error);
+          } finally { fieldset.disabled = false; }
+        });
         result.querySelector('[data-account-refresh]').onclick=renderAccount;
         result.querySelector('[data-account-allocation]')?.addEventListener('submit',async event=>{
           event.preventDefault();const form=event.currentTarget;const fieldset=form.querySelector('fieldset');if(fieldset.disabled)return;const message=form.querySelector('[data-account-allocation-message]');

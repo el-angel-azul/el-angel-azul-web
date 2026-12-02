@@ -1443,6 +1443,8 @@ async function handlePassengerPortal(req,res,url) {
   }
 }
 
+const studentDelinquency = require("./lib/student-delinquency");
+
 async function handleStudentAccounts(req, res, url) {
   const session = currentAdminSession(req);
   if (!session) return json(res,401,{ok:false,error:"Iniciá sesión para ver las cuentas."});
@@ -1452,6 +1454,17 @@ async function handleStudentAccounts(req, res, url) {
     const body = req.method === "POST" ? await readJsonBody(req,100000) : null;
     if (req.method === "POST" && (!body || typeof body !== "object" || Array.isArray(body))) return json(res,400,{ok:false,error:"Enviá un objeto con los datos de la cuenta."});
     if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
+    const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
+    if (rule && req.method === "GET") return json(res,200,{ok:true,reglas:await studentDelinquency.rules(rule[1])});
+    if (rule && req.method === "POST") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo el administrador puede configurar la mora."});
+      return json(res,201,{ok:true,regla:await studentDelinquency.configure(rule[1],body,session.user)});
+    }
+    const release = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([^/]+)\/rehabilitar$/.exec(url.pathname);
+    if (release && req.method === "POST") {
+      if (!["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no puede rehabilitar viajes."});
+      return json(res,201,{ok:true,rehabilitacion:await studentAccounts.rehabilitate(safeDecode(release[1]),body,session.user)});
+    }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});

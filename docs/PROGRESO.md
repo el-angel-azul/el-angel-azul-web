@@ -177,3 +177,25 @@ Verificado en la demo 3073 con un cobro ficticio de ARS 50 y por HTTP con
 reintentos concurrentes, confirmación obligatoria, saldo vigente y comparación
 exacta del arqueo histórico. Suite local 308/308. Las devoluciones reales
 mantienen su flujo separado pendiente, junto con la mora por contrato.
+
+### Mora por contrato y rehabilitación
+
+La migración local 0028 agrega reglas con vigencia y calendario verificado
+por contrato. Pagos permite cargarlas. El plazo se cuenta desde el día
+posterior al primer vencimiento, de lunes a viernes y descontando los
+feriados configurados. La suspensión financiera se calcula desde el día
+posterior al último día de gracia. Cuando falta cobertura, el servicio
+informa calendario incompleto. Las condiciones del segundo vencimiento no
+se usan como recargo automático.
+
+La cuenta, Atención y Mi viaje muestran el estado calculado sin cambiar
+la inscripción. Caja puede rehabilitar tras imputar todas las cuotas vencidas.
+La rehabilitación registra el motivo y el operador. La fecha de cobro
+registrada determina si una imputación cubrió a tiempo la cuota. Si se
+anula ese cobro, se reevalúa la suspensión. La vista de Operaciones y la
+emisión de alertas externas quedan pendientes.
+
+Verificado en la demo 3074 al guardar la regla de diez días y en la suite
+local 309/309 con feriado, cobro tardío, doble rehabilitación, anulación y
+nueva acreditación. Siguiente tramo: exponer estado financiero y documental
+en la operación previa a la salida, y conectar el seguimiento de mora.
