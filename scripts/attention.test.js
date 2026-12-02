@@ -144,3 +144,38 @@ test('liquidación de baja conserva importes y revisiones, rechaza saldos desact
  assert.equal(after.cuenta.saldo_centavos,before.saldo_centavos);
  assert.equal(after.cuenta.pagado_centavos,before.pagado_centavos);
 });
+
+test('la baja exige la revisión vigente aprobada, cancela deuda futura y conserva el cobro y la devolución pendiente',async()=>{
+ const path='/api/admin/atencion/pasajeros/'+pax+'/bajas';
+ const {solicitudes}=await get('/pasajeros/'+pax+'/bajas');
+ const authorized=solicitudes.find(row=>row.estado==='autorizada');
+ const [current,older]=authorized.liquidaciones;
+ const reviewPath=path+'/'+authorized.id+'/aprobar-liquidacion';
+ const executionPath=path+'/'+authorized.id+'/ejecutar';
+ const approvalData={liquidacionId:current.id,autoridad:'Dueño ficticio',autorizacionConfirmada:true};
+ const executionData={liquidacionId:current.id,ejecucionConfirmada:true};
+ await assert.rejects(pool.query("update pasajeros set estado='baja' where id=$1",[pax]),/liquidación aprobada/);
+ assert.equal((await request(executionPath,executionData,admin)).status,409);
+ assert.equal((await request(reviewPath,{...approvalData,liquidacionId:older.id},admin)).status,409);
+ assert.equal((await request(reviewPath,approvalData)).status,403);
+ assert.equal((await request(reviewPath,{...approvalData,autorizacionConfirmada:false},admin)).status,400);
+ assert.equal((await request(reviewPath,approvalData,admin)).status,200);
+ assert.equal((await request(executionPath,{...executionData,ejecucionConfirmada:false},admin)).status,400);
+ const old=(await get('/pasajeros/'+pax)).cuenta;
+ const outcomes=await Promise.all([0,1].map(()=>request(executionPath,executionData,admin)));
+ assert.deepEqual(outcomes.map(r=>r.status),[200,200]);
+ const executed=(await outcomes[0].json()).ejecucion;
+ assert.equal(String(executed.saldo_cancelado_centavos),old.saldo_centavos);
+ assert.equal(String(executed.devolucion_pendiente_centavos),'5000');
+ const after=await get('/pasajeros/'+pax);
+ assert.equal(after.pasajero.estado,'baja');
+ assert.equal(after.cuenta.saldo_centavos,'0');
+ assert.equal(after.cuenta.pagado_centavos,old.pagado_centavos);
+ assert.equal(after.cuenta.cuotas[0].estado,'cancelada');
+ assert.equal(after.cuenta.cuotas[0].monto_centavos,'10000');
+ assert.equal((await get('/contratos/'+contract+'/cuenta')).cuentas,0);
+ assert.equal((await request('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:'2026-12-02',monto:'50',medio:'efectivo',concepto:'Intento ficticio'},admin)).status,409);
+ await assert.rejects(pool.query("update pasajeros set estado='activo' where id=$1",[pax]),/historial/);
+ assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='ejecutar_baja'",[authorized.id])).rows[0].n,1);
+ assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[pax])).rows[0].n,1);
+});

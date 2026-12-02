@@ -265,3 +265,17 @@ idempotencia, concurrencia, cálculo exacto de centavos y conservación de
 la cuenta. Próximo tramo: aprobación de una revisión concreta y ejecución
 auditada del cambio de estado y del registro de la devolución, según el
 procedimiento que corresponda al contrato.
+
+### Aprobación y ejecución de la baja
+
+Administración registra la autorización del dueño sobre una revisión concreta.
+Al ejecutar se vuelve a comprobar el saldo, lo cobrado y que no queden cuotas
+vencidas impagas. La migración 0031 conserva la aprobación y la ejecución,
+y protege el cambio de estado de las cuentas confirmadas. La chequera conserva
+los pagos y las cuotas originales, identifica las canceladas y muestra la
+devolución pendiente. El saldo cancelado deja de integrar la deuda activa del
+grupo. La ejecución no genera un egreso de Caja.
+
+Suite local 313/313. En la demo 3080 se aprobó y ejecutó una baja ficticia
+y se verificó la devolución pendiente. Queda conectar el registro de la
+devolución efectiva a Caja y a su arqueo.
