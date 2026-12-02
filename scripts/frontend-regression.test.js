@@ -375,8 +375,10 @@ test("la firma de la ficha tiene alternativa por teclado con el mismo PNG", () =
   const render = functionSource("renderFichaAdhesion", "bindFichaAdhesion");
   assert.match(render, /<label>[^<]*firma\s*<input name="firmaTexto"[^>]*data-error-target="firma"[^>]*data-ficha-signature-text>\s*<\/label>/);
   const bind = functionSource("bindFichaAdhesion", "renderFichaTutor");
-  assert.match(bind, /const firmaDesdeTexto = [\s\S]*?fillText\([\s\S]*?return lienzo\.toDataURL\("image\/png"\);/);
-  assert.match(bind, /firma: nombreFirmaValido\(\) \? firmaDesdeTexto\(textoFirma\.value\.trim\(\)\) : hasSignature \? canvas\.toDataURL\("image\/png"\) : ""/);
+  assert.match(bind, /const firmaDesdeTexto = [\s\S]*?fillText\([\s\S]*?return recortarFirma\(lienzo\);/);
+  // Dibujada o escrita, la firma sale como PNG recortado a su trazo (el PDF la apoya sobre la línea).
+  assert.match(bind, /const recortarFirma = [\s\S]*?return recorte\.toDataURL\("image\/png"\);/);
+  assert.match(bind, /firma: nombreFirmaValido\(\) \? firmaDesdeTexto\(textoFirma\.value\.trim\(\)\) : hasSignature \? recortarFirma\(canvas\) : ""/);
   // "Limpiar firma" borra el trazo y el nombre escrito.
   assert.match(bind, /clearButton\?\.addEventListener\("click", \(\) => \{\s*context\.clearRect[^;]*;\s*hasSignature = false;\s*textoFirma\.value = "";/);
   // El servidor no cambia: sigue recibiendo firma como PNG base64 (CAMPOS no incluye firmaTexto).
