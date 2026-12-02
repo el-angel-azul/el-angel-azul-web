@@ -133,7 +133,12 @@ test('el PDF imprimible exige permiso, existe solo con ficha guardada y registra
   assert.match(response.headers.get('content-disposition'), /^inline; filename="ficha-medica-.+\.pdf"$/);
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
-  assert.equal((await PDFDocument.load(bytes)).getPageCount(), 1, 'una ficha común entra en una sola hoja, con la firma');
+  const pdf = await PDFDocument.load(bytes);
+  assert.ok(pdf.getPageCount() >= 2, 'la descarga incluye frente y dorso, con anexo si algún campo no entra');
+  for (const page of pdf.getPages()) {
+    assert.ok(Math.abs(page.getWidth() - 216 * 72 / 25.4) < 0.01);
+    assert.ok(Math.abs(page.getHeight() - 330 * 72 / 25.4) < 0.01);
+  }
   assert.equal((await request(route() + '.pdf', body(ficha()), agency)).status, 405);
   const mine = await request(route(pax, 'portal') + '.pdf', null, portal);
   assert.equal(mine.status, 200);
@@ -159,6 +164,6 @@ test('el PDF aguanta textos largos y letras fuera de Latin-1 sin cortar la ficha
     ficha: { revision: 3, datos: datos.datos, actualizadoEn: '2026-12-02T15:00:00Z', actualizadoPor: { tipo: 'familia', nombre: 'Familia' } }
   });
   const documento = await PDFDocument.load(bytes);
-  assert.ok(documento.getPageCount() >= 2, 'con tantos textos el detalle pasa a una segunda página');
+  assert.ok(documento.getPageCount() > 2, 'el detalle largo se conserva en un anexo después de las dos caras');
   require('node:fs').writeFileSync(process.env.EAA_PDF_MUESTRA || '/dev/null', bytes);
 });
