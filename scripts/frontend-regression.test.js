@@ -357,7 +357,8 @@ test("la pertenencia de la ficha y del pasajero llega hasta el Tutor", () => {
   const ficha = functionSource("renderAdminFichaDetail", "approveFichaAdhesionAndCreatePassenger");
   assert.match(ficha, /renderFichaValue\("Tutor"/);
   const pasajero = functionSource("renderAdminPasajerosProfile", "renderAdminPasajerosGroupModal");
-  assert.match(pasajero, /renderFichaValue\("Tutor"/);
+  // La ficha de pasajero muestra al tutor en su propio bloque «Tutor principal».
+  assert.match(pasajero, /<span>Tutor principal<\/span>\s*<strong>\$\{escapeHtml\(fichaNombreCompleto\(passenger\.responsableApellido, passenger\.responsable\)/);
 });
 
 test("el alta de pasajero guarda en el grupo elegido y sin grupo no guarda", () => {

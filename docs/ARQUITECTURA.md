@@ -60,4 +60,4 @@ Errores que ya pasaron o que van a pasar si nadie los mira. Cada uno dice qué l
 
 ## Comandos
 - `npm test` (tests y guardas; borra las variables secretas antes de correr) · `npm run check` (sintaxis + `npm test`) · `npm run db:check`.
-- E2E: `PLAYWRIGHT_PATH=<node_modules/playwright> node scripts/e2e/ficha.e2e.js` (no corre en `npm test`).
+- E2E: `PLAYWRIGHT_PATH=<node_modules/playwright> node scripts/e2e/ficha.e2e.js` (no corre en `npm test`). En GitHub los corre `.github/workflows/e2e.yml` en cada PR hacia `main` (Chrome, PGlite y datos ficticios). Local: `PLAYWRIGHT_CHANNEL=chrome` y, para el caso de exportación de `admin-workspace.e2e.js`, `E2E_XLSX_PATH=<xlsx.full.min.js de xlsx@0.18.5>`.

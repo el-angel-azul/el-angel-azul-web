@@ -23,7 +23,7 @@ async function caso(nombre, fn) {
   const server = createAppServer();
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
   const page = await (await browser.newContext()).newPage();
   await page.route("**/cdn.jsdelivr.net/**", (route) => route.abort());
   page.on("dialog", (dialog) => dialog.accept());

@@ -78,7 +78,7 @@ async function capture(page,name) {
     await loginPage.goto(base+'/#/admin');
     await loginPage.locator('[data-admin-login-form]').waitFor();
     assert.equal(await loginPage.locator('.admin-login-logo-link img').getAttribute('src'),'assets/img/logo-completo-azul.svg');
-    assert.equal(await loginPage.locator('.admin-login-highlights span').count(),7);
+    assert.equal(await loginPage.locator('.admin-login-highlights span').count(),6);
     const geometry=await loginPage.locator('.admin-login-card').evaluate(el=>({width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth,small:[...el.querySelectorAll('button,input')].filter(n=>n.getBoundingClientRect().height<44).length}));
     assert.ok(geometry.scroll<=geometry.viewport+1,JSON.stringify(geometry));
     assert.equal(geometry.small,0);
@@ -101,7 +101,7 @@ async function capture(page,name) {
     assert.equal(await loginPage.locator('[type="submit"]').isDisabled(),true);
     assert.equal(await loginPage.locator('[data-admin-password-toggle]').isEnabled(),true);
     await loginPage.locator('.admin-main').waitFor();
-    assert.equal(await loginPage.locator('.admin-sidebar nav a').count(),8);
+    assert.equal(await loginPage.locator('.admin-sidebar nav a').count(),6);
   });
   await loginContext.close();
   const context=await browser.newContext();
@@ -180,7 +180,7 @@ async function capture(page,name) {
     assert.equal(payments.pagos.length,1);assert.equal(Number(payments.pagos[0].monto_centavos),1250050);
     assert.match(await page.locator('.admin-payment-dashboard').innerText(),/12\.500,50/);
     await page.reload();await page.locator('[data-payment-profile]').first().click();
-    await page.locator('[data-admin-pasajeros-open-edit]').waitFor();
+    await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.locator('[data-pax-tab="pagos"]').click();
     assert.match(await page.locator('.admin-main').innerText(),/12\.500,50/);
     assert.match(await page.locator('.admin-main').innerText(),/Cuota de prueba/);
     await page.locator('[data-admin-payment-for]').click();
@@ -282,12 +282,15 @@ async function capture(page,name) {
     await page.reload();
     await page.locator('[data-admin-fichas-filter="revision"]').click();
     await page.locator('[data-ficha-select]').first().click();
+    const fichaAprobadaId=await page.locator('[data-ficha-aprobar]').getAttribute('data-ficha-aprobar');
     await page.locator('[data-ficha-aprobar]').click();
     await page.getByText(/Ficha aprobada y pasajero creado/).first().waitFor();
     assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before+1);
     assert.equal((await pool.query('select estado_revision from fichas_adhesion')).rows[0].estado_revision,'aprobada');
+    // Tras aprobar se pasa a la siguiente ficha: el PDF se baja desde la ficha ya aprobada.
+    await page.locator('[data-admin-fichas-filter="aprobadas"]').click();await page.locator('[data-ficha-select="'+fichaAprobadaId+'"]').click();await page.locator('[data-admin-fichas-detail] [data-ficha-pdf]').waitFor();
     const downloadPromise=page.waitForEvent('download');
-    await page.locator('[data-ficha-pdf]').first().click();
+    await page.locator('[data-admin-fichas-detail] [data-ficha-pdf]').click();
     const pdf=await downloadPromise;
     const bytes=fs.readFileSync(await pdf.path());
     const document=await require('pdf-lib').PDFDocument.load(bytes);
@@ -346,6 +349,7 @@ async function capture(page,name) {
     const p=await agent.newPage();await p.goto(base+'/#/admin/turismo');await p.locator('.admin-main').waitFor();
     assert.equal(await p.locator('[data-admin-delete]').count(),0);
     assert.equal(await p.locator('.admin-sidebar a[href="#/admin/configuracion"]').count(),0);
+    assert.equal(await p.locator('.admin-shell-link').count(),0);
     await p.goto(base+'/#/admin/pagos');await p.locator('[data-payment-form]').waitFor();
     assert.equal(await p.locator('[data-payment-annul]').count(),0);
     const denied=await agent.request.post(base+'/api/admin/pagos/11111111-2222-4333-8444-555555555555/anular',{headers:{Origin:base},data:{motivo:'No autorizado'}});
