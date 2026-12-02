@@ -19,6 +19,7 @@ const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentReceipt = require("./lib/payment-receipt");
+const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
 const catalogMedia = require("./lib/catalog-media");
 
@@ -1265,6 +1266,18 @@ async function sendPaymentReceipt(req, res, payment) {
   return res.end(Buffer.from(pdf));
 }
 
+async function handleCashRegister(req, res, url) {
+  const session = currentAdminSession(req);
+  if (!session) return json(res, 401, {ok:false,error:"Iniciá sesión para consultar Caja."});
+  if (!["admin","agencia"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso a Caja."});
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, {ok:false,error:"Caja requiere la base de datos habilitada."});
+  if (req.method === "POST" && requireSameOrigin(req, res)) return;
+  if (req.method === "GET" && url.pathname === "/api/admin/caja") return json(res, 200, {ok:true,...await cashRegister.status()});
+  const action = {"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
+  if (req.method !== "POST" || !action) return json(res, 405, {ok:false,error:"Método no permitido"});
+  return json(res, 200, {ok:true,registro:await action(await readJsonBody(req, 10000),session.user)});
+}
+
 async function handleAdminPayments(req, res, url) {
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, { ok: false, error: "Iniciá sesión para ver los pagos." });
@@ -1624,6 +1637,7 @@ function createAppServer() {
       if (url.pathname === "/api/admin/academico" || url.pathname.startsWith("/api/admin/academico/")) return await handleAcademic(req,res,url);
       if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/admin/portal/")) return await handlePassengerPortal(req,res,url);
       if (url.pathname.startsWith("/api/admin/finanzas/")) return await handleStudentAccounts(req,res,url);
+      if (url.pathname === "/api/admin/caja" || url.pathname.startsWith("/api/admin/caja/")) return await handleCashRegister(req, res, url);
       if (url.pathname === "/api/admin/pagos" || url.pathname.startsWith("/api/admin/pagos/")) return await handleAdminPayments(req, res, url);
       if (url.pathname.startsWith("/api/admin/fichas/")) {
         if (await handleAdminFicha(req, res, url)) return;

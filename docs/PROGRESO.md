@@ -14,7 +14,7 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 | Adhesión, inscripción web y presencial, pasajeros y responsables | Flujos existentes. Atención aprueba con plan, cuenta y contrato individual | Verificar todas las entradas y evitar duplicar pasajeros o contratos |
 | Precios, financiación, cuotas y chequeras | Versiones confirmadas, ambas fechas y cuotas conectadas con cobros e imputaciones | Comparar formato imprimible con chequera original y validar recargos por contrato |
 | Cobranzas y estados de cuenta | Cobros manuales, anulación e imputación. Estados individual y grupal | Recibos, confirmación de transferencias y conciliación trazable |
-| Caja | Cobros manuales existentes | Implementar sesión única, apertura, movimientos por moneda y medio, egresos, conteo y cierre |
+| Caja | Sesión única, apertura, egresos, cobros vinculados y arqueo local | Completar cobros en divisas, ajustes posteriores al cierre y paquetes tradicionales |
 | Morosidad, refinanciaciones, bajas, devoluciones y liberados | Seguimiento de Atención y cuotas vencidas disponibles | Configurar reglas por contrato. Validar feriados, vigencia, cláusulas, liberados y autorización de cambios |
 | Portal del tutor, gestión documental | Sesiones privadas, ficha, documentos y cuenta. La cuenta incorpora ambos vencimientos | Verificar recorrido visual y agregar comprobantes cuando exista su emisión |
 | Calendario, contingentes y operaciones | Salidas, contingentes y documentación existentes | Completar vistas operativas y verificar acceso por rol |
@@ -77,3 +77,21 @@ El enlace de Pagos se verificó en la demo 3067; la entrega binaria y los
 permisos se verificaron mediante HTTP de prueba (306/306 en la suite). Siguiente tramo: sesión única de
 Caja, movimientos por moneda, egresos y arqueo. Vincular cobros por su
 identificador original.
+
+### Caja local
+
+La migración 0022 agrega una única sesión abierta y un historial de aperturas,
+egresos y cierres con actor y fecha. Pagos puede vincular el cobro existente
+a la Caja abierta. Transferencia y tarjeta aparecen por separado en ingresos.
+El esperado de efectivo se deriva del fondo inicial más los pagos en efectivo
+vigentes y menos los egresos. El arqueo congela el esperado, contado y diferencia
+por moneda. Una anulación de cobro vinculado a un cierre se rechaza para
+preservar la conciliación hasta implementar ajustes posteriores al cierre.
+
+Verificado en el navegador en 3068: abrir en ARS y USD, registrar un egreso
+ficticio en USD, cerrar con diferencia de ARS -1 y USD 0, y consultar el
+historial. HTTP cubre concurrencia, reintentos, transferencias y auditoría.
+Suite local 307/307. El registro de cobros actual sigue en ARS. Próximo tramo:
+registrar divisas y cotización confirmada presencialmente, conservar el
+importe original y aplicar el equivalente ARS al estado de cuenta. Luego
+incorporar los cobros de paquetes tradicionales al mismo arqueo.

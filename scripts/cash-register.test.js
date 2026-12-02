@@ -1,0 +1,66 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {randomUUID} = require('node:crypto');
+Object.assign(process.env, {
+  NODE_ENV:'test', DATABASE_URL:'pglite-en-memoria', EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ADMIN_PASSWORD:'Prueba-caja-local-42'
+});
+const db = require('../lib/db');
+const {crearPoolLocal} = require('./helpers/pglite-pool');
+const {seedStudentDemo} = require('./helpers/demo-estudiantil');
+
+const {createAppServer} = require('../server');
+
+test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda', async () => {
+  const pool = await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server = createAppServer();
+  try {
+    await seedStudentDemo(pool);
+    const pax = (await pool.query('select pasajero_id from pagos_manuales limit 1')).rows[0].pasajero_id;
+    await new Promise((resolve,reject) => server.listen(0,'127.0.0.1',resolve).once('error',reject));
+    const base = 'http://127.0.0.1:'+server.address().port;
+    let cookie = '';
+    const call = (path, body, session = cookie, origin = base) => fetch(base+path, {
+      method:body?'POST':'GET',
+      headers:{Origin:origin,Cookie:session,'Content-Type':'application/json'},
+      ...(body ? {body:JSON.stringify(body)} : {})
+    });
+    const login = await call('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD});
+    cookie = login.headers.get('set-cookie').split(';')[0];
+    const root = '/api/admin/caja';
+    assert.equal((await call(root,undefined,'')).status,401);
+    const start = {id:randomUUID(),inicial:{ARS:'100.05',USD:'20.00'}};
+    assert.equal((await call(root+'/abrir',start,cookie,'https://example.invalid')).status,403);
+    const concurrent = await Promise.all([call(root+'/abrir',start),call(root+'/abrir',{...start,id:randomUUID()})]);
+    assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+    const current = async () => (await (await call(root)).json()).actual;
+    const sessionId = (await current()).id;
+    const create = (id,medio,monto) => call('/api/admin/pagos',{id,pasajeroId:pax,fecha:'2027-07-10',monto,medio,concepto:'Pago ficticio Caja',cajaSesionId:sessionId});
+    const movement = randomUUID();
+    assert.equal((await create(movement,'efectivo','50.01')).status,201);
+    assert.equal((await create(movement,'efectivo','50.01')).status,200);
+    assert.equal((await create(randomUUID(),'transferencia','70.90')).status,201);
+    const expense = {id:randomUUID(),sesionId:sessionId,moneda:'USD',monto:'5.55',concepto:'Gasto operativo ficticio'};
+    assert.equal((await call(root+'/egreso',expense)).status,200);
+    assert.equal((await call(root+'/egreso',expense)).status,200);
+    assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),monto:'50'})).status,409);
+    assert.deepEqual((await current()).esperado,{ARS:'15006',USD:'1445'});
+    const incomplete = await call(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'150'}});
+    assert.equal(incomplete.status,400);
+    const close = {sesionId:sessionId,contado:{ARS:'150',USD:'14.45'}};
+    assert.equal((await call(root+'/cerrar',close)).status,200);
+    assert.equal((await call(root+'/cerrar',close)).status,200);
+    assert.equal((await current()),null);
+    assert.equal((await create(randomUUID(),'efectivo','50.01')).status,409);
+    assert.equal((await create(movement,'efectivo','50.01')).status,200);
+    const history = (await (await call(root)).json()).historial;
+    assert.deepEqual(history[0].arqueo.diferencia,{ARS:'-6',USD:'0'});
+    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['5001','7090']);
+    const audit = (await pool.query("select accion from eventos_administrativos where entidad='caja' and entidad_id=$1 order by id",[sessionId])).rows;
+    assert.deepEqual(audit.map(row=>row.accion),['abrir','egreso','cerrar']);
+  } finally {
+    if (server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+});

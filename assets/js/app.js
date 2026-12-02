@@ -7098,6 +7098,7 @@ ${renderTutorReviewForm(tutor)}
             ${adminPagosError ? `<p role="alert" class="admin-form-error">${escapeHtml(adminPagosError)}</p><button class="admin-pasajeros-secondary" data-payment-retry>Volver a consultar pagos</button>` : ""}
             ${adminPagoMessage ? `<p role="status" class="admin-payment-feedback">${escapeHtml(adminPagoMessage)}</p>` : ""}
           </section>
+          <section class="admin-turismo-panel" data-cash-register><h2>Caja</h2><p role="status">Consultando Caja…</p></section>
           ${adminPagosLoaded ? `<section class="admin-turismo-panel">
             <h2>Registrar pago</h2>
             ${passengers.length ? `<form data-payment-form class="admin-pasajeros-form">
@@ -7108,6 +7109,7 @@ ${renderTutorReviewForm(tutor)}
                 <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option>${Object.entries(adminPagoMedios).map(([key,label])=>`<option value="${key}" ${draft.medio === key ? "selected" : ""}>${label}</option>`).join("")}</select></label>
                 ${field("concepto", "Concepto", 'required maxlength="200" placeholder="Ej.: Cuota de marzo"')}
                 ${field("referencia", "Referencia o comprobante (opcional)", 'maxlength="120"')}
+                <label class="admin-payment-wide" data-payment-cash hidden><input name="cajaSesionId" type="checkbox" disabled> Vincular a la Caja abierta</label>
                 <div class="admin-payment-wide"><button class="admin-pasajeros-primary" type="submit">${adminPagoSaving ? "Guardando…" : "Guardar pago"}</button></div>
               </fieldset>
               <p data-payment-error class="admin-form-error" role="alert">${escapeHtml(adminPagoError)}</p>
@@ -7126,7 +7128,25 @@ ${renderTutorReviewForm(tutor)}
         window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
-        const remember = () => { if(form) Object.assign(adminPagoDraft, Object.fromEntries(new FormData(form))); };
+        const cashRoot = document.querySelector('[data-cash-register]');
+        const cashField = form?.elements.cajaSesionId;
+        if (cashRoot) import('./modules/cash-register.js?v=2').then(({mountCashRegister}) => {
+          if (!cashRoot.isConnected) return;
+          return mountCashRegister(cashRoot, sessionId => {
+            if (!cashField?.isConnected) return;
+            cashField.disabled = !sessionId;
+            cashField.closest('label').hidden = !sessionId;
+            cashField.value = sessionId;
+            cashField.checked = Boolean(sessionId) && adminPagoDraft.cajaSesionId !== '';
+          });
+        }).catch(() => {
+          if (cashRoot.isConnected) cashRoot.querySelector('p').textContent = 'No se pudo cargar Caja. Recargá la página.';
+        });
+        const remember = () => {
+          if (!form) return;
+          Object.assign(adminPagoDraft, Object.fromEntries(new FormData(form)));
+          if (cashField && !cashField.disabled) adminPagoDraft.cajaSesionId = cashField.checked ? cashField.value : '';
+        };
         form?.addEventListener('input', remember);
         form?.addEventListener('change', remember);
         form?.addEventListener('submit', async (event) => {

@@ -11,4 +11,4 @@
 | Cobros | Pagos manuales e imputaciones | Un pago se registra una sola vez. La anulación conserva historial y libera imputaciones |
 | Catálogo tradicional | Paquetes del catálogo | Independiente de las cuentas estudiantiles |
 | Comprobantes | Cobro original | El PDF usa su identificador y estado. El portal verifica titularidad y pertenencia del movimiento |
-| Caja | Pendiente | La sesión deberá referenciar al cobro original |
+| Caja | Sesiones de Caja, egresos y referencia opcional en pagos manuales | Una sesión abierta por vez. El arqueo congela los efectivos esperados y contados, ingresos por medio y egresos |
