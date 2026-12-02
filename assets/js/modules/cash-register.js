@@ -29,6 +29,62 @@ function counts(form) {
   return values;
 }
 
+async function showTransfers(root, notice = '') {
+  if (!root.isConnected) return;
+  try {
+    const {transferencias} = await request('/transferencias');
+    if (!root.isConnected) return;
+    root.innerHTML = `<p role="status">${escape(notice)}</p>
+      <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
+      ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <caption>Transferencias pendientes primero, hasta 100 movimientos</caption>
+        <thead><tr><th>Cobro</th><th>Importe recibido</th><th>Estado</th><th>Extracto bancario</th></tr></thead>
+        <tbody>${transferencias.map(row=>`<tr>
+          <td>${escape(row.detalle)}<span>${row.unidad === 'turismo' ? 'Turismo tradicional' : 'Estudiantil'} · ${escape(row.fecha.split('-').reverse().join('/'))}</span>
+          ${row.referencia_pago ? `<span>Referencia de cobro: ${escape(row.referencia_pago)}</span>` : ''}</td>
+          <td>${escape(row.moneda)} ${amount(row.monto_centavos)}</td>
+          <td>${row.estado === 'anulado' ? 'Anulada' : row.cuenta ? 'Conciliada' : 'Pendiente de conciliación'}</td>
+          <td>${row.cuenta ? `<strong>${escape(row.cuenta)} · ${escape(row.referencia)}</strong><span>${escape(row.fecha_acreditacion.split('-').reverse().join('/'))} · ${escape(row.actor)}</span>` : `
+            <details><summary>Conciliar transferencia</summary>
+              <form class="admin-pasajeros-form" data-verify-payment="${escape(row.id)}">
+                <fieldset>
+                  <label>Cuenta receptora<input name="cuenta" required minlength="2" maxlength="120" placeholder="Alias o identificador interno"></label>
+                  <label>Referencia bancaria<input name="referencia" required minlength="2" maxlength="120"></label>
+                  <label>Fecha de acreditación<input name="fechaAcreditacion" type="date" required></label>
+                  <label>Moneda del extracto<input name="moneda" maxlength="3" pattern="[A-Za-z]{3}" required></label>
+                  <label>Importe del extracto<input name="monto" inputmode="decimal" required></label>
+                  <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
+                </fieldset><p role="alert"></p>
+              </form></details>`}</td></tr>`).join('')}</tbody>
+        </table></div>` : '<p>Todavía no hay transferencias registradas.</p>'}`;
+    for (const form of root.querySelectorAll('[data-verify-payment]')) {
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const fieldset = form.querySelector('fieldset');
+        if (fieldset.disabled) return;
+        const fields = Object.fromEntries(new FormData(form));
+        const alert = form.querySelector('[role=alert]');
+        alert.textContent = '';
+        fieldset.disabled = true;
+        try {
+          await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
+            moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
+          await showTransfers(root,'Transferencia conciliada.');
+        } catch (error) {
+          alert.textContent = error.message;
+        } finally {
+          fieldset.disabled = false;
+        }
+      };
+    }
+  } catch (error) {
+    if (!root.isConnected) return;
+    root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
+    root.querySelector('p').textContent = error.message;
+    root.querySelector('button').onclick = () => showTransfers(root);
+  }
+}
+
 export async function mountCashRegister(root, onSession) {
   const heading = '<h2>Caja</h2>';
   let operationId = crypto.randomUUID();
@@ -67,8 +123,13 @@ export async function mountCashRegister(root, onSession) {
             <div><button type="submit" class="admin-pasajeros-primary">Abrir Caja</button></div>
           </fieldset><p role="alert"></p></form>`}
         <button type="button" class="admin-pasajeros-secondary" data-cash-refresh>Actualizar Caja</button>
+        <details data-cash-transfers><summary>Conciliación de transferencias</summary><div></div></details>
         <h3>Últimos cierres</h3>
         ${historial.length ? historial.map(session=>`<details><summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary><ul>${Object.entries(session.arqueo.contado).map(([code,counted])=>`<li>${escape(code)} · Esperado ${amount(session.arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(session.arqueo.diferencia[code])}</li>`).join('')}</ul><h4>Ingresos</h4><ul>${session.arqueo.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('') || '<li>Sin ingresos</li>'}</ul><h4>Egresos</h4><ul>${(session.arqueo.egresos || []).map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`).join('') || '<li>Sin egresos</li>'}</ul></details>`).join('') : '<p>Todavía no hay cierres.</p>'}`;
+      const transferPanel = root.querySelector('[data-cash-transfers]');
+      transferPanel.ontoggle = () => {
+        if (transferPanel.open) void showTransfers(transferPanel.querySelector('div'));
+      };
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
         form.onsubmit = async event => {

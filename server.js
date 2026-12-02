@@ -1273,7 +1273,8 @@ async function handleCashRegister(req, res, url) {
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, {ok:false,error:"Caja requiere la base de datos habilitada."});
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   if (req.method === "GET" && url.pathname === "/api/admin/caja") return json(res, 200, {ok:true,...await cashRegister.status()});
-  const action = {"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
+  if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,transferencias:await cashRegister.transfers()});
+  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
   if (req.method !== "POST" || !action) return json(res, 405, {ok:false,error:"Método no permitido"});
   return json(res, 200, {ok:true,registro:await action(await readJsonBody(req, 10000),session.user)});
 }

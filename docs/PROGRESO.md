@@ -129,3 +129,18 @@ activo. La prueba HTTP comprobó también reintentos, cierre consolidado,
 anulación y aislamiento de ambos comprobantes. Suite 307/307. Quedan
 pendientes la gestión completa de reservas de Turismo, verificación de
 transferencias y ajustes posteriores al cierre.
+
+### Conciliación de transferencias registradas
+
+Caja lista las transferencias registradas de ambas unidades, con las
+pendientes primero. La migración 0025 guarda una conciliación por pago con
+moneda, importe, fecha de acreditación, cuenta, referencia y operador.
+Compara monto y moneda originales y rechaza reusar la referencia de una
+cuenta. El identificador de cuenta debe ser el mismo en todas las cargas.
+Conciliar es una verificación manual contra el extracto. El cobro, saldo y
+arqueo se conservan; una anulación posterior queda visible con su conciliación.
+La prueba HTTP cubre referencias repetidas, permisos, reintentos simultáneos,
+diferencias de monto, moneda y registro único de auditoría. Suite 307/307.
+En la demo 3071 se concilió una transferencia ficticia de ARS 1.234,50 desde
+Cobranzas de Turismo. Quedan por incorporar la recepción de comprobantes
+desde el portal y las decisiones de aprobación, rechazo y corrección.

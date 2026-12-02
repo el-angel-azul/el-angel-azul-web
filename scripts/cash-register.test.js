@@ -40,7 +40,8 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const movement = randomUUID();
     assert.equal((await create(movement,'efectivo','50.01')).status,201);
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
-    assert.equal((await create(randomUUID(),'transferencia','70.90')).status,201);
+    const transferId = randomUUID();
+    assert.equal((await create(transferId,'transferencia','70.90')).status,201);
     const foreign = {id:randomUUID(),pasajeroId:pax,fecha:'2027-07-10',monto:'1.01',
       medio:'efectivo',concepto:'Cobro ficticio en dólares',moneda:'USD',
       cajaSesionId:sessionId,cotizacion:'1000.50',cotizacionConfirmada:true};
@@ -79,7 +80,26 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.ok(studentLedger.every(row=>row.pasajero_id));
     const quota = (await pool.query('select id from cuotas_pasajeros limit 1')).rows[0];
     await assert.rejects(pool.query('insert into imputaciones_pagos(id,pago_id,cuota_id,monto_centavos,actor_username) values($1,$2,$3,1,$4)',[randomUUID(),tourism.id,quota.id,'admin']), error=>error.code==='23514');
+    const bank = {pagoId:transferId,cuenta:'Cuenta ficticia 1',referencia:'MOV-FICTICIO-001',
+      moneda:'ARS',monto:'70.90',fechaAcreditacion:'2027-07-11'};
+    assert.equal((await call(root+'/conciliar',{...bank,monto:'70.91'})).status,409);
+    assert.equal((await call(root+'/conciliar',{...bank,moneda:'USD'})).status,409);
+    assert.equal((await call(root+'/conciliar',{...bank,pagoId:movement,monto:'50.01'})).status,404);
+    assert.equal((await call(root+'/conciliar',bank,'')).status,401);
+    assert.equal((await call(root+'/conciliar',bank,cookie,'https://example.invalid')).status,403);
+    const checks = await Promise.all([call(root+'/conciliar',bank),call(root+'/conciliar',bank)]);
+    assert.deepEqual(checks.map(response=>response.status),[200,200]);
+    assert.equal((await call(root+'/conciliar',{...bank,pagoId:anonymous.id,monto:'30',referencia:'mov-ficticio-001'})).status,409);
+    assert.equal((await call(root+'/conciliar',{...bank,pagoId:anonymous.id,monto:'30',referencia:'MOV-FICTICIO-002'})).status,200);
+    const beforeAnnul = (await (await call(root+'/transferencias')).json()).transferencias;
+    assert.equal(beforeAnnul.find(row=>row.id===transferId).monto_centavos,'7090');
+    assert.equal(beforeAnnul.find(row=>row.id===anonymous.id).unidad,'turismo');
     assert.equal((await call(tourismPath+'/'+anonymous.id+'/anular',{version:unassigned._version,motivo:'Prueba de anulación'})).status,200);
+    const afterAnnul = (await (await call(root+'/transferencias')).json()).transferencias;
+    assert.equal(afterAnnul.find(row=>row.id===anonymous.id).estado,'anulado');
+    assert.equal(afterAnnul.find(row=>row.id===transferId).referencia,bank.referencia);
+    assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='conciliar_transferencia'",[transferId])).rows[0].n,1);
+
 
 
     const expense = {id:randomUUID(),sesionId:sessionId,moneda:'USD',monto:'5.55',concepto:'Gasto operativo ficticio'};
