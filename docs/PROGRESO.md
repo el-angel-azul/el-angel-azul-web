@@ -248,3 +248,20 @@ pedido y el registro de una decisión ficticia. La suite local pasó 311/311,
 con concurrencia, reintentos, permisos y conservación del saldo. Próximo
 tramo: preparar la liquidación con importes y cláusula autorizados, y
 vincular su ejecución a las reglas vigentes de baja y devolución.
+
+### Borradores de liquidación de baja
+
+En solicitudes autorizadas, Administración registra la cláusula, el valor
+actualizado, la retención sobre lo cobrado y la devolución prevista. Se
+conservan pagos, saldo, operador y fecha de cada revisión. La migración
+0030 hace inmutables las revisiones. El servidor rechaza saldos que hayan
+cambiado desde la consulta, revisiones superadas y montos de retención más
+devolución mayores a lo cobrado. Los importes se ingresan de forma expresa
+sin porcentajes automáticos. El borrador no aplica la baja ni crea un egreso.
+
+Prueba visual en la demo 3079: se guardó y consultó una liquidación ficticia
+con valor del viaje, retención y devolución. Suite local 312/312, con
+idempotencia, concurrencia, cálculo exacto de centavos y conservación de
+la cuenta. Próximo tramo: aprobación de una revisión concreta y ejecución
+auditada del cambio de estado y del registro de la devolución, según el
+procedimiento que corresponda al contrato.

@@ -139,6 +139,31 @@
     const dateText = row=>`${date(row.registrada_en)} · ${esc(row.registrada_por)} · ${row.canal==='presencial'?'Presencial':'Escrito'}`;
     const overdue = account.cuotas.filter(q=>q.estado==='vencida').reduce((sum,q)=>sum+BigInt(q.pendiente_centavos),0n);
     const currentAccount = account.cuenta ? dl([['Pagado',money(account.pagado_centavos)],['Saldo vigente',money(account.saldo_centavos)],['Cuotas vencidas',money(overdue)],['Saldo a favor',money(account.saldo_favor_centavos)]]) : '<p>El pasajero todavía no tiene una cuenta confirmada.</p>';
+    const asDecimal = cents => cents==null ? '' : (Number(cents)/100).toFixed(2);
+    function liquidation(row){
+      const revisions = row.liquidaciones || [];
+      const previous = revisions[0];
+      const stale = previous && (previous.cobrado_centavos!==account.pagado_centavos || previous.saldo_centavos!==account.saldo_centavos);
+      return `<details ${previous?'open':''}><summary>Liquidación de baja${previous?' · revisión '+previous.revision:''}</summary>
+        ${previous?`<p><strong>Borrador de revisión ${previous.revision}</strong> · ${date(previous.preparada_en)} · ${esc(previous.preparada_por)}</p>
+          <p>Cláusula aplicable: ${esc(previous.clausula)}</p>
+          ${dl([['Valor actualizado del viaje',money(previous.valor_viaje_centavos)],['Cobrado al preparar',money(previous.cobrado_centavos)],
+            ['Saldo al preparar',money(previous.saldo_centavos)],['Retención prevista',money(previous.retencion_centavos)],
+            ['Devolución prevista',money(previous.devolucion_centavos)]])}
+          ${stale?'<p class="at-notice">La cuenta cambió desde esta revisión. Prepará una nueva antes de usar sus importes.</p>':''}
+          ${revisions.length>1?`<details><summary>Revisiones anteriores</summary><ul>
+            ${revisions.slice(1).map(item=>`<li>Revisión ${item.revision} · ${date(item.preparada_en)} · ${esc(item.preparada_por)}
+              <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)}</p></li>`).join('')}
+          </ul></details>`:''}`:''}
+        ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
+          <legend>${previous?'Preparar nueva revisión':'Preparar borrador de liquidación'}</legend>
+          <label>Cláusula aplicable<textarea name="clausula" required minlength="3" maxlength="2000" rows="3">${esc(previous?.clausula)}</textarea></label>
+          <label>Valor actualizado del viaje (ARS)<input name="valorViaje" inputmode="decimal" value="${asDecimal(previous?.valor_viaje_centavos)}" required></label>
+          <label>Retención prevista sobre lo cobrado (ARS)<input name="retencion" inputmode="decimal" value="${asDecimal(previous?.retencion_centavos)}" required></label>
+          <label>Devolución prevista (ARS)<input name="devolucion" inputmode="decimal" value="${asDecimal(previous?.devolucion_centavos)}" required></label>
+          <button type="submit" class="at-button">Guardar borrador</button>
+        </fieldset><p role="alert"></p></form>`:''}</details>`;
+    }
     const read = async (feedback='')=>{
       const {solicitudes} = await request(path);
       if (!active()) return;
@@ -155,7 +180,7 @@
         ${solicitudes.length?solicitudes.map(row=>`<article class="at-note"><strong>${esc(withdrawalState[row.estado])}</strong><p>${dateText(row)}</p><p>${esc(row.motivo)}</p>
           ${row.decidida_en?`<p>${date(row.decidida_en)} · Registró: ${esc(row.decidida_por)} · Decisión de: ${esc(row.nombre_autoriza)}</p><p>${esc(row.decision)}</p>
             ${row.cuenta_al_decidir?.sin_cuenta?'<p>Sin cuenta al decidir.</p>':`<p>Pagado al decidir: ${money(row.cuenta_al_decidir.pagado_centavos)} · Saldo: ${money(row.cuenta_al_decidir.saldo_centavos)} · Vencido: ${money(row.cuenta_al_decidir.vencido_centavos)}</p>`}
-            ${row.estado==='autorizada'?'<p>Decisión registrada. La baja y la liquidación siguen pendientes de ejecución.</p>':''}`:''}
+            ${row.estado==='autorizada'?'<p>Decisión registrada. La baja y cualquier devolución siguen pendientes de ejecución.</p>'+liquidation(row):''}`:''}
           ${canDecide&&row.estado==='pendiente'?`<details><summary>Registrar decisión del dueño</summary>
             <form data-withdrawal-decision="${esc(row.id)}" class="at-note-form"><fieldset>
               <label>Decisión comunicada<select name="estado"><option value="autorizada">Autorizada</option><option value="rechazada">Rechazada</option></select></label>
@@ -164,23 +189,32 @@
               <label class="at-check"><input type="checkbox" name="decisionConfirmada" required> Confirmo que el dueño comunicó esta decisión.</label>
               <button type="submit" class="at-button">Guardar decisión</button>
             </fieldset><p role="alert"></p></form></details>`:''}</article>`).join(''):'<p>Todavía no hay solicitudes de baja.</p>'}`;
-      for(const form of root.querySelectorAll('[data-withdrawal-create],[data-withdrawal-decision]')){
+      for(const form of root.querySelectorAll('[data-withdrawal-create],[data-withdrawal-decision],[data-withdrawal-draft]')){
         form.onsubmit = async event=>{
           event.preventDefault();
           const fieldset = form.querySelector('fieldset');
           if (fieldset.disabled) return;
           const values = Object.fromEntries(new FormData(form));
           const target = form.dataset.withdrawalDecision;
+          const draft = form.dataset.withdrawalDraft;
           const alert = form.querySelector('[role=alert]');
           alert.textContent = '';
           fieldset.disabled = true;
           try {
-            if(target) await request(path+'/'+encodeURIComponent(target)+'/decision',{...values,decisionConfirmada:values.decisionConfirmada==='on'});
+            if(draft) {
+              for (const key of ['valorViaje','retencion','devolucion']) {
+                values[key] = window.ElAngelAzulPayments.amountText(values[key]);
+                if(!values[key]) throw Error('Revisá los importes en pesos. Podés ingresar cero para retención o devolución.');
+              }
+              await request(path+'/'+encodeURIComponent(draft)+'/liquidacion',{...values,id:operationId,revision:Number(form.dataset.revision),
+                pagadoCentavos:account.pagado_centavos,saldoCentavos:account.saldo_centavos});
+              operationId=crypto.randomUUID();
+            } else if(target) await request(path+'/'+encodeURIComponent(target)+'/decision',{...values,decisionConfirmada:values.decisionConfirmada==='on'});
             else {
               await request(path,{...values,id:operationId});
               operationId=crypto.randomUUID();
             }
-            await read(target?'Decisión guardada.':'Solicitud registrada.');
+            await read(draft?'Borrador guardado.':target?'Decisión guardada.':'Solicitud registrada.');
           } catch(error) {
             if(active())alert.textContent=error.message;
           } finally {fieldset.disabled=false;}

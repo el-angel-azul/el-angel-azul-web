@@ -117,3 +117,30 @@ test('Atención registra solicitudes de baja y administración documenta la deci
  assert.equal(events,4);
  await assert.rejects(pool.query('update solicitudes_baja set decision=$2 where id=$1',[written.id,'Reescritura indebida']),/historial/);
 });
+
+test('liquidación de baja conserva importes y revisiones, rechaza saldos desactualizados y no ejecuta la baja',async()=>{
+ const path='/api/admin/atencion/pasajeros/'+pax+'/bajas';
+ const rows=(await get('/pasajeros/'+pax+'/bajas')).solicitudes;
+ const accepted=rows.find(row=>row.estado==='autorizada');
+ const rejected=rows.find(row=>row.estado==='rechazada');
+ const before=(await get('/pasajeros/'+pax)).cuenta;
+ const payload={id:randomUUID(),revision:0,pagadoCentavos:before.pagado_centavos,saldoCentavos:before.saldo_centavos,
+  clausula:'Cláusula ficticia autorizada para la revisión.',valorViaje:'2500.00',retencion:'20',devolucion:'30'};
+ const destination=path+'/'+accepted.id+'/liquidacion';
+ assert.equal((await request(destination,payload)).status,403);
+ assert.equal((await request(path+'/'+rejected.id+'/liquidacion',payload,admin)).status,409);
+ assert.equal((await request(destination,{...payload,retencion:'21'},admin)).status,400);
+ assert.equal((await request(destination,{...payload,pagadoCentavos:'49'},admin)).status,409);
+ const saved=await request(destination,payload,admin);
+ assert.equal(saved.status,201,await saved.clone().text());
+ assert.equal((await request(destination,payload,admin)).status,200);
+ const concurrency=await Promise.all([0,1].map(()=>request(destination,{...payload,id:randomUUID(),revision:1,retencion:'0',devolucion:'50'},admin)));
+ assert.deepEqual(concurrency.map(r=>r.status).sort(),[201,409]);
+ const history=(await get('/pasajeros/'+pax+'/bajas')).solicitudes.find(row=>row.id===accepted.id).liquidaciones;
+ assert.deepEqual(history.map(row=>[row.revision,row.retencion_centavos,row.devolucion_centavos]),[[2,'0','5000'],[1,'2000','3000']]);
+ await assert.rejects(pool.query('update liquidaciones_baja set devolucion_centavos=1 where id=$1',[history[0].id]),/revisión/);
+ const after=await get('/pasajeros/'+pax);
+ assert.equal(after.pasajero.estado,'activo');
+ assert.equal(after.cuenta.saldo_centavos,before.saldo_centavos);
+ assert.equal(after.cuenta.pagado_centavos,before.pagado_centavos);
+});

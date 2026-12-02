@@ -1520,13 +1520,17 @@ async function handleAttention(req,res,url) {
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
  }
- const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/decision)?$/.exec(path);
+ const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion))?$/.exec(path);
  if(withdrawalsPath) {
-  const [,passengerId,withdrawalId]=withdrawalsPath;
+  const [,passengerId,withdrawalId,action]=withdrawalsPath;
   if(req.method==='GET'&&!withdrawalId)return json(res,200,{ok:true,solicitudes:await withdrawals.list(passengerId)});
   if(req.method==='POST') {
-   if(withdrawalId && session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede registrar la decisión del dueño.'});
+   if(withdrawalId && session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede registrar la decisión o preparar la liquidación.'});
    const body=await readJsonBody(req,10000);
+   if(action==='liquidacion') {
+    const result=await withdrawals.prepare(passengerId,withdrawalId,body,session.user);
+    return json(res,result.creada?201:200,{ok:true,...result});
+   }
    if(withdrawalId)return json(res,200,{ok:true,solicitud:await withdrawals.decide(passengerId,withdrawalId,body,session.user)});
    const result=await withdrawals.open(passengerId,body,session.user);
    return json(res,result.creada?201:200,{ok:true,...result});
