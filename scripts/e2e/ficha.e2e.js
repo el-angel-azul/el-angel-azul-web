@@ -18,7 +18,7 @@ db.contextoInscripcion = async () => {
 };
 db.insertFichaPublica = async (datos) => {
   if (sim.insertFalla) throw new Error("db caída");
-  guardadas.pax.push(datos); return { id: String(guardadas.pax.length) };
+  guardadas.pax.push(datos); return { id: `3f1c2a8e-5b6d-4c7e-8f9a-${String(guardadas.pax.length).padStart(12, "0")}` };
 };
 db.insertFichaTutor = async (datos) => {
   if (sim.insertFalla) throw new Error("db caída");
@@ -300,6 +300,21 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
     await page.route("**/api/public/fichas", (route) => route.fulfill({ status: 200, json: { ok: true, id: "1" } }));
     await submit(page); await page.locator("[data-ficha-error]:not([hidden])").waitFor({ timeout: 5000 });
     assert.equal(await exito(page), false);
+  });
+  await caso("Comprobante: al enviar muestra número de ficha y resumen de lo cargado, sin datos sensibles", async () => {
+    const page = await nuevaPagina(); await abrirPax(page, "&colegioNombre=Escuela%20Normal%20N%C2%B0%201"); await completarPax(page);
+    await submit(page); await okTexto(page);
+    const comprobante = page.locator("[data-ficha-comprobante]");
+    await comprobante.waitFor({ timeout: 5000 });
+    const texto = (await comprobante.textContent()).replace(/\s+/g, " ");
+    assert.match(texto, /Número de ficha 3F1C2A8E/);
+    assert.match(texto, /José María Fernández Núñez/);
+    assert.match(texto, /Escuela Normal N° 1/);
+    assert.match(texto, /Secundaria 5° B/);
+    assert.match(texto, /Bariloche 2027/);
+    assert.match(texto, /María Núñez/);
+    for (const privado of ["45123456", "12345678", "3794", "Av. 3 de Abril"]) assert.ok(!texto.includes(privado), `no debe mostrar ${privado}`);
+    assert.doesNotMatch(await page.locator(".ficha-adhesion-success-screen").textContent(), /100% completado/);
   });
   await caso("Doble clic en Enviar → una sola ficha", async () => {
     const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);

@@ -7930,6 +7930,46 @@
         width: 100%;
       }
 
+      .ficha-adhesion-comprobante {
+        background: #f4f8fb;
+        border: 1px solid #c9dce8;
+        border-radius: 12px;
+        display: grid;
+        gap: 10px;
+        padding: 16px 18px;
+        width: 100%;
+      }
+
+      .ficha-adhesion-comprobante-numero strong {
+        color: #0d4d73;
+        font-size: 1.5rem;
+        letter-spacing: 0.08em;
+        margin-left: 6px;
+      }
+
+      .ficha-adhesion-comprobante dl {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+      }
+
+      .ficha-adhesion-comprobante dl div {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: 84px 1fr;
+      }
+
+      .ficha-adhesion-comprobante dt {
+        color: #5b6d79;
+        font-size: 0.9rem;
+      }
+
+      .ficha-adhesion-comprobante dd {
+        font-weight: 700;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+
       .ficha-adhesion-home-link {
         align-items: center;
         background: #0d69a1;

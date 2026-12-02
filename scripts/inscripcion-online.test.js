@@ -92,6 +92,9 @@ test("inscripción online: selección, validación, guardado, tutor, admin y PDF
   assert.equal(enviada.status, 201, JSON.stringify(recibo));
   const [guardada] = await rows("FICHAS_ADHESION");
   assert.equal(guardada.id, recibo.id);
+  // La familia recibe un número corto para citar la ficha; es el comienzo del id.
+  assert.match(recibo.referencia, /^[0-9A-F]{8}$/);
+  assert.equal(recibo.referencia, guardada.id.replace(/-/g, "").slice(0, 8).toUpperCase());
   for (const [campo, valor] of Object.entries({ colegio: "Colegio San José", grado: "5°", division: "B", plan_nombre: "Plan 6 cuotas", pasajero_nombre: "José María", pasajero_apellido: "Fernández Núñez", responsable_cuil_cuit: "20123456786", domicilio_numero: "S/N", domicilio_codigo_postal: "W3450ABC" })) {
     assert.equal(guardada[campo], valor, campo);
   }
