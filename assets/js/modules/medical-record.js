@@ -165,7 +165,35 @@
     primero?.focus?.();
   }
 
-  function mount(root, { id, mode = 'admin', onSessionLost = () => {} }) {
+  // Teléfono argentino para WhatsApp: solo dígitos, sin 0 inicial ni 15 después de la característica.
+  function telefonoWhatsapp(valor) {
+    let d = String(valor || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (d.startsWith('54')) d = d.slice(2).replace(/^9/, '');
+    d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2');
+    return d.length === 10 ? `549${d}` : '';
+  }
+
+  function mensajeAviso({ responsable, pasajero, viaje }) {
+    return `Hola${responsable ? ` ${responsable}` : ''}, te escribimos de El Ángel Azul. Falta completar la ficha médica de ${pasajero || 'tu hijo/a'}${viaje ? ` para el viaje a ${viaje}` : ''}. Son unos minutos y es para poder cuidarlo/a durante el viaje. Entrá a tu enlace personal de «Mi viaje» y completala en la sección «Ficha médica». Si no tenés el enlace, pedínoslo por acá. ¡Gracias!`;
+  }
+
+  // Solo para la agencia y mientras no haya ficha: el texto listo para mandar a la familia.
+  function bloqueAviso(contacto) {
+    const texto = mensajeAviso(contacto || {});
+    const telefono = telefonoWhatsapp(contacto?.telefono);
+    return `<div class="medical-notify" data-medical-notify>
+      <p><strong>Avisar a la familia</strong></p>
+      <p>Este pasajero todavía no tiene la ficha médica. Mandale este mensaje al responsable para que la complete desde «Mi viaje»${telefono ? '' : ' (no hay un celular válido cargado: copiá el mensaje y enviáselo por otro medio)'}.</p>
+      <textarea readonly rows="6" aria-label="Mensaje para la familia" data-medical-notify-text>${escape(texto)}</textarea>
+      <div class="medical-notify-actions">
+        ${telefono ? `<a href="https://wa.me/${telefono}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener" data-medical-whatsapp>Avisar por WhatsApp</a>` : ''}
+        <button type="button" data-medical-copy>Copiar mensaje</button>
+      </div>
+      <p class="medical-status" data-medical-copy-message role="status"></p>
+    </div>`;
+  }
+
+  function mount(root, { id, mode = 'admin', contacto = null, onSessionLost = () => {} }) {
     if (!root || !id || !V) return;
     roots.add(root);
     root.classList.add('medical-record');
@@ -179,7 +207,13 @@
       const estado = ficha.revision
         ? `<p class="medical-summary">Última actualización: ${escape(fecha(ficha.actualizadoEn))} por ${ficha.actualizadoPor?.tipo === 'familia' ? 'la familia' : `la agencia (${escape(ficha.actualizadoPor?.nombre || '')})`}.</p>`
         : '<p class="medical-summary medical-empty">Todavía no hay una ficha médica cargada para este pasajero.</p>';
-      root.innerHTML = `<h3>Ficha médica</h3><p class="medical-intro">Datos de salud para cuidar al pasajero durante el viaje. Son confidenciales: solo los ve la agencia y la familia del pasajero.</p>${estado}${ficha.revision ? `<p class="medical-pdf"><a href="${path}.pdf" target="_blank" rel="noopener">Abrir PDF para imprimir</a> <span>Muestra lo último guardado.</span></p>` : ''}${formulario(ficha.datos, mode)}`;
+      root.innerHTML = `<h3>Ficha médica</h3><p class="medical-intro">Datos de salud para cuidar al pasajero durante el viaje. Son confidenciales: solo los ve la agencia y la familia del pasajero.</p>${estado}${mode === 'admin' && !ficha.revision ? bloqueAviso(contacto) : ''}${ficha.revision ? `<p class="medical-pdf"><a href="${path}.pdf" target="_blank" rel="noopener">Abrir PDF para imprimir</a> <span>Muestra lo último guardado.</span></p>` : ''}${formulario(ficha.datos, mode)}`;
+      root.querySelector('[data-medical-copy]')?.addEventListener('click', async () => {
+        const texto = root.querySelector('[data-medical-notify-text]').value;
+        const aviso = root.querySelector('[data-medical-copy-message]');
+        try { await navigator.clipboard.writeText(texto); aviso.textContent = 'Mensaje copiado.'; }
+        catch (_) { const campo = root.querySelector('[data-medical-notify-text]'); campo.select(); aviso.textContent = 'Seleccionamos el mensaje: copialo con Ctrl+C o Cmd+C.'; }
+      });
       const form = root.querySelector('form');
       form.addEventListener('change', (event) => {
         const n = event.target;
@@ -217,11 +251,11 @@
       if (error.status === 401 && mode === 'portal') onSessionLost();
       root.innerHTML = '<h3>Ficha médica</h3><p role="alert"></p><button type="button" data-medical-retry>Volver a intentar</button>';
       root.querySelector('[role="alert"]').textContent = error.message;
-      root.querySelector('[data-medical-retry]').onclick = () => mount(root, { id, mode, onSessionLost });
+      root.querySelector('[data-medical-retry]').onclick = () => mount(root, { id, mode, contacto, onSessionLost });
     });
   }
 
   // Al cerrar sesión se vacían los datos que estén dibujados.
   function clear() { roots.forEach((root) => { if (root.isConnected) root.innerHTML = ''; }); roots.clear(); }
-  window.ElAngelAzulMedicalRecord = { mount, clear };
+  window.ElAngelAzulMedicalRecord = { mount, clear, telefonoWhatsapp };
 })();

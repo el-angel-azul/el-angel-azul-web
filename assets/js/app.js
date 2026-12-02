@@ -2449,7 +2449,7 @@
         document.querySelectorAll("[data-medical-record]").forEach((root) => {
           if (root.dataset.medicalMounted) return;
           root.dataset.medicalMounted = "1";
-          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin" });
+          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin", contacto: { pasajero: root.dataset.medicalNombre, responsable: root.dataset.medicalResponsable, telefono: root.dataset.medicalTelefono, viaje: root.dataset.medicalViaje } });
         });
       }
 
@@ -2519,6 +2519,7 @@
           return estado.includes("activo") && !estado.includes("inactivo");
         }).length;
         const cuenta = adminPlural;
+        const sinFichaMedica = passengerRows.filter(({ passenger }) => String(passenger.estado || "").toLowerCase().includes("activo") && String(passenger.fichaMedica || "Pendiente").toLowerCase() === "pendiente").length;
         const pendientes = [
           {
             texto: fichasNuevas ? `${cuenta(fichasNuevas, "inscripción nueva", "inscripciones nuevas")} para revisar` : "No hay inscripciones nuevas para revisar",
@@ -2528,6 +2529,10 @@
             texto: adminPagosLoaded ? `${cuenta(pasajerosConCobros, "pasajero con cobros", "pasajeros con cobros")} de ${pasajerosActivos} activos` : `${cuenta(pasajerosActivos, "pasajero activo", "pasajeros activos")}`,
             accion: "Registrar un pago", path: "/admin/pagos"
           },
+          ...(sinFichaMedica ? [{
+            texto: `${cuenta(sinFichaMedica, "pasajero sin ficha médica", "pasajeros sin ficha médica")}`,
+            accion: "Ver pasajeros", path: "/admin/pasajeros"
+          }] : []),
           {
             texto: `${cuenta(gruposActivos, "grupo activo", "grupos activos")}`,
             accion: "Ver grupos", path: "/admin/grupos"
@@ -5173,7 +5178,7 @@ ${renderTutorReviewForm(tutor)}
             ${panel("datos", datosHtml)}
             ${panel("pagos", pagosHtml)}
             ${panel("documentos", documentosHtml)}
-            ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}"></article>`)}
+            ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`)}
             ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}
           </section>
         `;

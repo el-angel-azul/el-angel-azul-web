@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const { crearPoolLocal } = require('../helpers/pglite-pool');
 const db = require('../../lib/db');
+const portalService = require('../../lib/passenger-portal');
 const { createAppServer } = require('../../server');
 let pool, server, browser, base;
 const results = [];
@@ -20,7 +21,10 @@ async function seed() {
   const pax = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-ui',$1,$2,$3,$4) returning id", [person, trip, group, contract])).rows[0].id;
   const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;
   await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax, guardian]);
-  return pax;
+  const person2 = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Mateo','Acosta de Prueba','46222333') returning id")).rows[0].id;
+  const pax2 = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-dos',$1,$2,$3,$4) returning id", [person2, trip, group, contract])).rows[0].id;
+  await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax2, guardian]);
+  return { pax, pax2, person2 };
 }
 
 // Completa lo mínimo válido. `form` es el formulario de la ficha médica.
@@ -46,7 +50,7 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
   const adminContext = await browser.newContext(), familyContext = await browser.newContext();
   for (const context of [adminContext, familyContext]) await context.route('**/*', (route) => (new URL(route.request().url()).origin === base || (process.env.E2E_FONTS === 'online' && ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(route.request().url()).hostname))) ? route.continue() : route.abort());
   assert.equal((await adminContext.request.post(base + '/api/admin/login', { headers: { Origin: base }, data: { username: 'admin', password: process.env.EAA_ADMIN_PASSWORD } })).status(), 200);
-  await seed();
+  const { pax, pax2, person2 } = await seed();
   const page = await adminContext.newPage(), client = await familyContext.newPage();
   const errors = []; for (const p of [page, client]) p.on('pageerror', (error) => errors.push(error.message));
   let link;
@@ -85,6 +89,8 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     await widget.locator('[name="destinatario"]').selectOption('0'); await widget.locator('[name="verificado"]').check(); await widget.locator('[type="submit"]').click();
     await widget.locator('[data-portal-link]').waitFor(); link = await widget.locator('[data-portal-link]').inputValue();
     await client.goto(link);
+    await client.locator('[data-portal-passenger]').waitFor();
+    await client.locator('[data-portal-passenger]').selectOption(pax);
     const form = client.locator('[data-portal-medical] .medical-form'); await form.waitFor();
     assert.equal(await form.locator('[name="alergias.detalle"]').inputValue(), 'Alergia ficticia al maní');
     assert.match(await client.locator('[data-portal-medical] .medical-summary').innerText(), /agencia/);
@@ -112,6 +118,33 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
       await page.locator('.medical-form').waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.querySelector('[data-admin-pasajeros-profile]').scrollWidth <= document.querySelector('[data-admin-pasajeros-profile]').clientWidth), true, 'desborde a ' + width + ' px');
     }
+  });
+
+  await caso('Aviso: la agencia tiene el mensaje listo y la familia ve el aviso hasta completar la ficha', async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(base + '/admin/#/admin/pasajeros'); await page.reload();
+    await page.locator('[data-admin-pasajeros-open-profile="46222333"]').click();
+    await page.locator('[data-pax-tab="medica"]').click();
+    const aviso = page.locator('[data-medical-notify]'); await aviso.waitFor();
+    assert.match(await aviso.locator('textarea').inputValue(), /Falta completar la ficha médica de/);
+    assert.equal(await aviso.locator('[data-medical-copy]').count(), 1);
+    assert.equal(await page.evaluate(() => window.ElAngelAzulMedicalRecord.telefonoWhatsapp('(379) 15-412-3456')), '5493794123456');
+    assert.equal(await page.evaluate(() => window.ElAngelAzulMedicalRecord.telefonoWhatsapp('+54 9 379 412-3456')), '5493794123456');
+    assert.equal(await page.evaluate(() => window.ElAngelAzulMedicalRecord.telefonoWhatsapp('123')), '');
+    const invitation = await portalService.invite(pax2, { tipo: 'pasajero', destinatarioId: person2, canalVerificado: true }, 'admin');
+    const context = await browser.newContext(); const familia = await context.newPage();
+    await context.route('**/*', (route) => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    await familia.goto(base + '/#/mi-viaje?acceso=' + invitation.enlace.split('acceso=')[1]);
+    const banner = familia.locator('[data-medical-notice]'); await banner.waitFor();
+    assert.match(await banner.innerText(), /Falta completar la ficha médica/);
+    await banner.locator('[data-medical-go]').click();
+    const form = familia.locator('[data-portal-medical] .medical-form'); await form.waitFor();
+    await completar(form);
+    await form.locator('.medical-save').click();
+    await familia.getByText('Ficha médica guardada.').waitFor();
+    assert.equal(await familia.locator('[data-medical-notice]').count(), 0);
+    assert.match(await familia.locator('[data-medical-fact]').innerText(), /Cargada/);
+    await context.close();
   });
 
   assert.deepEqual(errors, []);
