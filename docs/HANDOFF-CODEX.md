@@ -10,7 +10,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
 | Fran (Claude Code) | `fran/inicio-aldena` | Paso 8: rediseño del inicio inspirado en la web de referencia (Agustín dio su OK sobre el PR #8) | `index.html`, `assets/css/home.css`, `assets/css/public-experience.css`, `assets/js/modules/home-motion.js`, `renderHome` en `assets/js/app.js` | 27/11 |
 | Agustín (Codex) | `agustin/correo-automatico` | Activación segura del correo de fichas | lib/email.js, PDF estable para reintentos, consulta de recuperación, pruebas y docs. Sin activar claves ni enviar correos todavía | 28/11 |
-| Fran (Claude Code) | `fran/ficha-coherencia` (desde `main`) | Ficha: rechazar tutor con el mismo documento que el pasajero y avisar edad fuera de curso (público y revisión admin). Commits locales, sin push | `assets/js/modules/ficha-validation.js`, `assets/js/app.js` (envío y revisión de fichas), `scripts/ficha-validation.test.js`, `scripts/e2e/ficha.e2e.js`, `scripts/e2e/ficha-coherencia.e2e.js` | 01/12 |
+| Fran (Claude Code) | `fran/ficha-coherencia` (desde `main`) | Ficha: rechazar tutor con el mismo documento que el pasajero y avisar edad fuera de curso (público y revisión admin). PR abierto | `assets/js/modules/ficha-validation.js`, `assets/js/app.js` (envío y revisión de fichas), `scripts/ficha-validation.test.js`, `scripts/e2e/ficha.e2e.js`, `scripts/e2e/ficha-coherencia.e2e.js` | 01/12 |
 
 ## Estado actual de la propuesta — 28/11/2026
 
