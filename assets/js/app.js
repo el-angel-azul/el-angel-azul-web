@@ -3365,6 +3365,8 @@
       let adminPasajerosFilterEstado = "";
       let adminPasajerosSelectedDni = "";
       let adminPasajerosSelectedKey = "";
+      let adminPasajerosTab = "datos";
+      let adminPasajerosFocoKey = "";
       let adminPasajerosGroupModal = null;
       let adminGruposFilterNivel = "";
       let adminGruposFilterViaje = "";
@@ -4859,6 +4861,7 @@ ${renderTutorReviewForm(tutor)}
           button.addEventListener("click", () => {
             adminPasajerosSelectedDni = button.dataset.adminPasajerosOpenProfile || "";
             adminPasajerosSelectedKey = button.dataset.adminPasajerosRecord || "";
+            adminPasajerosTab = "datos";
             adminPasajerosShowForm = false;
             adminPasajerosFormError = "";
             adminPasajerosEditMode = false;
@@ -4906,10 +4909,11 @@ ${renderTutorReviewForm(tutor)}
         if (isEditing) {
           const contractOptions = adminContratoOptionsForGroup(group.id);
           return `
-            <section class="admin-turismo-panel admin-pasajeros-profile" data-admin-pasajeros-profile>
+            <div class="admin-fichas-scrim" aria-hidden="true"></div>
+            <section class="admin-turismo-panel admin-pasajeros-profile" data-admin-pasajeros-profile role="dialog" aria-label="Editando la ficha de ${escapeHtml(adminPasajeroNombreCompleto(passenger))}">
               <div class="admin-pasajeros-section-head">
                 <div>
-                  <h2>Editando ficha</h2>
+                  <h2 tabindex="-1" data-admin-pasajeros-profile-title>Editando ficha</h2>
                   <p>${escapeHtml(adminPasajeroNombreCompleto(passenger))} · DNI ${escapeHtml(passenger.dni || "Pendiente")}</p>
                 </div>
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-cancel-edit>Cancelar edición</button>
@@ -5015,51 +5019,9 @@ ${renderTutorReviewForm(tutor)}
           `;
         }
 
-        return `
-          <section class="admin-turismo-panel admin-pasajeros-profile" data-admin-pasajeros-profile>
-            <div class="admin-pasajeros-section-head">
-              <div>
-                <h2>Ficha individual</h2>
-                <p>${escapeHtml(adminPasajeroNombreCompleto(passenger))} · DNI ${escapeHtml(passenger.dni || "Pendiente")}</p>
-              </div>
-              <div class="admin-pasajeros-profile-actions">
-                <button type="button" class="admin-pasajeros-primary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
-                <button type="button" class="admin-pasajeros-secondary-button" data-admin-payment-for="${escapeHtml(passengerPaymentKey(passenger, group))}">Registrar pago</button>
-                <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-close-profile>Cerrar ficha</button>
-              </div>
-            </div>
-
-            <div class="admin-pasajeros-profile-hero">
-              <div>
-                <span>Pasajero</span>
-                <strong>${escapeHtml(adminPasajeroNombreCompleto(passenger))}</strong>
-                <p>${escapeHtml(group.viaje)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</p>
-              </div>
-              <div class="admin-pasajeros-profile-statuses">
-                <span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span>
-                <span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">${escapeHtml(payment.estadoPago || "Pendiente")}</span>
-                <span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">${escapeHtml(passenger.documentacion || "Pendiente")}</span>
-                <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}">${escapeHtml(passenger.fichaMedica || "Pendiente")} (médica)</span>
-              </div>
-            </div>
-
-            <article class="admin-fichas-detail-card admin-pasajeros-pertenencia">
-              <h3>Pertenencia</h3>
-              <dl class="admin-fichas-pertenencia-grid">
-                ${renderFichaValue("Colegio", group.colegio)}
-                ${renderFichaValue("Curso", group.nivel)}
-                ${renderFichaValue("Grado/Año", group.curso)}
-                ${renderFichaValue("División", group.division)}
-                ${renderFichaValue("Plan", fichaPlanTexto(payment.planPago, payment.cuotas))}
-                ${renderFichaValue("Contrato", passengerCodigoContrato(passenger))}
-                ${renderFichaValue("Tutor", fichaNombreCompleto(passenger.responsableApellido, passenger.responsable))}
-              </dl>
-            </article>
-
-            <div class="admin-pasajeros-profile-grid">
+        const datosHtml = `
               <article>
                 <span>Datos personales</span>
-                <strong>${escapeHtml(adminPasajeroNombreCompleto(passenger))}</strong>
                 <dl>
                   <div><dt>DNI</dt><dd>${escapeHtml(passenger.dni || "Pendiente")}</dd></div>
                   <div><dt>Nacimiento</dt><dd>${escapeHtml(passenger.nacimiento || "Pendiente")}</dd></div>
@@ -5097,18 +5059,15 @@ ${renderTutorReviewForm(tutor)}
                 <span>Contrato</span>
                 <strong>${escapeHtml(passengerCodigoContrato(passenger) || "Contrato pendiente")}</strong>
                 <dl>
-                  <div><dt>ID contrato</dt><dd>${escapeHtml(passengerContratoId(passenger) || "Pendiente")}</dd></div>
-                  <div><dt>Regla operativa</dt><dd>Pasajero operativo requiere contrato validado</dd></div>
+                  <div><dt>Plan</dt><dd>${escapeHtml(fichaPlanTexto(payment.planPago, payment.cuotas))}</dd></div>
                 </dl>
               </article>
               <article>
-                <span>Estados</span>
-                <dl>
-                  <div><dt>Pasajero</dt><dd><span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span></dd></div>
-                  <div><dt>Documentación</dt><dd><span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">${escapeHtml(passenger.documentacion || "Pendiente")}</span></dd></div>
-                  <div><dt>Ficha médica</dt><dd><span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}">${escapeHtml(passenger.fichaMedica || "Pendiente")}</span></dd></div>
-                </dl>
+                <span>Observaciones</span>
+                <p>${escapeHtml(passenger.observaciones || "Sin observaciones internas.")}</p>
               </article>
+`;
+        const pagosHtml = `
               <article>
                 <span>Pagos</span>
                 <strong>${escapeHtml(payment.estadoPago)}</strong>
@@ -5124,14 +5083,54 @@ ${renderTutorReviewForm(tutor)}
                 <h3>Historial de cobros</h3>
                 ${adminPagosLoaded ? renderPaymentHistoryCells(passenger) : '<p>No se pudieron consultar los pagos. Entrá en Pagos para volver a intentar.</p>'}
               </article>
+`;
+        const documentosHtml = `
               <article class="admin-payment-wide" data-passenger-information="${escapeHtml(passengerPaymentKey(passenger, group))}"></article>
               <article class="admin-payment-wide" data-admin-documents data-document-type="pasajeros" data-document-owner="${escapeHtml(passengerPaymentKey(passenger, group))}"></article>
+`;
+        const accesoHtml = `
               ${adminCanDelete() ? `<article class="admin-payment-wide portal-admin-access" data-portal-access-admin data-passenger-id="${escapeHtml(passengerPaymentKey(passenger, group))}"></article>` : ""}
-              <article>
-                <span>Observaciones</span>
-                <p>${escapeHtml(passenger.observaciones || "Sin observaciones internas.")}</p>
-              </article>
+`;
+        const tabs = [
+          { id: "datos", label: "Datos" },
+          { id: "pagos", label: "Pagos" },
+          { id: "documentos", label: "Documentos" },
+          ...(adminCanDelete() ? [{ id: "acceso", label: "Acceso" }] : [])
+        ];
+        if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
+        const panel = (id, inner) => `<div class="admin-pasajeros-profile-grid" role="tabpanel" data-pax-panel="${id}" ${adminPasajerosTab === id ? "" : "hidden"}>${inner}</div>`;
+        return `
+          <div class="admin-fichas-scrim" data-admin-pasajeros-close-profile aria-hidden="true"></div>
+          <section class="admin-turismo-panel admin-pasajeros-profile" data-admin-pasajeros-profile role="dialog" aria-label="Ficha de ${escapeHtml(adminPasajeroNombreCompleto(passenger))}">
+            <div class="admin-pasajeros-profile-top">
+            <div class="admin-pasajeros-section-head">
+              <div>
+                <h2 tabindex="-1" data-admin-pasajeros-profile-title>${escapeHtml(adminPasajeroNombreCompleto(passenger))}</h2>
+                <p>DNI ${escapeHtml(passenger.dni || "Pendiente")} · ${escapeHtml(group.viaje)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</p>
+              </div>
+              <div class="admin-pasajeros-profile-actions">
+                <button type="button" class="admin-pasajeros-primary-button" data-admin-payment-for="${escapeHtml(passengerPaymentKey(passenger, group))}">Registrar pago</button>
+                <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
+                <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-close-profile>Cerrar ficha</button>
+              </div>
             </div>
+
+            <div class="admin-pasajeros-profile-statuses">
+              <span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span>
+              <span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">Pago: ${escapeHtml(payment.estadoPago || "Pendiente")}</span>
+              <span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">Documentación: ${escapeHtml(passenger.documentacion || "Pendiente")}</span>
+              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
+            </div>
+
+            <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
+              ${tabs.map((tab) => `<button type="button" role="tab" class="${tab.id === adminPasajerosTab ? "is-active" : ""}" aria-selected="${tab.id === adminPasajerosTab}" data-pax-tab="${tab.id}">${tab.label}</button>`).join("")}
+            </div>
+            </div>
+
+            ${panel("datos", datosHtml)}
+            ${panel("pagos", pagosHtml)}
+            ${panel("documentos", documentosHtml)}
+            ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}
           </section>
         `;
       }
@@ -5605,6 +5604,11 @@ ${renderTutorReviewForm(tutor)}
         `);
         bindAdminShell();
         bindAdminPasajeros();
+        const fichaAbierta = document.querySelector("[data-admin-pasajeros-profile]") ? `${adminPasajerosSelectedKey}|${adminPasajerosEditMode}` : "";
+        if (fichaAbierta && fichaAbierta !== adminPasajerosFocoKey) {
+          document.querySelector("[data-admin-pasajeros-profile-title]")?.focus({ preventScroll: true });
+        }
+        adminPasajerosFocoKey = fichaAbierta;
       }
 
       function adminContratosFilteredRows() {
@@ -6561,13 +6565,23 @@ ${renderTutorReviewForm(tutor)}
           renderAdminPasajeros();
         });
         bindAdminPasajerosProfileButtons();
-        document.querySelector("[data-admin-pasajeros-close-profile]")?.addEventListener("click", () => {
+        document.querySelectorAll("[data-admin-pasajeros-close-profile]").forEach((button) => button.addEventListener("click", () => {
           adminPasajerosSelectedDni = "";
           adminPasajerosSelectedKey = "";
           adminPasajerosEditMode = false;
           adminPasajerosEditError = "";
           renderAdminPasajeros();
-        });
+        }));
+        // Pestañas de la ficha: solo se muestran u ocultan los bloques, sin volver a dibujar la pantalla.
+        document.querySelectorAll("[data-pax-tab]").forEach((tab) => tab.addEventListener("click", () => {
+          adminPasajerosTab = tab.dataset.paxTab;
+          document.querySelectorAll("[data-pax-tab]").forEach((other) => {
+            const activa = other === tab;
+            other.classList.toggle("is-active", activa);
+            other.setAttribute("aria-selected", String(activa));
+          });
+          document.querySelectorAll("[data-pax-panel]").forEach((panel) => { panel.hidden = panel.dataset.paxPanel !== adminPasajerosTab; });
+        }));
         document.querySelector("[data-admin-pasajeros-open-edit]")?.addEventListener("click", () => {
           adminPasajerosEditMode = true;
           adminPasajerosEditError = "";
