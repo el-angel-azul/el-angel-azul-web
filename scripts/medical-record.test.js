@@ -134,7 +134,7 @@ test('el PDF imprimible exige permiso, existe solo con ficha guardada y registra
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
   const pdf = await PDFDocument.load(bytes);
-  assert.equal(pdf.getPageCount(), 2, 'la ficha común ocupa el frente y dorso de una hoja');
+  assert.ok(pdf.getPageCount() >= 2, 'la descarga incluye frente y dorso, con anexo si algún campo no entra');
   for (const page of pdf.getPages()) {
     assert.ok(Math.abs(page.getWidth() - 216 * 72 / 25.4) < 0.01);
     assert.ok(Math.abs(page.getHeight() - 330 * 72 / 25.4) < 0.01);
