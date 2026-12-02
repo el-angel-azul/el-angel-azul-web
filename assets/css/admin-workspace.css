@@ -500,3 +500,33 @@ body[data-app-entry="admin"] .admin-fichas-more > summary::-webkit-details-marke
 body[data-app-entry="admin"] .admin-fichas-more > summary::before { content: "▸"; margin-right: 6px; font-size: 12px; transition: transform 160ms ease; }
 body[data-app-entry="admin"] .admin-fichas-more[open] > summary::before { transform: rotate(90deg); }
 body[data-app-entry="admin"] .admin-fichas-more-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: end; gap: 16px; padding: 8px 0 4px; }
+
+/* Ficha de inscripción como panel lateral: la lista queda a la vista y no hay que bajar la página. */
+body[data-app-entry="admin"] .admin-fichas-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(15, 30, 45, .35); }
+body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(580px, 100vw); margin: 0;
+  overflow-y: auto; overscroll-behavior: contain; border: 0; border-left: 1px solid var(--admin-line); border-radius: 0;
+  background: var(--admin-surface); box-shadow: -8px 0 24px rgba(15, 30, 45, .14); padding: 24px 24px 0;
+  animation: admin-drawer-in 200ms cubic-bezier(.16, 1, .3, 1);
+}
+body[data-app-entry="admin"] .admin-fichas-detail-head { position: sticky; top: -24px; z-index: 1; margin: -24px -24px 0; padding: 24px; background: var(--admin-surface); border-bottom: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] .admin-fichas-detail-head h2 { font-size: 20px; outline: none; }
+body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-actions {
+  position: sticky; bottom: 0; z-index: 1; margin: 0 -12px -12px; padding: 12px;
+  background: var(--admin-surface); border-top: 1px solid var(--admin-line);
+}
+body[data-app-entry="admin"] .admin-fichas-detail-layout { padding-bottom: 24px; }
+@keyframes admin-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail { animation: none; } }
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail { width: 100vw; padding: 16px 16px 0; }
+  body[data-app-entry="admin"] .admin-fichas-detail-head { top: -16px; margin: -16px -16px 0; padding: 16px; }
+}
+body[data-app-entry="admin"] .admin-fichas-detail-head { flex-wrap: nowrap; align-items: center; }
+body[data-app-entry="admin"] .admin-fichas-detail-head > div:first-child { min-width: 0; flex: 1 1 auto; }
+body[data-app-entry="admin"] .admin-fichas-detail-head-actions { flex: 0 0 auto; flex-wrap: nowrap; }
+body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-assignment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) {
+  body[data-app-entry="admin"] .admin-fichas-detail-head { flex-wrap: wrap; }
+  body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-assignment-grid { grid-template-columns: minmax(0, 1fr); }
+}

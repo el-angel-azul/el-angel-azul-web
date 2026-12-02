@@ -3391,6 +3391,9 @@
       let adminFichasFilter = "nuevas";
       let adminFichasSelectedId = "";
       let adminFichasManuallyClosed = false;
+      // Siguiente ficha de la bandeja visible; se recalcula en cada render.
+      let adminFichasSiguienteId = "";
+      let adminFichasFocoId = "";
       let adminFichasSearch = "";
       let adminFichasFilterColegio = "";
       let adminFichasFilterViaje = "";
@@ -4056,7 +4059,7 @@
               <button type="button" data-ficha-observar="${escapeHtml(ficha.id)}">Marcar observada</button>
               <button type="button" data-ficha-duplicada="${escapeHtml(ficha.id)}">Marcar duplicada</button>
               <button type="button" data-ficha-rechazar="${escapeHtml(ficha.id)}">Rechazar con motivo</button>
-              <button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>Aprobar y crear pasajero</button>
+              <button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>${adminFichasSiguienteId ? "Aprobar y pasar a la siguiente" : "Aprobar y crear pasajero"}</button>
             </div>
           `;
         }
@@ -4180,15 +4183,15 @@
         `;
 
         return `
-          <section class="admin-turismo-panel admin-fichas-detail" data-admin-fichas-detail>
+          <div class="admin-fichas-scrim" data-ficha-cerrar aria-hidden="true"></div>
+          <section class="admin-turismo-panel admin-fichas-detail" data-admin-fichas-detail role="dialog" aria-label="Ficha de ${escapeHtml(fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "pasajero")}">
             <div class="admin-fichas-detail-head">
               <div>
                 <span class="admin-pasajeros-status ${estadoClass}">${escapeHtml(estadoRevision)}</span>
-                <h2>${escapeHtml(fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "Ficha sin nombre")}</h2>
-                <p>Preinscripción virtual lista para revisar, asignar y dar de alta oficialmente.</p>
+                <h2 tabindex="-1" data-admin-fichas-detail-title>${escapeHtml(fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "Ficha sin nombre")}</h2>
               </div>
               <div class="admin-fichas-detail-head-actions">
-                <button type="button" class="admin-pasajeros-primary-button" data-ficha-pdf="${escapeHtml(ficha.id)}">⬇ Descargar PDF</button>
+                <button type="button" class="admin-pasajeros-secondary-button" data-ficha-pdf="${escapeHtml(ficha.id)}">Descargar PDF</button>
                 <button type="button" class="admin-pasajeros-secondary-button" data-ficha-cerrar>Cerrar ficha</button>
               </div>
             </div>
@@ -4417,9 +4420,12 @@
         adminPasajerosViaje = group.viaje;
         adminPasajerosColegio = group.colegio;
         adminPasajerosGrupoId = group.id;
-        adminFichasFilter = "aprobadas";
-        adminFichasSelectedId = id;
-        adminFichasSaveMessage(saved, "Guardado en la base de datos. Ficha aprobada y pasajero creado.");
+        const siguienteId = adminFichasSiguienteId;
+        adminFichasManuallyClosed = !siguienteId;
+        adminFichasSelectedId = siguienteId;
+        adminFichasSaveMessage(saved, siguienteId
+          ? "Ficha aprobada y pasajero creado. Ahora ves la siguiente."
+          : "Ficha aprobada y pasajero creado. No quedan más fichas en esta bandeja.");
         renderAdminFichasRecibidas();
       }
 
@@ -5240,6 +5246,8 @@ ${renderTutorReviewForm(tutor)}
         const selectedFichaCandidate = visibleFichas.find((ficha) => ficha.id === adminFichasSelectedId);
         const selectedFicha = adminFichasManuallyClosed ? null : selectedFichaCandidate || null;
         adminFichasSelectedId = selectedFicha?.id || "";
+        const posicion = selectedFicha ? visibleFichas.findIndex((ficha) => ficha.id === selectedFicha.id) : -1;
+        adminFichasSiguienteId = posicion >= 0 ? visibleFichas[posicion + 1]?.id || "" : "";
         document.getElementById("app").innerHTML = renderAdminShell("fichas", `
           <section class="admin-turismo-panel admin-pasajeros-table-panel">
             <div class="admin-pasajeros-table-head">
@@ -5293,7 +5301,29 @@ ${renderTutorReviewForm(tutor)}
         adminFichasMessage = "";
         bindAdminShell();
         bindAdminFichasRecibidas();
+        // Al abrir otra ficha el foco pasa al panel; al cerrarlo vuelve a la fila.
+        if (selectedFicha && adminFichasFocoId !== selectedFicha.id) {
+          document.querySelector("[data-admin-fichas-detail-title]")?.focus({ preventScroll: true });
+        } else if (!selectedFicha && adminFichasFocoId) {
+          document.querySelector(`[data-ficha-select="${CSS.escape(adminFichasFocoId)}"]`)?.focus({ preventScroll: true });
+        }
+        adminFichasFocoId = selectedFicha?.id || "";
       }
+
+      document.addEventListener("keydown", (event) => {
+        // Escape cierra la ficha de pasajero solo si no se está editando (evita perder cambios).
+        if (event.key === "Escape" && document.querySelector("[data-admin-pasajeros-profile]") && !adminPasajerosEditMode && !adminPasajerosGroupModal) {
+          adminPasajerosSelectedDni = "";
+          adminPasajerosSelectedKey = "";
+          renderAdminPasajeros();
+          return;
+        }
+        if (event.key !== "Escape" || !document.querySelector("[data-admin-fichas-detail]")) return;
+        if (adminFichasRejectId) return;
+        adminFichasManuallyClosed = true;
+        adminFichasSelectedId = "";
+        renderAdminFichasRecibidas();
+      });
 
       function renderAdminPasajeros() {
         const nivelGroups = adminPasajerosDemo.filter((group) => group.nivel === adminPasajerosNivel);
