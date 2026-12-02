@@ -1,0 +1,70 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-atencion-local-42',EAA_AGENTE1_PASSWORD:'Prueba-atencion-agente-42',EAA_AGENTE2_PASSWORD:'Prueba-agencia-local-42',EAA_ATENCION_USERS:'agente1'});
+const db=require('../lib/db'),{crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server'),fixture=require('./helpers/ficha-ficticia');
+const accounts=require('../lib/student-accounts');
+let pool,server,base,cookie,agency,admin,school,group,trip,contract,plan,fichaId,detail,pax,configured;
+async function request(path,body,session=cookie,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
+async function get(path){const r=await request('/api/admin/atencion'+path);assert.equal(r.status,200,await r.clone().text());return r.json();}
+async function review(body){return request('/api/admin/atencion/fichas/'+fichaId+'/revision',body);}
+const approval=()=>({estado:'aprobada',version:detail.version,familiaConfirmo:true,planCondicionesVersion:configured.version,planVersion:configured.planVersion});
+test.before(async()=>{
+ pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+ for(const [user,key] of [['admin','EAA_ADMIN_PASSWORD'],['agente1','EAA_AGENTE1_PASSWORD'],['agente2','EAA_AGENTE2_PASSWORD']]){const r=await request('/api/admin/login',{username:user,password:process.env[key]},null);assert.equal(r.status,200);const c=r.headers.get('set-cookie').split(';')[0];if(user==='admin')admin=c;else if(user==='agente1')cookie=c;else agency=c;}
+ school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio Atención') returning id")).rows[0].id;
+ trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027','activo') returning id")).rows[0].id;
+ group=(await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5°','A') returning id",[trip,school])).rows[0].id;
+ contract=(await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'ATENCION-FICTICIA','activo') returning id",[trip,group])).rows[0].id;
+ plan=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'24 cuotas ficticias',24) returning id",[contract])).rows[0].id;
+ const row=(await accounts.plans()).find(p=>p.id===plan);
+ configured=await accounts.configure(plan,{version:0,planVersion:row.planVersion,moneda:'ARS',total:'2400',cuotas:Array.from({length:24},(_,i)=>({concepto:'Cuota ficticia '+(i+1),vencimiento:`${2027+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}-10`,monto:'100'}))},'admin');
+ const code=(await pool.query('select inscripcion_codigo from contratos where id=$1',[contract])).rows[0].inscripcion_codigo;
+ const response=await request('/api/public/fichas',{...fixture({colegioId:school,planPagoId:plan}),inscripcionCodigo:code});assert.equal(response.status,201,await response.clone().text());
+ fichaId=(await pool.query('select id from fichas_adhesion')).rows[0].id;
+});
+test.after(async()=>{if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
+test('solo Atención y admin pueden entrar; se bloquean cobros y rutas antiguas de escritura y lectura masiva',async()=>{
+ assert.equal((await request('/api/admin/atencion/inicio',null,null)).status,401);
+ assert.equal((await request('/api/admin/atencion/inicio',null,agency)).status,403);
+ assert.equal((await request('/api/admin/atencion/inicio',null,admin)).status,200);
+ assert.equal((await(await request('/api/admin/me')).json()).role,'atencion');
+ for(const path of ['/api/admin/pagos','/api/admin/finanzas/planes','/api/admin/academico','/api/google-sheets?sheet=PASAJEROS','/api/google-sheets?sheet=CONFIG','/api/admin/portal/invitaciones','/api/admin/documentos/cargar','/api/admin/fichas/'+fichaId+'/reenviar-correo']){
+  assert.equal((await request(path)).status,403,path);assert.equal((await request(path,{})).status,403,path);
+ }
+ assert.equal((await request('/api/admin/atencion/fichas/'+fichaId+'/revision',{estado:'revisada'},cookie,'https://ajeno.invalid')).status,403);
+});
+test('búsqueda paginada, filtros y detalle sin rutas privadas de firma',async()=>{
+ const home=await get('/inicio');assert.equal(home.pendientes,1);assert.equal((await get('/fichas?q=González')).rows.length,1);assert.equal((await get('/fichas?estado=observada')).rows.length,0);
+ for(const query of ['offset=-1','offset=abc','estado=incorrecto'])assert.equal((await request('/api/admin/atencion/fichas?'+query)).status,400);
+ detail=await get('/fichas/'+fichaId);assert.equal(detail.firmada,true);assert.equal(detail.plan.cuotas,24);assert.equal(Object.hasOwn(detail.ficha,'firma_storage_path'),false);assert.equal((await get('/contratos')).rows.length,1);
+});
+test('seguimiento presencial inmutable, idempotente, atribuido y auditado; no permite sobrescribir notas',async()=>{
+ const path='/api/admin/atencion/fichas/'+fichaId+'/notas',input={id:randomUUID(),texto:'PRUEBA: se revisaron los datos en persona.'};
+ assert.equal((await request(path,input)).status,201);assert.equal((await request(path,input)).status,200);assert.equal((await request(path,{...input,texto:'Otra conversación'})).status,409);
+ assert.equal((await request(path,{id:randomUUID(),texto:' '})).status,400);const notes=await get('/fichas/'+fichaId+'/notas');assert.equal(notes.rows.length,1);assert.equal(notes.rows[0].actor_username,'agente1');assert.equal(notes.rows[0].canal,'presencial');
+ await assert.rejects(pool.query('update atencion_seguimientos set texto=$2 where id=$1',[input.id,'Reescrito']),/historial/);await assert.rejects(pool.query('delete from atencion_seguimientos where id=$1',[input.id]),/historial/);
+ assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='seguimiento_atencion'")).rows[0].n,1);
+});
+test('observación exige explicación, conserva datos firmados y evita pisadas entre dos empleados',async()=>{
+ assert.equal((await review({estado:'observada',version:detail.version})).status,400);
+ const responses=await Promise.all([review({estado:'observada',version:detail.version,nota:'PRUEBA: conversar con la familia.'}),review({estado:'revisada',version:detail.version})]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ const next=await get('/fichas/'+fichaId);assert.equal(next.ficha.pasajero_nombre,detail.ficha.pasajero_nombre);assert.equal(next.firmada,true);detail=next;
+});
+test('aprobación revalida condiciones y pertenencia: un error revierte pasajero, tutor y cuenta juntos',async()=>{
+ assert.equal((await review({...approval(),familiaConfirmo:false})).status,400);
+ assert.equal((await review({...approval(),planCondicionesVersion:999})).status,409);
+ for(const table of ['pasajeros','responsables','cuentas_pasajeros','cuotas_pasajeros'])assert.equal((await pool.query('select count(*)::int as n from '+table)).rows[0].n,0,table);
+ await pool.query("update grupos set estado='cerrado' where id=$1",[group]);assert.equal((await review(approval())).status,400);await pool.query("update grupos set estado='activo' where id=$1",[group]);
+ assert.equal((await get('/fichas/'+fichaId)).version,detail.version);
+});
+test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registra cobros ni correos',async()=>{
+ const responses=await Promise.all([review(approval()),review(approval())]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);pax=(await pool.query('select id from pasajeros')).rows[0].id;
+ assert.equal((await pool.query('select count(*)::int as n from cuotas_pasajeros')).rows[0].n,24);assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
+ const data=await get('/pasajeros/'+pax);assert.equal(data.cuenta.saldo_centavos,'240000');assert.equal(data.tutores.length,1);assert.equal(data.tutores[0].numero_documento,'12345678');assert.equal((await get('/pasajeros?q=45111222')).rows.length,1);
+ assert.deepEqual((await get('/pasajeros/'+pax+'/notas')).fichas,[fichaId]);
+ assert.equal((await review({...approval(),version:(await get('/fichas/'+fichaId)).version,estado:'observada',nota:'No cambiar'})).status,409);
+});
+test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta ni cambiar plan o dar de baja',async()=>{
+ assert.equal((await pool.query("select relrowsecurity from pg_class where relname='atencion_seguimientos'")).rows[0].relrowsecurity,true);
+ assert.equal((await request('/api/admin/finanzas/pasajeros/'+pax+'/confirmar',{})).status,403);
+ assert.equal((await request('/api/google-sheets',{sheet:'PASAJEROS',rows:[{id:pax,estado:'Baja'}]})).status,403);
+});

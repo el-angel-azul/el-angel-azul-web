@@ -9,6 +9,7 @@ const documents = require('./lib/documents');
 const contractInformation = require('./lib/contract-information');
 const passengerPortal = require('./lib/passenger-portal');
 const studentAccounts = require('./lib/student-accounts');
+const attention = require('./lib/attention');
 const db = require("./lib/db");
 const fichaValidation = require("./assets/js/modules/ficha-validation.js");
 const fichaPdf = require("./lib/ficha-pdf");
@@ -84,6 +85,11 @@ const ADMIN_USERS = {
     label: "Agente 5"
   }
 };
+// Opt-in: asigna Atención a agentes existentes, sin crear ni copiar contraseñas.
+for (const username of String(process.env.EAA_ATENCION_USERS || '').split(',').map(s=>s.trim()).filter(Boolean)) {
+  if (!/^agente[1-5]$/.test(username)) throw new Error('EAA_ATENCION_USERS admite únicamente agente1 a agente5.');
+  ADMIN_USERS[username].role = 'atencion';
+}
 const adminSessions = new Map();
 
 // SEGURIDAD: antes /api/admin/login no tenía ningún límite de intentos -
@@ -1422,6 +1428,39 @@ async function handleStudentAccounts(req, res, url) {
   }
 }
 
+async function handleAttention(req,res,url) {
+ const session=currentAdminSession(req);
+ if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para acceder a Atención."});
+ if(!['admin','atencion'].includes(session.role))return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a Atención."});
+ if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"Atención requiere la base de datos habilitada."});
+ if(req.method==='POST'&&requireSameOrigin(req,res))return;
+ const path=url.pathname.slice('/api/admin/atencion'.length);
+ try {
+ if(req.method==='GET') {
+  if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
+  if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
+  if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
+  if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
+ }
+ const match=/^\/(fichas|pasajeros)\/([0-9a-f-]+)(?:\/(notas|revision))?$/.exec(path);
+ if(!match)return json(res,404,{ok:false,error:"No encontramos esa opción de Atención."});
+ const [,kind,id,action]=match;
+ if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await (kind==='fichas'?attention.ficha(id):attention.passenger(id))});
+ if(req.method==='GET'&&action==='notas')return json(res,200,{ok:true,...await attention.notes(kind,id,url.searchParams)});
+ if(req.method==='POST') {
+  const body=await readJsonBody(req,20000);
+  if(!body||typeof body!=='object'||Array.isArray(body))return json(res,400,{ok:false,error:"Revisá los datos enviados."});
+  if(action==='notas'){const result=await attention.addNote(kind,id,body,session.user);return json(res,result.creada?201:200,{ok:true,...result});}
+  if(action==='revision'&&kind==='fichas')return json(res,200,{ok:true,...await attention.review(id,body,session.user)});
+ }
+ return json(res,405,{ok:false,error:"Método no permitido"});
+ }catch(error){
+  if(['42P01','42703','42883'].includes(error.code))return json(res,503,{ok:false,error:"Atención todavía no está habilitada en esta base. Consultá con el administrador."});
+  if(error.code==='23505')return json(res,409,{ok:false,error:"Este registro ya existe. Volvé a consultarlo antes de guardar."});
+  throw error;
+ }
+}
+
 function createAppServer() {
   return http.createServer(async (req, res) => {
     res.req = req;
@@ -1430,6 +1469,16 @@ function createAppServer() {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
+      const attentionSession=currentAdminSession(req);
+      if(attentionSession?.role==='atencion' && url.pathname.startsWith('/api/')) {
+        const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
+          ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
+          (req.method==='GET' && ['/api/public/colegios','/api/public/inscripcion-context'].includes(url.pathname)) ||
+          (req.method==='POST' && url.pathname==='/api/public/fichas') ||
+          (req.method==='GET' && /^\/api\/admin\/fichas\/[0-9a-f-]+\/pdf$/.test(url.pathname));
+        if(!allowed)return json(res,403,{ok:false,error:"Atención no puede realizar esta operación. Los cobros y cambios financieros se gestionan en Caja."});
+      }
+      if(url.pathname==='/api/admin/atencion'||url.pathname.startsWith('/api/admin/atencion/'))return await handleAttention(req,res,url);
       if (url.pathname === "/api/public/paquetes" && req.method === "GET") {
         return json(res, 200, { ok: true, paquetes: await catalog.list(url.searchParams) });
       }
