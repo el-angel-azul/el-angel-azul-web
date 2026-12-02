@@ -26,6 +26,7 @@ test('solo Atención y admin pueden entrar; se bloquean cobros y rutas antiguas 
  assert.equal((await request('/api/admin/atencion/inicio',null,null)).status,401);
  assert.equal((await request('/api/admin/atencion/inicio',null,agency)).status,403);
  assert.equal((await request('/api/admin/atencion/inicio',null,admin)).status,200);
+ assert.equal((await request('/api/public/paquetes')).status,200);
  assert.equal((await(await request('/api/admin/me')).json()).role,'atencion');
  for(const path of ['/api/admin/pagos','/api/admin/finanzas/planes','/api/admin/academico','/api/google-sheets?sheet=PASAJEROS','/api/google-sheets?sheet=CONFIG','/api/admin/portal/invitaciones','/api/admin/documentos/cargar','/api/admin/fichas/'+fichaId+'/reenviar-correo']){
   assert.equal((await request(path)).status,403,path);assert.equal((await request(path,{})).status,403,path);
@@ -67,4 +68,15 @@ test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta
  assert.equal((await pool.query("select relrowsecurity from pg_class where relname='atencion_seguimientos'")).rows[0].relrowsecurity,true);
  assert.equal((await request('/api/admin/finanzas/pasajeros/'+pax+'/confirmar',{})).status,403);
  assert.equal((await request('/api/google-sheets',{sheet:'PASAJEROS',rows:[{id:pax,estado:'Baja'}]})).status,403);
+});
+test('consulta refleja cobros reales del libro y distingue cuotas sin imputar, sin permitir registrarlos desde Atención',async()=>{
+ const r=await request('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:'2026-12-02',monto:'50',medio:'efectivo',concepto:'PRUEBA LOCAL de consulta',referencia:''},admin);assert.equal(r.status,201,await r.clone().text());
+ const data=await get('/pasajeros/'+pax);assert.equal(data.pagos.length,1);assert.equal(data.cuenta.pagado_centavos,'5000');assert.equal(data.cuenta.saldo_centavos,'235000');assert.equal(data.cuenta.sin_imputar_centavos,'5000');assert.equal(data.cuenta.cuotas[0].pendiente_centavos,'10000');
+});
+test('el seguimiento se pagina sin truncar el historial y valida el destino de cada nota',async()=>{
+ await pool.query("insert into atencion_seguimientos(id,pasajero_id,texto,actor_username) select gen_random_uuid(),$1,'PRUEBA LOCAL '||n,'agente1' from generate_series(1,42) n",[pax]);
+ const first=await get('/pasajeros/'+pax+'/notas');assert.equal(first.rows.length,40);assert.equal(first.next,40);
+ const second=await get('/pasajeros/'+pax+'/notas?offset=40');assert.equal(second.rows.length,2);assert.equal(second.next,null);assert.equal(new Set([...first.rows,...second.rows].map(n=>n.id)).size,42);
+ assert.equal((await request('/api/admin/atencion/pasajeros/'+randomUUID()+'/notas',{id:randomUUID(),texto:'No guardar sin pasajero'})).status,404);
+ assert.equal((await request('/api/admin/atencion/fichas/'+fichaId+'/notas',{id:randomUUID(),texto:'x'.repeat(4001)})).status,400);
 });

@@ -1470,7 +1470,7 @@ function createAppServer() {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
       const attentionSession=currentAdminSession(req);
-      if(attentionSession?.role==='atencion' && url.pathname.startsWith('/api/')) {
+      if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && ['/api/public/colegios','/api/public/inscripcion-context'].includes(url.pathname)) ||
