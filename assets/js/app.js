@@ -3913,6 +3913,11 @@
         const dniDuplicate = duplicates.passenger.length > 0 || duplicates.ficha.length > 0;
         const missingFields = fichaRequiredMissingFields(ficha);
         const dataComplete = missingFields.length === 0;
+        const dniPasajero = normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni);
+        const mismoDocumentoTutor = Boolean(dniPasajero)
+          && dniPasajero === normalizeFichaDni(ficha.responsableNumeroDocumento || ficha.responsableDni)
+          && (ficha.pasajeroTipoDocumento || "DNI") === (ficha.responsableTipoDocumento || "DNI");
+        const avisoEdadCurso = window.ElAngelAzulFichaValidation.avisoEdadCurso(ficha.nivel, ficha.grado, ficha.pasajeroNacimiento);
         let suggested = "Lista para aprobar";
         if ((ficha.estadoRevision || "") === "duplicada") {
           suggested = "Duplicada";
@@ -3920,10 +3925,12 @@
           suggested = "Bloqueada";
         } else if (dniDuplicate) {
           suggested = "Duplicada";
-        } else if (!dataComplete) {
+        } else if (!dataComplete || mismoDocumentoTutor) {
           suggested = "Observada";
         }
         return {
+          mismoDocumentoTutor,
+          avisoEdadCurso,
           context,
           contract,
           contractFound,
@@ -3974,6 +3981,16 @@
                 Datos completos: ${validationYesNo(result.dataComplete)}
                 ${result.missingFields.length ? `<small>Falta: ${escapeHtml(result.missingFields.join(", "))}</small>` : ""}
               </li>
+              <li class="${result.mismoDocumentoTutor ? "is-missing" : "is-ok"}" data-ficha-check="documento-tutor">
+                <span aria-hidden="true">${result.mismoDocumentoTutor ? "!" : "✓"}</span>
+                Tutor con documento propio: ${validationYesNo(!result.mismoDocumentoTutor)}
+                ${result.mismoDocumentoTutor ? "<small>El tutor y el pasajero tienen el mismo documento.</small>" : ""}
+              </li>
+              <li class="${result.avisoEdadCurso ? "is-missing" : "is-ok"}" data-ficha-check="edad-curso">
+                <span aria-hidden="true">${result.avisoEdadCurso ? "!" : "✓"}</span>
+                Edad acorde al curso: ${validationYesNo(!result.avisoEdadCurso)}
+                ${result.avisoEdadCurso ? `<small>${escapeHtml(result.avisoEdadCurso)} Solo es un aviso: no impide aprobar.</small>` : ""}
+              </li>
             </ul>
             <div class="admin-fichas-assigned-note">
               <span>Estado sugerido</span>
@@ -3989,7 +4006,8 @@
           { key: "contrato", label: "Contrato activo", ok: result.contractFound && result.contractActive },
           { key: "grupo", label: "Grupo válido", ok: result.groupFound },
           { key: "dni", label: "DNI no duplicado", ok: !result.dniDuplicate && Boolean(normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni)) },
-          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete }
+          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete },
+          { key: "documento-tutor", label: "Tutor con documento propio", ok: !result.mismoDocumentoTutor }
         ];
       }
 
@@ -8641,6 +8659,7 @@ ${renderTutorReviewForm(tutor)}
         // espera a que los planes estén cargados: si no, el servidor los exigiría
         // sin que el usuario viera dónde elegirlos.
         let planesCargados = !contextoInscripcion.colegioId;
+        let avisoEdadConfirmado = "";
         let planesEnCurso = null;
         const cargarPlanes = () => {
           if (planesCargados) return Promise.resolve(true);
@@ -8769,6 +8788,17 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           mostrarErroresFormulario(form, errorBox, {}, local.sugerencias);
+          // Un año mal tipeado en el nacimiento es lo más común: se frena una vez y
+          // el segundo envío con el mismo aviso sigue (puede ser un repitente real).
+          const avisoEdad = local.sugerencias.pasajeroNacimiento || "";
+          if (avisoEdad && avisoEdadConfirmado !== avisoEdad) {
+            avisoEdadConfirmado = avisoEdad;
+            errorBox.hidden = false;
+            errorBox.textContent = "Revisá la fecha de nacimiento del pasajero. Si está bien, tocá «Enviar ficha» otra vez.";
+            const campoNacimiento = form.querySelector('[data-error-for="pasajeroNacimiento"]')?.closest(".ficha-campo, label") || errorBox;
+            campoNacimiento.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
           submitButton.disabled = true;
           submitButton.textContent = "Enviando…";
           try {
