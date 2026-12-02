@@ -48,8 +48,8 @@
       function loadAttentionResources() {
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
-          ["link", "assets/css/attention.css?v=20261202"],
-          ["script", "assets/js/modules/attention.js?v=20261202"]
+          ["link", "assets/css/attention.css?v=admin-compartido-2"],
+          ["script", "assets/js/modules/attention.js?v=admin-compartido"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2232,6 +2232,7 @@
 
       function adminVisibleModules() {
         const role = String(adminSession?.role || "admin").toLowerCase();
+        if (role === "atencion") return adminModules.filter((module) => module.id === "atencion");
         return adminModules.filter((module) => !module.adminOnly || role === "admin");
       }
 
@@ -9183,12 +9184,15 @@ ${renderTutorReviewForm(tutor)}
             try {
               await loadAttentionResources();
               if (currentPath() !== "/admin/atencion") return;
-              await window.ElAngelAzulAttention.mount(document.getElementById("app"), session);
+              const root = document.getElementById("app");
+              await window.ElAngelAzulAttention.mount(root, (html) => {
+                root.innerHTML = renderAdminShell("atencion", html);
+                bindAdminShell();
+              });
             } catch (error) {
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;
               document.querySelector("[data-attention-retry]").onclick = render;
             }
-            bindAdminShell();
             return;
           }
           await hydrateGoogleSheetsData();

@@ -1,9 +1,9 @@
 /* Solo Atención: conserva la paleta del Ángel y no altera otros módulos. */
 body[data-app-entry="admin"] .attention {
  --at-blue:var(--color-deep-blue,#083b7a); --at-accent:var(--color-primary,#0d69a1);
- --at-text:#17354b; --at-muted:#496278; --at-line:#d6e1eb; --at-bg:#f3f7fb;
- color:var(--at-text); background:var(--at-bg); min-height:100dvh;
- font:400 14px/1.55 "Poppins",var(--admin-font),sans-serif; caret-color:var(--at-accent);
+ --at-text:var(--admin-text); --at-muted:var(--admin-muted); --at-line:var(--admin-line);
+ color:var(--at-text); min-width:0;
+ font:inherit; caret-color:var(--at-accent);
 }
 .attention ::selection { background:#c6e4fa; color:#083b7a; }
 .attention :is(button,input,select,textarea) { font:inherit; }
@@ -13,17 +13,6 @@ body[data-app-entry="admin"] .attention {
 .attention a { color:var(--at-blue); text-underline-offset:4px; border:0; border-radius:0; padding:0; background:transparent; box-shadow:none; }
 .attention button { cursor:pointer; }
 .attention button:disabled { opacity:.65; cursor:wait; }
-.attention .at-header { background:white; border-bottom:1px solid var(--at-line); min-height:86px; padding:14px clamp(16px,3vw,48px); display:flex; align-items:center; gap:24px; }
-.attention .at-brand { display:flex; align-items:center; flex-shrink:0; }
-.attention .at-brand img { width:145px; height:52px; object-fit:cover; }
-.attention .at-area { font-size:15px; font-weight:600; border-left:1px solid var(--at-line); padding-left:24px; color:var(--at-muted); }
-.attention .at-user { margin-left:auto; display:flex; align-items:center; gap:12px; }
-.attention .at-user>span { font-size:13px; }
-.attention .at-workspace { max-width:1600px; margin:auto; padding:0 clamp(16px,3vw,48px) 56px; }
-.attention .at-nav { display:flex; gap:28px; border-bottom:1px solid var(--at-line); padding-top:8px; margin-bottom:32px; overflow-x:auto; }
-.attention .at-nav a { text-decoration:none; padding:18px 0 14px; white-space:nowrap; font-weight:500; border-bottom:3px solid transparent; color:var(--at-muted); }
-.attention .at-nav a[aria-current] { border-color:var(--at-accent); color:var(--at-blue); font-weight:600; }
-.attention .at-nav a:hover { color:var(--at-blue); }
 .attention .at-content { min-width:0; border:0; padding:0; margin:0; background:transparent; }
 .attention :is(h1,h2,h3,p) { font-family:inherit; letter-spacing:normal; }
 .attention h1 { font-size:clamp(24px,2.8vw,34px); font-weight:600; letter-spacing:-.025em; line-height:1.25; margin:0 0 8px; color:var(--at-blue); text-wrap:balance; overflow-wrap:anywhere; }
@@ -51,7 +40,7 @@ body[data-app-entry="admin"] .attention {
 .attention .at-search label:first-child { flex:1 1 360px; }
 .attention .at-search label:first-child>div { position:relative; }
 .attention .at-search label:first-child svg { position:absolute; left:13px; top:13px; color:var(--at-muted); }
-.attention .at-search input { padding-left:42px; }
+body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="search"] { padding-inline-start:42px; }
 .attention :is(input,select,textarea) { color:var(--at-text); background:white; border:1px solid #9ab0c3; border-radius:8px; padding:11px 12px; width:100%; min-height:44px; box-shadow:none; }
 .attention textarea { resize:vertical; min-height:100px; }
 .attention :is(input,textarea)::placeholder { color:#536e83; opacity:1; font-weight:400; }
@@ -115,15 +104,8 @@ body[data-app-entry="admin"] .attention {
  .attention .at-detail-grid { grid-template-columns:1fr; }
  .attention .at-review { margin-bottom:26px; }
  .attention .at-account-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .attention .at-area { display:none; }
 }
 @media (max-width:600px) {
- .attention .at-header { min-height:74px; padding:12px 16px; gap:12px; flex-wrap:wrap; }
- .attention .at-brand img { width:120px; height:44px; }
- .attention .at-user { gap:8px; }
- .attention .at-user>span { display:none; }
- .attention .at-user .at-button { padding:8px 12px; font-size:12px; }
- .attention .at-nav { gap:24px; margin-bottom:24px; }
  .attention .at-page-head { flex-direction:column; gap:16px; margin-bottom:24px; }
  .attention .at-queues { padding:20px 18px 0; }
  .attention .at-queue { padding:18px 0; gap:18px; }
