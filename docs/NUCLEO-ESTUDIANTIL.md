@@ -1,5 +1,8 @@
 # Núcleo estudiantil
 
+El estado de todas las áreas y la próxima tarea se registran en el
+[seguimiento estudiantil](SEGUIMIENTO-ESTUDIANTIL.md).
+
 ## Integración inicial
 
 Se integraron en la rama de desarrollo las bases de los PR #79 (servidor) y #80 (interfaz) con el panel simplificado y la ficha médica de main. El único conflicto fue documental. La ficha médica conserva 0018, Atención 0019 y los identificadores usan 0020. Atención tiene rutas propias con control de sesión y de rol. Los permisos del panel general y portal conservan sus rutas.
@@ -28,8 +31,8 @@ cobro ficticio. Reiniciar descarta los cambios de la base en memoria.
 El caso de prueba genera tres planes (2, 6 y 12 cuotas), tres cuentas,
 un cobro imputado de $675.000 y un saldo grupal de $3.771.000. Verifica
 que cambiar el plan futuro mantenga el total de las cuentas confirmadas.
-Los vencimientos de la demo son ficticios. El módulo no agrega todavía
-suscriptores grupales, segundo vencimiento ni caja con arqueo.
+Los vencimientos de la demo son ficticios. La demo incluye dos suscriptores y un segundo vencimiento por cuota.
+Caja con arqueo queda pendiente.
 
 ## Ficha del contrato grupal en la demo
 

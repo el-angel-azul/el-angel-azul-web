@@ -33,6 +33,8 @@ async function seedStudentDemo(pool) {
       cuotas: Array.from({length: count}, (_, i) => ({
         concepto: 'Cuota ' + (i + 1),
         vencimiento: new Date(Date.UTC(2027, 8 - count + i, 10)).toISOString().slice(0, 10),
+        segundoVencimiento: new Date(Date.UTC(2027, 8 - count + i, 20)).toISOString().slice(0, 10),
+        recargoSegundo: '20000', // Valor exclusivamente ficticio del escenario local.
         monto: String(amount)
       }))
     }, 'admin'));

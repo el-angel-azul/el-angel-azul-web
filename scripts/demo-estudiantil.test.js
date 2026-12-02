@@ -37,6 +37,21 @@ test('Villa Carlos Paz: tres planes exactos, pago imputado, total grupal y preci
     const details = await Promise.all(ordered.map(row => accounts.summary(row.id,'2027-07-10')));
     assert.deepEqual(details.map(row => row.cuotas.length), [2,6,12]);
     assert.equal(details[0].cuotas[0].estado,'pagada');
+    assert.equal(details[0].cuotas[0].segundo_vencimiento,'2027-07-20');
+    assert.equal(details[0].cuotas[0].segundo_importe_centavos,'69500000');
+    assert.equal(details[0].cuotas[0].imputado_centavos,'67500000');
+    const portal = require('../lib/passenger-portal');
+    const { persona_id: personaId } = (await pool.query('select persona_id from pasajeros where id=$1',[ordered[0].id])).rows[0];
+    const { id: identityId } = (await pool.query('insert into portal_identidades (persona_id) values ($1) returning id',[personaId])).rows[0];
+    const privateAccount = await portal.account({id:identityId},ordered[0].id);
+    assert.equal(privateAccount.cuotas[0].segundo_vencimiento,'2027-07-20');
+    assert.equal(privateAccount.cuotas[0].segundo_importe_centavos,'69500000');
+    assert.equal(privateAccount.cuotas[0].imputado_centavos,'67500000');
+    await assert.rejects(portal.account({id:identityId},ordered[1].id), error=>error.statusCode===404);
+
+    assert.throws(()=>accounts.schedule({moneda:'ARS',total:'100',cuotas:[
+      {concepto:'Cuota',monto:'100',vencimiento:'2027-07-10',segundoVencimiento:'2027-07-09',recargoSegundo:'20'}
+    ]},1), /posterior/);
     const plan = (await accounts.plans()).find(row => row.id === details[0].cuenta.plan_id);
     await accounts.configure(plan.id, {
       version: plan.version, planVersion: plan.planVersion, moneda:'ARS', total:'1600000',
@@ -44,6 +59,7 @@ test('Villa Carlos Paz: tres planes exactos, pago imputado, total grupal y preci
                {concepto:'Cuota 2',vencimiento:'2027-08-10',monto:'800000'}]
     },'admin');
     assert.deepEqual(await attention.contractStatement(contract.id), statement);
+    assert.equal((await accounts.summary(ordered[0].id)).cuotas[0].segundo_importe_centavos,'69500000');
   } finally {
     await pool.close();
   }

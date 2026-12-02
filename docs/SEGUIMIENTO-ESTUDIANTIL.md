@@ -1,0 +1,35 @@
+# Seguimiento del sistema estudiantil
+
+Rama local de trabajo: `agustin/nucleo-estudiantil`. Base de desarrollo PGlite
+con datos ficticios. El diseño parte del panel simplificado publicado.
+Fuentes: [auditoría del prompt maestro](superpowers/plans/2026-12-02-auditoria-prompt-maestro.md)
+y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
+
+| Área | Estado | Dependencia o próxima verificación |
+|---|---|---|
+| Turismo tradicional y estudiantil | Rutas y módulos separados en parte | Verificar la separación de permisos y movimientos de Caja |
+| CRM, colegios y vendedores | Colegios y grupos operativos | Faltan cartera de vendedores, reuniones, propuestas y seguimiento comercial |
+| Productos y temporadas | Catálogo operativo y promoción existentes | Verificar versiones de producto y temporada con contratos históricos |
+| Contratos grupales, suscriptores y numeración | Datos grupales editables y contador transaccional en la demo | Consolidar aprobación anterior y contrastar correlativos de históricos |
+| Adhesión, inscripción web y presencial, pasajeros y responsables | Flujos existentes. Atención aprueba con plan, cuenta y contrato individual | Verificar todas las entradas y evitar duplicar pasajeros o contratos |
+| Precios, financiación, cuotas y chequeras | Versiones confirmadas, ambas fechas y cuotas conectadas con cobros e imputaciones | Comparar formato imprimible con chequera original y validar recargos por contrato |
+| Cobranzas y estados de cuenta | Cobros manuales, anulación e imputación. Estados individual y grupal | Recibos, confirmación de transferencias y conciliación trazable |
+| Caja | Cobros manuales existentes | Implementar sesión única, apertura, movimientos por moneda y medio, egresos, conteo y cierre |
+| Morosidad, refinanciaciones, bajas, devoluciones y liberados | Seguimiento de Atención y cuotas vencidas disponibles | Configurar reglas por contrato. Validar feriados, vigencia, cláusulas, liberados y autorización de cambios |
+| Portal del tutor, gestión documental | Sesiones privadas, ficha, documentos y cuenta. La cuenta incorpora ambos vencimientos | Verificar recorrido visual y agregar comprobantes cuando exista su emisión |
+| Calendario, contingentes y operaciones | Salidas, contingentes y documentación existentes | Completar vistas operativas y verificar acceso por rol |
+| Reportes y dashboard | Resúmenes de Atención y cuenta grupal | Agregar reportes de Caja conciliados y filtros operativos |
+| Usuarios, permisos, auditoría y seguridad | Roles existentes, auditoría de operaciones y sesiones privadas del portal | Revisar matriz de permisos por función y trazabilidad completa |
+| Automatizaciones | Correo preparado con configuración externa pendiente | Definir ejecución de suspensiones y alertas por contrato. Correo depende del remitente y DNS |
+| Importación histórica | Sin ejecución sobre datos reales | Requiere fuente, previsualización, reglas de deduplicación y conciliación de saldo |
+| Documentación y entrega | Auditoría, demo y este seguimiento | Ejecutar revisión integral después de cerrar los circuitos |
+
+## Estado para retomar
+
+- Completado localmente: plan con segundo vencimiento opcional y cronograma congelado. Atención muestra el importe imputado y el saldo por cuota.
+- Implementado y verificado en la API: Mi viaje muestra el mismo segundo vencimiento del plan confirmado. Pagos lo muestra antes de confirmar una cuenta.
+- Decisión: los importes pactados del segundo vencimiento son informativos. El saldo usa cargos y pagos registrados. Los recargos automáticos necesitan reglas comerciales vigentes por contrato.
+- Escenario 66727: tres financiaciones y tres cuentas, con un pago de $675.000 imputado. La prueba de aislamiento comprueba que el titular del portal recibe la información de su cuota y que un pasajero ajeno devuelve 404.
+- Pruebas: `npm run check` pasó 305/305. La demo actualizada se abrió en el puerto 3065 para conservar la sesión anterior en 3064.
+- Siguiente tarea: formalizar el comprobante de un cobro a partir del movimiento confirmado, y seguir con apertura, egresos y arqueo de una Caja única. Conservar el historial ante anulaciones y no reintegrar movimientos al volver a abrir una sesión.
+- Autorizaciones externas: los despliegues y las escrituras en la base oficial siguen el procedimiento del proyecto.
