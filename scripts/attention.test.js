@@ -179,3 +179,44 @@ test('la baja exige la revisión vigente aprobada, cancela deuda futura y conser
  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='ejecutar_baja'",[authorized.id])).rows[0].n,1);
  assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[pax])).rows[0].n,1);
 });
+
+test('Caja registra una devolución exacta una sola vez y la conserva en el arqueo',async()=>{
+ const root='/api/admin/caja';
+ const route=root+'/devoluciones';
+ const sessionId=randomUUID();
+ const read=async(path,session=agency)=>{
+  const response=await request(path,null,session);
+  assert.equal(response.status,200,await response.clone().text());
+  return response.json();
+ };
+ assert.equal((await request(route,null,cookie)).status,403);
+ const {devoluciones:[pending]}=await read(route);
+ assert.equal(pending.monto_centavos,'5000');
+ assert.equal((await request(root+'/abrir',{id:sessionId,inicial:{ARS:'40',USD:'20'}},agency)).status,200);
+ const data={sesionId:sessionId,solicitudId:pending.solicitud_id,medio:'efectivo',monto:'50',referencia:'Comprobante ficticio 001',entregaConfirmada:true};
+ assert.equal((await request(route,data,agency, 'https://ajeno.invalid')).status,403);
+ assert.equal((await request(route,{...data,entregaConfirmada:false},agency)).status,400);
+ assert.equal((await request(route,{...data,monto:'49'},agency)).status,409);
+ assert.equal((await request(route,data,agency)).status,409);
+ assert.equal((await request(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'40',USD:'20'}},agency)).status,200);
+ data.sesionId=randomUUID();
+ assert.equal((await request(root+'/abrir',{id:data.sesionId,inicial:{ARS:'200',USD:'20'}},agency)).status,200);
+ const results=await Promise.all([0,1].map(()=>request(route,data,agency)));
+ for(const result of results) assert.equal(result.status,200,await result.clone().text());
+ assert.equal((await request(route,{...data,medio:'transferencia'},agency)).status,409);
+ assert.deepEqual((await read(route)).devoluciones,[]);
+ const {actual}=await read(root);
+ assert.deepEqual(actual.esperado,{ARS:'15000',USD:'2000'});
+ assert.equal(actual.devoluciones.length,1);
+ const {cuenta}=await get('/pasajeros/'+pax);
+ assert.equal(cuenta.pagado_centavos,'5000');
+ assert.equal(cuenta.baja.devolucion_pendiente_centavos,'0');
+ assert.equal(cuenta.baja.devolucion_registrada_centavos,'5000');
+ const closed=await request(root+'/cerrar',{sesionId:data.sesionId,contado:{ARS:'150',USD:'20'}},agency);
+ assert.equal(closed.status,200,await closed.clone().text());
+ const {registro}=await closed.json();
+ assert.deepEqual(registro.arqueo.diferencia,{ARS:'0',USD:'0'});
+ assert.equal(registro.arqueo.devoluciones[0].solicitud_id,pending.solicitud_id);
+ assert.equal((await request(route,data,agency)).status,200);
+ await assert.rejects(pool.query('delete from caja_devoluciones where solicitud_id=$1',[pending.solicitud_id]),/revisión/);
+});

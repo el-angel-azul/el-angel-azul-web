@@ -279,3 +279,18 @@ grupo. La ejecución no genera un egreso de Caja.
 Suite local 313/313. En la demo 3080 se aprobó y ejecutó una baja ficticia
 y se verificó la devolución pendiente. Queda conectar el registro de la
 devolución efectiva a Caja y a su arqueo.
+
+### Registro de devoluciones en Caja
+
+Caja lista las devoluciones pendientes de bajas ejecutadas. Con un turno
+abierto, registra el importe exacto autorizado en pesos, su medio y la
+referencia, una vez confirmada la entrega o transferencia. La migración
+0032 conserva una devolución por solicitud, sus datos de auditoría y el
+vínculo con el cierre. El efectivo reduce el arqueo en pesos y una
+transferencia queda identificada en el cierre como movimiento no efectivo.
+La chequera y el portal informan la devolución registrada y conservan los
+cobros originales. El sistema registra el movimiento ya realizado.
+
+Suite local 314/314. La prueba recorre la API con un pago ficticio, verifica
+saldo de efectivo insuficiente, concurrencia, reintentos, permisos, cuenta y
+cierre. La demo 3081 queda con una devolución ficticia pendiente en Caja.

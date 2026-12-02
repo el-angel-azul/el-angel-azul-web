@@ -147,6 +147,10 @@ async function showPaymentEvidence(root, notice = '') {
   }
 }
 
+function refundList(rows = []) {
+  return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
+}
+
 export async function mountCashRegister(root, onSession) {
   const heading = '<h2>Caja</h2>';
   let operationId = crypto.randomUUID();
@@ -154,7 +158,7 @@ export async function mountCashRegister(root, onSession) {
   async function refresh(message = '') {
     if (!root.isConnected) return;
     try {
-      const {actual,historial,correcciones} = await request('');
+      const [{actual,historial,correcciones},{devoluciones}] = await Promise.all([request(''),request('/devoluciones')]);
       if (!root.isConnected) return;
       onSession(actual?.id || '');
       root.innerHTML = heading + `
@@ -173,6 +177,18 @@ export async function mountCashRegister(root, onSession) {
             <label>Concepto<input name="concepto" minlength="3" maxlength="200" required></label>
             <div><button type="submit" class="admin-pasajeros-primary">Guardar egreso</button></div>
           </fieldset><p role="alert"></p></form>
+          <h3>Devoluciones estudiantiles</h3>
+          ${refundList(actual.devoluciones)}
+          ${devoluciones.length ? `<form data-cash-action="/devoluciones" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+            <legend>Registrar una devolución realizada</legend>
+            <label>Pasajero y monto autorizado<select name="solicitudId" required><option value="">Elegí la devolución</option>
+              ${devoluciones.map(row=>`<option value="${escape(row.solicitud_id)}" data-centavos="${escape(row.monto_centavos)}">${escape(row.pasajero)} · ${escape(row.viaje)} · ARS ${amount(row.monto_centavos)}</option>`).join('')}
+            </select></label>
+            <label>Medio<select name="medio"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option></select></label>
+            <label>Referencia o comprobante<input name="referencia" minlength="3" maxlength="120" required></label>
+            <label class="admin-payment-wide"><input type="checkbox" name="entregaConfirmada" required> Confirmo que ya entregué o transferí el monto indicado.</label>
+            <div><button type="submit" class="admin-pasajeros-primary">Guardar devolución</button></div>
+          </fieldset><p role="alert"></p></form>` : '<p>Sin devoluciones pendientes.</p>'}
           <form data-cash-action="/cerrar" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Arqueo y cierre</legend>
             <p class="admin-payment-wide">Contá el efectivo físico e ingresá el total por moneda, incluso si es cero. El cierre guarda la diferencia.</p>
@@ -193,7 +209,7 @@ export async function mountCashRegister(root, onSession) {
             ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}</li>`).join('')}
         </ul></details>` : ''}
         <h3>Últimos cierres</h3>
-        ${historial.length ? historial.map(session=>`<details><summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary><ul>${Object.entries(session.arqueo.contado).map(([code,counted])=>`<li>${escape(code)} · Esperado ${amount(session.arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(session.arqueo.diferencia[code])}</li>`).join('')}</ul><h4>Ingresos</h4><ul>${session.arqueo.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('') || '<li>Sin ingresos</li>'}</ul><h4>Egresos</h4><ul>${(session.arqueo.egresos || []).map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`).join('') || '<li>Sin egresos</li>'}</ul></details>`).join('') : '<p>Todavía no hay cierres.</p>'}`;
+        ${historial.length ? historial.map(session=>`<details><summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary><ul>${Object.entries(session.arqueo.contado).map(([code,counted])=>`<li>${escape(code)} · Esperado ${amount(session.arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(session.arqueo.diferencia[code])}</li>`).join('')}</ul><h4>Ingresos</h4><ul>${session.arqueo.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('') || '<li>Sin ingresos</li>'}</ul><h4>Egresos</h4><ul>${(session.arqueo.egresos || []).map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`).join('') || '<li>Sin egresos</li>'}</ul><h4>Devoluciones</h4>${refundList(session.arqueo.devoluciones)}</details>`).join('') : '<p>Todavía no hay cierres.</p>'}`;
       const proofPanel = root.querySelector('[data-cash-proofs]');
       proofPanel.ontoggle = () => {
         if (proofPanel.open) void showPaymentEvidence(proofPanel.querySelector('div'));
@@ -219,11 +235,18 @@ export async function mountCashRegister(root, onSession) {
               body = {id:operationId,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
               body.monto = body.monto.trim().replace(',','.');
             }
+            if (action === '/devoluciones') {
+              const fields = form.elements;
+              const cents = fields.solicitudId.selectedOptions[0].dataset.centavos.padStart(3,'0');
+              body = {sesionId:actual.id,solicitudId:fields.solicitudId.value,medio:fields.medio.value,
+                monto:cents.slice(0,-2)+'.'+cents.slice(-2),referencia:fields.referencia.value,
+                entregaConfirmada:fields.entregaConfirmada.checked};
+            }
             saving = true;
             fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
             await request(action,body);
             operationId = crypto.randomUUID();
-            await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/cerrar':'Caja cerrada. Revisá el arqueo en Últimos cierres.' }[action]);
+            await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Últimos cierres.' }[action]);
           } catch (failure) {
             error.textContent = failure.message;
           } finally {

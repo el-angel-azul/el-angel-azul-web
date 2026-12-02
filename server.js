@@ -1273,11 +1273,12 @@ async function handleCashRegister(req, res, url) {
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, {ok:false,error:"Caja requiere la base de datos habilitada."});
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   if (req.method === "GET" && url.pathname === "/api/admin/caja") return json(res, 200, {ok:true,...await cashRegister.status()});
+  if (req.method === "GET" && url.pathname === "/api/admin/caja/devoluciones") return json(res,200,{ok:true,devoluciones:await cashRegister.pendingRefunds()});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,transferencias:await cashRegister.transfers()});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/comprobantes") return json(res,200,{ok:true,comprobantes:await documents.paymentEvidence()});
   const proof = /^\/api\/admin\/caja\/comprobantes\/([^/]+)\/revisar$/.exec(url.pathname);
   if (req.method === "POST" && proof) return json(res,200,{ok:true,documento:await documents.reviewPaymentEvidence(proof[1],await readJsonBody(req,10000),session.user)});
-  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
+  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/devoluciones":cashRegister.refund,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
   if (req.method !== "POST" || !action) return json(res, 405, {ok:false,error:"Método no permitido"});
   return json(res, 200, {ok:true,registro:await action(await readJsonBody(req, 10000),session.user)});
 }
