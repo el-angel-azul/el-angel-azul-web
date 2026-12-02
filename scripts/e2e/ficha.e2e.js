@@ -332,9 +332,33 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
   });
   await caso("Colegio fuera de lista (texto) sin planes → envío válido", async () => {
     const page = await nuevaPagina();
-    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=6%C2%B0&division=A`);
+    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Secundaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=5%C2%B0&division=A`);
     await page.waitForSelector("[data-ficha-adhesion-form]"); await completarPax(page); await submit(page);
     await okTexto(page);
+  });
+  await caso("Edad que no corresponde al curso: frena una vez, avisa y el segundo envío sigue", async () => {
+    const page = await nuevaPagina();
+    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=6%C2%B0&division=A`);
+    await page.waitForSelector("[data-ficha-adhesion-form]"); await completarPax(page);
+    const antes = guardadas.pax.length;
+    await submit(page);
+    await page.locator('[data-error-for="pasajeroNacimiento"].is-sugerencia:not([hidden])').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('[data-error-for="pasajeroNacimiento"]').textContent(), /17 años y cursa 6° de primaria/);
+    assert.match(await page.locator("[data-ficha-error]").textContent(), /Revisá la fecha de nacimiento/);
+    assert.equal(guardadas.pax.length, antes);
+    assert.equal(await exito(page), false);
+    await submit(page); await okTexto(page);
+    assert.equal(guardadas.pax.length - antes, 1);
+  });
+  await caso("Tutor con el mismo documento que el pasajero → error en el campo y no se envía", async () => {
+    const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);
+    await page.locator('[name="pasajeroNumeroDocumento"]').fill("12345678");
+    const antes = guardadas.pax.length;
+    await submit(page);
+    await page.locator('[data-error-for="responsableNumeroDocumento"]:not([hidden])').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('[data-error-for="responsableNumeroDocumento"]').textContent(), /mismo documento que el pasajero/);
+    assert.equal(guardadas.pax.length, antes);
+    assert.equal(await exito(page), false);
   });
   await caso("Contexto manipulado (hash inválido) → vuelve a /inscripcion", async () => {
     const page = await nuevaPagina(); await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&grado=9%C2%B0`);

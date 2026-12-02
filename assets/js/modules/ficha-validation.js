@@ -85,6 +85,17 @@
     return edad;
   }
 
+  // Edad habitual: 1° de primaria a los 6 y 1° de secundaria a los 13. Se avisa con más de
+  // 3 años de diferencia (repitentes e ingreso tardío son normales, un chico de 8 en 5° no).
+  const EDAD_PRIMER_GRADO = { Primaria: 6, Secundaria: 13 };
+  function avisoEdadCurso(nivel, grado, nacimiento, hoy = new Date()) {
+    const base = EDAD_PRIMER_GRADO[nivel];
+    const numero = Number.parseInt(grado, 10);
+    const edad = edadEn(String(nacimiento || ""), fechaArgentina(hoy));
+    if (base === undefined || !numero || edad === null || Math.abs(edad - (base + numero - 1)) <= 3) return "";
+    return `Tiene ${edad} años y cursa ${grado} de ${String(nivel).toLowerCase()}: revisá la fecha de nacimiento o el curso.`;
+  }
+
   // Argentina = UTC-3 todo el año (sin horario de verano): la edad se mide con
   // la fecha de Argentina, no la de UTC (de noche ya sería "mañana").
   function fechaArgentina(fecha) { return new Date(fecha.getTime() - 3 * 3600 * 1000); }
@@ -207,6 +218,15 @@
     val.documento("responsableTipoDocumento", "responsableNumeroDocumento");
     val.nacimiento("responsableNacimiento", 18, 110);
     val.lista("responsableParentesco", PARENTESCOS);
+    if (!val.errores.pasajeroNumeroDocumento && !val.errores.responsableNumeroDocumento
+      && datos.pasajeroTipoDocumento === datos.responsableTipoDocumento
+      && datos.pasajeroNumeroDocumento === datos.responsableNumeroDocumento) {
+      error("responsableNumeroDocumento", "El tutor tiene el mismo documento que el pasajero. Cargá los datos de la madre, el padre o el tutor legal.");
+    }
+    if (!val.errores.pasajeroNacimiento && !val.errores.grado && !val.errores.nivel) {
+      const aviso = avisoEdadCurso(nivel, grado, datos.pasajeroNacimiento, hoy);
+      if (aviso) val.sugerencias.pasajeroNacimiento = aviso;
+    }
     val.cuil("responsableCuilCuit", "responsableNumeroDocumento", "responsableTipoDocumento");
     val.email("responsableEmail");
     val.telefono("responsableCelular", true);
@@ -261,6 +281,6 @@
 
   return {
     PROVINCIAS, TIPOS_DOCUMENTO, SEXOS, PARENTESCOS, NIVELES, GRADOS, ETIQUETAS,
-    cuilValido, sugerenciaEmail, validarFichaPax, validarFichaTutor
+    cuilValido, sugerenciaEmail, avisoEdadCurso, validarFichaPax, validarFichaTutor
   };
 });
