@@ -2376,3 +2376,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   y el desplazamiento de origen. Chrome verificó que Administración abre
   la chequera, consulta Datos y tutor y vuelve al mismo pasajero de Caja
   con la búsqueda y la página originales. Pasaron los siete recorridos de Caja.
+
+### Saldo a favor en Caja
+
+- Caja muestra el saldo a favor calculado por la misma cuenta que
+  consulta Atención. El cobro sin imputar se informa por separado.
+  Chrome registró un cobro ficticio de cinco pesos por encima del
+  saldo y verificó que Caja muestre saldo pendiente cero, saldo a
+  favor de cinco pesos y el aviso de imputación. Pasaron los ocho recorridos.
