@@ -59,6 +59,7 @@ async function run() {
     assert.equal(await collection.getByRole('button').isEnabled(),true);
     await collection.getByLabel('Importe recibido').fill('100');
     await collection.getByLabel('Concepto').fill('Cobro presencial ficticio');
+    await collection.getByLabel('Referencia').fill('REC-EST-01');
     const studentDetail=url=>/^\/api\/admin\/caja\/pasajeros\/[a-f0-9-]+$/i.test(url.pathname);
     const failedDetail=route=>route.fulfill({status:503,json:{error:'Cuenta ficticia no disponible'}});
     await page.route(studentDetail,failedDetail);
@@ -77,6 +78,11 @@ async function run() {
     await client.getByRole('button',{name:'Actualizar cuenta'}).click();
     await client.getByText(/Cobro presencial ficticio.*Confirmado/).waitFor();
     assert.equal(await client.getByText(/Cobro presencial ficticio.*Confirmado/).count(),1);
+    const recorded=client.locator('details').filter({hasText:'Cobro presencial ficticio'});
+    await recorded.locator('summary').click();
+    await recorded.getByText('Movimiento: '+studentMovement+' · Ref. REC-EST-01',{exact:true}).waitFor();
+    await recorded.getByText(/Registró: agente4 · /).waitFor();
+
 
     console.log('ok | Estudiantil: búsqueda, bloqueo con Caja cerrada, cobro y recibo');
 

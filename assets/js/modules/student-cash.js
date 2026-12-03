@@ -6,6 +6,7 @@ const route='#/admin/caja';
 const label={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(cents,code='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:code}).format(Number(cents)/100);
+const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
 const link=params=>route+'?'+new URLSearchParams(params);
 const paymentForm=(title,body)=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}
@@ -117,7 +118,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
-          <p>Movimiento: ${escape(row.id)}</p>
+          <p>Movimiento: ${escape(row.id)}${row.referencia?` · Ref. ${escape(row.referencia)}`:''}</p>
+          ${row.actor_username?`<p>Registró: ${escape(row.actor_username)}${row.creado_en?` · ${escape(localDateTime.format(new Date(row.creado_en)))}`:''}</p>`:''}
           ${row.imputaciones?.length?`<p><strong>${row.estado==='anulado'?'Imputaciones anteriores a la anulación':'Cuotas a las que se aplicó el cobro'}</strong></p>
             <ul>${row.imputaciones.map(item=>`<li>Chequera versión ${item.revision} · Cuota ${item.numero} · ${escape(item.concepto)} · ${money(item.monto_centavos,row.moneda)}</li>`).join('')}</ul>`:''}
           ${row.arrastrado?'<p>Este cobro forma parte del crédito de una refinanciación.</p>':''}
