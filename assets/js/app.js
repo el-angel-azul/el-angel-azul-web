@@ -3119,6 +3119,9 @@
               <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
+              <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
+              <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong></article>
+              <article><small>Contratos activos con calendario de mora para hoy</small><strong data-system-field="calendario-mora">—</strong></article>
             </div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">
@@ -3162,6 +3165,12 @@
           field("cuentas",String(data.cuentas_habilitadas));
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
+          if (data.operacion) {
+            const { contratos_activos, numeracion_clientes, contratos_numerados, contratos_con_calendario } = data.operacion;
+            field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
+            field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
+            field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
+          }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
           users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Estado</th></tr></thead>

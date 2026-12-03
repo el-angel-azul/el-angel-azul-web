@@ -387,6 +387,21 @@ async function capture(page,name) {
     await users.getByRole('row',{name:'admin Administrador Habilitada'}).waitFor();
     await users.getByRole('row',{name:'agente5 Agencia Deshabilitada'}).waitFor();
 
+    const numberState=page.locator('[data-system-field="numeracion-clientes"]');
+    const contractState=page.locator('[data-system-field="numeracion-contratos"]');
+    const calendarState=page.locator('[data-system-field="calendario-mora"]');
+    await numberState.getByText('Pendiente de configuración',{exact:true}).waitFor();
+    assert.match(await contractState.innerText(),/^0 de [1-9]\d*$/);
+    assert.match(await calendarState.innerText(),/^0 de [1-9]\d*$/);
+    await pool.query(`insert into numeracion_estudiantil(clave,siguiente)
+      select 'contrato:'||id::text,2 from contratos where legacy_id='contrato-ui'
+      union all select 'cliente',100002`);
+    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
+      select id,current_date-1,current_date+1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`);
+    await page.reload();
+    await numberState.getByText('Configurada',{exact:true}).waitFor();
+    assert.match(await contractState.innerText(),/^1 de [1-9]\d*$/);
+    assert.match(await calendarState.innerText(),/^1 de [1-9]\d*$/);
     await page.getByText(/^\d+ Movimientos de cobro$/).waitFor();
     await page.getByText(/^\d+ Cierres de Caja$/).waitFor();
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();

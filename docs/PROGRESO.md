@@ -1761,3 +1761,12 @@ vinculado y el arqueo. Pasaron nueve pruebas de ficha médica en el mismo
 motor. La nueva comprobación guarda una ficha médica al mismo tiempo
 que una edición general del pasajero y confirma que se conserva la
 revisión nueva con estado Cargada. La suite normal pasó 347 pruebas.
+
+### Numeración y calendario en Configuración
+
+Estado del sistema muestra si está configurada la numeración de clientes,
+cuántos contratos estudiantiles activos tienen serie individual y cuántos
+tienen cobertura de calendario de mora para la fecha local. Son consultas
+de Administración. En Chrome se verificaron los indicadores antes y después
+de cargar una regla y una serie ficticias. Pasaron 76 comprobaciones del
+panel y 347 pruebas de Node.

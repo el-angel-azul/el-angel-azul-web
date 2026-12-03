@@ -1779,18 +1779,35 @@ function createAppServer() {
         if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el estado del sistema.'});
         if (attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede consultar el estado del sistema.'});
         let base=POSTGRES_MIGRATION_ENABLED?'sin_respuesta':'deshabilitada';
-        let conteos=null;
+        let conteos=null, operacion=null;
         if (POSTGRES_MIGRATION_ENABLED) {
           try {
-            const {rows:[row]}=await db.getPool().query(`select
+            const {rows:[row]}=await db.getPool().query(`with contratos_estudiantiles as (
+              select c.id from contratos c join viajes v on v.id=c.viaje_id
+              where c.estado='activo' and v.categoria in ('estudiantil','mixto')
+            ), fecha_operativa as (
+              select (now() at time zone 'America/Argentina/Cordoba')::date as hoy
+            )
+            select
               (select count(*)::int from grupos) as grupos,
               (select count(*)::int from contratos) as contratos,
               (select count(*)::int from pasajeros) as pasajeros,
               (select count(*)::int from inscripciones) as inscripciones,
               (select count(*)::int from viajes where categoria='turismo') as turismo,
               (select count(*)::int from pagos_manuales) as cobros,
-              (select count(*)::int from caja_sesiones where cerrada_en is not null) as cierres`);
-            conteos=row;
+              (select count(*)::int from caja_sesiones where cerrada_en is not null) as cierres,
+              (select count(*)::int from contratos_estudiantiles) as contratos_activos,
+              exists(select 1 from numeracion_estudiantil where clave='cliente') as numeracion_clientes,
+              (select count(*)::int from contratos_estudiantiles c where exists(
+                select 1 from numeracion_estudiantil n where n.clave='contrato:'||c.id::text
+              )) as contratos_numerados,
+              (select count(*)::int from contratos_estudiantiles c cross join fecha_operativa where exists(
+                select 1 from reglas_mora_contrato r where r.contrato_id=c.id
+                  and hoy between r.vigente_desde and r.calendario_hasta
+              )) as contratos_con_calendario`);
+            const {contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario,...counts}=row;
+            operacion={contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario};
+            conteos=counts;
             base='conectada';
           } catch(error) {
             console.error('Error al consultar estado de la base:',safeErrorForLog(error));
@@ -1799,7 +1816,7 @@ function createAppServer() {
         const cuentas=Object.entries(ADMIN_USERS).map(([usuario,{role,password}])=>({
           usuario,perfil:role,habilitada:Boolean(password)
         }));
-        return json(res,200,{ok:true,base,conteos,cuentas,
+        return json(res,200,{ok:true,base,conteos,cuentas,operacion,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
           cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
