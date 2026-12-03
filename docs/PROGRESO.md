@@ -2330,3 +2330,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - Al abrir un pasajero desde la segunda página y volver a buscar, Caja
   conserva la consulta y la página. Se verificó con 21 pasajeros
   ficticios en Chrome. Pasaron los siete recorridos de Caja.
+
+### Copia local verificada de la entrega
+
+- En `f758e93` pasaron las 351 pruebas de Node y las 21 suites de Chrome.
+  Se extrajo ese commit a la carpeta local `el-angel-azul-local-f758e93`
+  y se instalaron las dependencias con `npm ci --offline`.
+- Chrome abrió Mi viaje y el detalle de Bruno en Caja desde esa copia.
+  En 390 px, Caja mostró su suspensión y las cuotas vencidas ficticias.
