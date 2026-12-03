@@ -1556,3 +1556,7 @@ anterior muestra el acceso a Atención al administrador y el servidor
 rechaza una aprobación directa desde esa ruta. Se conservó la revisión
 histórica para las fichas sin contrato individual generado en Atención.
 Pasaron 343 pruebas de Node y las suites de alta presencial y panel en Chrome.
+
+El aviso de suspensión en Mi viaje precisa que la rehabilitación exige
+pagar solo las cuotas vencidas, sin recargo, y pedir confirmación en Caja.
+Pasaron las suites de portal y seguimiento presencial de mora en Chrome.

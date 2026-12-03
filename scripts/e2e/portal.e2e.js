@@ -108,6 +108,7 @@ async function seed(context){
   const notice=client.locator('.portal-payment-notice');
   await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
   assert.match(await notice.innerText(),/40,00/);
+  assert.match(await notice.innerText(),/solo las cuotas vencidas, sin recargo/);
   await notice.getByRole('button',{name:'Ver cuotas y pagos'}).click();
   assert.equal(await client.evaluate(()=>document.activeElement.textContent),'Plan de pago');
 
