@@ -1793,3 +1793,9 @@ transacción. Si falla el vínculo, la edición conserva el DNI y el nombre
 anteriores. Un alta fallida tampoco deja una persona permanente sin su
 pasajero. Se simuló el fallo en ambos recorridos por HTTP. Pasaron 347
 pruebas de Node y las suites de Chrome del panel y del alta presencial.
+
+La auditoría administrativa registra los campos que efectivamente
+cambiaron en la base y vincula los eventos de pasajeros con su UUID
+persistente. Los datos personales no se duplican en el evento. Una
+prueba HTTP verificó el vínculo tras corregir un DNI y confirmó que un
+fallo de auditoría revierte la modificación. Pasaron 347 pruebas.
