@@ -923,3 +923,9 @@ El detalle de un cobro anulado muestra el motivo registrado y el operador que lo
 ### Comprobantes de transferencias en el portal y Caja
 
 En Chrome, el tutor adjuntó un PDF ficticio. Caja intentó conciliar con una diferencia de un centavo, recibió el rechazo y volvió a intentar con el importe correcto. Después vinculó el comprobante al cobro conciliado y el portal mostró la aprobación con el mismo saldo previo. El panel deja de ofrecer la conciliación para un cobro anulado sin conciliación. Portal en Chrome 17/17 con PGlite y archivos en memoria.
+
+### Comprobante de cobro con referencias largas
+
+El PDF distribuye el concepto, la referencia y los datos del pago según su longitud. Conserva el identificador del movimiento y amplía la página cuando hace falta espacio. El comprobante descargado por Caja muestra el motivo interno de una anulación. Se comprobó que la versión del portal conserva el estado anulado y omite el motivo interno.
+
+Se renderizó un comprobante ficticio con descripción y referencia de longitud máxima y se revisó que sus bloques no se superpusieran. Pasaron las 33 pruebas de Caja, Atención y el portal. La serie operativa definitiva sigue pendiente de confirmación.

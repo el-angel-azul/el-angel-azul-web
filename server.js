@@ -1284,8 +1284,8 @@ async function handleAdminFicha(req, res, url) {
   return true;
 }
 
-async function sendPaymentReceipt(req, res, payment) {
-  const pdf = await paymentReceipt.generate(payment);
+async function sendPaymentReceipt(req, res, payment, options) {
+  const pdf = await paymentReceipt.generate(payment, options);
   res.writeHead(200, {
     "Content-Type": "application/pdf",
     "Content-Disposition": `attachment; filename="comprobante-${payment.id}.pdf"`,
@@ -1348,7 +1348,7 @@ async function handleAdminPayments(req, res, url) {
     const receipt = /^\/api\/admin\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(path);
     if (receipt && req.method === "GET") {
       if (!["admin", "agencia", "caja"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso al comprobante."});
-      return sendPaymentReceipt(req, res, await paymentsLedger.receipt(receipt[1],tourism));
+      return sendPaymentReceipt(req, res, await paymentsLedger.receipt(receipt[1],tourism), { includeAnnulmentReason: true });
     }
     const match = path.match(/^\/api\/admin\/pagos\/([^/]+)\/anular$/);
     if (match && req.method === "POST") {
