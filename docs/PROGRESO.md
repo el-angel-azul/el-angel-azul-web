@@ -2068,3 +2068,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   comprobaciones previas de aprobación histórica. Se rechazaron el
   documento de otro pasajero, un grupo distinto y un colegio ajeno.
   Luego la ficha válida quedó disponible en el panel y en Mi viaje.
+- El panel anterior preserva el estado y la vinculación de toda ficha
+  aprobada que ya tiene pasajero, incluso sin contrato individual.
+  PostgreSQL rechazó volver a pendiente y conservó el identificador
+  original. Pasaron los ocho recorridos de ficha médica en Chrome.

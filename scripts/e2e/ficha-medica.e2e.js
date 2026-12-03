@@ -42,6 +42,12 @@ async function seed() {
   assert.match(wrongSchool.failed[0].error,/colegio de la ficha/);
   const mapped = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111222'}],'admin');
   assert.equal(mapped.updated,1,JSON.stringify(mapped.failed));
+  const reopen = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'pendiente'}],'admin');
+  assert.equal(reopen.updated,0);
+  assert.match(reopen.failed[0].error,/La ficha ya está aprobada/);
+  const {rows:[approved]} = await pool.query(`select f.estado_revision,i.pasajero_id from fichas_adhesion f
+    join inscripciones i on i.id=f.inscripcion_id where f.id=$1`,[adhesion.id]);
+  assert.deepEqual(approved,{estado_revision:'aprobada',pasajero_id:pax});
   const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;
   await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax, guardian]);
   const person2 = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Mateo','Acosta de Prueba','46222333') returning id")).rows[0].id;
