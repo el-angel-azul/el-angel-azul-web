@@ -1130,3 +1130,16 @@ suspensión ante un hueco en el calendario, con datos ficticios.
 
 La verificación completa posterior a los cambios de Caja y calendario pasó
 339 pruebas. La demo con `--libre --nucleo --mora` inició en el puerto 52671.
+
+### Confirmación de cobro de Turismo ante un fallo de lectura
+
+Cuando el servidor confirma un cobro, Caja muestra la confirmación y limpia el
+formulario antes de consultar el historial. Si falla esa lectura, el mensaje
+aparece en el historial y el cobro confirmado no queda precargado para volver
+a enviarlo. Chrome simuló un fallo de lectura después de una seña y comprobó
+que se guardó una sola vez. Pasó la suite de Caja.
+
+En Caja Estudiantil, un fallo al volver a consultar la cuenta después del
+cobro mantiene disponible el comprobante, limpia el importe y bloquea el
+reenvío del formulario hasta actualizar la cuenta. La prueba de Chrome
+descargó el PDF durante el fallo y recuperó el historial con un único cobro.

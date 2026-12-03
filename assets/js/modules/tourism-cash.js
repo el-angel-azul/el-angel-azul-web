@@ -126,14 +126,20 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       busy = true;
       fieldset.disabled = true;
       alert.textContent = '';
+      const status = root.querySelector('[role=status]');
+      status.textContent = '';
       try {
         await request('', {...fields,id:operationId,cajaSesionId:sessionId,monto,
           cotizacion:fields.cotizacion?.trim().replace(',','.'),
           cotizacionConfirmada:fields.cotizacionConfirmada === 'on'});
         operationId = crypto.randomUUID();
+        form.reset();
+        form.elements.paqueteId.dispatchEvent(new Event('change'));
+        form.elements.moneda.dispatchEvent(new Event('input'));
+        status.textContent = 'Cobro guardado.';
         const refreshCash = await cashReady;
         await refreshCash('Cobro registrado en Caja.');
-        await render('Cobro guardado.');
+        await loadHistory();
       } catch (error) {
         alert.textContent = error.message;
       } finally {

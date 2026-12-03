@@ -59,6 +59,10 @@ async function run() {
     assert.equal(await collection.getByRole('button').isEnabled(),true);
     await collection.getByLabel('Importe recibido').fill('100');
     await collection.getByLabel('Concepto').fill('Cobro presencial ficticio');
+    const studentDetail=url=>/^\/api\/admin\/caja\/pasajeros\/[a-f0-9-]+$/i.test(url.pathname);
+    const failedDetail=route=>route.fulfill({status:503,json:{error:'Cuenta ficticia no disponible'}});
+    await page.route(studentDetail,failedDetail);
+
     await collection.getByRole('button',{name:'Guardar'}).click();
     const receipt=client.getByRole('status').getByRole('link',{name:'Descargar comprobante'});
     await receipt.waitFor();
@@ -67,6 +71,13 @@ async function run() {
     const pdf=await downloaded;
     const studentMovement=pdf.suggestedFilename().match(/^comprobante-([a-f0-9-]+)\.pdf$/i)[1];
     assert.equal(fs.readFileSync(await pdf.path()).subarray(0,5).toString(),'%PDF-');
+    assert.equal(await collection.getByLabel('Importe recibido').inputValue(),'');
+    assert.equal(await collection.getByRole('button').isDisabled(),true);
+    await page.unroute(studentDetail,failedDetail);
+    await client.getByRole('button',{name:'Actualizar cuenta'}).click();
+    await client.getByText(/Cobro presencial ficticio.*Confirmado/).waitFor();
+    assert.equal(await client.getByText(/Cobro presencial ficticio.*Confirmado/).count(),1);
+
     console.log('ok | Estudiantil: búsqueda, bloqueo con Caja cerrada, cobro y recibo');
 
     await collection.getByLabel('Importe recibido').fill('20');
@@ -89,6 +100,8 @@ async function run() {
     const tourism=client.locator('[data-tourism-payment]');
     const packageChoice=tourism.locator('[name=paqueteId]');
     await packageChoice.locator('option').filter({hasText:/Escapada de catálogo ficticia · Iguazú ·/}).waitFor({state:'attached'});
+    const tourismEndpoint=origin+'/api/admin/caja/turismo?*';
+    const failHistory=route=>route.fulfill({status:503,json:{error:'Historial ficticio no disponible'}});
     for (const [tipo,medio,monto] of [['sena','mercado_pago','35'],['total','qr','85']]) {
       await packageChoice.selectOption(catalogPackage.id);
       await tourism.getByText('Precio de catálogo por persona desde ARS 85,00. Ingresá el importe recibido.',{exact:true}).waitFor();
@@ -98,8 +111,15 @@ async function run() {
       await tourism.locator('[name=cliente]').fill('Cliente de Caja ficticio');
       await tourism.getByLabel('Importe recibido').fill(monto);
       await tourism.getByLabel('Medio de pago').selectOption(medio);
+      if (tipo==='sena') await page.route(tourismEndpoint,failHistory);
       await tourism.getByRole('button',{name:'Guardar cobro'}).click();
       await client.getByText('Cobro guardado.',{exact:true}).waitFor();
+      if (tipo==='sena') {
+        await client.getByText('Historial ficticio no disponible',{exact:true}).waitFor();
+        assert.equal(await tourism.getByLabel('Importe recibido').inputValue(),'');
+        assert.equal(await tourism.getByRole('alert').textContent(),'');
+        await page.unroute(tourismEndpoint,failHistory);
+      }
     }
     const {rows:catalogPayments}=await pool.query(`select tipo_cobro_turismo as tipo,medio,monto_centavos::text as monto,
       paquete_turismo as titulo from pagos_manuales where paquete_turismo_id=$1 order by tipo`,[catalogPackage.id]);

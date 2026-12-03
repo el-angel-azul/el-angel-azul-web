@@ -139,7 +139,25 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         });
         latestReceipt=result.pago.id;
         await (await cashReady)();
-        if (active()) await renderDetail('Cobro registrado.');
+        if (!active()) return;
+        async function refreshAfterPayment() {
+          try {
+            await renderDetail('Cobro registrado.');
+          } catch {
+            if (!active()) return;
+            collection.reset();
+            collection.querySelector('fieldset').disabled=true;
+            const status=client.querySelector('[role=status]');
+            status.innerHTML=`Cobro registrado. No pudimos actualizar el saldo y el historial.
+              <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>
+              <button type="button" class="at-button at-secondary">Actualizar cuenta</button>`;
+            status.querySelector('button').onclick=event=>{
+              event.currentTarget.disabled=true;
+              void refreshAfterPayment();
+            };
+          }
+        }
+        await refreshAfterPayment();
       });
       const allocation=client.querySelector('[data-allocate]');
       for (const button of client.querySelectorAll('[data-allocate-quota]')) {
