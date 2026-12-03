@@ -1966,3 +1966,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   `admin-workspace`, `colegios` y `ficha`.
 - `npm run test:e2e` usa Chrome por defecto y respeta el canal que se
   indique en `PLAYWRIGHT_CHANNEL`.
+
+### Confirmación de egresos tras el cierre
+
+- Si se perdió la respuesta de un egreso registrado, el mismo cajero
+  puede confirmar el registro al repetir la solicitud idéntica, incluso
+  después del cierre. El arqueo queda intacto. Un egreso nuevo o con
+  cambios sigue rechazado. La suite HTTP verifica los tres casos y un
+  único evento de auditoría. Pasaron las 349 pruebas de `npm run check`.

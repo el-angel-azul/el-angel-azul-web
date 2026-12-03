@@ -152,6 +152,9 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/cerrar',close)).status,200);
     assert.equal((await call(root+'/cerrar',{...close,observacion:'Otro cierre'})).status,409);
     assert.equal((await current()),null);
+    assert.equal((await call(root+'/egreso',expense)).status,200);
+    assert.equal((await call(root+'/egreso',{...expense,monto:'5.56'})).status,409);
+    assert.equal((await call(root+'/egreso',{...expense,id:randomUUID()})).status,409);
     assert.equal((await create(randomUUID(),'efectivo','50.01')).status,409);
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     const history = (await (await call(root)).json()).historial;
