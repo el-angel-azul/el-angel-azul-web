@@ -2277,3 +2277,6 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   verificó que al imputar por completo un pago adelantado desaparece
   la alerta de esa cuota, mientras se conserva la referencia del
   último vencimiento del contrato. Pasaron los once casos de Cuentas.
+- Al anular el pago adelantado se vuelve a mostrar el aviso para la
+  cuota que recuperó saldo pendiente. Los once casos de Cuentas
+  pasaron en Chrome con PostgreSQL temporal y datos ficticios.

@@ -1,4 +1,4 @@
-// Condiciones, cuotas, saldo y cobros: navegador y PGlite, sin servicios reales.
+// Condiciones, cuotas, saldo y cobros: navegador y base local, sin servicios reales.
 require('../helpers/sin-secretos');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-cuentas-local-42'});
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
@@ -18,7 +18,10 @@ async function seed(context){
  paxId=(await(await context.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).json()).rows[0].id;
 }
 (async()=>{
- pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});const context=await browser.newContext();await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());assert.equal((await context.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}})).status(),200);await seed(context);const page=await context.newPage();page.setDefaultTimeout(8000);page.on('dialog',dialog=>dialog.accept());const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+  ?await require('../helpers/postgres-local').crearPostgresLocal()
+  :await crearPoolLocal();
+ db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});const context=await browser.newContext();await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());assert.equal((await context.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}})).status(),200);await seed(context);const page=await context.newPage();page.setDefaultTimeout(8000);page.on('dialog',dialog=>dialog.accept());const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const widget=page.locator('[data-student-accounts]');
  await caso('Sin condiciones no se inventan importes ni se confirma una cuenta',async()=>{
   await page.goto(base+'/admin/#/admin/pagos');await widget.locator('[data-account-passenger]').selectOption(paxId);await widget.locator('[data-account-confirm]').waitFor();assert.equal(await widget.locator('[data-account-confirm]').isDisabled(),true);assert.match(await widget.innerText(),/todavía no tiene importes/);
@@ -71,7 +74,8 @@ async function seed(context){
   const accounts=require('../../lib/student-accounts');
   const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
   const current=await accounts.summary(passenger.id);
-  const {pago}=await require('../../lib/payments-ledger').create({
+  const ledger=require('../../lib/payments-ledger');
+  const {pago}=await ledger.create({
     id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-02-01`,
     monto:'60.01',medio:'transferencia',concepto:'Pago adelantado ficticio'
   },'admin');
@@ -81,10 +85,14 @@ async function seed(context){
   await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
   await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
   assert.equal(await panel.getByText(/Falta cobertura para calcular el plazo de mora/).count(),0);
+  await ledger.annul(pago.id,{version:pago._version,motivo:'Corrección ficticia del cobro adelantado'},'admin');
+  await panel.locator('[data-mora-contract]').selectOption('');
+  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
+  await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
   await panel.evaluate(node=>node.open=false);
  });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
   await page.setViewportSize({width,height:960});await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const geometry=await widget.evaluate(node=>({pageOverflow:document.documentElement.scrollWidth>innerWidth+1,small:[...node.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).length,cut:[...node.querySelectorAll('input,select')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1);}).map(n=>n.name)}));assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));assert.equal(geometry.small,0,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await widget.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cuentas-'+width+'.png')});}
  });
- assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; solo PGlite.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
+ assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
