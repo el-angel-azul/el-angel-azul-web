@@ -1485,3 +1485,6 @@ Ante un conflicto al cobrar, el panel consulta el turno actual sin borrar
 el formulario. Chrome cerró el turno por HTTP mientras el formulario
 estaba abierto y verificó que el monto se conserva y Guardar se deshabilita.
 La suite de Caja pasó con datos ficticios.
+También se verificó el cierre concurrente con Turismo abierto en otra
+pestaña. El paquete y el importe permanecen en el formulario, Guardar
+queda deshabilitado y la referencia del borrador no aparece en el libro.

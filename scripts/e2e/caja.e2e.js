@@ -379,6 +379,13 @@ async function run() {
     assert.equal(new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]).get('id'),
       new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'));
     await adminContext.close();
+    const tourismPage=await context.newPage();
+    await tourismPage.goto(origin+'/admin/#/admin/caja?unidad=turismo');
+    const pendingTourism=tourismPage.locator('[data-tourism-payment]');
+    await pendingTourism.locator('[name=paqueteId]').selectOption(catalogPackage.id);
+    await pendingTourism.getByLabel('Importe recibido').fill('2,34');
+    await pendingTourism.getByLabel('Medio de pago').selectOption('efectivo');
+    await pendingTourism.getByLabel('Referencia (opcional)').fill('REC-TUR-TURNO-CERRADO');
     const staleCollection=client.locator('[data-collect]');
     await staleCollection.getByLabel('Importe recibido').fill('1,23');
     await staleCollection.getByLabel('Concepto').fill('Borrador de cobro después del cierre');
@@ -390,6 +397,15 @@ async function run() {
     await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
     assert.equal(await staleCollection.getByLabel('Importe recibido').inputValue(),'1,23');
     assert.equal(await staleCollection.getByRole('button',{name:'Guardar'}).isDisabled(),true);
+    const saveTourism=pendingTourism.getByRole('button',{name:'Guardar cobro'});
+    await saveTourism.click();
+    await pendingTourism.getByRole('alert').getByText(/La caja ya no está abierta/).waitFor();
+    await tourismPage.getByRole('button',{name:'Abrir Caja'}).waitFor();
+    assert.equal(await pendingTourism.getByLabel('Importe recibido').inputValue(),'2,34');
+    assert.equal(await pendingTourism.locator('[name=paqueteId]').inputValue(),catalogPackage.id);
+    assert.equal(await saveTourism.isDisabled(),true);
+    assert.equal((await pool.query('select id from pagos_manuales where referencia=$1',['REC-TUR-TURNO-CERRADO'])).rows.length,0);
+    await tourismPage.close();
     assert.deepEqual(errors,[]);
     console.log('6/6 aprobados; solo PGlite.');
   } finally {
