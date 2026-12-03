@@ -217,7 +217,7 @@ async function seed(context){
  await caso('Cerrar sesión retira la información privada y el servidor rechaza reutilizar la sesión',async()=>{
   await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('[type="submit"]').click();await widget.locator('[data-portal-link]').waitFor();const newLink=await widget.locator('[data-portal-link]').inputValue();await client.goto(newLink);await client.locator('[data-portal-logout]').click();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);assert.equal((await family.request.get(base+'/api/portal/me')).status(),401);
  });
- await caso('El administrador genera el acceso desde la ficha de Atención',async()=>{
+ await caso('Desde la ficha de Atención se genera el acceso y la familia ve el plazo de gracia',async()=>{
   await page.goto(base+'/admin/#/admin/atencion?'+new URLSearchParams({vista:'pasajeros',id:pax[0]}));
   await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();
   const widget=page.locator('[data-at-portal-access]');
@@ -226,7 +226,27 @@ async function seed(context){
   await widget.getByRole('button',{name:'Generar enlace individual'}).click();
   const output=widget.locator('[data-portal-link]');
   await output.waitFor();
-  assert.equal(new URL(await output.inputValue()).origin,base);
+  const access=await output.inputValue();
+  assert.equal(new URL(access).origin,base);
+
+  const {rows:[gracePlan]}=await pool.query(`insert into planes_pago(contrato_id,nombre,cuotas)
+    select contrato_id,'Plan ficticio en plazo de gracia',1 from pasajeros where id=$1 returning id`,[pax[1]]);
+  await pool.query("update pasajeros set plan_pago_id=$2,estado='activo' where id=$1",[pax[1],gracePlan.id]);
+  const current=(await accounts.plans()).find(row=>row.id===gracePlan.id);
+  const terms=await accounts.configure(gracePlan.id,{
+    version:current.version,planVersion:current.planVersion,moneda:'ARS',total:'120',
+    cuotas:[{concepto:'Cuota ficticia',vencimiento:shift(-2),monto:'120'}]
+  },'admin');
+  await accounts.confirm(pax[1],{planId:gracePlan.id,version:terms.version,planVersion:terms.planVersion},'admin');
+  const {mora}=await accounts.summary(pax[1]);
+  assert.equal(mora.estado,'cuotas_vencidas');
+  await client.goto(access);
+  await client.locator('[data-portal-passenger]').selectOption(pax[1]);
+  const notice=client.locator('.portal-payment-notice');
+  await notice.getByRole('heading',{name:'Tenés cuotas vencidas'}).waitFor();
+  await notice.getByText(new RegExp('Suspensión prevista el '+mora.proxima_suspension.split('-').reverse().join('/'))).waitFor();
+  assert.equal(await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).count(),0);
+
  });
  await caso('La cuenta de agencia no ve la gestión de accesos privados',async()=>{
   const context=await browser.newContext();await context.route('**/*',route=>(new URL(route.request().url()).origin===base || (process.env.E2E_FONTS==='online' && ['fonts.googleapis.com','fonts.gstatic.com'].includes(new URL(route.request().url()).hostname)))?route.continue():route.abort());assert.equal((await context.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}})).status(),200);const agent=await context.newPage();await agent.goto(base+'/admin/#/admin/pasajeros');await agent.locator('[data-admin-pasajeros-open-profile="45111222"]').click();assert.equal(await agent.locator('[data-portal-access-admin]').count(),0);await context.close();

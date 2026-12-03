@@ -128,3 +128,38 @@ test('logística guarda revisiones del contingente, con itinerario validado y ac
  assert.deepEqual(revisiones[1].itinerario.map(row=>row.fecha),['2027-09-01','2027-09-02']);
  await assert.rejects(pool.query("update logistica_contingentes set transporte='editado' where id=$1",[input.id]),/historial/);
 });
+
+test('el filtro documental se aplica antes de paginar el contingente',async()=>{
+ const tripId=trips[0],groupId=groups[0],departureId=departures[1].id;
+ await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',[departureId,groupId,tripId]);
+ const {rows:[contract]}=await pool.query(`insert into contratos(viaje_id,grupo_id,codigo_contrato,estado)
+   values($1,$2,'DOC-PAGINACION','activo') returning id`,[tripId,groupId]);
+ await require('../lib/contract-information').save(contract.id,{revision:0,requisitos:['autorizacion'],avisos:[]},'admin');
+ await pool.query(`with nuevas as (
+   insert into personas(nombre,apellido,numero_documento)
+   select 'Pasajero ficticio',lpad(n::text,3,'0'),(90000000+n)::text
+   from generate_series(1,65) as n returning id,apellido
+ ), pasajeros_nuevos as (
+   insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,contingente_id,documentacion_estado)
+   select id,$1,$2,$3,$4,'completa' from nuevas returning id,persona_id
+ )
+ insert into documentos(entidad_tipo,entidad_id,pasajero_id,tipo_documento,storage_path,nombre_original,
+   mime_type,tamano_bytes,sha256,uploaded_actor,estado)
+ select 'pasajero',p.id,p.id,'autorizacion','privados/'||p.id||'/'||gen_random_uuid()||'.pdf',
+   'Autorización ficticia.pdf','application/pdf',1,repeat('a',64),'admin','aprobado'
+ from pasajeros_nuevos p join nuevas pe on pe.id=p.persona_id where pe.apellido::int%3=0`,
+ [tripId,groupId,contract.id,departureId]);
+ const route='/api/admin/academico/contingentes/'+departureId+'/control?pendiente=general&q=Pasajero+ficticio';
+ const pages=[];
+ for(const offset of [0,20,40]){
+   const response=await request(route+'&offset='+offset,null,operations);
+   assert.equal(response.status,200);
+   pages.push(await response.json());
+ }
+ assert.deepEqual(pages.map(page=>page.pasajeros.length),[20,20,4]);
+ assert.deepEqual(pages.map(page=>page.siguiente),[20,40,null]);
+ const found=pages.flatMap(page=>page.pasajeros);
+ assert.equal(new Set(found.map(row=>row.id)).size,44);
+ assert.ok(found.every(row=>row.apellido%3!==0 && row.motivos_control.includes('documentacion') &&
+   row.saldo_centavos===null && row.vencido_centavos===null));
+});
