@@ -2358,3 +2358,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - Pasaron los ocho casos de ficha médica en Chrome con PostgreSQL
   temporal. Queda la comprobación física con el papel y la impresora
   de la agencia.
+- El pie del dorso se reconstruyó con el logotipo blanco existente y
+  texto de la ficha original. La muestra se volvió a descargar y revisar
+  en dos páginas oficio. Pasaron los ocho casos en Chrome con PostgreSQL
+  temporal. Resta validar la impresión física y confirmar el domicilio
+  comercial, que figura distinto en la configuración del sitio público.
