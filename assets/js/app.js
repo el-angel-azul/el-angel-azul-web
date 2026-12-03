@@ -2419,7 +2419,6 @@
         if (state.unit !== unit) saveAdminMenu({unit});
         const categories = adminNavigation.visibleCategories(unit, role);
         const active = adminNavigation.activeDestination(categories, path, params);
-        const showBreadcrumbs = moduleId !== "turismo" || params.get("vista") !== "reservas";
         const expanded = state.expanded?.[unit] || [];
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
@@ -2448,18 +2447,16 @@
             <div class="admin-shell">
               <aside class="admin-sidebar admin-business-sidebar" aria-label="Navegación interna" data-unit="${unit}" data-mode="${mode}" ${collapsed ? "data-collapsed" : ""}>
                 <div class="admin-menu-heading">
-                  <a class="admin-menu-brand" href="${adminRouteHref(unitPath(unit))}">
-                    <img src="assets/img/favicon-esfera-blanca.svg" alt="">
-                    <strong>El Ángel Azul</strong>
-                  </a>
+                  <strong class="admin-menu-label">Menú</strong>
                   <button type="button" class="admin-nav-toggle" data-admin-nav-toggle aria-expanded="${!collapsed}" aria-controls="admin-module-nav" aria-label="Menú lateral">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
                   </button>
                 </div>
                 <div id="admin-module-nav" ${collapsed ? "hidden" : ""}>
-                  <label class="admin-menu-unit">Unidad de negocio
-                    <select data-admin-unit ${units.length<2 ? "disabled" : ""}>${units.map(value => `<option value="${value}" data-path="${adminRouteHref(unitPath(value))}" ${value===unit?"selected":""}>${adminNavigation.unitNames[value]}</option>`).join("")}</select>
-                  </label>
+                  <nav class="admin-menu-unit" aria-label="Unidad de negocio">
+                    <span>Unidad de negocio</span>
+                    ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" data-admin-unit="${value}" ${value === unit ? 'aria-current="true"' : ""}>${adminNavigation.unitNames[value]}</a>`).join("")}
+                  </nav>
                   <nav class="admin-category-nav" aria-label="${adminNavigation.unitNames[unit]}">
                     ${categories.map(category=>`<details class="admin-menu-category ${active?.category.id === category.id ? "is-current" : ""}" data-admin-category="${category.id}" ${expanded.includes(category.id)?"open":""}>
                       <summary>${adminIconSvg(category.icon,"admin-nav-icon")}<span>${category.label}</span><svg class="admin-menu-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
@@ -2475,10 +2472,19 @@
                 </div>
               </aside>
               <div class="admin-main" id="admin-content" tabindex="-1">
-                ${showBreadcrumbs ? `<nav class="admin-breadcrumbs" aria-label="Ruta de navegación"><ol>
-                  <li><a href="${adminRouteHref(unitPath(unit))}">${adminNavigation.unitNames[unit]}</a></li>
-                  ${active ? `<li ${!active.link ? 'aria-current="page"' : ""}>${active.category.label}</li>${active.link ? `<li aria-current="page">${active.link.title}</li>` : ""}` : ""}
-                </ol></nav>` : ""}
+                ${moduleId === "configuracion" ? `
+                  <div class="admin-settings-header">
+                    <h1>Configuración</h1>
+                    <nav class="admin-settings-tabs" aria-label="Secciones de Configuración">
+                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["auditoria", "Auditoría"]].map(([view, label]) => {
+                        const selected = params.get("vista") || "";
+                        const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
+                          (!view && !["usuarios", "perfiles", "auditoria"].includes(selected));
+                        const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
+                        return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
+                      }).join("")}
+                    </nav>
+                  </div>` : ""}
 
                 ${googleSheetsSyncState.status === "error" ? `<section class="admin-turismo-panel admin-form-error" role="alert"><strong>Revisá la conexión antes de seguir</strong><p>${escapeHtml(googleSheetsSyncState.message)}</p><p>Conservá lo que escribiste. Si el error indica que otro usuario modificó el registro, recargá la página antes de volver a editar.</p></section>` : ""}
                 ${adminModuleOf(moduleId)?.children ? `
@@ -2588,19 +2594,14 @@
             else adminMenuFocusTarget = target;
           };
           sidebar.addEventListener("click", event => {
-            const anchor=event.target.closest(".admin-category-nav a");
+            const anchor=event.target.closest(".admin-category-nav a, [data-admin-unit]");
             if (anchor && event.button===0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
               event.preventDefault();
+              if (anchor.dataset.adminUnit) saveAdminMenu({unit:anchor.dataset.adminUnit});
               navigateFromMenu(anchor.hash);
               location.hash = anchor.hash;
             }
           });
-          sidebar.querySelector("[data-admin-unit]").onchange = event => {
-            const option = event.currentTarget.selectedOptions[0];
-            saveAdminMenu({unit:option.value});
-            navigateFromMenu(option.dataset.path);
-            location.hash = option.dataset.path;
-          };
           const groups = [...sidebar.querySelectorAll("[data-admin-category]")];
           for (const group of groups) group.querySelector("summary").onclick = event => {
             event.preventDefault();
@@ -3211,9 +3212,7 @@
         document.getElementById("app").innerHTML = renderAdminShell("configuracion", `
           <section class="admin-turismo-panel admin-overview admin-settings-overview" data-admin-system>
             <div class="admin-dashboard-head">
-              <div><h1>Estado del sistema</h1>
-                <a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria">Consultar auditoría</a>
-              </div>
+              <h2>Estado del sistema</h2>
               <span class="admin-system-badge" data-system-status role="status">Consultando estado…</span>
             </div>
             <div class="admin-settings-grid">
@@ -3231,14 +3230,14 @@
           <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
             <h2>Cuentas y perfiles</h2>
             <p>Perfiles asignados en la configuración del servidor.</p>
-            <div data-system-users></div>
+            <div data-system-users aria-live="polite"><p>Consultando cuentas…</p></div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">
             <div class="admin-pasajeros-table-head">
               <div><h2>Datos disponibles</h2><p>Recuento de registros de la base.</p></div>
               <button type="button" class="admin-secondary-action" data-admin-download-sheet-data>Exportar datos operativos a Excel</button>
             </div>
-            <div class="admin-settings-counts" data-system-counts></div>
+            <div class="admin-settings-counts" data-system-counts aria-live="polite"></div>
             <p>El Excel sirve para consultar datos operativos. La recuperación del sistema requiere una copia de la base y de los archivos privados.</p>
           </section>
         `);
@@ -9390,7 +9389,7 @@ ${renderTutorReviewForm(tutor)}
             const {mountAdminAudit}=await import("./modules/admin-audit.js?v=1");
             if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
-            root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel"></section>');
+            root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel admin-settings-data"></section>');
             bindAdminShell();
             await mountAdminAudit(root.querySelector("[data-audit]"),currentHashParams());
             return;

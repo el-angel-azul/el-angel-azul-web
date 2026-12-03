@@ -10,7 +10,7 @@ export async function mountAdminAudit(root,params) {
   for(const key of ['entidad','accion','registro','antes']) {
     if(params.get(key)) filters.set(key,params.get(key));
   }
-  root.innerHTML=`<a href="${route}">Volver a Configuración</a><h1>Auditoría</h1>
+  root.innerHTML=`<h2>Auditoría</h2>
     <form class="at-search">
       <label>Entidad<input name="entidad" maxlength="80" value="${esc(filters.get('entidad'))}" placeholder="Por ejemplo, caja"></label>
       <label>Acción<input name="accion" maxlength="80" value="${esc(filters.get('accion'))}" placeholder="Por ejemplo, cerrar"></label>

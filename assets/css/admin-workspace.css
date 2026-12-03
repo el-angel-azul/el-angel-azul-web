@@ -11,7 +11,9 @@ body[data-app-entry="admin"] {
   --admin-muted: #526575;
   --admin-line: #dce4ec;
   --admin-control-line: #aebdcc;
-  --admin-control-radius: 9px;
+  --admin-control-radius: 10px;
+  --admin-panel-radius: 16px;
+  --admin-section-space: clamp(16px, 2vw, 24px);
   --admin-control-height: 44px;
   --admin-button-radius: 999px;
   --admin-button-fill: #eaf2fb;
@@ -45,7 +47,7 @@ body[data-app-entry="admin"] .admin-shell {
   box-shadow: none;
   align-items: start;
 }
-body[data-app-entry="admin"] .admin-main { padding: 0; min-width: 0; gap: 24px; background: transparent; }
+body[data-app-entry="admin"] .admin-main { padding: 0; min-width: 0; gap: var(--admin-section-space); background: transparent; }
 body[data-app-entry="admin"] .admin-shell-header,
 body[data-app-entry="admin"] .admin-layout > .admin-shell-header:first-child {
   background: var(--admin-accent);
@@ -73,15 +75,15 @@ body[data-app-entry="admin"] .admin-turismo-layout { max-width: none; margin: 0;
 body[data-app-entry="admin"] :is(.admin-turismo-panel, .admin-turismo-hero) {
   background: var(--admin-surface);
   border: 1px solid var(--admin-line);
-  border-radius: 14px;
-  padding: 24px;
+  border-radius: var(--admin-panel-radius);
+  padding: var(--admin-section-space);
   box-shadow: none;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 body[data-app-entry="admin"] .admin-overview { min-height: 0; }
 body[data-app-entry="admin"] .admin-layout :is(h1, h2, h3, h4) { font-family: var(--admin-font); font-weight: 600; color: var(--admin-text); text-transform: none; letter-spacing: -.02em; line-height: 1.25; margin: 0; }
-body[data-app-entry="admin"] .admin-layout h1 { font-size: 28px; }
+body[data-app-entry="admin"] .admin-layout h1 { font-size: clamp(1.625rem, 2.3vw, 2rem); }
 body[data-app-entry="admin"] .admin-layout h2 { font-size: 22px; }
 body[data-app-entry="admin"] .admin-layout h3 { font-size: 17px; }
 body[data-app-entry="admin"] .admin-layout p { margin: 0; line-height: 1.6; color: var(--admin-muted); }
@@ -476,15 +478,46 @@ body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link > span { co
 body[data-app-entry="admin"] .admin-shell-session button { white-space: nowrap; }
 body[data-app-entry="admin"] .admin-shell-link .admin-nav-icon { width: 18px; height: 18px; fill: currentColor; color: inherit; }
 
-body[data-app-entry="admin"] .admin-main > .admin-section-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--admin-line); background: none; box-shadow: none; }
-body[data-app-entry="admin"] .admin-main > .admin-section-tabs a {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; margin: 0 0 -1px;
-  border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; box-shadow: none;
-  color: var(--admin-muted); font: 500 14px/1.4 var(--admin-font); text-transform: none; letter-spacing: 0; text-decoration: none;
-  transition: color 160ms ease, border-color 160ms ease;
+body[data-app-entry="admin"] .admin-main :is(.admin-section-tabs, .admin-settings-tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: var(--admin-selected);
+  box-shadow: none;
 }
-body[data-app-entry="admin"] .admin-main > .admin-section-tabs a:hover { color: var(--admin-accent); background: none; }
-body[data-app-entry="admin"] .admin-main > .admin-section-tabs a.is-active { color: var(--admin-accent); border-bottom-color: var(--admin-accent); font-weight: 600; }
+body[data-app-entry="admin"] .admin-main :is(.admin-section-tabs, .admin-settings-tabs) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--admin-accent);
+  font: 500 14px/1.4 var(--admin-font);
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: none;
+}
+body[data-app-entry="admin"] .admin-main :is(.admin-section-tabs, .admin-settings-tabs) a:hover {
+  background: var(--admin-wash);
+}
+body[data-app-entry="admin"] .admin-main :is(.admin-section-tabs, .admin-settings-tabs) a:is(.is-active, [aria-current="page"]) {
+  color: var(--admin-accent);
+  background: var(--admin-surface);
+  border-color: var(--admin-line);
+  font-weight: 650;
+}
 
 body[data-app-entry="admin"] .admin-todo { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--admin-line); }
 body[data-app-entry="admin"] .admin-todo li { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--admin-line); }
@@ -494,7 +527,6 @@ body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger { border-c
 body[data-app-entry="admin"] .admin-layout .admin-action-quiet-danger:hover { background: #fff1f3; border-color: var(--admin-danger); }
 
 @media (max-width: 640px) {
-  body[data-app-entry="admin"] .admin-main > .admin-section-tabs { flex-wrap: nowrap; overflow-x: auto; }
   body[data-app-entry="admin"] .admin-todo li > a { width: 100%; }
   body[data-app-entry="admin"] .admin-shell-session { flex-wrap: wrap; }
   body[data-app-entry="admin"] .admin-shell-session a.admin-shell-link span { display: none; }
@@ -583,7 +615,6 @@ body[data-app-entry="admin"] .admin-pasajeros-table thead th { background: var(-
 
 /* Acento de marca (rosa de la esfera), usado con poca frecuencia: ícono del menú activo y una marca corta bajo el título de cada pantalla. */
 body[data-app-entry="admin"] .admin-sidebar a.active > .admin-nav-icon { color: var(--color-accent-strong); }
-body[data-app-entry="admin"] .admin-main h1::after { content: ""; display: block; width: 36px; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--color-accent); }
 
 /* Inscripciones: lista de 4 columnas que entra sin scroll lateral y pasa a tarjetas en pantallas angostas. */
 body[data-app-entry="admin"] .admin-fichas-table-wrap { max-height: none; overflow: visible; background: none; border: 0; border-radius: 0; }
@@ -717,21 +748,14 @@ body[data-app-entry="admin"] .admin-menu-heading {
   justify-content: space-between;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--admin-accent);
-  color: white;
+  background: var(--admin-surface);
+  border-bottom: 1px solid var(--admin-line);
+  color: var(--admin-text);
 }
-body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  padding: 4px;
-  white-space: nowrap;
-  text-decoration: none;
+body[data-app-entry="admin"] .admin-menu-label {
+  padding-inline-start: 4px;
+  font-size: .875rem;
 }
-body[data-app-entry="admin"] .admin-menu-brand img { width: 26px; }
 body[data-app-entry="admin"] .admin-business-sidebar .admin-nav-toggle {
   display: grid;
   place-items: center;
@@ -739,24 +763,41 @@ body[data-app-entry="admin"] .admin-business-sidebar .admin-nav-toggle {
   flex: 0 0 44px;
   min-width: 44px;
   min-height: 44px;
-  border: 1px solid #ffffff72;
+  border: 1px solid var(--admin-line);
   border-radius: 8px;
-  background: transparent;
-  color: white;
+  background: var(--admin-wash);
+  color: var(--admin-accent);
   padding: 0;
 }
-body[data-app-entry="admin"] .admin-menu-heading :is(a, button):focus-visible { outline: 2px solid white; outline-offset: -2px; }
-body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-brand { display: none; }
+body[data-app-entry="admin"] .admin-menu-heading button:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-label { display: none; }
 body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-heading { justify-content: center; padding-inline: 4px; }
 body[data-app-entry="admin"] .admin-business-sidebar [hidden] { display: none; }
-body[data-app-entry="admin"] .admin-menu-unit {
+body[data-app-entry="admin"] .admin-business-sidebar nav.admin-menu-unit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 12px;
   color: var(--admin-muted);
   font-size: .8125rem;
 }
-body[data-app-entry="admin"] .admin-menu-unit select { width: 100%; min-width: 0; }
+body[data-app-entry="admin"] .admin-menu-unit > span {
+  padding-inline: 8px;
+  font-weight: 600;
+}
+body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-unit a {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  color: var(--admin-text);
+  text-decoration: none;
+}
+body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-unit a[aria-current="true"] {
+  background: var(--admin-selected);
+  border-color: var(--admin-line);
+  color: var(--admin-accent);
+  font-weight: 600;
+}
 body[data-app-entry="admin"] .admin-business-sidebar:not(.is-open) nav.admin-category-nav {
   display: flex;
   flex-direction: column;
@@ -827,37 +868,10 @@ body[data-app-entry="admin"] .admin-menu-account {
 }
 .admin-menu-account > span { color: var(--admin-muted); font-size: .8125rem; }
 body[data-app-entry="admin"] .admin-menu-account button { justify-self: start; margin-top: 4px; }
-body[data-app-entry="admin"] .admin-breadcrumbs ol {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  list-style: none;
-  margin: 0;
-  padding: 4px 0;
-  color: var(--admin-muted);
-  font-size: .875rem;
-}
-body[data-app-entry="admin"] .admin-breadcrumbs li + li::before {
-  content: "/";
-  display: inline-block;
-  margin-inline-end: 10px;
-  color: var(--admin-muted);
-}
-body[data-app-entry="admin"] .admin-breadcrumbs [aria-current="page"] { font-weight: 600; color: var(--admin-text); }
-body[data-app-entry="admin"] .admin-breadcrumbs a {
-  border: 0;
-  border-radius: 2px;
-  padding: 0;
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
 body[data-app-entry="admin"] .admin-business-sidebar :is(summary, a, select):focus-visible {
   outline: 2px solid var(--admin-accent);
   outline-offset: -2px;
 }
-body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-brand:focus-visible { outline-color: white; }
 @media (max-width: 900px) {
   body[data-app-entry="admin"] .admin-navigation-layout .admin-shell,
   body[data-app-entry="admin"] .admin-navigation-layout .admin-shell:has(.admin-business-sidebar[data-collapsed]) {
@@ -868,7 +882,7 @@ body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-brand:focus-vis
     position: static;
     max-height: none;
   }
-  body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-brand { display: flex; }
+  body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-label { display: block; }
   body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-heading {
     justify-content: space-between;
     padding-inline: 10px;
@@ -1006,4 +1020,60 @@ body[data-app-entry="admin"] .admin-unit-nav a {
 }
 body[data-app-entry="admin"] .admin-layout button:not(:disabled):active {
   box-shadow: inset 0 0 0 2px rgb(8 59 122 / .15);
+}
+
+/* Configuración */
+body[data-app-entry="admin"] .admin-settings-header {
+  display: grid;
+  gap: 16px;
+}
+body[data-app-entry="admin"] .admin-settings-header h1 {
+  font-size: clamp(1.75rem, 3vw, 2rem);
+}
+body[data-app-entry="admin"] .admin-settings-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+body[data-app-entry="admin"] .admin-settings-grid article {
+  padding: 16px;
+  background: var(--admin-wash);
+  border-color: var(--admin-line);
+  box-shadow: none;
+}
+body[data-app-entry="admin"] .admin-settings-grid article a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-accent);
+  text-underline-offset: .2em;
+}
+body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-pasajeros-table {
+  min-width: 0;
+}
+body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-pasajeros-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body[data-app-entry="admin"] [data-audit] .at-search {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+}
+body[data-app-entry="admin"] [data-audit-results] .at-button {
+  margin: 12px 8px 0 0;
+}
+
+
+body[data-app-entry="admin"] .admin-main :is(.at-empty, .admin-fichas-empty) {
+  padding: var(--admin-section-space);
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-panel-radius);
+  background: var(--admin-wash);
+  color: var(--admin-muted);
+}
+body[data-app-entry="admin"] .admin-main .at-empty h2 {
+  margin-bottom: 8px;
+}
+body[data-app-entry="admin"] .admin-layout :is(.admin-turismo-modal-card, .admin-contrato-modal-card) {
+  border-radius: var(--admin-panel-radius);
 }

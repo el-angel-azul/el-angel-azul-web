@@ -126,27 +126,27 @@ async function capture(page,name) {
   await caso('Menú: jerarquía, navegación real, unidad y estado persistentes',async()=>{
     await loginPage.goto(base+'/admin/#/admin');
     const menu=loginPage.locator('.admin-business-sidebar');
-    const picker=menu.getByLabel('Unidad de negocio');
+    const picker=menu.getByRole('navigation',{name:'Unidad de negocio',exact:true});
     await picker.waitFor();
     const category=menu.locator('[data-admin-category="comercial"]');
     await category.locator('summary').click();
     await category.getByRole('link',{name:'Reuniones informativas'}).click();
     await loginPage.getByRole('heading',{name:'Reuniones informativas',exact:true}).waitFor();
     assert.equal(await category.getByRole('link',{name:'Reuniones informativas'}).getAttribute('aria-current'),'page');
-    await loginPage.getByRole('navigation',{name:'Ruta de navegación'}).getByText('Comercial',{exact:true}).waitFor();
+    assert.equal(await loginPage.getByRole('navigation',{name:'Ruta de navegación'}).count(),0);
     await loginPage.reload();
     assert.equal(await category.evaluate(el=>el.open),true);
-    await picker.selectOption('tradicional');
+    await picker.locator('[data-admin-unit=tradicional]').click();
     await menu.getByRole('navigation',{name:'Turismo Tradicional',exact:true}).waitFor();
     assert.equal(await category.count(),0);
     const settings=menu.locator('[data-admin-category="configuracion"]');
     await settings.locator('summary').click();
     await settings.getByRole('link',{name:'Usuarios',exact:true}).click();
     await loginPage.getByRole('heading',{name:'Cuentas y perfiles'}).waitFor();
-    assert.equal(await picker.inputValue(),'tradicional');
+    assert.equal(await picker.locator('[aria-current=true]').getAttribute('data-admin-unit'),'tradicional');
     await loginPage.goto(base+'/admin/');
     await loginPage.waitForURL('**/#/admin/turismo');
-    await picker.selectOption('estudiantil');
+    await picker.locator('[data-admin-unit=estudiantil]').click();
     await menu.getByRole('navigation',{name:'Turismo Estudiantil',exact:true}).waitFor();
     assert.equal(await category.evaluate(el=>el.open),true);
     const toggle=menu.getByRole('button',{name:'Menú lateral'});
@@ -171,15 +171,15 @@ async function capture(page,name) {
         const menu=profile.locator('.admin-business-sidebar');
         await menu.waitFor();
         assert.deepEqual(await menu.locator('[data-admin-category]').evaluateAll(nodes=>nodes.map(x=>x.dataset.adminCategory)),categories);
-        const picker=menu.getByLabel('Unidad de negocio');
+        const picker=menu.getByRole('navigation',{name:'Unidad de negocio',exact:true});
         if (role==='caja') {
-          await picker.selectOption('tradicional');
+          await picker.locator('[data-admin-unit=tradicional]').click();
           await profile.waitForURL('**/#/admin/caja?unidad=turismo');
           await menu.getByRole('navigation',{name:'Turismo Tradicional',exact:true}).waitFor();
           assert.equal(await menu.locator('[data-admin-category="finanzas"]').count(),0);
           await profile.locator('[data-tourism-payment]').waitFor();
         } else {
-          assert.equal(await picker.isDisabled(),true);
+          assert.equal(await picker.getByRole('link').count(),1);
           assert.equal(await menu.locator('[data-admin-category="configuracion"]').count(),0);
           await profile.goto(base+'/admin/#/admin/caja');
           await profile.waitForURL('**/#/admin/comercial');
@@ -228,7 +228,7 @@ async function capture(page,name) {
       await response;
       await page.waitForLoadState('networkidle');
       assert.equal(await page.getByRole('heading',{name:'Inicio estudiantil'}).count(),1);
-      assert.equal(await page.getByLabel('Unidad de negocio').inputValue(),'estudiantil');
+      assert.equal(await page.locator('.admin-menu-unit [aria-current=true]').getAttribute('data-admin-unit'),'estudiantil');
     } finally {resume();await page.unroute(sheet,intercept);}
   });
 
@@ -243,13 +243,13 @@ async function capture(page,name) {
     for (const [route,button,section,label] of paths){
       await page.goto(base+'/admin/#'+route);
       const main=page.locator('.admin-main');
-      const crumb=main.getByRole('navigation',{name:'Ruta de navegación'}).getByText(label,{exact:true});
-      await crumb.waitFor();
+      const activeLink=page.locator('.admin-category-nav a[aria-current=page]').filter({hasText:label});
+      await activeLink.waitFor({state:'attached'});
       await main.locator('input[name=q]').first().fill('Prueba');
       await main.getByRole('button',{name:button,exact:true}).first().click();
       await page.waitForURL(url=>url.hash.includes('q=Prueba')).catch(error=>{throw new Error(route+' · '+error.message);});
       assert.equal(new URLSearchParams(page.url().split('?').at(-1)).get('seccion'),section);
-      await main.getByRole('navigation',{name:'Ruta de navegación'}).getByText(label,{exact:true}).waitFor();
+      await activeLink.waitFor({state:'attached'});
     }
   });
 
