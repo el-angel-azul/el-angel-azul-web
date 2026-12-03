@@ -21,6 +21,13 @@ async function seed() {
   const person = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Lucía','González de Prueba','45111222') returning id")).rows[0].id;
   const pax = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-ui',$1,$2,$3,$4) returning id", [person, trip, group, contract])).rows[0].id;
   const adhesion = await db.insertFichaPublica(require('../helpers/ficha-ficticia')({colegioId:school,documento:'45111222'}),await db.contextoInscripcion({codigo:code}));
+  const {rows:[other]} = await pool.query(`insert into personas(nombre,apellido,numero_documento)
+    values('Contacto','De prueba','45111223') returning id`);
+  await pool.query('insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id) values($1,$2,$3,$4)',
+    [other.id,trip,group,contract]);
+  const wrongPassenger = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111223'}],'admin');
+  assert.equal(wrongPassenger.updated,0);
+  assert.equal((await db.listFichasAdmin(adhesion.id))[0].estado_revision,'pendiente');
   const mapped = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111222'}],'admin');
   assert.equal(mapped.updated,1,JSON.stringify(mapped.failed));
   const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;

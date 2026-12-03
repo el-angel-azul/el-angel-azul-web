@@ -2046,3 +2046,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   simultánea dejó un pasajero, un contrato individual y 24 cuotas en
   una única cuenta. También se verificaron reintentos de Caja y el uso
   único de un enlace individual ante dos solicitudes simultáneas.
+- El servidor vincula la ficha histórica al pasajero de la persona y
+  el viaje registrados en la inscripción. Rechaza un DNI enviado desde
+  el panel que pertenece a otro pasajero del mismo viaje. Se verificó
+  el rechazo y la aprobación correcta antes de abrir la ficha médica.
+  Pasaron las suites de ficha médica y panel en Chrome.
