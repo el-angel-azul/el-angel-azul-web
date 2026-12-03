@@ -136,7 +136,12 @@ async function run() {
     await wrong.locator('summary').click();
     const annul=wrong.locator('[data-annul]');
     await annul.getByLabel('Motivo').fill('Importe de prueba cargado por error');
+    await page.route(studentDetail,failedDetail);
     await annul.getByRole('button',{name:'Guardar'}).click();
+    await client.getByRole('status').getByText(/Registro anulado.*No pudimos actualizar/).waitFor();
+    assert.equal(await collection.getByRole('button').isDisabled(),true);
+    await page.unroute(studentDetail,failedDetail);
+    await client.getByRole('button',{name:'Actualizar cuenta'}).click();
     await wrong.locator('summary').filter({hasText:'Anulado'}).waitFor();
     await wrong.locator('summary').click();
     await wrong.getByText(/Importe de prueba cargado por error.*agente4/).waitFor();

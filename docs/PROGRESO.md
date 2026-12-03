@@ -1714,3 +1714,11 @@ en el mismo contexto. En Chrome, un 503 al buscar por tutor preservó la
 búsqueda y otro 503 al abrir la cuenta permitió recuperar al mismo
 pasajero. Después se completó el cobro y el arqueo con datos ficticios.
 Pasaron los seis casos de Caja y 346 pruebas de Node.
+
+Cuando Caja confirma una operación y después falla la consulta de la
+cuenta, el panel informa el resultado confirmado, bloquea temporalmente
+las acciones sobre el saldo anterior y ofrece actualizar sin reenviar
+la operación. La recuperación abarca cobro, imputación, anulación y
+rehabilitación. En Chrome se forzó el fallo de lectura después de un
+cobro y de una anulación. Se comprobó el recibo, el estado confirmado
+de cada operación y el arqueo. Pasaron seis casos de Caja y 346 pruebas.

@@ -120,6 +120,26 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   },{panel:params.get('panel')});
   const id=params.get('id');
   if (id) {
+    async function refreshAfterChange(message, savedForm) {
+      if (!active()) return;
+      try {
+        await renderDetail(message);
+      } catch {
+        if (!active()) return;
+        savedForm.reset();
+        for (const control of client.querySelectorAll('fieldset, [data-allocate-quota]')) control.disabled=true;
+        const status=client.querySelector('[data-account-status]');
+        status.innerHTML=`${escape(message)} No pudimos actualizar el saldo y el historial.
+          ${latestReceipt?`<a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}
+          <button type="button" class="at-button at-secondary">Actualizar cuenta</button>`;
+        status.querySelector('button').onclick=event=>{
+          event.currentTarget.disabled=true;
+          void refreshAfterChange(message,savedForm);
+        };
+        return false;
+      }
+    }
+
     async function renderDetail(message='') {
       const data=await request(base+'/pasajeros/'+encodeURIComponent(id));
       if (!active()) return;
@@ -138,7 +158,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
-        <p role="status">${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
+        <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
         ${allocationHTML}
         ${data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
@@ -179,25 +199,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         });
         latestReceipt=result.pago.id;
         await (await cashReady)();
-        if (!active()) return;
-        async function refreshAfterPayment() {
-          try {
-            await renderDetail('Cobro registrado.');
-          } catch {
-            if (!active()) return;
-            collection.reset();
-            const status=client.querySelector('[role=status]');
-            status.innerHTML=`Cobro registrado. No pudimos actualizar el saldo y el historial.
-              <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>
-              <button type="button" class="at-button at-secondary">Actualizar cuenta</button>`;
-            status.querySelector('button').onclick=event=>{
-              event.currentTarget.disabled=true;
-              void refreshAfterPayment();
-            };
-            return false;
-          }
-        }
-        return refreshAfterPayment();
+        return refreshAfterChange('Cobro registrado.',collection);
       });
       const allocation=client.querySelector('[data-allocate]');
       for (const button of client.querySelectorAll('[data-allocate-quota]')) {
@@ -213,11 +215,12 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       }
       bind(allocation,async values=>{
         await request('/api/admin/finanzas/imputaciones',{...values,monto:values.monto.trim().replace(',','.')});
-        if (active()) await renderDetail('Cuota actualizada.');
+        return refreshAfterChange('Cuota actualizada.',allocation);
       });
-      bind(client.querySelector('[data-release]'),async values=>{
+      const release=client.querySelector('[data-release]');
+      bind(release,async values=>{
         await request('/api/admin/finanzas/mora/pasajeros/'+encodeURIComponent(id)+'/rehabilitar',values);
-        if (active()) await renderDetail('Pasajero rehabilitado.');
+        return refreshAfterChange('Pasajero rehabilitado.',release);
       });
       for (const form of client.querySelectorAll('[data-annul]')) bind(form,async values=>{
         const row=data.pagos.find(payment=>payment.id===form.dataset.annul);
@@ -225,7 +228,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           motivo:values.motivo,version:row._version,correccionSinDevolucion:values.correccionSinDevolucion==='on'
         });
         await (await cashReady)();
-        if (active()) await renderDetail('Registro anulado.');
+        return refreshAfterChange('Registro anulado.',form);
       });
     }
     return loadAccountView(renderDetail);
