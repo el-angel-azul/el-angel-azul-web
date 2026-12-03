@@ -9275,7 +9275,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=5"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=6"),loadAttentionResources()]);
               if (currentPath() !== path) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);

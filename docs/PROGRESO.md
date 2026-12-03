@@ -885,3 +885,9 @@ exclusivo, los conteos de PGlite y el estado ante un error de red.
 
 - Tres comprobaciones con PGlite y datos ficticios en pantalla móvil. Ventas crea la oportunidad a partir del padrón y marca la reunión realizada. Administración autoriza la propuesta y Ventas obtiene la opción de imprimirla. El cierre conserva la propuesta autorizada asociada al contrato grupal y muestra el vínculo en los reportes.
 - La prueba usa dos sesiones separadas y bloquea solicitudes externas. El cotejo con contratos históricos sigue pendiente.
+
+### Mora y rehabilitación en Caja
+
+Caja muestra si el pasajero está suspendido, el importe de las cuotas vencidas y cuándo corresponde rehabilitarlo. Si falta cobertura de feriados, muestra ese estado en la ficha.
+
+En Chrome con datos ficticios, el registro de un cobro deja la suspensión vigente. Imputar el cobro a la cuota vencida habilita la acción de rehabilitar. Caja ingresa el motivo y confirma. La salida del estado de mora se verifica al recargar. El turno de Caja pasó 4/4 comprobaciones.

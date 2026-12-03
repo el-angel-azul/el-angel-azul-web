@@ -18,7 +18,7 @@ async function run() {
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool);
+    await seedStudentDemo(pool,{withDelinquency:true});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -103,9 +103,38 @@ async function run() {
     assert.equal(actual,null);
     assert.deepEqual(historial[0].arqueo.esperado,{ARS:'107000',USD:'1000'});
     assert.deepEqual(historial[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
-    assert.deepEqual(errors,[]);
     console.log('ok | Egreso, conteo obligatorio por moneda, cierre y diferencia persistida');
-    console.log('3/3 aprobados; solo PGlite.');
+
+    await page.getByRole('navigation',{name:'Cobranzas'}).getByRole('link',{name:'Estudiantil',exact:true}).click();
+    await client.getByRole('heading',{name:'Buscar pasajero para cobrar'}).waitFor();
+    await client.getByRole('searchbox').fill('Bruno');
+    await client.getByRole('button',{name:'Buscar',exact:true}).click();
+    await client.getByRole('link',{name:/Bruno/}).click();
+    await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    assert.equal(await client.locator('[data-release]').count(),0);
+    await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
+    await desk.getByRole('button',{name:'Abrir Caja'}).click();
+    await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    await collection.getByLabel('Importe recibido').fill('248000');
+    await collection.getByLabel('Concepto').fill('Cuota vencida ficticia');
+    await collection.getByRole('button',{name:'Guardar'}).click();
+    await client.getByText('Cobro registrado.',{exact:false}).waitFor();
+    await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    const allocation=client.locator('[data-allocate]');
+    await allocation.getByLabel('Importe en pesos').fill('248000');
+    await allocation.getByRole('button',{name:'Guardar'}).click();
+    await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
+    const release=client.locator('[data-release]');
+    await release.getByLabel('Motivo').fill('Cuota vencida ficticia ya imputada.');
+    await release.getByRole('button',{name:'Guardar'}).click();
+    await client.getByText('Pasajero rehabilitado.',{exact:false}).waitFor();
+    await page.reload();
+    await client.getByRole('heading',{name:/Bruno/}).waitFor();
+    assert.equal(await client.locator('[data-release]').count(),0);
+    assert.equal(await client.getByText('Viaje suspendido por mora.',{exact:true}).count(),0);
+    console.log('ok | Caja cobra e imputa la cuota vencida y rehabilita al pasajero');
+    assert.deepEqual(errors,[]);
+    console.log('4/4 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
