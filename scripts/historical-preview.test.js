@@ -55,6 +55,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     original[1]='45996701';
     original[5]='1350000';
     input.Sheets.PASAJEROS.push(['SIN-CONTRATO','12345678','DNI','GR-1','V-1','100']);
+    input.Sheets.CUOTAS.push(['SIN-CONTRATO','12345678','1','100','30/08/2027','pendiente']);
     input.Sheets.CUOTAS[1]=['66727','45996701','1','1350000','30/08/2027','pendiente'];
     input.Sheets.PAGOS.splice(1,2,['66727','45996701','10/07/2027','675000','Efectivo','confirmado','1']);
     const check=()=>contrastar(input,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'});
@@ -62,6 +63,11 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.deepEqual(contraste.resultados,[
       {fila:2,estado:'totales_coinciden'},{fila:3,estado:'contrato_sin_coincidencia'}
     ]);
+    input.Sheets.PAGOS[1][6]='99';
+    assert.deepEqual((await check()).contraste.resultados[0],{
+      fila:2,estado:'totales_coinciden',origen_requiere_revision:true
+    });
+    input.Sheets.PAGOS[1][6]='1';
     input.Sheets.PAGOS[1][3]='670000';
     assert.deepEqual((await check()).contraste.resultados[0],{
       fila:2,estado:'totales_distintos',total_base_centavos:'135000000',cobrado_base_centavos:'67500000'

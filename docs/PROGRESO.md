@@ -981,3 +981,7 @@ Operaciones ve cuántas actividades del itinerario vigente quedaron fuera de las
 ### Estado de logística en el calendario de salidas
 
 La agenda muestra si cada salida tiene ficha de logística y si su itinerario requiere revisar las fechas. La consulta lee la última revisión de los contingentes de la página y conserva el alcance de los permisos. En Chrome, una salida ficticia pasó por los estados Sin ficha, Revisar fechas y Ficha cargada. Pasaron las tres comprobaciones de Operaciones y los 13 tests de organización académica.
+
+### Contraste de históricos con observaciones
+
+El contraste de solo lectura ahora señala en cada cuenta si hay observaciones en sus filas de origen, incluso cuando el total y lo cobrado coinciden con el sistema. Se verificó con un XLSX ficticio que vinculaba un pago a una cuota inexistente y con las tres pruebas del contraste en PGlite. El informe conserva la ubicación de la observación por hoja y fila. La conciliación oficial sigue pendiente del archivo histórico.

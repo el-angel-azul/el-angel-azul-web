@@ -40,8 +40,15 @@ function readRows(workbook,xlsx,name) {
   });
 }
 
+function readTables(workbook,xlsx) {
+  return Object.fromEntries(Object.keys(schemas).map(name=>[name,readRows(workbook,xlsx,name)]));
+}
+
 function preview(workbook,xlsx) {
-  const tables=Object.fromEntries(Object.keys(schemas).map(name=>[name,readRows(workbook,xlsx,name)]));
+  return previewTables(readTables(workbook,xlsx));
+}
+
+function previewTables(tables) {
   const alerts=[];
   const flag=(row,motivo)=>alerts.push({hoja:row.hoja,fila:row.fila,motivo});
   function unique(rows,identify,valid) {
@@ -120,10 +127,26 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   if(!/^[A-Z]{3}$/.test(moneda||'')||tipoDocumento!=='DNI') {
     throw new Error('Indicá explícitamente moneda y tipo DNI para contrastar el formato actual.');
   }
-  const report=preview(workbook,xlsx);
-  const accepted=new Map(report.cuentas.map(row=>[row.fila,row]));
-  const input=readRows(workbook,xlsx,'PASAJEROS').filter(row=>accepted.has(row.fila))
-    .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}));
+  const tables=readTables(workbook,xlsx);
+  const report=previewTables(tables);
+  const accepted=new Set(report.cuentas.map(row=>row.fila));
+  const affected=new Set();
+  const alertsBySheet=new Map();
+  for (const {hoja,fila} of report.observaciones) {
+    if (!alertsBySheet.has(hoja)) alertsBySheet.set(hoja,new Set());
+    alertsBySheet.get(hoja).add(fila);
+  }
+  for (const name of ['PASAJEROS','CUOTAS','PAGOS']) {
+    const affectedRows=alertsBySheet.get(name);
+    for (const row of tables[name]) {
+      if (affectedRows?.has(row.fila)) affected.add(passengerKey(row));
+    }
+  }
+  const acceptedPassengers=tables.PASAJEROS.filter(row=>accepted.has(row.fila));
+  const needsReview=new Set(acceptedPassengers.filter(row=>affected.has(passengerKey(row))).map(row=>row.fila));
+  const input=acceptedPassengers.map(row=>({
+    fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()
+  }));
   const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
   const {rows}=await client.query(`
     select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
@@ -157,7 +180,8 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     else if(stored.moneda!==moneda) estado='moneda_distinta';
     else if(stored.total_centavos===source.total_centavos&&stored.pagado===source.cobrado_centavos) estado='totales_coinciden';
     else estado='totales_distintos';
-    return {fila:source.fila,estado,...(estado==='totales_distintos'?{
+    return {fila:source.fila,estado,...(needsReview.has(source.fila)?{origen_requiere_revision:true}:{}),
+      ...(estado==='totales_distintos'?{
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};
   });
