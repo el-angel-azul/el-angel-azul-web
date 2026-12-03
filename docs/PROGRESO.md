@@ -1502,3 +1502,7 @@ estilizan los flujos integrados de Atención y otros sectores, el estado de
 conexión y el aviso de pagos del portal. Esta comparación se hizo contra
 Git. La comparación previa de Chrome con Hostinger cubrió la portada
 pública. Falta cotejar el panel autenticado de Hostinger con la demo.
+
+El panel publicado abrió en la pantalla de ingreso en la pestaña de
+Hostinger. La comparación de las vistas autenticadas queda pendiente de
+una sesión vigente del administrador.
