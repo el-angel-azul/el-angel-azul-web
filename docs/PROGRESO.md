@@ -973,3 +973,7 @@ Desde el control de salida se puede filtrar por fichas médicas para revisar o p
 ### Fechas de salida para la familia
 
 Mi viaje muestra las fechas de la salida asignada. Si la fecha de regreso de esa salida está vacía, queda a confirmar. Cuando la salida está inactiva, el portal indica que la familia debe consultar con la agencia. En Chrome se verificaron la fecha incompleta, la reprogramación y el aviso de inactividad con datos ficticios. Pasaron las 18 comprobaciones de navegador y los 13 tests del portal.
+
+### Itinerario después de reprogramar una salida
+
+Operaciones ve cuántas actividades del itinerario vigente quedaron fuera de las nuevas fechas. El aviso usa la misma regla con la que el servidor valida el guardado. En Chrome se verificó que la revisión incompatible se conserva, el guardado exige corregir la fecha y el aviso desaparece al guardar la revisión corregida. Pasaron las tres comprobaciones de Operaciones y los 13 tests de organización académica.

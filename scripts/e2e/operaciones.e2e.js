@@ -88,6 +88,21 @@ async function run(){
     await operations.getByRole('heading',{name:'Revisión 2'}).waitFor();
     await operations.getByText(/Revisión 1 · agente4/).click();
     await operations.getByText('Ómnibus ficticio',{exact:true}).waitFor();
+    const {rows:[rescheduled]}=await pool.query(
+      'update contingentes set fecha_salida=fecha_salida+1,fecha_regreso=fecha_regreso+1 where id=$1 returning fecha_salida::text',
+      [departure.id]
+    );
+    await page.reload();
+    const outOfRange=operations.getByText('Hay 1 actividad fuera de las fechas de la salida.',{exact:false});
+    await outOfRange.waitFor();
+    await operations.getByText('Editar logística',{exact:true}).click();
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await form.getByRole('alert').getByText('El itinerario debe quedar dentro de las fechas de la salida.').waitFor();
+    await activity.getByLabel('Fecha',{exact:true}).fill(rescheduled.fecha_salida);
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await operations.getByRole('heading',{name:'Revisión 3'}).waitFor();
+    assert.equal(await outOfRange.count(),0);
+    await operations.getByText(/Revisión 2 · agente4/).waitFor();
     console.log('ok | Logística guarda itinerario, persiste y conserva ambas revisiones');
 
     const pdf=await PDFDocument.create();

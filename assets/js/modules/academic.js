@@ -209,7 +209,7 @@
     const control=route+'?'+new URLSearchParams({salida:departure});
     root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
     try {
-      const {salida,revisiones}=await request(endpoint);
+      const {salida,revisiones,fueraDeFecha}=await request(endpoint);
       if (!root.isConnected) return;
       const latest=revisiones[0];
       root.innerHTML=`<nav class="academic-tabs" aria-label="Vista de la salida">
@@ -217,6 +217,7 @@
         <h1>Ficha logística</h1><p>${escape(salida.titulo)} · ${escape(salida.nombre)}
           · ${escape(salida.fecha_salida||'Fecha por confirmar')}${salida.fecha_regreso?' al '+escape(salida.fecha_regreso):''}</p>
         <p role="status">${escape(message)}</p>
+        ${fueraDeFecha?`<p class="at-notice" role="status">${fueraDeFecha===1?'Hay 1 actividad fuera de las fechas de la salida.':`Hay ${fueraDeFecha} actividades fuera de las fechas de la salida.`} Revisá el itinerario vigente.</p>`:''}
         ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
         ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
