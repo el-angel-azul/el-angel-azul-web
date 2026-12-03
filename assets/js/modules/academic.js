@@ -303,32 +303,53 @@
       const previous=Math.max(0,Number(filters.get('offset'))-20);
       const sectionTitle=section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
         :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas';
-      root.innerHTML=`<h1>Operaciones</h1><h2>${sectionTitle}</h2>
-        <form class="academic-toolbar">
+      root.innerHTML=`<h1>${sectionTitle}</h1>
+        <form class="academic-toolbar academic-calendar-toolbar">
           ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
-          <button class="admin-filter-button" type="submit">Filtrar</button>
+          <div class="academic-calendar-actions">
+            <button class="admin-filter-button" type="submit">Filtrar</button>
+            ${['q','desde','hasta'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
+          </div>
         </form>
-        ${destinos.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        ${destinos.length?`<div class="admin-pasajeros-table-wrap academic-destination-summary"><table class="admin-pasajeros-table">
           <caption>Pasajeros activos por destino en todas las salidas filtradas</caption>
           <thead><tr><th scope="col">Destino</th><th scope="col">Salidas</th><th scope="col">Pasajeros</th></tr></thead>
           <tbody>${destinos.map(row=>`<tr><td>${escape(row.destino)}</td><td>${row.salidas}</td><td>${row.activos}</td></tr>`).join('')}</tbody>
         </table></div>`:''}
-        ${salidas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-          <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Ocupación</th><th>Documentación pendiente</th><th>Logística</th><th>Estado</th></tr></thead>
-          <tbody>${salidas.map(row=>`<tr><td><a href="${escape(operationsLink(calendarFilters,{salida:row.id}))}">${escape(row.nombre)}</a>
-            <span>${escape(row.titulo)}</span><a href="${escape(operationsLink(calendarFilters,{salida:row.id,seccion:'logistica'}))}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
-            <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
-              ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes? `<a href="${escape(operationsLink(calendarFilters,{salida:row.id,pendiente:'previa'}))}" aria-label="Ver documentación pendiente de ${escape(row.nombre)}">${row.pendientes}</a>`:'0'}</td><td>${escape(logisticsStatus[row.logistica])}</td>
-            <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
-        </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
+        ${salidas.length?`<ul class="academic-calendar-list" aria-label="Salidas">
+          ${salidas.map(row=>{
+            const url=operationsLink(calendarFilters,{salida:row.id});
+            const logistics=operationsLink(calendarFilters,{salida:row.id,seccion:'logistica'});
+            const active=row.activo&&row.estado_viaje!=='inactivo';
+            return `<li class="academic-calendar-departure">
+              <header><div><h2>${escape(row.nombre)}</h2><p>${escape(row.titulo)}</p></div>
+                <span class="academic-calendar-state" data-active="${active}">${active?'Activa':'Inactiva'}</span></header>
+              <dl>
+                <div><dt>Salida</dt><dd>${escape(row.fecha_salida||'Por confirmar')}</dd></div>
+                <div><dt>Regreso</dt><dd>${escape(row.fecha_regreso||'Por confirmar')}</dd></div>
+                <div><dt>Ocupación</dt><dd>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
+                 ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
+                <div><dt>Documentación pendiente</dt><dd>${row.pendientes}</dd></div>
+                <div><dt>Logística</dt><dd>${escape(logisticsStatus[row.logistica])}</dd></div>
+              </dl>
+              <div class="academic-calendar-actions">
+                <a class="admin-action-primary" href="${escape(url)}">Ver salida</a>
+                <a class="admin-secondary-action" href="${escape(logistics)}">Logística</a>
+                ${row.pendientes?`<a class="admin-secondary-action" href="${escape(operationsLink(calendarFilters,{salida:row.id,pendiente:'previa'}))}" aria-label="Ver documentación pendiente de ${escape(row.nombre)}">Ver pendientes</a>`:''}
+              </div>
+            </li>`;
+          }).join('')}
+        </ul>`:'<div class="at-empty"><p>No hay salidas con estos filtros.</p></div>'}
         ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:previous}))}">Anterior</a>`:''}
         ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:siguiente}))}">Siguiente</a>`:''}`;
       root.querySelector('form').onsubmit=event=>{
         event.preventDefault();
-        location.hash=operationsLink(new FormData(event.currentTarget),calendarFilters.has('seccion')?{seccion:section}:{});
+        const nextFilters=new URLSearchParams(new FormData(event.currentTarget));
+        if (!params.has('estado') && nextFilters.get('estado')==='proximas') nextFilters.delete('estado');
+        location.hash=operationsLink(nextFilters,calendarFilters.has('seccion')?{seccion:section}:{});
       };
     } catch(error) {
       if(root.isConnected) show(root.querySelector('p'),error);

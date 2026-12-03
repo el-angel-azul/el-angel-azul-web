@@ -53,14 +53,14 @@ async function run(){
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
     await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).fill('san jose');
     await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
-    await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz',exact:true}).waitFor();
+    await operations.getByRole('heading',{name:'Salida ficticia Villa Carlos Paz',exact:true}).waitFor();
     await operations.getByRole('link',{name:'Otra salida de prueba'}).waitFor({state:'hidden'});
     const byDestination=operations.getByRole('table',{name:'Pasajeros activos por destino en todas las salidas filtradas'});
     await byDestination.waitFor();
     assert.deepEqual(await byDestination.getByRole('row').filter({hasText:'Villa Carlos Paz'}).getByRole('cell').allTextContents(),
       ['Villa Carlos Paz 2027','1','3']);
-    assert.match(await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
-    await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
+    assert.match(await operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
+    await operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
     const pendingLink=operations.getByRole('link',{name:'Ver documentación pendiente de Salida ficticia Villa Carlos Paz'});
     assert.equal(await pendingLink.innerText(),'2');
     await pendingLink.click();
@@ -165,7 +165,7 @@ async function run(){
       [departure.id]
     );
     await operations.getByRole('link',{name:'Volver a salidas'}).click();
-    const departureRow=operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'});
+    const departureRow=operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'});
     await departureRow.getByText('Revisar fechas',{exact:true}).waitFor();
     assert.equal(await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).inputValue(),'san jose');
     assert.equal(await operations.locator('select[name=estado]').inputValue(),'todas');

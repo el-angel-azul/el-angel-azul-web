@@ -229,13 +229,10 @@ export async function mountCommercial(root,renderShell) {
   const q=params.get('q')||'',state=params.get('estado')||'',offset=Number(params.get('offset')||0);
   const view=params.get('vista')||'';
   const titles={reuniones:'Reuniones informativas',propuestas:'Propuestas comerciales'};
-  const [{rows,next,vendedores},{reuniones}]=await Promise.all([
-    request('?'+new URLSearchParams({q,estado:state,offset})),request('/reuniones')
-  ]);
+  const {rows,next,vendedores}=await request('?'+new URLSearchParams({q,estado:state,offset}));
   if (!show(`<div class="at-page-head"><h1>${escape(Object.hasOwn(titles,view)?titles[view]:'Comercial estudiantil')}</h1><a class="at-button at-secondary" href="${link({vista:'reportes'})}">Reportes comerciales</a></div>
-    <details class="at-section" ${view==='reuniones'?'open':''}><summary>Agenda de reuniones (${reuniones.length})</summary>
-      ${reuniones.map(r=>`<p><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
-        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</p>`).join('')||'<p>No hay reuniones programadas.</p>'}
+    <details class="at-section" data-meeting-agenda ${view==='reuniones'?'open':''}><summary>Agenda de reuniones</summary>
+      <div data-meeting-agenda-content></div>
     </details>
     <details class="at-section"><summary>Nueva oportunidad</summary>
       <form data-school-search class="admin-pasajeros-form"><label>Buscar colegio <input name="q" required minlength="2" maxlength="100"></label>
@@ -257,6 +254,32 @@ export async function mountCommercial(root,renderShell) {
       ${offset?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,vista:view,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
       ${next!==null?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,vista:view,offset:next}))}">Siguiente</a>`:''}
     </section>`)) return;
+  const agenda=content.querySelector('[data-meeting-agenda]');
+  const agendaContent=agenda.querySelector('[data-meeting-agenda-content]');
+  let agendaLoading=false;
+  let agendaLoaded=false;
+  const loadAgenda=async()=>{
+    if (!agenda.open || agendaLoading || agendaLoaded) return;
+    agendaLoading=true;
+    agendaContent.innerHTML='<p role="status">Consultando reuniones…</p>';
+    try {
+      const {reuniones}=await request('/reuniones');
+      if (location.hash!==hash || !agenda.isConnected) return;
+      agenda.querySelector('summary').textContent=`Agenda de reuniones (${reuniones.length})`;
+      agendaContent.innerHTML=reuniones.map(r=>`<p><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
+        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</p>`).join('')||'<p>No hay reuniones programadas.</p>';
+      agendaLoaded=true;
+    } catch (error) {
+      if (location.hash===hash && agenda.isConnected) {
+        agendaContent.innerHTML=`<p role="alert">${escape(error.message)}</p><button type="button">Volver a intentar</button>`;
+        agendaContent.querySelector('button').onclick=loadAgenda;
+      }
+    } finally {
+      agendaLoading=false;
+    }
+  };
+  agenda.addEventListener('toggle',loadAgenda);
+  void loadAgenda();
   content.querySelector('[data-filter]').onsubmit=event=>{
     event.preventDefault();
     const filters=new URLSearchParams(new FormData(event.currentTarget));

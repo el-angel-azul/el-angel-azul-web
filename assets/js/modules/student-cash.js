@@ -1,5 +1,5 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=20';
-import {mountTourismCash} from './tourism-cash.js?v=27';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=21';
+import {mountTourismCash} from './tourism-cash.js?v=28';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -9,8 +9,8 @@ const money=(cents,code='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',
 const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
 const link=params=>route+'?'+new URLSearchParams(params);
-const paymentForm=(title,body)=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}
-  <div><button type="submit" class="admin-pasajeros-primary">Guardar</button></div></fieldset><p role="alert"></p>`;
+const paymentForm=(title,body,{label="Guardar",danger=false}={})=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}
+  <div><button type="submit" class="${danger ? "admin-action-danger" : "admin-pasajeros-primary"}">${label}</button></div></fieldset><p role="alert"></p>`;
 
 async function request(path,body) {
   let response,data;
@@ -201,7 +201,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           ${row.estado==='anulado' && row.motivo_anulacion? `<p><strong>Motivo de anulación</strong> · ${escape(row.motivo_anulacion)}${row.anulado_por?' · '+escape(row.anulado_por):''}</p>`:''}
           ${canAnnul&&!data.baja&&!row.arrastrado&&row.estado==='confirmado'?`<form data-annul="${escape(row.id)}" class="admin-pasajeros-form">${paymentForm('Anular registro',`
             <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
-            ${row.caja_cerrada?'<label><input type="checkbox" name="correccionSinDevolucion" required> Confirmo que fue un error de registro y no hubo devolución.</label>':''}`)}</form>`:''}
+            ${row.caja_cerrada?'<label><input type="checkbox" name="correccionSinDevolucion" required> Confirmo que fue un error de registro y no hubo devolución.</label>':''}`, {label:"Confirmar anulación", danger:true})}</form>`:''}
         </details>`).join('')||'<p>Este pasajero todavía no tiene cobros.</p>'}`;
       const collection=client.querySelector('[data-collect]');
       if (collection) {

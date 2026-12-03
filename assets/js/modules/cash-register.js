@@ -198,7 +198,7 @@ async function showPaymentEvidence(root, notice = '') {
                 ${row.pagos.length ? '' : '<p>Este pasajero todavía no tiene una transferencia conciliada disponible. Registrá y conciliá el cobro si el banco confirma la acreditación.</p>'}
                 <label>Mensaje para la familia<textarea name="observaciones" rows="2" maxlength="2000" placeholder="Obligatorio si se rechaza"></textarea></label>
                 <button name="decision" value="aprobado" type="submit" class="admin-pasajeros-primary" ${row.pagos.length ? '' : 'disabled'}>Aprobar comprobante</button>
-                <button name="decision" value="rechazado" type="submit" class="admin-pasajeros-secondary">Rechazar comprobante</button>
+                <button name="decision" value="rechazado" type="submit" class="admin-action-danger">Rechazar comprobante</button>
               </fieldset><p role="alert"></p>
             </form></details>` : row.pago_transferencia_id ? `<a href="/api/admin/pagos/${encodeURIComponent(row.pago_transferencia_id)}/comprobante.pdf">Ver comprobante del cobro</a>` : 'Revisión finalizada'}</td></tr>`).join('')}</tbody>
         </table></div>` : '<p>Todavía no hay comprobantes de transferencia.</p>'}`;

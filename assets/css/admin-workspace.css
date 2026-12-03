@@ -118,12 +118,12 @@ body[data-app-entry="admin"] .admin-layout a:is(.admin-action-primary, .at-butto
 body[data-app-entry="admin"] .admin-layout button:hover,
 body[data-app-entry="admin"] .admin-layout a.admin-secondary-action:hover,
 body[data-app-entry="admin"] .admin-layout a:is(.admin-action-primary, .at-button):hover { background: var(--admin-button-fill); border-color: var(--admin-accent); transform: none; filter: none; }
-body[data-app-entry="admin"] .admin-layout :is(.admin-pasajeros-primary-button, .admin-action-primary, .admin-turismo-btn-guardar, [data-admin-new], [data-ficha-aprobar], a.at-button:not(.at-secondary), button[type="submit"]:not(.admin-filter-button)) {
+body[data-app-entry="admin"] .admin-layout :is(.admin-pasajeros-primary-button, .admin-action-primary, .admin-turismo-btn-guardar, [data-admin-new], [data-ficha-aprobar], a.at-button:not(.at-secondary), button[type="submit"]:not(.admin-filter-button, .admin-action-danger)) {
   background: var(--admin-accent); border-color: var(--admin-accent); color: #fff; font-weight: 600;
 }
-body[data-app-entry="admin"] .admin-layout :is(.admin-pasajeros-primary-button, .admin-action-primary, .admin-turismo-btn-guardar, [data-admin-new], [data-ficha-aprobar], a.at-button:not(.at-secondary), button[type="submit"]:not(.admin-filter-button)):hover { background: var(--admin-accent-hover); border-color: var(--admin-accent-hover); }
+body[data-app-entry="admin"] .admin-layout :is(.admin-pasajeros-primary-button, .admin-action-primary, .admin-turismo-btn-guardar, [data-admin-new], [data-ficha-aprobar], a.at-button:not(.at-secondary), button[type="submit"]:not(.admin-filter-button, .admin-action-danger)):hover { background: var(--admin-accent-hover); border-color: var(--admin-accent-hover); }
 body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-rechazar], .admin-action-danger) { background: var(--admin-surface); border-color: #d49ba3; color: var(--admin-danger); }
-body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-rechazar], .admin-action-danger):hover { background: #fff1f3; border-color: var(--admin-danger); }
+body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-rechazar], .admin-action-danger):not(:disabled):hover { background: #fff1f3; border-color: var(--admin-danger); }
 body[data-app-entry="admin"] .admin-layout button:disabled { background: #edf0f4; border-color: var(--admin-line); color: #526575; cursor: not-allowed; opacity: 1; transform: none; }
 body[data-app-entry="admin"] .admin-layout :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; box-shadow: none; }
 body[data-app-entry="admin"] .admin-shell-session button { min-height: 44px; background: transparent; color: white; border-color: #8caac8; }
@@ -1060,4 +1060,85 @@ body[data-app-entry="admin"] .admin-main .at-empty h2 {
 }
 body[data-app-entry="admin"] .admin-layout :is(.admin-turismo-modal-card, .admin-contrato-modal-card) {
   border-radius: var(--admin-panel-radius);
+}
+
+body[data-app-entry="admin"] .academic-calendar-toolbar {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(120px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: var(--admin-wash);
+}
+body[data-app-entry="admin"] .academic-calendar-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 1100px) {
+  body[data-app-entry="admin"] .academic-calendar-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  body[data-app-entry="admin"] .academic-calendar-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+body[data-app-entry="admin"] .academic-calendar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+body[data-app-entry="admin"] .academic-calendar-departure {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: var(--admin-surface);
+}
+body[data-app-entry="admin"] .academic-calendar-departure header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+}
+body[data-app-entry="admin"] .academic-calendar-departure dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-block: 12px;
+  border-block: 1px solid var(--admin-line);
+}
+body[data-app-entry="admin"] .academic-calendar-departure dt {
+  font-size: .8125rem;
+  color: var(--admin-muted);
+}
+body[data-app-entry="admin"] .academic-calendar-departure dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+body[data-app-entry="admin"] .academic-calendar-state {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--admin-wash);
+  color: var(--admin-muted);
+  white-space: nowrap;
+}
+body[data-app-entry="admin"] .academic-calendar-state[data-active="true"] {
+  background: var(--admin-selected);
+  color: var(--admin-accent);
+}
+body[data-app-entry="admin"] .academic-destination-summary .admin-pasajeros-table {
+  min-width: 0;
+}
+body[data-app-entry="admin"] .academic-destination-summary .admin-pasajeros-table :is(th, td) {
+  white-space: normal;
 }
