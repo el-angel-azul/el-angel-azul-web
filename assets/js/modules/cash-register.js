@@ -89,7 +89,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         </select></label>
         <label>Acreditadas desde<input name="desde" type="date" value="${escape(filters.get('desde')||'')}"></label>
         <label>Acreditadas hasta<input name="hasta" type="date" value="${escape(filters.get('hasta')||'')}"></label>
-        <button type="submit" class="at-button">Buscar transferencias</button>
+        <button type="submit" class="at-button admin-filter-button">Buscar transferencias</button>
         <p role="alert"></p>
 
       </form>
@@ -473,7 +473,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <legend>Filtrar por fecha de cierre</legend>
             <label>Desde<input type="date" name="desde"></label>
             <label>Hasta<input type="date" name="hasta"></label>
-            <div><button type="submit" class="admin-pasajeros-primary">Buscar cierres</button></div>
+            <div><button type="submit" class="admin-pasajeros-primary admin-filter-button">Buscar cierres</button></div>
           </fieldset></form>
           <div data-cash-history-results aria-live="polite"></div>
         </details>`;

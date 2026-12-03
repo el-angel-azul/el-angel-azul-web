@@ -267,7 +267,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   }
   client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
     <form class="at-search"><label>Tutor, teléfono, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
-      <button type="submit" class="at-button">Buscar</button></form>
+      <button type="submit" class="at-button admin-filter-button">Buscar</button></form>
     <div data-cash-search-results></div>`;
   const results=client.querySelector('[data-cash-search-results]');
   client.querySelector('form').onsubmit=event=>{

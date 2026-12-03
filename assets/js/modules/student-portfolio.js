@@ -49,7 +49,7 @@ export async function mountPortfolio(root,params) {
         <label>Contrato, colegio o destino<input name="q" type="search" maxlength="100" value="${esc(filters.get('q'))}"></label>
         <label>Desde<input name="desde" type="date" required value="${esc(data.desde)}"></label>
         <label>Hasta<input name="hasta" type="date" required value="${esc(data.hasta)}"></label>
-        <button type="submit" class="admin-pasajeros-primary">Filtrar</button>
+        <button type="submit" class="admin-pasajeros-primary admin-filter-button">Filtrar</button>
       </form>
       <p>Cobros confirmados y próximas cuotas pendientes dentro del período. Los saldos y las cuotas vencidas corresponden al ${esc(data.fecha)}.</p>
       ${data.filas.some(row=>BigInt(row.sin_imputar||0)>0n)?'<p>Los cobros sin imputar ya se descontaron del saldo actual. Las cuotas conservan su importe pendiente hasta que Caja asigne el cobro.</p>':''}

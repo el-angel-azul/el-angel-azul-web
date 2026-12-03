@@ -100,7 +100,7 @@ async function showReport(params,show,content) {
     <form class="at-search"><label>Buscar colegio, oportunidad o contrato<input type="search" name="q" maxlength="100" value="${escape(filters.get('q'))}"></label>
       ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,v])],filters.get('vendedor'))}</select></label>`:''}
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
-      <button type="submit" class="at-button">Filtrar</button></form>
+      <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
     <p>La conversión se calcula sobre oportunidades cerradas. El filtro de temporada se aplica a los contratos ganados.</p>
     ${reportTable('Conversión por vendedor',['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
       vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
@@ -239,7 +239,7 @@ export async function mountCommercial(root,renderShell) {
     </details>
     <details class="at-section"><summary>Nueva oportunidad</summary>
       <form data-school-search class="admin-pasajeros-form"><label>Buscar colegio <input name="q" required minlength="2" maxlength="100"></label>
-        <button class="admin-pasajeros-secondary" type="submit">Buscar en el padrón</button><p role="status"></p></form>
+        <button class="admin-pasajeros-secondary admin-filter-button" type="submit">Buscar en el padrón</button><p role="status"></p></form>
       <form data-create class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
         <label>Colegio<select name="colegioId" required><option value="">Buscá un colegio</option></select></label>
         ${vendedores.length?`<label>Vendedor<select name="vendedor">${options(vendedores.map(v=>[v,v]))}</select></label>`:''}
@@ -250,7 +250,7 @@ export async function mountCommercial(root,renderShell) {
     </details>
     <form data-filter class="admin-pasajeros-form"><label>Buscar oportunidad <input name="q" maxlength="100" value="${escape(q)}"></label>
       <label>Estado <select name="estado"><option value="">Todos</option>${options(Object.entries(states).slice(0,5),state)}</select></label>
-      <button class="admin-pasajeros-secondary" type="submit">Filtrar</button></form>
+      <button class="admin-pasajeros-secondary admin-filter-button" type="submit">Filtrar</button></form>
     <section class="at-section"><h2>Oportunidades</h2>
       ${view==='propuestas'?'<p>Elegí una oportunidad para consultar sus propuestas o crear una nueva versión.</p>':''}
       ${rows.map(row=>`<p><a href="${escape(link({id:row.id,...(view==='propuestas'?{vista:view}:{})}))}">${escape(row.titulo)}</a> · ${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}

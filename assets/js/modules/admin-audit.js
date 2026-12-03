@@ -15,7 +15,7 @@ export async function mountAdminAudit(root,params) {
       <label>Entidad<input name="entidad" maxlength="80" value="${esc(filters.get('entidad'))}" placeholder="Por ejemplo, caja"></label>
       <label>Acción<input name="accion" maxlength="80" value="${esc(filters.get('accion'))}" placeholder="Por ejemplo, cerrar"></label>
       <label>Identificador del registro<input name="registro" maxlength="36" value="${esc(filters.get('registro'))}"></label>
-      <button type="submit" class="at-button">Buscar cambios</button>
+      <button type="submit" class="at-button admin-filter-button">Buscar cambios</button>
     </form><div data-audit-results aria-live="polite"><p role="status">Consultando eventos…</p></div>`;
   root.querySelector('form').onsubmit=event=>{
     event.preventDefault();

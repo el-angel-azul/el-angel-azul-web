@@ -73,7 +73,7 @@
         if(!show(`<h1>Refinanciaciones</h1><form class="at-search">
           <label>Buscar pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(query.get('q'))}"></label>
           <label>Estado<select name="estado">${Object.entries(refinanceState).map(([key,title])=>`<option value="${key}" ${state===key?'selected':''}>${esc(title)}</option>`).join('')}</select></label>
-          <button type="submit" class="at-button">Filtrar</button></form>
+          <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
           ${rows.length?table(['Pasajero','Contrato','Fecha','Estado','Acceso'],rows):'<p>No hay solicitudes con estos filtros.</p>'}
           ${pager(params,data.next)}`))return;
         content.querySelector('form').onsubmit=event=>{
@@ -90,7 +90,7 @@
         if(!show(`<div class="at-page-head"><div><h1>Solicitudes de baja</h1><p>Consultá los pedidos de las familias y la decisión del dueño.</p></div></div>
           <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label>
             <label>Estado<select name="estado">${Object.entries(withdrawalState).map(([key,text])=>`<option value="${key}" ${key===state?'selected':''}>${text}</option>`).join('')}</select></label>
-            <button class="at-button" type="submit">Buscar</button></form>
+            <button class="at-button admin-filter-button" type="submit">Buscar</button></form>
           ${rows.length?table(['Pasajero','Registro','Canal','Estado','Acciones'],rows):'<div class="at-empty"><h2>No hay solicitudes con estos filtros</h2></div>'}
           ${pager(params,data.next,20)}`))return;
         content.querySelector('form').onsubmit=event=>{event.preventDefault();location.hash=link('bajas',Object.fromEntries(new FormData(event.currentTarget))).split('#')[1];};
@@ -109,7 +109,7 @@
           <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a>
             <small><a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">Ver o anotar seguimiento</a></small></td></tr>`);
         if(!show(`<div class="at-page-head"><div><h1>Seguimiento de mora</h1><p>Consultá cuotas vencidas y casos pendientes de rehabilitación por Caja.</p></div></div>
-          <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label><button type="submit" class="at-button">Buscar</button></form>
+          <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label><button type="submit" class="at-button admin-filter-button">Buscar</button></form>
           ${rows.length?table(['Pasajero','Estado','Saldo de cuotas vencidas','Última nota','Acciones'],rows):'<div class="at-empty"><h2>No hay casos para revisar en esta página</h2></div>'}
           ${pager(params,data.next,20)}`))return;
         content.querySelector('form').onsubmit=event=>{
@@ -132,7 +132,7 @@
           <option value="plan" ${params.get('pendiente')==='plan'?'selected':''}>Sin plan confirmado</option>
           <option value="documentacion" ${params.get('pendiente')==='documentacion'?'selected':''}>Documentación general pendiente</option>
           <option value="imputacion" ${params.get('pendiente')==='imputacion'?'selected':''}>Cobros sin imputar</option>
-        </select></label>`}<button class="at-button" type="submit">Buscar</button>${params.get('q')||params.get('estado')||params.get('pendiente')||params.get('contrato')?`<a href="${link(view,section?{seccion:section}:{})}" class="at-button at-secondary">Limpiar</a>`:''}</form><p class="at-result-count">${d.rows.length} ${d.next!==null?'primeros ':''}resultados en esta página</p>${d.rows.length?table(['Pasajero','Colegio y curso','Contrato y plan','Estado','Acceso'],rowHTML):'<div class="at-empty"><h2>No encontramos resultados</h2><p>Probá con otro apellido o documento, o quitá los filtros.</p></div>'}${pager(params,d.next)}`))return;
+        </select></label>`}<button class="at-button admin-filter-button" type="submit">Buscar</button>${params.get('q')||params.get('estado')||params.get('pendiente')||params.get('contrato')?`<a href="${link(view,section?{seccion:section}:{})}" class="at-button at-secondary">Limpiar</a>`:''}</form><p class="at-result-count">${d.rows.length} ${d.next!==null?'primeros ':''}resultados en esta página</p>${d.rows.length?table(['Pasajero','Colegio y curso','Contrato y plan','Estado','Acceso'],rowHTML):'<div class="at-empty"><h2>No encontramos resultados</h2><p>Probá con otro apellido o documento, o quitá los filtros.</p></div>'}${pager(params,d.next)}`))return;
         content.querySelector('form').onsubmit=e=>{e.preventDefault();const data=new FormData(e.currentTarget);if(section) data.set('seccion',section);location.hash=link(view,Object.fromEntries(data)).split('#')[1];};
       }else if(view==='cuenta-grupal'){
         const id=params.get('id');
@@ -282,7 +282,7 @@
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
               <label>Configuración<select name="pendiente">${options({'':'Todas',numeracion:'Sin numeración individual',mora:'Sin cobertura de mora para hoy'},filters.get('pendiente'))}</select></label>
-              <button type="submit" class="at-button">Filtrar</button></form>
+              <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
             ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros','Estado de cuenta'],rows):'<p>No hay contratos con estos filtros.</p>'}
             ${pager(params,data.next)}</section>`)) return;
           content.querySelector('form').onsubmit=event=>{

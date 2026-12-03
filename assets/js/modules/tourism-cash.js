@@ -85,7 +85,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <label>Moneda recibida<input name="moneda" value="${escape(filters.get('moneda'))}" maxlength="3" pattern="[A-Za-z]{3}" placeholder="Ej. ARS"></label>
           <label>Desde<input type="date" name="desde" value="${escape(filters.get('desde'))}"></label>
           <label>Hasta<input type="date" name="hasta" value="${escape(filters.get('hasta'))}"></label>
-          <button class="at-button" type="submit">Buscar cobros</button>
+          <button class="at-button admin-filter-button" type="submit">Buscar cobros</button>
         </form><div data-tourism-history aria-live="polite"></div>
       </section>`;
     const filterForm=root.querySelector('[data-tourism-filter]');

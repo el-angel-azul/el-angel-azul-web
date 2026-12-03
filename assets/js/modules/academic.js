@@ -309,7 +309,7 @@
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
-          <button type="submit">Filtrar</button>
+          <button class="admin-filter-button" type="submit">Filtrar</button>
         </form>
         ${destinos.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
           <caption>Pasajeros activos por destino en todas las salidas filtradas</caption>

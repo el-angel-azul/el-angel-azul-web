@@ -87,8 +87,8 @@ export async function mountBusinessDirectory(root, kind, params) {
       <form class="at-search" data-directory-filter>
         <label>Buscar<input type="search" name="q" maxlength="100" value="${esc(filters.q)}"></label>
         <label>Estado<select name="estado">${option('','Todos',filters.estado||'')}${config.states.map(state=>option(state,labels[state],filters.estado)).join('')}</select></label>
-        <button class="at-button" type="submit">Filtrar</button>
-        ${canCreate?`<button class="at-button at-secondary" type="button" data-directory-create>Crear ${config.item}</button>`:''}
+        <button class="at-button admin-filter-button" type="submit">Filtrar</button>
+        ${canCreate?`<button class="admin-action-primary" type="button" data-directory-create>Crear ${config.item}</button>`:''}
       </form>
       ${canWrite&&kind==='reservas'&&!canCreate?'<p>Activá un paquete en el catálogo antes de crear una reserva.</p>':''}
       <div data-directory-editor></div>

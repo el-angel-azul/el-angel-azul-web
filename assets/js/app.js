@@ -2428,6 +2428,22 @@
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
+            <header class="admin-shell-header">
+              <a class="admin-shell-brand" href="${adminRouteHref(unitPath(unit))}">
+                <img src="assets/img/favicon-esfera-blanca.svg" alt="">
+                <span><strong>El Ángel Azul</strong><small>Panel interno</small></span>
+              </a>
+              <nav class="admin-unit-nav" aria-label="Cambiar unidad de negocio">
+                ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" ${value === unit ? 'aria-current="true"' : ""}>${value === "estudiantil" ? "Estudiantil" : "Turismo tradicional"}</a>`).join("")}
+              </nav>
+              <div class="admin-shell-session">
+                ${adminIconSvg("account_circle", "admin-session-icon")}
+                <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
+                ${categories.some(category => category.id === "configuracion") ? `
+                  <a class="admin-secondary-action admin-shell-link" href="${adminRouteHref("/admin/configuracion")}" aria-label="Configuración" ${moduleId === "configuracion" ? 'aria-current="page"' : ""}>${adminIconSvg("settings", "admin-nav-icon")}<span>Configuración</span></a>` : ""}
+                <button type="button" data-admin-logout>Cerrar sesión</button>
+              </div>
+            </header>
             <div class="admin-shell">
               <aside class="admin-sidebar admin-business-sidebar" aria-label="Navegación interna" data-unit="${unit}" data-mode="${mode}" ${collapsed ? "data-collapsed" : ""}>
                 <div class="admin-menu-heading">
@@ -2454,7 +2470,6 @@
                   <div class="admin-menu-account">
                     <strong>${escapeHtml(adminSession?.user || "Admin")}</strong>
                     <span>${escapeHtml(identity[role] || adminSession?.label || role)}</span>
-                    <button type="button" data-admin-logout>Cerrar sesión</button>
                   </div>
                 </div>
               </aside>
@@ -7141,7 +7156,7 @@ ${renderTutorReviewForm(tutor)}
           <section class="admin-turismo-panel admin-accounts" data-student-accounts></section>
           <section class="admin-turismo-panel admin-pasajeros-table-panel">
             <div class="admin-pasajeros-table-head"><h2>Historial de cobros</h2><button type="button" class="admin-pasajeros-secondary" data-payment-refresh ${adminPagoSaving ? "disabled" : ""}>Actualizar historial</button></div>
-            <form data-payment-search-form class="admin-payment-search"><label>Buscar por pasajero, DNI, concepto o referencia<input type="search" name="buscar" value="${escapeHtml(adminPagoSearch)}"></label><button type="submit" class="admin-pasajeros-secondary">Buscar</button></form>
+            <form data-payment-search-form class="admin-payment-search"><label>Buscar por pasajero, DNI, concepto o referencia<input type="search" name="buscar" value="${escapeHtml(adminPagoSearch)}"></label><button type="submit" class="admin-pasajeros-secondary admin-filter-button">Buscar</button></form>
             <p>${filtered.length} movimientos${adminPagoSearch ? " encontrados" : " registrados"}. Los anulados se conservan para poder revisar el historial. El arqueo considera los movimientos vinculados a su turno.</p>
             ${annul ? `<form data-payment-annul-form class="admin-payment-annul"><h3>Anular pago de ${escapeHtml(annul.pasajero_nombre)} ${escapeHtml(annul.pasajero_apellido)}</h3><p>${escapeHtml(formatAdminMoney(Number(annul.monto_centavos) / 100))} · ${escapeHtml(annul.concepto)}. Esta acción excluye el importe del total cobrado.</p> ${annul.caja_cerrada ? `<p>El arqueo original se conserva y el cobro se excluye del saldo vigente.</p><label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>` : ""}<label>Motivo de anulación<textarea name="motivo" required minlength="3" maxlength="500" ${adminPagoSaving ? "disabled" : ""}>${escapeHtml(adminPagoMotivo)}</textarea></label><div class="admin-payment-actions"><button type="submit" class="admin-pasajeros-primary" ${adminPagoSaving ? "disabled" : ""}>${adminPagoSaving ? "Guardando…" : "Confirmar anulación"}</button><button type="button" class="admin-pasajeros-secondary" data-payment-annul-cancel ${adminPagoSaving ? "disabled" : ""}>Cancelar</button></div><p role="alert" data-payment-annul-error class="admin-form-error">${escapeHtml(adminPagoAnnulError)}</p></form>` : ""}
             <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table admin-payment-ledger"><thead><tr><th>Fecha</th><th>Pasajero</th><th>Concepto y referencia</th><th>Medio</th><th>Importe (ARS)</th><th>Estado y responsable</th><th>Acciones</th></tr></thead><tbody>${filtered.map((pago)=>`<tr><td>${escapeHtml(pago.fecha.split('-').reverse().join('/'))}</td><td><strong>${escapeHtml([pago.pasajero_apellido,pago.pasajero_nombre].filter(Boolean).join(', '))}</strong><span>DNI ${escapeHtml(pago.pasajero_dni)}</span></td><td>${escapeHtml(pago.concepto)}<span>${escapeHtml(pago.referencia || "Sin referencia")}</span></td><td>${escapeHtml(adminPagoMedios[pago.medio] || pago.medio)}</td><td>${escapeHtml(formatAdminMoney(Number(pago.monto_centavos)/100))}${pago.moneda_recibida ? `<span>Recibido: ${escapeHtml(pago.moneda_recibida)} ${(Number(pago.recibido_centavos)/100).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2})}</span>` : ""}</td><td><strong>${pago.estado === "anulado" ? "Anulado" : "Confirmado"}</strong><span>${pago.caja_sesion_id ? (pago.caja_cerrada ? "Caja cerrada" : "Caja abierta") : "Registro sin turno de Caja"}</span><span>Cargó: ${escapeHtml(pago.actor_username)}</span>${pago.estado === "anulado" ? `<span>Anuló: ${escapeHtml(pago.anulado_por)} · ${escapeHtml(pago.motivo_anulacion)}</span>` : ""}</td><td><div class="admin-payment-actions"><button class="admin-pasajeros-secondary" data-payment-profile="${escapeHtml(pago.pasajero_dni)}" data-payment-passenger-id="${escapeHtml(pago.pasajero_legacy_id||pago.pasajero_id)}">Ver ficha</button><a class="admin-pasajeros-secondary" href="/api/admin/pagos/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${adminCanDelete() && pago.estado === "confirmado" ? `<button class="admin-pasajeros-secondary" data-payment-annul="${escapeHtml(pago.id)}" ${adminPagoSaving ? "disabled" : ""}>Anular pago</button>` : ""}</div></td></tr>`).join("") || `<tr><td colspan="7">${adminPagoSearch ? "No hay movimientos que coincidan con la búsqueda." : "Todavía no hay pagos registrados."}</td></tr>`}</tbody></table></div>
