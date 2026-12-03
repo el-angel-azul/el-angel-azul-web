@@ -67,6 +67,7 @@ async function run(){
     await execution.getByRole('button').click();
     await admin.getByRole('status').filter({hasText:'Baja ejecutada.'}).waitFor();
 
+    await admin.getByText('Devolución pendiente de registrar',{exact:true}).waitFor();
     const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
     await cashier.goto(origin+'/admin/#/admin/caja');
     const desk=cashier.locator('[data-cash-desk]');
@@ -87,8 +88,11 @@ async function run(){
     assert.deepEqual(shift.arqueo.diferencia,{ARS:'0'});
     assert.equal(shift.arqueo.devoluciones[0].referencia,'DEV-FICTICIA-01');
 
-    await admin.reload();
-    await admin.getByText('Devolución registrada',{exact:true}).waitFor();
+    await attention.reload();
+    const caseHistory=attention.locator('[data-at-withdrawals]');
+    await caseHistory.getByText('Devolución registrada',{exact:true}).waitFor();
+    await caseHistory.getByText(/Comprobante: DEV-FICTICIA-01 · Registró: agente4/).waitFor();
+    assert.equal(await caseHistory.getByText('Devolución pendiente de registrar',{exact:true}).count(),0);
     assert.equal((await pool.query('select count(*)::int as n from caja_devoluciones')).rows[0].n,1);
     assert.deepEqual(errors,[]);
     console.log('ok | Atención registra el pedido, Administración ejecuta con autorización y Caja registra una devolución');

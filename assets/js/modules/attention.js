@@ -474,7 +474,11 @@
             ['Devolución prevista',money(previous.devolucion_centavos)]])}
           ${previous.aprobada_en?`<p>Autorizó: ${esc(previous.autoridad)} · Registró: ${esc(previous.aprobada_por)} · ${date(previous.aprobada_en)}</p>`:''}
           ${row.ejecucion?`<p><strong>Baja ejecutada.</strong> ${date(row.ejecucion.ejecutada_en)} · ${esc(row.ejecucion.ejecutada_por)}</p>
-            ${dl([['Saldo dado de baja',money(row.ejecucion.saldo_cancelado_centavos)],[row.devolucion_registrada_centavos?'Devolución registrada':'Devolución pendiente de registrar',money(row.ejecucion.devolucion_pendiente_centavos)]])}`:''}
+            ${dl([['Saldo dado de baja',money(row.ejecucion.saldo_cancelado_centavos)],
+              ...(row.devolucion_registrada_centavos ? [['Devolución registrada',money(row.devolucion_registrada_centavos)]] :
+                BigInt(row.ejecucion.devolucion_pendiente_centavos||0)>0n ? [['Devolución pendiente de registrar',money(row.ejecucion.devolucion_pendiente_centavos)]] : [])])}
+            ${row.devolucion_registrada_centavos ? `<p>Comprobante: ${esc(row.devolucion_referencia)} · Registró: ${esc(row.devolucion_operador)} · ${date(row.devolucion_fecha)}</p>` :
+              BigInt(row.ejecucion.devolucion_pendiente_centavos||0)===0n ? '<p>La liquidación no contempla una devolución.</p>' : ''}`:''}
           ${canDecide&&!row.ejecucion&&!stale && (previous.aprobada_en?`<form data-withdrawal-final="ejecutar" data-solicitud="${esc(row.id)}" data-liquidacion="${esc(previous.id)}" class="at-note-form">
             <fieldset><label class="at-check"><input type="checkbox" required> Confirmo la baja con esta revisión aprobada. Cualquier devolución se registra aparte.</label>
             <button type="submit" class="at-button">Ejecutar baja</button></fieldset><p role="alert"></p></form>`:

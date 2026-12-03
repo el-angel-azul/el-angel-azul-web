@@ -937,3 +937,7 @@ El identificador del movimiento del PDF permite buscar el cobro en Turismo o abr
 ### Baja autorizada y devolución en Chrome
 
 Con tres sesiones independientes se verificó la solicitud presencial en Atención, la decisión del dueño y su liquidación aprobada en Administración, y la devolución registrada por Caja. La devolución de ARS 50 se registró una sola vez, quedó en la cuenta y conservó su comprobante en el arqueo. El turno cerró con diferencia cero en PGlite. Los importes y la cláusula usados fueron ficticios.
+
+### Seguimiento de una devolución desde Atención
+
+El historial de baja muestra el importe devuelto que registró Caja, junto con la referencia, la fecha y el operador. Si la liquidación no prevé una devolución, el historial lo indica. Chrome verificó el paso de devolución pendiente a registrada y la consulta desde la sesión de Atención. Pasaron también las 19 pruebas de Atención en PGlite.
