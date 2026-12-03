@@ -112,8 +112,25 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const uncovered={...pastQuota,vencimiento:'2024-05-15',pendiente_centavos:'10000',credito_arrastrado_centavos:'0'};
     assert.equal((await delinquency.status(pool,{id:randomUUID(),estado:'activo'},accountScope,[uncovered],'2024-06-19')).estado,'sin_regla');
 
+    const yearEnd={...uncovered,vencimiento:'2024-12-30'};
+    const active={id:randomUUID(),estado:'activo'};
+    assert.equal((await delinquency.status(pool,active,accountScope,[yearEnd],'2025-01-15')).estado,'calendario_incompleto');
+    await delinquency.configure(contract.id,{
+      vigenteDesde:'2025-01-01',calendarioHasta:'2025-12-31',diasHabiles:30,feriados:['2025-01-01']
+    },'admin');
+    const continued=await delinquency.status(pool,active,accountScope,[yearEnd],'2025-01-15');
+    assert.equal(continued.estado,'suspendido');
+    assert.equal(continued.ultimo_incumplimiento,'2025-01-15');
+
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
   } finally {
     await pool.close();
   }
+});
+
+test('una cuota conserva su plazo al continuar en el calendario siguiente',()=>{
+  const original={vigente_desde:'2024-06-01',dias_habiles:3,calendario_hasta:'2024-06-30',feriados:[]};
+  const next={vigente_desde:'2024-07-01',dias_habiles:10,calendario_hasta:'2024-12-31',feriados:['2024-07-01']};
+  assert.equal(delinquency.startsSuspension('2024-06-27',original,[next,original]),'2024-07-04');
+  assert.equal(delinquency.startsSuspension('2024-06-27',original,[{...next,vigente_desde:'2024-07-02'},original]),null);
 });

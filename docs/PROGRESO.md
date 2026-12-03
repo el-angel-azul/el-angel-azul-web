@@ -1092,3 +1092,41 @@ validaciones y las ediciones del plan con `FOR NO KEY UPDATE`, compatible con
 las referencias de nuevos pasajeros. Las 20 pruebas de Atención pasaron en
 PostgreSQL local, incluidas las dos aprobaciones simultáneas con correlativos
 distintos y la aprobación única de una misma ficha.
+
+### Verificación integral en Chrome después de la migración 0050
+
+En la rama local con la corrección de concurrencia se verificaron las 21 suites
+de navegador con datos ficticios. El recorrido inicial pasó 20 suites; la
+exportación del panel requería indicar la copia local de XLSX. Al repetir
+`admin-workspace` con `E2E_XLSX_PATH` configurado, pasaron sus 75 casos,
+incluida la descarga y la comprobación de las columnas del Excel.
+La demo del circuito completo arranca con
+`npm run dev -- --libre --nucleo --mora`.
+
+### Comparación con la portada publicada en Hostinger
+
+En Chrome, la portada de Hostinger y la demo respondieron 200. A 1440 × 900
+y 390 × 844 coincidieron la geometría medida del titular y de la imagen
+principal, sus tipografías, colores y la ruta de la foto. En escritorio
+también coincidió la geometría del menú. Las capturas fueron visualmente
+equivalentes, con diferencias de píxeles en la imagen y controles dinámicos.
+En el HTML inicial solo cambiaron los parámetros de versión de archivos.
+La comprobación cubre la primera pantalla pública, sin sesión administrativa.
+
+### Trazabilidad visible en el historial de Caja
+
+El cierre muestra quién abrió la caja y cuándo. Cada devolución muestra la
+fecha y hora junto al operador, importe, medio y referencia, usando los datos
+ya guardados en el arqueo. Las suites de Bajas y Caja pasaron en Chrome.
+
+### Continuidad del calendario de mora
+
+Una cuota que vence al final de un calendario puede completar sus días
+hábiles con el siguiente calendario vigente. Conserva el plazo de la regla
+original y aplica los feriados del tramo siguiente. Si queda algún día sin
+cobertura durante el conteo, el sistema informa calendario incompleto.
+Se verificaron el corte de diciembre a enero con feriado y la ausencia de
+suspensión ante un hueco en el calendario, con datos ficticios.
+
+La verificación completa posterior a los cambios de Caja y calendario pasó
+339 pruebas. La demo con `--libre --nucleo --mora` inició en el puerto 52671.
