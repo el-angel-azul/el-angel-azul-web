@@ -1745,3 +1745,10 @@ que se guardó. En Chrome se retuvo la respuesta del guardado de Lucía
 mientras se abría la ficha de Mateo. Mateo conservó Pendiente y Lucía
 mostró Cargada al reabrirla. Pasaron ocho comprobaciones de ficha médica
 en Chrome y 346 pruebas de Node.
+
+Una edición general del pasajero conserva Cargada u Observada cuando
+existe la ficha médica digital y el editor manda Pendiente. Se mantiene
+la edición de datos personales y el panel vuelve a leer el estado
+confirmado. La prueba comprobó que la revisión y el contenido médico
+siguen intactos. Pasaron 347 pruebas de Node y las suites de ficha
+médica y panel administrativo en Chrome.

@@ -115,6 +115,26 @@ test('la familia ve y edita solo la ficha de su pasajero y queda registrada como
   assert.equal((await request(route(other, 'admin'), null, portal)).status, 401);
 });
 
+test('editar datos del pasajero conserva la ficha digital y respeta la observación vigente', async () => {
+  await pool.query("update grupos set legacy_id='grupo-medico-prueba' where id=(select grupo_id from pasajeros where id=$1)", [pax]);
+  const stored = async () => (await pool.query('select revision, datos from fichas_medicas where pasajero_id=$1',[pax])).rows[0];
+  const snapshot = await stored();
+  const row = (await db.listPasajerosAdmin()).find(item => item.pasajero_uuid === pax);
+  const save = async ficha_medica_estado => {
+    const result = await db.savePasajerosAdmin([
+      {...row, nombre:'Nombre ficticio editado', ficha_medica_estado}
+    ]);
+    assert.equal(result.updated,1,JSON.stringify(result.failed));
+    return (await db.listPasajerosAdmin()).find(item => item.pasajero_uuid === pax);
+  };
+  const edited = await save('Pendiente');
+  assert.equal(edited.nombre,'Nombre ficticio editado');
+  assert.equal(edited.ficha_medica_estado,'Cargada');
+  assert.equal((await save('Observada')).ficha_medica_estado,'Observada');
+  assert.equal((await save('Pendiente')).ficha_medica_estado,'Observada');
+  assert.deepEqual(await stored(),snapshot);
+});
+
 test('la tabla no es legible desde el cliente y las hojas del panel no incluyen datos de salud', async () => {
   assert.equal((await pool.query("select relrowsecurity from pg_class where oid='fichas_medicas'::regclass")).rows[0].relrowsecurity, true);
   const sheet = await (await request('/api/google-sheets?sheet=PASAJEROS', null, admin)).text();

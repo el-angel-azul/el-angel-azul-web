@@ -6933,7 +6933,12 @@ ${renderTutorReviewForm(tutor)}
           if (response.status === 401) handleAdminSessionLost();
           if (!response.ok || !payload.ok || !Array.isArray(payload.pagos)) throw new Error(payload.error || "No se pudo consultar el registro de pagos.");
           const selected = adminPagoDraft?.pasajeroId ? adminPasajerosRows().find(({passenger,group}) => passengerPaymentKey(passenger,group) === adminPagoDraft.pasajeroId) : null;
-          adminPagoPassengerIds = new Map(passengers.map(passenger => [`${passenger.grupo_id}|${passenger.dni}`, passenger.id]));
+          const byGroupAndDni = new Map(passengers.map(row => [`${row.grupo_id}|${row.dni}`, row]));
+          adminPagoPassengerIds = new Map([...byGroupAndDni].map(([key, row]) => [key, row.id]));
+          for (const { group, passenger } of adminPasajerosRows()) {
+            const row = byGroupAndDni.get(`${group.id}|${passenger.dni}`);
+            if (row?.ficha_medica_estado) passenger.fichaMedica = row.ficha_medica_estado;
+          }
           if (selected) adminPagoDraft.pasajeroId = passengerPaymentKey(selected.passenger, selected.group);
           adminPagos = payload.pagos;
           adminPagosError = "";
