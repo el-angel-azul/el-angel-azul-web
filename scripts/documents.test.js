@@ -190,6 +190,32 @@ test('las adendas aprobadas se numeran sin reemplazar el contrato ni duplicar re
  await assert.rejects(pool.query('delete from adendas_contratos where contrato_id=$1',[contract]),/historial/);
 });
 
+test('el portal muestra el contrato firmado y solo las adendas publicadas del pasajero',async()=>{
+ const path=id=>'/api/portal/pasajeros/'+id+'/contrato';
+ assert.equal((await request(path(pax[0]),null,admin)).status,401);
+ assert.equal((await request(path(pax[1]),null,portal)).status,404);
+ const get=async()=>{
+   const response=await request(path(pax[0]),null,portal);
+   assert.equal(response.status,200,await response.clone().text());
+   return response.json();
+ };
+ assert.deepEqual(await get(),{ok:true,codigo_contrato:'DOCS-PRUEBA',firmado:null,adendas:[]});
+ const stored=await list('contratos',contract);
+ const {firmado,adendas}=await (await request('/api/admin/atencion/contratos/'+contract)).json();
+ const original=stored.documentos.find(row=>row.id===firmado.documento_id);
+ const published=stored.documentos.find(row=>row.id===adendas[0].documento_id);
+ assert.equal((await review(original,'aprobado',true)).status,200);
+ assert.equal((await review(published,'aprobado',true)).status,200);
+ const result=await get();
+ assert.deepEqual(result.firmado,{documento_id:original.id,fecha_firma:'2026-01-01',
+   producto:'Bariloche 2027',destino:'Bariloche 2027',temporada:null});
+ assert.deepEqual(result.adendas,[{numero:2,documento_id:published.id,fecha_firma:'2026-01-02'}]);
+ assert.equal((await request(ownList(pax[0])+'/'+original.id+'/archivo',null,portal)).status,200);
+ assert.equal((await request(ownList(pax[0])+'/'+adendas[1].documento_id+'/archivo',null,portal)).status,404);
+ const current=(await list('contratos',contract)).documentos.find(row=>row.id===original.id);
+ assert.equal((await review(current,'aprobado',false)).status,200);
+ assert.equal((await get()).firmado,null);
+});
 test('el reporte usa la temporada acordada del contrato firmado y no la del catálogo actualizado',async()=>{
  const root='/api/admin/comercial',id=crypto.randomUUID();
  assert.equal((await request(root,{id,colegioId:school,titulo:'Venta ficticia con firma',detalle:'Contacto de prueba'})).status,201);

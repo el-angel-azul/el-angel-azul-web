@@ -679,3 +679,15 @@ decisiones de Administración quedan en el panel del equipo.
 
 Suite local 331/331. Verificadas las solicitudes propias, el rechazo
 de una sesión ajena y la fecha local alrededor de medianoche UTC.
+
+### Contrato publicado en Mi viaje
+
+El portal muestra el código del contrato y enlaza el original firmado y
+las adendas publicadas. La identificación del producto y la temporada
+proviene de la versión firmada. Los enlaces reutilizan la descarga
+privada de documentos. Para aparecer en la sección, cada archivo
+requiere aprobación y visibilidad para la familia. El portal no recibe
+los datos de suscriptores ni las notas internas del contrato.
+
+Suite local 332/332. Se verificaron publicación, pertenencia, descarga,
+retiro de visibilidad y conservación del producto firmado.
