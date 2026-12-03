@@ -257,9 +257,15 @@ async function run() {
     await closing.getByRole('alert').getByText('Contá el efectivo en todas las monedas de la caja.').waitFor();
     await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
     await closing.getByLabel('Observación del cierre (opcional)').fill('Faltante ficticio de un peso al contar.');
+    const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
+    const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});
+    await page.route(closingHistoryEndpoint,failedClosingHistory);
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
     await desk.locator('[data-cash-history][open]').waitFor();
+    await desk.getByRole('alert').getByText('Cierres temporalmente no disponibles',{exact:true}).waitFor();
+    await page.unroute(closingHistoryEndpoint,failedClosingHistory);
+    await desk.getByRole('button',{name:'Reintentar consulta'}).click();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
 
     const shift=desk.locator('[data-cash-closed]').first();

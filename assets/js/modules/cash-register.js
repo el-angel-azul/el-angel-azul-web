@@ -319,7 +319,9 @@ function bindHistory(panel) {
       results.querySelector('[data-cash-prev]')?.addEventListener('click',()=>void search(pagina-1));
       results.querySelector('[data-cash-next]')?.addEventListener('click',()=>void search(pagina+1));
     } catch (error) {
-      results.textContent = error.message;
+      results.innerHTML = `<p role="alert">${escape(error.message)}</p>
+        <button type="button" class="admin-pasajeros-secondary" data-cash-retry>Reintentar consulta</button>`;
+      results.querySelector('[data-cash-retry]').onclick = () => void search(page);
     } finally {
       form.querySelector('fieldset').disabled = false;
     }

@@ -1460,3 +1460,7 @@ seis recorridos con datos ficticios.
 La prueba de Turismo también simula una respuesta perdida después de
 registrar un pago total. El formulario conserva el paquete y el importe,
 y el reintento deja un único movimiento confirmado en Caja.
+
+El historial de Caja permite reintentar la consulta de la misma página y
+período. Chrome simuló un 503 justo después del cierre y comprobó que el
+reintento recupera el arqueo y su observación. Pasaron los seis recorridos.
