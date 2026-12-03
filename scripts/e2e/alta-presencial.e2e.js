@@ -1,0 +1,121 @@
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-alta-42',
+  EAA_CAJA_USERS:'agente2',EAA_AGENTE2_PASSWORD:'Prueba-local-alta-caja-42'
+});
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const fixture=require('../helpers/ficha-ficticia');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+
+async function run(){
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const context=await browser.newContext({viewport:{width:390,height:844}});
+    await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const login=await context.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}
+    });
+    assert.equal(login.status(),200);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+
+    const unauthenticated=await browser.newContext();
+    const forged=await unauthenticated.request.post(origin+'/api/public/fichas',{
+      headers:{Origin:origin},data:{modalidad:'presencial'}
+    });
+    assert.equal(forged.status(),401);
+    await unauthenticated.close();
+
+    await page.goto(origin+'/admin/#/admin/atencion?vista=alta');
+    await page.getByRole('searchbox').fill('66727');
+    const nextPage=context.waitForEvent('page');
+    await page.getByRole('link',{name:'Completar ficha'}).click();
+    const formPage=await nextPage;
+    formPage.setDefaultTimeout(8000);
+    await formPage.getByText(/Inscripción presencial/).waitFor();
+    await formPage.getByRole('link',{name:'Completar mi ficha de adhesión'}).click();
+    const form=formPage.locator('[data-ficha-adhesion-form]');
+    await form.locator('[name="planPagoId"]').first().check();
+    const document='45996705';
+    const data=fixture({documento:document});
+    for(const [name,value] of Object.entries(data)) {
+      if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones','planPagoId'].includes(name)||value===undefined) continue;
+      const field=form.locator(`[name="${name}"]`);
+      if(!await field.count()) continue;
+      if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
+      else await field.fill(String(value));
+    }
+    for(const [name,value] of Object.entries({pasajeroNacimiento:'2015-03-14',responsableNacimiento:data.responsableNacimiento})) {
+      const [year,month,day]=value.split('-');
+      const group=form.locator(`[data-dob-group="${name}"]`);
+      await group.locator('[data-dob-day]').fill(day);
+      await group.locator('[data-dob-month]').fill(month);
+      await group.locator('[data-dob-year]').fill(year);
+    }
+    await form.locator('[data-ficha-signature-text]').fill('María Prueba');
+    await form.locator('[name="aceptaCondiciones"]').check();
+    await form.locator('[type="submit"]').click();
+    await formPage.getByText('Recibimos tu ficha correctamente.').waitFor();
+    const {rows:[submitted]}=await pool.query(`select f.id,i.origen,i.pasajero_id,i.plan_pago_id
+      from fichas_adhesion f join inscripciones i on f.inscripcion_id=i.id where f.pasajero_numero_documento=$1`,[document]);
+    assert.equal(submitted.origen,'admin_manual');
+    assert.equal(submitted.pasajero_id,null);
+    const {rows:[event]}=await pool.query("select actor_username from eventos_administrativos where entidad_id=$1 and accion='registrar_presencial'",[submitted.id]);
+    assert.equal(event.actor_username,'agente1');
+    console.log('ok | Firma, canal presencial y actor registrados, sin crear la cuenta antes de revisar');
+
+    await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
+    const search=page.getByRole('searchbox');
+    await search.fill(document);
+    await page.getByRole('button',{name:'Buscar'}).click();
+    await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
+    await page.getByText(/Recibida.*Presencial/).waitFor();
+    const review=page.locator('[data-at-review]');
+    await review.locator('[name="estado"]').selectOption('aprobada');
+    await review.getByRole('button',{name:'Guardar revisión'}).click();
+    await review.getByRole('alert').waitFor();
+    await review.locator('[name="familiaConfirmo"]').check();
+    await review.getByRole('button',{name:'Guardar revisión'}).click();
+    await page.getByRole('link',{name:'Abrir pasajero'}).click();
+    await page.getByRole('link',{name:'Chequera y pagos'}).click();
+    await page.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
+    const {rows:[approved]}=await pool.query(`select i.pasajero_id,a.plan_id from fichas_adhesion f
+      join inscripciones i on i.id=f.inscripcion_id join cuentas_pasajeros_vigentes a using(pasajero_id)
+      where f.id=$1 and f.estado_revision='aprobada'`,[submitted.id]);
+    assert.equal(approved.plan_id,submitted.plan_pago_id);
+    const {rows:[counts]}=await pool.query(`select
+      (select count(*)::int from contratos_individuales where pasajero_id=$1) as contratos,
+      (select count(*)::int from pagos_manuales where pasajero_id=$1) as cobros`,[approved.pasajero_id]);
+    assert.deepEqual(counts,{contratos:1,cobros:0});
+    const cashier=await browser.newContext();
+    const cashLogin=await cashier.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente2',password:process.env.EAA_AGENTE2_PASSWORD}
+    });
+    assert.equal(cashLogin.status(),200);
+    const collection=await cashier.request.get(origin+'/api/admin/caja/pasajeros?q='+document);
+    assert.equal(collection.status(),200);
+    const {pasajeros}=await collection.json();
+    assert.ok(pasajeros.some(row=>row.id===approved.pasajero_id&&row.habilitado));
+    await cashier.close();
+    console.log('ok | Atención confirma condiciones, crea el contrato individual y habilita el cobro en Caja');
+    console.log('2/2 aprobados; solo PGlite.');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});

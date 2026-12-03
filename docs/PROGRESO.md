@@ -792,3 +792,18 @@ cuando se autorice la publicación.
 
 Suite local 336/336 y 29 enlaces internos verificados. Siguiente prueba
 integrada: alta presencial, revisión y aprobación desde Atención.
+
+### Alta presencial con origen y auditoría
+
+Nueva ficha de Atención abre el formulario compartido con modalidad
+presencial, exige sesión de Atención o Administrador y usa el enlace
+vigente del contrato. La transacción registra el origen presencial y
+el actor junto con la ficha firmada. Atención ve el canal al revisar.
+
+Chrome verificó la ficha firmada en una pantalla móvil, el rechazo
+sin sesión, la confirmación obligatoria de las condiciones, la creación
+del contrato individual y la chequera, y la habilitación para cobrar
+con el perfil Caja. El circuito aprobado no crea un cobro.
+
+Suite local 336/336, alta presencial en Chrome 2/2 y regresión de
+inscripción web por contrato 11/11.

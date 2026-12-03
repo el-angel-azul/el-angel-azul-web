@@ -1127,6 +1127,17 @@ async function handlePublicFicha(req, res) {
     return json(res, 429, { ok: false, error: "Se alcanzó el límite de envíos. Probá de nuevo más tarde o consultanos por WhatsApp." });
   }
   const body = await readJsonBody(req, MAX_FICHA_BODY_BYTES);
+  const presencial = body?.modalidad === "presencial" ? currentAdminSession(req) : null;
+  if (body?.modalidad === "presencial" && !presencial) {
+    return json(res,401,{ok:false,error:"Iniciá sesión en Atención para registrar una inscripción presencial."});
+  }
+  if (presencial && !["admin","atencion"].includes(presencial.role)) {
+    return json(res,403,{ok:false,error:"Tu cuenta no puede registrar inscripciones presenciales."});
+  }
+  if (presencial && !body.inscripcionCodigo) {
+    return json(res,400,{ok:false,error:"Elegí un contrato desde Atención para registrar la inscripción presencial."});
+  }
+
   // Primera pasada sin planes: descarta fichas incompletas antes de tocar la
   // base. El plan se valida en la segunda pasada, con los planes reales del
   // contrato.
@@ -1172,7 +1183,7 @@ async function handlePublicFicha(req, res) {
       firmaSubida = await storage.subirFirma(validacion.datos.firma, crypto.randomUUID());
       validacion.datos.firma = firmaSubida;
     }
-    guardada = await db.insertFichaPublica(validacion.datos, contexto);
+    guardada = await db.insertFichaPublica(validacion.datos, contexto, presencial?.user);
   } catch (error) {
     // La ficha no se guardó: la firma ya subida quedaría huérfana en el bucket.
     if (firmaSubida) {

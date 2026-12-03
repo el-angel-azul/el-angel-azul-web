@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=propuestas"],
-          ["script", "assets/js/modules/attention.js?v=prevision-mora"]
+          ["script", "assets/js/modules/attention.js?v=alta-presencial"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -8397,7 +8397,8 @@ ${renderTutorReviewForm(tutor)}
           colegioNombre: params.get("colegioNombre") || params.get("colegioTexto") || "",
           grado: params.get("grado") || "",
           division: params.get("division") || "",
-          ...(params.get("contrato") ? { inscripcionCodigo: params.get("contrato") } : {})
+          ...(params.get("contrato") ? { inscripcionCodigo: params.get("contrato") } : {}),
+          ...(params.get("modalidad")==="presencial" ? { modalidad:"presencial" } : {})
         };
       }
 
@@ -8540,7 +8541,7 @@ ${renderTutorReviewForm(tutor)}
                 <strong>${escapeHtml(contexto.colegioNombre)} · ${escapeHtml(contexto.nivel)} ${escapeHtml(contexto.grado)} ${escapeHtml(contexto.division)}</strong>
                 <p>${escapeHtml(contexto.destino)} ${escapeHtml(contexto.anio)} · Contrato: <strong data-ficha-contrato>${contexto.colegioId ? "buscando…" : "se vincula en administración"}</strong></p>
                 ${["colegio", "nivel", "grado", "division", "destino", "anio"].map(fichaCampoError).join("")}
-                <a class="ficha-adhesion-context-edit" href="#/inscripcion?${escapeHtml(contexto.inscripcionCodigo ? new URLSearchParams({contrato:contexto.inscripcionCodigo}).toString() : new URLSearchParams(contexto).toString())}">${contexto.inscripcionCodigo ? "Revisar grupo del enlace" : "Cambiar viaje o colegio"}</a>
+                <a class="ficha-adhesion-context-edit" href="#/inscripcion?${escapeHtml(contexto.inscripcionCodigo ? new URLSearchParams({contrato:contexto.inscripcionCodigo,...(contexto.modalidad?{modalidad:contexto.modalidad}:{})}).toString() : new URLSearchParams(contexto).toString())}">${contexto.inscripcionCodigo ? "Revisar grupo del enlace" : "Cambiar viaje o colegio"}</a>
               </div>
               <div class="ficha-adhesion-help" data-reveal-light>
                 <strong>Antes de empezar</strong>
@@ -9214,7 +9215,7 @@ ${renderTutorReviewForm(tutor)}
         // navegador; consulta colegios y contrato exacto en /api/public/*.
         if (path === "/inscripcion") {
           if (currentHashParams().get("contrato")) {
-            window.ElAngelAzulEnrollment.open(document.getElementById("app"), currentHashParams().get("contrato"));
+            window.ElAngelAzulEnrollment.open(document.getElementById("app"), currentHashParams().get("contrato"),currentHashParams().get("modalidad")==="presencial");
             return;
           }
           renderInscripcion();
