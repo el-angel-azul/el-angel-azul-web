@@ -3191,116 +3191,6 @@
         return window.ElAngelAzulGroups.normalizeGroup(group);
       }
 
-      function createAdminPasajerosSeedPassenger({ nivel, year, schoolIndex, divisionIndex, passengerIndex, groupId }) {
-        const firstNames = [
-          "Martina", "Benjamín", "Sofía", "Tomás", "Valentina", "Mateo", "Camila", "Nicolás",
-          "Abril", "Joaquín", "Olivia", "Felipe", "Renata", "Thiago", "Alma", "Bruno"
-        ];
-        const lastNames = [
-          "Gómez", "Pérez", "Ramírez", "Torres", "Núñez", "Fernández", "Acosta", "Medina",
-          "Silva", "López", "Molina", "Benítez", "Vera", "Castro", "Arias", "Romero"
-        ];
-        const base = nivel === "Primaria" ? 46000000 : 43000000;
-        const dni = String(base + ((year - 2024) * 10000) + (schoolIndex * 1000) + (divisionIndex * 100) + passengerIndex + 1);
-        const responsableDni = String(28000000 + ((year - 2024) * 8000) + (schoolIndex * 700) + (divisionIndex * 80) + passengerIndex + 11);
-        const nameIndex = ((year - 2024) + schoolIndex + divisionIndex + passengerIndex) % firstNames.length;
-        const lastNameIndex = ((year - 2024) * 2 + schoolIndex + divisionIndex + passengerIndex) % lastNames.length;
-        const paymentStates = ["Al día", "Pendiente", "Vencido", "Al día"];
-        const docStates = ["Completa", "Pendiente", "Completa", "Observada"];
-        const fichaStates = ["Cargada", "Pendiente", "Cargada", "Observada"];
-        const paymentStatus = paymentStates[(schoolIndex + divisionIndex + passengerIndex) % paymentStates.length];
-        const paidByStatus = {
-          "Al día": "500000",
-          Pendiente: "166666",
-          Vencido: "83333"
-        };
-        const month = String(((schoolIndex + divisionIndex + passengerIndex) % 9) + 1).padStart(2, "0");
-        const day = String(((year + schoolIndex + divisionIndex + passengerIndex) % 26) + 1).padStart(2, "0");
-        return {
-          nombre: `${firstNames[nameIndex]} ${lastNames[lastNameIndex]}`,
-          dni,
-          contratoId: `contrato-${groupId}`,
-          codigoContrato: `CON-${year}-${nivel.slice(0, 3).toUpperCase()}-${String(schoolIndex + 1).padStart(2, "0")}-${divisionIndex === 0 ? "A" : "B"}`,
-          nacimiento: nivel === "Primaria" ? `${year - 12}-${month}-${day}` : `${year - 18}-${month}-${day}`,
-          telefono: `3794${dni.slice(-6)}`,
-          responsable: `${lastNames[(lastNameIndex + 3) % lastNames.length]} ${firstNames[(nameIndex + 4) % firstNames.length]}`,
-          responsableDni,
-          responsableTelefono: `3795${responsableDni.slice(-6)}`,
-          vinculo: passengerIndex % 2 === 0 ? "Madre" : "Padre",
-          responsableCuilCuit: passengerIndex % 2 === 0 ? `20-${responsableDni}-3` : "Pendiente",
-          fichaMedica: fichaStates[(schoolIndex + divisionIndex + passengerIndex) % fichaStates.length],
-          pago: paymentStatus,
-          documentacion: docStates[(schoolIndex + divisionIndex + passengerIndex) % docStates.length],
-          estado: "Activo",
-          valorViaje: "1500000",
-          sena: "0",
-          cuotas: "18",
-          pagado: paidByStatus[paymentStatus] || "0",
-          saldo: String(1500000 - Number(paidByStatus[paymentStatus] || 0)),
-          planPago: "Regular",
-          proximaCuota: paymentStatus === "Vencido" ? `${year}-06-10` : `${year}-07-10`,
-          observaciones: "Pasajero ficticio para prueba de organización."
-        };
-      }
-
-      function createAdminPasajerosSeed() {
-        const years = [2024, 2025, 2026, 2027, 2028];
-        const divisions = ["A", "B"];
-        const schoolsByLevel = {
-          Primaria: [
-            "Colegio Río Paraná",
-            "Escuela Normal Primaria",
-            "Instituto Santa Clara",
-            "Colegio San José Primario",
-            "Escuela Belgrano Primaria"
-          ],
-          Secundaria: [
-            "Colegio San Martín",
-            "Colegio Belgrano",
-            "Instituto Santa Ana",
-            "Colegio Nacional",
-            "Instituto San Gabriel"
-          ]
-        };
-        const demo = [];
-        Object.entries(schoolsByLevel).forEach(([nivel, schools]) => {
-          years.forEach((year) => {
-            const viaje = nivel === "Primaria" ? `Carlos Paz ${year}` : `Bariloche ${year}`;
-            const curso = nivel === "Primaria" ? "6to grado" : "5to año";
-            schools.forEach((colegio, schoolIndex) => {
-              divisions.forEach((division, divisionIndex) => {
-                const groupId = adminPasajerosGroupId(nivel, viaje, colegio, curso, division);
-                demo.push(normalizeAdminPasajerosGroup({
-                  id: groupId,
-                  nivel,
-                  viaje,
-                  colegio,
-                  curso,
-                  division,
-                  pasajerosEsperados: nivel === "Primaria" ? 24 + schoolIndex : 28 + schoolIndex,
-                  pasajeros: [0, 1].map((passengerIndex) => createAdminPasajerosSeedPassenger({
-                    nivel,
-                    year,
-                    schoolIndex,
-                    divisionIndex,
-                    passengerIndex,
-                    groupId
-                  }))
-                }));
-              });
-            });
-          });
-        });
-        return demo;
-      }
-
-      function createAdminContratosSeed(groups = createAdminPasajerosSeed()) {
-        return groups.map((group) => ({
-          ...adminContratoFromGroup(group, new Date().toISOString()),
-          observaciones: "Contrato ficticio generado para pruebas del panel."
-        }));
-      }
-
       const adminPasajerosCollection = window.ElAngelAzulPersistence.collection({
         key: ADMIN_PASAJEROS_STORAGE_KEY,
         privateData: true,
@@ -3644,27 +3534,9 @@
         if (googleSheetsHydrated && !force) return true;
         try {
           const adminEntry = isAdminEntry();
-          // Las páginas públicas solo necesitan GRUPOS/CONTRATOS para el
-          // matching de inscripción. PASAJEROS, FICHAS_ADHESION y TURISMO
-          // admin son privados: no se solicitan fuera del panel, evitando
-          // 401 esperados y evitando tocar sus caches locales.
-          // FIX pérdida de datos: un fetch que FALLA de verdad (Sheets caído,
-          // credenciales rotas) caía en el mismo catch(() => []) que una hoja
-          // realmente vacía o que el 401 esperado en público - las tres cosas
-          // quedaban indistinguibles. Dos problemas reales de esto:
-          // 1) Como cada sección del admin es un HTML separado (cualquier
-          //    navegación re-hidrata), un error transitorio de Sheets pisaba
-          //    pasajeros/contratos reales (ej. un pasajero recién aprobado
-          //    desde una ficha) con la base demo ficticia.
-          // 2) En Inscripción pública, Pasajeros SIEMPRE da 401 (no hay
-          //    sesión) - eso disparaba la rama de "no hay pasajeros" ANTES de
-          //    llegar a aplicar los Grupos/Contratos reales recién traídos,
-          //    así que el buscador de contrato activo nunca llegaba a usar
-          //    los datos reales de Sheets, solo la semilla ficticia.
-          // Ahora un fetch fallido devuelve null (no []) para distinguirlo de
-          // "la hoja está vacía de verdad", y Grupos/Contratos (siempre
-          // públicas) se aplican apenas se leen bien, sin depender de si
-          // Pasajeros/Fichas están disponibles en esta página.
+          // Las colecciones de administración solo se consultan desde el panel.
+          // Una lectura fallida devuelve null. Una respuesta vacía también es
+          // válida y reemplaza la colección de la consulta anterior.
           const [grupos, contratos, pasajeros, fichas, turismo, fichasTutor, colegios, planesPago] = await Promise.all([
             adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
             adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
@@ -3690,17 +3562,14 @@
           if (grupos === null || contratos === null) {
             googleSheetsSyncState = {
               status: "error",
-              message: "No se pudo leer Grupos/Contratos desde la base de datos. Se mantienen los datos guardados localmente."
+              message: "No se pudo leer Grupos/Contratos desde la base de datos. Se mantiene la última consulta disponible en esta sesión."
             };
             return false;
           }
-          // En el admin sí hay sesión: si Pasajeros/Fichas igual fallan, es un
-          // error real (no el 401 esperado de páginas públicas) - no pisar
-          // datos reales con la semilla ficticia ni con listas vacías.
           if (adminEntry && [pasajeros, fichas, turismo, fichasTutor, colegios, planesPago].some((rows) => rows === null)) {
             googleSheetsSyncState = {
               status: "error",
-              message: "No se pudo leer Pasajeros/Fichas/Turismo/Colegios/Planes desde la base de datos. Se mantienen los datos guardados localmente."
+              message: "No se pudo leer Pasajeros/Fichas/Turismo/Colegios/Planes desde la base de datos. Se mantiene la última consulta disponible en esta sesión."
             };
             return false;
           }
@@ -3719,19 +3588,8 @@
             localStorage.setItem(ADMIN_TURISMO_STORAGE_KEY, JSON.stringify(adminTurismoTrips, null, 2));
             googleSheetsHydrating = false;
           }
-          // pasajeros/fichas null acá solo pasa en páginas públicas (401
-          // esperado, ya se descartó el caso admin arriba) - se tratan como
-          // "sin datos de pasajeros visibles", nunca como excusa para pisar
-          // lo que haya. Grupos/Contratos reales se aplican igual.
           const pasajerosRows = adminEntry ? (pasajeros || []) : [];
           const fichasRows = adminEntry ? (fichas || []) : [];
-          // Migración a Supabase (24/07): antes, una respuesta real pero
-          // vacía de Pasajeros (tabla real sin filas todavía, no un error de
-          // red) disparaba una siembra de pasajeros/contratos FICTICIOS y los
-          // guardaba como si fueran reales. Con las tablas arrancando vacías
-          // sin backfill, eso habría contaminado el admin real el día del
-          // corte. Una hoja/tabla real vacía se trata igual que cualquier
-          // otro conteo: se aplica tal cual, sin inventar datos.
           applyGoogleSheetsRows({
             grupos,
             contratos,

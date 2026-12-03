@@ -1051,3 +1051,7 @@ Los indicadores de documentación general pendiente y pasajeros sin plan confirm
 ### Regreso al listado de Atención
 
 Al abrir un pasajero o una inscripción desde la lista, el enlace de regreso conserva la búsqueda, el filtro y la página. Se verificó en Chrome que una búsqueda ficticia por CUIL con filtro de documentación se mantiene al abrir un pasajero, consultar la chequera y volver.
+
+### Datos de ejemplo fuera del panel operativo
+
+Se retiraron los generadores en desuso de pasajeros, contratos y saldos ficticios del código del panel. La demo local sigue usando su semilla explícita en PGlite. Ante un error de lectura, el panel indica que conserva la última consulta de la sesión. Pasaron los 338 tests de Node y los 75 casos de Chrome del panel administrativo.
