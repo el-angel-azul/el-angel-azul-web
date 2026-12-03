@@ -1999,3 +1999,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   ya no muestra una lista de pasajeros sin coincidencia. La prueba HTTP
   conserva las búsquedas por contrato, nombre invertido y tutor vinculado.
   Pasaron las 349 pruebas locales.
+- La búsqueda también encuentra vocales con tilde o diéresis aunque se
+  escriban sin acento. La prueba HTTP local encuentra a Ángela Secundário
+  por apellido y nombre sin tildes y devuelve la grafía registrada.
+  Pasaron las 349 pruebas de `npm run check`.
