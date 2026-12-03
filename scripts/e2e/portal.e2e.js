@@ -17,7 +17,7 @@ async function seed(context){
  plan=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Dos cuotas de prueba',2) returning id",[contract])).rows[0].id;
  for(let i=0;i<3;i++){const person=(await pool.query('insert into personas(nombre,apellido,numero_documento) values($1,$2,$3) returning id',[['Lucía','Matías','Ajeno'][i],'González de Prueba',String(45111222+i)])).rows[0].id;pax.push((await pool.query('insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id) values($1,$2,$3,$4,$5,$6) returning id',['portal-pax-'+i,person,trip,group,contract,plan])).rows[0].id);}
  guardian=(await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;for(const id of pax.slice(0,2))await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)",[id,guardian]);
- const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:shift(-35),monto:'40'},{concepto:'Segunda cuota',vencimiento:shift(60),monto:'60.01'}]}})).json()).plan;
+ const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:shift(-35),monto:'40',segundoVencimiento:shift(-20),recargoSegundo:'25'},{concepto:'Segunda cuota',vencimiento:shift(60),monto:'60.01'}]}})).json()).plan;
  assert.equal((await context.request.post(base+'/api/admin/finanzas/pasajeros/'+pax[0]+'/confirmar',{headers:{Origin:base},data:{planId:plan,version:saved.version,planVersion:saved.planVersion}})).status(),201);await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values(gen_random_uuid(),$1,'2026-11-27',1234,'transferencia','Cobro ficticio','admin')",[pax[0]]);
  await delinquency.configure(contract,{
   vigenteDesde:shift(-40),calendarioHasta:shift(90),diasHabiles:10,feriados:[]
@@ -108,6 +108,7 @@ async function seed(context){
   const notice=client.locator('.portal-payment-notice');
   await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
   assert.match(await notice.innerText(),/40,00/);
+  assert.doesNotMatch(await notice.innerText(),/65,00/);
   assert.match(await notice.innerText(),/solo las cuotas vencidas, sin recargo/);
   await notice.getByRole('button',{name:'Ver cuotas y pagos'}).click();
   assert.equal(await client.evaluate(()=>document.activeElement.textContent),'Plan de pago');

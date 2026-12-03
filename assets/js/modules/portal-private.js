@@ -57,7 +57,7 @@
     const [account,paymentData]=await Promise.all([request(`/api/portal/pasajeros/${passenger.id}/cuenta`),request(`/api/portal/pasajeros/${passenger.id}/pagos`)]);if(ticket!==generation||!root.isConnected)return;
     const mora = account.mora?.estado;
     const overdue = account.cuotas.filter(row=>row.estado==='vencida');
-    const overdueTotal = overdue.reduce((total,row)=>total+BigInt(row.pendiente_centavos),0n);
+    const overdueTotal = account.mora?.vencido_centavos ?? overdue.reduce((total,row)=>total+BigInt(row.pendiente_centavos),0n);
     const paymentNotice = mora==='pendiente_rehabilitacion' ? {
       title:'Falta la rehabilitación del viaje',text:'Las cuotas vencidas están pagadas. Caja todavía debe rehabilitar el viaje para que puedas viajar.'
     } : overdue.length ? {

@@ -1560,3 +1560,7 @@ Pasaron 343 pruebas de Node y las suites de alta presencial y panel en Chrome.
 El aviso de suspensión en Mi viaje precisa que la rehabilitación exige
 pagar solo las cuotas vencidas, sin recargo, y pedir confirmación en Caja.
 Pasaron las suites de portal y seguimiento presencial de mora en Chrome.
+Mi viaje usa el saldo vencido calculado por el servidor cuando existe.
+Chrome verificó que una cuota ficticia de $40 con segundo importe de
+$65 sigue mostrando $40 para rehabilitar. Pasaron Portal, Caja y Atención
+mora con datos ficticios.
