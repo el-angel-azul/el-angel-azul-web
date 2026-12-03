@@ -78,7 +78,11 @@ async function capture(page,name) {
     await loginPage.goto(base+'/#/admin');
     await loginPage.locator('[data-admin-login-form]').waitFor();
     assert.equal(await loginPage.locator('.admin-login-logo-link img').getAttribute('src'),'assets/img/logo-completo-azul.svg');
-    assert.equal(await loginPage.locator('.admin-login-highlights span').count(),6);
+    const highlights=await loginPage.locator('.admin-login-highlights > span').allTextContents();
+    for(const label of ['Operaciones','Caja','Comercial estudiantil','Atención estudiantil','Inscripciones','Colegios y grupos','Pasajeros','Pagos','Paquetes turísticos','Configuración']) {
+      assert.ok(highlights.some(text=>text.trim()===label),label);
+    }
+    assert.equal(new Set(highlights).size,highlights.length);
     const geometry=await loginPage.locator('.admin-login-card').evaluate(el=>({width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollWidth,viewport:innerWidth,small:[...el.querySelectorAll('button,input')].filter(n=>n.getBoundingClientRect().height<44).length}));
     assert.ok(geometry.scroll<=geometry.viewport+1,JSON.stringify(geometry));
     assert.equal(geometry.small,0);
@@ -101,7 +105,12 @@ async function capture(page,name) {
     assert.equal(await loginPage.locator('[type="submit"]').isDisabled(),true);
     assert.equal(await loginPage.locator('[data-admin-password-toggle]').isEnabled(),true);
     await loginPage.locator('.admin-main').waitFor();
-    assert.equal(await loginPage.locator('.admin-sidebar nav a').count(),6);
+    const links=await loginPage.locator('.admin-sidebar nav a').evaluateAll(anchors=>anchors.map(a=>new URL(a.href).hash));
+    for(const route of ['admin','admin/operaciones','admin/caja','admin/comercial','admin/atencion','admin/pasajeros']) {
+      assert.ok(links.includes('#/'+route),route);
+    }
+    assert.equal(new Set(links).size,links.length);
+    assert.equal(await loginPage.locator('.admin-shell-header a[href="#/admin/configuracion"]').count(),1);
   });
   await loginContext.close();
   const context=await browser.newContext();

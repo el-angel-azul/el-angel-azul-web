@@ -702,3 +702,19 @@ desde un viewport móvil, la consulta de solicitudes y la revisión
 de comprobantes desde Caja. El guion anterior apuntaba esa revisión
 a Pasajeros. También se corrigió la espera del caso de foto para
 verificar la respuesta de subida y evitar leer un aviso anterior.
+
+### Validación adicional de formularios, Turismo y panel
+
+179 casos adicionales en Chrome: ficha de adhesión 58/58,
+ficha médica 6/6, colegios 6/6, catálogo 12/12, catálogo operativo
+9/9, información del contrato 7/7, tutores 8/8 y panel 73/73.
+Con los 57 del tramo previo, los 13 guiones registran 236 casos
+aprobados. El guion de adhesión simula el almacenamiento para
+forzar fallas de red y de guardado. La inscripción por contrato
+también se verificó con PGlite en el tramo previo.
+
+La prueba de acceso conservaba el número de módulos de una versión
+anterior. Ahora verifica los nombres y destinos de las secciones,
+el acceso a Configuración desde la cabecera, la apertura de sesión
+y las dimensiones de los controles. La exportación usa una copia
+temporal de la versión de XLSX que ya usa el proyecto.
