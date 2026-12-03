@@ -2291,3 +2291,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cuota vencida dentro del plazo de gracia, y verifica la cotización en Mi viaje.
 - Pasaron las 350 pruebas de `npm run check` y las 21 suites de Chrome con
   datos ficticios. La exportación usó la copia local de la biblioteca de Excel.
+- En la rama verificada también pasaron las 45 pruebas de Atención, Caja,
+  ficha médica y Mi viaje con PostgreSQL local descartable. Se volvió a
+  comprobar el rechazo de una aprobación incompleta en Atención, la
+  unicidad de cobros y la pertenencia del tutor antes de descargar archivos.
