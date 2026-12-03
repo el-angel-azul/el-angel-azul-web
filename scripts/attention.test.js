@@ -71,6 +71,14 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
  assert.match(legacy.failed[0].error,/La ficha ya está aprobada/);
  assert.equal((await get('/fichas/'+fichaId)).ficha.estado_revision,'aprobada');
  assert.equal((await get('/pasajeros/'+pax)).cuenta.cuenta.id,data.cuenta.cuenta.id);
+ const edit=await db.updateFichasAdmin([{
+   id:fichaId,estado_revision:'aprobada',colegio_id:randomUUID(),plan_pago_id:randomUUID(),
+   pasajero_dni:'11111111',observaciones:'Revisión documental ficticia'
+ }],'admin');
+ assert.equal(edit.updated,1,JSON.stringify(edit.failed));
+ const saved=(await get('/fichas/'+fichaId)).ficha;
+ assert.deepEqual([saved.pasajero_id,saved.colegio_id,saved.plan_pago_id],[pax,school,plan]);
+ assert.equal(saved.observaciones,'Revisión documental ficticia');
 });
 test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta ni cambiar plan o dar de baja',async()=>{
  assert.equal((await pool.query("select relrowsecurity from pg_class where relname='atencion_seguimientos'")).rows[0].relrowsecurity,true);

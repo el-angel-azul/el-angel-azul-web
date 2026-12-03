@@ -1542,3 +1542,6 @@ adhesión aprobada. El servidor bloquea el cambio y conserva la cuenta.
 Pasaron 41 pruebas de Atención, el adaptador anterior, colegios y envíos
 simultáneos. La consolidación completa de la aprobación anterior sigue
 pendiente de validar con las fichas históricas.
+Una edición documental de una ficha aprobada conserva su asignación
+si ya tiene pasajero vinculado. Pasaron 32 pruebas en PGlite y las 20
+de Atención en PostgreSQL 16 temporal.
