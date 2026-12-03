@@ -1653,3 +1653,8 @@ panel y pasaron las siete comprobaciones de Chrome.
 Las páginas del anexo médico incluyen nombre, documento y numeración.
 Una sección que continúa en otra hoja repite su título. Se revisaron
 las páginas del ejemplo extenso y pasaron las ocho pruebas del servidor.
+
+La revisión integral de `0b14a28` pasó 346 pruebas en Node y 21 suites de
+Chrome. La demo actualizada en el puerto 62198 respondió HTTP 200 en
+`/admin/`. La revisión visual del PDF médico fue digital y se hizo con
+datos ficticios en papel oficio de 216 × 330 mm.
