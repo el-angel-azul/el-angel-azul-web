@@ -24,7 +24,7 @@ async function run(){
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool,{withDeparture:true});
+    await seedStudentDemo(pool,{withDeparture:true,withDelinquency:true});
     const {rows:[departure]}=await pool.query('select id,fecha_salida::text from contingentes');
     await pool.query('update contingentes set capacidad=2 where id=$1',[departure.id]);
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -50,6 +50,11 @@ async function run(){
     const passenger=control.getByRole('row').filter({hasText:'Lucía Demo Villa Carlos Paz'});
     await passenger.getByText('Ficha médica: Pendiente').waitFor();
     assert.doesNotMatch(await passenger.innerText(),/Saldo:|\$/);
+    await passenger.getByText('Revisar la ficha médica',{exact:true}).waitFor();
+    const suspended=control.getByRole('row').filter({hasText:'Bruno Demo Villa Carlos Paz'});
+    await suspended.getByText('Bloqueado',{exact:true}).waitFor();
+    await suspended.getByText('Debe resolverlo Caja',{exact:true}).waitFor();
+    assert.doesNotMatch(await suspended.innerText(),/Saldo:|\$/);
     await operations.getByRole('searchbox').fill('Lucía');
     await operations.getByRole('button',{name:'Consultar'}).click();
     await passenger.waitFor();

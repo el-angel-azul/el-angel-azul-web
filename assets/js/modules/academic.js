@@ -77,6 +77,11 @@
     const medical = {cargada:'Cargada',pendiente:'Pendiente',observada:'Observada'};
     const requirements = {dni_frente:'DNI frente',dni_dorso:'DNI dorso',ficha_medica:'Ficha médica adjunta',
       autorizacion:'Autorización',comprobante_pago:'Comprobante de transferencia',otro:'Otro documento'};
+    const controlReasons = {
+      salida_inactiva:'Salida inactiva',pasajero_baja:'Pasajero dado de baja',inscripcion_inactiva:'Inscripción sin activar',
+      caja:'Debe resolverlo Caja',sin_fecha:'Falta fecha de salida',cuenta:'Revisar la cuenta con Administración',
+      ficha_medica:'Revisar la ficha médica',documentacion:'Revisar la documentación'
+    };
     const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
     const choices = standaloneId ? [] : state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
     root.innerHTML = `${standaloneId?`<nav class="academic-tabs" aria-label="Vista de la salida"><a href="#/admin/operaciones">Volver a salidas</a>
@@ -117,7 +122,8 @@
                 <span>Ficha médica: ${escape(medical[row.ficha_medica_estado] || 'Por revisar')}</span>
                 ${row.requisitos.length ? `<details><summary>Requisitos del contrato</summary>
                   <ul>${row.requisitos.map(item=>`<li>${escape(requirements[item.tipo] || item.tipo)} · ${escape(item.estado)}</li>`).join('')}</ul></details>`:''}</td>
-              <td><strong>${escape(control[row.control])}</strong></td>
+              <td><strong>${escape(control[row.control])}</strong>
+                ${(row.motivos_control||[]).filter(reason=>controlReasons[reason]).map(reason=>`<span>${escape(controlReasons[reason])}</span>`).join('')}</td>
             </tr>`).join('')}</tbody></table></div>` : '<p>No hay pasajeros asignados que coincidan con la búsqueda.</p>'}
           ${offset ? '<button type="button" data-departure-prev>Anterior</button>' : ''}
           ${data.siguiente!==null ? '<button type="button" data-departure-next>Siguiente</button>' : ''}`;

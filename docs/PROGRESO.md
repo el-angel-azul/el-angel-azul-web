@@ -961,3 +961,7 @@ El panel distingue la proyección actual del cálculo guardado al confirmar los 
 ### Ejecución local consolidada
 
 El comando `npm run test:e2e` ejecuta las suites de navegador y admite nombres para repetir un circuito. En esta revisión pasaron los 337 tests de `npm run check` y las 21 suites de Chrome. La demo actual se inició en el puerto 3111 con PGlite, acceso local y el escenario de mora. Los comandos y dependencias de prueba quedaron en [Núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
+
+### Motivos en el control previo a la salida
+
+El servidor deriva el estado y sus motivos de las mismas condiciones. Operaciones distingue cuándo debe revisar la ficha médica o la documentación, consultar la cuenta con Administración o derivar un bloqueo a Caja. Chrome verificó un pasajero pendiente de revisión médica y otro suspendido por mora con el perfil operativo. Pasaron las tres comprobaciones de Operaciones y los 14 tests de organización académica y mora.
