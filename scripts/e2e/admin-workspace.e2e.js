@@ -194,6 +194,8 @@ async function capture(page,name) {
     await page.getByRole('status').filter({hasText:'Pago guardado'}).waitFor();
     const payments=await (await context.request.get(base+'/api/admin/pagos')).json();
     assert.equal(payments.pagos.length,1);assert.equal(Number(payments.pagos[0].monto_centavos),1250050);
+    assert.equal(payments.pagos[0].caja_sesion_id,null);
+    await page.getByRole('row').filter({hasText:'REF-UI-001'}).getByText('Registro sin turno de Caja',{exact:true}).waitFor();
     assert.match(await page.locator('.admin-payment-dashboard').innerText(),/12\.500,50/);
     await page.reload();await page.locator('[data-payment-profile]').first().click();
     await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.locator('[data-pax-tab="pagos"]').click();
@@ -326,7 +328,7 @@ async function capture(page,name) {
     const {rows:[created]}=await pool.query(`select p.id from pasajeros p join personas pe
       on pe.id=p.persona_id where pe.numero_documento='45222333'`);
     assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'),created.id);
-    await cashier.getByText('El pasajero debe estar aprobado y tener un plan confirmado para cobrar.').waitFor();
+    await cashier.getByText('El pasajero está registrado, pero falta confirmar su plan. Derivalo a Atención antes de cobrar.').waitFor();
   });
   await caso('Exportación: informa si falta la herramienta y descarga columnas reales de pasajeros',async()=>{
     await pool.query(`insert into clientes_estudiantiles (persona_id, numero)

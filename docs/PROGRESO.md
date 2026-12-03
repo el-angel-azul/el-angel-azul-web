@@ -2231,3 +2231,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Pagos. PostgreSQL temporal comprobó el rechazo en ambas rutas y que
   el efectivo esperado se conserva. El registro administrativo
   anterior fuera de un turno sigue disponible.
+- El historial de Pagos identifica cobros con Caja abierta o cerrada y
+  registros sin turno. El texto aclara el alcance del arqueo. Chrome
+  confirmó la etiqueta en un cobro ficticio sin turno y el aviso de
+  derivación a Atención para un pasajero sin plan. Pasaron los 76
+  casos del panel.
