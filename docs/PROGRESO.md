@@ -2561,3 +2561,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   la selección en cada consulta y que un filtro sin coincidencias no
   lea cuentas. Pasaron las 13 pruebas de cuentas en PGlite y los 12
   recorridos de Cuentas en Chrome con PostgreSQL temporal.
+- Cartera distingue el saldo actual de los cobros ya recibidos que Caja
+  todavía no imputó. La prueba registró 15 pesos sin imputar y comprobó
+  que el saldo bajó de 100,01 a 85,01 mientras febrero conservó su cuota
+  pendiente de 60,01. Pasaron las 13 pruebas de cuentas y los 12 casos
+  de Chrome con PostgreSQL temporal.

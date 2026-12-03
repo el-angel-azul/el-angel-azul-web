@@ -107,6 +107,15 @@ async function seed(context){
   await january.waitFor({state:'hidden'});
   await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
   assert.equal(await forecast.locator('tbody tr').count(),1);
+  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
+  await require('../../lib/payments-ledger').create({
+   id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-01-20`,
+   monto:'15',medio:'transferencia',concepto:'Pago ficticio sin imputar'
+  },'admin');
+  await page.reload();
+  await page.getByText('Sin imputar: ARS 15,00',{exact:true}).waitFor();
+  await page.getByRole('cell',{name:/ARS 85,01.*Sin imputar/}).waitFor();
+  await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});

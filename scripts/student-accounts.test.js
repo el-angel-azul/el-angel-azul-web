@@ -100,6 +100,7 @@ test('cartera separa el período de cobros de los saldos y proyecciones actuales
  const total=(await pool.query("select sum(monto_centavos)::text as n from pagos_manuales where estado='confirmado' and fecha='2026-11-27'")).rows[0].n;
  assert.equal(report.cobrado,total);
  assert.equal(report.saldo,current.saldo_centavos);
+ assert.equal(report.sin_imputar,current.sin_imputar_centavos);
  assert.equal(report.cuentas,1);
  assert.equal(report.vencido,String(current.cuotas.filter(q=>q.estado==='vencida').reduce((s,q)=>s+BigInt(q.pendiente_centavos),0n)));
  assert.equal(report.proyectado,String(current.cuotas.filter(q=>q.estado==='pendiente').reduce((s,q)=>s+BigInt(q.pendiente_centavos),0n)));
