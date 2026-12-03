@@ -1573,6 +1573,8 @@ async function handleCommercial(req,res,url) {
       const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
       return json(res,result.creada?201:200,{ok:true,...result});
     }
+    if (req.method==='GET' && url.pathname===base+'/reportes')
+      return json(res,200,{ok:true,...await commercial.report(url.searchParams,session),filtroVendedores:session.role==='admin'?sellers:[]});
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)

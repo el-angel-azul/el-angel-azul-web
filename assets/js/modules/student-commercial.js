@@ -75,6 +75,42 @@ function proposalSection(opportunity,rows,canAuthorize) {
   </section>`;
 }
 
+function reportTable(title,headings,rows) {
+  return `<section class="at-section"><h2>${title}</h2>${rows.length?
+    `<div class="at-table-scroll" tabindex="0" role="region" aria-label="${title}"><table>
+      <thead><tr>${headings.map(value=>`<th scope="col">${value}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(row=>`<tr>${row.map(value=>`<td>${value}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`:'<p>Sin resultados para estos filtros.</p>'}</section>`;
+}
+
+async function showReport(params,show,content) {
+  const filters=new URLSearchParams({vista:'reportes',q:params.get('q')||'',vendedor:params.get('vendedor')||'',
+    temporada:params.get('temporada')||'',offset:params.get('offset')||'0'});
+  const {vendedores,temporadas,contratos,next,filtroVendedores}=await request('/reportes?'+filters);
+  const offset=Number(filters.get('offset'));
+  const page=nextOffset=>escape(link({...Object.fromEntries(filters),offset:nextOffset}));
+  if (!show(`<a class="at-back" href="${route}">Volver a Comercial</a><h1>Reportes comerciales</h1>
+    <form class="at-search"><label>Buscar colegio, oportunidad o contrato<input type="search" name="q" maxlength="100" value="${escape(filters.get('q'))}"></label>
+      ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,v])],filters.get('vendedor'))}</select></label>`:''}
+      <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
+      <button type="submit" class="at-button">Filtrar</button></form>
+    <p>La conversión se calcula sobre oportunidades cerradas. El filtro de temporada se aplica a los contratos ganados.</p>
+    ${reportTable('Conversión por vendedor',['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
+      vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
+        closed?(row.ganadas/closed).toLocaleString('es-AR',{style:'percent',maximumFractionDigits:1}):'—'];}))}
+    ${reportTable('Contratos ganados por temporada',['Temporada','Contratos','Colegios'],
+      temporadas.map(row=>[escape(row.temporada||'Sin temporada'),row.contratos,row.colegios]))}
+    ${reportTable('Contratos por colegio',['Contrato','Colegio','Vendedor','Temporada','Estimados del grupo','Inscriptos activos'],
+      contratos.map(row=>[`<a href="${escape(link({id:row.id}))}">${escape(row.codigo_contrato||row.titulo)}</a>`,escape(row.colegio),
+        escape(row.vendedor),escape(row.temporada||'Sin temporada'),row.pasajeros_esperados??'—',row.inscriptos]))}
+    ${offset?`<a class="at-button at-secondary" href="${page(Math.max(0,offset-40))}">Anterior</a>`:''}
+    ${next===null?'':`<a class="at-button at-secondary" href="${page(next)}">Siguiente</a>`}`)) return;
+  content.querySelector('form').onsubmit=event=>{
+    event.preventDefault();
+    location.hash=link({vista:'reportes',...Object.fromEntries(new FormData(event.currentTarget))});
+  };
+}
+
 export async function mountCommercial(root,renderShell) {
   const hash=location.hash;
   const params=new URLSearchParams(hash.split('?')[1]||'');
@@ -86,6 +122,7 @@ export async function mountCommercial(root,renderShell) {
     content.setAttribute('aria-busy','false');
     return true;
   };
+  if (params.get('vista')==='reportes') return showReport(params,show,content);
   const id=params.get('id');
   if (id) {
     const {oportunidad:row,vendedores,reuniones,propuestas}=await request('/'+encodeURIComponent(id));
@@ -185,7 +222,7 @@ export async function mountCommercial(root,renderShell) {
   const [{rows,next,vendedores},{reuniones}]=await Promise.all([
     request('?'+new URLSearchParams({q,estado:state,offset})),request('/reuniones')
   ]);
-  if (!show(`<h1>Comercial estudiantil</h1>
+  if (!show(`<div class="at-page-head"><h1>Comercial estudiantil</h1><a class="at-button at-secondary" href="${link({vista:'reportes'})}">Reportes comerciales</a></div>
     <details class="at-section"><summary>Agenda de reuniones (${reuniones.length})</summary>
       ${reuniones.map(r=>`<p><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
         · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</p>`).join('')||'<p>No hay reuniones programadas.</p>'}

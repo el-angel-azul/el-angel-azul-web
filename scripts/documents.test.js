@@ -189,3 +189,13 @@ test('las adendas aprobadas se numeran sin reemplazar el contrato ni duplicar re
  assert.equal((await request('/api/admin/documentos/'+attachments[0].id+'/archivo')).status,200);
  await assert.rejects(pool.query('delete from adendas_contratos where contrato_id=$1',[contract]),/historial/);
 });
+
+test('el reporte usa la temporada acordada del contrato firmado y no la del catálogo actualizado',async()=>{
+ const root='/api/admin/comercial',id=crypto.randomUUID();
+ assert.equal((await request(root,{id,colegioId:school,titulo:'Venta ficticia con firma',detalle:'Contacto de prueba'})).status,201);
+ assert.equal((await request(root+'/'+id,{id:crypto.randomUUID(),version:1,tipo:'ganada',detalle:'Cierre ficticio',contratoId:contract})).status,201);
+ const prior=await (await request(root+'/reportes?temporada=sin-temporada')).json();
+ assert.deepEqual(prior.contratos.map(row=>row.contrato_id),[contract]);
+ const updated=await (await request(root+'/reportes?temporada=2029')).json();
+ assert.deepEqual(updated.contratos,[]);
+});

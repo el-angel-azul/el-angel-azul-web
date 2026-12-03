@@ -366,3 +366,25 @@ test('el listado de contratos incluye los cerrados a adhesiones y permite filtra
  assert.equal((await request('/api/admin/atencion/contratos/listado?estado=desconocido')).status,400);
  assert.equal((await request('/api/admin/atencion/contratos/listado',null,seller)).status,403);
 });
+
+test('el reporte separa conversión, contratos ganados e inscriptos y limita cada cartera',async()=>{
+ const root='/api/admin/comercial',id=randomUUID();
+ assert.equal((await request(root,{id,colegioId:school,titulo:'Oportunidad perdida de prueba',detalle:'Contacto inicial'},seller)).status,201);
+ assert.equal((await request(root+'/'+id,{id:randomUUID(),version:1,tipo:'perdida',detalle:'El colegio postergó el viaje'},seller)).status,201);
+ await pool.query('update viajes set anio=2027 where id=$1',[trip]);
+ await pool.query('update grupos set pasajeros_esperados=25 where id=$1',[group]);
+ const read=async(query,session)=>{
+  const r=await request(root+'/reportes'+query,null,session);
+  assert.equal(r.status,200,await r.clone().text());
+  return r.json();
+ };
+ const report=await read('?temporada=2027',seller);
+ assert.deepEqual(report.vendedores,[{vendedor:'agente3',oportunidades:4,ganadas:2,perdidas:1,abiertas:1}]);
+ assert.deepEqual(report.temporadas,[{temporada:'2027',contratos:2,colegios:1}]);
+ assert.deepEqual(report.contratos.map(row=>[row.codigo_contrato,row.pasajeros_esperados,row.inscriptos]),
+  [['66727',25,0],['66728',25,0]]);
+ assert.deepEqual((await read('?vendedor=admin',seller)).contratos,[]);
+ assert.ok((await read('',admin)).vendedores.some(row=>row.vendedor==='admin'));
+ assert.equal((await request(root+'/reportes?temporada=inválida',null,seller)).status,400);
+ assert.equal((await request(root+'/reportes',null,agency)).status,403);
+});

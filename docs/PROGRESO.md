@@ -507,3 +507,16 @@ originales ni aplica cambios automáticos en cuotas o cobros.
 Suite local 323/323, con numeración simultánea, reintentos, permisos y
 descarga. En la demo 3099 se verificó en el navegador el historial y el
 enlace al PDF de una adenda ficticia del contrato 66727.
+
+### Reportes comerciales
+
+Comercial muestra oportunidades abiertas, ganadas y perdidas y calcula
+la conversión sobre las cerradas. Lista contratos ganados por temporada
+y colegio, con estimados del grupo e inscritos activos por contrato.
+La temporada toma el dato firmado cuando está registrado. Los filtros
+de vendedor y texto alcanzan a la cartera. La temporada solo filtra
+contratos ganados, ya que una oportunidad abierta puede no tener viaje
+asignado. El vendedor solo consulta su cartera.
+
+Suite local 325/325. En la demo 3100 se comprobó la conversión del 50 %
+de un caso ficticio y el filtro por temporada en el navegador.
