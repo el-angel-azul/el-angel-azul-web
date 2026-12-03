@@ -7214,7 +7214,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=23').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=24').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9170,7 +9170,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=26"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=27"),loadAttentionResources()]);
               if (currentPath() !== path) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);

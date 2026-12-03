@@ -296,6 +296,19 @@ async function run() {
     await page.unroute(closingHistoryEndpoint,failedClosingHistory);
     await desk.getByRole('button',{name:'Reintentar consulta'}).click();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+    const cashHistory=desk.locator('[data-cash-history]');
+    await cashHistory.getByLabel('Desde',{exact:true}).fill(todayInCordoba);
+    await cashHistory.getByLabel('Hasta',{exact:true}).fill(todayInCordoba);
+    await cashHistory.getByRole('button',{name:'Buscar cierres'}).click();
+    const exportPromise=page.waitForEvent('download');
+    await desk.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
+    const exported=await exportPromise;
+    assert.equal(exported.suggestedFilename(),'resumen-cierres-caja.csv');
+    const summaryCsv=fs.readFileSync(await exported.path(),'utf8');
+    assert.match(summaryCsv,/"Ingresos";"USD";"Efectivo";"";"10,00"/);
+    assert.ok(summaryCsv.includes(`"${todayInCordoba}";"${todayInCordoba}";"Ingresos"`));
+    assert.match(summaryCsv,/"Faltantes de efectivo";"ARS";"Efectivo";"1";"1,00"/);
+    assert.doesNotMatch(summaryCsv,/Combustible ficticio|REC-FICTICIO-011/);
 
     const shift=desk.locator('[data-cash-closed]').first();
     await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
@@ -395,6 +408,11 @@ async function run() {
     const after=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
     assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
+    const closedHistory=desk.locator('[data-cash-history]');
+    if (await closedHistory.getAttribute('open')===null) await closedHistory.locator(':scope > summary').click();
+    const adjustedExport=page.waitForEvent('download');
+    await closedHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
+    assert.match(fs.readFileSync(await (await adjustedExport).path(),'utf8'),/"Anulaciones posteriores";"ARS";"Efectivo";"1";"100,00"/);
     console.log('ok | Una corrección posterior conserva el arqueo y queda identificada aparte');
     const adminContext=await browser.newContext();
     await adminContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());

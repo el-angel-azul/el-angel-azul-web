@@ -298,6 +298,28 @@ function closingDifferences(arqueos, corrections) {
   return differences + adjustments;
 }
 
+function exportClosingSummary(query, resumen, arqueos, corrections) {
+  const range=[query.get('desde')||'',query.get('hasta')||''];
+  const currency=value=>/^[A-Z]{3}$/.test(value)?value:'';
+  const money=value=>amount(value).replaceAll('.','');
+  const rows=[
+    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['Devoluciones',row.devoluciones]]
+      .map(([type,value])=>[type,currency(row.moneda),means[row.medio]||'Otro','',money(value)])),
+    ...arqueos.flatMap(row=>[['Sobrantes de efectivo',row.sobrante],['Faltantes de efectivo',row.faltante]]
+      .map(([type,value])=>[type,currency(row.moneda),'Efectivo',row.cierres,money(value)])),
+    ...corrections.map(row=>['Anulaciones posteriores',currency(row.moneda),means[row.medio]||'Otro',row.cantidad,money(row.centavos)])
+  ];
+  const sheet=[['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe'],
+    ...rows.map(row=>[...range,...row])];
+  const csv=sheet.map(row=>row.map(cell=>`"${String(cell).replaceAll('"','""')}"`).join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+  const download=document.createElement('a');
+  download.href=url;
+  download.download='resumen-cierres-caja.csv';
+  download.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function bindHistory(panel) {
   const form = panel.querySelector('form');
   const results = panel.querySelector('[data-cash-history-results]');
@@ -312,10 +334,13 @@ function bindHistory(panel) {
       const query = new URLSearchParams(filters);
       query.set('pagina',page);
       const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones} = await request('/cierres?'+query);
-      results.innerHTML = `${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      const hasSummary=resumen.length||arqueos.length||correcciones.length;
+      results.innerHTML = `${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
+      results.querySelector('[data-cash-history-export]')?.addEventListener('click',
+        ()=>exportClosingSummary(query,resumen,arqueos,correcciones));
       results.querySelector('[data-cash-prev]')?.addEventListener('click',()=>void search(pagina-1));
       results.querySelector('[data-cash-next]')?.addEventListener('click',()=>void search(pagina+1));
     } catch (error) {

@@ -1871,3 +1871,12 @@ el mismo número dentro de los PDF de Caja y Mi viaje para un cobro
 ficticio. Atención también pudo descargar un comprobante de un viaje
 mixto. Se revisó un recibo renderizado con cobro en USD y equivalente
 en ARS. Pasaron 347 pruebas y las suites de Caja y alta presencial.
+
+### Exportación del resumen de cierres
+
+El Historial de cierres permite descargar el resumen del período en CSV.
+El archivo conserva las fechas, monedas, medios e importes del resumen.
+Los sobrantes, faltantes y anulaciones posteriores tienen filas propias.
+En Chrome se verificaron una seña ficticia en USD, un faltante en ARS,
+el rango de fechas y una anulación posterior. Pasaron los seis casos
+de Caja y 347 pruebas automatizadas.
