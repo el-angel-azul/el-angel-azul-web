@@ -1514,3 +1514,6 @@ pruebas de previsualización histórica y restauración, con datos ficticios.
 La búsqueda de Caja admite «Apellido, Nombre» de pasajeros y tutores.
 La prueba HTTP local comprobó la búsqueda por el nombre mostrado y que
 una consulta de solo comas no trae pasajeros. Pasó en PGlite y PostgreSQL 16.
+Cuando la búsqueda coincide con un tutor secundario, Caja lo muestra en
+la fila del pasajero. La búsqueda por contrato conserva el tutor principal.
+Ambos casos pasaron en PGlite y PostgreSQL 16 con datos ficticios.
