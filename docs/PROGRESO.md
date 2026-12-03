@@ -1528,3 +1528,8 @@ La previsualización histórica detiene la conciliación si una columna de
 importación contiene una fórmula o error de Excel. El aviso identifica
 hoja, celda y columna. Pasaron cinco pruebas y se verificó con un XLSX
 ficticio que incluía una fórmula con valor guardado en PAGOS!D2.
+
+La conciliación histórica por CLI admite una copia local de PGlite. Un
+XLSX y una copia ficticios produjeron el mismo diagnóstico que la demo y
+la copia conservó sus bytes. Pasaron las seis pruebas de previsualización
+y restauración.

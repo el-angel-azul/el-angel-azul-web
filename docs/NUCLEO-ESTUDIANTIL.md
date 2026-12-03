@@ -91,3 +91,7 @@ Para revisar la planilla completada, pasá el archivo sin `--plantilla`. La
 previsualización lee sus filas y devuelve observaciones por hoja y número de
 fila. La opción `--comparar-demo` coteja una planilla ficticia con una base
 local descartable.
+
+Con `--comparar-copia copia.tar.gz` se puede cotejar contra una copia
+local generada por PGlite mediante `dumpDataDir()`. La herramienta carga
+la copia en memoria y conserva los archivos de entrada.

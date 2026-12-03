@@ -346,11 +346,13 @@ function templateWorkbook(xlsx) {
 }
 
 async function main(){
-  const [file,mode,extra]=process.argv.slice(2);
+  const [file,mode,backup,extra]=process.argv.slice(2);
   const template=file==='--plantilla';
   const demo=mode==='--comparar-demo';
-  if(!file||extra||(template?!mode:(mode&&!demo))||!process.env.EAA_XLSX_PATH) {
-    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo] o --plantilla destino.xlsx');
+  const copy=mode==='--comparar-copia';
+  if(!file||extra||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
+      (template&&(demo||copy))||!process.env.EAA_XLSX_PATH) {
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo | --comparar-copia copia.tar.gz] o --plantilla destino.xlsx');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
   if (template) {
@@ -360,19 +362,20 @@ async function main(){
     return;
   }
   const workbook=xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
-  if(!demo) {
+  if(!demo&&!copy) {
     console.log(JSON.stringify(preview(workbook,xlsx),null,2));
     return;
   }
-  // El contraste por CLI solo se puede ejecutar contra la demo aislada.
+  // El contraste abre una instancia aislada de PGlite en memoria.
   require('./helpers/sin-secretos');
   process.env.NODE_ENV='test';
   process.env.DATABASE_URL='pglite-en-memoria';
   const db=require('../lib/db');
-  const pool=await require('./helpers/pglite-pool').crearPoolLocal();
+  const copia=copy?new Blob([fs.readFileSync(backup)]):undefined;
+  const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
   try {
     db.__test.setPool(pool);
-    await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
+    if (demo) await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
     console.log(JSON.stringify(await contrastar(workbook,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'}),null,2));
   } finally {
     await pool.close();
