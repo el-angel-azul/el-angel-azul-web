@@ -196,7 +196,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     }
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       select gen_random_uuid(),timestamp with time zone '2027-08-02 02:00Z','ficticio','{}',
-        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then $1::jsonb-'ingresosPorUnidad' else $1::jsonb end
+        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then $1::jsonb-'ingresosPorUnidad'
+          when n=2 then jsonb_set($1::jsonb,'{ingresosPorUnidad}','[]')
+          when n=3 then jsonb_set($1::jsonb,'{ingresosPorUnidad}','null')
+          else $1::jsonb end
       from generate_series(1,22) n`,
       [JSON.stringify(history[0].arqueo)]);
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
@@ -214,8 +217,13 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(first.resumen,second.resumen);
     assert.deepEqual(first.ingresosPorUnidad,second.ingresosPorUnidad);
     const qrByUnit=first.ingresosPorUnidad.filter(row=>row.medio==='qr');
-    assert.equal(qrByUnit.find(row=>row.unidad==='sin_desglose').centavos,'3321');
-    assert.equal(qrByUnit.find(row=>row.unidad!=='sin_desglose').centavos,String(3321*21));
+    assert.equal(qrByUnit.find(row=>row.unidad==='sin_desglose').centavos,String(3321*3));
+    assert.equal(qrByUnit.find(row=>row.unidad!=='sin_desglose').centavos,String(3321*19));
+
+    for (const total of first.resumen) {
+      const breakdown=first.ingresosPorUnidad.filter(row=>row.moneda===total.moneda&&row.medio===total.medio);
+      assert.equal(breakdown.reduce((sum,row)=>sum+BigInt(row.centavos),0n),BigInt(total.ingresos));
+    }
 
     assert.deepEqual(first.arqueos,second.arqueos);
     assert.deepEqual(first.arqueos,[

@@ -2132,3 +2132,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Los totales del período se mantienen como renglones independientes.
   Chrome verificó ambas unidades en el mismo cierre de Caja ficticio.
   Pasaron los seis recorridos de Caja.
+- Si un cierre antiguo tiene el desglose por unidad ausente, vacío o
+  nulo, el reporte incluye sus ingresos como **Cierre sin desglose**.
+  PostgreSQL verificó que las sumas por unidad coinciden con todos
+  los totales agregados por moneda y medio de pago.
