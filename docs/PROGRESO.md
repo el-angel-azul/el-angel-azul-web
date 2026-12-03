@@ -895,3 +895,7 @@ En Chrome con datos ficticios, el registro de un cobro deja la suspensión vigen
 ### Seguimiento presencial de mora en Atención
 
 En Chrome, la cuenta de Atención encontró al pasajero ficticio suspendido, consultó la cuota vencida y agregó una nota de la conversación presencial. Al recargar quedaron accesibles la nota anterior y la nueva con su autor y la indicación de atención presencial. Desde la misma ficha se abrió la chequera con acceso de consulta. La comprobación usó PGlite en memoria.
+
+### Saldo vencido en la chequera de Atención
+
+La chequera muestra el saldo de cuotas vencidas y, cuando corresponde, la suspensión, la fecha prevista, la falta de una regla o de cobertura de feriados, o la rehabilitación pendiente. Se verificó en Chrome con el mismo pasajero ficticio suspendido y luego con deuda vencida sin regla aplicable. La prueba conservó el importe y siguió pasando el recorrido de notas presenciales.

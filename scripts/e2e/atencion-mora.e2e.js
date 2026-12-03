@@ -55,6 +55,13 @@ async function run(){
     const chequera=page.locator('[data-chequera]');
     await chequera.getByText(/cuota 1/i).first().waitFor();
     assert.equal(await page.getByRole('button',{name:/registrar cobro|rehabilitar/i}).count(),0);
+    const notice=chequera.locator('.at-notice').filter({hasText:'Saldo de cuotas vencidas'});
+    await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    assert.match(await notice.innerText(),/248[.\s]000/);
+    await pool.query('delete from reglas_mora_contrato');
+    await page.reload();
+    await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();
+    assert.match(await notice.innerText(),/248[.\s]000/);
     assert.deepEqual(errors,[]);
     console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');
   } finally {
