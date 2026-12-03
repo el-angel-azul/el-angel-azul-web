@@ -28,6 +28,16 @@ test('la previsualización concilia importes exactos y excluye cobros en revisi�
   assert.doesNotMatch(JSON.stringify(report),/12345678/);
 });
 
+test('la previsualización admite celdas numéricas y fechas de Excel',()=>{
+  const input=workbook();
+  input.Sheets.VIAJES_GRUPOS[1][2]=1000.01;
+  input.Sheets.CUOTAS[1].splice(2,3,1,1000.01,new Date('2026-02-28T00:00:00Z'));
+  input.Sheets.PAGOS[1].splice(2,2,new Date('2026-02-25T00:00:00Z'),500.01);
+  const report=preview(input,xlsx);
+  assert.equal(report.cuentas[0].saldo_centavos,'50000');
+  assert.deepEqual(report.observaciones,[]);
+});
+
 test('duplicados, vínculos inválidos y diferencias se señalan en su hoja y fila',()=>{
   const input=workbook();
   input.Sheets.PAGOS.push([...input.Sheets.PAGOS[1]],['CON-2','12345678','25/02/2026','20','Efectivo','confirmado','1']);
@@ -71,6 +81,13 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       ]},cobros:{estado:'coincide'}
     });
     input.Sheets.CUOTAS[3][4]='10/08/2027';
+    input.Sheets.PAGOS[1][6]='';
+    input.Sheets.CUOTAS[1][5]='pendiente';
+    const unallocated=(await check()).contraste.resultados[0];
+    assert.equal(unallocated.estado,'totales_coinciden');
+    assert.deepEqual(unallocated.cobros,{estado:'distinto',diferencias:[
+      {fila:2,estado:'imputacion_distinta',cuota_archivo:null,imputaciones_base:[{numero:1,monto:'67500000'}]}
+    ]});
     input.Sheets.PAGOS[1][6]='2';
     input.Sheets.CUOTAS[1][5]='pendiente';
     input.Sheets.CUOTAS[3][5]='pagada';

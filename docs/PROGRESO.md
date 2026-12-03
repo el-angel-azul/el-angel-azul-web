@@ -1337,3 +1337,18 @@ importe, referencia y los demás campos. Si se pierde la respuesta,
 reactiva los campos con los datos originales y conserva el identificador
 del envío. Chrome mantuvo una respuesta en espera, comprobó los controles
 bloqueados y recuperó un solo cobro al reintentar.
+
+### Imputaciones en la conciliación histórica
+
+El contraste advierte cuando un cobro figura sin cuota asociada en el Excel
+y tiene una imputación en la base de prueba, aunque el saldo total coincida.
+Una celda vacía se interpreta como cobro sin imputar en el formato actual.
+El informe señala la fila y las cuotas encontradas. Pasaron las tres pruebas
+de conciliación con datos ficticios.
+
+Se probó el comando de previsualización con un XLSX ficticio real que tenía
+importes numéricos con símbolo monetario y separadores, y fechas de Excel.
+La lectura usa el valor de la celda y normaliza las fechas. El ejemplo
+concilió un total de 1.000,01, un cobro de 500,01 y un saldo de 500,00.
+Los identificadores que requieran ceros iniciales deben venir como texto.
+Pasaron las cuatro pruebas de previsualización y contraste.

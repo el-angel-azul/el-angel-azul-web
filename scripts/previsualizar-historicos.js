@@ -24,10 +24,15 @@ function normalizedDate(value) {
     Number.isFinite(Date.parse(iso))&&new Date(iso).toISOString().slice(0,10)===iso?iso:null;
 }
 
+function cellText(value) {
+  if (value instanceof Date) return Number.isFinite(value.getTime())?value.toISOString().slice(0,10):'';
+  return String(value??'').trim();
+}
+
 function readRows(workbook,xlsx,name) {
   const sheet=workbook.Sheets[name];
   if(!sheet) throw new Error(`Falta la hoja ${name}.`);
-  const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:false});
+  const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const entries=schemas[name].map(header=>{
     const index=headers.indexOf(header);
@@ -36,7 +41,7 @@ function readRows(workbook,xlsx,name) {
   });
   return data.flatMap((values,index)=>{
     if(!values.some(value=>String(value).trim())) return [];
-    return [{hoja:name,fila:index+2,...Object.fromEntries(entries.map(([header,column])=>[header,String(values[column]??'').trim()]))}];
+    return [{hoja:name,fila:index+2,...Object.fromEntries(entries.map(([header,column])=>[header,cellText(values[column])]))}];
   });
 }
 
@@ -163,10 +168,10 @@ function comparePayments(source,stored) {
     const amount=cents(row.pago_monto)?.toString();
     const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
       medio:row.pago_medio.toLowerCase().replace(/\s+/g,'_')});
-    const index=row.cuota_asociada?remaining.get(id)?.findIndex(item=>
-      item.imputaciones.length===1 &&
-      String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
-    ):-1;
+    const index=remaining.get(id)?.findIndex(item=>row.cuota_asociada
+      ? item.imputaciones.length===1 &&
+        String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
+      : item.imputaciones.length===0);
     if (index>=0) take(id,index);
     else unmatched.push({row,id});
   }
@@ -176,8 +181,8 @@ function comparePayments(source,stored) {
       continue;
     }
     const match=take(id,0);
-    if (row.cuota_asociada) differences.push({fila:row.fila,estado:'imputacion_distinta',
-      cuota_archivo:row.cuota_asociada,imputaciones_base:match.imputaciones});
+    differences.push({fila:row.fila,estado:'imputacion_distinta',
+      cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones});
   }
   for (const rows of remaining.values()) {
     const [row]=rows;
@@ -307,7 +312,7 @@ async function main(){
     throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo]');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
-  const workbook=xlsx.read(fs.readFileSync(file));
+  const workbook=xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
   if(!demo) {
     console.log(JSON.stringify(preview(workbook,xlsx),null,2));
     return;
