@@ -2384,3 +2384,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Chrome registró un cobro ficticio de cinco pesos por encima del
   saldo y verificó que Caja muestre saldo pendiente cero, saldo a
   favor de cinco pesos y el aviso de imputación. Pasaron los ocho recorridos.
+- Chrome verificó el saldo a favor desde una sesión independiente de
+  Administración en Atención. Tras anular el cobro ficticio en Caja,
+  ambas pantallas volvieron a mostrar el saldo anterior. Atención
+  conservó el cobro como anulado. Pasaron los nueve recorridos de Caja.

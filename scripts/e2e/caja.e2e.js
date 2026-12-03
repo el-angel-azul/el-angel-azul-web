@@ -541,7 +541,6 @@ async function run() {
     await adminPage.getByRole('heading',{name:/Lucía/}).waitFor();
     const returnedQuery=new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]);
     for(const name of ['id','q','offset']) assert.equal(returnedQuery.get(name),cashQuery.get(name));
-    await adminContext.close();
     const tourismPage=await context.newPage();
     await tourismPage.goto(origin+'/admin/#/admin/caja?unidad=turismo');
     const pendingTourism=tourismPage.locator('[data-tourism-payment]');
@@ -614,8 +613,33 @@ async function run() {
     assert.equal(credited.saldo_favor_centavos,'500');
     assert.equal(credited.saldo_centavos,'0');
     console.log('ok | Caja distingue el saldo a favor del cobro sin imputar');
+    const attentionPath='/admin/#/admin/atencion?'+new URLSearchParams({
+      vista:'pasajeros',id:passengerId,seccion:'cuenta'
+    });
+    await adminPage.goto(origin+attentionPath);
+    await adminPage.getByText(/Saldo a favor:.*5,00/).waitFor();
+    const surplusReceipt=client.locator('details').filter({hasText:'Pago ficticio con excedente'});
+    await surplusReceipt.locator('summary').click();
+    const cancelSurplus=surplusReceipt.locator('[data-annul]');
+    await cancelSurplus.getByLabel('Motivo').fill('Anulación ficticia del cobro con excedente');
+    await cancelSurplus.getByRole('button',{name:'Guardar'}).click();
+    await surplusReceipt.locator('summary').filter({hasText:'Anulado'}).waitFor();
+    assert.equal(await client.getByText(/Saldo a favor:/).count(),0);
+    const saldoOriginal=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'})
+      .format(Number(beforeExtra.saldo_centavos)/100);
+    assert.equal(await client.getByText(/^Saldo pendiente:/).locator('strong').innerText(),saldoOriginal);
+    await adminPage.reload();
+    const attentionBalance=adminPage.locator('.at-account-summary > div').filter({hasText:'Saldo pendiente'});
+    await attentionBalance.getByText(saldoOriginal,{exact:true}).waitFor();
+    assert.equal(await adminPage.getByText(/Saldo a favor:/).count(),0);
+    await adminPage.getByRole('row').filter({hasText:'Pago ficticio con excedente'}).getByText('Anulado',{exact:true}).waitFor();
+    const afterAnnul=await accounts.summary(passengerId);
+    assert.equal(afterAnnul.saldo_centavos,beforeExtra.saldo_centavos);
+    assert.equal(afterAnnul.sin_imputar_centavos,beforeExtra.sin_imputar_centavos);
+    await adminContext.close();
+    console.log('ok | Anular el excedente restaura la misma deuda en Caja y Atención y conserva el cobro');
     assert.deepEqual(errors,[]);
-    console.log('8/8 aprobados; solo PGlite.');
+    console.log('9/9 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
