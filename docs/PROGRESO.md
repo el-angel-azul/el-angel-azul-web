@@ -1429,3 +1429,12 @@ guardada en el arqueo histórico junto con el conteo y su diferencia. Se
 verificó que el mismo cierre puede reintentarse, que cambiar la nota
 después del cierre devuelve conflicto y que el historial la muestra.
 Pasaron Caja y Bajas en Chrome, junto con conciliación y restauración.
+
+### Verificación de la demo actualizada
+
+`npm run check` pasó las 342 pruebas después de incorporar el aviso de
+vencimiento y la observación de cierre. El panel de la demo local con
+ambos cambios respondió HTTP 200 en `/admin/`. La demo arrancó con
+`PORT=0 npm run dev -- --libre --nucleo --mora` y datos ficticios.
+Chrome completó las 21 suites de extremo a extremo sobre datos ficticios,
+incluidos adhesión, Caja, Atención, documentos, ficha médica y Mi viaje.
