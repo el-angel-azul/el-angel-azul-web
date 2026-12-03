@@ -1492,3 +1492,13 @@ queda deshabilitado y la referencia del borrador no aparece en el libro.
 La matriz HTTP comprobó siete acciones de autorización y ejecución de
 bajas y refinanciaciones con los seis perfiles locales. Los cinco agentes
 reciben 403 y la sesión administradora llega a la validación del pedido.
+
+### Comparación del diseño con la base integrada
+
+Frente a `origin/main` local (`002580b`), las hojas `home.css`, `turismo.css`
+y `public-experience.css` coinciden byte a byte. Los HTML de entrada
+cambian versiones de recursos. En el panel, las hojas nuevas y modificadas
+estilizan los flujos integrados de Atención y otros sectores, el estado de
+conexión y el aviso de pagos del portal. Esta comparación se hizo contra
+Git. La comparación previa de Chrome con Hostinger cubrió la portada
+pública. Falta cotejar el panel autenticado de Hostinger con la demo.
