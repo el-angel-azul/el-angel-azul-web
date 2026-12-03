@@ -9314,6 +9314,16 @@ ${renderTutorReviewForm(tutor)}
             }
             return;
           }
+          if (path === "/admin" && session.role === "admin") {
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=1");
+            if (currentPath() !== path) return;
+            const root=document.getElementById("app");
+            await mountStudentDashboard(root,html=>{
+              root.innerHTML=renderAdminShell("home",html);
+              bindAdminShell();
+            });
+            return;
+          }
           await hydrateGoogleSheetsData();
         }
         if (path === "/admin") {

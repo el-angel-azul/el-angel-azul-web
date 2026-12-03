@@ -1,0 +1,59 @@
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const amount=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(Number(value)/100);
+const day=value=>value.split('-').reverse().join('/');
+const time=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
+const attention='#/admin/atencion?vista=';
+const destinations={
+  ficha_adhesion: ['Inscripción',attention+'fichas'],
+  contrato_grupal: ['Contrato grupal',attention+'cuenta-grupal'],
+  caja: ['Caja','#/admin/caja'],
+  pago_manual: ['Cobro','#/admin/caja']
+};
+const actions={
+  abrir:'Apertura',cerrar:'Cierre',egreso:'Egreso registrado',registrar_devolucion:'Devolución registrada',
+  crear:'Registrado',anular:'Anulado',corregir_cobro_cerrado:'Corrección de cierre',conciliar_transferencia:'Transferencia conciliada',
+  revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',rechazada:'Rechazada',duplicada:'Duplicada',
+  actualizar_suscriptores:'Suscriptores actualizados'
+};
+
+export async function mountStudentDashboard(root,renderShell) {
+  renderShell('<section class="admin-turismo-panel admin-overview"><h1>Inicio estudiantil</h1><p role="status">Consultando el tablero…</p></section>');
+  const shell=root.querySelector('.admin-overview');
+  try {
+    const response=await fetch('/api/admin/inicio-estudiantil',{cache:'no-store'});
+    const data=await response.json();
+    if (!response.ok) throw new Error(data.error||'No pudimos consultar el tablero.');
+    if (!shell.isConnected) return;
+    const {indicadores:i,salidas,actividad}=data;
+    const indicators=[
+      ['Contratos activos',i.contratos_activos,attention+'cuenta-grupal&estado=activo'],
+      ['Pasajeros activos',i.pasajeros_activos,attention+'pasajeros'],
+      ['Inscripciones por resolver',i.fichas_por_resolver,attention+'fichas'],
+      ['Cobrado hoy',amount(i.cobrado_hoy),'#/admin/caja'],
+      ['Cobrado este mes',amount(i.cobrado_mes),'#/admin/caja'],
+      ['Saldo de cuotas vencidas',amount(i.deuda_vencida),attention+'mora'],
+      ['Pasajeros sin plan confirmado',i.sin_cuenta,attention+'pasajeros'],
+      ['Transferencias pendientes de conciliar',i.transferencias_pendientes,'#/admin/caja'],
+      ['Pasajeros con documentación pendiente',i.documentos_pendientes,'#/admin/pasajeros']
+    ];
+    shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p>${day(i.fecha)}</p></div></div>
+      <div class="admin-payment-dashboard">${indicators.map(([title,value,url])=>`<article>
+        <strong>${escape(value)}</strong><span><a href="${url}">${title}</a></span></article>`).join('')}</div>
+      <section><h2>Alertas administrativas</h2><ul class="admin-todo">
+        <li><a href="${attention}bajas">Solicitudes de baja pendientes</a><strong>${i.bajas_pendientes}</strong></li>
+        <li><a href="#/admin/caja">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
+      </ul></section>
+      <section><h2>Próximas salidas</h2>
+        ${salidas.length?`<ul class="admin-todo">${salidas.map(s=>`<li><a href="#/admin/grupos">${escape(s.titulo)}${s.contingente?' · '+escape(s.contingente):''}</a><strong>${day(s.salida)}</strong></li>`).join('')}</ul>`:'<p>No hay salidas con fecha programada.</p>'}
+      </section>
+      <section><h2>Actividad reciente</h2>
+        ${actividad.length?`<ul class="admin-todo">${actividad.map(e=>`<li><a href="${destinations[e.entidad][1]}">${destinations[e.entidad][0]} · ${escape(actions[e.accion]||e.accion.replaceAll('_',' '))}</a>
+          <span>${escape(e.actor_username)} · ${escape(time(e.created_at))}</span></li>`).join('')}</ul>`:'<p>Todavía no hay actividad registrada.</p>'}
+      </section>`;
+  } catch(error) {
+    if (!shell.isConnected) return;
+    shell.innerHTML='<h1>Inicio estudiantil</h1><p role="alert"></p><button type="button" class="admin-secondary-action">Volver a consultar</button>';
+    shell.querySelector('[role=alert]').textContent=error.message;
+    shell.querySelector('button').onclick=()=>mountStudentDashboard(root,renderShell);
+  }
+}

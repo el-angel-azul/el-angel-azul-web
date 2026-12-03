@@ -215,6 +215,24 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(annul.status,200,await annul.clone().text());
     assert.deepEqual((await current()).esperado,{ARS:'1100'});
 
+    const dashboard='/api/admin/inicio-estudiantil';
+    assert.equal((await call(dashboard,undefined,cashier)).status,403);
+    assert.equal((await call(dashboard,undefined,'')).status,401);
+    const before=(await (await call(dashboard)).json()).indicadores;
+    assert.equal(before.pasajeros_activos,3);
+    assert.ok(before.contratos_activos>0);
+    const currentPayment={...payment,id:randomUUID(),fecha:before.fecha,monto:'25.56',medio:'transferencia',cajaSesionId:activeSession};
+    assert.equal((await call(collect,currentPayment,cashier)).status,201);
+    const after=(await (await call(dashboard)).json()).indicadores;
+    assert.equal(BigInt(after.cobrado_hoy)-BigInt(before.cobrado_hoy),2556n);
+    assert.equal(BigInt(after.cobrado_mes)-BigInt(before.cobrado_mes),2556n);
+    assert.equal(after.transferencias_pendientes,before.transferencias_pendientes+1);
+    assert.equal((await call(tourismPath,{...anonymous,id:randomUUID(),fecha:before.fecha,cajaSesionId:activeSession})).status,201);
+    const {indicadores,actividad}=await (await call(dashboard)).json();
+    assert.equal(indicadores.cobrado_hoy,after.cobrado_hoy);
+    assert.equal(indicadores.transferencias_pendientes,after.transferencias_pendientes);
+    assert.ok(actividad.some(row=>row.entidad==='pago_manual'&&row.actor_username==='agente4'));
+
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));
     await pool.close();

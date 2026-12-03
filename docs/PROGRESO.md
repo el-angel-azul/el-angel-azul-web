@@ -420,3 +420,18 @@ sin acceso al padrón masivo, a otras clases de documentos ni a la
 configuración de planes. La suite 318/318 comprobó permisos, reintentos y
 anulación. En la demo 3093 se buscó un contrato, se abrió la Caja y se
 registró un cobro ficticio desde el nuevo puesto.
+
+### Inicio estudiantil para Administración
+
+Inicio consulta la base antes de mostrar contratos activos, pasajeros,
+inscripciones por resolver, cobros del día y del mes, saldo de cuotas
+vencidas, falta de plan, transferencias por conciliar y documentación.
+Incluye próximas salidas, actividad reciente y alertas de bajas y
+devoluciones. Los cobros cuentan importes acreditados en pesos, por
+fecha local, y solo movimientos estudiantiles confirmados. Los indicadores
+enlazan a los módulos de trabajo. Las cuentas con rol específico mantienen
+sus entradas de Comercial, Caja o Atención.
+
+Suite local 318/318, con pruebas de acceso, cobro, separación de Turismo
+y transferencias. Demo 3094 verificada en el navegador, incluido el
+enlace a contratos activos.

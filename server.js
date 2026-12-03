@@ -1663,6 +1663,12 @@ function createAppServer() {
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
+      if (url.pathname==='/api/admin/inicio-estudiantil' && req.method==='GET') {
+        if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el tablero.'});
+        if (attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Tu cuenta no tiene acceso al tablero general.'});
+        if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'El tablero requiere la base habilitada.'});
+        return json(res,200,{ok:true,...await require('./lib/student-dashboard').overview()});
+      }
       if(url.pathname==='/api/admin/atencion'||url.pathname.startsWith('/api/admin/atencion/'))return await handleAttention(req,res,url);
       if (url.pathname === "/api/public/paquetes" && req.method === "GET") {
         return json(res, 200, { ok: true, paquetes: await catalog.list(url.searchParams) });
