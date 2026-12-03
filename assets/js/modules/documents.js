@@ -14,7 +14,7 @@
     if(!response.ok||!data.ok)throw Object.assign(Error(data.error||'No pudimos consultar los documentos.'),{status:response.status});
     return data;
   }
-  async function mount(root,{mode='admin',type='pasajeros',id,onSessionLost=()=>{},canUpload=true}) {
+  async function mount(root,{mode='admin',type='pasajeros',id,onSessionLost=()=>{},canUpload=true,onUpdated=()=>{}}) {
     if(!root||!id)return;
     const key=mode+':'+type+':'+id;
     if(!memory.has(key))memory.set(key,{file:null,tipo:type==='contratos'?'contrato_firmado':'',id:null,prepared:null,reviews:new Map()});
@@ -61,6 +61,7 @@
           draft.file=null;draft.id=null;draft.prepared=null;
           data.documentos=[result.documento,...data.documentos.filter(doc=>doc.id!==result.documento.id)];
           window.dispatchEvent(new CustomEvent('eaa-document-updated',{detail:{id}}));
+          void Promise.resolve(onUpdated()).catch(()=>{});
           render(operational?'Archivo operativo guardado.':'Archivo guardado. '+(states[result.documento.estado]||'Pendiente de revisión')+'.');
         }catch(error){notice(output,error);}
         finally{busy=false;unlock();}
@@ -73,7 +74,7 @@
           event.preventDefault();if(busy)return;read();
           if(doc.contrato_id&&value.visibleFamilia&&value.estado==='aprobado'&&(!doc.visible_familia||doc.estado!=='aprobado')&&!confirm('¿Compartir este PDF con todos los pasajeros y responsables de este contrato? Verificá que no contenga datos privados de otras personas.'))return;
           busy=true;lock();
-          try{const result=await request('/api/admin/documentos/'+encodeURIComponent(doc.id)+'/revisar',value);data.documentos=data.documentos.map(row=>row.id===doc.id?result.documento:row);draft.reviews.delete(doc.id);window.dispatchEvent(new CustomEvent('eaa-document-updated',{detail:{id}}));render('Revisión guardada.');}
+          try{const result=await request('/api/admin/documentos/'+encodeURIComponent(doc.id)+'/revisar',value);data.documentos=data.documentos.map(row=>row.id===doc.id?result.documento:row);draft.reviews.delete(doc.id);window.dispatchEvent(new CustomEvent('eaa-document-updated',{detail:{id}}));render('Revisión guardada.');void Promise.resolve(onUpdated()).catch(()=>{});}
           catch(error){notice(form.querySelector('[data-document-review-message]'),error);}
           finally{busy=false;unlock();}
         };
@@ -81,7 +82,7 @@
       root.querySelectorAll('[data-document-discard]').forEach(button=>button.onclick=()=>{draft.reviews.delete(button.dataset.documentDiscard);render();});
     }
     try{await load();}
-    catch(error){if(root.isConnected){root.innerHTML=`<h3>Documentos privados</h3><p role="alert">${escape(error.message)}</p><button type="button">Volver a consultar documentos</button>`;root.querySelector('button').onclick=()=>mount(root,{mode,type,id,onSessionLost,canUpload});if(error.status===401&&portal)onSessionLost();}}
+    catch(error){if(root.isConnected){root.innerHTML=`<h3>Documentos privados</h3><p role="alert">${escape(error.message)}</p><button type="button">Volver a consultar documentos</button>`;root.querySelector('button').onclick=()=>mount(root,{mode,type,id,onSessionLost,canUpload,onUpdated});if(error.status===401&&portal)onSessionLost();}}
   }
   window.ElAngelAzulDocuments={mount,clear:scope=>{for(const key of memory.keys())if(!scope||key.startsWith(scope+':'))memory.delete(key);}};
 })();

@@ -478,3 +478,19 @@ Suite local 321/321. Se verificaron reintentos, permisos, rechazo de
 descargas cruzadas e integridad del archivo. En la demo 3097 se adjuntó
 y descargó una orden ficticia por API y se verificó su vista de Logística
 en el navegador.
+
+### Condiciones originales del contrato firmado
+
+Desde la cuenta grupal, Administración adjunta y aprueba el PDF y confirma
+la fecha de firma, los servicios y las condiciones. El registro exige los
+dos suscriptores y un documento aprobado del mismo contrato. La migración
+0041 conserva la copia inmutable del producto, colegio, temporada, fechas,
+suscriptores, vendedor y financiaciones que estaban configuradas, con su
+cronograma y condiciones. La operación es explícita: no crea acuerdos
+históricos automáticamente ni cambia el saldo de los pasajeros.
+
+La demo 3098 permitió abrir el contrato ficticio 66727, consultar la
+revisión firmada, desplegar la financiación y ubicar el PDF vinculado.
+Suite local 322/322. La prueba modifica el catálogo y el nombre del plan
+después de firmar y comprueba que la copia conserva sus valores y fechas.
+Queda registrar adendas firmadas sin reemplazar las condiciones originales.

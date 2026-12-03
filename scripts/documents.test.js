@@ -128,3 +128,37 @@ test('un archivo operativo solo se adjunta y descarga mediante su contingente',a
  assert.equal((await review(documentos[0],'aprobado',true)).status,409);
  await assert.rejects(pool.query('update documentos set visible_familia=true where id=$1',[upload.id]),/documentos_archivo_completo_ck/);
 });
+
+test('el contrato firmado conserva producto, suscriptores y financiación tras editar el catálogo',async()=>{
+ const path='/api/admin/atencion/contratos/'+contract;
+ const subscribers=[{nombre:'Tutor de prueba A',dni:'44111222'},{nombre:'Tutor de prueba B',dni:'44111223'}];
+ assert.equal((await request(path,{revision:0,suscriptores:subscribers,fecha_limite_pago:'2027-02-01'})).status,200);
+ const {rows:[plan]}=await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio firmado',1) returning id",[contract]);
+ const finance=require('../lib/student-accounts');
+ const selected=(await finance.plans()).find(row=>row.id===plan.id);
+ await finance.configure(plan.id,{version:0,planVersion:selected.planVersion,moneda:'ARS',total:'20',
+  cuotas:[{vencimiento:'2027-02-01',monto:'20',concepto:'Cuota ficticia'}]},'admin');
+ const uploaded=await request(adminList('contratos',contract),uploadData());
+ assert.equal(uploaded.status,201,await uploaded.clone().text());
+ const {documento}=await uploaded.json();
+ const signed={documentoId:documento.id,fechaFirma:'2026-01-01',revision:1,confirmada:true,
+  servicios:'Transporte y alojamiento acordados',condiciones:'Condiciones del contrato ficticio'};
+ assert.equal((await request(path+'/firma',signed,agency)).status,403);
+ assert.equal((await request(path+'/firma',signed)).status,409);
+ assert.equal((await review(documento,'aprobado',false)).status,200);
+ const record=await request(path+'/firma',signed);
+ assert.equal(record.status,201,await record.clone().text());
+ assert.equal((await request(path+'/firma',signed)).status,200);
+ assert.equal((await request(path+'/firma',{...signed,servicios:'Condiciones distintas'})).status,409);
+ await pool.query("update viajes set titulo='Catálogo actualizado',anio=2029 where id=$1",[trip]);
+ await pool.query("update planes_pago set nombre='Plan actualizado' where id=$1",[plan.id]);
+ const result=await (await request(path)).json();
+ assert.equal(result.contract.producto,'Catálogo actualizado');
+ assert.equal(result.firmado.datos.producto,'Bariloche 2027');
+ assert.equal(result.firmado.datos.suscriptores[0].nombre,subscribers[0].nombre);
+ assert.equal(result.firmado.datos.fecha_limite_pago,'2027-02-01');
+ assert.equal(result.firmado.datos.financiaciones[0].nombre,'Plan ficticio firmado');
+ assert.equal(result.firmado.datos.financiaciones[0].total_centavos,'2000');
+ assert.equal(result.firmado.documento_id,documento.id);
+ await assert.rejects(pool.query("update condiciones_contratos_firmados set servicios='Cambio directo' where contrato_id=$1",[contract]),/historial/);
+});

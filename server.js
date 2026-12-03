@@ -1598,6 +1598,12 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
+ const signedContract=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/firma$/i.exec(path);
+ if(signedContract && req.method==='POST') {
+  if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar un contrato firmado.'});
+  const result=await groupContract.recordSigned(signedContract[1],await readJsonBody(req,60000),session.user);
+  return json(res,result.creada?201:200,{ok:true,...result});
+ }
  const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
  if(contractDetail && req.method==='GET') {
   return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),editable:session.role==='admin'});

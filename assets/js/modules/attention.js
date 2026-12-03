@@ -76,6 +76,33 @@
           const endpoint=API+'/contratos/'+encodeURIComponent(id);
           const [data, info]=await Promise.all([request(endpoint+'/cuenta'),request(endpoint)]);
           const contract=info.contract;
+          const signed=info.firmado;
+          const signedBody=signed?`<p>Firmado el ${date(signed.fecha_firma)}. Registrado por ${esc(signed.registrado_por)}.</p>
+            ${dl([['Colegio acordado',signed.datos.colegio],['Producto acordado',signed.datos.producto],['Temporada',signed.datos.temporada],['Vendedor',signed.datos.vendedor],
+              ['Salida acordada',date(signed.datos.fecha_salida)],['Regreso acordado',date(signed.datos.fecha_regreso)],
+              ['Fecha límite de pago',date(signed.datos.fecha_limite_pago?.slice(0,10))],
+              ...signed.datos.suscriptores.map((person,index)=>['Suscriptor '+(index+1),person.nombre])])}
+            <h3>Servicios acordados</h3><p class="at-commercial-text">${esc(signed.servicios)}</p>
+            <h3>Condiciones firmadas</h3><p class="at-commercial-text">${esc(signed.condiciones)}</p>
+            <h3>Financiaciones al registrar la firma</h3>
+            ${signed.datos.financiaciones.length?signed.datos.financiaciones.map(plan=>`<details>
+              <summary>${esc(plan.nombre)} · ${money(plan.total_centavos,plan.moneda)} · Versión ${plan.version}</summary>
+              ${plan.condiciones?`<p class="at-commercial-text">${esc(plan.condiciones)}</p>`:''}
+              ${table(['Cuota','Vencimiento','Importe','Segundo vencimiento'],plan.cronograma.map(q=>`<tr>
+                <td>${q.numero} · ${esc(q.concepto)}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos,plan.moneda)}</td>
+                <td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos),plan.moneda):'—'}</td></tr>`))}
+            </details>`).join(''):'<p>No había financiaciones configuradas.</p>'}
+            ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(signed.documento_id)}/archivo">Descargar contrato firmado</a>`:''}`
+            :info.editable?`<p>Registrá las condiciones del documento firmado y los dos suscriptores. Los datos comerciales que se guardan son los que figuran en el contrato y el catálogo al confirmar.</p>
+            <form data-signed-contract><fieldset class="admin-payment-fields">
+              <label>PDF firmado y aprobado<select name="documentoId" required data-approved-contracts><option value="">Elegí el PDF</option>
+                ${info.documentosFirma.map(file=>`<option value="${esc(file.id)}">${esc(file.nombre_original)}</option>`).join('')}</select></label>
+              <label>Fecha de firma<input type="date" name="fechaFirma" required></label>
+              <label class="admin-payment-wide">Servicios acordados<textarea name="servicios" required minlength="3" maxlength="6000" rows="3"></textarea></label>
+              <label class="admin-payment-wide">Condiciones firmadas<textarea name="condiciones" required minlength="3" maxlength="6000" rows="3"></textarea></label>
+              <label class="admin-payment-wide at-check"><input type="checkbox" name="confirmada" required> Confirmo que verifiqué el PDF y los datos acordados.</label>
+              <button type="submit" class="at-button">Registrar contrato firmado</button>
+            </fieldset><p role="alert"></p></form>`:'<p>Todavía no se registraron las condiciones firmadas.</p>';
           const subscribers=contract.suscriptores || [{},{}];
           const fields=[['nombre','Nombre completo','text',120],['dni','DNI','text',8],['telefono','Teléfono','tel',40],['email','Correo','email',160]];
           const edit=info.editable? `<form data-group-contract>
@@ -95,9 +122,38 @@
               ${info.editable?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id})}">Abrir oportunidad</a>`:''}
               ${info.editable&&contract.propuesta_id?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id,propuesta:contract.propuesta_id})}">Ver propuesta aprobada</a>`:''}
             </section>`:''}
+            <section class="at-section"><h2>Contrato firmado</h2>${signedBody}
+              ${info.editable?'<details><summary>Archivos del contrato</summary><div data-group-documents></div></details>':''}
+            </section>
             <section class="at-section"><h2>Opciones de financiación</h2>
             ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
             </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
+          const signedForm=content.querySelector('[data-signed-contract]');
+          const documents=content.querySelector('[data-group-documents]');
+          if (documents) documents.parentElement.ontoggle=()=>{
+            if (!documents.parentElement.open || documents.childElementCount) return;
+            void window.ElAngelAzulDocuments?.mount(documents,{type:'contratos',id,onUpdated:async ()=>{
+              const fresh=await request(endpoint);
+              const select=content.querySelector('[data-approved-contracts]');
+              if (!select?.isConnected) return;
+              const previous=select.value;
+              select.replaceChildren(new Option('Elegí el PDF',''));
+              for (const file of fresh.documentosFirma) select.add(new Option(file.nombre_original,file.id));
+              if ([...select.options].some(option=>option.value===previous)) select.value=previous;
+            }});
+          };
+          if (signedForm) signedForm.onsubmit=async event=>{
+            event.preventDefault();
+            const values=Object.fromEntries(new FormData(signedForm));
+            const button=signedForm.querySelector('button'),message=signedForm.querySelector('[role=alert]');
+            button.disabled=true;
+            message.textContent='';
+            try {
+              await request(endpoint+'/firma',{...values,revision:contract.revision,confirmada:values.confirmada==='on'});
+              if (active()) await mount(root,renderShell,{canManagePassenger});
+            } catch(error) { message.textContent=error.message; }
+            finally { button.disabled=false; }
+          };
           const form=content.querySelector('[data-group-contract]');
           if(form) {
             let revision=contract.revision;
