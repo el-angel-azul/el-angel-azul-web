@@ -396,12 +396,17 @@ async function capture(page,name) {
     await pool.query(`insert into numeracion_estudiantil(clave,siguiente)
       select 'contrato:'||id::text,2 from contratos where legacy_id='contrato-ui'
       union all select 'cliente',100002`);
+    const today=(await pool.query("select (now() at time zone 'America/Argentina/Cordoba')::date::text as fecha")).rows[0].fecha;
     await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,current_date-1,current_date+1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`);
+      select id,$1::date-3,$1::date+1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
     await page.reload();
     await numberState.getByText('Configurada',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^1 de [1-9]\d*$/);
     assert.match(await calendarState.innerText(),/^1 de [1-9]\d*$/);
+    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
+      select id,$1::date-2,$1::date-1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
+    await page.reload();
+    await calendarState.getByText(/^0 de [1-9]\d*$/).waitFor();
     await page.getByText(/^\d+ Movimientos de cobro$/).waitFor();
     await page.getByText(/^\d+ Cierres de Caja$/).waitFor();
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();

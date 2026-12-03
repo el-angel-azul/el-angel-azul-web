@@ -1801,10 +1801,11 @@ function createAppServer() {
               (select count(*)::int from contratos_estudiantiles c where exists(
                 select 1 from numeracion_estudiantil n where n.clave='contrato:'||c.id::text
               )) as contratos_numerados,
-              (select count(*)::int from contratos_estudiantiles c cross join fecha_operativa where exists(
-                select 1 from reglas_mora_contrato r where r.contrato_id=c.id
-                  and hoy between r.vigente_desde and r.calendario_hasta
-              )) as contratos_con_calendario`);
+              (select count(*)::int from contratos_estudiantiles c cross join fecha_operativa
+                where hoy <= (select r.calendario_hasta from reglas_mora_contrato r
+                  where r.contrato_id=c.id and r.vigente_desde<=hoy
+                  order by r.vigente_desde desc limit 1)
+              ) as contratos_con_calendario`);
             const {contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario,...counts}=row;
             operacion={contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario};
             conteos=counts;

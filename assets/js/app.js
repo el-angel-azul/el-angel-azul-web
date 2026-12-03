@@ -3121,7 +3121,7 @@
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong></article>
-              <article><small>Contratos activos con calendario de mora para hoy</small><strong data-system-field="calendario-mora">—</strong></article>
+              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong></article>
             </div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">

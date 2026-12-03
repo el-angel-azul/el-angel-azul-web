@@ -1770,3 +1770,11 @@ tienen cobertura de calendario de mora para la fecha local. Son consultas
 de Administración. En Chrome se verificaron los indicadores antes y después
 de cargar una regla y una serie ficticias. Pasaron 76 comprobaciones del
 panel y 347 pruebas de Node.
+
+El indicador de Configuración comprueba el fin del calendario de la
+última regla de mora iniciada a la fecha local. En Chrome, una regla
+ficticia más nueva y vencida retiró el contrato del recuento aunque una
+regla anterior aún incluyera el día. El indicador es de cobertura a la
+fecha de consulta. La suspensión de un pasajero se calcula a partir de
+su cuota y su propio calendario. Pasaron 76 comprobaciones del panel
+y 347 pruebas de Node.
