@@ -1,0 +1,67 @@
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42'
+});
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+
+async function run(){
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool,{withDelinquency:true});
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const context=await browser.newContext({viewport:{width:390,height:844}});
+    await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const login=await context.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}
+    });
+    assert.equal(login.status(),200);
+    assert.equal((await context.request.get(origin+'/api/admin/finanzas/cartera')).status(),403);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(origin+'/admin/#/admin/atencion?vista=mora');
+    await page.getByRole('heading',{name:'Seguimiento de mora'}).waitFor();
+    await page.getByRole('searchbox').fill('Bruno');
+    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    const row=page.getByRole('row').filter({hasText:'Bruno'});
+    await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
+    await row.getByText('1 cuota',{exact:true}).waitFor();
+    await row.getByRole('link',{name:'Ver o anotar seguimiento'}).click();
+    const notes=page.locator('[data-at-notes]');
+    await notes.getByText(/la familia consultó en persona/).waitFor();
+    const note='La familia vino en persona y acordó consultar a Caja el lunes.';
+    await notes.getByRole('textbox',{name:'Nueva nota de atención presencial'}).fill(note);
+    await notes.getByRole('button',{name:'Guardar nota'}).click();
+    await notes.getByText('Nota guardada. El historial quedó actualizado.').waitFor();
+    await page.reload();
+    const saved=notes.locator('article').filter({hasText:note});
+    await saved.getByText('agente1',{exact:true}).waitFor();
+    assert.match(await saved.innerText(),/Presencial/);
+    assert.equal(await saved.count(),1);
+
+    await page.getByRole('link',{name:'Chequera y pagos'}).click();
+    const chequera=page.locator('[data-chequera]');
+    await chequera.getByText(/cuota 1/i).first().waitFor();
+    assert.equal(await page.getByRole('button',{name:/registrar cobro|rehabilitar/i}).count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
