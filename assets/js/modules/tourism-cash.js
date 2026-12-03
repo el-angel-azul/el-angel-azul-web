@@ -1,4 +1,4 @@
-import {mountCashRegister} from './cash-register.js?v=15';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=16';
 
 const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -63,8 +63,9 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <label>Fecha<input name="fecha" type="date" value="${escape(today)}" required></label>
           <label>Importe recibido<input name="monto" inputmode="decimal" required></label>
           <label>Código de moneda<input name="moneda" value="ARS" maxlength="3" pattern="[A-Za-z]{3}" required></label>
-          <label data-tourism-rate hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" disabled></label>
-          <label data-tourism-rate hidden><input name="cotizacionConfirmada" type="checkbox" disabled> Confirmo la cotización acordada con el dueño</label>
+          <label data-foreign-field hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" disabled></label>
+          <label data-foreign-field hidden><input name="cotizacionConfirmada" type="checkbox" disabled> Confirmo la cotización acordada con el dueño</label>
+          <p class="admin-payment-wide" data-foreign-preview aria-live="polite" hidden></p>
           <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option>${meansOptions}</select></label>
           <label>Referencia (opcional)<input name="referencia" maxlength="120"></label>
           <div><button type="submit" data-tourism-save class="admin-pasajeros-primary">Guardar cobro</button></div>
@@ -101,16 +102,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       form.elements.paquete.disabled = !manual;
       form.elements.paquete.required = manual;
     };
-    form.elements.moneda.oninput = () => {
-      const foreign = form.elements.moneda.value.trim().toUpperCase() !== 'ARS';
-      for (const label of form.querySelectorAll('[data-tourism-rate]')) {
-        label.hidden = !foreign;
-        label.querySelector('input').disabled = !foreign;
-        label.querySelector('input').required = foreign;
-      }
-      form.elements.cotizacionConfirmada.checked = false;
-    };
-    form.elements.cotizacion.oninput = () => { form.elements.cotizacionConfirmada.checked = false; };
+    bindForeignAmount(form,window.ElAngelAzulPayments.amountText);
     updateAvailability();
     form.onsubmit = async event => {
       event.preventDefault();

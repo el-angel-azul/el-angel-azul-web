@@ -110,7 +110,14 @@ async function run() {
     await tourism.getByLabel('Código de moneda').fill('USD');
     await tourism.getByLabel('Importe recibido').fill('10');
     await tourism.getByLabel('Cotización en pesos por unidad').fill('1000');
-    await tourism.getByLabel('Confirmo la cotización acordada con el dueño').check();
+    await tourism.getByText('Equivalente en pesos: ARS 10.000,00',{exact:true}).waitFor();
+    const confirmedRate=tourism.getByLabel('Confirmo la cotización acordada con el dueño');
+    await confirmedRate.check();
+    await tourism.getByLabel('Cotización en pesos por unidad').fill('1000,500001');
+    await tourism.getByText('Equivalente en pesos: ARS 10.005,00',{exact:true}).waitFor();
+    assert.equal(await confirmedRate.isChecked(),false);
+    await tourism.getByLabel('Cotización en pesos por unidad').fill('1000');
+    await confirmedRate.check();
     await tourism.getByLabel('Medio de pago').selectOption('efectivo');
     await tourism.getByRole('button',{name:'Guardar cobro'}).click();
     await client.getByText('Cobro guardado.',{exact:true}).waitFor();

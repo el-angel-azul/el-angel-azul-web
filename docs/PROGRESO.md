@@ -1075,3 +1075,7 @@ El historial muestra por paquete y moneda recibida cuántos cobros se confirmaro
 ### Demo actualizada en un puerto libre
 
 Se inició la rama actual en una demo nueva con PGlite, acceso local y el escenario de mora. Se verificaron la portada, el panel, el tablero y el resumen de cobranzas de Turismo. Si se intenta reutilizar un puerto ocupado, el arranque ahora indica cómo elegir uno libre sin cerrar la otra demo. Pasaron también los dos tests de acceso local.
+
+### Equivalente en pesos antes de cobrar
+
+Caja muestra el equivalente en pesos en las cobranzas estudiantiles y de Turismo cuando se registra una moneda extranjera. El cálculo redondea a centavos con la misma regla del servidor. Si cambia la cotización, se requiere confirmarla de nuevo. En Chrome se verificó una seña ficticia en dólares y que editar la cotización cambia el equivalente y desmarca la confirmación. Pasaron Caja y conciliación.

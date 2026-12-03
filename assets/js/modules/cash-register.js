@@ -7,6 +7,46 @@ const amount = value => {
   const absolute = cents < 0n ? -cents : cents;
   return (cents < 0n ? '-' : '')+(absolute/100n).toLocaleString('es-AR')+','+String(absolute%100n).padStart(2,'0');
 };
+export function bindForeignAmount(form, normalizeAmount) {
+  const {moneda,monto,cotizacion,cotizacionConfirmada}=form.elements;
+  const output=form.querySelector('[data-foreign-preview]');
+  const preview=()=>{
+    const code=moneda.value.trim().toUpperCase();
+    const foreign=/^[A-Z]{3}$/.test(code)&&code!=='ARS';
+    output.hidden=!foreign;
+    output.textContent='';
+    if (!foreign) return;
+    const received=normalizeAmount(monto.value);
+    const rate=cotizacion.value.trim().replace(',','.');
+    if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(received||'')||!/^\d{1,9}(?:\.\d{1,6})?$/.test(rate)) return;
+    const units=(value,decimals)=>{
+      const [whole,fraction='']=value.split('.');
+      return BigInt(whole+fraction.padEnd(decimals,'0'));
+    };
+    const pesos=(units(received,2)*units(rate,6)+500000n)/1000000n;
+    output.textContent=pesos>=1n&&pesos<=99999999999n
+      ? 'Equivalente en pesos: ARS '+amount(pesos)
+      : 'El equivalente en pesos debe ser positivo y menor a mil millones.';
+  };
+  const updateCurrency=()=>{
+    const foreign=moneda.value.trim().toUpperCase()!=='ARS';
+    for (const field of form.querySelectorAll('[data-foreign-field]')) {
+      field.hidden=!foreign;
+      field.firstElementChild.disabled=!foreign;
+      field.firstElementChild.required=foreign;
+    }
+    cotizacionConfirmada.checked=false;
+    preview();
+  };
+  moneda.addEventListener('input',updateCurrency);
+  monto.addEventListener('input',preview);
+  cotizacion.addEventListener('input',()=>{
+    cotizacionConfirmada.checked=false;
+    preview();
+  });
+  updateCurrency();
+}
+
 const date = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 
 async function request(action, body) {

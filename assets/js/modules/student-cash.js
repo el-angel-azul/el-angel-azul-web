@@ -1,5 +1,5 @@
-import {mountCashRegister} from './cash-register.js?v=15';
-import {mountTourismCash} from './tourism-cash.js?v=19';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=16';
+import {mountTourismCash} from './tourism-cash.js?v=20';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -39,8 +39,9 @@ function collectionForm() {
     <label>Medio<select name="medio">${Object.entries(label).map(([key,value])=>`<option value="${key}">${value}</option>`).join('')}</select></label>
     <label>Moneda recibida<input name="moneda" value="ARS" required pattern="[A-Za-z]{3}" maxlength="3"></label>
     <label>Importe recibido<input name="monto" inputmode="decimal" required></label>
-    <label data-foreign hidden>Cotización acordada en pesos<input name="cotizacion" inputmode="decimal" disabled></label>
-    <label data-foreign hidden><input type="checkbox" name="cotizacionConfirmada" disabled> Confirmo la cotización acordada con el dueño.</label>
+    <label data-foreign-field hidden>Cotización acordada en pesos<input name="cotizacion" inputmode="decimal" disabled></label>
+    <label data-foreign-field hidden><input type="checkbox" name="cotizacionConfirmada" disabled> Confirmo la cotización acordada con el dueño.</label>
+    <p class="admin-payment-wide" data-foreign-preview aria-live="polite" hidden></p>
     <label>Concepto<input name="concepto" value="Pago de viaje" required maxlength="200"></label>
     <label>Referencia<input name="referencia" maxlength="120"></label>`)}</form>`;
 }
@@ -129,14 +130,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
       const collection=client.querySelector('[data-collect]');
       if (collection) {
         collection.querySelector('button').disabled=!sessionId;
-        collection.elements.moneda.oninput=()=>{
-          const foreign=collection.elements.moneda.value.trim().toUpperCase()!=='ARS';
-          collection.querySelectorAll('[data-foreign]').forEach(field=>{
-            field.hidden=!foreign;
-            field.firstElementChild.disabled=!foreign;
-            field.firstElementChild.required=foreign;
-          });
-        };
+        bindForeignAmount(collection,value=>value.trim().replace(',','.'));
       }
       bind(collection,async values=>{
         const result=await request(base+'/pasajeros/'+encodeURIComponent(id)+'/cobrar',{
