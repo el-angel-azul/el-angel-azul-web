@@ -985,3 +985,7 @@ La agenda muestra si cada salida tiene ficha de logística y si su itinerario re
 ### Contraste de históricos con observaciones
 
 El contraste de solo lectura ahora señala en cada cuenta si hay observaciones en sus filas de origen, incluso cuando el total y lo cobrado coinciden con el sistema. Se verificó con un XLSX ficticio que vinculaba un pago a una cuota inexistente y con las tres pruebas del contraste en PGlite. El informe conserva la ubicación de la observación por hoja y fila. La conciliación oficial sigue pendiente del archivo histórico.
+
+### Contraste de cronogramas históricos
+
+El diagnóstico compara por separado los totales de la cuenta y los números, importes y primeros vencimientos de las cuotas confirmadas. Identifica cuotas faltantes en el archivo o en la base y señala la fila de las cuotas distintas. Si las cuotas de origen tienen observaciones, indica que requieren revisión. Las tres pruebas locales pasaron, incluido un caso con totales iguales y un vencimiento distinto por un día.
