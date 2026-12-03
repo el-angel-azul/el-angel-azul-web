@@ -116,6 +116,12 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(afterAnnul.find(row=>row.id===anonymous.id).estado,'anulado');
     assert.equal(afterAnnul.find(row=>row.id===transferId).referencia,bank.referencia);
     assert.deepEqual(byAccount,[{cuenta:bank.cuenta,moneda:'ARS',cantidad:1,centavos:'7090'}]);
+    const bankDay=await (await call(root+'/transferencias?desde=2027-07-11&hasta=2027-07-11')).json();
+    assert.deepEqual(bankDay.resumen,byAccount);
+    assert.ok(bankDay.transferencias.every(row=>row.fecha_acreditacion==='2027-07-11'));
+    assert.deepEqual((await (await call(root+'/transferencias?hasta=2027-07-10')).json()).transferencias,[]);
+    assert.equal((await call(root+'/transferencias?desde=2027-07-12&hasta=2027-07-11')).status,400);
+
     const searchedTransfers=(await (await call(root+'/transferencias?q=mov-ficticio-002')).json()).transferencias;
     assert.deepEqual(searchedTransfers.map(row=>[row.id,row.estado]),[[anonymous.id,'anulado']]);
     assert.equal((await call(root+'/transferencias?q='+'x'.repeat(121))).status,400);

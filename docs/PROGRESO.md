@@ -1405,3 +1405,13 @@ toda la búsqueda. El resumen incluye transferencias confirmadas y
 conciliadas, con el importe en centavos. La prueba de Caja verificó la
 exclusión de una anulación y Chrome comprobó una acreditación ficticia
 filtrada por referencia. Pasaron Caja y las 19 comprobaciones del portal.
+
+El resumen de conciliación también filtra por fecha de acreditación del
+extracto. El rango incluye ambos extremos. La prueba verifica un cobro con
+fecha de acreditación posterior al cobro, la inclusión del día exacto y el
+rechazo de fechas invertidas. Chrome comprobó la búsqueda combinada por
+referencia y fecha. Pasaron Caja y las 19 comprobaciones del portal.
+
+La verificación completa de Node después de incorporar el rango de
+acreditación pasó 342 pruebas. La demo local del núcleo estudiantil y
+Caja se actualizó en el puerto 56398 con datos ficticios y acceso directo.

@@ -73,16 +73,21 @@ function counts(form) {
   return values;
 }
 
-async function showTransfers(root, notice = '', search = '') {
+async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
+  const search=filters.get('q')||'';
   if (!root.isConnected) return;
   try {
-    const {transferencias,resumen} = await request('/transferencias?'+new URLSearchParams({q:search}));
+    const {transferencias,resumen} = await request('/transferencias?'+filters);
     if (!root.isConnected) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
       <form class="at-search" data-transfer-search>
         <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
+        <label>Acreditadas desde<input name="desde" type="date" value="${escape(filters.get('desde')||'')}"></label>
+        <label>Acreditadas hasta<input name="hasta" type="date" value="${escape(filters.get('hasta')||'')}"></label>
         <button type="submit" class="at-button">Buscar transferencias</button>
+        <p role="alert"></p>
+
       </form>
 
       ${resumen.length?`<details><summary>Totales conciliados por cuenta</summary>
@@ -92,6 +97,7 @@ async function showTransfers(root, notice = '', search = '') {
           <tbody>${resumen.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
             <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
         </table></div></details>`:''}
+      ${filters.get('desde')||filters.get('hasta')?'<p>El rango muestra transferencias con fecha de acreditación registrada.</p>':''}
       ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <caption>Transferencias pendientes primero, hasta 100 movimientos</caption>
         <thead><tr><th>Cobro</th><th>Importe recibido</th><th>Estado</th><th>Extracto bancario</th></tr></thead>
@@ -112,12 +118,19 @@ async function showTransfers(root, notice = '', search = '') {
                   <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
-        </table></div>` : search?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
+        </table></div>` : search||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
     root.querySelector('[data-transfer-search]').onsubmit=event=>{
       event.preventDefault();
       const form=event.currentTarget;
+      const {desde,hasta}=form.elements;
+      const error=form.querySelector('[role=alert]');
+      error.textContent='';
+      if (desde.value&&hasta.value&&desde.value>hasta.value) {
+        error.textContent='La fecha desde debe ser anterior o igual a la fecha hasta.';
+        return;
+      }
       form.querySelector('button').disabled=true;
-      void showTransfers(root,'',form.elements.q.value.trim());
+      void showTransfers(root,'',new URLSearchParams(new FormData(form)));
     };
     for (const form of root.querySelectorAll('[data-verify-payment]')) {
       form.onsubmit = async event => {
@@ -131,7 +144,7 @@ async function showTransfers(root, notice = '', search = '') {
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
             moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
-          await showTransfers(root,'Transferencia conciliada.',search);
+          await showTransfers(root,'Transferencia conciliada.',filters);
         } catch (error) {
           alert.textContent = error.message;
         } finally {
@@ -143,7 +156,7 @@ async function showTransfers(root, notice = '', search = '') {
     if (!root.isConnected) return;
     root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
     root.querySelector('p').textContent = error.message;
-    root.querySelector('button').onclick = () => showTransfers(root,'',search);
+    root.querySelector('button').onclick = () => showTransfers(root,'',filters);
   }
 }
 

@@ -173,6 +173,9 @@ async function seed(context){
    await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
    const search=transfers.getByRole('searchbox');
    await search.fill('BANCO-DEMO-0001');
+   await transfers.getByLabel('Acreditadas desde').fill(delinquency.todayInCordoba());
+   await transfers.getByLabel('Acreditadas hasta').fill(delinquency.todayInCordoba());
+
    await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
    await transfers.getByRole('row').filter({hasText:'BANCO-DEMO-0001'}).getByText('Conciliada',{exact:true}).waitFor();
    await transfers.getByText('Totales conciliados por cuenta',{exact:true}).click();
