@@ -2634,3 +2634,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   navegador en Chrome. Alta presencial, Cuentas, Ficha médica y
   Operaciones usaron PostgreSQL temporal. Las demás suites usaron
   sus entornos de prueba.
+- Revisé la disponibilidad de archivos para el contraste. La
+  plantilla local está vacía. Encontré una exportación de pasajeros
+  de noviembre con una sola hoja y dos filas de datos. La revisión
+  se limitó a la estructura del archivo. Hace falta el histórico
+  que incluya viajes y grupos, cuotas con vencimientos y movimientos
+  de pago, y una copia autorizada del período que se quiere cotejar.
