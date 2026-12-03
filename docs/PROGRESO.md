@@ -2338,3 +2338,13 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   y se instalaron las dependencias con `npm ci --offline`.
 - Chrome abrió Mi viaje y el detalle de Bruno en Caja desde esa copia.
   En 390 px, Caja mostró su suspensión y las cuotas vencidas ficticias.
+
+### Medición local de la búsqueda de Caja
+
+- Con un PostgreSQL descartable y 10.000 pasajeros ficticios, la API
+  autenticada encontró un DNI con puntos, dos pasajeros por teléfono
+  del tutor y los últimos 20 registros de una búsqueda por apellido.
+  Se hicieron diez solicitudes HTTP secuenciales por caso. Las medianas
+  locales fueron 40, 40 y 32 ms, con un máximo general de 43 ms.
+- La medición usó un solo viaje ficticio y no estima tráfico concurrente
+  ni latencia de Hostinger.
