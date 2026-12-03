@@ -79,7 +79,7 @@ async function capture(page,name) {
     await loginPage.locator('[data-admin-login-form]').waitFor();
     assert.equal(await loginPage.locator('.admin-login-logo-link img').getAttribute('src'),'assets/img/logo-completo-azul.svg');
     const highlights=await loginPage.locator('.admin-login-highlights > span').allTextContents();
-    for(const label of ['Operaciones','Caja','Comercial estudiantil','Atención estudiantil','Inscripciones','Colegios y grupos','Pasajeros','Pagos','Paquetes turísticos','Configuración']) {
+    for(const label of ['Inscripciones','Colegios y grupos','Pasajeros','Pagos','Turismo web','Configuración']) {
       assert.ok(highlights.some(text=>text.trim()===label),label);
     }
     assert.equal(new Set(highlights).size,highlights.length);
@@ -363,6 +363,24 @@ async function capture(page,name) {
     assert.equal(data[0]['Tutor apellido'],approved.responsable_apellido);
     assert.equal(data[0].Email,approved.responsable_email);
     assert.equal(passengers.find(p=>p.dni==='45111222').adhesion_aprobada,null);
+    const other=passengers.find(p=>p.dni==='45111222');
+    await pool.query('update inscripciones set pasajero_id=$2 where pasajero_id=$1',
+      [approved.pasajero_uuid,other.pasajero_uuid]);
+    try {
+      await page.reload();
+      await page.locator('[data-admin-pasajeros-search]').fill(other.dni);
+      const isolatedExport=page.waitForEvent('download');
+      await page.locator('[data-admin-pasajeros-export]').click();
+      const isolatedFile=await isolatedExport;
+      const isolatedBook=xlsx.read(fs.readFileSync(await isolatedFile.path()),{type:'buffer'});
+      const isolatedData=xlsx.utils.sheet_to_json(isolatedBook.Sheets.Pasajeros);
+      assert.equal(isolatedData.length,1);
+      assert.equal(isolatedData[0].DNI,other.dni);
+      assert.equal(isolatedData[0]['Calle y número'],'');
+    } finally {
+      await pool.query('update inscripciones set pasajero_id=$1 where pasajero_id=$2',
+        [approved.pasajero_uuid,other.pasajero_uuid]);
+    }
     await page.locator('[data-admin-pasajeros-clear-filters]').click();
   });
   for(const width of [390,320]) await caso(`${width}px: edición de contratos y alta de pasajeros`,async()=>{

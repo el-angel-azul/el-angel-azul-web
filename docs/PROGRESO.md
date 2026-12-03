@@ -2182,3 +2182,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   que Mi viaje mantenga oculta la ficha y rechace su PDF frente a un
   vínculo incorrecto, aun si el tutor puede consultar a ambos pasajeros.
   Pasaron 35 pruebas de Atención y portal en PostgreSQL temporal.
+- Chrome verificó que el Excel de pasajeros deja vacío el domicilio si
+  una ficha aprobada apunta a otra persona. En el recorrido normal el
+  domicilio y los identificadores correctos permanecen. La suite
+  comprobó también los seis módulos del acceso público de Hostinger
+  en cuatro anchos. Pasaron los 76 casos del panel.
