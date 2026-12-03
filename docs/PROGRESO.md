@@ -2195,3 +2195,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   ficticias de la misma persona y del mismo viaje tenían domicilios
   distintos. La ruta imprimible eligió el domicilio del contrato,
   generó el PDF y pasó la suite de ocho casos de Chrome.
+
+### Regresión integral de la rama
+
+- En `fd5e2c7` pasaron las 349 pruebas de Node y las 21 suites de
+  Chrome con datos ficticios. La corrida incluye el acceso con el
+  diseño publicado, el diagnóstico de fichas, la conciliación por
+  unidad, los importes aplicados del portal y la ficha médica.
+- La cobertura local y los criterios que dependen de validación
+  operativa figuran en [Criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).

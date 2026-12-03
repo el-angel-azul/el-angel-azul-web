@@ -48,3 +48,13 @@
 - La firma queda asociada a la financiación pactada. Se verificó que una nueva versión con un precio distinto no cambia el importe que ya quedó firmado.
 - El contraste histórico coteja importes, cronogramas, movimientos e imputaciones en memoria. Para usar el archivo oficial hace falta identificar los datos autorizados y aprobar la conciliación.
 - Las decisiones de reglas, responsables de autorización, roles, correo y producción se registran en [Decisiones pendientes](DECISIONES-PENDIENTES.md).
+- La recuperación de una aprobación histórica sin financiación se verificó
+  desde el filtro de Atención hasta el PDF aprobado, con el mismo pasajero.
+  Las aprobaciones incompletas con financiación configurada requieren
+  una revisión administrativa para conciliar el pasajero y su cuenta.
+  El diagnóstico de vínculos incorrectos incluye las fichas aprobadas que
+  apuntan a otra persona o viaje. Atención, Mi viaje y el Excel preservan
+  la separación de esos registros.
+- La comparación del acceso con Hostinger produjo imágenes idénticas
+  a 1440 y 390 px. La comparación del panel autenticado requiere una
+  sesión de la empresa y sigue pendiente.
