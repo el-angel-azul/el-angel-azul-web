@@ -2072,3 +2072,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   aprobada que ya tiene pasajero, incluso sin contrato individual.
   PostgreSQL rechazó volver a pendiente y conservó el identificador
   original. Pasaron los ocho recorridos de ficha médica en Chrome.
+
+### Regresión integral tras la protección de fichas históricas
+
+- La prueba de concurrencia del rechazo crea ahora una ficha pendiente.
+  Antes reutilizaba una ficha ya aprobada, cuyo estado está protegido.
+  La prueba verifica que el rechazo de un administrador se conserva
+  frente a la edición desactualizada de otro.
+- Pasaron las 349 pruebas de Node y las 21 suites de Chrome con datos
+  ficticios después de los cambios de Caja y fichas históricas.

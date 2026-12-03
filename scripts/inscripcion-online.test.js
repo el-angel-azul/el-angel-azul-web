@@ -133,7 +133,12 @@ test("inscripción online: selección, validación, guardado, tutor, admin y PDF
 });
 
 test("dos administradores: una nota vieja no revierte el rechazo de una ficha", async () => {
-  const [vieja] = await rows("FICHAS_ADHESION");
+  const pending = await request("/api/public/fichas", require("./helpers/ficha-ficticia")({
+    colegioId: COLEGIO, planPagoId: PLAN, documento: "45123457", grado: "5°", division: "B"
+  }));
+  assert.equal(pending.status, 201, await pending.clone().text());
+  const {id} = await pending.json();
+  const vieja = (await rows("FICHAS_ADHESION")).find(row => row.id === id);
   await save("FICHAS_ADHESION", { ...vieja, estado_revision: "rechazada", motivo_rechazo: "Falta documentación" });
   const obsoleta = await request("/api/google-sheets", {
     sheet: "FICHAS_ADHESION", rows: [{ ...vieja, observaciones: "Nota desde otra sesión" }],
@@ -141,7 +146,7 @@ test("dos administradores: una nota vieja no revierte el rechazo de una ficha", 
   }, cookieB);
   assert.equal(obsoleta.status, 409);
   assert.match((await obsoleta.json()).error, /Otro usuario/);
-  const [actual] = await rows("FICHAS_ADHESION");
+  const actual = (await rows("FICHAS_ADHESION")).find(row => row.id === id);
   assert.equal(actual.estado_revision, "rechazada");
   assert.equal(actual.motivo_rechazo, "Falta documentación");
   assert.notEqual(actual.observaciones, "Nota desde otra sesión");
