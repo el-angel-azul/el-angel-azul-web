@@ -29,6 +29,24 @@ function bindSave(form,save) {
   };
 }
 
+const meetingStatus={programada:'Programada',realizada:'Realizada',cancelada:'Cancelada'};
+const meetingActions={programar:'Reunión programada',reprogramar:'Reunión reprogramada',realizar:'Reunión realizada',cancelar:'Reunión cancelada'};
+
+function meetingForm(row) {
+  return `<form data-meeting="${escape(row?.id||'')}" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+    <legend>${row?'Actualizar reunión':'Programar reunión'}</legend>
+    ${row?`<label>Acción<select name="accion">
+      <option value="realizar">Marcar como realizada</option>
+      <option value="reprogramar">Reprogramar</option>
+      <option value="cancelar">Cancelar</option>
+    </select></label>`:''}
+    <label data-meeting-slot ${row?'hidden':''}>Fecha y hora de Argentina<input type="datetime-local" name="fechaHora" ${row?'disabled':'required'}></label>
+    <label data-meeting-slot ${row?'hidden':''}>Lugar o modalidad<input name="lugar" minlength="3" maxlength="200" ${row?'disabled':'required'}></label>
+    <label class="admin-payment-wide">Detalle<textarea name="detalle" minlength="3" maxlength="2000" required></textarea></label>
+    <div><button type="submit" class="admin-pasajeros-primary">Guardar reunión</button></div>
+  </fieldset><p role="alert"></p></form>`;
+}
+
 export async function mountCommercial(root,renderShell) {
   const hash=location.hash;
   const params=new URLSearchParams(hash.split('?')[1]||'');
@@ -42,7 +60,7 @@ export async function mountCommercial(root,renderShell) {
   };
   const id=params.get('id');
   if (id) {
-    const {oportunidad:row,vendedores}=await request('/'+encodeURIComponent(id));
+    const {oportunidad:row,vendedores,reuniones}=await request('/'+encodeURIComponent(id));
     const entries=Object.entries(states).filter(([key])=>
       (key!=='asignacion'||vendedores.length) && (key!=='ganada'||row.contratos_disponibles.length));
     if (!show(`<a class="at-back" href="${route}">Volver a oportunidades</a>
@@ -50,7 +68,7 @@ export async function mountCommercial(root,renderShell) {
       ${row.codigo_contrato?`<p>Contrato grupal: <strong>${escape(row.codigo_contrato)}</strong></p>`:''}
       ${['ganada','perdida'].includes(row.estado)?'':`<section class="at-section">
         <h2>Registrar actividad</h2>
-        <form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+        <form data-activity class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
           <label>Tipo<select name="tipo">${options(entries)}</select></label>
           <label data-contract hidden>Contrato grupal<select name="contratoId" disabled>
             <option value="">Seleccioná un contrato</option>
@@ -62,11 +80,16 @@ export async function mountCommercial(root,renderShell) {
         </fieldset><p role="alert"></p></form>
         ${!row.contratos_disponibles.length?'<p>Para marcar la oportunidad como ganada debe haber un contrato grupal activo y disponible para este colegio.</p>':''}
       </section>`}
+      <section class="at-section"><h2>Reuniones</h2>
+        ${reuniones.map(r=>`<details><summary>${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(meetingStatus[r.estado])}</summary>
+          ${r.estado==='programada'?meetingForm(r):''}</details>`).join('')}
+        ${['ganada','perdida'].includes(row.estado)?'':meetingForm()}
+      </section>
       <section class="at-section"><h2>Historial comercial</h2>
-        ${row.actividades.map(a=>`<article><h3>${escape(states[a.tipo])}</h3><p>${escape(a.detalle)}</p>
-          <small>${escape(date(a.creado_en))} · ${escape(a.actor)}${a.tipo==='asignacion'?' · '+escape(a.datos.vendedor):''}</small></article>`).join('')}
+        ${row.actividades.map(a=>`<article><h3>${escape(meetingActions[a.datos.accion]||states[a.tipo])}</h3><p>${escape(a.detalle)}</p>
+          <small>${escape(date(a.creado_en))} · ${escape(a.actor)}${a.datos.fecha?` · ${escape(a.datos.fecha.replace('T',' '))} · ${escape(a.datos.lugar)}`:''}${a.tipo==='asignacion'?' · '+escape(a.datos.vendedor):''}</small></article>`).join('')}
       </section>`)) return;
-    const form=content.querySelector('form');
+    const form=content.querySelector('[data-activity]');
     if (form) {
       form.elements.tipo.onchange=()=>{
         for (const [key,field,selector] of [['ganada','contratoId','[data-contract]'],['asignacion','vendedor','[data-seller]']]) {
@@ -81,11 +104,34 @@ export async function mountCommercial(root,renderShell) {
         if (location.hash===hash) await mountCommercial(root,renderShell);
       });
     }
+    for (const form of content.querySelectorAll('[data-meeting]')) {
+      const meeting=reuniones.find(r=>r.id===form.dataset.meeting);
+      if (meeting) form.elements.accion.onchange=()=>{
+        const reschedule=form.elements.accion.value==='reprogramar';
+        form.querySelectorAll('[data-meeting-slot]').forEach(label=>{
+          label.hidden=!reschedule;
+          const control=label.querySelector('input');
+          control.disabled=!reschedule;
+          control.required=reschedule;
+        });
+      };
+      bindSave(form,async values=>{
+        const suffix=meeting?'/'+encodeURIComponent(meeting.id):'';
+        await request('/'+encodeURIComponent(id)+'/reuniones'+suffix,{...values,version:meeting?.version});
+        if (location.hash===hash) await mountCommercial(root,renderShell);
+      });
+    }
     return;
   }
   const q=params.get('q')||'',state=params.get('estado')||'',offset=Number(params.get('offset')||0);
-  const {rows,next,vendedores}=await request('?'+new URLSearchParams({q,estado:state,offset}));
+  const [{rows,next,vendedores},{reuniones}]=await Promise.all([
+    request('?'+new URLSearchParams({q,estado:state,offset})),request('/reuniones')
+  ]);
   if (!show(`<h1>Comercial estudiantil</h1>
+    <details class="at-section"><summary>Agenda de reuniones (${reuniones.length})</summary>
+      ${reuniones.map(r=>`<p><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
+        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</p>`).join('')||'<p>No hay reuniones programadas.</p>'}
+    </details>
     <details class="at-section"><summary>Nueva oportunidad</summary>
       <form data-school-search class="admin-pasajeros-form"><label>Buscar colegio <input name="q" required minlength="2" maxlength="100"></label>
         <button class="admin-pasajeros-secondary" type="submit">Buscar en el padrón</button><p role="status"></p></form>

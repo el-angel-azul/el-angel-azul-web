@@ -9264,7 +9264,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=1"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=2"),loadAttentionResources()]);
               if (currentPath() !== path) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);

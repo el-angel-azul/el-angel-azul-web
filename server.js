@@ -1514,11 +1514,20 @@ async function handleCommercial(req,res,url) {
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
   const sellers=Object.keys(ADMIN_USERS).filter(user=>['admin','vendedor'].includes(ADMIN_USERS[user].role));
   try {
+    const meetingPath=/^\/([a-f0-9-]{36})\/reuniones(?:\/([a-f0-9-]{36}))?$/i.exec(url.pathname.slice(base.length));
+    if (meetingPath?.slice(1).some(value=>value && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)))
+      return json(res,400,{ok:false,error:'Identificador de reunión inválido.'});
+    if (req.method==='GET' && url.pathname===base+'/reuniones')
+      return json(res,200,{ok:true,reuniones:await commercial.meetings(session)});
+    if (req.method==='POST' && meetingPath) {
+      const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
+      return json(res,result.creada?201:200,{ok:true,...result});
+    }
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)
       return json(res,200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
-    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),vendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),vendedores:session.role==='admin'?sellers:[]});
     if (req.method==='POST' && (id || url.pathname===base)) {
       const body=(await readJsonBody(req,10000))||{};
       const result=id ? await commercial.record(id,body,session,sellers) : await commercial.create(body,session,sellers);

@@ -346,3 +346,16 @@ reintentos, versiones, cierre y pertenencia del contrato. En la demo 3086
 se verificó en el navegador la creación de una oportunidad y el registro
 de una reunión ficticia. Queda desarrollar la agenda de reuniones y los
 documentos de propuesta dentro del mismo circuito.
+
+### Agenda de reuniones comerciales
+
+Comercial muestra las reuniones programadas de la cartera y permite
+programar, reprogramar, marcar como realizadas o cancelar desde la
+oportunidad. Se guarda fecha y hora de Argentina, lugar o modalidad y
+detalle. La migración 0036 conserva el estado actual de cada reunión. El
+historial comercial guarda cada cambio con su autor. Una reunión realizada
+avanza una oportunidad en contacto a reunión y conserva etapas posteriores.
+
+Suite local 316/316. Se verificaron permisos, horarios, conflictos de
+versiones y reintentos. La demo 3087 muestra una reunión ficticia verificada
+en el navegador. Queda integrar documentos de propuesta con versiones.

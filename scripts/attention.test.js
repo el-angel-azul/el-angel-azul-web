@@ -272,3 +272,35 @@ test('Comercial limita la cartera a su vendedor y conserva el recorrido hasta un
  assert.deepEqual(oportunidad.actividades.map(row=>row.tipo),['ganada','propuesta','reunion','contacto']);
  await assert.rejects(pool.query('delete from actividades_comerciales where id=$1',[proposal.id]),/historial comercial/);
 });
+
+
+test('la agenda conserva los cambios de una reunión y respeta la cartera del vendedor',async()=>{
+ const root='/api/admin/comercial',id=randomUUID();
+ assert.equal((await request(root,{id,colegioId:school,titulo:'Agenda ficticia',detalle:'Primer contacto de prueba'},seller)).status,201);
+ const route=root+'/'+id+'/reuniones';
+ const future=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10)+'T09:00';
+ const scheduled={id:randomUUID(),fechaHora:future(5),lugar:'Aula del colegio',detalle:'Reunión informativa con familias'};
+ assert.equal((await request(route,{...scheduled,fechaHora:'2027-02-30T09:00'},seller)).status,400);
+ assert.equal((await request(route,{...scheduled,fechaHora:future(-2)},seller)).status,400);
+ assert.equal((await request(route,scheduled,agency)).status,403);
+ const made=await request(route,scheduled,seller);
+ assert.equal(made.status,201,await made.clone().text());
+ assert.equal((await request(route,scheduled,seller)).status,200);
+ const agenda=async()=> (await (await request(root+'/reuniones',null,seller)).json()).reuniones;
+ const [row]=await agenda();
+ assert.equal(row.fecha_hora,scheduled.fechaHora.replace('09:00','12:00')+':00.000Z');
+ const update=route+'/'+row.id;
+ const change={id:randomUUID(),accion:'reprogramar',version:1,fechaHora:future(6),lugar:'Biblioteca',detalle:'El colegio pidió mover el encuentro'};
+ const moved=await request(update,change,seller);
+ assert.equal(moved.status,201,await moved.clone().text());
+ assert.equal((await request(update,{...change,id:randomUUID()},seller)).status,409);
+ assert.equal((await agenda())[0].lugar,'Biblioteca');
+ const finish={id:randomUUID(),accion:'realizar',version:2,detalle:'Se realizó la reunión con las familias'};
+ assert.equal((await request(update,finish,seller)).status,201);
+ assert.equal((await request(update,finish,seller)).status,200);
+ assert.deepEqual(await agenda(),[]);
+ const detail=await (await request(root+'/'+id,null,seller)).json();
+ assert.equal(detail.reuniones[0].estado,'realizada');
+ assert.equal(detail.oportunidad.estado,'reunion');
+ assert.deepEqual(detail.oportunidad.actividades.slice(0,3).map(a=>a.datos.accion),['realizar','reprogramar','programar']);
+});
