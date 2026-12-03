@@ -40,6 +40,8 @@ export async function mountStudentDashboard(root,renderShell) {
       <div class="admin-payment-dashboard">${indicators.map(([title,value,url])=>`<article>
         <strong>${escape(value)}</strong><span><a href="${url}">${title}</a></span></article>`).join('')}</div>
       <section><h2>Alertas administrativas</h2><ul class="admin-todo">
+        <li><a href="${attention}refinanciaciones&amp;estado=pendiente">Refinanciaciones por decidir</a><strong>${i.refinanciaciones_pendientes}</strong></li>
+        <li><a href="${attention}refinanciaciones&amp;estado=autorizada">Refinanciaciones por aplicar</a><strong>${i.refinanciaciones_autorizadas}</strong></li>
         <li><a href="${attention}bajas">Solicitudes de baja pendientes</a><strong>${i.bajas_pendientes}</strong></li>
         <li><a href="#/admin/caja">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
       </ul></section>

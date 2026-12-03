@@ -44,7 +44,15 @@ async function run(){
     assert.equal(await attention.locator('[data-decide-refinancing]').count(),0);
 
     const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
-    await admin.goto(path);
+    const start=origin+'/admin/#/admin';
+    const toDecide=admin.getByRole('link',{name:'Refinanciaciones por decidir'});
+    const toApply=admin.getByRole('link',{name:'Refinanciaciones por aplicar'});
+    const count=(locator,value)=>locator.locator('..').getByText(String(value),{exact:true}).waitFor();
+    await admin.goto(start);
+    await count(toDecide,1);
+    await count(toApply,0);
+    await toDecide.click();
+    await admin.getByRole('link',{name:'Abrir solicitud'}).click();
     const decision=admin.locator('[data-decide-refinancing]');
     async function authorize(expected) {
       await decision.locator('[name=estado]').selectOption('autorizada');
@@ -59,6 +67,12 @@ async function run(){
 
     }
     await authorize(/813[.\s]000/);
+    await admin.locator('[data-apply-refinancing]').waitFor();
+    await admin.goto(start);
+    await count(toDecide,0);
+    await count(toApply,1);
+    await toApply.click();
+    await admin.getByRole('link',{name:'Abrir solicitud'}).click();
 
     const apply=admin.locator('[data-apply-refinancing]');
     await apply.getByRole('checkbox').waitFor();
@@ -94,6 +108,9 @@ async function run(){
     assert.equal(await current.locator('tbody tr').count(),6);
     assert.match(await current.innerText(),/812[.\s]980/);
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,2);
+    await admin.goto(start);
+    await count(toDecide,0);
+    await count(toApply,0);
     assert.deepEqual(errors,[]);
     console.log('ok | El cobro posterior exige renovar la autorización y ambos cobros quedan en la chequera conciliada');
   } finally {

@@ -1031,3 +1031,7 @@ El historial de Caja muestra a qué cuotas se imputó cada cobro, cuánto se apl
 La revisión detectó versiones distintas de los módulos de Operaciones y del portal en los accesos directos del panel. Se sincronizaron las entradas y se repitieron los 75 casos del panel en Chrome. También se comprobó que dos sesiones HTTP puedan aprobar fichas distintas del mismo contrato y generar correlativos distintos, y que cambiar el precio vigente de una financiación conserve el importe pactado en el contrato firmado.
 
 Resultados locales con datos ficticios: 338 tests de Node y 21 suites de navegador aprobadas. Quedan registradas las decisiones de la empresa sobre los roles internos, las reglas comerciales y la conciliación histórica.
+
+### Alertas de refinanciación en el tablero
+
+El inicio estudiantil cuenta las solicitudes por decidir y las autorizadas que aún deben aplicarse. Cada alerta abre su listado filtrado. Chrome verificó el cambio de los contadores desde la solicitud hasta la aplicación, incluido el reemplazo de una autorización después de un cobro ficticio. También pasó la prueba del tablero y conciliación de Caja.
