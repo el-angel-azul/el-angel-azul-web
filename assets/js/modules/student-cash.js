@@ -1,5 +1,5 @@
 import {mountCashRegister} from './cash-register.js?v=15';
-import {mountTourismCash} from './tourism-cash.js?v=17';
+import {mountTourismCash} from './tourism-cash.js?v=18';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';

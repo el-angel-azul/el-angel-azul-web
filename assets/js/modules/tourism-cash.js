@@ -46,7 +46,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
   async function render(message = '') {
     if (!root.isConnected) return;
     const requestedFilters=filters.toString();
-    const {paquetes,pagos,siguiente,resumen} = await request('?'+requestedFilters);
+    const {paquetes,pagos,siguiente,resumen,clientes,masClientes} = await request('?'+requestedFilters);
     if (!root.isConnected) return;
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     root.innerHTML = `
@@ -91,7 +91,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       filters=new URLSearchParams(new FormData(filterForm));
       void loadHistory();
     };
-    if(requestedFilters===filters.toString())renderHistory(pagos,siguiente,resumen);
+    if(requestedFilters===filters.toString())renderHistory(pagos,siguiente,resumen,clientes,masClientes);
     else void loadHistory();
     const form = root.querySelector('[data-tourism-payment]');
     form.elements.paqueteId.onchange = () => {
@@ -147,17 +147,24 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     if(!region) return;
     region.textContent='Consultando cobros…';
     try {
-      const {pagos,siguiente,resumen}=await request('?'+filters);
-      if(ticket===historyVersion&&region.isConnected) renderHistory(pagos,siguiente,resumen,message);
+      const {pagos,siguiente,resumen,clientes,masClientes}=await request('?'+filters);
+      if(ticket===historyVersion&&region.isConnected) renderHistory(pagos,siguiente,resumen,clientes,masClientes,message);
     } catch(error) {
       if(ticket===historyVersion&&region.isConnected) region.textContent=error.message;
     }
   }
 
-  function renderHistory(pagos,siguiente,resumen,message='') {
+  function renderHistory(pagos,siguiente,resumen,clientes,masClientes,message='') {
     const history=root.querySelector('[data-tourism-history]');
     const offset=Number(filters.get('offset')||0);
     history.innerHTML=`<p role="status">${escape(message)}</p>
+      ${clientes?.length||filters.get('cliente')?`<details data-tourism-clients ${filters.get('cliente')?'open':''}>
+        <summary>Clientes con cobros registrados</summary>
+        <p>Los cobros se agrupan por el nombre anotado.</p>
+        ${filters.get('cliente')?`<p>Mostrando: ${escape(filters.get('cliente'))} <button type="button" data-tourism-clear-client class="at-button at-secondary">Quitar filtro de cliente</button></p>`:''}
+        <ul>${(clientes||[]).map(row=>`<li><button type="button" class="at-button at-secondary" data-tourism-client="${escape(row.nombre)}">${escape(row.nombre)}</button> · ${row.cobros} ${row.cobros===1?'cobro':'cobros'}</li>`).join('')}</ul>
+        ${masClientes?'<p>Se muestran los primeros 25 nombres. Usá el buscador para acotar la lista.</p>':''}
+      </details>`:''}
       ${resumen.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <caption>Cobros confirmados de todos los resultados</caption><thead><tr>
           <th scope="col">Moneda recibida</th><th scope="col">Tipo</th><th scope="col">Cantidad</th><th scope="col">Total recibido</th>
@@ -175,6 +182,18 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
             <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form">${pago.caja_cerrada ? '<label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>' : ''}<label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No hay cobros con estos filtros.</p>'}
       ${offset>0?'<button type="button" class="at-button at-secondary" data-tourism-prev>Anterior</button>':''}
       ${siguiente!==null?'<button type="button" class="at-button at-secondary" data-tourism-next>Siguiente</button>':''}`;
+    for (const button of history.querySelectorAll('[data-tourism-client]')) {
+      button.onclick=()=>{
+        filters.set('cliente',button.dataset.tourismClient);
+        filters.delete('offset');
+        void loadHistory();
+      };
+    }
+    history.querySelector('[data-tourism-clear-client]')?.addEventListener('click',()=>{
+      filters.delete('cliente');
+      filters.delete('offset');
+      void loadHistory();
+    });
     const changePage=offset=>{filters.set('offset',offset);void loadHistory();};
     history.querySelector('[data-tourism-prev]')?.addEventListener('click',()=>changePage(Math.max(0,offset-25)));
     history.querySelector('[data-tourism-next]')?.addEventListener('click',()=>changePage(siguiente));

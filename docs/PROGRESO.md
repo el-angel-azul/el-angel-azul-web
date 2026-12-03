@@ -1063,3 +1063,7 @@ El selector de Turismo identifica cada paquete por título, destino y fecha de s
 ### Historial de Turismo por medio de pago y moneda
 
 Caja puede filtrar el historial de Turismo por medio y moneda recibida. El filtro se aplica a los movimientos y al resumen antes de paginar. En Chrome se comprobó que el filtro de QR en pesos devuelve el pago total ficticio y su importe, y que efectivo en dólares recupera la seña correspondiente. Pasaron las pruebas de Caja y conciliación.
+
+### Clientes con cobros registrados en Turismo
+
+El historial de Turismo incluye una lista de nombres anotados en cobros confirmados. Elegir un nombre filtra sus movimientos y quitar el filtro vuelve a incluir cobros sin identificar. Los nombres se agrupan por texto para la consulta. En Chrome se verificó que al elegir un cliente aparecen su seña y pago total ficticios. Pasaron las pruebas de Caja y conciliación.

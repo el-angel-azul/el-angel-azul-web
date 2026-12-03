@@ -92,6 +92,7 @@ async function run() {
       await packageChoice.selectOption(catalogPackage.id);
       assert.equal(await tourism.getByLabel('Descripción del paquete').isVisible(),false);
       await tourism.locator('[name=tipo]').selectOption(tipo);
+      await tourism.locator('[name=cliente]').fill('Cliente de Caja ficticio');
       await tourism.getByLabel('Importe recibido').fill(monto);
       await tourism.getByLabel('Medio de pago').selectOption(medio);
       await tourism.getByRole('button',{name:'Guardar cobro'}).click();
@@ -118,6 +119,13 @@ async function run() {
     await usd.getByRole('cell',{name:'10,00',exact:true}).waitFor();
     assert.deepEqual(await usd.getByRole('cell').allTextContents(),['0,00','10,00']);
     const history=client.getByRole('region',{name:'Historial de Turismo'});
+    await history.getByText('Clientes con cobros registrados',{exact:true}).click();
+    await history.getByRole('button',{name:'Cliente de Caja ficticio',exact:true}).click();
+    await history.getByRole('button',{name:'Quitar filtro de cliente'}).waitFor();
+    assert.equal(await history.getByRole('row').filter({hasText:'Escapada de catálogo ficticia'}).count(),2);
+    assert.equal(await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).count(),0);
+    await history.getByRole('button',{name:'Quitar filtro de cliente'}).click();
+    await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();
     const filter=history.locator('[data-tourism-filter]');
     await tourism.getByLabel('Descripción del paquete').fill('Borrador de otra venta ficticia');
     await filter.getByRole('searchbox').fill('no coincide');
