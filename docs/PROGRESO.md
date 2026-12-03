@@ -1083,3 +1083,12 @@ Caja muestra el equivalente en pesos en las cobranzas estudiantiles y de Turismo
 ### Precio de catálogo al seleccionar un paquete en Caja
 
 Al seleccionar un paquete, Caja muestra el precio publicado desde por persona y su moneda como referencia. El cajero carga el importe que recibió. Chrome verificó que una seña ficticia puede cargarse por un importe inferior al precio mostrado y que el campo de cobro comienza vacío. Pasaron las pruebas de Caja y conciliación.
+
+### Aprobaciones concurrentes sobre PostgreSQL
+
+Dos operadores que aprobaban fichas distintas del mismo contrato podían provocar
+un interbloqueo (`40P01`). El servidor y la migración 0050 coordinan las
+validaciones y las ediciones del plan con `FOR NO KEY UPDATE`, compatible con
+las referencias de nuevos pasajeros. Las 20 pruebas de Atención pasaron en
+PostgreSQL local, incluidas las dos aprobaciones simultáneas con correlativos
+distintos y la aprobación única de una misma ficha.

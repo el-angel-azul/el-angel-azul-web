@@ -38,7 +38,7 @@
 
 ## Alcance de la revisión local
 
-- La concurrencia ejercita dos sesiones HTTP sobre PGlite. Cada aprobación crea una cuenta completa con correlativos de cliente y contrato propios. La repetición de una misma ficha sigue cubierta por la prueba de aprobación única.
+- La concurrencia se verificó con dos sesiones HTTP sobre un PostgreSQL local descartable, además de PGlite. Cada aprobación crea una cuenta completa con correlativos de cliente y contrato propios. La repetición de una misma ficha sigue cubierta por la prueba de aprobación única.
 - La firma queda asociada a la financiación pactada. Se verificó que una nueva versión con un precio distinto no cambia el importe que ya quedó firmado.
 - El contraste histórico coteja importes, cronogramas, movimientos e imputaciones en memoria. Para usar el archivo oficial hace falta identificar los datos autorizados y aprobar la conciliación.
 - Las decisiones de reglas, responsables de autorización, roles, correo y producción se registran en [Decisiones pendientes](DECISIONES-PENDIENTES.md).

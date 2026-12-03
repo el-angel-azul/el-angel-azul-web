@@ -8,7 +8,9 @@ async function get(path){const r=await request('/api/admin/atencion'+path);asser
 async function review(body){return request('/api/admin/atencion/fichas/'+fichaId+'/revision',body);}
 const approval=()=>({estado:'aprobada',version:detail.version,familiaConfirmo:true,planCondicionesVersion:configured.version,planVersion:configured.planVersion});
 test.before(async()=>{
- pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+ pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+  ?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
+ db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
  for(const [user,key] of [['admin','EAA_ADMIN_PASSWORD'],['agente1','EAA_AGENTE1_PASSWORD'],['agente2','EAA_AGENTE2_PASSWORD'],['agente3','EAA_AGENTE3_PASSWORD']]){const r=await request('/api/admin/login',{username:user,password:process.env[key]},null);assert.equal(r.status,200);const c=r.headers.get('set-cookie').split(';')[0];if(user==='admin')admin=c;else if(user==='agente1')cookie=c;else if(user==='agente2')agency=c;else seller=c;}
  school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio Atención') returning id")).rows[0].id;
  trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027','activo') returning id")).rows[0].id;
