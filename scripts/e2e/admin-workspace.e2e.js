@@ -435,6 +435,15 @@ async function capture(page,name) {
     }
   });
   await caso('Configuración consulta y filtra los eventos de auditoría',async()=>{
+    const passenger=(await db.listPasajerosAdmin()).find(row=>row.dni==='45111222');
+    await page.goto(base+'/admin/#/admin/pasajeros');
+    await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click();
+    await page.getByRole('link',{name:'Ver auditoría',exact:true}).click();
+    assert.equal(await page.locator('input[name=registro]').inputValue(),passenger.pasajero_uuid);
+    const passengerEvents=page.getByRole('table',{name:'Eventos registrados'});
+    await passengerEvents.getByRole('cell',{name:passenger.pasajero_uuid,exact:true}).first().waitFor();
+    assert.ok((await passengerEvents.locator('tbody tr').allTextContents()).every(text=>text.includes(passenger.pasajero_uuid)));
+
     await page.goto(base+'/admin/#/admin/configuracion');
     await page.getByRole('link',{name:'Consultar auditoría'}).click();
     await page.getByRole('heading',{name:'Auditoría',exact:true}).waitFor();

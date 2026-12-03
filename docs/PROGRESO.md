@@ -1799,3 +1799,11 @@ cambiaron en la base y vincula los eventos de pasajeros con su UUID
 persistente. Los datos personales no se duplican en el evento. Una
 prueba HTTP verificó el vínculo tras corregir un DNI y confirmó que un
 fallo de auditoría revierte la modificación. Pasaron 347 pruebas.
+
+### Acceso a la auditoría desde Pasajeros
+
+Desde el perfil, Administración puede abrir la auditoría con el
+identificador permanente del pasajero ya aplicado. Chrome verificó que
+el enlace abre sus eventos y que el filtro por entidad de Configuración
+sigue disponible. La ruta conserva el permiso administrativo comprobado
+por la matriz HTTP. Pasaron 76 comprobaciones del panel y 347 pruebas.
