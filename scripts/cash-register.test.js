@@ -107,6 +107,13 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),monto:'50'})).status,409);
     assert.deepEqual((await current()).esperado,{ARS:'17006',USD:'1546'});
+    assert.equal((await create(randomUUID(),'mercado_pago','42.12')).status,201);
+    assert.equal((await call(tourismPath,{...anonymous,id:randomUUID(),medio:'qr',monto:'33.21'})).status,201);
+    const electronic = (await current()).ingresos.filter(row=>['mercado_pago','qr'].includes(row.medio));
+    assert.deepEqual(electronic.map(row=>[row.moneda,row.medio,row.centavos]),[
+      ['ARS','mercado_pago','4212'],['ARS','qr','3321']
+    ]);
+    assert.deepEqual((await current()).esperado,{ARS:'17006',USD:'1546'});
     const incomplete = await call(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'170'}});
     assert.equal(incomplete.status,400);
     const close = {sesionId:sessionId,contado:{ARS:'170',USD:'15.46'}};
@@ -117,7 +124,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     const history = (await (await call(root)).json()).historial;
     assert.deepEqual(history[0].arqueo.diferencia,{ARS:'-6',USD:'0'});
-    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['7001','7090','101']);
+    assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['7001','4212','3321','7090','101']);
     const audit = (await pool.query("select accion from eventos_administrativos where entidad='caja' and entidad_id=$1 order by id",[sessionId])).rows;
     assert.deepEqual(audit.map(row=>row.accion),['abrir','egreso','cerrar']);
     const row = (await (await call('/api/admin/pagos')).json()).pagos.find(payment=>payment.id===movement);

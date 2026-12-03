@@ -7020,7 +7020,7 @@ ${renderTutorReviewForm(tutor)}
       let adminPagoSearch = "";
       let adminPagoAnularId = "";
       let adminPagoMotivo = "";
-      const adminPagoMedios = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", otro: "Otro" };
+      const adminPagoMedios = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", mercado_pago: "Mercado Pago", qr: "QR de otro proveedor", otro: "Otro" };
 
       function newAdminPagoDraft() {
         const today = new Date();
@@ -7133,7 +7133,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=7').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=8').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7318,7 +7318,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=4').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=5').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";

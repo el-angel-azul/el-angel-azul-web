@@ -1,7 +1,7 @@
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
 }[char]));
-const means = {efectivo:'Efectivo', transferencia:'Transferencia', tarjeta:'Tarjeta', otro:'Otro'};
+const means = {efectivo:'Efectivo', transferencia:'Transferencia', tarjeta:'Tarjeta', mercado_pago:'Mercado Pago', qr:'QR de otro proveedor', otro:'Otro'};
 const amount = value => (Number(value) / 100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const date = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 

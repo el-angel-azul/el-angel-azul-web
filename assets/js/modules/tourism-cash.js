@@ -1,4 +1,4 @@
-import {mountCashRegister} from './cash-register.js?v=7';
+import {mountCashRegister} from './cash-register.js?v=8';
 
 const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -50,7 +50,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <label>Código de moneda<input name="moneda" value="ARS" maxlength="3" pattern="[A-Za-z]{3}" required></label>
           <label data-tourism-rate hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" disabled></label>
           <label data-tourism-rate hidden><input name="cotizacionConfirmada" type="checkbox" disabled> Confirmo la cotización acordada con el dueño</label>
-          <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="otro">Otro</option></select></label>
+          <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="mercado_pago">Mercado Pago</option><option value="qr">QR de otro proveedor</option><option value="otro">Otro</option></select></label>
           <label>Referencia (opcional)<input name="referencia" maxlength="120"></label>
           <div><button type="submit" data-tourism-save class="admin-pasajeros-primary">Guardar cobro</button></div>
         </fieldset>

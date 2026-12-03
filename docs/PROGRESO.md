@@ -13,8 +13,8 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 | Contratos grupales, suscriptores y numeración | Datos grupales editables y contador transaccional en la demo | Consolidar aprobación anterior y contrastar correlativos de históricos |
 | Adhesión, inscripción web y presencial, pasajeros y responsables | Flujos existentes. Atención aprueba con plan, cuenta y contrato individual | Verificar todas las entradas y evitar duplicar pasajeros o contratos |
 | Precios, financiación, cuotas y chequeras | Versiones confirmadas, ambas fechas y cuotas conectadas con cobros e imputaciones | Comparar formato imprimible con chequera original y validar recargos por contrato |
-| Cobranzas y estados de cuenta | Cobros manuales, anulación e imputación. Estados individual y grupal | Recibos, confirmación de transferencias y conciliación trazable |
-| Caja | Sesión única, apertura, egresos, cobros vinculados y arqueo local | Completar cobros en divisas, ajustes posteriores al cierre y paquetes tradicionales |
+| Cobranzas y estados de cuenta | Cobros manuales, anulación, imputación, recibos y conciliación de transferencias. Estados individual y grupal | Verificar reportes agregados y conciliación por período |
+| Caja | Apertura, egresos, cobros en divisas, ventas de paquetes, ajustes posteriores al cierre, devoluciones y arqueo local. Mercado Pago y QR separados | Verificar reportes entre turnos |
 | Morosidad, refinanciaciones, bajas, devoluciones y liberados | Seguimiento de Atención y cuotas vencidas disponibles | Configurar reglas por contrato. Validar feriados, vigencia, cláusulas, liberados y autorización de cambios |
 | Portal del tutor, gestión documental | Sesiones privadas, ficha, documentos y cuenta. La cuenta incorpora ambos vencimientos | Verificar recorrido visual y agregar comprobantes cuando exista su emisión |
 | Calendario, contingentes y operaciones | Salidas, contingentes y documentación existentes | Completar vistas operativas y verificar acceso por rol |
@@ -294,3 +294,12 @@ cobros originales. El sistema registra el movimiento ya realizado.
 Suite local 314/314. La prueba recorre la API con un pago ficticio, verifica
 saldo de efectivo insuficiente, concurrencia, reintentos, permisos, cuenta y
 cierre. La demo 3081 queda con una devolución ficticia pendiente en Caja.
+
+### Mercado Pago y QR en Caja
+
+Los cobros estudiantiles y de Turismo ofrecen Mercado Pago y QR de otro
+proveedor. La migración 0033 amplía los medios permitidos sin reclasificar
+registros históricos. Caja y el cierre muestran los ingresos separados por
+medio y moneda, y el arqueo físico sigue contando solo el efectivo. Los
+comprobantes identifican el medio registrado. Esto registra cobros
+presenciales ya realizados y no inicia transacciones con los proveedores.
