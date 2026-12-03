@@ -16,7 +16,7 @@ async function run(){
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool,{withDelinquency:true});
+    await seedStudentDemo(pool,{withDelinquency:true,withDeparture:true});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -62,6 +62,14 @@ async function run(){
     await page.reload();
     await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();
     assert.match(await notice.innerText(),/248[.\s]000/);
+    await page.getByRole('link',{name:'Datos y tutor'}).click();
+    const profile=page.locator('.at-section').filter({has:page.getByRole('heading',{name:'Pertenencia del pasajero'})});
+    await profile.getByText('Salida ficticia Villa Carlos Paz',{exact:true}).waitFor();
+    await profile.getByText('Fecha de regreso',{exact:true}).waitFor();
+    await pool.query("update contingentes set activo=false,fecha_regreso=null where nombre='Salida ficticia Villa Carlos Paz'");
+    await page.reload();
+    await profile.getByText('Inactiva',{exact:true}).waitFor();
+    await profile.getByText('A confirmar',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');
   } finally {

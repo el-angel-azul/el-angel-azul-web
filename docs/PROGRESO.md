@@ -997,3 +997,7 @@ El diagnóstico coteja los cobros confirmados por fecha, importe y medio en la m
 ### Contraste histórico de imputaciones
 
 Cuando el Excel indica una cuota para un cobro, el contraste verifica el número y el importe aplicado en la chequera vigente. Si no se declara una cuota, compara el cobro por fecha, importe y medio. Las tres pruebas de históricos pasaron, incluido un caso en que coinciden el cobro, las cuotas y los totales, pero la imputación apunta a una cuota distinta. El informe identifica la fila del Excel y la imputación que figura en la base local.
+
+### Salida asignada en la ficha de Atención
+
+Datos y tutor muestra la salida asignada, su vigencia y las fechas del contingente. Indica si todavía no se asignó salida o si falta confirmar una fecha. En Chrome se comprobó la consulta desde Atención tras dejar inactiva una salida ficticia y retirar su fecha de regreso. También pasaron los 19 tests de Atención.
