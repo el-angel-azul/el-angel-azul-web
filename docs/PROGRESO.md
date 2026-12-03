@@ -2473,3 +2473,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   viaje y confirmó el resumen de una salida con tres pasajeros.
 - Pasaron los 14 casos de organización académica y los tres recorridos
   de Operaciones en Chrome con datos ficticios.
+- Los enlaces entre calendario, padrón y ficha logística conservan la
+  búsqueda, el estado, el rango y la página de origen. Chrome comprobó
+  que después de guardar y recargar la ficha logística se puede volver
+  a la lista filtrada por San José. Pasaron los tres recorridos de
+  Operaciones y los 11 de organización académica.

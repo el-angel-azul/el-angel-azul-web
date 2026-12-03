@@ -68,7 +68,14 @@
     root.querySelectorAll('[data-academic-tab]').forEach(button=>button.onclick=()=>{state.tab=button.dataset.academicTab;render(root);});
   }
 
-  function renderControl(root, standaloneId = null) {
+  const operationsRoute='#/admin/operaciones';
+  function operationsLink(filters,extra={}) {
+    const query=new URLSearchParams(filters);
+    for (const [key,value] of Object.entries(extra)) query.set(key,value);
+    return query.size?operationsRoute+'?'+query:operationsRoute;
+  }
+
+  function renderControl(root, standaloneId = null, calendarFilters = null) {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -86,8 +93,8 @@
     };
     const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
     const choices = standaloneId ? [] : state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
-    root.innerHTML = `${standaloneId?`<nav class="academic-tabs" aria-label="Vista de la salida"><a href="#/admin/operaciones">Volver a salidas</a>
-      <a href="#/admin/operaciones?${new URLSearchParams({salida:standaloneId,seccion:'logistica'})}">Ficha logística</a></nav>`:`<h2>Promociones y salidas</h2>${tabs('control')}`}
+    root.innerHTML = `${standaloneId?`<nav class="academic-tabs" aria-label="Vista de la salida"><a href="${escape(operationsLink(calendarFilters))}">Volver a salidas</a>
+      <a href="${escape(operationsLink(calendarFilters,{salida:standaloneId,seccion:'logistica'}))}">Ficha logística</a></nav>`:`<h2>Promociones y salidas</h2>${tabs('control')}`}
       ${standaloneId?'<h1>Control previo a la salida</h1>':'<h3>Control previo a la salida</h3>'}<p>Consultá a los pasajeros asignados y revisá su situación actual antes de viajar.</p>
       <details><summary>Cómo interpretar el control de salida</summary><ul>
         <li><strong>Bloqueado.</strong> Hay un impedimento para viajar. Si el motivo indica Caja, la rehabilitación se hace desde ese sector.</li>
@@ -210,17 +217,17 @@
         `<li>${escape(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
   }
 
-  async function mountLogistics(root,departure,canEdit,message='') {
+  async function mountLogistics(root,departure,canEdit,calendarFilters,message='') {
     const endpoint='/contingentes/'+encodeURIComponent(departure)+'/logistica';
-    const route='#/admin/operaciones';
-    const control=route+'?'+new URLSearchParams({salida:departure});
+    const calendar=operationsLink(calendarFilters);
+    const control=operationsLink(calendarFilters,{salida:departure});
     root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
     try {
       const {salida,revisiones,fueraDeFecha}=await request(endpoint);
       if (!root.isConnected) return;
       const latest=revisiones[0];
       root.innerHTML=`<nav class="academic-tabs" aria-label="Vista de la salida">
-        <a href="${route}">Volver a salidas</a><a href="${escape(control)}">Control previo</a></nav>
+        <a href="${escape(calendar)}">Volver a salidas</a><a href="${escape(control)}">Control previo</a></nav>
         <h1>Ficha logística</h1><p>${escape(salida.titulo)} · ${escape(salida.nombre)}
           · ${escape(salida.fecha_salida||'Fecha por confirmar')}${salida.fecha_regreso?' al '+escape(salida.fecha_regreso):''}</p>
         <p role="status">${escape(message)}</p>
@@ -263,7 +270,7 @@
         feedback.textContent='';
         try {
           await request(endpoint,payload);
-          if (root.isConnected) await mountLogistics(root,departure,canEdit,'Logística guardada.');
+          if (root.isConnected) await mountLogistics(root,departure,canEdit,calendarFilters,'Logística guardada.');
         } catch(error) { feedback.textContent=error.message; }
         finally { fieldset.disabled=false; }
       };
@@ -273,24 +280,22 @@
   }
 
   async function mountOperations(root,params,{canEdit=false}={}) {
-    const route='#/admin/operaciones';
+    const calendarFilters=new URLSearchParams();
+    for (const key of ['q','estado','desde','hasta','offset']) {
+      if (params.has(key)) calendarFilters.set(key,params.get(key));
+    }
     const departure=params.get('salida');
     if (departure) {
-      if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit);
-      renderControl(root,departure);
+      if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
+      renderControl(root,departure,calendarFilters);
       return;
     }
-    const filters=new URLSearchParams({q:params.get('q')||'',estado:params.get('estado')||'proximas',
-      desde:params.get('desde')||'',hasta:params.get('hasta')||'',offset:params.get('offset')||'0'});
+    const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
+    for (const [key,value] of calendarFilters) filters.set(key,value);
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
       const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
-      const link=offset=>{
-        const query=new URLSearchParams(filters);
-        query.set('offset',offset);
-        return route+'?'+query;
-      };
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
       root.innerHTML=`<h1>Operaciones</h1><h2>Calendario de salidas</h2>
@@ -308,17 +313,17 @@
         </table></div>`:''}
         ${salidas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
           <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Ocupación</th><th>Documentación pendiente</th><th>Logística</th><th>Estado</th></tr></thead>
-          <tbody>${salidas.map(row=>`<tr><td><a href="${route}?${new URLSearchParams({salida:row.id})}">${escape(row.nombre)}</a>
-            <span>${escape(row.titulo)}</span><a href="${route}?${new URLSearchParams({salida:row.id,seccion:'logistica'})}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
+          <tbody>${salidas.map(row=>`<tr><td><a href="${escape(operationsLink(calendarFilters,{salida:row.id}))}">${escape(row.nombre)}</a>
+            <span>${escape(row.titulo)}</span><a href="${escape(operationsLink(calendarFilters,{salida:row.id,seccion:'logistica'}))}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
             <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
               ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes}</td><td>${escape(logisticsStatus[row.logistica])}</td>
             <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
         </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
-        ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(link(previous))}">Anterior</a>`:''}
-        ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(link(siguiente))}">Siguiente</a>`:''}`;
+        ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{offset:previous}))}">Anterior</a>`:''}
+        ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{offset:siguiente}))}">Siguiente</a>`:''}`;
       root.querySelector('form').onsubmit=event=>{
         event.preventDefault();
-        location.hash=route+'?'+new URLSearchParams(new FormData(event.currentTarget));
+        location.hash=operationsLink(new FormData(event.currentTarget));
       };
     } catch(error) {
       if(root.isConnected) show(root.querySelector('p'),error);

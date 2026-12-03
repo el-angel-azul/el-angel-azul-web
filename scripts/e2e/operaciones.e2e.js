@@ -145,6 +145,9 @@ async function run(){
     await operations.getByRole('link',{name:'Volver a salidas'}).click();
     const departureRow=operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'});
     await departureRow.getByText('Revisar fechas',{exact:true}).waitFor();
+    assert.equal(await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).inputValue(),'san jose');
+    assert.equal(await operations.locator('select[name=estado]').inputValue(),'todas');
+    assert.equal(await operations.getByRole('link',{name:'Otra salida de prueba'}).count(),0);
     await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
     const outOfRange=operations.getByText('Hay 1 actividad fuera de las fechas de la salida.',{exact:false});
     await outOfRange.waitFor();
