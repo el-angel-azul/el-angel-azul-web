@@ -8535,6 +8535,7 @@ ${renderTutorReviewForm(tutor)}
       function renderFichaAdhesion(exito = null) {
         const validacion = window.ElAngelAzulFichaValidation;
         const contexto = fichaAdhesionContextFromParams();
+        const presencial = contexto.modalidad === "presencial";
         if (exito) {
           document.getElementById("app").innerHTML = `
             <div class="layout ficha-adhesion-layout adhesion-page">
@@ -8549,7 +8550,7 @@ ${renderTutorReviewForm(tutor)}
                 <div class="ficha-adhesion-success ficha-adhesion-success-large" role="status" tabindex="-1" data-ficha-exito>Recibimos tu ficha correctamente.</div>
                 ${exito.emailEstado === "pendiente" && exito.emailDestino ? `<p>La copia por correo está pendiente de envío a <strong>${escapeHtml(exito.emailDestino)}</strong>. Si no llega, consultanos: tu ficha ya quedó guardada.</p>` : ""}
                 <p>Queda pendiente de revisión por administración. Te contactaremos si necesitamos validar algún dato.</p>
-                <a class="ficha-adhesion-home-link" href="#/inscripcion">Volver al inicio</a>
+                <a class="ficha-adhesion-home-link" href="${presencial ? "#/admin/atencion?vista=fichas" : "#/inscripcion"}">${presencial ? "Ir a Inscripciones" : "Volver al inicio"}</a>
               </section>
             </div>
           `;
@@ -8558,9 +8559,9 @@ ${renderTutorReviewForm(tutor)}
         document.getElementById("app").innerHTML = `
           <div class="layout ficha-adhesion-layout adhesion-page">
             <section class="ficha-adhesion-hero" data-ficha-hero>
-              <h1>Ficha de adhesión</h1>
+              <h1>${presencial ? "Carga presencial del pasajero" : "Ficha de adhesión"}</h1>
               <p>Completá los datos del pasajero y de su responsable. Al final, revisá la información y firmá.</p>
-              ${renderAdhesionSteps(2)}
+              ${presencial ? "" : renderAdhesionSteps(2)}
             </section>
 
             <section class="ficha-adhesion-panel">
@@ -8575,7 +8576,8 @@ ${renderTutorReviewForm(tutor)}
                 <strong>Antes de empezar</strong>
                 <p>Tené a mano el DNI del pasajero y el DNI y CUIL de su responsable. Todos los campos son obligatorios salvo los marcados como opcionales.</p>
               </div>
-              <form class="ficha-adhesion-form" data-ficha-adhesion-form novalidate>
+              <form class="ficha-adhesion-form" data-ficha-adhesion-form ${presencial ? "data-presencial-wizard" : ""} novalidate>
+                ${presencial ? `<div class="ficha-wizard-progress"><p data-wizard-position aria-live="polite"></p><progress max="4" value="1" aria-label="Progreso de carga"></progress></div>` : ""}
                 <fieldset data-reveal-light>
                   <legend>Datos del pasajero</legend>
                   <p class="ficha-fieldset-note">Información del alumno que viaja.</p>
@@ -8722,7 +8724,11 @@ ${renderTutorReviewForm(tutor)}
                 </fieldset>
 
                 <div class="ficha-adhesion-error" data-ficha-error hidden role="alert"></div>
-                <button type="submit" class="ficha-adhesion-submit">Enviar ficha</button>
+                ${presencial ? `<div class="ficha-wizard-actions">
+                  <button type="button" data-wizard-back hidden>Volver</button>
+                  <button type="button" class="ficha-adhesion-submit" data-wizard-next>Continuar</button>` : ""}
+                <button type="submit" class="ficha-adhesion-submit" ${presencial ? "hidden" : ""}>Enviar ficha</button>
+                ${presencial ? "</div>" : ""}
               </form>
             </section>
           </div>
@@ -8970,9 +8976,71 @@ ${renderTutorReviewForm(tutor)}
           };
         };
 
+        const wizard = form.hasAttribute("data-presencial-wizard");
+        const stages = [];
+        const stageNames = ["Pasajero", "Tutor responsable", "Domicilio", "Plan, revisión y firma"];
+        let stage = 0;
+        let showStage;
+        let advanceStage;
+        if (wizard) {
+          const fields = [...form.querySelectorAll(":scope > fieldset")];
+          const summary = document.createElement("section");
+          summary.className = "ficha-wizard-summary";
+          const back = form.querySelector("[data-wizard-back]");
+          const next = form.querySelector("[data-wizard-next]");
+          const send = form.querySelector('button[type="submit"]');
+          for (const group of [fields.slice(0, 1), fields.slice(1, 2), fields.slice(2, 3), fields.slice(3)]) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "ficha-wizard-stage";
+            group[0].before(wrapper);
+            wrapper.append(...group);
+            stages.push(wrapper);
+          }
+          stages[3].prepend(summary);
+          showStage = (index, focus = true) => {
+            stage = index;
+            stages.forEach((panel, i) => { panel.hidden = stage !== i; });
+            const position = form.querySelector("[data-wizard-position]");
+            position.textContent = `Paso ${stage + 1} de ${stages.length} · ${stageNames[stage]}`;
+            form.querySelector("progress").value = stage + 1;
+            back.hidden = stage === 0;
+            next.hidden = stage === stages.length - 1;
+            send.hidden = !next.hidden;
+            if (!send.hidden) {
+              const ficha = leerFormulario();
+              summary.innerHTML = `<h2>Revisá los datos con la familia</h2><dl>
+                <div><dt>Pasajero</dt><dd>${escapeHtml(ficha.pasajeroNombre + " " + ficha.pasajeroApellido)} · ${escapeHtml(ficha.pasajeroNumeroDocumento)}</dd></div>
+                <div><dt>Tutor</dt><dd>${escapeHtml(ficha.responsableNombre + " " + ficha.responsableApellido)} · ${escapeHtml(ficha.responsableCelular)}</dd></div>
+                <div><dt>Domicilio</dt><dd>${escapeHtml(ficha.domicilioCalle + " " + ficha.domicilioNumero + ", " + ficha.domicilioLocalidad)}</dd></div></dl>`;
+            }
+            if (focus) {
+              position.tabIndex = -1;
+              position.focus({preventScroll: true});
+              position.scrollIntoView({block: "nearest", behavior: "instant"});
+            }
+          };
+          advanceStage = () => {
+            const { errores } = validacion.validarFichaPax(leerFormulario(), { planesDisponibles });
+            const errors = Object.fromEntries(Object.entries(errores).filter(([name]) =>
+              stages[stage].querySelector(`[data-error-for="${CSS.escape(name)}"]`)));
+            mostrarErroresFormulario(form, errorBox, errors);
+            if (!Object.keys(errors).length) showStage(stage + 1);
+          };
+          next.addEventListener("click", advanceStage);
+          back.addEventListener("click", () => {
+            mostrarErroresFormulario(form, errorBox);
+            showStage(stage - 1);
+          });
+          showStage(0, false);
+        }
+
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
-          const submitButton = form.querySelector(".ficha-adhesion-submit");
+          if (wizard && stage < stages.length - 1) {
+            advanceStage();
+            return;
+          }
+          const submitButton = form.querySelector('button[type="submit"]');
           if (submitButton.disabled) return;
           if (!planesCargados) {
             submitButton.disabled = true;
@@ -8989,6 +9057,11 @@ ${renderTutorReviewForm(tutor)}
           const local = validacion.validarFichaPax(ficha, { planesDisponibles });
           if (!local.ok) {
             if (local.errores.firma && textoFirma.value.trim()) local.errores.firma = "Escribí nombre y apellido completos para usar tu nombre como firma.";
+            if (wizard) {
+              const firstError = Object.keys(local.errores)[0];
+              const owner = stages.findIndex(panel => panel.querySelector(`[data-error-for="${CSS.escape(firstError)}"]`));
+              if (owner >= 0 && owner !== stage) showStage(owner, false);
+            }
             mostrarErroresFormulario(form, errorBox, local.errores, local.sugerencias);
             return;
           }
