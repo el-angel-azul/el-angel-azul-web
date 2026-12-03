@@ -47,6 +47,46 @@ async function seed(context){
   assert.equal(download.suggestedFilename(),'chequera.pdf');
   assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
  });
+ await caso('El tutor inicia y firma otra adhesión para el mismo grupo desde Mi viaje',async()=>{
+  await pool.query("update pasajeros set estado='activo' where id=$1",[pax[0]]);
+  await client.reload();
+  const link=client.getByRole('link',{name:'Inscribir a otro pasajero de este grupo'});
+  await link.waitFor();
+  const href=await link.getAttribute('href');
+  assert.match(href,/^#\/inscripcion\?contrato=[a-f0-9-]+$/i);
+  const other=await family.newPage();
+  try {
+    await other.goto(base+'/'+href);
+    await other.getByRole('link',{name:'Completar mi ficha de adhesión'}).click();
+    const form=other.locator('[data-ficha-adhesion-form]');
+    await form.locator('[name="planPagoId"]').check();
+    const data=require('../helpers/ficha-ficticia')({documento:'45111999'});
+    for(const [name,value] of Object.entries(data)) {
+      if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones'].includes(name)||value===undefined) continue;
+      const field=form.locator(`[name="${name}"]`);
+      if(!await field.count()) continue;
+      if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
+      else await field.fill(String(value));
+    }
+    for(const name of ['pasajeroNacimiento','responsableNacimiento']) {
+      const [year,month,day]=data[name].split('-');
+      const group=form.locator(`[data-dob-group="${name}"]`);
+      await group.locator('[data-dob-day]').fill(day);
+      await group.locator('[data-dob-month]').fill(month);
+      await group.locator('[data-dob-year]').fill(year);
+    }
+    await form.locator('[data-ficha-signature-text]').fill('María Prueba');
+    await form.locator('[name="aceptaCondiciones"]').check();
+    await form.locator('[type="submit"]').click();
+    await other.getByText('Recibimos tu ficha correctamente.').waitFor();
+    const {rows:[submitted]}=await pool.query(`select c.codigo_contrato,i.origen,i.pasajero_id
+      from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id join contratos c on c.id=i.contrato_id
+      where f.pasajero_numero_documento='45111999'`);
+    assert.deepEqual(submitted,{codigo_contrato:'PORTAL-UI-001',origen:'web',pasajero_id:null});
+  } finally {
+    await other.close();
+  }
+ });
  await caso('Cambiar de pasajero muestra su cuenta y los identificadores de otra familia no abren recursos',async()=>{
   await client.locator('[data-portal-passenger]').selectOption(pax[1]);await client.getByText('La agencia todavía no confirmó los importes y vencimientos de tu cuenta. Consultanos para revisarlos.').waitFor();assert.equal((await family.request.get(base+'/api/portal/pasajeros/'+pax[2]+'/cuenta')).status(),404);assert.equal((await family.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).status(),401);await client.locator('[data-portal-passenger]').selectOption(pax[0]);await client.locator('[data-portal-balance]').waitFor();
  });

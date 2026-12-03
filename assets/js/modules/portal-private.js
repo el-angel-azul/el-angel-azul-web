@@ -16,7 +16,7 @@
       <small>Registrada el ${escape(date(row.fecha.slice(0,10)))} · Último cambio el ${escape(date(row.actualizada.slice(0,10)))}</small></li>`).join('')}</ul>`
     :'<p>Todavía no hay solicitudes registradas para este viaje.</p>'}`;
  }
- function renderContract(section,passengerId,{codigo_contrato,firmado,adendas}){
+ function renderContract(section,passengerId,{codigo_contrato,firmado,adendas,inscripcion_codigo}){
   const download=id=>`/api/portal/pasajeros/${encodeURIComponent(passengerId)}/documentos/${encodeURIComponent(id)}/archivo`;
   section.innerHTML=`<h2>Contrato del viaje</h2>
     ${codigo_contrato?`<p>Contrato ${escape(codigo_contrato)}</p>`:''}
@@ -26,7 +26,8 @@
       :'<p>La agencia todavía no publicó el contrato firmado para este viaje.</p>'}
     ${adendas.length?`<h3>Adendas publicadas</h3><ul>${adendas.map(row=>`<li>
       <a href="${download(row.documento_id)}">Descargar adenda ${row.numero}</a> · ${escape(date(row.fecha_firma))}
-    </li>`).join('')}</ul>`:''}`;
+    </li>`).join('')}</ul>`:''}
+    ${inscripcion_codigo?`<p><a class="portal-private-download" href="#/inscripcion?${new URLSearchParams({contrato:inscripcion_codigo})}">Inscribir a otro pasajero de este grupo</a></p>`:''}`;
  }
  async function render(root){
   if(!root)return;

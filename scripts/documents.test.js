@@ -199,7 +199,7 @@ test('el portal muestra el contrato firmado y solo las adendas publicadas del pa
    assert.equal(response.status,200,await response.clone().text());
    return response.json();
  };
- assert.deepEqual(await get(),{ok:true,codigo_contrato:'DOCS-PRUEBA',firmado:null,adendas:[]});
+ assert.deepEqual(await get(),{ok:true,codigo_contrato:'DOCS-PRUEBA',inscripcion_codigo:null,firmado:null,adendas:[]});
  const stored=await list('contratos',contract);
  const {firmado,adendas}=await (await request('/api/admin/atencion/contratos/'+contract)).json();
  const original=stored.documentos.find(row=>row.id===firmado.documento_id);

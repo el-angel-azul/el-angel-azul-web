@@ -807,3 +807,16 @@ con el perfil Caja. El circuito aprobado no crea un cobro.
 
 Suite local 336/336, alta presencial en Chrome 2/2 y regresión de
 inscripción web por contrato 11/11.
+
+### Inscripción iniciada desde Mi viaje
+
+En Contrato del viaje, el tutor puede iniciar otra ficha para el mismo
+grupo si la inscripción sigue habilitada. El acceso usa el enlace
+vigente de ese contrato y el formulario público, que vuelve a validar
+el grupo y los planes. El enlace no precarga los datos de otro pasajero.
+La adhesión queda como solicitud hasta que Atención revise y apruebe
+el vínculo correspondiente.
+
+Suite local 337/337 y portal en Chrome 15/15. Se verificó la firma y
+recepción de otra ficha del mismo contrato, la desaparición del acceso
+al pausar el grupo y el rechazo para un pasajero ajeno.
