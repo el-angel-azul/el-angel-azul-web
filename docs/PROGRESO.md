@@ -2594,3 +2594,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cuota sigue pendiente por $100 hasta imputarla. La demo combinada
   está disponible en [Pagos → Cartera](http://localhost:51530/admin/#/admin/pagos?informe=cartera&q=LOCAL-001).
   `npm run check` pasó las 354 pruebas.
+- Desde la chequera, Administración puede abrir la imputación en
+  Caja para el mismo pasajero. Al regresar conserva el contrato y
+  los filtros de Atención. Chrome asignó $15 a la primera cuota,
+  comprobó que el saldo general no volvió a descontarse y que el
+  pasajero salió del filtro de cobros sin imputar. Pasaron 12
+  recorridos de Cuentas y 9 de Caja.

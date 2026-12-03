@@ -94,6 +94,11 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   const searchParams=q?{q,...(offset?{offset}:{})}:null;
   const searchLink=searchParams?link(searchParams):route;
   const attentionOrigin=q?{cajaQ:q,...(offset?{cajaOffset:offset}:{})}:{};
+  for (const key of ['q','offset','pendiente','contrato']) {
+    const value=params.get('atencion_'+key);
+    if (value) attentionOrigin[key]=value;
+  }
+  let focusAllocation=params.get('accion')==='imputar';
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
     <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
     <section class="attention"><div class="at-content"><div data-cash-desk class="at-section"></div>
@@ -212,6 +217,11 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         return refreshAfterChange('Cobro registrado.',collection);
       });
       const allocation=client.querySelector('[data-allocate]');
+      if (focusAllocation) {
+        focusAllocation=false;
+        if (allocation) allocation.elements.pagoId.focus();
+        else client.querySelector('[data-account-status]').textContent='No hay un cobro disponible para imputar a una cuota pendiente.';
+      }
       for (const button of client.querySelectorAll('[data-allocate-quota]')) {
         button.onclick=()=>{
           const quota=data.cuotas.find(row=>row.id===button.dataset.allocateQuota);
