@@ -54,10 +54,11 @@ async function run() {
     await receipt.waitFor();
     const downloaded=page.waitForEvent('download');
     await receipt.click();
-    assert.equal(fs.readFileSync(await (await downloaded).path()).subarray(0,5).toString(),'%PDF-');
+    const pdf=await downloaded;
+    const studentMovement=pdf.suggestedFilename().match(/^comprobante-([a-f0-9-]+)\.pdf$/i)[1];
+    assert.equal(fs.readFileSync(await pdf.path()).subarray(0,5).toString(),'%PDF-');
     console.log('ok | Estudiantil: búsqueda, bloqueo con Caja cerrada, cobro y recibo');
 
-    const luciaUrl=page.url();
     await collection.getByLabel('Importe recibido').fill('20');
     await collection.getByLabel('Concepto').fill('Cobro ficticio a corregir');
     await collection.getByRole('button',{name:'Guardar'}).click();
@@ -101,6 +102,13 @@ async function run() {
     await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();
     const summary=history.getByRole('table',{name:'Cobros confirmados de todos los resultados'});
     await summary.getByRole('row').filter({hasText:'USD'}).getByRole('cell',{name:'10,00',exact:true}).waitFor();
+    const tourismRow=history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'});
+    const tourismReceipt=await tourismRow.getByRole('link',{name:'Descargar comprobante'}).getAttribute('href');
+    const movement=tourismReceipt.split('/').at(-2);
+    await filter.getByRole('searchbox').fill(movement);
+    await filter.getByRole('button',{name:'Buscar cobros'}).click();
+    await tourismRow.getByText('Movimiento: '+movement,{exact:true}).waitFor();
+    assert.equal(await tourismRow.count(),1);
     console.log('ok | Turismo: seña en dólares y búsqueda que conserva el borrador');
 
     const expense=desk.locator('[data-cash-action="/egreso"]');
@@ -161,7 +169,12 @@ async function run() {
     assert.equal(await client.locator('[data-release]').count(),0);
     assert.equal(await client.getByText('Viaje suspendido por mora.',{exact:true}).count(),0);
     console.log('ok | Caja cobra e imputa la cuota vencida y rehabilita al pasajero');
-    await page.goto(luciaUrl);
+    await page.goto(origin+'/admin/#/admin/caja');
+    await client.getByRole('heading',{name:'Buscar pasajero para cobrar'}).waitFor();
+    await client.getByRole('searchbox').fill(studentMovement);
+    await client.getByRole('button',{name:'Buscar',exact:true}).click();
+    await client.getByRole('link',{name:/Lucía/}).click();
+    await client.getByRole('heading',{name:/Lucía/}).waitFor();
     const original=client.locator('details').filter({hasText:'Cobro presencial ficticio'});
     await original.locator('summary').click();
     const correct=original.locator('[data-annul]');

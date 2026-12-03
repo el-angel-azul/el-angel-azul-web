@@ -69,7 +69,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       </form>
       <section aria-label="Historial de Turismo"><h3>Historial de cobros</h3>
         <form data-tourism-filter class="at-search">
-          <label>Cliente, paquete o referencia<input type="search" name="q" maxlength="120" value="${escape(filters.get('q'))}"></label>
+          <label>Cliente, paquete, referencia o código de movimiento<input type="search" name="q" maxlength="120" value="${escape(filters.get('q'))}"></label>
           <label>Tipo<select name="tipo" aria-label="Tipo"><option value="">Todos</option><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
           <label>Estado<select name="estado" aria-label="Estado"><option value="">Todos</option><option value="confirmado">Confirmado</option><option value="anulado">Anulado</option></select></label>
           <label>Desde<input type="date" name="desde" value="${escape(filters.get('desde'))}"></label>
@@ -160,7 +160,8 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
-          <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span></td>
+          <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span>
+          ${pago.referencia?`<span>Referencia: ${escape(pago.referencia)}</span>`:''}<span>Movimiento: ${escape(pago.id)}</span></td>
           <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
           <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
           <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && (pago.caja_sesion_id === sessionId || pago.caja_cerrada) ? `<details><summary>Anular cobro</summary>

@@ -1,5 +1,5 @@
 import {mountCashRegister} from './cash-register.js?v=14';
-import {mountTourismCash} from './tourism-cash.js?v=13';
+import {mountTourismCash} from './tourism-cash.js?v=14';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -92,6 +92,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
+          <p>Movimiento: ${escape(row.id)}</p>
           ${row.estado==='anulado' && row.motivo_anulacion? `<p><strong>Motivo de anulación</strong> · ${escape(row.motivo_anulacion)}${row.anulado_por?' · '+escape(row.anulado_por):''}</p>`:''}
           ${canAnnul&&!data.baja&&!row.arrastrado&&row.estado==='confirmado'?`<form data-annul="${escape(row.id)}" class="admin-pasajeros-form">${paymentForm('Anular registro',`
             <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
@@ -141,7 +142,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
   const {pasajeros,next}=q?await request(base+'/pasajeros?'+new URLSearchParams({q,offset})):{pasajeros:[],next:null};
   if (!active()) return;
   client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
-    <form class="at-search"><label>Tutor, pasajero, DNI, colegio o contrato<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
+    <form class="at-search"><label>Tutor, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
       <button type="submit" class="at-button">Buscar</button></form>
     ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
       <br>${escape([p.tutor,p.colegio,p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}

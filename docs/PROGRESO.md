@@ -929,3 +929,7 @@ En Chrome, el tutor adjuntó un PDF ficticio. Caja intentó conciliar con una di
 El PDF distribuye el concepto, la referencia y los datos del pago según su longitud. Conserva el identificador del movimiento y amplía la página cuando hace falta espacio. El comprobante descargado por Caja muestra el motivo interno de una anulación. Se comprobó que la versión del portal conserva el estado anulado y omite el motivo interno.
 
 Se renderizó un comprobante ficticio con descripción y referencia de longitud máxima y se revisó que sus bloques no se superpusieran. Pasaron las 33 pruebas de Caja, Atención y el portal. La serie operativa definitiva sigue pendiente de confirmación.
+
+### Búsqueda de cobros por el código del comprobante
+
+El identificador del movimiento del PDF permite buscar el cobro en Turismo o abrir la ficha correspondiente en Caja estudiantil. Los dos historiales muestran el mismo código. En Turismo, la búsqueda incluye cobros anónimos sin referencia y el resumen respeta el filtro. Las seis comprobaciones de Caja en Chrome y la prueba de conciliación en PGlite pasaron con datos ficticios.
