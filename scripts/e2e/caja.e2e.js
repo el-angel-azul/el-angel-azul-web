@@ -67,7 +67,10 @@ async function run() {
     await tourism.getByLabel('Medio de pago').selectOption('efectivo');
     await tourism.getByRole('button',{name:'Guardar cobro'}).click();
     await client.getByText('Cobro guardado.',{exact:true}).waitFor();
-    await desk.getByText('USD 10,00',{exact:true}).waitFor();
+    const cashCounts=desk.getByRole('table',{name:'Efectivo del turno'});
+    const usd=cashCounts.getByRole('row').filter({hasText:'USD'});
+    await usd.getByRole('cell',{name:'10,00',exact:true}).waitFor();
+    assert.deepEqual(await usd.getByRole('cell').allTextContents(),['0,00','10,00']);
     const history=client.getByRole('region',{name:'Historial de Turismo'});
     const filter=history.locator('[data-tourism-filter]');
     await tourism.getByLabel('Descripción del paquete').fill('Borrador de otra venta ficticia');
@@ -98,6 +101,11 @@ async function run() {
     await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
     await desk.locator('[data-cash-history][open]').waitFor();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+
+    const shift=desk.locator('[data-cash-history-results] details').first();
+    await shift.locator('summary').click();
+    const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
+    assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
 
     const {actual,historial}=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.equal(actual,null);

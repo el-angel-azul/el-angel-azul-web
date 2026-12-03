@@ -903,3 +903,7 @@ La chequera muestra el saldo de cuotas vencidas y, cuando corresponde, la suspen
 ### Aviso de suspensión para la familia
 
 Mi viaje explica que para volver a estar habilitado hay que regularizar las cuotas vencidas y pedir la rehabilitación a Caja. La prueba en Chrome siguió el aviso desde la suspensión hasta su retiro después de la rehabilitación. También comprobó el saldo vencido y que el botón del aviso lleva el foco al plan de pago. Portal en Chrome 16/16 con datos ficticios.
+
+### Saldo de apertura y arqueo por moneda
+
+Caja muestra el efectivo inicial y esperado por moneda durante el turno. El historial recupera el saldo inicial guardado y lo muestra junto con el esperado, el contado y la diferencia. La prueba en Chrome verificó que una moneda incorporada durante el turno abre en cero y que el historial conserva la apertura de ARS 1.000,00, un efectivo esperado de ARS 1.070,00 y un faltante de ARS 1,00. Pasaron las cuatro comprobaciones de Caja en Chrome y la prueba de conciliación en PGlite.

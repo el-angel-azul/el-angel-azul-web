@@ -155,17 +155,27 @@ function refundList(rows = []) {
   return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
 }
 
+function cashCountTable(initial, expected, closing) {
+  const codes = [...new Set([...Object.keys(initial || {}), ...Object.keys(expected), ...Object.keys(closing?.contado || {})])];
+  return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>${closing ? 'Arqueo del turno' : 'Efectivo del turno'}</caption>
+    <thead><tr><th scope="col">Moneda</th><th scope="col">Apertura</th><th scope="col">Esperado</th>
+      ${closing ? '<th scope="col">Contado</th><th scope="col">Diferencia</th>' : ''}</tr></thead>
+    <tbody>${codes.map(code => `<tr><th scope="row">${escape(code)}</th>
+      <td>${amount(initial?.[code] || 0)}</td><td>${amount(expected[code] || 0)}</td>
+      ${closing ? `<td>${amount(closing.contado[code])}</td><td>${amount(closing.diferencia[code])}</td>` : ''}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
 function closedSession(session) {
   const {arqueo} = session;
-  const counts = Object.entries(arqueo.contado).map(([code,counted])=>`
-    <li>${escape(code)} · Esperado ${amount(arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(arqueo.diferencia[code])}</li>`);
   const income = arqueo.ingresos.map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
   const expenses = (arqueo.egresos || []).map(row=>`
     <li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`);
   return `<details>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
-    <ul>${counts.join('')}</ul>
+    ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
     <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
     <h4>Egresos</h4><ul>${expenses.join('') || '<li>Sin egresos</li>'}</ul>
     <h4>Devoluciones</h4>${refundList(arqueo.devoluciones)}
@@ -247,8 +257,7 @@ export async function mountCashRegister(root, onSession) {
       root.innerHTML = heading + `
         <p role="status">${escape(message)}</p>
         ${actual ? `<p>Caja abierta el ${escape(date(actual.abierta_en))} por ${escape(actual.abierta_por)}.</p>
-          <h3>Efectivo esperado</h3>
-          <ul>${Object.entries(actual.esperado).map(([code,cents])=>`<li>${escape(code)} ${amount(cents)}</li>`).join('')}</ul>
+          ${cashCountTable(actual.inicial, actual.esperado)}
           <h3>Ingresos registrados</h3>
           ${actual.ingresos.length ? `<ul>${actual.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>` : '<p>Todavía no hay ingresos vinculados.</p>'}
           <h3>Egresos de efectivo</h3>
