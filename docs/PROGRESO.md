@@ -1701,3 +1701,8 @@ el primer cobro, el comprobante entregado al tutor y el arqueo exacto.
 También pasaron la descarga del Excel con la adhesión vinculada, los
 reintentos de Cobranzas de Turismo y la ficha médica. El resultado
 corresponde al entorno local.
+
+La demo abierta en el puerto 63540 se verificó también por sus rutas de
+trabajo. Atención devolvió los tres contratos individuales del 66727 y
+la ficha de Mateo pendiente. Caja encontró a Bruno con el mismo contrato
+individual que figura en Atención. Fue una consulta sobre datos ficticios.
