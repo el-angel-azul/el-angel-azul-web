@@ -2418,3 +2418,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   En PostgreSQL local, «zarate» encontró el cobro de un cliente ficticio
   que quedaba fuera de los primeros 25 nombres. Chrome encontró los dos
   cobros de «López» al buscar «Lopez». Pasaron los nueve recorridos de Caja.
+
+### Entrega local actualizada
+
+- En `f036ab7` pasaron las 351 pruebas de Node y las 21 suites de Chrome.
+  La copia `el-angel-azul-local-f036ab7` se preparó con el código de ese
+  commit y las dependencias del lockfile. Chrome recorrió Caja, la
+  chequera de Atención y Mi viaje desde esa copia, con datos ficticios.
+- Sigue pendiente el archivo de la agencia para conciliar los históricos.
