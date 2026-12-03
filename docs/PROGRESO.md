@@ -2007,3 +2007,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   La búsqueda usa el número completo registrado y admite cambios de
   espacios, signos y paréntesis. Se verificó con un tutor secundario
   ficticio y las 349 pruebas locales.
+- El recorrido de Caja en Chrome también buscó los tres pasajeros
+  vinculados al teléfono de un tutor ficticio. Luego pasó al contrato
+  individual, abrió la cuenta de Lucía y registró su cobro y recibo.
+  Pasaron los seis recorridos de Caja.

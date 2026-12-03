@@ -20,6 +20,9 @@ async function run() {
   let browser;
   try {
     await seedStudentDemo(pool,{withDeparture:true,withDelinquency:true});
+    const phoneSeed=await pool.query(`update responsables set telefono='+54 (379) 555-1234'
+      where regexp_replace(cuil_cuit,'[^0-9]','','g')='20123456786'`);
+    assert.equal(phoneSeed.rowCount,1);
     const {rows:[catalogPackage]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado,fecha_salida)
       values('turismo','Iguazú','Escapada de catálogo ficticia','activo',current_date+30) returning id`);
     await pool.query("insert into viajes_turismo_detalle(viaje_id,precio_valor,moneda) values($1,85,'ARS')",[catalogPackage.id]);
@@ -50,6 +53,15 @@ async function run() {
     await client.getByRole('button',{name:'Volver a consultar'}).click();
     assert.equal(await client.getByRole('searchbox').inputValue(),'20-12345678-6');
     await client.getByRole('link',{name:/Lucía/}).waitFor();
+    assert.equal(await client.getByRole('link',{name:/Demo Villa Carlos Paz/}).count(),3);
+    const tutorPhone='+54 379 555 1234';
+    await client.getByRole('searchbox',{name:/teléfono/}).fill(tutorPhone);
+    const phoneResults=page.waitForResponse(response=>searchPath(new URL(response.url()))&&
+      new URL(response.url()).searchParams.get('q')===tutorPhone);
+    await client.getByRole('button',{name:'Buscar'}).click();
+    assert.equal((await phoneResults).status(),200);
+    await client.getByRole('link',{name:/Lucía/}).waitFor();
+    await client.getByRole('link',{name:/Bruno/}).waitFor();
     assert.equal(await client.getByRole('link',{name:/Demo Villa Carlos Paz/}).count(),3);
     await client.getByRole('searchbox').fill('66727-01');
     await client.getByRole('button',{name:'Buscar'}).click();
