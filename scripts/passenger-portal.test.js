@@ -44,7 +44,7 @@ test('cada recurso comprueba pertenencia aunque se cambie el identificador',asyn
 });
 test('el tutor recibe el enlace vigente de su grupo y deja de verlo al pausarse',async()=>{
  const path=id=>`/api/portal/pasajeros/${id}/contrato`;
- const {rows:[contract]}=await pool.query("select id,inscripcion_codigo from contratos where codigo_contrato='PORTAL-FICTICIO'");
+ const {rows:[contract]}=await pool.query("select c.id,c.inscripcion_codigo,c.viaje_id,v.estado as viaje_estado from contratos c join viajes v on v.id=c.viaje_id where codigo_contrato='PORTAL-FICTICIO'");
  const read=async()=> (await (await request(path(pax[0]),null,cookie)).json()).inscripcion_codigo;
  assert.equal(await read(),null);
  await pool.query("update pasajeros set estado='activo' where id=$1",[pax[0]]);
@@ -55,6 +55,10 @@ test('el tutor recibe el enlace vigente de su grupo y deja de verlo al pausarse'
  const blocked=await request('/api/public/inscripcion-context?codigo='+contract.inscripcion_codigo,null,null);
  assert.equal((await blocked.json()).estado,'pausada');
  await pool.query('update contratos set inscripcion_abierta=true where id=$1',[contract.id]);
+ await pool.query("update viajes set estado='inactivo' where id=$1",[contract.viaje_id]);
+ assert.equal(await read(),null);
+ await pool.query('update viajes set estado=$2 where id=$1',[contract.viaje_id,contract.viaje_estado]);
+ assert.equal(await read(),contract.inscripcion_codigo);
 });
 test('el PDF propio se descarga con sesión y otro pasajero no puede solicitarlo',async()=>{
  const data={colegioId:school,nivel:'Secundaria',destino:'Bariloche',anio:'2027',grado:'5°',division:'A',planPagoId:plan,pasajeroNombre:'Pasajero',pasajeroApellido:'De Prueba',pasajeroTipoDocumento:'DNI',pasajeroNumeroDocumento:'45111222',pasajeroNacimiento:'2009-03-14',pasajeroSexo:'Femenino',responsableNombre:'María',responsableApellido:'Prueba',responsableTipoDocumento:'DNI',responsableNumeroDocumento:'12345678',responsableNacimiento:'1980-05-02',responsableParentesco:'Madre',responsableCuilCuit:'20123456786',responsableEmail:'responsable@example.com',responsableCelular:'3794123456',domicilioCalle:'San Martín',domicilioNumero:'123',domicilioLocalidad:'Goya',domicilioProvincia:'Corrientes',domicilioCodigoPostal:'3450',aceptaCondiciones:true,firma:FIRMA};

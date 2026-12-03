@@ -1621,3 +1621,8 @@ En `26f5449` pasaron las 346 pruebas de Node y las 21 suites de Chrome.
 La demo actualizada en el puerto 60971 respondió HTTP 200 en `/admin/`.
 La prueba integrada cubre alta presencial, aprobación, Caja, arqueo y
 comprobante de Mi viaje para el mismo pasajero ficticio.
+
+El panel muestra el enlace de adhesión como pausado si el viaje está
+inactivo, y Mi viaje deja de ofrecerlo hasta que vuelva a estar disponible.
+Pasaron 23 pruebas HTTP y las suites de Inscripción por contrato y Portal
+en Chrome con datos ficticios.

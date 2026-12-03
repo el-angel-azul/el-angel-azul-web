@@ -42,6 +42,8 @@ test('un viaje inactivo pausa el enlace y rechaza el envío de un formulario ya 
  const resolved=await db.contextoInscripcion({codigo:row.inscripcion_codigo});
  const data=fixture({colegioId:school,planPagoId:plan,documento:'45111225'});
  await pool.query("update viajes set estado='inactivo' where id=$1",[trip]);
+ assert.equal((await settings()).enlace_habilitado,false);
+ assert.equal((await configure(true)).status,400);
  assert.equal((await context(row.inscripcion_codigo)).estado,'pausada');
  assert.equal((await request('/api/public/fichas',{...data,inscripcionCodigo:row.inscripcion_codigo},null)).status,409);
  await assert.rejects(db.insertFichaPublica(data,resolved),/cambió o está pausada/);
