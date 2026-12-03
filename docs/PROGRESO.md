@@ -1476,3 +1476,7 @@ reglas, permisos y datos detalladas en [Decisiones pendientes](DECISIONES-PENDIE
 PostgreSQL 16 temporal aprobó las 20 pruebas de Atención y el recorrido
 HTTP de Caja. Se comprobaron correlativos concurrentes, apertura de turno
 único, arqueo y correcciones posteriores con datos ficticios.
+El recorrido de Caja también enfrenta un cobro en efectivo y un cierre
+simultáneos. Verifica que un cobro confirmado integre el efectivo esperado
+y que un cobro rechazado por el cierre no deje movimiento. Pasó en PGlite
+y PostgreSQL 16 temporal.

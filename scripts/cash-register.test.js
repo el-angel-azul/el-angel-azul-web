@@ -280,6 +280,21 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(indicadores.transferencias_pendientes,after.transferencias_pendientes);
     assert.ok(actividad.some(row=>row.entidad==='pago_manual'&&row.actor_username==='agente4'));
 
+    const beforeClose = (await current()).esperado;
+    const incoming = {...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
+    const [receipt,closing] = await Promise.all([
+      call(collect,incoming,cashier),
+      call(root+'/cerrar',{
+        sesionId:activeSession,contado:Object.fromEntries(Object.keys(beforeClose).map(code=>[code,'0']))
+      },cashier)
+    ]);
+    assert.equal(closing.status,200,await closing.clone().text());
+    assert.ok([201,409].includes(receipt.status),await receipt.clone().text());
+    const booked = receipt.status===201;
+    const {rows:[stored]} = await pool.query('select arqueo from caja_sesiones where id=$1',[activeSession]);
+    assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n))});
+    assert.equal((await pool.query('select id from pagos_manuales where id=$1',[incoming.id])).rowCount,booked?1:0);
+
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));
     await pool.close();
