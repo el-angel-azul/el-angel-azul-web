@@ -1043,3 +1043,7 @@ Inicio estudiantil muestra cuántos comprobantes de transferencia esperan revisi
 ### Actividad administrativa reciente
 
 El tablero incorpora los eventos de bajas, refinanciaciones y rehabilitaciones por Caja y enlaza al expediente o cuenta correspondiente. La consulta usa los eventos guardados por cada operación. En Chrome se verificaron los enlaces de una baja ejecutada y una refinanciación aplicada. Pasó también la prueba de conciliación y tablero en PGlite.
+
+### Listados de pasajeros pendientes desde el tablero
+
+Los indicadores de documentación general pendiente y pasajeros sin plan confirmado abren el listado de Atención con el filtro correspondiente. Los filtros se aplican a pasajeros activos y se combinan con la búsqueda por tutor antes de paginar. Chrome verificó la búsqueda por CUIL y que solo queden los casos pendientes del tipo seleccionado. Pasaron los 21 tests de Atención y Caja.
