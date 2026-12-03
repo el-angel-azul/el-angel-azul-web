@@ -62,6 +62,17 @@ async function run(){
     await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await assignment.count(),0);
 
+    // Reprogramar la salida cambia la proyección y conserva el control confirmado.
+    await pool.query('update viajes set fecha_salida=$2::date+45 where id=$1',[contract.viaje_id,today]);
+    await admin.reload();
+    await benefits.getByRole('heading',{name:'Proyección actual'}).waitFor();
+    const snapshot=benefits.locator('[data-benefit-snapshot]');
+    await snapshot.getByText('Cálculo confirmado',{exact:true}).click();
+    await snapshot.getByRole('status').filter({hasText:/Confirmados: 1/}).waitFor();
+    const dates=await benefits.locator('dl').evaluateAll(tables=>tables.map(table=>table.querySelector('dd').textContent));
+    assert.equal(dates.length,2);
+    assert.notEqual(dates[0],dates[1]);
+
     const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
     await attention.goto(path);
     const readOnly=attention.locator('[data-group-benefits]');

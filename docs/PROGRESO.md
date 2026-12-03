@@ -953,3 +953,7 @@ Si el saldo cambió, aplicar la autorización anterior muestra el conflicto, act
 ### Liberados por contrato en Chrome
 
 El panel explica cuándo puede confirmarse el cálculo de liberados y qué falta si el control aún no está habilitado. Chrome verificó una regla ficticia antes y después de la fecha de control. Administración confirmó y asignó un cupo, y Atención lo consultó desde la ficha sin permisos de edición. La asignación conservó los cobros existentes. El efecto económico definitivo sigue sujeto a la regla que confirme la empresa.
+
+### Historial del cálculo de liberados
+
+El panel distingue la proyección actual del cálculo guardado al confirmar los cupos. En Chrome se reprogramó una salida ficticia después de la confirmación y asignación. La proyección mostró la nueva fecha de control, mientras que el cálculo confirmado conservó la fecha original y el cupo asignado. Pasaron el recorrido en Chrome y la prueba de confirmación en PGlite.

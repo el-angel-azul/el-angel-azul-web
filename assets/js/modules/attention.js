@@ -287,14 +287,21 @@
   async function benefits(root,endpoint,editable,active) {
     const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella,asignaciones=[],candidatos=[]}=await request(endpoint+'/liberados');
     if(!root.isConnected||!active()) return;
+    const projectionStats=calculation=>dl([
+      ['Control previsto',calculation.fecha_control?date(calculation.fecha_control):'Salida sin fecha'],
+      ['Pasajeros activos',String(calculation.activos)],['Sin cuenta confirmada',String(calculation.sin_cuenta)],
+      ['Pago total',String(calculation.pagados)],['Con atrasos detectados',String(calculation.con_atrasos)],
+      ['Elegibles según la regla',String(calculation.elegibles)],['Cumplimiento grupal',calculation.cumple_grupo?'Cumple':'No cumple']
+    ]);
     root.innerHTML=`<h2>Liberados</h2>
       ${p?`<p>Regla versión ${regla.revision} · 1 liberado cada ${regla.cada_pasajeros} elegibles · ${esc(regla.referencia)}</p>
-        ${dl([['Control previsto',p.fecha_control?date(p.fecha_control):'Salida sin fecha'],
-          ['Pasajeros activos',String(p.activos)],['Sin cuenta confirmada',String(p.sin_cuenta)],
-          ['Pago total',String(p.pagados)],['Con atrasos detectados',String(p.con_atrasos)],
-          ['Elegibles según la regla',String(p.elegibles)],['Cumplimiento grupal',p.cumple_grupo?'Cumple':'No cumple'],
-          ['Liberados proyectados',String(p.cantidad)]])}
-        ${f?`<p role="status">Confirmados: <strong>${f.cantidad}</strong> · ${date(f.confirmada_en)} · ${esc(f.actor)}</p>`:''}
+        ${f?'<h3>Proyección actual</h3>':''}
+        ${projectionStats(p)}
+        <p>Liberados proyectados: <strong>${p.cantidad}</strong></p>
+        ${f?`<details data-benefit-snapshot><summary>Cálculo confirmado</summary>
+          <p role="status">Confirmados: <strong>${f.cantidad}</strong> · ${date(f.confirmada_en)} · ${esc(f.actor)}</p>
+          ${projectionStats(f.control)}
+        </details>`:''}
       `: '<p>Este contrato aún no tiene una regla de liberados.</p>'}
       ${f?`<p>${asignaciones.length} de ${f.cantidad} cupos asignados.</p>
         ${asignaciones.length?table(['Cupo','Pasajero','Referencia','Asignado por'],asignaciones.map(a=>`<tr>
