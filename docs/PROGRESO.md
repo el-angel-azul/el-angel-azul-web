@@ -1978,3 +1978,6 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   combustible. El formulario conservó importe y concepto, el reintento
   confirmó el egreso y el arqueo mostró un único descuento. Pasaron
   los seis recorridos de la suite de Caja.
+- En Chrome también se interrumpió la respuesta de un cierre ya guardado.
+  El cajero recuperó la confirmación con el mismo conteo y observación,
+  y pudo consultar el arqueo tras un fallo temporal del historial.

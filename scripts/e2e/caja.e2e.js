@@ -299,6 +299,15 @@ async function run() {
     const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
     const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});
     await page.route(closingHistoryEndpoint,failedClosingHistory);
+    await page.route(origin+'/api/admin/caja/cerrar',async route=>{
+      assert.equal((await route.fetch()).status(),200);
+      await route.abort();
+    },{times:1});
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await closing.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
+    assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),
+      'Faltante ficticio de un peso al contar.');
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
     await desk.locator('[data-cash-history][open]').waitFor();
