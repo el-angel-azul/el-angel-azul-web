@@ -27,6 +27,9 @@ async function run(){
     await seedStudentDemo(pool,{withDeparture:true,withDelinquency:true});
     const {rows:[departure]}=await pool.query('select id,fecha_salida::text from contingentes');
     await pool.query('update contingentes set capacidad=2 where id=$1',[departure.id]);
+    await pool.query("update colegios set nombre='Colegio ficticio San José' where nombre='Colegio ficticio Villa Carlos Paz'");
+    await pool.query(`insert into contingentes(viaje_id,nombre,fecha_salida,fecha_regreso)
+      select viaje_id,'Otra salida de prueba',fecha_salida,fecha_regreso from contingentes where id=$1`,[departure.id]);
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -44,6 +47,14 @@ async function run(){
     await page.goto(origin+'/admin/#/admin/operaciones?estado=todas');
     const operations=page.locator('[data-operations]');
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
+    await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).fill('san jose');
+    await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
+    await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).waitFor();
+    await operations.getByRole('link',{name:'Otra salida de prueba'}).waitFor({state:'hidden'});
+    const byDestination=operations.getByRole('table',{name:'Pasajeros activos por destino en todas las salidas filtradas'});
+    await byDestination.waitFor();
+    assert.deepEqual(await byDestination.getByRole('row').filter({hasText:'Villa Carlos Paz'}).getByRole('cell').allTextContents(),
+      ['Villa Carlos Paz 2027','1','3']);
     assert.match(await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
     await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
     await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).click();

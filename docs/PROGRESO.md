@@ -2464,3 +2464,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cero en pesos y dólares. Se puede abrir un turno propio para practicar.
 - Pasaron las cinco pruebas de acceso local. Chrome abrió el historial
   con perfil de Caja y filtró el cobro de Sofía López a 390 px.
+
+### Búsqueda por colegio en Operaciones
+
+- El calendario filtra por nombre del colegio de los grupos vinculados
+  a la salida, además del nombre del viaje, el destino y la salida.
+  Chrome encontró a San José sin tildes, excluyó otra salida del mismo
+  viaje y confirmó el resumen de una salida con tres pasajeros.
+- Pasaron los 14 casos de organización académica y los tres recorridos
+  de Operaciones en Chrome con datos ficticios.

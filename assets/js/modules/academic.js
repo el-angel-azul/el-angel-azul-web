@@ -295,7 +295,7 @@
       const previous=Math.max(0,Number(filters.get('offset'))-20);
       root.innerHTML=`<h1>Operaciones</h1><h2>Calendario de salidas</h2>
         <form class="academic-toolbar">
-          ${label('Buscar viaje o salida',input('q',filters.get('q'),'type="search" maxlength="100"'))}
+          ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
