@@ -12,3 +12,12 @@
 | Catálogo tradicional | Paquetes del catálogo | Independiente de las cuentas estudiantiles |
 | Comprobantes | Cobro original | El PDF usa su identificador y estado. El portal verifica titularidad y pertenencia del movimiento |
 | Caja | Sesiones de Caja, egresos y referencia opcional en pagos manuales | Una sesión abierta por vez. El arqueo congela los efectivos esperados y contados, ingresos por medio y egresos |
+| Firma grupal y adendas | `condiciones_contratos_firmados`, `adendas_contratos`, `documentos` | La firma conserva producto, temporada, financiación y suscriptores. Una adenda agrega historial. La familia descarga los documentos publicados y aprobados |
+| Pertenencia familiar | `pasajero_responsables`, `portal_identidades`, `portal_sesiones` | Los enlaces de acceso son de un uso y los recursos del portal revalidan titularidad |
+| Numeración | `numeracion_estudiantil`, `clientes_estudiantiles` y `contratos_individuales` | La aprobación reserva números dentro de la misma transacción que crea la cuenta |
+| Conciliación de transferencias | `conciliaciones_transferencia` y documento asociado | Reconcilia el pago ya registrado. Adjuntar un comprobante no crea un cobro |
+| Mora y rehabilitación | `reglas_mora_contrato`, cuotas vigentes, cobros e imputaciones, `rehabilitaciones_viaje` | La suspensión se calcula por días hábiles. Caja registra la rehabilitación después del pago de las vencidas |
+| Refinanciaciones | `solicitudes_refinanciacion` y revisiones de `cuentas_pasajeros` | La nueva cuenta enlaza la autorización y conserva las cuotas e imputaciones de versiones previas |
+| Bajas y devoluciones | `solicitudes_baja`, `liquidaciones_baja`, `bajas_ejecutadas`, `caja_devoluciones` | La baja ejecutada conserva el importe autorizado. Caja registra la devolución una sola vez |
+| Liberados | `reglas_liberados`, `confirmaciones_liberados`, `asignaciones_liberados` | Se conserva una confirmación por contrato. Los cupos asignados referencian al pasajero y respetan el total confirmado |
+| Reportes | Consultas sobre contratos, cuentas, cuotas, movimientos y salidas | Se calculan sobre los registros anteriores. Los arqueos cerrados conservan la foto original |

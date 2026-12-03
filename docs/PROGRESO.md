@@ -780,3 +780,15 @@ Comprueba la ruta de trabajo de cada perfil, el alcance de Agencia
 y la restricción sobre las rutas de las demás áreas.
 
 Suite local 336/336, con 36 consultas cruzadas entre roles y rutas.
+
+### Evidencia de entrega local
+
+Actualizados [arquitectura](ARQUITECTURA.md), [modelo de datos](MODELO-DE-DATOS.md)
+y [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md) con las rutas
+vigentes, las fuentes de verdad y las pruebas que acreditan cada área.
+Se eliminaron del mapa técnico las afirmaciones antiguas acerca de la
+rama y las migraciones de producción. Falta confirmar el estado oficial
+cuando se autorice la publicación.
+
+Suite local 336/336 y 29 enlaces internos verificados. Siguiente prueba
+integrada: alta presencial, revisión y aprobación desde Atención.

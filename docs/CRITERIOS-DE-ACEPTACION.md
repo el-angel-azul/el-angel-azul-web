@@ -19,3 +19,18 @@
 - **Entrega:** automatizaciones idempotentes y auditadas, reportes derivados de
   la base, importación con simulación y conciliación, revisión integral y
   pruebas con datos ficticios antes de validar con la empresa.
+
+## Evidencia disponible y alcance
+
+| Criterio | Evidencia en la rama local | Pendiente |
+|---|---|---|
+| Panel, navegación y permisos | [Panel en Chrome](../scripts/e2e/admin-workspace.e2e.js) y [matriz HTTP](../scripts/admin-role-matrix.test.js). La matriz inicia las seis sesiones vigentes y cruza rutas de trabajo | Definir el acceso separado de Gerencia y de Administración y Contabilidad. Comparación visual final con el sitio publicado |
+| Comercial y contratos | [Comercial y Atención](../scripts/attention.test.js), [firma y adendas](../scripts/documents.test.js), [catálogo operativo](../scripts/e2e/catalogo-operativo.e2e.js) | Contrastar datos firmados con contratos históricos y completar la revisión del proceso comercial tradicional |
+| Identidad e inscripción | [Inscripción por contrato en Chrome](../scripts/e2e/inscripcion-contrato.e2e.js), [Atención](../scripts/attention.test.js) y [doble envío](../scripts/doble-envio.test.js) | Recorrer alta presencial, revisión y aprobación como parte de una prueba visual integrada |
+| Financiación y saldos | [Cuentas en Chrome](../scripts/e2e/cuentas.e2e.js), [cartera e imputación](../scripts/student-accounts.test.js) y [planes del caso ficticio](../scripts/demo-estudiantil.test.js) | Validar las reglas de aplicación del recargo y contrastar la chequera con los ejemplos empresariales |
+| Caja | [Turno de ambas unidades en Chrome](../scripts/e2e/caja.e2e.js) y [pruebas de arqueo y conciliación](../scripts/cash-register.test.js) | Conciliar con extractos autorizados y verificar el formato definitivo de comprobantes |
+| Bajas, mora y refinanciaciones | [Baja y devolución](../scripts/attention.test.js), [suspensión y rehabilitación](../scripts/student-delinquency.test.js), [historial de refinanciación](../scripts/student-refinancing.test.js) | Validar cláusulas, vigencias, feriados y fórmulas. Revisar el recorrido completo de cada rol en navegador |
+| Liberados | [Cálculo, confirmación y asignación](../scripts/student-benefits.test.js) | Confirmar la regla y el efecto sobre cuotas, saldos o reintegros de cada contrato |
+| Mi viaje | [Portal en Chrome](../scripts/e2e/portal.e2e.js), [sesiones y recursos](../scripts/passenger-portal.test.js), [publicación de contrato y adendas](../scripts/documents.test.js) | Probar avisos externos si se habilita el canal de correo, e inscripción iniciada desde el portal con contratos habilitados |
+| Operaciones | [Organización académica en Chrome](../scripts/e2e/academico.e2e.js), [permisos de logística y documentos](../scripts/documents.test.js), [ocupación y control](../scripts/student-delinquency.test.js) | Recorrer la salida completa con un perfil operativo y calendarios representativos |
+| Históricos y entrega | [Previsualización y contraste en PGlite](../scripts/historical-preview.test.js), resultados consolidados en [PROGRESO.md](PROGRESO.md) | Archivo histórico oficial, conciliación de correlativos y saldos, y validación empresarial. Las pruebas locales no acreditan despliegue ni migraciones de producción |
