@@ -933,3 +933,7 @@ Se renderizó un comprobante ficticio con descripción y referencia de longitud 
 ### Búsqueda de cobros por el código del comprobante
 
 El identificador del movimiento del PDF permite buscar el cobro en Turismo o abrir la ficha correspondiente en Caja estudiantil. Los dos historiales muestran el mismo código. En Turismo, la búsqueda incluye cobros anónimos sin referencia y el resumen respeta el filtro. Las seis comprobaciones de Caja en Chrome y la prueba de conciliación en PGlite pasaron con datos ficticios.
+
+### Baja autorizada y devolución en Chrome
+
+Con tres sesiones independientes se verificó la solicitud presencial en Atención, la decisión del dueño y su liquidación aprobada en Administración, y la devolución registrada por Caja. La devolución de ARS 50 se registró una sola vez, quedó en la cuenta y conservó su comprobante en el arqueo. El turno cerró con diferencia cero en PGlite. Los importes y la cláusula usados fueron ficticios.

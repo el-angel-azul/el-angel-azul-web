@@ -1,0 +1,102 @@
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
+  EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42',EAA_ADMIN_PASSWORD:'Prueba-local-bajas-42'
+});
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+
+async function run(){
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const errors=[];
+    async function session(username,password) {
+      const context=await browser.newContext({viewport:{width:390,height:844}});
+      await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      const login=await context.request.post(origin+'/api/admin/login',{headers:{Origin:origin},data:{username,password}});
+      assert.equal(login.status(),200);
+      const page=await context.newPage();
+      page.setDefaultTimeout(8000);
+      page.on('pageerror',error=>errors.push(error.message));
+      return page;
+    }
+
+    const {rows:[passenger]}=await pool.query("select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.nombre='Lucía'");
+    const path=origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=bajas&id='+passenger.id;
+    const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
+    await attention.goto(path);
+    const create=attention.locator('[data-withdrawal-create]');
+    await create.getByLabel('Motivo del pedido').fill('Pedido presencial ficticio de la familia.');
+    await create.getByRole('button',{name:'Registrar solicitud'}).click();
+    await attention.getByText('Pendiente de decisión',{exact:true}).waitFor();
+    assert.equal(await attention.locator('[data-withdrawal-decision]').count(),0);
+
+    const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
+    await admin.goto(path);
+    await admin.getByText('Registrar decisión del dueño',{exact:true}).click();
+    const decision=admin.locator('[data-withdrawal-decision]');
+    await decision.getByLabel('Nombre del dueño consultado').fill('Dueño ficticio');
+    await decision.getByLabel('Motivo de la decisión').fill('Autoriza revisar los importes de la baja de prueba.');
+    await decision.getByRole('checkbox').check();
+    await decision.getByRole('button',{name:'Guardar decisión'}).click();
+    await admin.getByText('Liquidación de baja',{exact:true}).click();
+    const draft=admin.locator('[data-withdrawal-draft]');
+    await draft.locator('[name=clausula]').fill('Cláusula ficticia para verificar la baja.');
+    await draft.locator('[name=valorViaje]').fill('1350000');
+    await draft.locator('[name=retencion]').fill('20');
+    await draft.locator('[name=devolucion]').fill('50');
+    await draft.getByRole('button',{name:'Guardar borrador'}).click();
+    const approval=admin.locator('[data-withdrawal-final="aprobar-liquidacion"]');
+    await approval.locator('[name=autoridad]').fill('Dueño ficticio');
+    await approval.getByRole('checkbox').check();
+    await approval.getByRole('button').click();
+    const execution=admin.locator('[data-withdrawal-final="ejecutar"]');
+    await execution.getByRole('checkbox').check();
+    await execution.getByRole('button').click();
+    await admin.getByRole('status').filter({hasText:'Baja ejecutada.'}).waitFor();
+
+    const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
+    await cashier.goto(origin+'/admin/#/admin/caja');
+    const desk=cashier.locator('[data-cash-desk]');
+    await desk.locator('[data-cash-action="/abrir"] [name=conteo]').fill('ARS 100');
+    await desk.getByRole('button',{name:'Abrir Caja'}).click();
+    const refund=desk.locator('[data-cash-action="/devoluciones"]');
+    await refund.locator('[name=solicitudId]').selectOption({index:1});
+    await refund.locator('[name=referencia]').fill('DEV-FICTICIA-01');
+    await refund.getByRole('checkbox').check();
+    await refund.getByRole('button',{name:'Guardar devolución'}).click();
+    await desk.getByText(/DEV-FICTICIA-01.*agente4/).waitFor();
+    await desk.getByRole('table',{name:'Efectivo del turno'}).getByRole('cell',{name:'50,00',exact:true}).waitFor();
+    const closing=desk.locator('[data-cash-action="/cerrar"]');
+    await closing.locator('[name=conteo]').fill('ARS 50');
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+    const {rows:[shift]}=await pool.query('select arqueo from caja_sesiones where cerrada_en is not null');
+    assert.deepEqual(shift.arqueo.diferencia,{ARS:'0'});
+    assert.equal(shift.arqueo.devoluciones[0].referencia,'DEV-FICTICIA-01');
+
+    await admin.reload();
+    await admin.getByText('Devolución registrada',{exact:true}).waitFor();
+    assert.equal((await pool.query('select count(*)::int as n from caja_devoluciones')).rows[0].n,1);
+    assert.deepEqual(errors,[]);
+    console.log('ok | Atención registra el pedido, Administración ejecuta con autorización y Caja registra una devolución');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
