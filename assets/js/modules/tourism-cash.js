@@ -19,7 +19,7 @@ async function request(suffix = '', body) {
     ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'No se pudo consultar la cobranza.');
+  if (!response.ok) throw Object.assign(new Error(data.error || 'No se pudo consultar la cobranza.'),{status:response.status});
   return data;
 }
 
@@ -143,6 +143,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
         await loadHistory();
       } catch (error) {
         alert.textContent = error.message;
+        if (error.status===409) await (await cashReady)();
       } finally {
         busy = false;
         fieldset.disabled = false;

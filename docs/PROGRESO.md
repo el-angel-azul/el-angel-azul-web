@@ -1480,3 +1480,8 @@ El recorrido de Caja también enfrenta un cobro en efectivo y un cierre
 simultáneos. Verifica que un cobro confirmado integre el efectivo esperado
 y que un cobro rechazado por el cierre no deje movimiento. Pasó en PGlite
 y PostgreSQL 16 temporal.
+
+Ante un conflicto al cobrar, el panel consulta el turno actual sin borrar
+el formulario. Chrome cerró el turno por HTTP mientras el formulario
+estaba abierto y verificó que el monto se conserva y Guardar se deshabilita.
+La suite de Caja pasó con datos ficticios.

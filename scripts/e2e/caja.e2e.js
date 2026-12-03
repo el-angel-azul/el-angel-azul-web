@@ -379,6 +379,17 @@ async function run() {
     assert.equal(new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]).get('id'),
       new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'));
     await adminContext.close();
+    const staleCollection=client.locator('[data-collect]');
+    await staleCollection.getByLabel('Importe recibido').fill('1,23');
+    await staleCollection.getByLabel('Concepto').fill('Borrador de cobro después del cierre');
+    assert.equal((await context.request.post(origin+'/api/admin/caja/cerrar',{
+      headers:{Origin:origin},data:{sesionId:after.actual.id,contado:{ARS:'248000'}}
+    })).status(),200);
+    await staleCollection.getByRole('button',{name:'Guardar'}).click();
+    await staleCollection.getByRole('alert').getByText(/La caja ya no está abierta/).waitFor();
+    await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
+    assert.equal(await staleCollection.getByLabel('Importe recibido').inputValue(),'1,23');
+    assert.equal(await staleCollection.getByRole('button',{name:'Guardar'}).isDisabled(),true);
     assert.deepEqual(errors,[]);
     console.log('6/6 aprobados; solo PGlite.');
   } finally {

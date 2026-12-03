@@ -1,5 +1,5 @@
 import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=16';
-import {mountTourismCash} from './tourism-cash.js?v=21';
+import {mountTourismCash} from './tourism-cash.js?v=22';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -20,7 +20,7 @@ async function request(path,body) {
   } catch {
     throw new Error(body?'No recibimos la confirmación. Podés reintentar el mismo envío con los datos tal como quedaron.':'No pudimos consultar Caja. Volvé a intentar.');
   }
-  if (!response.ok) throw new Error(data.error||'No pudimos consultar Caja.');
+  if (!response.ok) throw Object.assign(new Error(data.error||'No pudimos consultar Caja.'),{status:response.status});
   return data;
 }
 
@@ -147,6 +147,9 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         const result=await request(base+'/pasajeros/'+encodeURIComponent(id)+'/cobrar',{
           ...values,cajaSesionId:sessionId,moneda:values.moneda.toUpperCase(),monto:values.monto.trim().replace(',','.'),
           cotizacion:values.cotizacion?.trim().replace(',','.'),cotizacionConfirmada:values.cotizacionConfirmada==='on'
+        }).catch(async error=>{
+          if (error.status===409) await (await cashReady)();
+          throw error;
         });
         latestReceipt=result.pago.id;
         await (await cashReady)();
