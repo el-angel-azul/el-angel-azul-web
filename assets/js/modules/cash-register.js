@@ -100,7 +100,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
           <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Total</th></tr></thead>
           <tbody>${resumen.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
             <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
-        </table></div></details>`:''}
+        </table></div><button type="button" class="admin-pasajeros-secondary" data-transfer-export>Descargar totales conciliados en CSV</button></details>`:''}
       ${filters.get('desde')||filters.get('hasta')?'<p>El rango muestra transferencias con fecha de acreditación registrada.</p>':''}
       ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <caption>Transferencias pendientes primero, hasta 100 movimientos</caption>
@@ -123,6 +123,14 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
         </table></div>` : search||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
+    root.querySelector('[data-transfer-export]')?.addEventListener('click',()=>{
+      const scope=[filters.get('desde')||'',filters.get('hasta')||'',
+        unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];
+      downloadCashCsv('totales-transferencias-conciliadas.csv',[
+        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total'],
+        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos)])
+      ]);
+    });
     root.querySelector('[data-transfer-search]').onsubmit=event=>{
       event.preventDefault();
       const form=event.currentTarget;

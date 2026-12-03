@@ -2143,3 +2143,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Caja. Los totales por cuenta y moneda respetan la unidad elegida y
   mantienen fuera los cobros anulados. Se verificó en PostgreSQL con
   ambas unidades y en Chrome con el recorrido del comprobante del tutor.
+- El resumen de transferencias conciliadas se descarga en CSV con
+  período de acreditación, unidad, búsqueda, cuenta, moneda, cantidad y
+  total. Chrome comprobó el archivo de Estudiantil desde la pestaña de
+  Caja en el recorrido del tutor. Pasaron los 20 casos del portal.

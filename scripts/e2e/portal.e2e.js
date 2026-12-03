@@ -236,6 +236,14 @@ async function seed(context){
    await transferUnit.selectOption('estudiantil');
    await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
    await transfers.getByRole('row').filter({hasText:'BANCO-DEMO-0001'}).getByText('Conciliada',{exact:true}).waitFor();
+   await transfers.getByText('Totales conciliados por cuenta',{exact:true}).click();
+   const exportReady=cash.waitForEvent('download');
+   await transfers.getByRole('button',{name:'Descargar totales conciliados en CSV'}).click();
+   const exported=await exportReady;
+   assert.equal(exported.suggestedFilename(),'totales-transferencias-conciliadas.csv');
+   const csv=fs.readFileSync(await exported.path(),'utf8');
+   assert.match(csv,/"Estudiantil";"BANCO-DEMO-0001";"Cuenta ficticia";"ARS";"1";"12,34"/);
+
 
 
    await cash.locator('[data-cash-proofs] summary').first().click();
