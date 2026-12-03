@@ -18,7 +18,16 @@ const workbook=()=>({Sheets:{
     ['CON-1','12345678','26/02/2026','50','Transferencia','en_revision','1']
   ]
 }});
-const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row])}};
+const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFG'[c]}${r+1}`}};
+
+test('la previsualización detecta fórmulas y errores con su celda exacta',()=>{
+  const input=workbook();
+  input.Sheets.PAGOS.D2={t:'n',v:50.01,f:'A1'};
+  assert.throws(()=>preview(input,xlsx),/PAGOS: revisá la celda D2 \(pago_monto\)/);
+  delete input.Sheets.PAGOS.D2;
+  input.Sheets.CUOTAS.E2={t:'e',v:7};
+  assert.throws(()=>preview(input,xlsx),/CUOTAS: revisá la celda E2 \(cuota_vencimiento\)/);
+});
 
 test('la previsualización concilia importes exactos y excluye cobros en revisión',()=>{
   const report=preview(workbook(),xlsx);

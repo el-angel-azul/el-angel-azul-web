@@ -1523,3 +1523,8 @@ y aprobó los seis recorridos de Caja.
 El formulario de cobro conserva a la vista documento, colegio, curso,
 división y contrato del pasajero. El recorrido de Caja en Chrome verificó
 los datos después de abrir la ficha desde el buscador.
+
+La previsualización histórica detiene la conciliación si una columna de
+importación contiene una fórmula o error de Excel. El aviso identifica
+hoja, celda y columna. Pasaron cinco pruebas y se verificó con un XLSX
+ficticio que incluía una fórmula con valor guardado en PAGOS!D2.

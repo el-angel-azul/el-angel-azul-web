@@ -40,6 +40,13 @@ function readRows(workbook,xlsx,name) {
     return [header,index];
   });
   return data.flatMap((values,index)=>{
+    for (const [header,column] of entries) {
+      const address=xlsx.utils.encode_cell({r:index+1,c:column});
+      const cell=sheet[address];
+      if (cell?.f || cell?.F || cell?.t==='e') {
+        throw new Error(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`);
+      }
+    }
     if(!values.some(value=>String(value).trim())) return [];
     return [{hoja:name,fila:index+2,...Object.fromEntries(entries.map(([header,column])=>[header,cellText(values[column])]))}];
   });
