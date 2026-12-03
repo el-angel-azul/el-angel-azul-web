@@ -88,3 +88,23 @@ test('ni SQL ni el guardado normal pueden cambiar el plan o borrar un pasajero c
  await assert.rejects(pool.query('delete from pasajeros where id=$1',[account.pasajero_id]),/conservar su historial/);
  assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,1);
 });
+
+test('cartera separa el período de cobros de los saldos y proyecciones actuales',async()=>{
+ const path='/api/admin/finanzas/cartera';
+ assert.equal((await request(path,null,null)).status,401);
+ assert.equal((await request(path+'?desde=2026-02-30')).status,400);
+ const result=await request(path+'?q=PRUEBA-CUENTAS&desde=2026-11-27&hasta=2027-12-31');
+ assert.equal(result.status,200,await result.clone().text());
+ const {filas:[report]}=await result.json();
+ const current=await summary();
+ const total=(await pool.query("select sum(monto_centavos)::text as n from pagos_manuales where estado='confirmado' and fecha='2026-11-27'")).rows[0].n;
+ assert.equal(report.cobrado,total);
+ assert.equal(report.saldo,current.saldo_centavos);
+ assert.equal(report.cuentas,1);
+ assert.equal(report.vencido,String(current.cuotas.filter(q=>q.estado==='vencida').reduce((s,q)=>s+BigInt(q.pendiente_centavos),0n)));
+ assert.equal(report.proyectado,String(current.cuotas.filter(q=>q.estado==='pendiente').reduce((s,q)=>s+BigInt(q.pendiente_centavos),0n)));
+ const outside=await (await request(path+'?desde=2025-01-01&hasta=2025-01-02')).json();
+ assert.equal(outside.filas[0].cobrado,'0');
+ assert.equal(outside.filas[0].saldo,report.saldo);
+ assert.deepEqual((await (await request(path+'?q=sin-coincidencias')).json()).filas,[]);
+});

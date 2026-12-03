@@ -1511,6 +1511,10 @@ async function handleStudentAccounts(req, res, url) {
     const body = req.method === "POST" ? await readJsonBody(req,100000) : null;
     if (req.method === "POST" && (!body || typeof body !== "object" || Array.isArray(body))) return json(res,400,{ok:false,error:"Enviá un objeto con los datos de la cuenta."});
     if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
+    if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
+      return json(res,200,{ok:true,...await studentAccounts.portfolio(url.searchParams)});
+    }
     const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
     if (rule && req.method === "GET") return json(res,200,{ok:true,reglas:await studentDelinquency.rules(rule[1])});
     if (rule && req.method === "POST") {

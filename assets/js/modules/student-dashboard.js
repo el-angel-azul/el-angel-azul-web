@@ -36,7 +36,7 @@ export async function mountStudentDashboard(root,renderShell) {
       ['Transferencias pendientes de conciliar',i.transferencias_pendientes,'#/admin/caja'],
       ['Pasajeros con documentación pendiente',i.documentos_pendientes,'#/admin/pasajeros']
     ];
-    shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p>${day(i.fecha)}</p></div></div>
+    shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p>${day(i.fecha)}</p></div><a class="admin-secondary-action" href="#/admin/pagos?informe=cartera">Reporte de cartera</a></div>
       <div class="admin-payment-dashboard">${indicators.map(([title,value,url])=>`<article>
         <strong>${escape(value)}</strong><span><a href="${url}">${title}</a></span></article>`).join('')}</div>
       <section><h2>Alertas administrativas</h2><ul class="admin-todo">

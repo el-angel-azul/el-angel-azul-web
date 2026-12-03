@@ -614,3 +614,16 @@ información clínica o financiera.
 
 Suite local 328/328. Verificados el total por destino, una salida
 sobreocupada y los requisitos documentales faltantes.
+
+### Reporte de cartera estudiantil
+
+Desde Inicio estudiantil, Administración abre el reporte por contrato,
+colegio o destino y período. Separa cobros confirmados del período, saldo
+actual, cuotas vencidas actuales y cuotas pendientes que vencen en el
+período seleccionado. Conserva la moneda de cada cuenta o cobro. Usa las
+cuentas vigentes y sus imputaciones y enlaza al contrato grupal.
+El conteo de cuentas con cuotas vencidas se distingue de la suspensión
+operativa de pasajeros, que sigue las reglas de mora del contrato.
+
+Suite local 329/329. La integración compara el reporte con la cuenta
+individual y verifica los filtros de cobro y contrato.

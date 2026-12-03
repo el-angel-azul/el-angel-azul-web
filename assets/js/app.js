@@ -9328,13 +9328,22 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=4");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=5");
             if (currentPath() !== path) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
               root.innerHTML=renderAdminShell("home",html);
               bindAdminShell();
             });
+            return;
+          }
+          if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && session.role==="admin") {
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=1");
+            if (currentPath()!==path || currentHashParams().get("informe")!=="cartera") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
+            bindAdminShell();
+            await mountPortfolio(root.querySelector("[data-portfolio]"),currentHashParams());
             return;
           }
           await hydrateGoogleSheetsData();

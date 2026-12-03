@@ -1,0 +1,55 @@
+const route='#/admin/pagos';
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function money(value,code) {
+  const cents=BigInt(value);
+  const whole=new Intl.NumberFormat('es-AR').format(cents/100n);
+  return esc(`${code} ${whole},${String(cents%100n).padStart(2,'0')}`);
+}
+
+export async function mountPortfolio(root,params) {
+  const filters=new URLSearchParams();
+  for(const key of ['q','desde','hasta']) if(params.get(key)) filters.set(key,params.get(key));
+  root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1><p role="status">Consultando cuentas…</p>`;
+  try {
+    const response=await fetch('/api/admin/finanzas/cartera?'+filters,{cache:'no-store'});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||'No pudimos consultar la cartera.');
+    if(!root.isConnected) return;
+    root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1>
+      <form class="academic-toolbar">
+        <label>Contrato, colegio o destino<input name="q" type="search" maxlength="100" value="${esc(filters.get('q'))}"></label>
+        <label>Desde<input name="desde" type="date" required value="${esc(data.desde)}"></label>
+        <label>Hasta<input name="hasta" type="date" required value="${esc(data.hasta)}"></label>
+        <button type="submit" class="admin-pasajeros-primary">Filtrar</button>
+      </form>
+      <p>Cobros confirmados y próximas cuotas pendientes dentro del período. Los saldos y las cuotas vencidas corresponden al ${esc(data.fecha)}.</p>
+      ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
+        <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Próximas cuotas del período</th></tr></thead>
+        <tbody>${data.filas.map(row=>`<tr><td><a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.id})}">${esc(row.codigo_contrato)}</a>
+          <small>${esc(row.colegio||row.titulo)}</small></td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
+          <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}</td>
+          <td>${money(row.vencido,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
+      </table></div>`:'<p>No hay cuentas ni cobros para estos filtros.</p>'}`;
+    root.querySelector('form').onsubmit=event=>{
+      event.preventDefault();
+      const values=new URLSearchParams(new FormData(event.currentTarget));
+      if(values.get('desde')>values.get('hasta')) {
+        event.currentTarget.elements.hasta.setCustomValidity('La fecha final debe ser igual o posterior a la inicial.');
+        event.currentTarget.reportValidity();
+        return;
+      }
+      values.set('informe','cartera');
+      location.hash=route+'?'+values;
+    };
+    root.querySelector('[name=hasta]').oninput=event=>event.currentTarget.setCustomValidity('');
+    root.querySelector('[name=desde]').oninput=()=>root.querySelector('[name=hasta]').setCustomValidity('');
+  } catch(error) {
+    if(root.isConnected) {
+      const status=root.querySelector('[role=status]');
+      status.setAttribute('role','alert');
+      status.textContent=error.message;
+    }
+  }
+}
