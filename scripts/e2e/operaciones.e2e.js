@@ -59,6 +59,14 @@ async function run(){
     await operations.getByRole('button',{name:'Consultar'}).click();
     await passenger.waitFor();
     assert.equal(await control.locator('tbody tr').count(),1);
+    await pool.query("update pasajeros set ficha_medica_estado='cargada' where persona_id=(select id from personas where nombre='Lucía')");
+    await operations.locator('[name=pendiente]').selectOption('medica');
+    await operations.getByRole('button',{name:'Consultar'}).click();
+    await control.getByText('No hay pasajeros asignados que coincidan con la búsqueda.').waitFor();
+    await operations.getByRole('searchbox').fill('');
+    await operations.getByRole('button',{name:'Consultar'}).click();
+    await suspended.waitFor();
+    assert.equal(await passenger.count(),0);
     console.log('ok | Operaciones consulta la ocupación y documentación sin ver importes');
 
     await operations.getByRole('link',{name:'Ficha logística'}).click();

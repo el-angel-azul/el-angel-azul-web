@@ -64,6 +64,7 @@ test('control previo: restringe el padrón al contingente y expone estados sin d
  const path='/api/admin/academico/contingentes/'+departures[0].id+'/control';
  assert.equal((await request(path,null,null)).status,401);
  assert.equal((await request(path+'?offset=incorrecto',null,agency)).status,400);
+ assert.equal((await request(path+'?pendiente=incorrecto',null,agency)).status,400);
  const response=await request(path,null,agency);
  assert.equal(response.status,200);
  const result=await response.json();

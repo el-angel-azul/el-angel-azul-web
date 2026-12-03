@@ -1,6 +1,6 @@
 // Organización operativa. Los borradores privados viven solo en esta sesión.
 (() => {
-  const fresh = () => ({ tab: 'promociones', selected: {}, drafts: {}, data: null, controlQuery: '' });
+  const fresh = () => ({ tab: 'promociones', selected: {}, drafts: {}, data: null, controlQuery: '', controlPending: '' });
   let state = fresh();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
   const title = { promociones: 'Promociones', contingentes: 'Salidas', grupos: 'Vincular grupos', pasajeros: 'Asignar pasajeros', control: 'Control previo a la salida' };
@@ -90,6 +90,8 @@
       <form data-departure-control class="academic-toolbar">
         ${standaloneId?'':label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
         ${label('Buscar pasajero',input('q',standaloneId?'':state.controlQuery,'type="search" maxlength="100" placeholder="Nombre, DNI, colegio o contrato"'))}
+        ${label('Documentación',select('pendiente',[{id:'medica',label:'Ficha médica para revisar'},{id:'general',label:'Estado general incompleto'}],
+          standaloneId?'':state.controlPending,'Todos los estados'))}
         <button type="submit">Consultar</button>
       </form><section data-departure-result aria-live="polite"></section>`;
     bindTabs(root);
@@ -100,14 +102,16 @@
       const current = ++ticket;
       const id = standaloneId || form.elements.contingente.value;
       const search = form.elements.q.value;
+      const pending = form.elements.pendiente.value;
       if (!standaloneId) {
         state.selected.control = id;
         state.controlQuery = search;
+        state.controlPending = pending;
       }
       if (!id) { result.innerHTML = '<p>Elegí un contingente para revisar sus pasajeros.</p>'; return; }
       result.innerHTML = '<p role="status">Consultando el estado de la salida…</p>';
       try {
-        const query = new URLSearchParams({q:search,offset});
+        const query = new URLSearchParams({q:search,pendiente:pending,offset});
         const data = await request('/contingentes/'+encodeURIComponent(id)+'/control?'+query);
         if (current!==ticket || !result.isConnected) return;
         result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.activo?'':' · Salida inactiva'}</p>

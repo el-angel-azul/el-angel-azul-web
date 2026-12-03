@@ -965,3 +965,7 @@ El comando `npm run test:e2e` ejecuta las suites de navegador y admite nombres p
 ### Motivos en el control previo a la salida
 
 El servidor deriva el estado y sus motivos de las mismas condiciones. Operaciones distingue cuándo debe revisar la ficha médica o la documentación, consultar la cuenta con Administración o derivar un bloqueo a Caja. Chrome verificó un pasajero pendiente de revisión médica y otro suspendido por mora con el perfil operativo. Pasaron las tres comprobaciones de Operaciones y los 14 tests de organización académica y mora.
+
+### Filtros de documentación para Operaciones
+
+Desde el control de salida se puede filtrar por fichas médicas para revisar o por estado general de documentación incompleto. El servidor aplica el filtro junto con la búsqueda antes de paginar. En Chrome se verificó que el filtro deja de incluir a una pasajera cuando su ficha médica pasa a cargada y conserva los casos pendientes. Pasaron las tres comprobaciones de Operaciones y los 13 tests de organización académica.
