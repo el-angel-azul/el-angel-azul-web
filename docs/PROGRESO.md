@@ -2051,3 +2051,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   el panel que pertenece a otro pasajero del mismo viaje. Se verificó
   el rechazo y la aprobación correcta antes de abrir la ficha médica.
   Pasaron las suites de ficha médica y panel en Chrome.
+- Antes de aprobar una ficha histórica, el servidor también contrasta el
+  grupo y el contrato con el pasajero ya guardado. En Chrome se verificó
+  que un grupo distinto del mismo viaje se rechaza y que la asignación
+  original permite completar la ficha. Pasaron ambas suites del panel
+  y ficha médica con PGlite.

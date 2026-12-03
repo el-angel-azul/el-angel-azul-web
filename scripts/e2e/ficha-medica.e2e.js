@@ -28,6 +28,12 @@ async function seed() {
   const wrongPassenger = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111223'}],'admin');
   assert.equal(wrongPassenger.updated,0);
   assert.equal((await db.listFichasAdmin(adhesion.id))[0].estado_revision,'pendiente');
+  await pool.query(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division)
+    values('medica-grupo-ajeno-ui',$1,$2,'5°','B')`,[trip,school]);
+  const wrongGroup = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',
+    pasajero_dni:'45111222',grupo_asignado_id:'medica-grupo-ajeno-ui'}],'admin');
+  assert.equal(wrongGroup.updated,0);
+  assert.match(wrongGroup.failed[0].error,/grupo o contrato/);
   const mapped = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111222'}],'admin');
   assert.equal(mapped.updated,1,JSON.stringify(mapped.failed));
   const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;
