@@ -945,3 +945,7 @@ El historial de baja muestra el importe devuelto que registró Caja, junto con l
 ### Refinanciación autorizada en Chrome
 
 Atención registró el pedido y consultó el resultado. Administración registró la autorización del dueño y aplicó un plan ficticio de seis cuotas. La revisión aplicada queda abierta para acceder a la chequera vigente. En la prueba, el cobro previo se conservó una sola vez, el saldo coincidió con la propuesta y la chequera anterior quedó accesible. Pasaron el recorrido de Chrome y la prueba de refinanciación en PGlite.
+
+### Cambio de saldo después de autorizar una refinanciación
+
+Si el saldo cambió, aplicar la autorización anterior muestra el conflicto, actualiza los importes y deja disponible la revisión para volver a consultar al dueño. En Chrome se registró un cobro ficticio entre autorización y aplicación. La autorización anterior quedó reemplazada, el saldo de la nueva propuesta se redujo por el importe recibido y ambos cobros se conservaron en la cuenta.

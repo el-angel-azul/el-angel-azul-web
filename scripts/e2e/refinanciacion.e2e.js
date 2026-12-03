@@ -46,21 +46,39 @@ async function run(){
     const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
     await admin.goto(path);
     const decision=admin.locator('[data-decide-refinancing]');
-    await decision.locator('[name=estado]').selectOption('autorizada');
-    const plan=decision.locator('[name=planId]');
-    await plan.selectOption({label:await plan.locator('option').filter({hasText:'6 cuotas'}).textContent()});
-    await decision.locator('[data-refinancing-preview]').getByText('Nuevo saldo propuesto',{exact:true}).waitFor();
-    assert.match(await decision.locator('[data-refinancing-preview]').innerText(),/813[.\s]000/);
-    await decision.locator('[name=autoridad]').fill('Dueño ficticio');
-    await decision.locator('[name=decision]').fill('Autorizó el plan de seis cuotas.');
-    await decision.getByRole('checkbox').check();
-    await decision.getByRole('button',{name:'Guardar decisión'}).click();
+    async function authorize(expected) {
+      await decision.locator('[name=estado]').selectOption('autorizada');
+      const plan=decision.locator('[name=planId]');
+      await plan.selectOption({label:await plan.locator('option').filter({hasText:'6 cuotas'}).textContent()});
+      await decision.locator('[data-refinancing-preview]').getByText('Nuevo saldo propuesto',{exact:true}).waitFor();
+      assert.match(await decision.locator('[data-refinancing-preview]').innerText(),expected);
+      await decision.locator('[name=autoridad]').fill('Dueño ficticio');
+      await decision.locator('[name=decision]').fill('Autorizó el plan de seis cuotas.');
+      await decision.getByRole('checkbox').check();
+      await decision.getByRole('button',{name:'Guardar decisión'}).click();
+
+    }
+    await authorize(/813[.\s]000/);
 
     const apply=admin.locator('[data-apply-refinancing]');
     await apply.getByRole('checkbox').waitFor();
     await attention.reload();
     await attention.getByText('Propuesta autorizada pendiente de aplicar.').waitFor();
     assert.equal(await attention.locator('[data-apply-refinancing]').count(),0);
+    await require('../../lib/payments-ledger').create({
+      id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:'2027-08-02',
+      medio:'efectivo',monto:'20',concepto:'Cobro ficticio durante la autorización'
+    },'admin');
+    await apply.getByRole('checkbox').check();
+    await apply.getByRole('button',{name:'Aplicar refinanciación'}).click();
+    await admin.getByRole('status').filter({hasText:'La cuenta cambió después de la autorización.'}).waitFor();
+    assert.equal(await apply.count(),0);
+    await admin.getByText('Preparar una nueva autorización',{exact:true}).click();
+    const replacement=admin.locator('[data-replace-refinancing]');
+    await replacement.locator('[name=motivo]').fill('La familia pagó después de la primera autorización.');
+    await replacement.getByRole('checkbox').check();
+    await replacement.getByRole('button',{name:'Crear solicitud de revisión'}).click();
+    await authorize(/812[.\s]980/);
     await apply.getByRole('checkbox').check();
     await apply.getByRole('button',{name:'Aplicar refinanciación'}).click();
     await admin.getByRole('link',{name:'Ver chequera vigente'}).waitFor();
@@ -74,10 +92,10 @@ async function run(){
     const current=attention.locator('[data-chequera]');
     await current.getByText('Refinanciada · versión 2').waitFor();
     assert.equal(await current.locator('tbody tr').count(),6);
-    assert.match(await current.innerText(),/813[.\s]000/);
-    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,1);
+    assert.match(await current.innerText(),/812[.\s]980/);
+    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,2);
     assert.deepEqual(errors,[]);
-    console.log('ok | El nuevo plan conserva el cobro, el saldo queda conciliado y la revisión anterior sigue disponible');
+    console.log('ok | El cobro posterior exige renovar la autorización y ambos cobros quedan en la chequera conciliada');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

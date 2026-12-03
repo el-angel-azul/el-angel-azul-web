@@ -34,7 +34,7 @@
   let generation=0;
   async function request(path,body){let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}catch(_){throw Error('No recibimos confirmación. Revisá la conexión y volvé a consultar antes de repetir el cambio.');}
     const data=await response.json();if(response.status===401)window.dispatchEvent(new Event('eaa-admin-session-lost'));
-    if(!response.ok||!data.ok)throw Error(data.error||'No pudimos consultar Atención. Volvé a intentar.');return data;
+    if(!response.ok||!data.ok)throw Object.assign(Error(data.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});return data;
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
@@ -343,7 +343,7 @@
       finally { button.disabled=false; }
     };
   }
-  async function refinancing(root,person,account,canDecide,active) {
+  async function refinancing(root,person,account,canDecide,active,feedback='') {
     const path=API+'/pasajeros/'+encodeURIComponent(person.id)+'/refinanciaciones';
     const {solicitudes,oferta,historial}=await request(path);
     if (!root.isConnected||!active()) return;
@@ -351,7 +351,7 @@
     const open=solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado));
     const stale=row=>row.propuesta?.pagado_centavos!==account.pagado_centavos||
       row.propuesta?.saldo_anterior_centavos!==account.saldo_centavos;
-    root.innerHTML=`<h2>Refinanciación</h2>
+    root.innerHTML=`<h2>Refinanciación</h2>${feedback?`<p class="at-notice" role="status">${esc(feedback)}</p>`: ''}
       ${!open && person.estado==='activo' && account.cuenta?`<form data-request-refinancing class="admin-pasajeros-form">
         <label>Motivo conversado con la familia<textarea name="motivo" rows="3" minlength="3" maxlength="2000" required></textarea></label>
         <button type="submit" class="at-button">Registrar solicitud</button><p role="alert"></p>
@@ -420,7 +420,18 @@
       try {
         await request(path+'/'+encodeURIComponent(form.dataset.applyRefinancing)+'/aplicar',{confirmada:form.querySelector('input').checked});
         if(active()) await refinancing(root,person,account,canDecide,active);
-      } catch(failure) { error.textContent=failure.message; }
+      } catch(failure) {
+        if (!active()) return;
+        error.textContent=failure.message;
+        if (failure.status===409) {
+          try {
+            const refreshed=await request(API+'/pasajeros/'+encodeURIComponent(person.id));
+            if (active()) await refinancing(root,refreshed.pasajero,refreshed.cuenta,canDecide,active,failure.message);
+          } catch(refreshFailure) {
+            if (active()) error.textContent=failure.message+' '+refreshFailure.message;
+          }
+        }
+      }
       finally { button.disabled=false; }
     };
     for (const form of root.querySelectorAll('[data-replace-refinancing]')) {
