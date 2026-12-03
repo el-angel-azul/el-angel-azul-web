@@ -2505,3 +2505,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   habilitación y que rechazar por esta vía una ficha aprobada devuelve 409.
   Pasaron cinco recorridos de alta presencial y 26 pruebas de Atención
   y doble envío. El recorrido de Chrome pasó en PostgreSQL temporal.
+- Atención muestra otros envíos del mismo pasajero y viaje, con fecha,
+  estado y enlace al documento correspondiente. La prueba en Chrome
+  abrió desde el envío corregido la ficha rechazada con el domicilio
+  original y volvió al envío pendiente con el domicilio correcto,
+  antes de aprobarlo. Pasaron los cinco recorridos en PostgreSQL
+  temporal y las 21 pruebas de Atención en PGlite.

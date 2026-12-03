@@ -267,6 +267,13 @@ async function run(){
     const correctedId=(await correctedResponse.json()).id;
     await page.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+correctedId);
     await page.getByText('San Martín 321',{exact:true}).waitFor();
+    const historyRegion=page.getByRole('region',{name:'Otros envíos de la ficha'});
+    await historyRegion.getByRole('row').filter({hasText:'Rechazada'}).getByRole('link',{name:'Abrir ficha'}).click();
+    await page.getByText('San Martín 123',{exact:true}).waitFor();
+    await page.getByRole('region',{name:'Otros envíos de la ficha'}).getByRole('row').filter({hasText:'Pendiente'})
+      .getByRole('link',{name:'Abrir ficha'}).click();
+    await page.getByText('San Martín 321',{exact:true}).waitFor();
+    assert.equal(await historyRegion.getByRole('row').count(),2);
     const newReview=page.locator('[data-at-review]');
     await newReview.locator('[name=estado]').selectOption('aprobada');
     await newReview.locator('[name=familiaConfirmo]').check();
