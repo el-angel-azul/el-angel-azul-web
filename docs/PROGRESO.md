@@ -2531,3 +2531,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - Se abrió en Chrome la bandeja de Atención, la lista de clientes de
   Caja de Turismo, el padrón documental de Operaciones y Mi viaje
   desde esa copia. Los archivos históricos oficiales siguen pendientes.
+- Con el nombre ya cotejado y las condiciones del plan desactualizadas,
+  la aprobación devuelve 409. PostgreSQL revierte el cambio de nombre,
+  el alta del pasajero y el evento de auditoría. La ficha sigue pendiente
+  y se puede aprobar con el plan vigente. Pasaron los cinco recorridos.

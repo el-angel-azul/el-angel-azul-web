@@ -301,6 +301,20 @@ async function run(){
       join pasajeros p on p.persona_id=pe.id where p.id=$1`,[existingPassenger.id]);
     assert.equal(preserved.nombre,'Lucía');
     await pool.query('delete from pasajeros where id=$1',[existingPassenger.id]);
+    const staleApproval=await adminContext.request.post(origin+correctedRoute+'/revision',{
+      headers:{Origin:origin},data:{estado:'aprobada',version,familiaConfirmo:true,identidadConfirmada:true,
+        planCondicionesVersion:correctedPlan.version-1,planVersion:correctedPlan.planVersion}
+    });
+    assert.equal(staleApproval.status(),409);
+    assert.match((await staleApproval.json()).error,/confirmá las condiciones actuales del plan/);
+    const {rows:[rolledBack]}=await pool.query(`select pe.nombre,f.estado_revision,i.pasajero_id,
+      exists(select 1 from pasajeros p where p.persona_id=pe.id) as pasajero_creado,
+      exists(select 1 from eventos_administrativos e where e.entidad_id=f.id and e.accion='rectificar_nombre') as auditado
+      from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
+      join personas pe on pe.id=i.persona_id where f.id=$1`,[correctedId]);
+    assert.deepEqual(rolledBack,{
+      nombre:'Lucía',estado_revision:'pendiente',pasajero_id:null,pasajero_creado:false,auditado:false
+    });
     await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+correctedId);
     const identityReview=legacyPage.locator('[data-at-review]');
     await identityReview.locator('[name=estado]').selectOption('aprobada');
