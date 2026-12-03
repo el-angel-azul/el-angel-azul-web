@@ -68,3 +68,22 @@ test('Villa Carlos Paz: tres planes exactos, pago imputado, total grupal y preci
     await pool.close();
   }
 });
+
+
+test('la demo de mora conserva una sola cuota vencida al cambiar la fecha de referencia', async () => {
+  const pool = await crearPoolLocal();
+  db.__test.setPool(pool);
+  try {
+    await seedStudentDemo(pool, {withDelinquency:true,delinquencyDate:'2030-12-03T12:00:00Z'});
+    const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
+      join personas pe on pe.id=p.persona_id where pe.nombre='Bruno'`);
+    const summary=await accounts.summary(bruno.id,'2030-12-03');
+    assert.equal(summary.mora.estado,'suspendido');
+    assert.equal(summary.mora.vencido_centavos,'24800000');
+    assert.deepEqual(summary.cuotas.map(cuota=>cuota.estado),
+      ['vencida','pendiente','pendiente','pendiente','pendiente','pendiente']);
+    assert.ok(summary.cuotas.every(cuota=>cuota.segundo_vencimiento>cuota.vencimiento));
+  } finally {
+    await pool.close();
+  }
+});

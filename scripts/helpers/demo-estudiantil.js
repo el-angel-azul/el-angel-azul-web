@@ -5,7 +5,7 @@ const attention = require('../../lib/attention');
 const ledger = require('../../lib/payments-ledger');
 const fixture = require('./ficha-ficticia');
 
-async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false}={}) {
+async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date()}={}) {
   const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
   const school = await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
   const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
@@ -32,7 +32,7 @@ async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false}
   }
 
   const shift = days => {
-    const date = new Date();
+    const date = new Date(delinquencyDate);
     date.setUTCDate(date.getUTCDate()+days);
     return date.toISOString().slice(0,10);
   };
@@ -43,13 +43,16 @@ async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false}
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
     const plan = await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);
     const current = (await accounts.plans()).find(row => row.id === plan.id);
+    const delinquencyPlan = withDelinquency && count === 6;
     configured.push(await accounts.configure(plan.id, {
       version: current.version, planVersion: current.planVersion, moneda: 'ARS', total: String(count * amount),
-      condiciones: 'Demostración. Vencimientos ficticios con última cuota en agosto de 2027.',
+      condiciones: delinquencyPlan
+        ? 'Demostración de mora con una cuota vencida y cinco por vencer.'
+        : 'Demostración. Vencimientos ficticios con última cuota en agosto de 2027.',
       cuotas: Array.from({length: count}, (_, i) => ({
         concepto: 'Cuota ' + (i + 1),
-        vencimiento: withDelinquency && count === 6 && i === 0 ? shift(-35) : new Date(Date.UTC(2027, 8 - count + i, 10)).toISOString().slice(0, 10),
-        segundoVencimiento: withDelinquency && count === 6 && i === 0 ? shift(-25) : new Date(Date.UTC(2027, 8 - count + i, 20)).toISOString().slice(0, 10),
+        vencimiento: delinquencyPlan ? shift(i===0?-35:i*30) : new Date(Date.UTC(2027, 8 - count + i, 10)).toISOString().slice(0, 10),
+        segundoVencimiento: delinquencyPlan ? shift(i===0?-25:i*30+10) : new Date(Date.UTC(2027, 8 - count + i, 20)).toISOString().slice(0, 10),
         recargoSegundo: '20000', // Valor exclusivamente ficticio del escenario local.
         monto: String(amount)
       }))

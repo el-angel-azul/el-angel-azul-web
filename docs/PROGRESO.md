@@ -2426,3 +2426,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   commit y las dependencias del lockfile. Chrome recorrió Caja, la
   chequera de Atención y Mi viaje desde esa copia, con datos ficticios.
 - Sigue pendiente el archivo de la agencia para conciliar los históricos.
+
+### Fechas del caso de mora de la demo
+
+- El plan ficticio de Bruno genera una cuota vencida y cinco futuras
+  respecto de la fecha de inicio de la demo. La prueba usó diciembre de
+  2030 y comprobó que la suspensión sigue debiéndose a una sola cuota.
+  Pasaron las dos pruebas de la demo y las suites de Caja, Atención y
+  Operaciones en Chrome.
