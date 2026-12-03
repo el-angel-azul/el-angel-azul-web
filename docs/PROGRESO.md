@@ -1722,3 +1722,12 @@ la operación. La recuperación abarca cobro, imputación, anulación y
 rehabilitación. En Chrome se forzó el fallo de lectura después de un
 cobro y de una anulación. Se comprobó el recibo, el estado confirmado
 de cada operación y el arqueo. Pasaron seis casos de Caja y 346 pruebas.
+
+### Reintento de contrato y solicitudes en Mi viaje
+
+Cuando falla la consulta del contrato o de las solicitudes, Mi viaje
+permite volver a consultar esa sección del pasajero seleccionado. La
+chequera y el saldo siguen disponibles. En Chrome se simuló un 503 y
+se recuperó una refinanciación ficticia en revisión con el mismo saldo.
+La suite del portal también cotejó suspensión y rehabilitación entre
+Mi viaje, Atención y Caja. Pasaron los 20 casos del portal y 346 pruebas.

@@ -73,15 +73,25 @@
      <section class="portal-private-section"><h2>Ficha y documentación</h2><dl class="portal-private-facts"><div><dt>Documentación</dt><dd>${escape(states[passenger.documentacion_estado]||passenger.documentacion_estado)}</dd></div><div><dt>Ficha médica</dt><dd data-medical-fact>${escape(states[passenger.ficha_medica_estado]||passenger.ficha_medica_estado)}</dd></div></dl>${passenger.ficha_disponible?`<a class="portal-private-download" href="/api/portal/pasajeros/${encodeURIComponent(passenger.id)}/ficha.pdf">Descargar ficha de adhesión en PDF</a>`:'<p>Tu ficha estará disponible cuando quede vinculada a este viaje.</p>'}<p>Para corregir tus datos personales, contactate con la agencia.</p></section><section class="portal-private-section" data-portal-requests><h2>Solicitudes</h2><p role="status">Consultando solicitudes…</p></section><section class="portal-private-section" data-passenger-information="${escape(passenger.id)}"></section><section class="portal-private-section" data-portal-documents></section><section class="portal-private-section" data-portal-medical></section>`;
     const passengerSection=(selector,path,present)=>{
       const section=details.querySelector(selector);
-      void request(`/api/portal/pasajeros/${encodeURIComponent(passenger.id)}/${path}`).then(result=>{
-        if(ticket===generation&&section.isConnected)present(section,result);
-      }).catch(error=>{
+      async function load(){
         if(ticket!==generation||!section.isConnected)return;
-        if(error.status===401){signedOut(error.message);return;}
         const message=section.querySelector('p');
-        message.setAttribute('role','alert');
-        message.textContent=error.message;
-      });
+        section.querySelector('[data-portal-section-retry]')?.remove();
+        message.setAttribute('role','status');
+        message.textContent='Consultando…';
+        try {
+          const result=await request(`/api/portal/pasajeros/${encodeURIComponent(passenger.id)}/${path}`);
+          if(ticket===generation&&section.isConnected)present(section,result);
+        } catch(error) {
+          if(ticket!==generation||!section.isConnected)return;
+          if(error.status===401){signedOut(error.message);return;}
+          message.setAttribute('role','alert');
+          message.textContent=error.message;
+          message.insertAdjacentHTML('afterend','<button type="button" data-portal-section-retry>Volver a consultar</button>');
+          section.querySelector('[data-portal-section-retry]').onclick=load;
+        }
+      }
+      void load();
     };
     passengerSection('[data-portal-contract]','contrato',(section,result)=>renderContract(section,passenger.id,result));
     passengerSection('[data-portal-requests]','solicitudes',(section,result)=>renderRequests(section,result.solicitudes));

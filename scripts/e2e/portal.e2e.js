@@ -150,6 +150,19 @@ async function seed(context){
   assert.equal(await notice.count(),0);
   await compareMora('al_dia','0');
  });
+ await caso('Una solicitud que no carga se puede volver a consultar sin quitar el plan',async()=>{
+  const url=base+'/api/portal/pasajeros/'+pax[0]+'/solicitudes';
+  const fail=route=>route.fulfill({status:503,json:{ok:false,error:'Solicitudes ficticias no disponibles'}});
+  await client.route(url,fail);
+  await client.reload();
+  const requests=client.locator('[data-portal-requests]');
+  await requests.getByRole('alert').getByText('Solicitudes ficticias no disponibles').waitFor();
+  const balance=await client.locator('[data-portal-balance]').innerText();
+  await client.unroute(url,fail);
+  await requests.getByRole('button',{name:'Volver a consultar'}).click();
+  await requests.getByText('Refinanciación · En revisión',{exact:false}).waitFor();
+  assert.equal(await client.locator('[data-portal-balance]').innerText(),balance);
+ });
  await caso('El tutor adjunta un comprobante y Caja lo vincula a una transferencia conciliada',async()=>{
   const objects=new Map();
   require('../../lib/documents').__test.setStorage({
