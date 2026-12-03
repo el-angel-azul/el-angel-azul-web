@@ -36,7 +36,8 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 - Queda trabajo de producto en la cobertura de Turismo tradicional y en la
   configuración compartida. Los cobros de catálogo o manuales, el historial
   y los resúmenes de Caja ya se probaron. Eso no acredita un circuito
-  independiente de consultas y reservas ni una restauración de respaldos.
+  independiente de consultas y reservas. Se verificó la restauración local
+  de PGlite; queda pendiente el procedimiento de respaldo en producción.
 - Quedan decisiones de El Ángel Azul sobre Gerencia, Administración y
   Contabilidad, cláusulas financieras y archivos históricos. La simulación
   histórica no acredita la conciliación de datos oficiales. Consultá
@@ -1182,3 +1183,17 @@ El filtro y el motivo de revisión usan la misma condición de la base.
 Al aprobar la autorización ficticia, el pasajero dejó de aparecer con
 el filtro documental activo. Las tres comprobaciones de Operaciones
 volvieron a pasar.
+
+### Restauración de una copia local ficticia
+
+La prueba `scripts/restauracion-local.test.js` genera una copia en memoria y
+la restaura en otra instancia de PGlite. Comprueba que la chequera conserve
+sus cuotas e imputaciones, que el arqueo mantenga la diferencia original y que
+se pueda volver a descargar el comprobante del cobro vinculado al turno.
+El alcance es la base local. El procedimiento de recuperación de la base
+productiva y de su almacenamiento de archivos queda pendiente de validación.
+
+La misma prueba comprobó que tras restaurar se conservan el operador de
+apertura y cierre, la sesión del tutor y el alcance de sus vínculos. Un
+pasajero sin vínculo devuelve 404 y una invitación ya usada sigue devolviendo
+401. Se usaron exclusivamente identidades ficticias.

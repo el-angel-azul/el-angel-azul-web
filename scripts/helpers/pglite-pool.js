@@ -3,15 +3,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-async function crearPoolLocal() {
+async function crearPoolLocal({copia} = {}) {
   const { PGlite } = await import("@electric-sql/pglite");
-  const pg = new PGlite();
-  // Supabase trae el esquema storage; PGlite no. Stub mínimo para la migración 0005.
-  await pg.exec("create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[])");
-  const dir = path.join(__dirname, "../../supabase/migrations");
-  for (const archivo of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    await pg.exec(fs.readFileSync(path.join(dir, archivo), "utf8").replace(/create extension[^;]*;/gi, ""));
-  }
+  const pg = new PGlite(copia ? {loadDataDir:copia} : {});
+  if (!copia) await migrar(pg);
   const cliente = { query: (text, values) => pg.query(text, values), release() {} };
   // PGlite tiene una sola sesión SQL: emular el préstamo exclusivo de una
   // conexión de pg evita entremezclar BEGIN de dos pedidos HTTP simultáneos.
@@ -22,7 +17,16 @@ async function crearPoolLocal() {
     turno = new Promise((resolve) => { liberar = resolve; });
     await anterior;
     return { query: cliente.query, release: liberar };
-  }, on() {}, close: () => pg.close() };
+  }, on() {}, copiaLocal: () => pg.dumpDataDir(), close: () => pg.close() };
+}
+
+async function migrar(pg) {
+  // Supabase trae el esquema storage; PGlite no. Stub mínimo para la migración 0005.
+  await pg.exec("create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[])");
+  const dir = path.join(__dirname, "../../supabase/migrations");
+  for (const archivo of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    await pg.exec(fs.readFileSync(path.join(dir, archivo), "utf8").replace(/create extension[^;]*;/gi, ""));
+  }
 }
 
 module.exports = { crearPoolLocal };
