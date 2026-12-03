@@ -191,6 +191,11 @@ al panel. También podés iniciar la demo con `npm run dev` para probar la
 pantalla de ingreso con la cuenta local de prueba. La demo usa datos
 ficticios y archivos en memoria. Al reiniciarla, vuelve a la semilla inicial.
 
+Para revisar los permisos de un puesto, iniciá otra demo con
+`PORT=0 npm run dev -- --perfil=caja --nucleo --mora`. Los perfiles
+disponibles son `admin`, `atencion`, `caja`, `vendedor`, `operaciones`
+y `agencia`. Se abre una sesión ficticia con los permisos del puesto elegido.
+
 - En **Atención**, buscá el contrato **66727**. Mateo permite recorrer
   la adhesión, la aprobación y la cuenta individual.
 - En **Caja**, abrí un turno. Bruno permite comprobar el cobro de deuda

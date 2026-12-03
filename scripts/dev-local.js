@@ -7,13 +7,23 @@ process.env.NODE_ENV = "test"; // habilita db.__test.setPool y evita el auto-lis
 process.env.DATABASE_URL = "postgresql://nadie:nadie@127.0.0.1:1/nada"; // nunca se usa: el pool es PGlite
 process.env.EAA_POSTGRES_MIGRATION_ENABLED = "true";
 process.env.EAA_ADMIN_PASSWORD = "TestAdmin-123456"; // nunca usar ni imprimir una contraseña real exportada
-// Aunque estén exportadas en la terminal, acá nunca se usan servicios reales (Storage, correo).
-for (const k of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY", "EAA_EMAIL_FROM", "EAA_EMAIL_COPIA"]) delete process.env[k];
+// El limpiador cargado arriba quita los proveedores y las cuentas del entorno.
 const PORT = process.env.PORT === "0" ? 0 : Number(process.env.PORT) || 3057;
-const atencionLocal = process.argv.includes("--atencion");
-const accesoLibre = process.argv.includes("--libre") || atencionLocal;
-if(atencionLocal) {
-  process.env.EAA_ATENCION_USERS = "agente1";
+const profileFlag = process.argv.find(arg => arg.startsWith("--perfil="));
+const perfil = profileFlag ? profileFlag.slice("--perfil=".length)
+  : process.argv.includes("--atencion") ? "atencion"
+  : process.argv.includes("--libre") ? "admin" : null;
+const perfiles = {admin:null,atencion:"EAA_ATENCION_USERS",caja:"EAA_CAJA_USERS",
+  vendedor:"EAA_VENTAS_USERS",operaciones:"EAA_OPERACIONES_USERS",agencia:null};
+if (perfil !== null && !Object.hasOwn(perfiles, perfil)) {
+  console.error("Perfil local inválido. Elegí admin, atencion, caja, vendedor, operaciones o agencia.");
+  process.exit(1);
+}
+const accesoLibre = perfil !== null;
+const usuarioLocal = perfil && perfil !== "admin" ? "agente1" : "admin";
+if (usuarioLocal === "agente1") {
+  const roleSetting = perfiles[perfil];
+  if (roleSetting) process.env[roleSetting] = usuarioLocal;
   process.env.EAA_AGENTE1_PASSWORD = "Prueba-local-atencion-123";
 }
 process.env.PORT = String(PORT);
@@ -121,7 +131,7 @@ async function sembrar(pool) {
         ingresoPendiente = fetch(`${base}/api/admin/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Origin: base },
-          body: JSON.stringify({ username: atencionLocal ? "agente1" : "admin", password: atencionLocal ? process.env.EAA_AGENTE1_PASSWORD : process.env.EAA_ADMIN_PASSWORD })
+          body: JSON.stringify({ username: usuarioLocal, password: usuarioLocal === "agente1" ? process.env.EAA_AGENTE1_PASSWORD : process.env.EAA_ADMIN_PASSWORD })
         }).then(async (response) => {
           await response.arrayBuffer();
           if (!response.ok) throw new Error("No se pudo iniciar la sesión local de prueba.");
@@ -164,11 +174,15 @@ async function sembrar(pool) {
   server.listen(PORT, "127.0.0.1", () => {
     server.off("error", listenError);
     console.log(`Local listo: http://localhost:${server.address().port}`);
-    console.log(accesoLibre ? "Acceso libre al administrador (solo local, con datos ficticios)." : "Acceso con la cuenta local de prueba.");
+    console.log(accesoLibre ? `Acceso local con perfil ${perfil} y datos ficticios.` : "Acceso con la cuenta local de prueba.");
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
     if (process.argv.includes("--nucleo")) {
-      console.log("Circuito estudiantil: buscá el contrato 66727 en Atención. Mateo está pendiente de aprobación.");
-      if (process.argv.includes("--mora")) console.log("Bruno permite probar mora, cobro y rehabilitación desde Caja.");
+      if ([null,"admin","atencion"].includes(perfil)) {
+        console.log("Atención: buscá el contrato 66727. Mateo está pendiente de aprobación.");
+      }
+      if ([null,"admin","caja","agencia"].includes(perfil) && process.argv.includes("--mora")) {
+        console.log("Caja: buscá a Bruno para probar mora, cobro y rehabilitación.");
+      }
     }
   });
 })();

@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-async function abrirLocal(libre) {
-  const child = spawn(process.execPath, ['scripts/dev-local.js', ...(libre ? ['--libre'] : [])], {
+async function abrirLocal(...flags) {
+  const child = spawn(process.execPath, ['scripts/dev-local.js', ...flags], {
     cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe']
   });
   let salida = '';
@@ -23,7 +23,7 @@ async function abrirLocal(libre) {
 }
 
 test('el acceso libre es optativo: el servidor local normal sigue pidiendo sesión', async () => {
-  const local = await abrirLocal(false);
+  const local = await abrirLocal();
   try {
     const session = await fetch(local.base + '/api/admin/me');
     assert.equal(session.status, 200);
@@ -33,7 +33,7 @@ test('el acceso libre es optativo: el servidor local normal sigue pidiendo sesi�
 });
 
 test('modo local libre: entra sin clave, tolera cookies viejas y conserva la protección de origen', async () => {
-  const local = await abrirLocal(true);
+  const local = await abrirLocal("--libre");
   try {
     const [me, colegios] = await Promise.all([
       fetch(local.base + '/api/admin/me'),
@@ -69,5 +69,17 @@ test('modo local libre: entra sin clave, tolera cookies viejas y conserva la pro
     assert.equal(bloqueado.status, 403);
     assert.equal((await fetch(local.base + '/api/admin/logout', { method: 'POST', headers: { Origin: local.base } })).status, 200);
     assert.equal((await fetch(local.base + '/api/admin/me')).status, 200);
+  } finally { await local.close(); }
+});
+
+test("la demo permite revisar Caja con el perfil y los permisos reales del módulo", async () => {
+  const local = await abrirLocal("--perfil=caja");
+  try {
+    const identity = await (await fetch(local.base + "/api/admin/me")).json();
+    assert.equal(identity.authenticated, true);
+    assert.equal(identity.role, "caja");
+    assert.equal((await fetch(local.base + "/api/admin/caja")).status, 200);
+    assert.equal((await fetch(local.base + "/api/admin/estado-sistema")).status, 403);
+    assert.equal((await fetch(local.base + "/api/admin/atencion/inicio")).status, 403);
   } finally { await local.close(); }
 });

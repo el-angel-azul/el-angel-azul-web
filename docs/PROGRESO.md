@@ -1896,3 +1896,13 @@ La demo está separada de la rama de desarrollo y se puede iniciar con
 En el puerto 52596 se verificaron el inicio, el administrador, las tres
 cuentas ficticias del contrato 66727, la chequera y la búsqueda de Bruno
 en Caja. Desde esa misma carpeta pasaron las 347 pruebas.
+
+### Demo por perfil
+
+El arranque local permite elegir el perfil de trabajo con
+`--perfil=caja`, `--perfil=atencion`, `--perfil=vendedor`,
+`--perfil=operaciones`, `--perfil=agencia` o `--perfil=admin`.
+Usa cuentas ficticias y los controles de acceso normales del servidor.
+La demo de Caja del puerto 52773 encontró a Bruno y su contrato
+66727-02. Atención y Configuración quedaron fuera de ese acceso.
+Pasaron las 348 pruebas.
