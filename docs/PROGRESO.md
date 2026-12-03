@@ -2177,3 +2177,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   inconsistente. En PostgreSQL temporal se introdujo una vinculación
   ficticia incorrecta, se comprobó su detección y se restauró.
   Pasaron las 21 pruebas de Atención.
+- La ficha y su seguimiento aparecen en el expediente de Atención solo
+  si el vínculo coincide con la persona y el viaje. También se verificó
+  que Mi viaje mantenga oculta la ficha y rechace su PDF frente a un
+  vínculo incorrecto, aun si el tutor puede consultar a ambos pasajeros.
+  Pasaron 35 pruebas de Atención y portal en PostgreSQL temporal.

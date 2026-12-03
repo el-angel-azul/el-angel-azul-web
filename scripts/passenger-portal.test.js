@@ -82,6 +82,15 @@ test('el PDF propio se descarga con sesión y otro pasajero no puede solicitarlo
  await pool.query('update inscripciones set pasajero_id=$1 where id=$2',[pax[0],inscripcion_id]);
  const identity=(await pool.query('select id from portal_identidades where responsable_id=$1',[guardian])).rows[0];
  const portal=require('../lib/passenger-portal');
+ await pool.query('update inscripciones set pasajero_id=$1 where id=$2',[pax[1],inscripcion_id]);
+ try {
+  const wrongPdf=await request(`/api/portal/pasajeros/${pax[1]}/ficha.pdf`,null,cookie);
+  assert.equal(wrongPdf.status,404);
+  const wrongProfile=(await portal.me({...identity,responsable_id:guardian})).pasajeros.find(row=>row.id===pax[1]);
+  assert.equal(wrongProfile.ficha_disponible,false);
+ } finally {
+  await pool.query('update inscripciones set pasajero_id=$1 where id=$2',[pax[0],inscripcion_id]);
+ }
  assert.equal(await portal.fichaId(identity,pax[0]),id);
  const [{ficha_disponible}]=(await portal.me({...identity,responsable_id:guardian})).pasajeros.filter(row=>row.id===pax[0]);
  assert.equal(ficha_disponible,true);

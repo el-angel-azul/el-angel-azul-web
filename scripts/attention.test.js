@@ -118,6 +118,8 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
   assert.deepEqual((await get('/fichas?estado=vinculo_inconsistente')).rows.map(row=>row.id),[fichaId]);
   assert.equal((await get('/inicio')).vinculos_inconsistentes,1);
   assert.equal((await get('/fichas/'+fichaId)).ficha.vinculo_inconsistente,true);
+  assert.deepEqual((await get('/pasajeros/'+wrong.id)).fichas,[]);
+  assert.deepEqual((await get('/pasajeros/'+wrong.id+'/notas')).fichas,[]);
  } finally {
   await pool.query('update inscripciones set pasajero_id=$1 where pasajero_id=$2',[pax,wrong.id]);
   await pool.query('delete from pasajeros where id=$1',[wrong.id]);
