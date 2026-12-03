@@ -1457,3 +1457,6 @@ de Operaciones en Chrome con datos y archivos ficticios.
 Caja de Turismo completa la fecha local del cobro en formato ISO, con la
 zona de Córdoba. La suite de Caja en Chrome comprobó ese valor y pasó sus
 seis recorridos con datos ficticios.
+La prueba de Turismo también simula una respuesta perdida después de
+registrar un pago total. El formulario conserva el paquete y el importe,
+y el reintento deja un único movimiento confirmado en Caja.

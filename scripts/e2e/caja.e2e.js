@@ -134,6 +134,11 @@ async function run() {
     assert.equal(await tourism.locator('[name=fecha]').inputValue(),todayInCordoba);
     await packageChoice.locator('option').filter({hasText:/Escapada de catálogo ficticia · Iguazú ·/}).waitFor({state:'attached'});
     const tourismEndpoint=origin+'/api/admin/caja/turismo?*';
+    const tourismCharge=origin+'/api/admin/caja/turismo';
+    const lostTourismConfirmation=async route=>{
+      assert.equal((await route.fetch()).status(),201);
+      await route.abort();
+    };
     const failHistory=route=>route.fulfill({status:503,json:{error:'Historial ficticio no disponible'}});
     for (const [tipo,medio,monto] of [['sena','mercado_pago','35'],['total','qr','85']]) {
       await packageChoice.selectOption(catalogPackage.id);
@@ -144,6 +149,14 @@ async function run() {
       await tourism.locator('[name=cliente]').fill('Cliente de Caja ficticio');
       await tourism.getByLabel('Importe recibido').fill(monto);
       await tourism.getByLabel('Medio de pago').selectOption(medio);
+      if (tipo==='total') {
+        await page.route(tourismCharge,lostTourismConfirmation);
+        await tourism.getByRole('button',{name:'Guardar cobro'}).click();
+        await tourism.getByRole('alert').filter({hasText:/\S/}).waitFor();
+        assert.equal(await tourism.getByLabel('Importe recibido').inputValue(),monto);
+        assert.equal(await packageChoice.inputValue(),catalogPackage.id);
+        await page.unroute(tourismCharge,lostTourismConfirmation);
+      }
       if (tipo==='sena') await page.route(tourismEndpoint,failHistory);
       await tourism.getByRole('button',{name:'Guardar cobro'}).click();
       await client.getByText('Cobro guardado.',{exact:true}).waitFor();
