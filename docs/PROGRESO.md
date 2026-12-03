@@ -2348,3 +2348,13 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   locales fueron 40, 40 y 32 ms, con un máximo general de 43 ms.
 - La medición usó un solo viaje ficticio y no estima tráfico concurrente
   ni latencia de Hostinger.
+
+### Muestra de ficha médica para impresión
+
+- Se descargó desde el panel de prueba con datos ficticios y se revisó
+  el frente y el dorso renderizados. Las dos páginas miden 216 × 330 mm.
+  La plantilla conserva irregularidades de la imagen rectificada,
+  especialmente en el pie del dorso.
+- Pasaron los ocho casos de ficha médica en Chrome con PostgreSQL
+  temporal. Queda la comprobación física con el papel y la impresora
+  de la agencia.
