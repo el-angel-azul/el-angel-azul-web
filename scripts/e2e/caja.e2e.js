@@ -2,7 +2,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
-  EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42'
+  EAA_ADMIN_PASSWORD:'Prueba-local-admin-caja-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42'
 });
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -52,6 +52,7 @@ async function run() {
     const collection=client.locator('[data-collect]');
     await collection.waitFor();
     assert.equal(await collection.getByRole('button').isDisabled(),true);
+    assert.equal(await client.getByRole('link',{name:'Ver ficha del pasajero'}).count(),0);
 
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 1000');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
@@ -221,12 +222,19 @@ async function run() {
     await desk.locator('[data-cash-history][open]').waitFor();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
 
-    const shift=desk.locator('[data-cash-history-results] details').first();
-    await shift.locator('summary').click();
+    const shift=desk.locator('[data-cash-closed]').first();
+    await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
+    await desk.getByRole('listitem').filter({hasText:/Turismo tradicional ·\s*Efectivo · USD 10,00/}).waitFor();
+    await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
+    await shift.locator(':scope > summary').click();
     const expenseRecord=shift.getByRole('listitem').filter({hasText:'Combustible ficticio'});
     assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
     assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
+    await shift.getByText('Ingresos por unidad',{exact:true}).click();
+    await shift.getByText(/Estudiantil ·\s*Efectivo · ARS 100,00/).waitFor();
+    await shift.getByText(/Turismo tradicional ·\s*Efectivo · USD 10,00/).waitFor();
+
 
     const {actual,historial}=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.equal(actual,null);
@@ -309,6 +317,21 @@ async function run() {
     assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
     assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
     console.log('ok | Una corrección posterior conserva el arqueo y queda identificada aparte');
+    const adminContext=await browser.newContext();
+    await adminContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const adminLogin=await adminContext.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}
+    });
+    assert.equal(adminLogin.status(),200);
+    const adminPage=await adminContext.newPage();
+    await adminPage.goto(page.url());
+    await adminPage.getByRole('link',{name:'Ver ficha del pasajero'}).click();
+    await adminPage.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
+    await adminPage.getByRole('link',{name:'Abrir en Caja'}).click();
+    await adminPage.getByRole('heading',{name:/Lucía/}).waitFor();
+    assert.equal(new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]).get('id'),
+      new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'));
+    await adminContext.close();
     assert.deepEqual(errors,[]);
     console.log('6/6 aprobados; solo PGlite.');
   } finally {

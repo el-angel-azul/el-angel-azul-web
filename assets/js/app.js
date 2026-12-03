@@ -9138,7 +9138,7 @@ ${renderTutorReviewForm(tutor)}
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
                 bindAdminShell();
-              },{canAnnul:["admin","caja"].includes(session.role)});
+              },{canAnnul:["admin","caja"].includes(session.role),canOpenPassenger:session.role==="admin"});
             } catch (error) {
               if (currentPath() === path) {
                 const message=root.querySelector('[data-cash-client]');

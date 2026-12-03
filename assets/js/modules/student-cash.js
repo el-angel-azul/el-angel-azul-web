@@ -78,7 +78,7 @@ function allocations(data) {
     <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>`)}</form>`;
 }
 
-export async function mountStudentCash(root,renderShell,{canAnnul}) {
+export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=params.get('unidad')==='turismo';
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
@@ -105,6 +105,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
       const allocationHTML=allocations(data);
       client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
+        ${canOpenPassenger?`<a class="at-button at-secondary" href="#/admin/atencion?${escape(new URLSearchParams({vista:'pasajeros',id:p.id,seccion:'cuenta'}))}">Ver ficha del pasajero</a>`:''}
         ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
         ${BigInt(data.sin_imputar_centavos||0)>0n&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.</p>`:''}

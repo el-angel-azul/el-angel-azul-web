@@ -1223,3 +1223,41 @@ de reglas y la conservación del bloqueo por mora.
 La chequera y la imputación hacen el cálculo de importes y saldos con
 enteros en centavos. Los resultados de la API conservan su formato.
 Pasaron 16 pruebas específicas de cuentas, mora, refinanciación y restauración.
+
+### Ingresos por unidad dentro de la Caja única
+
+El turno y su cierre muestran un desglose de ingresos por Estudiantil y
+Turismo tradicional, medio de pago y moneda. El conteo físico conserva los
+totales del turno. Los nuevos cierres congelan el desglose; los anteriores
+siguen mostrando sus totales originales. Chrome verificó un cobro
+estudiantil en pesos y una seña de Turismo en dólares en el mismo arqueo.
+Pasaron Caja y Bajas en Chrome, y las pruebas de conciliación y restauración.
+
+El informe por período suma el mismo desglose de unidad, medio y moneda
+sobre todos los cierres filtrados. Los importes de cierres anteriores
+aparecen como «Cierre sin desglose» y siguen sumando al total. La prueba
+local contrastó 22 cierres en dos páginas, incluido un cierre anterior.
+Caja y Bajas pasaron en Chrome.
+
+Inicio estudiantil enlaza directamente al informe de cierres de Caja.
+Al abrir el enlace se despliegan el filtro y los resultados. En Chrome se
+verificó el acceso desde el tablero y el estado de un período sin cierres.
+La suite del administrador pasó sus 76 comprobaciones.
+
+### Enlaces entre Caja y la ficha de Atención
+
+Administración puede abrir desde Caja la pestaña «Chequera y pagos» de la
+ficha de Atención y volver a la cobranza del mismo pasajero. El perfil Caja
+conserva su acceso operativo. Chrome verificó la ida y vuelta con el mismo
+identificador y que el enlace a Atención no aparece para el cajero.
+
+### Comprobante de una cobranza en moneda extranjera
+
+El PDF identifica el importe principal en pesos como «Equivalente en pesos»
+cuando se recibió otra moneda. Se renderizó un ejemplo ficticio y se verificó
+el texto extraído: USD 10,00 recibidos, cotización ARS 1.000,500001 por unidad,
+equivalente ARS 10.005,00 y referencia del movimiento.
+
+La ejecución completa de `npm run check` posterior a los cambios de Caja
+pasó 340 pruebas. La demo actualizada con el núcleo y el caso de mora
+está disponible en el puerto 54363.
