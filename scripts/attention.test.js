@@ -481,3 +481,20 @@ test('dos operadores aprueban fichas distintas del mismo contrato sin repetir co
   {contrato:'66727-03',cliente:'43189',cuotas:24}
  ]);
 });
+
+test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiantil',async()=>{
+ const links=['/pasajeros?q=66727','/contratos/listado?q=66727','/contratos/'+contract+'/cuenta'];
+ const before=await Promise.all(links.map(get));
+ const beforeDashboard=await (await request('/api/admin/inicio-estudiantil',null,admin)).json();
+ await pool.query("update viajes set categoria='mixto' where id=$1",[trip]);
+ const after=await Promise.all(links.map(get));
+ assert.deepEqual(after,before);
+ const passengerId=after[0].rows.find(row=>row.estado==='activo').id;
+ for(const path of [
+  `/api/admin/atencion/pasajeros/${passengerId}/refinanciaciones`,
+  `/api/admin/atencion/contratos/${contract}`,
+  `/api/admin/caja/pasajeros/${passengerId}`
+ ]) assert.equal((await request(path,null,admin)).status,200,path);
+ const afterDashboard=await (await request('/api/admin/inicio-estudiantil',null,admin)).json();
+ assert.deepEqual(afterDashboard.indicadores,beforeDashboard.indicadores);
+});

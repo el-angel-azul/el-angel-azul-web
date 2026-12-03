@@ -1580,3 +1580,8 @@ Inicio de Atención enlaza a Seguimiento de mora y menciona los casos
 pendientes de rehabilitación. La prueba HTTP del recorrido del portal
 comprobó la presencia del pasajero en la cola aun con saldo vencido cero
 y su retiro después de rehabilitarlo. Pasaron Portal y Atención mora.
+
+Atención, contratos, planes, refinanciación e Inicio estudiantil incluyen
+viajes mixtos, que Caja y Operaciones ya podían consultar. La prueba
+reclasificó un viaje ficticio y comprobó que conserva sus pasajeros,
+contrato, chequeras e indicadores. Pasaron 52 pruebas locales.
