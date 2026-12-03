@@ -641,3 +641,17 @@ Atención, Caja y Contratos y conserva el acceso exclusivo de Administración.
 Suite local 329/329. Se verificó el reporte con una autorización de
 refinanciación, una devolución antes y después de pagarla y un cupo
 confirmado y asignado.
+
+### Aviso de suspensión en Atención
+
+La cola de mora muestra la primera suspensión prevista de las cuotas ya
+vencidas y el último incumplimiento de los casos suspendidos. La fecha
+se calcula al consultar con el calendario del contrato, sin depender de
+una actualización manual. Las notas de seguimiento presencial siguen en
+la ficha. El cálculo de mora toma el crédito de apertura que el pasajero
+ya tenía acreditado al refinanciar. También identifica cuotas impagas
+anteriores a la primera regla vigente. El aviso de esta etapa es visible
+dentro de Atención y no se envía a la familia.
+
+Suite local 329/329. Verificados el aviso antes del umbral, la fecha de
+incumplimiento, el crédito arrastrado y una cuota sin regla vigente.

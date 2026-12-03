@@ -40,7 +40,9 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
     await delinquency.configure(contract.id,settings,'admin');
     await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);
-    assert.equal((await accounts.summary(pax[0],'2024-06-18')).mora.estado,'cuotas_vencidas');
+    const warning=(await accounts.summary(pax[0],'2024-06-18')).mora;
+    assert.equal(warning.estado,'cuotas_vencidas');
+    assert.equal(warning.proxima_suspension,'2024-06-19');
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
     await attention.addNote('pasajeros',pax[0],{id:randomUUID(),texto:'Seguimiento presencial ficticio'},'admin');
@@ -48,6 +50,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const listed=(await queue('99000100'))[0];
     assert.equal(listed.id,pax[0]);
     assert.equal(listed.estado_mora,'suspendido');
+    assert.equal(listed.ultimo_incumplimiento,'2024-06-19');
     assert.equal(listed.vencido_centavos,'10000');
     assert.ok(listed.ultimo_seguimiento);
     assert.equal(Object.hasOwn(listed,'documento'),false);
@@ -101,6 +104,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(report.salidas[0].capacidad,1);
     assert.equal(report.salidas[0].activos,2);
     assert.equal(report.salidas[0].pendientes,2);
+
+    const accountScope={contrato_id:contract.id};
+    const pastQuota={id:randomUUID(),vencimiento:'2024-06-03',monto_centavos:'10000',
+      credito_arrastrado_centavos:'10000',pendiente_centavos:'0'};
+    assert.equal((await delinquency.status(pool,{id:randomUUID(),estado:'activo'},accountScope,[pastQuota],'2024-06-19')).estado,'al_dia');
+    const uncovered={...pastQuota,vencimiento:'2024-05-15',pendiente_centavos:'10000',credito_arrastrado_centavos:'0'};
+    assert.equal((await delinquency.status(pool,{id:randomUUID(),estado:'activo'},accountScope,[uncovered],'2024-06-19')).estado,'sin_regla');
 
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
   } finally {

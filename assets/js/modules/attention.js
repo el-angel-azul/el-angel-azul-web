@@ -69,7 +69,9 @@
           cuotas_vencidas:'Cuotas vencidas',sin_regla:'Vencida · sin regla de mora',calendario_incompleto:'Vencida · falta calendario'};
         const rows = data.rows.map(row=>`<tr><td><strong>${esc(row.apellido)}, ${esc(row.nombre)}</strong>
           <small>${esc([row.colegio,row.codigo_contrato].filter(Boolean).join(' · '))}</small></td>
-          <td>${esc(states[row.estado_mora] || 'Cuotas vencidas')}</td>
+          <td>${esc(states[row.estado_mora] || 'Cuotas vencidas')}
+            ${row.proxima_suspension?`<small>Suspensión prevista el ${date(row.proxima_suspension)} si la cuota sigue impaga</small>`:''}
+            ${row.ultimo_incumplimiento?`<small>Último incumplimiento el ${date(row.ultimo_incumplimiento)}</small>`:''}</td>
           <td>${money(row.vencido_centavos)}<small>${row.cuotas_vencidas} ${row.cuotas_vencidas===1?'cuota':'cuotas'}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos)} sin imputar`:''}</small></td>
           <td>${row.ultimo_seguimiento?date(row.ultimo_seguimiento):'Sin notas presenciales'}</td>
           <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a>
