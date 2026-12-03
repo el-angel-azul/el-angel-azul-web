@@ -68,6 +68,22 @@ test('la chequera PDF descarga solo la cuenta confirmada del pasajero propio',as
  assert.equal(parsed.getTitle(),'Chequera de cuotas');
  assert.equal(parsed.getPageCount(),1);
 });
+test('el tutor consulta solicitudes propias con fechas locales y sin notas de Atención',async()=>{
+ const path=id=>`/api/portal/pasajeros/${id}/solicitudes`;
+ assert.equal((await request(path(pax[0]),null,admin)).status,401);
+ assert.equal((await request(path(pax[2]),null,cookie)).status,404);
+ assert.deepEqual((await (await request(path(pax[1]),null,cookie)).json()).solicitudes,[]);
+ await pool.query(`insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por,registrada_en)
+   values(gen_random_uuid(),$1,'presencial','Nota interna ficticia','admin','2027-01-02T02:00:00Z')`,[pax[0]]);
+ await pool.query(`insert into solicitudes_refinanciacion(id,pasajero_id,motivo,registrada_por,registrada_en)
+   values(gen_random_uuid(),$1,'Conversación interna ficticia','admin','2027-01-03T12:00:00Z')`,[pax[0]]);
+ const response=await request(path(pax[0]),null,cookie);
+ assert.equal(response.status,200,await response.clone().text());
+ assert.deepEqual((await response.json()).solicitudes,[
+   {tipo:'refinanciacion',estado:'pendiente',fecha:'2027-01-03',actualizada:'2027-01-03'},
+   {tipo:'baja',estado:'pendiente',fecha:'2027-01-01',actualizada:'2027-01-01'}
+ ]);
+});
 test('el comprobante exige pertenencia y refleja la anulación del cobro',async()=>{
  const payments=(await(await request(`/api/portal/pasajeros/${pax[0]}/pagos`,null,cookie)).json()).pagos;
  const receipt = `/api/portal/pasajeros/${pax[0]}/pagos/${payments[0].id}/comprobante.pdf`;

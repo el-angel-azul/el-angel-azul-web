@@ -667,3 +667,15 @@ sesión del portal, pertenencia y cuenta confirmada.
 Suite local 330/330. Se comprobó la descarga propia y el rechazo sin
 sesión del portal, sin pertenencia y sin cuenta. Se renderizaron y
 revisaron ambas páginas de un ejemplo ficticio de 24 cuotas.
+
+### Solicitudes en el portal del tutor
+
+Mi viaje muestra las últimas 30 solicitudes de baja y refinanciación
+registradas para el pasajero elegido. Los estados provienen de Atención
+y de la ejecución de la baja o de la nueva cuenta confirmada. Las fechas
+se muestran en hora de Argentina. El portal entrega únicamente tipo,
+estado y fechas. El seguimiento presencial, sus notas internas y las
+decisiones de Administración quedan en el panel del equipo.
+
+Suite local 331/331. Verificadas las solicitudes propias, el rechazo
+de una sesión ajena y la fecha local alrededor de medianoche UTC.

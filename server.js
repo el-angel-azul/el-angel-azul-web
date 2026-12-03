@@ -1484,9 +1484,10 @@ async function handlePassengerPortal(req,res,url) {
     if(url.pathname==="/api/portal/me" && req.method==="GET")return json(res,200,{ok:true,...await passengerPortal.me(identity)});
     const receipt = /^\/api\/portal\/pasajeros\/([^/]+)\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(url.pathname);
     if (receipt && req.method === "GET") return sendPaymentReceipt(req, res, await passengerPortal.receipt(identity,receipt[1],receipt[2]));
-    const resource=/^\/api\/portal\/pasajeros\/([^/]+)\/(cuenta|pagos|ficha\.pdf|chequera\.pdf)$/.exec(url.pathname);
+    const resource=/^\/api\/portal\/pasajeros\/([^/]+)\/(cuenta|pagos|solicitudes|ficha\.pdf|chequera\.pdf)$/.exec(url.pathname);
     if(resource && req.method==="GET") {
       if(resource[2]==="cuenta")return json(res,200,{ok:true,...await passengerPortal.account(identity,resource[1])});
+      if(resource[2]==="solicitudes")return json(res,200,{ok:true,solicitudes:await passengerPortal.requests(identity,resource[1])});
       if(resource[2]==="chequera.pdf") {
         const pdf=await passengerPortal.booklet(identity,resource[1]);
         res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="chequera.pdf"',
