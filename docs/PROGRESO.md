@@ -1464,3 +1464,11 @@ y el reintento deja un único movimiento confirmado en Caja.
 El historial de Caja permite reintentar la consulta de la misma página y
 período. Chrome simuló un 503 justo después del cierre y comprobó que el
 reintento recupera el arqueo y su observación. Pasaron los seis recorridos.
+
+### Revisión de la rama después de los cambios de Caja
+
+`npm run check` volvió a pasar las 342 pruebas sobre `ac517b0`.
+La demo del puerto 57651 entregó el módulo de Caja con el reintento de
+cierres. Los cobros se verificaron con la suite específica de Chrome.
+Para la aceptación general siguen pendientes las decisiones de alcance,
+reglas, permisos y datos detalladas en [Decisiones pendientes](DECISIONES-PENDIENTES.md).
