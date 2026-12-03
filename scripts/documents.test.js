@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-documentos-local-42',EAA_AGENTE1_PASSWORD:'Prueba-documentos-agencia-42'});
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-documentos-local-42',EAA_AGENTE1_PASSWORD:'Prueba-documentos-agencia-42',EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-documentos-operaciones-42'});
 const {PDFDocument}=require('pdf-lib'),db=require('../lib/db'),documents=require('../lib/documents'),{crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server');
-let pool,server,base,admin,agency,portal,otherPortal,school,trip,group,contract,bytes;const pax=[],person=[],objects=new Map();let configured=true;const docs=[];
+let pool,server,base,admin,agency,operations,portal,otherPortal,school,trip,group,contract,bytes;const pax=[],person=[],objects=new Map();let configured=true;const docs=[];
 async function request(path,body,session=admin,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
 const uploadData=(tipo='contrato_firmado')=>({id:crypto.randomUUID(),nombre:'Contrato de prueba firmado.pdf',mime:'application/pdf',contenidoBase64:bytes.toString('base64'),tipo});
 const adminList=(type,id)=>'/api/admin/documentos/'+type+'/'+id;
@@ -10,7 +10,7 @@ async function review(doc,state,visible=true,message=''){return request('/api/ad
 async function list(type,id){const response=await request(adminList(type,id));assert.equal(response.status,200);return response.json();}
 test.before(async()=>{
  pool=await crearPoolLocal();db.__test.setPool(pool);documents.__test.setStorage({configured:()=>configured,put:async(path,data)=>objects.set(path,Buffer.from(data)),get:async path=>objects.get(path),remove:async path=>objects.delete(path)});const pdf=await PDFDocument.create();pdf.addPage();bytes=Buffer.from(await pdf.save());server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
- for(const[username,password]of[['admin',process.env.EAA_ADMIN_PASSWORD],['agente1',process.env.EAA_AGENTE1_PASSWORD]]){const response=await request('/api/admin/login',{username,password},null);const value=response.headers.get('set-cookie').split(';')[0];if(username==='admin')admin=value;else agency=value;}
+ for(const[username,password]of[['admin',process.env.EAA_ADMIN_PASSWORD],['agente1',process.env.EAA_AGENTE1_PASSWORD],['agente4',process.env.EAA_AGENTE4_PASSWORD]]){const response=await request('/api/admin/login',{username,password},null);const value=response.headers.get('set-cookie').split(';')[0];if(username==='admin')admin=value;else if(username==='agente1')agency=value;else operations=value;}
  school=(await pool.query("insert into colegios(nombre) values('Colegio de prueba documentos') returning id")).rows[0].id;trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027') returning id")).rows[0].id;group=(await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5°','A') returning id",[trip,school])).rows[0].id;contract=(await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'DOCS-PRUEBA','activo') returning id",[trip,group])).rows[0].id;
  for(let i=0;i<2;i++){person.push((await pool.query('insert into personas(nombre,numero_documento) values($1,$2) returning id',['PAX de prueba '+i,'4511122'+i])).rows[0].id);pax.push((await pool.query('insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id) values($1,$2,$3,$4) returning id',[person[i],trip,group,contract])).rows[0].id);const invite=await request('/api/admin/portal/pasajeros/'+pax[i]+'/invitar',{tipo:'pasajero',destinatarioId:person[i],canalVerificado:true});const token=new URL('http://local.test'+(await invite.json()).enlace).hash.split('acceso=')[1];const session=await request('/api/portal/acceso',{token},null);if(i===0)portal=session.headers.get('set-cookie').split(';')[0];else otherPortal=session.headers.get('set-cookie').split(';')[0];}
 });
@@ -101,4 +101,30 @@ test('cargas simultáneas y confirmación perdida reutilizan el identificador si
 });
 test('la historia se pagina sin repetir ni filtrar archivos de otros pasajeros',async()=>{
  for(let i=0;i<55;i++){const id=crypto.randomUUID();await pool.query("insert into documentos(id,entidad_tipo,entidad_id,tipo_documento,storage_bucket,storage_path,pasajero_id,nombre_original,mime_type,tamano_bytes,sha256,uploaded_actor,visible_familia) values($1,'pasajero',$2,'otro','documentos',$3,$2,$4,'application/pdf',1,$5,'admin',true)",[id,pax[0],`privados/${id}/${crypto.randomUUID()}.pdf`,'Prueba '+i+'.pdf','0'.repeat(64)]);}const first=await list('pasajeros',pax[0]);assert.equal(first.documentos.length,50);assert.ok(first.siguiente);const next=(await(await request(adminList('pasajeros',pax[0])+'?antes='+first.siguiente)).json());assert.ok(next.documentos.length>=7);assert.equal(next.documentos.some(row=>first.documentos.some(previous=>previous.id===row.id)),false);assert.equal((await(await request(ownList(pax[1]),null,otherPortal)).json()).documentos.some(row=>row.tipo_documento==='otro'),false);
+});
+
+
+test('un archivo operativo solo se adjunta y descarga mediante su contingente',async()=>{
+ const {rows:[first,other]}=await pool.query(`insert into contingentes(viaje_id,nombre)
+  values($1,'Salida ficticia A'),($1,'Salida ficticia B') returning id`,[trip]);
+ const path=adminList('contingentes',first.id);
+ const upload={...uploadData('orden_transporte'),nombre:'Orden ficticia de transporte.pdf'};
+ assert.equal((await request(path,upload,agency)).status,403);
+ assert.equal((await request(path,upload,operations,'https://otro.invalid')).status,403);
+ assert.equal((await request(path,{...upload,tipo:'dni_frente'},operations)).status,400);
+ const response=await request(path,upload,operations);
+ assert.equal(response.status,201,await response.clone().text());
+ assert.equal((await request(path,upload,operations)).status,200);
+ const {documentos}=await (await request(path,null,agency)).json();
+ assert.deepEqual(documentos.map(row=>[row.id,row.visible_familia]),[[upload.id,false]]);
+ const file=await request(path+'/'+upload.id+'/archivo',null,operations);
+ assert.equal(file.status,200);
+ assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytes);
+ assert.equal((await request(path+'/'+upload.id+'/archivo',null,portal)).status,401);
+ assert.equal((await request(adminList('contingentes',other.id)+'/'+upload.id+'/archivo',null,operations)).status,404);
+ assert.equal((await request(path+'/'+docs[0].id+'/archivo',null,operations)).status,404);
+ assert.equal((await request('/api/admin/documentos/'+upload.id+'/archivo')).status,404);
+ assert.equal((await request('/api/admin/documentos/'+docs[0].id+'/archivo',null,operations)).status,403);
+ assert.equal((await review(documentos[0],'aprobado',true)).status,409);
+ await assert.rejects(pool.query('update documentos set visible_familia=true where id=$1',[upload.id]),/documentos_archivo_completo_ck/);
 });

@@ -1403,11 +1403,14 @@ async function handleDocuments(req,res,url) {
   if(!admin&&!identity)return json(res,401,{ok:false,error:"Necesitás una sesión vigente para acceder a documentos privados."});
   if(req.method==="POST"&&requireSameOrigin(req,res))return;
   try {
-    const adminList=/^\/api\/admin\/documentos\/(contratos|pasajeros)\/([^/]+)$/.exec(url.pathname);
+    const operationalFile=adminRoute?/^\/api\/admin\/documentos\/contingentes\/([^/]+)\/([^/]+)\/archivo$/.exec(url.pathname):null;
+    const adminList=/^\/api\/admin\/documentos\/(contratos|pasajeros|contingentes)\/([^/]+)$/.exec(url.pathname);
     const portalList=/^\/api\/portal\/pasajeros\/([^/]+)\/documentos$/.exec(url.pathname);
     const download=adminRoute?/^\/api\/admin\/documentos\/([^/]+)\/archivo$/.exec(url.pathname):/^\/api\/portal\/pasajeros\/([^/]+)\/documentos\/([^/]+)\/archivo$/.exec(url.pathname);
-    if(download&&req.method==="GET") {
-      const file=await documents.download(safeDecode(download[adminRoute?1:2]),{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja"});
+    if((download||operationalFile)&&req.method==="GET") {
+      const documentId=safeDecode(operationalFile?operationalFile[2]:download[adminRoute?1:2]);
+      const file=await documents.download(documentId,{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),
+        actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja",departureId:operationalFile?safeDecode(operationalFile[1]):null});
       const filename=encodeURIComponent(file.nombre).replace(/[!'()*]/g,char=>"%"+char.charCodeAt(0).toString(16));
       res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
     }
@@ -1415,6 +1418,9 @@ async function handleDocuments(req,res,url) {
       const type=adminList?adminList[1]:"pasajeros",id=safeDecode(adminList?adminList[2]:portalList[1]);
       if(req.method==="GET")return json(res,200,{ok:true,...await documents.list(type,id,{identity,antes:url.searchParams.get("antes")})});
       if(req.method==="POST") {
+        if (type==='contingentes' && !["admin","operaciones"].includes(admin.role)) {
+          return json(res,403,{ok:false,error:"Tu cuenta puede consultar los documentos operativos."});
+        }
         const body=await readJsonBody(req,7*1024*1024+10000);
         if(!body||typeof body!=="object"||Array.isArray(body))return json(res,400,{ok:false,error:"Elegí un documento para adjuntar."});
         const result=await documents.upload(type,id,body,admin?.user||`portal:${identity.id}`,identity);
@@ -1680,7 +1686,9 @@ function createAppServer() {
         const allowed=['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && (url.pathname==='/api/admin/academico/salidas' ||
             /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname))) ||
-          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/logistica$/i.test(url.pathname));
+          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/logistica$/i.test(url.pathname)) ||
+          (['GET','POST'].includes(req.method) && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}$/i.test(url.pathname)) ||
+          (req.method==='GET' && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/archivo$/i.test(url.pathname));
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Operaciones.'});
       }
       if (attentionSession?.role==='vendedor' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {

@@ -463,3 +463,18 @@ Suite local 320/320, con validación, reintentos, permisos y guardados
 simultáneos. En la demo 3096 se verificó en el navegador la carga y
 visualización de logística ficticia. Queda adjuntar documentación
 operativa al contingente.
+
+### Documentación operativa por contingente
+
+Logística adjunta órdenes de transporte, reservas de alojamiento,
+itinerarios y otros documentos operativos. Administración y Operaciones
+pueden cargar archivos; Agencia puede consultarlos. Se reutilizan el
+almacenamiento privado, la validación y la auditoría existentes. La
+migración 0040 vincula cada archivo con su contingente y evita que se
+comparta por el portal familiar. La descarga verifica el contingente
+y pasa por el servidor.
+
+Suite local 321/321. Se verificaron reintentos, permisos, rechazo de
+descargas cruzadas e integridad del archivo. En la demo 3097 se adjuntó
+y descargó una orden ficticia por API y se verificó su vista de Logística
+en el navegador.

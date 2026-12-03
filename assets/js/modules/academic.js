@@ -215,7 +215,10 @@
           </fieldset><p role="alert"></p></form></details>`:''}
         ${revisiones.length>1?`<section><h2>Historial de logística</h2>
           ${revisiones.slice(1).map(row=>`<details><summary>Revisión ${row.revision} · ${escape(row.actor)} ·
-            ${escape(new Date(row.creada_en).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba'}))}</summary>${readLogistics(row)}</details>`).join('')}</section>`:''}`;
+            ${escape(new Date(row.creada_en).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba'}))}</summary>${readLogistics(row)}</details>`).join('')}</section>`:''}
+        <section data-operational-documents></section>`;
+      void window.ElAngelAzulDocuments?.mount(root.querySelector('[data-operational-documents]'),
+        {type:'contingentes',id:departure,canUpload:canEdit});
       const form=root.querySelector('[data-logistics]');
       if (!form) return;
       const operation=crypto.randomUUID();
