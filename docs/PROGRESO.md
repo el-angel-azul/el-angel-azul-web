@@ -820,3 +820,15 @@ el vínculo correspondiente.
 Suite local 337/337 y portal en Chrome 15/15. Se verificó la firma y
 recepción de otra ficha del mismo contrato, la desaparición del acceso
 al pausar el grupo y el rechazo para un pasajero ajeno.
+
+### Recorrido de Operaciones en Chrome
+
+Con el perfil Operaciones, el guion comprueba ocupación y sobrecupo,
+revisión de ficha médica pendiente sin exponer montos, búsqueda de
+pasajeros, dos revisiones de logística y descarga del PDF privado del
+contingente. Usa una pantalla móvil y almacenamiento ficticio.
+Se explicitó el nombre accesible de los campos de logística para que
+siga siendo el mismo después de cargar su contenido guardado.
+
+Chrome 3/3. Al volver a abrir una ficha guardada, Transporte conserva
+su nombre accesible y se puede editar desde el mismo control.

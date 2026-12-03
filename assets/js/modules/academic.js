@@ -210,7 +210,7 @@
         ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
         ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
-            ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
+            ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" aria-label="${title}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
             <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
             <div data-itinerary class="academic-actions">${(latest?.itinerario||[]).map(itineraryRow).join('')}</div>
             <div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar logística</button></div>

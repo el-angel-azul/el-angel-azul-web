@@ -1,0 +1,104 @@
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-operaciones-42'
+});
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {PDFDocument}=require('pdf-lib');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const db=require('../../lib/db');
+const documents=require('../../lib/documents');
+const {createAppServer}=require('../../server');
+
+async function run(){
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const objects=new Map();
+  documents.__test.setStorage({
+    configured:()=>true,put:async(key,bytes)=>objects.set(key,Buffer.from(bytes)),
+    get:async key=>objects.get(key),remove:async key=>objects.delete(key)
+  });
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool,{withDeparture:true});
+    const {rows:[departure]}=await pool.query('select id,fecha_salida::text from contingentes');
+    await pool.query('update contingentes set capacidad=2 where id=$1',[departure.id]);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const context=await browser.newContext({viewport:{width:390,height:844}});
+    await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const login=await context.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD}
+    });
+    assert.equal(login.status(),200);
+    assert.equal((await context.request.get(origin+'/api/admin/finanzas/cartera')).status(),403);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(origin+'/admin/#/admin/operaciones?estado=todas');
+    const operations=page.locator('[data-operations]');
+    await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
+    assert.match(await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
+    await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).click();
+    const control=operations.locator('[data-departure-result]');
+    const passenger=control.getByRole('row').filter({hasText:'Lucía Demo Villa Carlos Paz'});
+    await passenger.getByText('Ficha médica: Pendiente').waitFor();
+    assert.doesNotMatch(await passenger.innerText(),/Saldo:|\$/);
+    await operations.getByRole('searchbox').fill('Lucía');
+    await operations.getByRole('button',{name:'Consultar'}).click();
+    await passenger.waitFor();
+    assert.equal(await control.locator('tbody tr').count(),1);
+    console.log('ok | Operaciones consulta la ocupación y documentación sin ver importes');
+
+    await operations.getByRole('link',{name:'Ficha logística'}).click();
+    const form=operations.locator('[data-logistics]');
+    await form.getByLabel('Transporte',{exact:true}).fill('Ómnibus ficticio');
+    await form.getByLabel('Alojamiento',{exact:true}).fill('Hotel de prueba');
+    await form.getByRole('button',{name:'Agregar actividad'}).click();
+    const activity=form.locator('[data-itinerary-row]');
+    await activity.getByLabel('Fecha',{exact:true}).fill(departure.fecha_salida);
+    await activity.getByLabel('Hora local · opcional').fill('07:30');
+    await activity.getByLabel('Actividad o punto de encuentro').fill('Encuentro ficticio');
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await operations.getByRole('heading',{name:'Revisión 1'}).waitFor();
+    await page.reload();
+    await operations.getByText('Encuentro ficticio',{exact:false}).waitFor();
+    await operations.getByText('Editar logística',{exact:true}).click();
+    await form.getByRole('textbox',{name:'Transporte',exact:true}).fill('Segundo vehículo ficticio');
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await operations.getByRole('heading',{name:'Revisión 2'}).waitFor();
+    await operations.getByText(/Revisión 1 · agente4/).click();
+    await operations.getByText('Ómnibus ficticio',{exact:true}).waitFor();
+    console.log('ok | Logística guarda itinerario, persiste y conserva ambas revisiones');
+
+    const pdf=await PDFDocument.create();
+    pdf.addPage();
+    const file=Buffer.from(await pdf.save());
+    const uploader=operations.locator('[data-operational-documents] [data-document-upload]');
+    await uploader.locator('[name="tipo"]').selectOption('orden_transporte');
+    await uploader.locator('[name="archivo"]').setInputFiles({name:'Orden ficticia.pdf',mimeType:'application/pdf',buffer:file});
+    await uploader.locator('[type="submit"]').click();
+    const fileRow=operations.locator('[data-operational-documents] li').filter({hasText:'Orden ficticia.pdf'});
+    await fileRow.waitFor();
+    const downloaded=page.waitForEvent('download');
+    await fileRow.getByRole('button',{name:'Descargar archivo'}).click();
+    assert.deepEqual(fs.readFileSync(await (await downloaded).path()),file);
+    const {rows:[stored]}=await pool.query('select visible_familia from documentos where contingente_id=$1',[departure.id]);
+    assert.equal(stored.visible_familia,false);
+    assert.deepEqual(errors,[]);
+    console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
+    console.log('3/3 aprobados; solo PGlite y archivos ficticios.');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
