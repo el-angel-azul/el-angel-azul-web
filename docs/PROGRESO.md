@@ -919,3 +919,7 @@ Se verificaron dos correcciones con el perfil Caja. Durante el turno abierto, el
 ### Motivo de anulación en la ficha de Caja
 
 El detalle de un cobro anulado muestra el motivo registrado y el operador que lo anuló. La consulta usa el historial del pasajero en Caja. En Chrome se verificó el motivo, el operador y que el movimiento anulado ya no presenta la acción de anular. Pasaron las seis comprobaciones de Caja con datos ficticios.
+
+### Comprobantes de transferencias en el portal y Caja
+
+En Chrome, el tutor adjuntó un PDF ficticio. Caja intentó conciliar con una diferencia de un centavo, recibió el rechazo y volvió a intentar con el importe correcto. Después vinculó el comprobante al cobro conciliado y el portal mostró la aprobación con el mismo saldo previo. El panel deja de ofrecer la conciliación para un cobro anulado sin conciliación. Portal en Chrome 17/17 con PGlite y archivos en memoria.

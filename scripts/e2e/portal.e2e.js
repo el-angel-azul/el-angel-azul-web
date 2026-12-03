@@ -124,6 +124,63 @@ async function seed(context){
   await client.locator('[data-portal-balance]').waitFor();
   assert.equal(await notice.count(),0);
  });
+ await caso('El tutor adjunta un comprobante y Caja lo vincula a una transferencia conciliada',async()=>{
+  const objects=new Map();
+  require('../../lib/documents').__test.setStorage({
+   configured:()=>true,put:async(key,bytes)=>objects.set(key,Buffer.from(bytes)),
+   get:async key=>objects.get(key),remove:async key=>objects.delete(key)
+  });
+  const pdf=await require('pdf-lib').PDFDocument.create();
+  pdf.addPage();
+  await client.reload();
+  await client.getByRole('button',{name:'Enviar comprobante de transferencia'}).click();
+  const documents=client.locator('[data-portal-documents]');
+  const upload=documents.locator('[data-document-upload]');
+  assert.equal(await upload.locator('[name=tipo]').inputValue(),'comprobante_pago');
+  await upload.locator('[name=archivo]').setInputFiles({name:'Extracto ficticio.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
+  await upload.getByRole('button',{name:'Adjuntar documento'}).click();
+  const file=documents.getByRole('listitem').filter({hasText:'Extracto ficticio.pdf'});
+  await file.getByText(/Pendiente/).waitFor();
+  const balance=await client.locator('[data-portal-balance]').innerText();
+
+  const cash=await admin.newPage();
+  try {
+   cash.setDefaultTimeout(8000);
+   await cash.goto(base+'/admin/#/admin/caja');
+   const proofs=cash.locator('[data-cash-proofs]');
+   await proofs.locator('summary').first().click();
+   const proof=proofs.getByRole('row').filter({hasText:'Extracto ficticio.pdf'});
+   await proof.getByText('Revisar comprobante',{exact:true}).click();
+   assert.equal(await proof.getByRole('button',{name:'Aprobar comprobante'}).isDisabled(),true);
+
+   const transfers=cash.locator('[data-cash-transfers]');
+   await transfers.locator('summary').first().click();
+   const transfer=transfers.getByRole('row').filter({hasText:'12,34'});
+   await transfer.getByText('Conciliar transferencia',{exact:true}).click();
+   const fields=transfer.locator('form');
+   for(const [name,value] of Object.entries({
+    cuenta:'Cuenta ficticia',referencia:'BANCO-DEMO-0001',fechaAcreditacion:delinquency.todayInCordoba(),moneda:'ARS',monto:'12,35'
+   })) await fields.locator('[name='+name+']').fill(value);
+   await fields.getByRole('button',{name:'Guardar conciliación'}).click();
+   await fields.getByRole('alert').getByText('El importe y la moneda del extracto deben coincidir con el cobro registrado.').waitFor();
+   await fields.locator('[name=monto]').fill('12,34');
+   await fields.getByRole('button',{name:'Guardar conciliación'}).click();
+   await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
+
+   await proofs.locator('summary').first().click();
+   await proofs.locator('summary').first().click();
+   await proof.getByText('Revisar comprobante',{exact:true}).click();
+   const {rows:[payment]}=await pool.query("select id from pagos_manuales where concepto='Cobro ficticio'");
+   await proof.locator('[name=pagoId]').selectOption(payment.id);
+   await proof.getByRole('button',{name:'Aprobar comprobante'}).click();
+   await proofs.getByText('Comprobante aprobado y vinculado al cobro.').waitFor();
+   await client.reload();
+   await file.getByText(/Aprobado/).waitFor();
+   assert.equal(await client.locator('[data-portal-balance]').innerText(),balance);
+  } finally {
+   await cash.close();
+  }
+ });
  await caso('Revocar desde el panel invalida la sesión; reabrir un enlace usado no recupera datos',async()=>{
   await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('details').evaluate(node=>node.open=true);await widget.locator('[data-portal-revoke-reason]').fill('Revocación ficticia de revisión');await widget.locator('[data-portal-revoke]').click();await widget.locator('[data-portal-revoke-message]').filter({hasText:'Accesos revocados'}).waitFor();await client.reload();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);await client.goto(link);await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();
  });

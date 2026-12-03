@@ -48,7 +48,7 @@ async function showTransfers(root, notice = '') {
           ${row.referencia_pago ? `<span>Referencia de cobro: ${escape(row.referencia_pago)}</span>` : ''}</td>
           <td>${escape(row.moneda)} ${amount(row.monto_centavos)}</td>
           <td>${row.estado === 'anulado' ? 'Anulada' : row.cuenta ? 'Conciliada' : 'Pendiente de conciliación'}</td>
-          <td>${row.cuenta ? `<strong>${escape(row.cuenta)} · ${escape(row.referencia)}</strong><span>${escape(row.fecha_acreditacion.split('-').reverse().join('/'))} · ${escape(row.actor)}</span>` : `
+          <td>${row.cuenta ? `<strong>${escape(row.cuenta)} · ${escape(row.referencia)}</strong><span>${escape(row.fecha_acreditacion.split('-').reverse().join('/'))} · ${escape(row.actor)}</span>` : row.estado === 'anulado' ? 'Cobro anulado' : `
             <details><summary>Conciliar transferencia</summary>
               <form class="admin-pasajeros-form" data-verify-payment="${escape(row.id)}">
                 <fieldset>
