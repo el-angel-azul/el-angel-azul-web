@@ -1956,3 +1956,13 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   vencimientos contra la chequera guardada. Si el Excel usa el formato
   anterior y la cuenta tiene segundo vencimiento, queda para revisión.
 - Verificado con la generación de plantilla, el Excel ficticio y PGlite.
+
+### Regresión integral de navegador
+
+- Sobre `915c46d` se verificaron las 21 suites de Chrome con datos
+  ficticios. Dieciocho pasaron en la primera corrida. Las otras tres
+  usaban Chromium cuando faltaba el canal explícito y no llegaron a
+  arrancar. Después de corregir el lanzador pasaron
+  `admin-workspace`, `colegios` y `ficha`.
+- `npm run test:e2e` usa Chrome por defecto y respeta el canal que se
+  indique en `PLAYWRIGHT_CHANNEL`.

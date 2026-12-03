@@ -18,7 +18,10 @@ if (unknown.length) {
   const failed = [];
   for (const name of selected) {
     console.log('\n'+name);
-    const run = spawnSync(process.execPath,[join(directory,name+'.e2e.js')],{stdio:'inherit'});
+    const run = spawnSync(process.execPath,[join(directory,name+'.e2e.js')],{
+      stdio:'inherit',
+      env:{...process.env,PLAYWRIGHT_CHANNEL:process.env.PLAYWRIGHT_CHANNEL||'chrome'}
+    });
     if (run.error) console.error(run.error.message);
     if (run.status!==0) failed.push(name);
   }
