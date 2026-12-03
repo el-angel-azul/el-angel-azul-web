@@ -2107,3 +2107,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   El servidor devuelve el vínculo exacto. La suite de Atención pasó
   sus 21 casos en PostgreSQL temporal y se comprobó la sintaxis de la
   interfaz. Queda por verificar este enlace en el navegador.
+- Chrome verificó el recorrido de **Aprobación incompleta** desde
+  Inscripciones, el aviso en el detalle y el enlace al pasajero
+  existente. La opción de aprobar y habilitar la cuenta se oculta
+  mientras el caso necesita revisión. Pasó la suite de alta presencial.

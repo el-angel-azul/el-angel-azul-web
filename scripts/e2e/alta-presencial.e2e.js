@@ -95,6 +95,21 @@ async function run(){
 
     await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
     const search=page.getByRole('searchbox');
+    const {rows:[partial]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,observaciones)
+      select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,i.plan_pago_id,$2 from fichas_adhesion f
+      join inscripciones i on i.id=f.inscripcion_id where f.id=$1 returning id`,
+      [submitted.id,`Creado desde ficha de adhesión ${submitted.id}.`]);
+    await page.locator('[data-at-search] select[name=estado]').selectOption('aprobacion_parcial');
+    await page.getByRole('button',{name:'Buscar'}).click();
+    await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
+    await page.getByText(/Una aprobación anterior guardó al pasajero/).waitFor();
+    assert.equal(await page.locator('[data-at-review] option[value="aprobada"]').count(),0);
+    await page.getByRole('link',{name:'Revisar pasajero registrado'}).click();
+    await page.waitForURL(url=>url.hash.includes(partial.id));
+    await page.getByRole('link',{name:'Chequera y pagos'}).waitFor();
+    await pool.query('delete from pasajeros where id=$1',[partial.id]);
+    await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
+    console.log('ok | Atención identifica la aprobación incompleta y abre el pasajero existente');
     await search.fill(document);
     await page.getByRole('button',{name:'Buscar'}).click();
     await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
