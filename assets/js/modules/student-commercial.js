@@ -47,6 +47,34 @@ function meetingForm(row) {
   </fieldset><p role="alert"></p></form>`;
 }
 
+function proposalStatus(row,latest) {
+  if (row.id!==latest.id) return 'Versión archivada';
+  if (!row.vigente) return 'Vencida';
+  return row.autorizada_en?'Autorizada':'Pendiente de autorización';
+}
+
+function proposalSection(opportunity,rows,canAuthorize) {
+  const latest=rows[0];
+  const closed=['ganada','perdida'].includes(opportunity.estado);
+  return `<section class="at-section"><h2>Propuestas</h2>
+    ${rows.map(row=>`<p><a href="${escape(link({id:opportunity.id,propuesta:row.id}))}">Versión ${row.revision} · ${escape(row.titulo)}</a>
+      · ${escape(proposalStatus(row,latest))}</p>`).join('')||'<p>Todavía no hay propuestas.</p>'}
+    ${!closed&&canAuthorize&&latest?.vigente&&!latest.autorizada_en?`<form data-proposal-approval>
+      <label><input name="confirmada" type="checkbox" required> Confirmo que revisé la versión ${latest.revision}.</label>
+      <button type="submit" class="admin-pasajeros-primary">Autorizar propuesta</button><p role="alert"></p>
+    </form>`:''}
+    ${closed?'':`<details><summary>${latest?'Preparar nueva versión':'Preparar propuesta'}</summary>
+      <form data-proposal class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+        <label>Título<input name="titulo" value="${escape(latest?.titulo||opportunity.titulo)}" required minlength="3" maxlength="120"></label>
+        <label>Vigente hasta<input type="date" name="vigenteHasta" value="${escape(latest?.vigente_hasta)}" required></label>
+        <label class="admin-payment-wide">Viaje y servicios<textarea name="alcance" rows="4" required minlength="3" maxlength="4000">${escape(latest?.alcance)}</textarea></label>
+        <label class="admin-payment-wide">Condiciones comerciales<textarea name="condiciones" rows="4" required minlength="3" maxlength="4000">${escape(latest?.condiciones)}</textarea></label>
+        <div><button type="submit" class="admin-pasajeros-primary">Guardar versión</button></div>
+      </fieldset><p role="alert"></p></form>
+    </details>`}
+  </section>`;
+}
+
 export async function mountCommercial(root,renderShell) {
   const hash=location.hash;
   const params=new URLSearchParams(hash.split('?')[1]||'');
@@ -60,7 +88,24 @@ export async function mountCommercial(root,renderShell) {
   };
   const id=params.get('id');
   if (id) {
-    const {oportunidad:row,vendedores,reuniones}=await request('/'+encodeURIComponent(id));
+    const {oportunidad:row,vendedores,reuniones,propuestas}=await request('/'+encodeURIComponent(id));
+    const proposalId=params.get('propuesta');
+    if (proposalId) {
+      const proposal=propuestas.find(p=>p.id===proposalId);
+      if (!proposal) throw new Error('No encontramos esa versión de la propuesta.');
+      if (!show(`<a class="at-back" href="${escape(link({id}))}">Volver a la oportunidad</a>
+        <article class="at-section" data-commercial-print>
+          <p>El Ángel Azul · ${escape(row.colegio)}</p><h1>${escape(proposal.titulo)}</h1>
+          <p>Versión ${proposal.revision} · ${escape(proposalStatus(proposal,propuestas[0]))}</p>
+          <p>Vigente hasta el ${escape(proposal.vigente_hasta.split('-').reverse().join('/'))}.</p>
+          <h2>Viaje y servicios</h2><p class="at-commercial-text">${escape(proposal.alcance)}</p>
+          <h2>Condiciones comerciales</h2><p class="at-commercial-text">${escape(proposal.condiciones)}</p>
+          ${proposal.autorizada_en?`<p>Autorizada el ${escape(date(proposal.autorizada_en))}</p>`:''}
+        </article>
+        ${proposal.autorizada_en?`<button type="button" class="admin-pasajeros-primary" data-print-proposal>Imprimir propuesta</button>`:''}`)) return;
+      content.querySelector('[data-print-proposal]')?.addEventListener('click',()=>window.print());
+      return;
+    }
     const entries=Object.entries(states).filter(([key])=>
       (key!=='asignacion'||vendedores.length) && (key!=='ganada'||row.contratos_disponibles.length));
     if (!show(`<a class="at-back" href="${route}">Volver a oportunidades</a>
@@ -80,6 +125,7 @@ export async function mountCommercial(root,renderShell) {
         </fieldset><p role="alert"></p></form>
         ${!row.contratos_disponibles.length?'<p>Para marcar la oportunidad como ganada debe haber un contrato grupal activo y disponible para este colegio.</p>':''}
       </section>`}
+      ${proposalSection(row,propuestas,vendedores.length>0)}
       <section class="at-section"><h2>Reuniones</h2>
         ${reuniones.map(r=>`<details><summary>${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(meetingStatus[r.estado])}</summary>
           ${r.estado==='programada'?meetingForm(r):''}</details>`).join('')}
@@ -104,6 +150,17 @@ export async function mountCommercial(root,renderShell) {
         if (location.hash===hash) await mountCommercial(root,renderShell);
       });
     }
+    const proposalForm=content.querySelector('[data-proposal]');
+    if (proposalForm) bindSave(proposalForm,async values=>{
+      const saved=await request('/'+encodeURIComponent(id)+'/propuestas',{...values,revision:propuestas[0]?.revision||0});
+      if (location.hash===hash) location.hash=link({id,propuesta:saved.id});
+    });
+    const authorization=content.querySelector('[data-proposal-approval]');
+    if (authorization) bindSave(authorization,async values=>{
+      await request('/'+encodeURIComponent(id)+'/propuestas/'+encodeURIComponent(propuestas[0].id)+'/autorizar',
+        {confirmada:values.confirmada==='on'});
+      if (location.hash===hash) await mountCommercial(root,renderShell);
+    });
     for (const form of content.querySelectorAll('[data-meeting]')) {
       const meeting=reuniones.find(r=>r.id===form.dataset.meeting);
       if (meeting) form.elements.accion.onchange=()=>{

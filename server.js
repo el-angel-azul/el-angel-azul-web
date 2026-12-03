@@ -1517,6 +1517,13 @@ async function handleCommercial(req,res,url) {
     const meetingPath=/^\/([a-f0-9-]{36})\/reuniones(?:\/([a-f0-9-]{36}))?$/i.exec(url.pathname.slice(base.length));
     if (meetingPath?.slice(1).some(value=>value && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)))
       return json(res,400,{ok:false,error:'Identificador de reunión inválido.'});
+    const proposalPath=/^\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/propuestas(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/autorizar)?$/i.exec(url.pathname.slice(base.length));
+    if (req.method==='POST' && proposalPath) {
+      const input=(await readJsonBody(req,45000))||{};
+      const result=proposalPath[2] ? await commercial.authorizeProposal(proposalPath[1],proposalPath[2],input,session)
+        : await commercial.saveProposal(proposalPath[1],input,session);
+      return json(res,result.creada?201:200,{ok:true,...result});
+    }
     if (req.method==='GET' && url.pathname===base+'/reuniones')
       return json(res,200,{ok:true,reuniones:await commercial.meetings(session)});
     if (req.method==='POST' && meetingPath) {
@@ -1527,7 +1534,7 @@ async function handleCommercial(req,res,url) {
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)
       return json(res,200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
-    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),vendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),propuestas:await commercial.proposals(id,session),vendedores:session.role==='admin'?sellers:[]});
     if (req.method==='POST' && (id || url.pathname===base)) {
       const body=(await readJsonBody(req,10000))||{};
       const result=id ? await commercial.record(id,body,session,sellers) : await commercial.create(body,session,sellers);

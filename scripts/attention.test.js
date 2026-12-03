@@ -304,3 +304,32 @@ test('la agenda conserva los cambios de una reunión y respeta la cartera del ve
  assert.equal(detail.oportunidad.estado,'reunion');
  assert.deepEqual(detail.oportunidad.actividades.slice(0,3).map(a=>a.datos.accion),['realizar','reprogramar','programar']);
 });
+
+test('las propuestas preservan sus versiones y el cierre exige la autorización vigente',async()=>{
+ const root='/api/admin/comercial',id=randomUUID(),path=root+'/'+id;
+ assert.equal((await request(root,{id,colegioId:school,titulo:'Propuesta ficticia',detalle:'Contacto de prueba'},seller)).status,201);
+ const draft={id:randomUUID(),revision:0,titulo:'Primera propuesta',alcance:'Viaje y alojamiento',condiciones:'Condiciones iniciales ficticias',vigenteHasta:'2099-01-01'};
+ const one=await request(path+'/propuestas',draft,seller);
+ assert.equal(one.status,201,await one.clone().text());
+ assert.equal((await request(path+'/propuestas',draft,seller)).status,200);
+ const revision={...draft,id:randomUUID(),revision:1,condiciones:'Segunda versión ficticia'};
+ const concurrent=await Promise.all([revision,{...revision,id:randomUUID()}].map(body=>request(path+'/propuestas',body,seller)));
+ assert.deepEqual(concurrent.map(r=>r.status).sort(),[201,409]);
+ const contract2=(await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'66728','activo') returning id",[trip,group])).rows[0].id;
+ const won={id:randomUUID(),version:3,tipo:'ganada',detalle:'Contrato acordado con el colegio',contratoId:contract2};
+ assert.equal((await request(path,won,seller)).status,409);
+ assert.equal((await request(path+'/propuestas/'+draft.id+'/autorizar',{confirmada:true},admin)).status,409);
+ const {propuestas}=await (await request(path,null,seller)).json();
+ assert.equal(propuestas[1].condiciones,draft.condiciones);
+ const approval=path+'/propuestas/'+propuestas[0].id+'/autorizar';
+ assert.equal((await request(approval,{confirmada:true},seller)).status,403);
+ assert.equal((await request(approval,{confirmada:false},admin)).status,400);
+ assert.equal((await request(approval,{confirmada:true},admin)).status,201);
+ assert.equal((await request(approval,{confirmada:true},admin)).status,200);
+ assert.equal((await request(path,won,seller)).status,201);
+ await assert.rejects(pool.query('update propuestas_comerciales set titulo=$2 where id=$1',[draft.id,'Título alterado']),/historial comercial/);
+ const closed=await (await request(path,null,seller)).json();
+ assert.equal(closed.oportunidad.codigo_contrato,'66728');
+ assert.equal(closed.propuestas[0].autorizada_por,'admin');
+ assert.equal(closed.propuestas[0].condiciones,revision.condiciones);
+});

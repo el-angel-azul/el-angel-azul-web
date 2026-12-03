@@ -140,3 +140,11 @@ body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="sea
  .attention [data-chequera] table { min-width:0; }
  .attention [data-chequera] tr { break-inside:avoid; }
 }
+
+.attention .at-commercial-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media print {
+ body:has([data-commercial-print]) { background:white; }
+ body:has([data-commercial-print]) :is(.admin-shell-header,.admin-sidebar,.at-content > :not([data-commercial-print])) { display:none !important; }
+ body:has([data-commercial-print]) :is(.admin-layout,.admin-shell,.admin-main) { display:block; width:100%; max-width:none; margin:0; padding:0; }
+ .attention [data-commercial-print] { border:0; padding:0; }
+}

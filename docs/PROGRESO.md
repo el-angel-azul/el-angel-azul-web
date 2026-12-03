@@ -359,3 +359,17 @@ avanza una oportunidad en contacto a reunión y conserva etapas posteriores.
 Suite local 316/316. Se verificaron permisos, horarios, conflictos de
 versiones y reintentos. La demo 3087 muestra una reunión ficticia verificada
 en el navegador. Queda integrar documentos de propuesta con versiones.
+
+### Propuestas comerciales con versiones
+
+Comercial prepara versiones de alcance, condiciones y vigencia. Solo
+Administración autoriza la última versión vigente. La migración 0037
+protege las revisiones y sus autorizaciones. Cuando hay una propuesta
+documentada, el cierre ganado requiere que la última versión esté
+autorizada y vigente. Las propuestas no escriben precios del contrato.
+Las versiones autorizadas tienen una vista imprimible, con el estado
+actual indicado también para versiones archivadas o vencidas.
+
+Suite local 317/317. Se verificaron la concurrencia, el cierre y la
+preservación de la primera versión. En el navegador se verificó la vista
+de una propuesta ficticia autorizada en la demo 3088.
