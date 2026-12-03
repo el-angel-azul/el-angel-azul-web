@@ -1453,3 +1453,7 @@ de adhesiones, deudas y devoluciones de un viaje cancelado.
 El control de salida explica sus tres estados y señala a Caja como
 responsable de la rehabilitación por mora. Pasaron las tres comprobaciones
 de Operaciones en Chrome con datos y archivos ficticios.
+
+Caja de Turismo completa la fecha local del cobro en formato ISO, con la
+zona de Córdoba. La suite de Caja en Chrome comprobó ese valor y pasó sus
+seis recorridos con datos ficticios.

@@ -50,7 +50,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     const data = await request('?'+requestedFilters);
     const {paquetes}=data;
     if (!root.isConnected) return;
-    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
+    const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     root.innerHTML = `
       <h2>Registrar cobro de Turismo</h2>
       <p role="status">${escape(message)}</p>

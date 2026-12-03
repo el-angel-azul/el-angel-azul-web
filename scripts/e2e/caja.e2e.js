@@ -130,6 +130,8 @@ async function run() {
     await page.getByRole('navigation',{name:'Cobranzas'}).getByRole('link',{name:'Turismo tradicional'}).click();
     const tourism=client.locator('[data-tourism-payment]');
     const packageChoice=tourism.locator('[name=paqueteId]');
+    const todayInCordoba=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
+    assert.equal(await tourism.locator('[name=fecha]').inputValue(),todayInCordoba);
     await packageChoice.locator('option').filter({hasText:/Escapada de catálogo ficticia · Iguazú ·/}).waitFor({state:'attached'});
     const tourismEndpoint=origin+'/api/admin/caja/turismo?*';
     const failHistory=route=>route.fulfill({status:503,json:{error:'Historial ficticio no disponible'}});
