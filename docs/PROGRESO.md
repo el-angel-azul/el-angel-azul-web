@@ -2588,3 +2588,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Pasaron 21 pruebas de Atención y 12 recorridos de Cuentas en Chrome
   con PostgreSQL temporal, incluido volver de la chequera y quitar
   el contrato sin perder el motivo de la consulta.
+- La opción local `--cartera` carga una transferencia ficticia de
+  $25 en Caja para LOCAL-001 y deja el turno cerrado con arqueo sin
+  diferencia. La transferencia reduce el saldo a $1.175 y la primera
+  cuota sigue pendiente por $100 hasta imputarla. La demo combinada
+  está disponible en [Pagos → Cartera](http://localhost:51530/admin/#/admin/pagos?informe=cartera&q=LOCAL-001).
+  `npm run check` pasó las 354 pruebas.

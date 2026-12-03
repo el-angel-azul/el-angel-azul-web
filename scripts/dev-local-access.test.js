@@ -133,3 +133,33 @@ test("la demo de Atención incluye una aprobación incompleta recuperable cuando
     assert.deepEqual(remaining.rows,[]);
   } finally { await local.close(); }
 });
+
+
+test("la demo de Cartera vincula un cobro ficticio de Caja con la chequera", async () => {
+  const local = await abrirLocal("--libre", "--cartera", "--turismo-caja");
+  try {
+    async function read(path) {
+      const response = await fetch(local.base + path);
+      assert.equal(response.status, 200);
+      return response.json();
+    }
+    const portfolio = await read("/api/admin/finanzas/cartera?q=LOCAL-001");
+    const [contract] = portfolio.filas;
+    assert.equal(contract.sin_imputar, "2500");
+    assert.equal(contract.saldo, "117500");
+    const list = await read("/api/admin/atencion/pasajeros?pendiente=imputacion&contrato=" + contract.id);
+    assert.equal(list.contrato, "LOCAL-001");
+    assert.equal(list.rows.length, 1);
+    const passenger = await read("/api/admin/atencion/pasajeros/" + list.rows[0].id);
+    assert.equal(passenger.cuenta.cuotas[0].pendiente_centavos, "10000");
+    assert.equal(passenger.cuenta.sin_imputar_centavos, "2500");
+    const ledger = await read("/api/admin/pagos");
+    const payment = ledger.pagos.find(row => row.id === passenger.pagos[0].id);
+    assert.equal(payment.caja_cerrada, true);
+    const cash = await read("/api/admin/caja");
+    assert.equal(cash.actual, null);
+    assert.equal(cash.historial.length, 2);
+    const closing = cash.historial.find(row => row.id === payment.caja_sesion_id);
+    assert.deepEqual(closing.arqueo.diferencia, { ARS: "0" });
+  } finally { await local.close(); }
+});

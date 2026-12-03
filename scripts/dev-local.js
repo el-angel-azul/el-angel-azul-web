@@ -76,6 +76,17 @@ async function sembrar(pool) {
   }, "admin");
   const pax = (await pool.query("select id from pasajeros where contrato_id=$1", [contrato])).rows[0].id;
   await accounts.confirm(pax, { planId: plan, version: configured.version, planVersion: configured.planVersion }, "admin");
+  if (process.argv.includes("--cartera")) {
+    const cash = require("../lib/cash-register");
+    const ledger = require("../lib/payments-ledger");
+    const { todayInCordoba } = require("../lib/student-delinquency");
+    const shift = await cash.open({ id: randomUUID(), inicial: { ARS: "0" } }, "admin");
+    await ledger.create({
+      id: randomUUID(), pasajeroId: pax, fecha: todayInCordoba(), cajaSesionId: shift.id,
+      monto: "25", medio: "transferencia", concepto: "Cobro ficticio pendiente de imputar"
+    }, "admin", false, true);
+    await cash.close({ sesionId: shift.id, contado: { ARS: "0" } }, "admin");
+  }
   // Una ficha pendiente ficticia permite recorrer revisión y aprobación sin servicios externos.
   const contractCode=(await pool.query('select inscripcion_codigo from contratos where id=$1',[contrato])).rows[0].inscripcion_codigo;
   const pending={...require('./helpers/ficha-ficticia')({colegioId:ids[0],planPagoId:plan,documento:'45999002'}),division:'B',inscripcionCodigo:contractCode};
@@ -244,6 +255,9 @@ async function sembrar(pool) {
       console.log("Atención: abrí Aprobaciones incompletas y buscá a Alicia para completar la ficha.");
     }
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
+    if (process.argv.includes("--cartera") && [null, "admin"].includes(perfil)) {
+      console.log("Pagos → Cartera: buscá LOCAL-001 para ver un cobro ficticio de $25 pendiente de imputar.");
+    }
     if (process.argv.includes("--turismo-caja")) {
       console.log("Caja de Turismo: encontrá a Sofía López y Mateo Díaz, un cobro anónimo y un cierre ficticio en pesos y dólares.");
     }
