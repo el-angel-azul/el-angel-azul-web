@@ -1572,3 +1572,6 @@ Caja permite cargar al formulario el total vencido en pesos para una
 cuenta suspendida. El operador revisa el importe y guarda el cobro. Chrome
 comprobó que el atajo usa $248.000 del saldo vencido, conserva el proceso
 separado de imputación y permite después rehabilitar. Pasaron los seis recorridos.
+Con cobros sin imputar, Caja prioriza el aviso para revisar esos cobros y
+oculta el atajo de cargar el total vencido. Chrome verificó el cambio al
+registrar el cobro y completó los seis recorridos de Caja.

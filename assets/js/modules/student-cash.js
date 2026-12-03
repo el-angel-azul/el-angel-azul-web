@@ -112,15 +112,16 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       if (!active()) return;
       const p=data.pasajero;
       const allocationHTML=allocations(data);
-      const overdue=data.mora?.estado==='suspendido' ? data.mora.vencido_centavos : null;
+      const hasUnallocatedPayments=BigInt(data.sin_imputar_centavos||0)>0n;
+      const overdue=data.mora?.estado==='suspendido'&&!hasUnallocatedPayments ? data.mora.vencido_centavos : null;
       client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         <p>${escape([p.numero_documento&&'Documento '+p.numero_documento,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),
           (p.contrato_individual||p.codigo_contrato)&&'Contrato '+(p.contrato_individual||p.codigo_contrato)].filter(Boolean).join(' · '))}</p>
         ${canOpenPassenger?`<a class="at-button at-secondary" href="#/admin/atencion?${escape(new URLSearchParams({vista:'pasajeros',id:p.id,seccion:'cuenta'}))}">Ver ficha del pasajero</a>`:''}
         ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
-        ${BigInt(data.sin_imputar_centavos||0)>0n&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
-        ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.</p>`:''}
+        ${hasUnallocatedPayments&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
+        ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. ${hasUnallocatedPayments?'Revisá e imputá los cobros registrados antes de volver a cobrar.':'Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.'}</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
