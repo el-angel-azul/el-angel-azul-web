@@ -1886,3 +1886,13 @@ turno, fecha de apertura y cierre y una fila por moneda. El archivo toma
 los importes del cierre guardado. En Chrome se comprobó el faltante de
 ARS 1,00 y el arqueo sin diferencia de USD 10,00 en el mismo turno
 ficticio. Pasaron los seis casos de Caja y 347 pruebas.
+
+### Copia local de demostración
+
+La revisión `f8c8c05` quedó disponible en la carpeta
+`/Users/agustinobregon/Documents/Codex/2026-11-17/vam/el-angel-azul-local`.
+La demo está separada de la rama de desarrollo y se puede iniciar con
+`PORT=0 npm run dev -- --libre --nucleo --mora`.
+En el puerto 52596 se verificaron el inicio, el administrador, las tres
+cuentas ficticias del contrato 66727, la chequera y la búsqueda de Bruno
+en Caja. Desde esa misma carpeta pasaron las 347 pruebas.
