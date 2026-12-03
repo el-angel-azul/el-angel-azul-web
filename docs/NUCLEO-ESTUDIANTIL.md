@@ -95,3 +95,10 @@ local descartable.
 Con `--comparar-copia copia.tar.gz` se puede cotejar contra una copia
 local generada por PGlite mediante `dumpDataDir()`. La herramienta carga
 la copia en memoria y conserva los archivos de entrada.
+
+### Practicar la recuperación de una aprobación incompleta
+
+Con `PORT=0 npm run dev -- --libre --aprobacion-parcial`, abrí Atención
+y elegí **Aprobaciones incompletas**. La ficha ficticia de Alicia tiene
+un pasajero guardado y un plan sin financiación configurada. Entrá en
+**Abrir revisión administrativa** y elegí **Completar aprobación**.

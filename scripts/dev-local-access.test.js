@@ -98,3 +98,14 @@ test("la demo de Ventas ofrece una reunión y una propuesta ficticias con el per
     assert.equal((await fetch(local.base+"/api/admin/caja")).status,403);
   } finally { await local.close(); }
 });
+
+test("la demo de Atención incluye una aprobación incompleta recuperable cuando se solicita", async () => {
+  const local=await abrirLocal("--libre","--aprobacion-parcial");
+  try {
+    const {rows}=await(await fetch(local.base+"/api/admin/atencion/fichas?estado=aprobacion_parcial")).json();
+    assert.deepEqual(rows.map(row=>row.nombre),["Alicia"]);
+    const detail=await(await fetch(local.base+"/api/admin/atencion/fichas/"+rows[0].id)).json();
+    assert.ok(detail.ficha.pasajero_aprobacion_parcial);
+    assert.equal(detail.plan.version,0);
+  } finally { await local.close(); }
+});

@@ -2204,3 +2204,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   unidad, los importes aplicados del portal y la ficha médica.
 - La cobertura local y los criterios que dependen de validación
   operativa figuran en [Criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
+
+### Demostración de aprobación incompleta
+
+- La demo tiene un escenario optativo con Alicia, un pasajero guardado
+  y una ficha pendiente de completar. La prueba local verificó el
+  acceso a la ficha, el vínculo detectado y que el plan de ejemplo
+  carece de financiación configurada.
