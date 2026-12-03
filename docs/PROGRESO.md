@@ -2309,3 +2309,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   pasajeros sin coincidencia. Se probó un cobro huérfano con una cuenta
   que coincidía en total, cuotas y pagos. El informe conservó esa
   coincidencia individual y marcó el archivo para revisión.
+
+### Criterios de automatización
+
+- Los [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md) vinculan las
+  automatizaciones del objetivo maestro con sus pruebas y los insumos
+  pendientes. El aviso de mora en pantalla y el envío por correo quedan
+  registrados como verificaciones diferentes.

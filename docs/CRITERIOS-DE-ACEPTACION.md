@@ -58,3 +58,15 @@
 - La comparación del acceso con Hostinger produjo imágenes idénticas
   a 1440 y 390 px. La comparación del panel autenticado requiere una
   sesión de la empresa y sigue pendiente.
+
+## Automatizaciones del objetivo maestro
+
+| Proceso | Cuándo se ejecuta y cómo se verificó | Pendiente de validación |
+|---|---|---|
+| Fichas, numeración, contrato individual y cuotas | El envío de ficha controla duplicados. La aprobación vincula pasajero y tutor, asigna correlativos y confirma la cuenta en una transacción. [Envío concurrente](../scripts/doble-envio.test.js), [aprobación HTTP](../scripts/attention.test.js) y [recorrido presencial](../scripts/e2e/alta-presencial.e2e.js) | Conciliar correlativos anteriores y resolver el tratamiento de aprobaciones históricas incompletas con financiación |
+| Chequera, vencimientos, recargos y estados financieros | El cronograma confirmado alimenta la chequera y sus saldos. Las pruebas ejercitan ambos vencimientos, imputación, anulación y consulta individual. [Cuentas](../scripts/e2e/cuentas.e2e.js), [portal](../scripts/e2e/portal.e2e.js) y [cartera](../scripts/student-accounts.test.js) | Confirmar la regla empresarial del segundo vencimiento y contrastar la chequera contra documentos históricos |
+| Cobranzas y arqueo | Caja registra el cobro, genera su comprobante y deriva los saldos y totales del turno. Se verifica el reintento con la misma operación. [Caja en Chrome](../scripts/e2e/caja.e2e.js) y [Caja en servidor](../scripts/cash-register.test.js) | Cotejar comprobantes, extractos y cierres con la agencia |
+| Morosidad y alertas | La mora se calcula al consultar la cuenta con la regla y el calendario del contrato. Atención, Caja, Mi viaje y el control de salida muestran el estado correspondiente. [Mora](../scripts/student-delinquency.test.js), [Atención](../scripts/e2e/atencion-mora.e2e.js) y [Operaciones](../scripts/e2e/operaciones.e2e.js) | Completar calendarios reales. El cálculo en pantalla acredita el aviso interno. El envío por correo queda pendiente |
+| Liberados | Se proyectan por contrato. La confirmación exige la revisión vigente y la asignación queda registrada. [Verificación de reglas y asignación](../scripts/student-benefits.test.js) | Confirmar umbrales y efecto financiero por contrato |
+| Documentación y control previo al viaje | Los requisitos publicados se comparan con la documentación del pasajero. El padrón operativo refleja pendientes y el estado del pasajero. [Información contractual](../scripts/contract-information.test.js) y [control previo](../scripts/e2e/operaciones.e2e.js) | Validar requisitos y formatos con el equipo operativo |
+| Reportes | Los informes comerciales, financieros y operativos consultan los registros guardados y aplican filtros de acceso. [Comercial y contratos](../scripts/attention.test.js), [Caja](../scripts/cash-register.test.js) y [Operaciones](../scripts/e2e/operaciones.e2e.js) | Conciliar contra los registros históricos y reportes de la agencia |
