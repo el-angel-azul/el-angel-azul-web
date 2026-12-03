@@ -70,10 +70,10 @@ Sin nombres, `npm run test:e2e` ejecuta todos los archivos de
 la ruta local de la biblioteca XLSX que usa el panel para probar la
 exportación. Los escenarios abren servidores propios en loopback.
 
-### Concurrencia de Atención, Caja y ficha médica en PostgreSQL local
+### Concurrencia de Atención, Caja, ficha médica y portal en PostgreSQL local
 
 Con `initdb` y `pg_ctl` instalados, ejecutar
-`EAA_TEST_POSTGRES_LOCAL=1 node --test --import ./scripts/helpers/sin-secretos.js scripts/attention.test.js scripts/cash-register.test.js scripts/medical-record.test.js`.
+`EAA_TEST_POSTGRES_LOCAL=1 node --test --import ./scripts/helpers/sin-secretos.js scripts/attention.test.js scripts/cash-register.test.js scripts/medical-record.test.js scripts/passenger-portal.test.js`.
 Cada archivo aplica las migraciones en un clúster temporal con socket Unix privado
 y datos ficticios. Si los binarios no están en PATH, indicar su carpeta con
 `EAA_TEST_POSTGRES_BIN`.

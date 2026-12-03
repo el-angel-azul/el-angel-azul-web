@@ -8,7 +8,9 @@ async function invite(id=pax[0],who=guardian){const response=await request(`/api
 async function access(token){return request('/api/portal/acceso',{token},null);}
 const FIRMA='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 test.before(async()=>{
- pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+ pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+  ?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
+ db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
  admin=cookieOf(await request('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD},null));agency=cookieOf(await request('/api/admin/login',{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD},null));
  school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio portal') returning id")).rows[0].id;
  const trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,anio,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027',2027,'activo') returning id")).rows[0].id;
@@ -89,6 +91,42 @@ test('la chequera PDF descarga solo la cuenta confirmada del pasajero propio',as
  const parsed=await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer());
  assert.equal(parsed.getTitle(),'Chequera de cuotas');
  assert.equal(parsed.getPageCount(),1);
+});
+if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') test('el portal conserva el mismo saldo e historial si Caja confirma otro cobro entre las lecturas',async()=>{
+ const url=`/api/portal/pasajeros/${pax[0]}/cuenta?incluir=pagos`;
+ const before=await (await request(url,null,cookie)).json();
+ assert.ok(before.cuenta);
+ const operationId=require('node:crypto').randomUUID();
+ let committed=false;
+ db.__test.setPool({...pool,connect:async()=>{
+  const client=await pool.connect();
+  return {
+   release:()=>client.release(),
+   query:async(sql,values)=>{
+    if(!committed&&sql.includes('cotizacion_micros::text')&&sql.includes('from pagos_manuales where pasajero_id=$1')){
+     await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,moneda,monto_centavos,medio,concepto,actor_username)
+       values($1,$2,current_date,'ARS',151,'efectivo','Cobro ficticio concurrente','admin')`,[operationId,pax[0]]);
+     committed=true;
+    }
+    return client.query(sql,values);
+   }
+  };
+ }});
+ try {
+  const concurrent=await request(url,null,cookie);
+  assert.equal(concurrent.status,200);
+  assert.equal(committed,true);
+  const sameSnapshot=await concurrent.json();
+  assert.equal(sameSnapshot.pagado_centavos,before.pagado_centavos);
+  assert.equal(sameSnapshot.saldo_centavos,before.saldo_centavos);
+  assert.deepEqual(sameSnapshot.pagos,before.pagos);
+  const after=await (await request(url,null,cookie)).json();
+  assert.equal(BigInt(after.pagado_centavos)-BigInt(before.pagado_centavos),151n);
+  assert.ok(after.pagos.some(row=>row.id===operationId));
+ } finally {
+  db.__test.setPool(pool);
+  await pool.query('delete from pagos_manuales where id=$1',[operationId]);
+ }
 });
 test('el tutor consulta solicitudes propias con fechas locales y sin notas de Atención',async()=>{
  const path=id=>`/api/portal/pasajeros/${id}/solicitudes`;

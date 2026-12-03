@@ -1817,3 +1817,9 @@ mezclar dos versiones en la pantalla. La comparación HTTP confirmó
 los mismos movimientos que la consulta individual y el rechazo para
 otro pasajero. Pasaron 347 pruebas y las suites de portal y alta
 presencial en Chrome.
+
+En PostgreSQL 16 local se confirmó un cobro ficticio en una segunda
+conexión entre la lectura del saldo y el historial. La respuesta en
+curso conservó los importes y movimientos anteriores. La consulta
+siguiente mostró el nuevo cobro y el saldo actualizado. Pasaron los
+14 casos del portal en PostgreSQL y los 13 habituales en PGlite.
