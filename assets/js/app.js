@@ -2419,6 +2419,7 @@
         if (state.unit !== unit) saveAdminMenu({unit});
         const categories = adminNavigation.visibleCategories(unit, role);
         const active = adminNavigation.activeDestination(categories, path, params);
+        const showBreadcrumbs = moduleId !== "turismo" || params.get("vista") !== "reservas";
         const expanded = state.expanded?.[unit] || [];
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
@@ -2474,10 +2475,10 @@
                 </div>
               </aside>
               <div class="admin-main" id="admin-content" tabindex="-1">
-                <nav class="admin-breadcrumbs" aria-label="Ruta de navegación"><ol>
+                ${showBreadcrumbs ? `<nav class="admin-breadcrumbs" aria-label="Ruta de navegación"><ol>
                   <li><a href="${adminRouteHref(unitPath(unit))}">${adminNavigation.unitNames[unit]}</a></li>
                   ${active ? `<li ${!active.link ? 'aria-current="page"' : ""}>${active.category.label}</li>${active.link ? `<li aria-current="page">${active.link.title}</li>` : ""}` : ""}
-                </ol></nav>
+                </ol></nav>` : ""}
 
                 ${googleSheetsSyncState.status === "error" ? `<section class="admin-turismo-panel admin-form-error" role="alert"><strong>Revisá la conexión antes de seguir</strong><p>${escapeHtml(googleSheetsSyncState.message)}</p><p>Conservá lo que escribiste. Si el error indica que otro usuario modificó el registro, recargá la página antes de volver a editar.</p></section>` : ""}
                 ${adminModuleOf(moduleId)?.children ? `
