@@ -174,6 +174,13 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(second.cierres.length,2);
     assert.equal(new Set([...first.cierres,...second.cierres].map(row=>row.id)).size,22);
     assert.ok([...first.cierres,...second.cierres].every(row=>new Date(row.cerrada_en).toISOString()==='2027-08-02T02:59:00.000Z'));
+    assert.deepEqual(first.resumen,second.resumen);
+    assert.deepEqual(first.resumen.find(row=>row.medio==='qr'),{
+      moneda:'ARS',medio:'qr',ingresos:String(3321*22),egresos:'0',devoluciones:'0'
+    });
+    assert.deepEqual(first.resumen.find(row=>row.moneda==='USD'),{
+      moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),devoluciones:'0'
+    });
     assert.deepEqual(first.cierres[0].arqueo,history[0].arqueo);
 
   } finally {

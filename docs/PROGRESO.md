@@ -312,3 +312,12 @@ medios de cobro, egresos y devoluciones. El índice 0034 cubre el orden del
 historial. La suite local pasó 314/314 y comprueba acceso, fechas inválidas,
 límite de medianoche y paginación sin duplicados con cierres simultáneos.
 La demo 3083 incluye un cierre ficticio creado desde la API local.
+
+### Totales de Caja por período
+
+Historial de cierres muestra ingresos, egresos y devoluciones por moneda
+y medio para todas las fechas seleccionadas. Los totales salen de los
+arqueos guardados, abarcan todas las páginas y conservan centavos exactos.
+Las correcciones posteriores se siguen consultando en su historial.
+La suite local pasó 314/314. Demo 3084 con dos cierres ficticios que muestran
+Mercado Pago, QR y egresos en efectivo.

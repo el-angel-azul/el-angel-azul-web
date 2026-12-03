@@ -2,7 +2,11 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
 }[char]));
 const means = {efectivo:'Efectivo', transferencia:'Transferencia', tarjeta:'Tarjeta', mercado_pago:'Mercado Pago', qr:'QR de otro proveedor', otro:'Otro'};
-const amount = value => (Number(value) / 100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const amount = value => {
+  const cents = BigInt(value);
+  const absolute = cents < 0n ? -cents : cents;
+  return (cents < 0n ? '-' : '')+(absolute/100n).toLocaleString('es-AR')+','+String(absolute%100n).padStart(2,'0');
+};
 const date = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 
 async function request(action, body) {
@@ -168,6 +172,16 @@ function closedSession(session) {
   </details>`;
 }
 
+function closedSummary(rows) {
+  if (!rows.length) return '';
+  return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>Totales de los cierres del período</caption>
+    <thead><tr><th>Moneda</th><th>Medio</th><th>Ingresos</th><th>Egresos</th><th>Devoluciones</th></tr></thead>
+    <tbody>${rows.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${escape(means[row.medio] || row.medio)}</td>
+      <td>${amount(row.ingresos)}</td><td>${amount(row.egresos)}</td><td>${amount(row.devoluciones)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
 function bindHistory(panel) {
   const form = panel.querySelector('form');
   const results = panel.querySelector('[data-cash-history-results]');
@@ -181,8 +195,8 @@ function bindHistory(panel) {
     try {
       const query = new URLSearchParams(filters);
       query.set('pagina',page);
-      const {cierres,pagina,haySiguiente} = await request('/cierres?'+query);
-      results.innerHTML = `${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      const {cierres,pagina,haySiguiente,resumen} = await request('/cierres?'+query);
+      results.innerHTML = `${closedSummary(resumen)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
