@@ -57,6 +57,7 @@ async function run() {
     await client.getByRole('link',{name:/Lucía/}).click();
     const collection=client.locator('[data-collect]');
     await collection.waitFor();
+    await client.getByText(/Documento .* · Colegio ficticio Villa Carlos Paz 6° A · Contrato 66727-01/).waitFor();
     assert.equal(await collection.getByRole('button').isDisabled(),true);
     assert.equal(await client.getByRole('link',{name:'Ver ficha del pasajero'}).count(),0);
 

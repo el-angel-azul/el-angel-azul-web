@@ -1520,3 +1520,6 @@ Ambos casos pasaron en PGlite y PostgreSQL 16 con datos ficticios.
 La búsqueda de Caja muestra curso, división y viaje junto al tutor y al
 contrato individual. Chrome verificó esos datos en el resultado de Lucía
 y aprobó los seis recorridos de Caja.
+El formulario de cobro conserva a la vista documento, colegio, curso,
+división y contrato del pasajero. El recorrido de Caja en Chrome verificó
+los datos después de abrir la ficha desde el buscador.
