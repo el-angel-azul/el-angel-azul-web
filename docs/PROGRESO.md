@@ -2583,3 +2583,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - El cotejo con archivos históricos, la comparación del panel
   autenticado en Hostinger y las reglas de negocio pendientes
   requieren los insumos indicados en el registro de decisiones.
+- Atención muestra qué contrato limita la búsqueda al abrir cobros
+  sin imputar. Se puede quitar ese filtro y conservar el de cobros.
+  Pasaron 21 pruebas de Atención y 12 recorridos de Cuentas en Chrome
+  con PostgreSQL temporal, incluido volver de la chequera y quitar
+  el contrato sin perder el motivo de la consulta.

@@ -135,6 +135,15 @@ test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta
 test('consulta refleja cobros reales del libro y distingue cuotas sin imputar, sin permitir registrarlos desde Atención',async()=>{
  const r=await request('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:'2026-12-02',monto:'50',medio:'efectivo',concepto:'PRUEBA LOCAL de consulta',referencia:''},admin);assert.equal(r.status,201,await r.clone().text());
  const data=await get('/pasajeros/'+pax);assert.equal(data.pagos.length,1);assert.equal(data.cuenta.pagado_centavos,'5000');assert.equal(data.cuenta.saldo_centavos,'235000');assert.equal(data.cuenta.sin_imputar_centavos,'5000');assert.equal(data.cuenta.cuotas[0].pendiente_centavos,'10000');
+ const pending='/pasajeros?pendiente=imputacion&contrato=';
+ const matches=await get(pending+contract);
+ assert.deepEqual(matches.rows.map(row=>row.id),[pax]);
+ assert.equal(matches.contrato,'66727');
+ const empty=await get(pending+contract+'&q=sin-coincidencia');
+ assert.deepEqual(empty.rows,[]);
+ assert.equal(empty.contrato,'66727');
+ assert.deepEqual((await get(pending+randomUUID())).rows,[]);
+ assert.equal((await request('/api/admin/atencion'+pending+'incorrecto')).status,400);
  const statement=await get('/contratos/'+contract+'/cuenta');
  const directory=await get('/contratos/listado?q=66727');
  assert.equal(statement.pagado,'5000');
