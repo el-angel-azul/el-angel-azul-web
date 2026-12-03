@@ -93,6 +93,12 @@ for (const username of String(process.env.EAA_ATENCION_USERS || '').split(',').m
   if (!/^agente[1-5]$/.test(username)) throw new Error('EAA_ATENCION_USERS admite únicamente agente1 a agente5.');
   ADMIN_USERS[username].role = 'atencion';
 }
+for (const username of String(process.env.EAA_VENTAS_USERS || '').split(',').map(value=>value.trim()).filter(Boolean)) {
+  if (!/^agente[1-5]$/.test(username) || ADMIN_USERS[username].role==='atencion') {
+    throw new Error('EAA_VENTAS_USERS admite agentes que no estén asignados a Atención.');
+  }
+  ADMIN_USERS[username].role='vendedor';
+}
 const adminSessions = new Map();
 
 // SEGURIDAD: antes /api/admin/login no tenía ningún límite de intentos -
@@ -1496,6 +1502,35 @@ async function handleStudentAccounts(req, res, url) {
 const groupContract = require('./lib/group-contract');
 const withdrawals = require('./lib/student-withdrawals');
 
+const commercial = require('./lib/student-commercial');
+
+async function handleCommercial(req,res,url) {
+  const session=currentAdminSession(req);
+  if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a Comercial.'});
+  if (!['admin','vendedor'].includes(session.role)) return json(res,403,{ok:false,error:'Tu cuenta no tiene acceso a Comercial.'});
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Comercial requiere la base de datos habilitada.'});
+  if (req.method==='POST' && requireSameOrigin(req,res)) return;
+  const base='/api/admin/comercial';
+  const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
+  const sellers=Object.keys(ADMIN_USERS).filter(user=>['admin','vendedor'].includes(ADMIN_USERS[user].role));
+  try {
+    if (req.method==='GET' && url.pathname===base+'/colegios')
+      return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
+    if (req.method==='GET' && url.pathname===base)
+      return json(res,200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),vendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='POST' && (id || url.pathname===base)) {
+      const body=(await readJsonBody(req,10000))||{};
+      const result=id ? await commercial.record(id,body,session,sellers) : await commercial.create(body,session,sellers);
+      return json(res,result.creada?201:200,{ok:true,...result});
+    }
+    return json(res,404,{ok:false,error:'No encontramos esa sección comercial.'});
+  } catch (error) {
+    if (error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    throw error;
+  }
+}
+
 async function handleAttention(req,res,url) {
  const session=currentAdminSession(req);
  if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para acceder a Atención."});
@@ -1579,6 +1614,12 @@ function createAppServer() {
           (req.method==='GET' && /^\/api\/admin\/fichas\/[0-9a-f-]+\/pdf$/.test(url.pathname));
         if(!allowed)return json(res,403,{ok:false,error:"Atención no puede realizar esta operación. Los cobros y cambios financieros se gestionan en Caja."});
       }
+      if (attentionSession?.role==='vendedor' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
+        const allowed=url.pathname==='/api/admin/comercial' || url.pathname.startsWith('/api/admin/comercial/') ||
+          ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
+        if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
+      }
+      if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
       if(url.pathname==='/api/admin/atencion'||url.pathname.startsWith('/api/admin/atencion/'))return await handleAttention(req,res,url);
       if (url.pathname === "/api/public/paquetes" && req.method === "GET") {
         return json(res, 200, { ok: true, paquetes: await catalog.list(url.searchParams) });

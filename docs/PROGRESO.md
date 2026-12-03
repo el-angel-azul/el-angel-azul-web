@@ -330,3 +330,19 @@ La ruta verifica el vínculo entre pasajero y pago, reutiliza el PDF de
 Caja y conserva la marca de anulación. La consulta no concede acceso al
 libro de Caja ni acciones de cobro. Suite local 314/314 y descarga ficticia
 comprobada en la demo 3085.
+
+### Cartera comercial estudiantil
+
+Comercial reúne oportunidades por colegio y vendedor, con búsqueda, filtros
+y registro de contactos, reuniones, propuestas y cierre. Administración
+puede asignar una cartera. Las cuentas asignadas a Ventas por
+`EAA_VENTAS_USERS` ven solo sus oportunidades y quedan restringidas a
+Comercial. Una oportunidad ganada se vincula a un contrato grupal activo
+del mismo colegio, sin modificar sus precios ni financiación.
+
+La migración 0035 vincula el padrón y los contratos existentes y protege
+el historial de actividades. La suite local cubre permisos, origen,
+reintentos, versiones, cierre y pertenencia del contrato. En la demo 3086
+se verificó en el navegador la creación de una oportunidad y el registro
+de una reunión ficticia. Queda desarrollar la agenda de reuniones y los
+documentos de propuesta dentro del mismo circuito.

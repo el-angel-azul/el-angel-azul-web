@@ -67,7 +67,7 @@
       }
 
       function isAdminPath(path) {
-        return path === "/admin/atencion" || path === "/admin" ||
+        return path === "/admin/comercial" || path === "/admin/atencion" || path === "/admin" ||
           path === "/admin-turismo" ||
           path === "/admin/turismo" ||
           path === "/admin/fichas" ||
@@ -2145,6 +2145,7 @@
 
 
       const adminModules = [
+        { id:"comercial", label:"Comercial estudiantil", path:"/admin/comercial", icon:"assignment", adminOnly:true },
         { id:"atencion", label:"Atención estudiantil", path:"/admin/atencion", icon:"assignment", adminOnly:true },
         {
           id: "home",
@@ -2233,6 +2234,7 @@
 
       function adminVisibleModules() {
         const role = String(adminSession?.role || "admin").toLowerCase();
+        if (role === "vendedor") return adminModules.filter((module) => module.id === "comercial");
         if (role === "atencion") return adminModules.filter((module) => module.id === "atencion");
         return adminModules.filter((module) => !module.adminOnly || role === "admin");
       }
@@ -9253,6 +9255,24 @@ ${renderTutorReviewForm(tutor)}
           }
           if (session.role === "atencion" && path !== "/admin/atencion") {
             location.replace(adminRouteHref("/admin/atencion"));
+            return;
+          }
+          if (session.role === "vendedor" && path !== "/admin/comercial") {
+            location.replace(adminRouteHref("/admin/comercial"));
+            return;
+          }
+          if (path === "/admin/comercial") {
+            const root = document.getElementById("app");
+            try {
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=1"),loadAttentionResources()]);
+              if (currentPath() !== path) return;
+              await mountCommercial(root, html => {
+                root.innerHTML = renderAdminShell("comercial", html);
+                bindAdminShell();
+              });
+            } catch (error) {
+              if (currentPath() === path) root.innerHTML = `<section class="layout"><h1>Comercial estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p></section>`;
+            }
             return;
           }
           if (path === "/admin/atencion") {

@@ -1,0 +1,130 @@
+const api='/api/admin/comercial';
+const route='#/admin/comercial';
+const states={contacto:'Contacto',reunion:'Reunión',propuesta:'Propuesta',ganada:'Ganada',perdida:'Perdida',asignacion:'Asignación'};
+const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const options=(entries,current='')=>entries.map(([value,label])=>`<option value="${escape(value)}" ${value===current?'selected':''}>${escape(label)}</option>`).join('');
+const link=values=>route+'?'+new URLSearchParams(values);
+const date=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
+
+async function request(path,body) {
+  const response=await fetch(api+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const data=await response.json();
+  if (!response.ok) throw new Error(data.error||'No pudimos consultar Comercial.');
+  return data;
+}
+
+function bindSave(form,save) {
+  const id=crypto.randomUUID();
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button[type=submit]');
+    const message=form.querySelector('[role=alert]');
+    button.disabled=true;
+    message.textContent='';
+    try {
+      await save({...Object.fromEntries(new FormData(form)),id});
+    } catch (error) {
+      message.textContent=error.message;
+    } finally { button.disabled=false; }
+  };
+}
+
+export async function mountCommercial(root,renderShell) {
+  const hash=location.hash;
+  const params=new URLSearchParams(hash.split('?')[1]||'');
+  renderShell('<section class="attention"><div class="at-content" aria-busy="true"><p role="status">Consultando Comercial…</p></div></section>');
+  const content=root.querySelector('.at-content');
+  const show=html=>{
+    if (location.hash!==hash || !content.isConnected) return false;
+    content.innerHTML=html;
+    content.setAttribute('aria-busy','false');
+    return true;
+  };
+  const id=params.get('id');
+  if (id) {
+    const {oportunidad:row,vendedores}=await request('/'+encodeURIComponent(id));
+    const entries=Object.entries(states).filter(([key])=>
+      (key!=='asignacion'||vendedores.length) && (key!=='ganada'||row.contratos_disponibles.length));
+    if (!show(`<a class="at-back" href="${route}">Volver a oportunidades</a>
+      <h1>${escape(row.titulo)}</h1><p>${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>
+      ${row.codigo_contrato?`<p>Contrato grupal: <strong>${escape(row.codigo_contrato)}</strong></p>`:''}
+      ${['ganada','perdida'].includes(row.estado)?'':`<section class="at-section">
+        <h2>Registrar actividad</h2>
+        <form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+          <label>Tipo<select name="tipo">${options(entries)}</select></label>
+          <label data-contract hidden>Contrato grupal<select name="contratoId" disabled>
+            <option value="">Seleccioná un contrato</option>
+            ${options(row.contratos_disponibles.map(ct=>[ct.id,[ct.codigo_contrato,ct.titulo,ct.curso,ct.division].filter(Boolean).join(' · ')]))}
+          </select></label>
+          <label data-seller hidden>Vendedor<select name="vendedor" disabled>${options(vendedores.map(v=>[v,v]),row.vendedor)}</select></label>
+          <label class="admin-payment-wide">Detalle<textarea name="detalle" required minlength="3" maxlength="2000"></textarea></label>
+          <div><button class="admin-pasajeros-primary" type="submit">Guardar actividad</button></div>
+        </fieldset><p role="alert"></p></form>
+        ${!row.contratos_disponibles.length?'<p>Para marcar la oportunidad como ganada debe haber un contrato grupal activo y disponible para este colegio.</p>':''}
+      </section>`}
+      <section class="at-section"><h2>Historial comercial</h2>
+        ${row.actividades.map(a=>`<article><h3>${escape(states[a.tipo])}</h3><p>${escape(a.detalle)}</p>
+          <small>${escape(date(a.creado_en))} · ${escape(a.actor)}${a.tipo==='asignacion'?' · '+escape(a.datos.vendedor):''}</small></article>`).join('')}
+      </section>`)) return;
+    const form=content.querySelector('form');
+    if (form) {
+      form.elements.tipo.onchange=()=>{
+        for (const [key,field,selector] of [['ganada','contratoId','[data-contract]'],['asignacion','vendedor','[data-seller]']]) {
+          const visible=form.elements.tipo.value===key;
+          form.querySelector(selector).hidden=!visible;
+          form.elements[field].disabled=!visible;
+          form.elements[field].required=visible;
+        }
+      };
+      bindSave(form,async values=>{
+        await request('/'+encodeURIComponent(id),{...values,version:row.version});
+        if (location.hash===hash) await mountCommercial(root,renderShell);
+      });
+    }
+    return;
+  }
+  const q=params.get('q')||'',state=params.get('estado')||'',offset=Number(params.get('offset')||0);
+  const {rows,next,vendedores}=await request('?'+new URLSearchParams({q,estado:state,offset}));
+  if (!show(`<h1>Comercial estudiantil</h1>
+    <details class="at-section"><summary>Nueva oportunidad</summary>
+      <form data-school-search class="admin-pasajeros-form"><label>Buscar colegio <input name="q" required minlength="2" maxlength="100"></label>
+        <button class="admin-pasajeros-secondary" type="submit">Buscar en el padrón</button><p role="status"></p></form>
+      <form data-create class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+        <label>Colegio<select name="colegioId" required><option value="">Buscá un colegio</option></select></label>
+        ${vendedores.length?`<label>Vendedor<select name="vendedor">${options(vendedores.map(v=>[v,v]))}</select></label>`:''}
+        <label>Título<input name="titulo" required minlength="3" maxlength="120"></label>
+        <label class="admin-payment-wide">Primer contacto<textarea name="detalle" required minlength="3" maxlength="2000"></textarea></label>
+        <div><button class="admin-pasajeros-primary" type="submit">Crear oportunidad</button></div>
+      </fieldset><p role="alert"></p></form>
+    </details>
+    <form data-filter class="admin-pasajeros-form"><label>Buscar oportunidad <input name="q" maxlength="100" value="${escape(q)}"></label>
+      <label>Estado <select name="estado"><option value="">Todos</option>${options(Object.entries(states).slice(0,5),state)}</select></label>
+      <button class="admin-pasajeros-secondary" type="submit">Filtrar</button></form>
+    <section class="at-section"><h2>Oportunidades</h2>
+      ${rows.map(row=>`<p><a href="${escape(link({id:row.id}))}">${escape(row.titulo)}</a> · ${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}
+      ${offset?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
+      ${next!==null?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,offset:next}))}">Siguiente</a>`:''}
+    </section>`)) return;
+  content.querySelector('[data-filter]').onsubmit=event=>{
+    event.preventDefault();
+    location.hash=link(new FormData(event.currentTarget));
+  };
+  const create=content.querySelector('[data-create]');
+  const school=content.querySelector('[data-school-search]');
+  school.onsubmit=async event=>{
+    event.preventDefault();
+    const button=school.querySelector('button'),message=school.querySelector('[role=status]');
+    button.disabled=true;
+    create.elements.colegioId.replaceChildren(new Option('Seleccioná un colegio',''));
+    try {
+      const {colegios}=await request('/colegios?'+new URLSearchParams(new FormData(school)));
+      for (const row of colegios) create.elements.colegioId.add(new Option(row.nombre,row.id));
+      message.textContent=colegios.length?`${colegios.length} colegios encontrados.`:'No encontramos colegios.';
+    } catch (error) { message.textContent=error.message; }
+    finally { button.disabled=false; }
+  };
+  bindSave(create,async values=>{
+    const result=await request('',values);
+    if (location.hash===hash) location.hash=link({id:result.id});
+  });
+}

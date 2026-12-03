@@ -1,15 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
-Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-atencion-local-42',EAA_AGENTE1_PASSWORD:'Prueba-atencion-agente-42',EAA_AGENTE2_PASSWORD:'Prueba-agencia-local-42',EAA_ATENCION_USERS:'agente1'});
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-atencion-local-42',EAA_AGENTE1_PASSWORD:'Prueba-atencion-agente-42',EAA_AGENTE2_PASSWORD:'Prueba-agencia-local-42',EAA_ATENCION_USERS:'agente1',EAA_VENTAS_USERS:'agente3',EAA_AGENTE3_PASSWORD:'Prueba-ventas-local-42'});
 const db=require('../lib/db'),{crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server'),fixture=require('./helpers/ficha-ficticia');
 const accounts=require('../lib/student-accounts');
-let pool,server,base,cookie,agency,admin,school,group,trip,contract,plan,fichaId,detail,pax,configured;
+let pool,server,base,cookie,agency,admin,seller,school,group,trip,contract,plan,fichaId,detail,pax,configured;
 async function request(path,body,session=cookie,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
 async function get(path){const r=await request('/api/admin/atencion'+path);assert.equal(r.status,200,await r.clone().text());return r.json();}
 async function review(body){return request('/api/admin/atencion/fichas/'+fichaId+'/revision',body);}
 const approval=()=>({estado:'aprobada',version:detail.version,familiaConfirmo:true,planCondicionesVersion:configured.version,planVersion:configured.planVersion});
 test.before(async()=>{
  pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
- for(const [user,key] of [['admin','EAA_ADMIN_PASSWORD'],['agente1','EAA_AGENTE1_PASSWORD'],['agente2','EAA_AGENTE2_PASSWORD']]){const r=await request('/api/admin/login',{username:user,password:process.env[key]},null);assert.equal(r.status,200);const c=r.headers.get('set-cookie').split(';')[0];if(user==='admin')admin=c;else if(user==='agente1')cookie=c;else agency=c;}
+ for(const [user,key] of [['admin','EAA_ADMIN_PASSWORD'],['agente1','EAA_AGENTE1_PASSWORD'],['agente2','EAA_AGENTE2_PASSWORD'],['agente3','EAA_AGENTE3_PASSWORD']]){const r=await request('/api/admin/login',{username:user,password:process.env[key]},null);assert.equal(r.status,200);const c=r.headers.get('set-cookie').split(';')[0];if(user==='admin')admin=c;else if(user==='agente1')cookie=c;else if(user==='agente2')agency=c;else seller=c;}
  school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio Atención') returning id")).rows[0].id;
  trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027','activo') returning id")).rows[0].id;
  group=(await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5°','A') returning id",[trip,school])).rows[0].id;
@@ -231,4 +231,44 @@ test('Caja registra una devolución exacta una sola vez y la conserva en el arqu
  assert.equal(registro.arqueo.devoluciones[0].solicitud_id,pending.solicitud_id);
  assert.equal((await request(route,data,agency)).status,200);
  await assert.rejects(pool.query('delete from caja_devoluciones where solicitud_id=$1',[pending.solicitud_id]),/revisión/);
+});
+
+test('Comercial limita la cartera a su vendedor y conserva el recorrido hasta un contrato grupal',async()=>{
+ const root='/api/admin/comercial';
+ const id=randomUUID(),otherId=randomUUID();
+ const create={id,colegioId:school,titulo:'Promoción ficticia',detalle:'Primer contacto presencial',vendedor:'agente3'};
+ assert.equal((await request(root,null,null)).status,401);
+ assert.equal((await request(root,null,agency)).status,403);
+ assert.equal((await request('/api/admin/caja',null,seller)).status,403);
+ assert.equal((await request(root,create,admin,'https://ajeno.invalid')).status,403);
+ assert.equal((await request(root,create,admin)).status,201);
+ assert.equal((await request(root,create,admin)).status,200);
+ assert.equal((await request(root,{...create,id:otherId,vendedor:'admin'},admin)).status,201);
+ const list=await (await request(root+'?q=ficticia',null,seller)).json();
+ assert.deepEqual(list.rows.map(row=>row.id),[id]);
+ assert.equal((await request(root+'/'+otherId,null,seller)).status,404);
+ const path=root+'/'+id;
+ const catalog=await (await request(root+'/colegios?q=ficticio',null,seller)).json();
+ assert.ok(catalog.colegios.some(row=>row.id===school));
+ const detail=await (await request(path,null,seller)).json();
+ assert.ok(detail.oportunidad.contratos_disponibles.some(row=>row.id===contract));
+ const meeting={id:randomUUID(),version:1,tipo:'reunion',detalle:'Reunión con responsables del colegio'};
+ assert.equal((await request(path,{...meeting,tipo:'asignacion',vendedor:'admin'},seller)).status,403);
+ assert.equal((await request(path,meeting,seller)).status,201);
+ assert.equal((await request(path,{...meeting,id:randomUUID()},seller)).status,409);
+ const proposal={id:randomUUID(),version:2,tipo:'propuesta',detalle:'Propuesta presentada al colegio'};
+ assert.equal((await request(path,proposal,seller)).status,201);
+ const won={id:randomUUID(),version:3,tipo:'ganada',detalle:'Colegio confirmó el contrato grupal',contratoId:contract};
+ assert.equal((await request(path,{...won,contratoId:randomUUID()},seller)).status,409);
+ const accepted=await request(path,won,seller);
+ assert.equal(accepted.status,201,await accepted.clone().text());
+ assert.equal((await request(path,won,seller)).status,200);
+ assert.equal((await request(path,meeting,seller)).status,200);
+ assert.equal((await request(path,{...proposal,id:randomUUID(),version:4},seller)).status,409);
+ const response=await request(path,null,seller);
+ const {oportunidad}=await response.json();
+ assert.equal(oportunidad.codigo_contrato,'66727');
+ assert.equal(oportunidad.estado,'ganada');
+ assert.deepEqual(oportunidad.actividades.map(row=>row.tipo),['ganada','propuesta','reunion','contacto']);
+ await assert.rejects(pool.query('delete from actividades_comerciales where id=$1',[proposal.id]),/historial comercial/);
 });
