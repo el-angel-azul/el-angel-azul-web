@@ -99,6 +99,12 @@ for (const username of String(process.env.EAA_VENTAS_USERS || '').split(',').map
   }
   ADMIN_USERS[username].role='vendedor';
 }
+for (const username of String(process.env.EAA_CAJA_USERS || '').split(',').map(value=>value.trim()).filter(Boolean)) {
+  if (!/^agente[1-5]$/.test(username) || !['agencia','caja'].includes(ADMIN_USERS[username].role)) {
+    throw new Error('EAA_CAJA_USERS admite agentes sin otro rol específico.');
+  }
+  ADMIN_USERS[username].role='caja';
+}
 const adminSessions = new Map();
 
 // SEGURIDAD: antes /api/admin/login no tenía ningún límite de intentos -
@@ -1275,12 +1281,24 @@ async function sendPaymentReceipt(req, res, payment) {
 async function handleCashRegister(req, res, url) {
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, {ok:false,error:"Iniciá sesión para consultar Caja."});
-  if (!["admin","agencia"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso a Caja."});
+  if (!["admin","agencia","caja"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso a Caja."});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, {ok:false,error:"Caja requiere la base de datos habilitada."});
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
+  if (req.method === "GET" && url.pathname === "/api/admin/caja/pasajeros") {
+    return json(res,200,{ok:true,...await cashRegister.findPassengers(url.searchParams)});
+  }
   if (req.method === "GET" && url.pathname === "/api/admin/caja") return json(res, 200, {ok:true,...await cashRegister.status()});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/cierres") return json(res,200,{ok:true,...await cashRegister.closedSessions(url.searchParams)});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/devoluciones") return json(res,200,{ok:true,devoluciones:await cashRegister.pendingRefunds()});
+  const student=/^\/api\/admin\/caja\/pasajeros\/([0-9a-f-]{36})(\/cobrar)?$/i.exec(url.pathname);
+  if (req.method === "GET" && student && !student[2]) {
+    return json(res,200,{ok:true,...await cashRegister.studentDetail(student[1])});
+  }
+  if (req.method === "POST" && student?.[2]) {
+    const body=await readJsonBody(req,10000);
+    const result=await paymentsLedger.create({...body,pasajeroId:student[1]},session.user,false,true);
+    return json(res,result.creado?201:200,{ok:true,...result});
+  }
   if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,transferencias:await cashRegister.transfers()});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/comprobantes") return json(res,200,{ok:true,comprobantes:await documents.paymentEvidence()});
   const proof = /^\/api\/admin\/caja\/comprobantes\/([^/]+)\/revisar$/.exec(url.pathname);
@@ -1295,7 +1313,7 @@ async function handleAdminPayments(req, res, url) {
   const path = tourism ? url.pathname.replace("/api/admin/caja/turismo","/api/admin/pagos") : url.pathname;
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, { ok: false, error: "Iniciá sesión para ver los pagos." });
-  if (tourism && !["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a cobranzas de Turismo."});
+  if (tourism && !["admin","agencia","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a cobranzas de Turismo."});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, { ok: false, error: "Los pagos manuales requieren la base de datos habilitada." });
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   try {
@@ -1305,17 +1323,17 @@ async function handleAdminPayments(req, res, url) {
       return json(res, 200, {ok:true,pagos,paquetes});
     }
     if (path === "/api/admin/pagos" && req.method === "POST") {
-      const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user,tourism);
+      const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user,tourism,session.role==="caja");
       return json(res, result.creado ? 201 : 200, { ok: true, ...result });
     }
     const receipt = /^\/api\/admin\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(path);
     if (receipt && req.method === "GET") {
-      if (!["admin", "agencia"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso al comprobante."});
+      if (!["admin", "agencia", "caja"].includes(session.role)) return json(res, 403, {ok:false,error:"Tu cuenta no tiene acceso al comprobante."});
       return sendPaymentReceipt(req, res, await paymentsLedger.receipt(receipt[1],tourism));
     }
     const match = path.match(/^\/api\/admin\/pagos\/([^/]+)\/anular$/);
     if (match && req.method === "POST") {
-      if (session.role !== "admin") return json(res, 403, { ok: false, error: "Solo el administrador puede anular pagos." });
+      if (!["admin","caja"].includes(session.role)) return json(res, 403, { ok: false, error: "Tu cuenta no puede anular pagos." });
       const pago = await paymentsLedger.annul(match[1], await readJsonBody(req, 10000), session.user,tourism);
       return json(res, 200, { ok: true, pago });
     }
@@ -1370,7 +1388,7 @@ async function handleDocuments(req,res,url) {
     const portalList=/^\/api\/portal\/pasajeros\/([^/]+)\/documentos$/.exec(url.pathname);
     const download=adminRoute?/^\/api\/admin\/documentos\/([^/]+)\/archivo$/.exec(url.pathname):/^\/api\/portal\/pasajeros\/([^/]+)\/documentos\/([^/]+)\/archivo$/.exec(url.pathname);
     if(download&&req.method==="GET") {
-      const file=await documents.download(safeDecode(download[adminRoute?1:2]),{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),actor:admin?.user});
+      const file=await documents.download(safeDecode(download[adminRoute?1:2]),{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja"});
       const filename=encodeURIComponent(file.nombre).replace(/[!'()*]/g,char=>"%"+char.charCodeAt(0).toString(16));
       res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
     }
@@ -1476,7 +1494,7 @@ async function handleStudentAccounts(req, res, url) {
     }
     const release = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([^/]+)\/rehabilitar$/.exec(url.pathname);
     if (release && req.method === "POST") {
-      if (!["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no puede rehabilitar viajes."});
+      if (!["admin","agencia","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no puede rehabilitar viajes."});
       return json(res,201,{ok:true,rehabilitacion:await studentAccounts.rehabilitate(safeDecode(release[1]),body,session.user)});
     }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
@@ -1630,6 +1648,14 @@ function createAppServer() {
           (req.method==='POST' && url.pathname==='/api/public/fichas') ||
           (req.method==='GET' && /^\/api\/admin\/fichas\/[0-9a-f-]+\/pdf$/.test(url.pathname));
         if(!allowed)return json(res,403,{ok:false,error:"Atención no puede realizar esta operación. Los cobros y cambios financieros se gestionan en Caja."});
+      }
+      if (attentionSession?.role==='caja' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
+        const allowed=/^\/api\/admin\/caja(?:\/|$)/.test(url.pathname) ||
+          /^\/api\/admin\/pagos\/[a-f0-9-]{36}\/(?:anular|comprobante\.pdf)$/i.test(url.pathname) ||
+          ['/api/admin/me','/api/admin/logout','/api/admin/login','/api/admin/finanzas/imputaciones'].includes(url.pathname) ||
+          (req.method==='POST' && /^\/api\/admin\/finanzas\/mora\/pasajeros\/[a-f0-9-]{36}\/rehabilitar$/i.test(url.pathname)) ||
+          (req.method==='GET' && /^\/api\/admin\/documentos\/[a-f0-9-]{36}\/archivo$/i.test(url.pathname));
+        if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Caja.'});
       }
       if (attentionSession?.role==='vendedor' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname==='/api/admin/comercial' || url.pathname.startsWith('/api/admin/comercial/') ||

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 Object.assign(process.env, {
   NODE_ENV:'test', DATABASE_URL:'pglite-en-memoria', EAA_POSTGRES_MIGRATION_ENABLED:'true',
-  EAA_ADMIN_PASSWORD:'Prueba-caja-local-42'
+  EAA_ADMIN_PASSWORD:'Prueba-caja-local-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-caja-operador-42'
 });
 const db = require('../lib/db');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
@@ -182,6 +182,38 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
       moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),devoluciones:'0'
     });
     assert.deepEqual(first.cierres[0].arqueo,history[0].arqueo);
+
+    const session=await call('/api/admin/login',{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD});
+    assert.equal(session.status,200);
+    const cashier=session.headers.get('set-cookie').split(';')[0];
+    const read=async path=>{
+      const result=await call(path,undefined,cashier);
+      assert.equal(result.status,200,await result.clone().text());
+      return result.json();
+    };
+    const found=await read(root+'/pasajeros?q=66727');
+    assert.ok(found.pasajeros.some(row=>row.id===pax&&row.habilitado));
+    const person=found.pasajeros.find(row=>row.id===pax);
+    if(person.tutor) assert.ok((await read(root+'/pasajeros?'+new URLSearchParams({q:person.tutor}))).pasajeros.some(row=>row.id===pax));
+    for (const path of ['/api/admin/pagos','/api/google-sheets?sheet=PASAJEROS','/api/admin/finanzas/planes','/api/admin/atencion/inicio']) {
+      assert.equal((await call(path,undefined,cashier)).status,403);
+    }
+    assert.equal((await call(root+'/pasajeros?q=x',undefined,cashier)).status,400);
+    const activeSession=(await current()).id;
+    const collect=root+'/pasajeros/'+pax+'/cobrar';
+    const payment={id:randomUUID(),fecha:'2027-07-10',monto:'16.01',medio:'efectivo',concepto:'Cobro ficticio por operador'};
+    assert.equal((await call(collect,payment,cashier)).status,400);
+    const cashierPayment=await call(collect,{...payment,cajaSesionId:activeSession},cashier);
+    assert.equal(cashierPayment.status,201,await cashierPayment.clone().text());
+    assert.equal((await call(collect,{...payment,cajaSesionId:activeSession},cashier)).status,200);
+    const detail=await read(root+'/pasajeros/'+pax);
+    const actualPayment=detail.pagos.find(row=>row.id===payment.id);
+    assert.equal(actualPayment.disponible_centavos,'1601');
+    assert.match(actualPayment._version,/^[0-9a-f]{64}$/);
+    assert.equal((await call('/api/admin/pagos/'+payment.id+'/comprobante.pdf',undefined,cashier)).status,200);
+    const annul=await call('/api/admin/pagos/'+payment.id+'/anular',{version:actualPayment._version,motivo:'Corrección ficticia del cajero'},cashier);
+    assert.equal(annul.status,200,await annul.clone().text());
+    assert.deepEqual((await current()).esperado,{ARS:'1100'});
 
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));

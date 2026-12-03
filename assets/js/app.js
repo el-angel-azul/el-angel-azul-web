@@ -67,7 +67,7 @@
       }
 
       function isAdminPath(path) {
-        return path === "/admin/comercial" || path === "/admin/atencion" || path === "/admin" ||
+        return path === "/admin/caja" || path === "/admin/comercial" || path === "/admin/atencion" || path === "/admin" ||
           path === "/admin-turismo" ||
           path === "/admin/turismo" ||
           path === "/admin/fichas" ||
@@ -2145,6 +2145,7 @@
 
 
       const adminModules = [
+        {id:"caja",label:"Caja",path:"/admin/caja",icon:"payments",unit:"estudiantil"},
         { id:"comercial", label:"Comercial estudiantil", path:"/admin/comercial", icon:"assignment", adminOnly:true },
         { id:"atencion", label:"Atención estudiantil", path:"/admin/atencion", icon:"assignment", adminOnly:true },
         {
@@ -2234,6 +2235,7 @@
 
       function adminVisibleModules() {
         const role = String(adminSession?.role || "admin").toLowerCase();
+        if (role === "caja") return adminModules.filter(module => module.id === "caja");
         if (role === "vendedor") return adminModules.filter((module) => module.id === "comercial");
         if (role === "atencion") return adminModules.filter((module) => module.id === "atencion");
         return adminModules.filter((module) => !module.adminOnly || role === "admin");
@@ -9255,6 +9257,28 @@ ${renderTutorReviewForm(tutor)}
           }
           if (session.role === "atencion" && path !== "/admin/atencion") {
             location.replace(adminRouteHref("/admin/atencion"));
+            return;
+          }
+          if (session.role === "caja" && path !== "/admin/caja") {
+            location.replace(adminRouteHref("/admin/caja"));
+            return;
+          }
+          if (path === "/admin/caja") {
+            const root = document.getElementById("app");
+            try {
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=1"),loadAttentionResources()]);
+              if (currentPath() !== path) return;
+              await mountStudentCash(root, html => {
+                root.innerHTML = renderAdminShell("caja",html);
+                bindAdminShell();
+              },{canAnnul:["admin","caja"].includes(session.role)});
+            } catch (error) {
+              if (currentPath() === path) {
+                const message=root.querySelector('[data-cash-client]');
+                if (message) message.innerHTML=`<p role="alert">${escapeHtml(error.message)}</p><a href="#/admin/caja">Volver a Caja</a>`;
+                else root.innerHTML=`<p role="alert">${escapeHtml(error.message)}</p>`;
+              }
+            }
             return;
           }
           if (session.role === "vendedor" && path !== "/admin/comercial") {

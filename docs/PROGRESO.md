@@ -405,3 +405,18 @@ Comparte el cálculo de la cuenta grupal y distingue contratos sin cuentas
 vigentes. Suma deuda y crédito por separado por pasajero y excluye bajas
 ejecutadas. Suite local 318/318. En la demo 3091 se comprobó que el saldo
 del contrato ficticio 66727 coincide en ambas pantallas.
+
+### Puesto de Caja y búsqueda de tutores
+
+Caja tiene una entrada propia para cobranzas estudiantiles y de Turismo.
+Busca por tutor, pasajero, documento, colegio o contrato, y presenta la
+cuenta y sus últimos cobros. El circuito exige una caja abierta y un
+pasajero activo con plan confirmado. Usa la misma Caja, los comprobantes,
+las imputaciones, la rehabilitación y la corrección auditada existentes.
+
+`EAA_CAJA_USERS` permite asignar el rol Cajero a cuentas existentes de
+forma optativa. El servidor restringe ese rol a las operaciones de Caja,
+sin acceso al padrón masivo, a otras clases de documentos ni a la
+configuración de planes. La suite 318/318 comprobó permisos, reintentos y
+anulación. En la demo 3093 se buscó un contrato, se abrió la Caja y se
+registró un cobro ficticio desde el nuevo puesto.

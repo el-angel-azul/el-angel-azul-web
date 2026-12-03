@@ -1,0 +1,150 @@
+import {mountCashRegister} from './cash-register.js?v=10';
+import {mountTourismCash} from './tourism-cash.js?v=7';
+
+const base='/api/admin/caja';
+const route='#/admin/caja';
+const label={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=(cents,code='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:code}).format(Number(cents)/100);
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
+const link=params=>route+'?'+new URLSearchParams(params);
+const paymentForm=(title,body)=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}
+  <div><button type="submit" class="admin-pasajeros-primary">Guardar</button></div></fieldset><p role="alert"></p>`;
+
+async function request(path,body) {
+  const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const data=await response.json();
+  if (!response.ok) throw new Error(data.error||'No pudimos consultar Caja.');
+  return data;
+}
+
+function bind(form,save) {
+  if (!form) return;
+  const id=crypto.randomUUID();
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button[type=submit]'),message=form.querySelector('[role=alert]');
+    const values=Object.fromEntries(new FormData(form));
+    button.disabled=true;
+    message.textContent='';
+    try { await save({...values,id}); }
+    catch(error) { message.textContent=error.message; }
+    finally { button.disabled=false; }
+  };
+}
+
+function collectionForm() {
+  return `<form data-collect class="admin-pasajeros-form">${paymentForm('Registrar cobro',`
+    <label>Fecha<input type="date" name="fecha" value="${today()}" required></label>
+    <label>Medio<select name="medio">${Object.entries(label).map(([key,value])=>`<option value="${key}">${value}</option>`).join('')}</select></label>
+    <label>Moneda recibida<input name="moneda" value="ARS" required pattern="[A-Za-z]{3}" maxlength="3"></label>
+    <label>Importe recibido<input name="monto" inputmode="decimal" required></label>
+    <label data-foreign hidden>Cotización acordada en pesos<input name="cotizacion" inputmode="decimal" disabled></label>
+    <label data-foreign hidden><input type="checkbox" name="cotizacionConfirmada" disabled> Confirmo la cotización acordada con el dueño.</label>
+    <label>Concepto<input name="concepto" value="Pago de viaje" required maxlength="200"></label>
+    <label>Referencia<input name="referencia" maxlength="120"></label>`)}</form>`;
+}
+
+function allocations(data) {
+  const credits=data.pagos.filter(row=>row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n);
+  const dues=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
+  if (!credits.length || !dues.length || data.baja || data.pasajero.estado!=='activo') return '';
+  return `<form data-allocate class="admin-pasajeros-form">${paymentForm('Imputar un cobro a una cuota',`
+    <label>Cobro disponible<select name="pagoId">${credits.map(row=>`<option value="${escape(row.id)}">${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.disponible_centavos,row.moneda)}</option>`).join('')}</select></label>
+    <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${money(row.pendiente_centavos)}</option>`).join('')}</select></label>
+    <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>`)}</form>`;
+}
+
+export async function mountStudentCash(root,renderShell,{canAnnul}) {
+  const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
+  const tourism=params.get('unidad')==='turismo';
+  renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
+    <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
+    <section class="attention"><div class="at-content"><div data-cash-desk class="at-section"></div>
+      <section data-cash-client class="at-section"><p role="alert"></p></section></div></section>`);
+  const desk=root.querySelector('[data-cash-desk]'),client=root.querySelector('[data-cash-client]');
+  if (tourism) return mountTourismCash(client,desk,{canAnnul});
+  const active=()=>location.hash===hash&&client.isConnected;
+  let sessionId='',latestReceipt=null;
+  const cashReady=mountCashRegister(desk,id=>{
+    sessionId=id;
+    const button=client.querySelector('[data-collect] button');
+    if (button) button.disabled=!sessionId;
+    const notice=client.querySelector('[data-session-notice]');
+    if (notice) notice.textContent=sessionId?'':'Abrí Caja antes de cobrar.';
+  });
+  const id=params.get('id');
+  if (id) {
+    async function renderDetail(message='') {
+      const data=await request(base+'/pasajeros/'+encodeURIComponent(id));
+      if (!active()) return;
+      const p=data.pasajero;
+      client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
+        <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
+        ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos)}</strong></p>`:''}
+        <p role="status">${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
+        ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm()}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
+        ${allocations(data)}
+        ${data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
+        <h2>Últimos cobros</h2>
+        ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
+          <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
+          ${canAnnul&&!data.baja&&row.estado==='confirmado'?`<form data-annul="${escape(row.id)}" class="admin-pasajeros-form">${paymentForm('Anular registro',`
+            <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
+            ${row.caja_cerrada?'<label><input type="checkbox" name="correccionSinDevolucion" required> Confirmo que fue un error de registro y no hubo devolución.</label>':''}`)}</form>`:''}
+        </details>`).join('')||'<p>Este pasajero todavía no tiene cobros.</p>'}`;
+      const collection=client.querySelector('[data-collect]');
+      if (collection) {
+        collection.querySelector('button').disabled=!sessionId;
+        collection.elements.moneda.oninput=()=>{
+          const foreign=collection.elements.moneda.value.trim().toUpperCase()!=='ARS';
+          collection.querySelectorAll('[data-foreign]').forEach(field=>{
+            field.hidden=!foreign;
+            field.firstElementChild.disabled=!foreign;
+            field.firstElementChild.required=foreign;
+          });
+        };
+      }
+      bind(collection,async values=>{
+        const result=await request(base+'/pasajeros/'+encodeURIComponent(id)+'/cobrar',{
+          ...values,cajaSesionId:sessionId,moneda:values.moneda.toUpperCase(),monto:values.monto.trim().replace(',','.'),
+          cotizacion:values.cotizacion?.trim().replace(',','.'),cotizacionConfirmada:values.cotizacionConfirmada==='on'
+        });
+        latestReceipt=result.pago.id;
+        await (await cashReady)();
+        if (active()) await renderDetail('Cobro registrado.');
+      });
+      bind(client.querySelector('[data-allocate]'),async values=>{
+        await request('/api/admin/finanzas/imputaciones',{...values,monto:values.monto.trim().replace(',','.')});
+        if (active()) await renderDetail('Cuota actualizada.');
+      });
+      bind(client.querySelector('[data-release]'),async values=>{
+        await request('/api/admin/finanzas/mora/pasajeros/'+encodeURIComponent(id)+'/rehabilitar',values);
+        if (active()) await renderDetail('Pasajero rehabilitado.');
+      });
+      for (const form of client.querySelectorAll('[data-annul]')) bind(form,async values=>{
+        const row=data.pagos.find(payment=>payment.id===form.dataset.annul);
+        await request('/api/admin/pagos/'+encodeURIComponent(row.id)+'/anular',{
+          motivo:values.motivo,version:row._version,correccionSinDevolucion:values.correccionSinDevolucion==='on'
+        });
+        await (await cashReady)();
+        if (active()) await renderDetail('Registro anulado.');
+      });
+    }
+    return renderDetail();
+  }
+  const q=params.get('q')||'',offset=Number(params.get('offset')||0);
+  const {pasajeros,next}=q?await request(base+'/pasajeros?'+new URLSearchParams({q,offset})):{pasajeros:[],next:null};
+  if (!active()) return;
+  client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
+    <form class="at-search"><label>Tutor, pasajero, DNI, colegio o contrato<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
+      <button type="submit" class="at-button">Buscar</button></form>
+    ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
+      <br>${escape([p.tutor,p.colegio,p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}
+    ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
+    ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;
+  client.querySelector('form').onsubmit=event=>{
+    event.preventDefault();
+    location.hash=link({q:new FormData(event.currentTarget).get('q')});
+  };
+}
