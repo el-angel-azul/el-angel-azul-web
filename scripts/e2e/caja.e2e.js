@@ -279,6 +279,15 @@ async function run() {
     await expense.getByLabel('Importe').fill('30');
     await expense.getByLabel('Concepto').fill('Combustible ficticio');
     await expense.getByLabel('Referencia o número de comprobante (opcional)').fill('REC-FICTICIO-011');
+    const expenseEndpoint=origin+'/api/admin/caja/egreso';
+    await page.route(expenseEndpoint,async route=>{
+      assert.equal((await route.fetch()).status(),200);
+      await route.abort();
+    },{times:1});
+    await expense.getByRole('button',{name:'Guardar egreso'}).click();
+    await expense.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await expense.getByLabel('Importe').inputValue(),'30');
+    assert.equal(await expense.getByLabel('Concepto').inputValue(),'Combustible ficticio');
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await desk.getByText('Egreso guardado.',{exact:true}).waitFor();
     const closing=desk.locator('[data-cash-action="/cerrar"]');

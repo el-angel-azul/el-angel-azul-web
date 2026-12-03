@@ -1974,3 +1974,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   después del cierre. El arqueo queda intacto. Un egreso nuevo o con
   cambios sigue rechazado. La suite HTTP verifica los tres casos y un
   único evento de auditoría. Pasaron las 349 pruebas de `npm run check`.
+- En Chrome se simuló la pérdida de la respuesta después de guardar
+  combustible. El formulario conservó importe y concepto, el reintento
+  confirmó el egreso y el arqueo mostró un único descuento. Pasaron
+  los seis recorridos de la suite de Caja.
