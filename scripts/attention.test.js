@@ -59,6 +59,22 @@ test('aprobación revalida condiciones y pertenencia: un error revierte pasajero
  for(const table of ['pasajeros','responsables','cuentas_pasajeros','cuotas_pasajeros'])assert.equal((await pool.query('select count(*)::int as n from '+table)).rows[0].n,0,table);
  await pool.query("update grupos set estado='cerrado' where id=$1",[group]);assert.equal((await review(approval())).status,400);await pool.query("update grupos set estado='activo' where id=$1",[group]);
  assert.equal((await get('/fichas/'+fichaId)).version,detail.version);
+ const {rows:[existing]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id)
+   select i.persona_id,$2,$3,$4 from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
+   where f.id=$1 returning id`,[fichaId,trip,group,contract]);
+ try {
+  const collision=await review(approval());
+  assert.equal(collision.status,409);
+  assert.match((await collision.json()).error,/posible duplicación/);
+  await pool.query('update pasajeros set observaciones=$2 where id=$1',
+    [existing.id,`Creado desde ficha de adhesión ${fichaId}.`]);
+  const partial=await review(approval());
+  assert.equal(partial.status,409);
+  assert.match((await partial.json()).error,/pasajero guardado por una aprobación anterior/);
+  assert.equal((await get('/fichas/'+fichaId)).version,detail.version);
+ } finally {
+  await pool.query('delete from pasajeros where id=$1',[existing.id]);
+ }
 });
 test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registra cobros ni correos',async()=>{
  assert.equal((await db.listFichasAdmin(fichaId))[0].plan_configurado,true);

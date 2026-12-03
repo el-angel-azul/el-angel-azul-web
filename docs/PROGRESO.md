@@ -2033,3 +2033,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   al pasajero del intento anterior por ficha, DNI, grupo y contrato.
   La prueba recarga la bandeja, comprueba el botón y confirma que queda
   un solo pasajero. Pasaron los 76 casos del panel.
+- Atención distingue un posible duplicado de una ficha que coincide con
+  el pasajero guardado por el circuito anterior. En este último caso
+  indica revisar el registro y la cuenta con Administración. La prueba
+  HTTP verifica ambos rechazos y que se conserva la revisión original.
+  Pasaron las 349 pruebas locales.
