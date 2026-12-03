@@ -1533,3 +1533,6 @@ La conciliación histórica por CLI admite una copia local de PGlite. Un
 XLSX y una copia ficticios produjeron el mismo diagnóstico que la demo y
 la copia conservó sus bytes. Pasaron las seis pruebas de previsualización
 y restauración.
+
+La revisión general de `af73631` aprobó 343 pruebas con `npm run check`.
+La demo actualizada se inició en el puerto 59346 y `/admin/` respondió 200.
