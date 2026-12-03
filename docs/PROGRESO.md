@@ -730,3 +730,28 @@ tiene acceso al reporte de cartera de Administración.
 
 3/3 casos nuevos en PGlite. El conjunto de navegador acumula 239 casos
 aprobados en 14 guiones, con las verificaciones de los tramos previos.
+
+### Previsualización de históricos
+
+`scripts/previsualizar-historicos.js` lee el formato de cuatro hojas del
+Excel simulado y compara totales individuales, cronograma y cobros
+confirmados. Muestra pagos o cuotas sin vínculo, posibles duplicados e
+inconsistencias, usando hoja y fila sin imprimir DNI ni nombres. Los
+pagos en revisión quedan fuera del saldo conciliado. Los importes se
+comparan en centavos dentro del archivo, que no indica moneda.
+
+Para verificar el ejemplo local se usó XLSX 0.18.5, la misma versión de
+las pruebas existentes, instalada fuera del repositorio.
+
+```sh
+EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/previsualizar-historicos.js portal_pasajeros_excel_simulado_v1.xlsx
+```
+
+El ejemplo contiene 3 cuentas, 2 grupos, 11 cuotas y 8 pagos. Hace falta
+el archivo oficial, confirmar la moneda y los correlativos y conciliar
+contra la base antes de autorizar una importación. El diagnóstico lee
+solo el archivo y no abre ninguna conexión de base de datos.
+
+Suite local 334/334, más lectura del Excel simulado con la biblioteca
+real. La prueba agrega duplicados y vínculos inválidos para comprobar
+que el diagnóstico no los toma como cobros conciliados.
