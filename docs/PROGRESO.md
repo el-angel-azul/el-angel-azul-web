@@ -2155,3 +2155,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   simultáneamente la misma referencia bancaria a cobros de dos unidades.
   Solo se registró una conciliación. El segundo operador recibió 409
   y la auditoría conservó un único evento con el actor del guardado.
+
+### Comparación del acceso público al panel con Hostinger
+
+- El dominio principal redirige `/admin/` a `/#/admin` con HTTP 302 y
+  responde 200 en el destino. La plantilla de acceso del JavaScript
+  publicado coincide por SHA-256 con la local. Las 76 reglas con
+  selectores `admin-login` de la hoja principal son idénticas.
+  El panel con sesión todavía requiere una comparación visual.
