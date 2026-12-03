@@ -2038,3 +2038,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   indica revisar el registro y la cuenta con Administración. La prueba
   HTTP verifica ambos rechazos y que se conserva la revisión original.
   Pasaron las 349 pruebas locales.
+
+### Regresión de concurrencia en PostgreSQL
+
+- En `47b5ca3` pasaron las 45 pruebas de Atención, Caja, ficha médica
+  y portal en clústeres PostgreSQL locales descartables. La aprobación
+  simultánea dejó un pasajero, un contrato individual y 24 cuotas en
+  una única cuenta. También se verificaron reintentos de Caja y el uso
+  único de un enlace individual ante dos solicitudes simultáneas.
