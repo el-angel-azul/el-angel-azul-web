@@ -79,6 +79,8 @@ async function run() {
     await filter.getByLabel('Tipo',{exact:true}).selectOption('sena');
     await filter.getByRole('button',{name:'Buscar cobros'}).click();
     await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();
+    const summary=history.getByRole('table',{name:'Cobros confirmados de todos los resultados'});
+    await summary.getByRole('row').filter({hasText:'USD'}).getByRole('cell',{name:'10,00',exact:true}).waitFor();
     console.log('ok | Turismo: seña en dólares y búsqueda que conserva el borrador');
 
     const expense=desk.locator('[data-cash-action="/egreso"]');

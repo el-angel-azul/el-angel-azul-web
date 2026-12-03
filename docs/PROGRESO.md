@@ -843,3 +843,15 @@ formulario de un cobro que todavía se está cargando.
 
 Suite local 337/337 y turno de Caja en Chrome 3/3. Se verificó el filtro
 combinado, la búsqueda de un cobro anónimo y la conservación del borrador.
+
+### Resumen de cobranzas de Turismo
+
+El historial admite fechas desde y hasta. Su resumen muestra cantidad
+e importe de cobros confirmados de todo el período filtrado, por moneda
+recibida y por tipo de cobro. La tabla separa señas de pagos totales.
+Los movimientos anulados pueden consultarse en el historial y quedan
+fuera de los totales. Las páginas y el resumen se leen en la misma
+transacción sobre el libro de Caja.
+
+Suite local 337/337 y Caja en Chrome 3/3. Se comprobaron el rango
+inclusivo, el total independiente de la página y el importe en USD.

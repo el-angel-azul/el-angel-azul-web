@@ -80,6 +80,17 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(await filtered('?q=%25'),[]);
     assert.deepEqual(await filtered('?offset=1'),[tourismLedger[1].id]);
     assert.equal((await call(tourismPath+'?tipo=cuota')).status,400);
+    assert.equal((await call(tourismPath+'?desde=2027-02-30')).status,400);
+    const summary=async suffix=>(await (await call(tourismPath+suffix)).json()).resumen;
+    const day='?desde=2027-07-10&hasta=2027-07-10';
+    const totals=await summary(day);
+    assert.deepEqual(totals,[
+      {tipo:'sena',moneda:'ARS',cantidad:1,recibido_centavos:'2000'},
+      {tipo:'total',moneda:'ARS',cantidad:1,recibido_centavos:'3000'}
+    ]);
+    assert.deepEqual(await summary(day+'&offset=1'),totals);
+    assert.deepEqual(await summary('?desde=2027-07-11'),[]);
+    assert.deepEqual(await summary(day+'&estado=anulado'),[]);
     assert.equal((await call(tourismPath+'/'+tourism.id+'/comprobante.pdf')).status,200);
     assert.equal((await call('/api/admin/pagos/'+tourism.id+'/comprobante.pdf')).status,404);
     const studentLedger = (await (await call('/api/admin/pagos')).json()).pagos;

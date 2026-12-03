@@ -4,7 +4,10 @@ const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
 }[char]));
-const amount = cents => (Number(cents)/100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const amount = value => {
+  const cents=BigInt(value);
+  return (cents/100n).toLocaleString('es-AR')+','+String(cents%100n).padStart(2,'0');
+};
 
 async function request(suffix = '', body) {
   const response = await fetch(endpoint+suffix,{
@@ -40,7 +43,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
   async function render(message = '') {
     if (!root.isConnected) return;
     const requestedFilters=filters.toString();
-    const {paquetes,pagos,siguiente} = await request('?'+requestedFilters);
+    const {paquetes,pagos,siguiente,resumen} = await request('?'+requestedFilters);
     if (!root.isConnected) return;
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     root.innerHTML = `
@@ -69,6 +72,8 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <label>Cliente, paquete o referencia<input type="search" name="q" maxlength="120" value="${escape(filters.get('q'))}"></label>
           <label>Tipo<select name="tipo" aria-label="Tipo"><option value="">Todos</option><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
           <label>Estado<select name="estado" aria-label="Estado"><option value="">Todos</option><option value="confirmado">Confirmado</option><option value="anulado">Anulado</option></select></label>
+          <label>Desde<input type="date" name="desde" value="${escape(filters.get('desde'))}"></label>
+          <label>Hasta<input type="date" name="hasta" value="${escape(filters.get('hasta'))}"></label>
           <button class="at-button" type="submit">Buscar cobros</button>
         </form><div data-tourism-history aria-live="polite"></div>
       </section>`;
@@ -80,7 +85,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       filters=new URLSearchParams(new FormData(filterForm));
       void loadHistory();
     };
-    if(requestedFilters===filters.toString())renderHistory(pagos,siguiente);
+    if(requestedFilters===filters.toString())renderHistory(pagos,siguiente,resumen);
     else void loadHistory();
     const form = root.querySelector('[data-tourism-payment]');
     form.elements.paqueteId.onchange = () => {
@@ -136,17 +141,22 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     if(!region) return;
     region.textContent='Consultando cobros…';
     try {
-      const {pagos,siguiente}=await request('?'+filters);
-      if(ticket===historyVersion&&region.isConnected) renderHistory(pagos,siguiente,message);
+      const {pagos,siguiente,resumen}=await request('?'+filters);
+      if(ticket===historyVersion&&region.isConnected) renderHistory(pagos,siguiente,resumen,message);
     } catch(error) {
       if(ticket===historyVersion&&region.isConnected) region.textContent=error.message;
     }
   }
 
-  function renderHistory(pagos,siguiente,message='') {
+  function renderHistory(pagos,siguiente,resumen,message='') {
     const history=root.querySelector('[data-tourism-history]');
     const offset=Number(filters.get('offset')||0);
     history.innerHTML=`<p role="status">${escape(message)}</p>
+      ${resumen.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <caption>Cobros confirmados de todos los resultados</caption><thead><tr>
+          <th scope="col">Moneda recibida</th><th scope="col">Tipo</th><th scope="col">Cantidad</th><th scope="col">Total recibido</th>
+        </tr></thead><tbody>${resumen.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.tipo==='sena'?'Seña':'Pago total'}</td>
+          <td>${row.cantidad}</td><td>${amount(row.recibido_centavos)}</td></tr>`).join('')}</tbody></table></div>`:''}
       ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
