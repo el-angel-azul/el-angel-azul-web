@@ -37,3 +37,13 @@ test('concurrencia avisa en lugar de pisar y cada cambio queda auditado',async()
 test('la escritura revalida el contrato y el enlace después de resolver el contexto',async()=>{
  const row=await settings();const resolved=await db.contextoInscripcion({codigo:row.inscripcion_codigo});await configure(true,true);await assert.rejects(db.insertFichaPublica(fixture({colegioId:school,planPagoId:plan,documento:'45111224'}),resolved),/cambió o está pausada/);assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,1);
 });
+test('un viaje inactivo pausa el enlace y rechaza el envío de un formulario ya abierto',async()=>{
+ const row=await settings();
+ const resolved=await db.contextoInscripcion({codigo:row.inscripcion_codigo});
+ const data=fixture({colegioId:school,planPagoId:plan,documento:'45111225'});
+ await pool.query("update viajes set estado='inactivo' where id=$1",[trip]);
+ assert.equal((await context(row.inscripcion_codigo)).estado,'pausada');
+ assert.equal((await request('/api/public/fichas',{...data,inscripcionCodigo:row.inscripcion_codigo},null)).status,409);
+ await assert.rejects(db.insertFichaPublica(data,resolved),/cambió o está pausada/);
+ assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,1);
+});

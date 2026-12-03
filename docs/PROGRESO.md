@@ -1589,3 +1589,8 @@ El envío por contrato utiliza el identificador del viaje vinculado al
 contrato. Se verificó una adhesión para un viaje mixto con otro viaje del
 mismo destino y nivel. Quedó en el viaje del contrato y Atención generó
 las 24 cuotas. Pasaron las 21 pruebas de Atención en PostgreSQL 16.
+
+Un viaje inactivo pausa sus enlaces de adhesión. El envío vuelve a
+comprobar el estado dentro de la transacción, incluso si el formulario
+resolvió el contrato antes del cambio. Pasaron 35 pruebas de adhesión,
+Atención y envíos simultáneos con datos ficticios.
