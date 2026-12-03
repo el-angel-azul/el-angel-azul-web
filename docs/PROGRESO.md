@@ -2651,3 +2651,23 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   dependen de un repositorio Git se omitieron al validar la copia
   y ya habían pasado en la rama de trabajo. La demo guarda los
   datos ficticios en memoria y los recrea al reiniciar.
+
+### Menú administrativo por unidad
+
+- El selector bajo el logo alterna Turismo Estudiantil y Turismo
+  Tradicional. Las categorías empiezan plegadas y guardan su estado
+  por usuario y perfil. Configuración y la cuenta quedan al final.
+- Los enlaces reutilizan el catálogo, las fichas, los contratos,
+  Atención, Caja y Operaciones. El breadcrumb y el indicador activo
+  distinguen las vistas por filtro. El servidor conserva el control
+  de cada operación y la interfaz redirige las rutas ajenas al rol.
+- La jerarquía y los submódulos pendientes están en
+  [Estructura del panel](ESTRUCTURA-PANEL.md). Los pendientes aparecen
+  como texto sin enlace.
+- Pasaron las 354 pruebas de `npm run check` y los 78 recorridos
+  del espacio de trabajo. Se verificaron en Chrome los 46 enlaces
+  distintos, el ancho desde 320 px y los perfiles de Caja y Ventas.
+  La [demo local](http://localhost:52431/admin/#/admin) usa datos ficticios.
+- La batería integral de Chrome aprobó las 21 suites. Se repitieron
+  Espacio de trabajo, Caja y Comercial después del ajuste de acceso
+  directo por perfil.

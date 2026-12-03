@@ -6,6 +6,10 @@ process.env.DATABASE_URL = 'pglite-en-memoria';
 process.env.EAA_POSTGRES_MIGRATION_ENABLED = 'true';
 process.env.EAA_ADMIN_PASSWORD = 'Prueba-local-admin-42';
 process.env.EAA_AGENTE1_PASSWORD = 'Prueba-local-agencia-42';
+process.env.EAA_AGENTE2_PASSWORD = 'Prueba-local-menu-caja-42';
+process.env.EAA_AGENTE3_PASSWORD = 'Prueba-local-menu-ventas-42';
+process.env.EAA_CAJA_USERS = 'agente2';
+process.env.EAA_VENTAS_USERS = 'agente3';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -106,11 +110,12 @@ async function capture(page,name) {
     assert.equal(await loginPage.locator('[data-admin-password-toggle]').isEnabled(),true);
     await loginPage.locator('.admin-main').waitFor();
     const links=await loginPage.locator('.admin-sidebar nav a').evaluateAll(anchors=>anchors.map(a=>new URL(a.href).hash));
-    for(const route of ['admin','admin/operaciones','admin/caja','admin/comercial','admin/atencion','admin/pasajeros']) {
+    for(const route of ['admin','admin/operaciones','admin/caja','admin/comercial','admin/atencion?vista=alta','admin/pasajeros']) {
       assert.ok(links.includes('#/'+route),route);
     }
     assert.equal(new Set(links).size,links.length);
-    assert.equal(await loginPage.locator('.admin-shell-header a[href="#/admin/configuracion"]').count(),1);
+    assert.equal(await loginPage.locator('.admin-sidebar [data-admin-category="configuracion"] a[href="#/admin/configuracion?vista=usuarios"]').count(),1);
+    assert.equal(await loginPage.locator('.admin-sidebar details[open]').count(),0);
   });
   await caso('Inicio abre directamente el informe de cierres de Caja',async()=>{
     await loginPage.getByRole('link',{name:'Informe de cierres de Caja',exact:true}).click();
@@ -118,7 +123,72 @@ async function capture(page,name) {
     await history.getByRole('button',{name:'Buscar cierres'}).waitFor();
     await history.getByText('No hay cierres para estas fechas.').waitFor();
   });
+  await caso('Menú: jerarquía, navegación real, unidad y estado persistentes',async()=>{
+    await loginPage.goto(base+'/admin/#/admin');
+    const menu=loginPage.locator('.admin-business-sidebar');
+    const picker=menu.getByLabel('Unidad de negocio');
+    await picker.waitFor();
+    const category=menu.locator('[data-admin-category="comercial"]');
+    await category.locator('summary').click();
+    await category.getByRole('link',{name:'Reuniones informativas'}).click();
+    await loginPage.getByRole('heading',{name:'Reuniones informativas',exact:true}).waitFor();
+    assert.equal(await category.getByRole('link',{name:'Reuniones informativas'}).getAttribute('aria-current'),'page');
+    await loginPage.getByRole('navigation',{name:'Ruta de navegación'}).getByText('Comercial',{exact:true}).waitFor();
+    await loginPage.reload();
+    assert.equal(await category.evaluate(el=>el.open),true);
+    await picker.selectOption('tradicional');
+    await menu.getByRole('navigation',{name:'Turismo Tradicional',exact:true}).waitFor();
+    assert.equal(await category.count(),0);
+    const settings=menu.locator('[data-admin-category="configuracion"]');
+    await settings.locator('summary').click();
+    await settings.getByRole('link',{name:'Usuarios',exact:true}).click();
+    await loginPage.getByRole('heading',{name:'Cuentas y perfiles'}).waitFor();
+    assert.equal(await picker.inputValue(),'tradicional');
+    await loginPage.goto(base+'/admin/');
+    await loginPage.waitForURL('**/#/admin/turismo');
+    await picker.selectOption('estudiantil');
+    await menu.getByRole('navigation',{name:'Turismo Estudiantil',exact:true}).waitFor();
+    assert.equal(await category.evaluate(el=>el.open),true);
+    const toggle=menu.getByRole('button',{name:'Menú lateral'});
+    await toggle.click();
+    await loginPage.reload();
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    await toggle.click();
+  });
   await loginContext.close();
+  await caso('Perfiles: Caja cambia de unidad y Ventas conserva solo los accesos de su puesto',async()=>{
+    for (const [username,role,categories] of [
+      ['agente2','caja',['atencion','finanzas']], ['agente3','vendedor',['comercial','reportes']]
+    ]) {
+      const account=await browser.newContext();
+      try {
+        const login=await account.request.post(base+'/api/admin/login',{headers:{Origin:base},
+          data:{username,password:process.env[username==='agente2'?'EAA_AGENTE2_PASSWORD':'EAA_AGENTE3_PASSWORD']}});
+        assert.equal(login.status(),200);
+        const profile=await account.newPage();
+        await profile.goto(base+'/admin/#/admin');
+        const menu=profile.locator('.admin-business-sidebar');
+        await menu.waitFor();
+        assert.deepEqual(await menu.locator('[data-admin-category]').evaluateAll(nodes=>nodes.map(x=>x.dataset.adminCategory)),categories);
+        const picker=menu.getByLabel('Unidad de negocio');
+        if (role==='caja') {
+          await picker.selectOption('tradicional');
+          await profile.waitForURL('**/#/admin/caja?unidad=turismo');
+          await menu.getByRole('navigation',{name:'Turismo Tradicional',exact:true}).waitFor();
+          assert.equal(await menu.locator('[data-admin-category="finanzas"]').count(),0);
+          await profile.locator('[data-tourism-payment]').waitFor();
+        } else {
+          assert.equal(await picker.isDisabled(),true);
+          assert.equal(await menu.locator('[data-admin-category="configuracion"]').count(),0);
+          await profile.goto(base+'/admin/#/admin/caja');
+          await profile.waitForURL('**/#/admin/comercial');
+          await profile.getByRole('heading',{name:'Comercial estudiantil'}).waitFor();
+          assert.equal(await profile.locator('[data-cash-desk]').count(),0);
+        }
+      } finally { await account.close(); }
+    }
+  });
   const context=await browser.newContext();
   await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
   await auth(context);await seed(context);
@@ -482,7 +552,7 @@ async function capture(page,name) {
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
     const p=await agent.newPage();await p.goto(base+'/#/admin/turismo');await p.locator('.admin-main').waitFor();
     assert.equal(await p.locator('[data-admin-delete]').count(),0);
-    assert.equal(await p.locator('.admin-sidebar a[href="#/admin/configuracion"]').count(),0);
+    assert.equal(await p.locator('.admin-sidebar [data-admin-category="configuracion"]').count(),0);
     assert.equal(await p.locator('.admin-shell-link').count(),0);
     await p.goto(base+'/#/admin/pagos');await p.locator('[data-payment-form]').waitFor();
     assert.equal(await p.locator('[data-payment-annul]').count(),0);

@@ -48,7 +48,7 @@
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
   async function mount(root,renderShell,{canManagePassenger=false,reviewDraft=null}={}){const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
-    const listParams=Object.fromEntries(['q','estado','pendiente','contrato','offset']
+    const listParams=Object.fromEntries(['q','estado','pendiente','contrato','offset','seccion']
       .filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
     const tabs = [['inicio','Inicio'],['fichas','Inscripciones'],['pasajeros','Pasajeros'],['alta','Nueva ficha'],['cuenta-grupal','Cuenta grupal'],['mora','Seguimiento de mora'],['refinanciaciones','Refinanciaciones'],['bajas','Bajas']];
     renderShell(`<nav class="admin-section-tabs" aria-label="Secciones de Atención">
@@ -59,7 +59,7 @@
     try{
       if(view==='inicio'){
         const d=await request(API+'/inicio');
-        show(`<div class="at-page-head"><div><h1>Todo listo para atender</h1><p>Revisá las fichas, encontrá al pasajero y seguí cada conversación.</p></div><a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a></div><div class="at-queues"><h2>Para continuar hoy</h2>${[['fichas',{estado:'pendiente'},'Inscripciones por revisar',d.pendientes,'pendiente'],['fichas',{estado:'revisada'},'Revisadas: falta aprobar',d.revisadas,'revisada'],['fichas',{estado:'observada'},'Para conversar con la familia',d.observadas,'observada'],['pasajeros',{},'Pasajeros registrados',d.pasajeros,'neutral'],...(d.aprobaciones_incompletas>0?[['fichas',{estado:'aprobacion_parcial'},'Aprobaciones incompletas',d.aprobaciones_incompletas,'observada']]:[]),...(d.vinculos_inconsistentes>0?[['fichas',{estado:'vinculo_inconsistente'},'Fichas con vínculo inconsistente',d.vinculos_inconsistentes,'observada']]:[])].map(([v,filter,title,n,state])=>`<a class="at-queue" href="${esc(link(v,filter))}"><span>${esc(title)}</span><span class="at-queue-end"><strong>${n}</strong>${icon('arrow')}</span></a>`).join('')}<a class="at-queue" href="${link('mora')}"><span>Seguimiento de mora<small>Cuotas vencidas y rehabilitaciones pendientes</small></span><span class="at-queue-end"><strong aria-label="${d.cuentas_con_vencidas} cuentas con cuotas vencidas">${d.cuentas_con_vencidas}</strong>${icon('arrow')}</span></a></div><section class="at-guidance"><h2>Una familia, toda su información</h2><p>Buscá por apellido, documento, colegio o contrato. Desde el pasajero podés consultar sus cuotas y pagos y anotar lo conversado en persona.</p><p>Los cobros se registran en Caja. Cambiar un plan o solicitar una baja requiere consultar al dueño.</p></section>`);
+        show(`<div class="at-page-head"><div><h1>${params.get('vista')==='inicio'?'Solicitudes':'Todo listo para atender'}</h1><p>Revisá las fichas, encontrá al pasajero y seguí cada conversación.</p></div><a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a></div><div class="at-queues"><h2>Para continuar hoy</h2>${[['fichas',{estado:'pendiente'},'Inscripciones por revisar',d.pendientes,'pendiente'],['fichas',{estado:'revisada'},'Revisadas: falta aprobar',d.revisadas,'revisada'],['fichas',{estado:'observada'},'Para conversar con la familia',d.observadas,'observada'],['pasajeros',{},'Pasajeros registrados',d.pasajeros,'neutral'],...(d.aprobaciones_incompletas>0?[['fichas',{estado:'aprobacion_parcial'},'Aprobaciones incompletas',d.aprobaciones_incompletas,'observada']]:[]),...(d.vinculos_inconsistentes>0?[['fichas',{estado:'vinculo_inconsistente'},'Fichas con vínculo inconsistente',d.vinculos_inconsistentes,'observada']]:[])].map(([v,filter,title,n,state])=>`<a class="at-queue" href="${esc(link(v,filter))}"><span>${esc(title)}</span><span class="at-queue-end"><strong>${n}</strong>${icon('arrow')}</span></a>`).join('')}<a class="at-queue" href="${link('mora')}"><span>Seguimiento de mora<small>Cuotas vencidas y rehabilitaciones pendientes</small></span><span class="at-queue-end"><strong aria-label="${d.cuentas_con_vencidas} cuentas con cuotas vencidas">${d.cuentas_con_vencidas}</strong>${icon('arrow')}</span></a></div><section class="at-section"><h2>Solicitudes de las familias</h2><div class="at-actions"><a class="at-button at-secondary" href="${link('bajas')}">Consultar bajas</a> <a class="at-button at-secondary" href="${link('refinanciaciones')}">Consultar refinanciaciones</a></div></section><section class="at-guidance"><h2>Una familia, toda su información</h2><p>Buscá por apellido, documento, colegio o contrato. Desde el pasajero podés consultar sus cuotas y pagos y anotar lo conversado en persona.</p><p>Los cobros se registran en Caja. Cambiar un plan o solicitar una baja requiere consultar al dueño.</p></section>`);
       }else if(view==='refinanciaciones'){
         const state=params.get('estado')||'pendiente';
         const query=new URLSearchParams({q:params.get('q')||'',estado:state,offset:params.get('offset')||'0'});
@@ -116,7 +116,9 @@
       }else if(['fichas','pasajeros'].includes(view)&&!params.get('id')){
         const query=new URLSearchParams({q:params.get('q')||'',offset:params.get('offset')||'0',...(view==='fichas'?{estado:params.get('estado')||''}:{pendiente:params.get('pendiente')||'',contrato:params.get('contrato')||''})});
         const d=await request(API+'/'+view+'?'+query);
-        const detailSection=params.get('pendiente')==='imputacion'?{seccion:'cuenta'}:{};
+        const section=params.get('seccion');
+        const detailSection=params.get('pendiente')==='imputacion'||section==='cuenta'?{seccion:'cuenta'}
+          :view==='pasajeros'&&params.get('pendiente')==='documentacion'?{seccion:'documentos'}:{};
         const rowHTML=d.rows.map(r=>`<tr><td><a class="at-name" href="${link(view,{...listParams,...detailSection,id:r.id})}">${esc(r.apellido)}, ${esc(r.nombre)}</a><small>${esc(r.documento)}</small></td><td>${esc(r.colegio||'Sin colegio')}<small>${esc(r.curso||'')} ${esc(r.division||'')}</small></td><td>${esc(r.codigo_contrato||'Sin contrato')}${r.plan?`<small>${esc(r.plan)}</small>`:''}</td><td>${badge(r.estado)}</td><td><a class="at-row-link" href="${link(view,{...listParams,...detailSection,id:r.id})}" aria-label="Abrir ${esc(r.nombre)} ${esc(r.apellido)}">Abrir ${icon('arrow')}</a></td></tr>`);
         const contractFilter=view==='pasajeros'&&params.get('contrato')
           ? `<p class="at-notice">${d.contrato?`Contrato seleccionado <strong>${esc(d.contrato)}</strong>`:'El contrato seleccionado no está disponible.'}
@@ -234,6 +236,7 @@
             };
           }
           const benefitsRoot=content.querySelector('[data-group-benefits]');
+          if (params.get('seccion')==='liberados') benefitsRoot?.scrollIntoView({block:'start'});
           if (benefitsRoot) void benefits(benefitsRoot,endpoint,info.editable,active).catch(error=>{
             if (active()&&benefitsRoot.isConnected) benefitsRoot.innerHTML=`<h2>Liberados</h2><p role="alert">${esc(error.message)}</p>`;
           });
@@ -263,14 +266,14 @@
           const sellers={'':'Todos',admin:'Admin',...Object.fromEntries([1,2,3,4,5].map(n=>['agente'+n,'Agente '+n])),'sin-asignar':'Sin vendedor'};
           const options=(values,current)=>Object.entries(values).map(([key,value])=>
             `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(value)}</option>`).join('');
-          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{...Object.fromEntries(filters),id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
+          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{...Object.fromEntries(filters),...(params.get('seccion')==='liberados'?{seccion:'liberados'}:{}),id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
             <small>${esc(states[row.estado])} · ${row.inscripcion_abierta?'Adhesión abierta':'Adhesión cerrada'}</small></td>
             <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
             <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
             <td>${esc(sellers[row.vendedor]||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td>
             <td>${row.cuentas?`<strong>${money(row.pendiente)}</strong><small>Pendiente · ${money(row.pagado)} cobrado</small>
               ${BigInt(row.favor)>0n?`<small>${money(row.favor)} a favor</small>`:''}`:'Sin cuentas vigentes'}</td></tr>`);
-          if (!show(`<section class="at-section"><h1>Contratos grupales</h1>
+          if (!show(`<section class="at-section"><h1>${params.get('seccion')==='liberados'?'Liberados por contrato':'Contratos grupales'}</h1>
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>

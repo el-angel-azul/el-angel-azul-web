@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=propuestas"],
-          ["script", "assets/js/modules/attention.js?v=acreditacion"]
+          ["script", "assets/js/modules/attention.js?v=sidebar-unidades"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2215,6 +2215,7 @@
       function adminIconSvg(name, extraClass = "") {
         const paths = {
           space_dashboard: '<path d="M3 3h8v8H3V3Zm10 0h8v5h-8V3ZM3 13h8v8H3v-8Zm10-3h8v11h-8V10Z"/>',
+          reports: '<path d="M3 21V3h2v16h16v2H3Zm5-4v-5h3v5H8Zm5 0V8h3v9h-3Zm5 0V5h3v12h-3Z"/>',
           assignment: '<path d="M9 5V3h6v2h3a2 2 0 0 1 2 2v14H4V7a2 2 0 0 1 2-2h3Zm2 0h2V4h-2v1Zm-3 5h8V8H8v2Zm0 4h8v-2H8v2Zm0 4h6v-2H8v2Z"/>',
           groups: '<path d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21v-3c0-3 2.7-5 6-5s6 2 6 5v3H2Zm13.5 0v-3c0-1.4-.5-2.7-1.4-3.8.6-.2 1.2-.2 1.9-.2 3.3 0 6 1.8 6 4.5V21h-6.5Z"/>',
           school: '<path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3ZM5 13.2v4L12 21l7-3.8v-4L12 17l-7-3.8Z"/>',
@@ -2234,18 +2235,15 @@
         return String(adminSession?.role || "").toLowerCase() === "admin";
       }
 
-      function adminVisibleModules() {
-        const role = String(adminSession?.role || "admin").toLowerCase();
-        if (role === "operaciones") return adminModules.filter(module => module.id === "operaciones");
-        if (role === "caja") return adminModules.filter(module => module.id === "caja");
-        if (role === "vendedor") return adminModules.filter((module) => module.id === "comercial");
-        if (role === "atencion") return adminModules.filter((module) => module.id === "atencion");
-        return adminModules.filter((module) => !module.adminOnly || role === "admin");
-      }
+      const adminRoleHome = {
+        atencion: "/admin/atencion", operaciones: "/admin/operaciones",
+        caja: "/admin/caja", vendedor: "/admin/comercial"
+      };
 
-      function adminCanAccessPath(path) {
-        if (path !== "/admin/configuracion") return true;
-        return String(adminSession?.role || "").toLowerCase() === "admin";
+      function adminCanAccessPath(path, role) {
+        if (Object.hasOwn(adminRoleHome, role)) return path === adminRoleHome[role];
+        if (role === "admin") return true;
+        return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
       }
 
       let adminSession = null;
@@ -2393,54 +2391,76 @@
         });
       }
 
-      function renderAdminShell(moduleId, contentHtml) {
-        const modules = adminVisibleModules();
-        const unit = adminModuleOf(moduleId)?.unit || "estudiantil";
-        const hasTourism = modules.some((module) => module.unit === "tradicional");
-        const shared = adminModuleOf(moduleId)?.inHeader;
-        return `
-          <div class="layout admin-layout">
-            <section class="admin-shell-header">
-              <a class="admin-shell-brand" href="${adminRouteHref("/admin")}">
-                <img src="assets/img/favicon-esfera-blanca.svg" alt="">
-                <span>
-                  <strong>El Ángel Azul</strong>
-                  <small>Panel interno</small>
-                </span>
-              </a>
-              ${hasTourism ? `<nav class="admin-unit-nav" aria-label="Unidad de negocio">
-                <a href="${adminRouteHref("/admin")}" ${unit === "estudiantil" && !shared ? 'aria-current="true"' : ""}>Estudiantil</a>
-                <a href="${adminRouteHref("/admin/turismo")}" ${unit === "tradicional" ? 'aria-current="true"' : ""}>Turismo tradicional</a>
-              </nav>` : ""}
-              <div class="admin-shell-session">
-                ${adminIconSvg("account_circle", "admin-session-icon")}
-                <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
-                ${modules.filter((module) => module.inHeader).map((module) => `
-                  <a class="admin-secondary-action admin-shell-link" aria-label="${module.label}" title="${module.label}" ${module.id === moduleId ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">${adminIconSvg(module.icon, "admin-nav-icon")}<span>${module.label}</span></a>
-                `).join("")}
-                <button type="button" data-admin-logout>Cerrar sesión</button>
-              </div>
-            </section>
+      let adminNavigation;
+      const adminMenuMemory = {};
+      let adminMenuViewport;
+      const adminMenuKey = () => `eaa-admin-navigation:${adminSession?.user || ""}:${adminSession?.role || ""}`;
+      function readAdminMenu() {
+        try { return JSON.parse(localStorage.getItem(adminMenuKey())) || adminMenuMemory[adminMenuKey()] || {}; }
+        catch (_) { return adminMenuMemory[adminMenuKey()] || {}; }
+      }
+      function saveAdminMenu(update) {
+        const state = {...readAdminMenu(), ...update};
+        adminMenuMemory[adminMenuKey()] = state;
+        try { localStorage.setItem(adminMenuKey(), JSON.stringify(state)); } catch (_) {}
+      }
 
+      function renderAdminShell(moduleId, contentHtml) {
+        const role = adminSession?.role || "admin";
+        const state = readAdminMenu();
+        const units = adminNavigation.availableUnits(role);
+        const params = currentHashParams();
+        const path = currentPath();
+        const requestedUnit = moduleId === "configuracion" ? state.unit
+          : moduleId === "turismo" || (moduleId === "caja" && params.get("unidad") === "turismo") ? "tradicional" : "estudiantil";
+        const unit = units.includes(requestedUnit) ? requestedUnit : units[0] || "estudiantil";
+        if (state.unit !== unit) saveAdminMenu({unit});
+        const categories = adminNavigation.visibleCategories(unit, role);
+        const active = adminNavigation.activeDestination(categories, path, params);
+        const expanded = state.expanded?.[unit] || [];
+        const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
+        const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
+        const unitPath = value => value === "estudiantil" ? role === "caja" ? "/admin/caja" : "/admin"
+          : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo";
+        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
+        return `
+          <div class="layout admin-layout admin-navigation-layout">
             <div class="admin-shell">
-              <aside class="admin-sidebar" aria-label="Navegación interna">
-                <button type="button" class="admin-nav-toggle" data-admin-nav-toggle aria-expanded="false" aria-controls="admin-module-nav">
-                  <span>${escapeHtml(adminModuleOf(moduleId)?.label || "Navegación")}</span>
-                  <span class="admin-nav-toggle-hint">Cambiar sección</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                <nav id="admin-module-nav" aria-label="${unit === "tradicional" ? "Turismo tradicional" : "Turismo estudiantil"}">
-                  ${modules.filter((module) => !module.inHeader && (module.unit || "estudiantil") === unit).map((module) => {
-                    const current = adminModuleOf(moduleId)?.id === module.id;
-                    return `
-                    <a class="${current ? "active" : ""}" ${current ? 'aria-current="page"' : ""} href="${adminRouteHref(module.path)}">
-                      ${adminIconSvg(module.icon, "admin-nav-icon")}
-                      <span>${module.label}</span>
-                    </a>
-                  `;}).join("")}
-                </nav>
+              <aside class="admin-sidebar admin-business-sidebar" aria-label="Navegación interna" data-unit="${unit}" data-mode="${mode}" ${collapsed ? "data-collapsed" : ""}>
+                <div class="admin-menu-heading">
+                  <a class="admin-menu-brand" href="${adminRouteHref(unitPath(unit))}">
+                    <img src="assets/img/favicon-esfera-blanca.svg" alt="">
+                    <strong>El Ángel Azul</strong>
+                  </a>
+                  <button type="button" class="admin-nav-toggle" data-admin-nav-toggle aria-expanded="${!collapsed}" aria-controls="admin-module-nav" aria-label="Menú lateral">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                  </button>
+                </div>
+                <div id="admin-module-nav" ${collapsed ? "hidden" : ""}>
+                  <label class="admin-menu-unit">Unidad de negocio
+                    <select data-admin-unit ${units.length<2 ? "disabled" : ""}>${units.map(value => `<option value="${value}" data-path="${adminRouteHref(unitPath(value))}" ${value===unit?"selected":""}>${adminNavigation.unitNames[value]}</option>`).join("")}</select>
+                  </label>
+                  <nav class="admin-category-nav" aria-label="${adminNavigation.unitNames[unit]}">
+                    ${categories.map(category=>`<details class="admin-menu-category ${active?.category.id === category.id ? "is-current" : ""}" data-admin-category="${category.id}" ${expanded.includes(category.id)?"open":""}>
+                      <summary>${adminIconSvg(category.icon,"admin-nav-icon")}<span>${category.label}</span><svg class="admin-menu-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+                      <ul>${category.links.map(link => `<li>${link.href
+                        ? `<a href="${escapeHtml(adminRouteHref(link.href))}" ${active?.link === link ? 'class="active" aria-current="page"' : ""}>${link.title}</a>`
+                        : `<span class="admin-menu-pending">${link.title}<small>Pendiente</small></span>`}</li>`).join("")}</ul>
+                    </details>`).join("")}
+                  </nav>
+                  <div class="admin-menu-account">
+                    <strong>${escapeHtml(adminSession?.user || "Admin")}</strong>
+                    <span>${escapeHtml(identity[role] || adminSession?.label || role)}</span>
+                    <button type="button" data-admin-logout>Cerrar sesión</button>
+                  </div>
+                </div>
               </aside>
               <main class="admin-main">
+                <nav class="admin-breadcrumbs" aria-label="Ruta de navegación"><ol>
+                  <li><a href="${adminRouteHref(unitPath(unit))}">${adminNavigation.unitNames[unit]}</a></li>
+                  ${active ? `<li ${!active.link ? 'aria-current="page"' : ""}>${active.category.label}</li>${active.link ? `<li aria-current="page">${active.link.title}</li>` : ""}` : ""}
+                </ol></nav>
+
                 ${googleSheetsSyncState.status === "error" ? `<section class="admin-turismo-panel admin-form-error" role="alert"><strong>Revisá la conexión antes de seguir</strong><p>${escapeHtml(googleSheetsSyncState.message)}</p><p>Conservá lo que escribiste. Si el error indica que otro usuario modificó el registro, recargá la página antes de volver a editar.</p></section>` : ""}
                 ${adminModuleOf(moduleId)?.children ? `
                   <nav class="admin-section-tabs" aria-label="Secciones de ${escapeHtml(adminModuleOf(moduleId).label)}">
@@ -2496,19 +2516,45 @@
 
       function bindAdminShell() {
         adminAccesibilidad();
-        const sidebar = document.querySelector(".admin-sidebar");
-        const toggle = sidebar?.querySelector("[data-admin-nav-toggle]");
-        toggle?.addEventListener("click", () => {
-          const open = toggle.getAttribute("aria-expanded") !== "true";
-          toggle.setAttribute("aria-expanded", String(open));
-          sidebar.classList.toggle("is-open", open);
-        });
-        sidebar?.addEventListener("keydown", (event) => {
-          if (event.key !== "Escape" || toggle?.getAttribute("aria-expanded") !== "true") return;
-          toggle.setAttribute("aria-expanded", "false");
-          sidebar.classList.remove("is-open");
-          toggle.focus();
-        });
+        const sidebar = document.querySelector(".admin-business-sidebar");
+        adminMenuViewport?.abort();
+        if (sidebar) {
+          adminMenuViewport = new AbortController();
+          const viewport = matchMedia("(max-width: 900px)");
+          const toggle = sidebar.querySelector("[data-admin-nav-toggle]");
+          const nav = sidebar.querySelector("#admin-module-nav");
+          const setCollapsed = (collapsed, persist = true) => {
+            nav.hidden = collapsed;
+            sidebar.toggleAttribute("data-collapsed", collapsed);
+            toggle.setAttribute("aria-expanded", String(!collapsed));
+            if (persist) saveAdminMenu({collapsed: {...readAdminMenu().collapsed, [sidebar.dataset.mode]: collapsed}});
+          };
+          viewport.addEventListener("change", ({matches}) => {
+            if (!sidebar.isConnected) return;
+            sidebar.dataset.mode = matches ? "mobile" : "desktop";
+            setCollapsed(readAdminMenu().collapsed?.[sidebar.dataset.mode] ?? matches, false);
+          }, {signal:adminMenuViewport.signal});
+          toggle.onclick = () => setCollapsed(!nav.hidden);
+          sidebar.onkeydown = event => {
+            if (event.key !== "Escape" || nav.hidden) return;
+            setCollapsed(true);
+            toggle.focus();
+          };
+          sidebar.querySelector("[data-admin-unit]").onchange = event => {
+            const option = event.currentTarget.selectedOptions[0];
+            saveAdminMenu({unit:option.value});
+            location.hash = option.dataset.path;
+          };
+          const groups = [...sidebar.querySelectorAll("[data-admin-category]")];
+          for (const group of groups) group.querySelector("summary").onclick = event => {
+            event.preventDefault();
+            group.open = !group.open;
+            saveAdminMenu({expanded: {
+              ...readAdminMenu().expanded,
+              [sidebar.dataset.unit]: groups.filter(item => item.open).map(item => item.dataset.adminCategory)
+            }});
+          };
+        }
         document.querySelector("[data-admin-logout]")?.addEventListener("click", async () => {
           try {
             await fetch("/api/admin/logout", {
@@ -3126,7 +3172,7 @@
               <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a></article>
             </div>
           </section>
-          <section class="admin-turismo-panel admin-settings-data">
+          <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
             <h2>Cuentas y perfiles</h2>
             <p>Perfiles asignados en la configuración del servidor.</p>
             <div data-system-users></div>
@@ -3144,6 +3190,12 @@
         document.querySelector("[data-admin-download-sheet-data]")?.addEventListener("click", downloadGoogleSheetDataXlsx);
         const system=document.querySelector("[data-admin-system]");
         const counts=document.querySelector("[data-system-counts]");
+        const view = currentHashParams().get("vista");
+        const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
+          numeraciones:'[data-system-field="numeracion-clientes"]', reglas:'[data-system-field="calendario-mora"]',
+          integraciones:'[data-system-field="correo"]'};
+        const selector = Object.hasOwn(targets, view) ? targets[view] : null;
+        if (selector) document.querySelector(selector)?.scrollIntoView({block:"nearest"});
         void loadAdminSystemStatus(system,counts,document.querySelector("[data-system-users]"));
       }
 
@@ -6017,7 +6069,9 @@ ${renderTutorReviewForm(tutor)}
 
       function adminGruposFilteredRows() {
         const search = normalizeFichaSearchText(adminGruposSearch);
+        const onlyActive = currentHashParams().get("estado") === "activo";
         return adminPasajerosDemo.filter((group) => {
+          if (onlyActive && normalizeFichaSearchText(group.estado || "Activo") !== "activo") return false;
           const matchesNivel = !adminGruposFilterNivel || group.nivel === adminGruposFilterNivel;
           const matchesViaje = !adminGruposFilterViaje || group.viaje === adminGruposFilterViaje;
           const matchesColegio = !adminGruposFilterColegio || group.colegio === adminGruposFilterColegio;
@@ -7239,7 +7293,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=25').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=26').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9169,16 +9223,15 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          if (!adminCanAccessPath(path)) {
-            location.replace(adminRouteHref("/admin"));
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=2");
+          if (currentPath() !== path) return;
+          if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
+              adminNavigation.availableUnits(session.role).includes("tradicional")) {
+            location.replace(adminRouteHref(session.role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo"));
             return;
           }
-          if (session.role === "atencion" && path !== "/admin/atencion") {
-            location.replace(adminRouteHref("/admin/atencion"));
-            return;
-          }
-          if (session.role === "operaciones" && path !== "/admin/operaciones") {
-            location.replace(adminRouteHref("/admin/operaciones"));
+          if (!adminCanAccessPath(path, session.role)) {
+            location.replace(adminRouteHref(adminRoleHome[session.role] || "/admin"));
             return;
           }
           if (path === "/admin/operaciones") {
@@ -9188,14 +9241,10 @@ ${renderTutorReviewForm(tutor)}
             await window.ElAngelAzulAcademic.mountOperations(root.querySelector("[data-operations]"),currentHashParams(),{canEdit:["admin","operaciones"].includes(session.role)});
             return;
           }
-          if (session.role === "caja" && path !== "/admin/caja") {
-            location.replace(adminRouteHref("/admin/caja"));
-            return;
-          }
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=35"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=37"),loadAttentionResources()]);
               if (currentPath() !== path) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9210,14 +9259,10 @@ ${renderTutorReviewForm(tutor)}
             }
             return;
           }
-          if (session.role === "vendedor" && path !== "/admin/comercial") {
-            location.replace(adminRouteHref("/admin/comercial"));
-            return;
-          }
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=6"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=7"),loadAttentionResources()]);
               if (currentPath() !== path) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
@@ -9244,7 +9289,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=9");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=10");
             if (currentPath() !== path) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{

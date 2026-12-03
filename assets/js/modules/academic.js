@@ -298,7 +298,10 @@
       if (!root.isConnected) return;
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
-      root.innerHTML=`<h1>Operaciones</h1><h2>Calendario de salidas</h2>
+      const section=params.get('seccion');
+      const sectionTitle=section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
+        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas';
+      root.innerHTML=`<h1>Operaciones</h1><h2>${sectionTitle}</h2>
         <form class="academic-toolbar">
           ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}

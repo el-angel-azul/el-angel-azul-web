@@ -24,6 +24,8 @@ async function request(suffix = '', body) {
 }
 
 export async function mountTourismCash(root, cashRoot, {canAnnul}) {
+  const route = new URLSearchParams(location.hash.split('?')[1] || '');
+  const section = route.get('seccion');
   let sessionId = '';
   let busy = false;
   let filters=new URLSearchParams();
@@ -42,7 +44,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     sessionId=id;
     updateAvailability();
     if(changed) void loadHistory();
-  });
+  },{panel:route.get('panel')});
 
   async function render(message = '') {
     if (!root.isConnected) return;
@@ -176,7 +178,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     const history=root.querySelector('[data-tourism-history]');
     const offset=Number(filters.get('offset')||0);
     history.innerHTML=`<p role="status">${escape(message)}</p>
-      ${clientes?.length||filters.get('cliente')?`<details data-tourism-clients ${filters.get('cliente')?'open':''}>
+      ${clientes?.length||filters.get('cliente')?`<details data-tourism-clients ${filters.get('cliente')||section==='clientes'?'open':''}>
         <summary>Clientes con cobros registrados</summary>
         <p>Los cobros se agrupan por el nombre anotado.</p>
         ${filters.get('cliente')?`<p>Mostrando: ${escape(filters.get('cliente'))} <button type="button" data-tourism-clear-client class="at-button at-secondary">Quitar filtro de cliente</button></p>`:''}
@@ -257,6 +259,9 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     try {
       await cashReady;
       await render();
+      const sections = {clientes:'[data-tourism-clients]',ventas:'[data-tourism-filter]',
+        reportes:'[data-tourism-history] table'};
+      if (Object.hasOwn(sections,section)) root.querySelector(sections[section])?.scrollIntoView({block:'nearest'});
     } catch (error) {
       if (root.isConnected) showLoadError(root,error,loadInitial);
     }

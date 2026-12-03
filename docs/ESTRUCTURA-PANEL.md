@@ -1,26 +1,72 @@
 # Estructura del panel
 
-La cabecera permite pasar de Estudiantil a Turismo tradicional. La
-navegación se arma según el perfil y cada servicio comprueba el acceso
-en el servidor. Configuración se abre desde la cabecera con perfil
-Administrador.
+El menú lateral reúne la identidad de El Ángel Azul, el selector de
+unidad, las categorías de trabajo y la cuenta. Las categorías se
+despliegan con teclado o clic. La unidad, las categorías abiertas y el
+estado del menú se guardan por usuario y perfil en el navegador.
+En pantallas pequeñas el menú empieza plegado.
 
-| Unidad | Navegación actual |
-|---|---|
-| Estudiantil | Inicio, Comercial, Atención, Operaciones, Caja, Inscripciones, Colegios y grupos, Pasajeros y Pagos |
-| Turismo tradicional | Paquetes turísticos, con pestañas de catálogo y cobranzas. El perfil Caja accede a Turismo desde su propio módulo |
-| Compartida | Sesión, Configuración para Administrador y Caja con movimientos diferenciados por unidad |
+| Unidad | Categoría | Submódulos en orden |
+|---|---|---|
+| Estudiantil | Inicio | Dashboard general |
+| Estudiantil | Comercial | Colegios, Reuniones informativas, Oportunidades comerciales, Vendedores, Propuestas comerciales, Productos estudiantiles |
+| Estudiantil | Contratos y grupos | Contratos grupales, Grupos activos, Contratos pendientes, Historial de contratos |
+| Estudiantil | Atención al Cliente | Pasajeros, Nuevas inscripciones, Fichas de adhesión, Documentación, Solicitudes, Bajas, Reincorporaciones |
+| Estudiantil | Finanzas y Caja | Cobranzas, Caja, Transferencias, Estados de cuenta individuales, Estados de cuenta grupales, Morosidad, Refinanciaciones, Liberados, Devoluciones, Conciliaciones |
+| Estudiantil | Operaciones | Calendario de viajes, Próximas salidas, Contingentes, Transporte, Hotelería, Coordinadores, Control previo al viaje |
+| Estudiantil | Reportes | Comerciales, Financieros, Operativos |
+| Tradicional | Inicio | Dashboard general |
+| Tradicional | Paquetes turísticos | Catálogo de paquetes, Destinos, Disponibilidad |
+| Tradicional | Ventas y reservas | Clientes, Consultas, Reservas, Ventas, Pagos |
+| Tradicional | Operaciones | Próximas salidas, Pasajeros, Proveedores |
+| Tradicional | Reportes | Ventas, Reservas, Cobranzas |
+| Compartida | Configuración | Usuarios, Roles y permisos, Sucursales, Numeraciones, Medios de pago, Cuentas financieras, Reglas de negocio, Plantillas documentales, Automatizaciones, Integraciones, Importaciones, Auditoría |
 
-**Atención estudiantil** reúne inscripciones, pasajeros, cuenta grupal,
-mora, refinanciaciones y bajas. En la ficha del pasajero se consultan
-tutores, inscripciones vinculadas, contrato, chequera, cobros, documentación
-y seguimiento. Administración también puede abrir la ficha médica y gestionar
-el acceso a Mi viaje. Atención ve el estado de la ficha médica y los requisitos
-documentales sin acceder a los archivos desde ese perfil. El contrato grupal enlaza sus
-condiciones firmadas, adendas, financiaciones, inscripciones, cuenta y
-liberados. **Operaciones** reúne calendario, ocupación, requisitos,
-control de salida y ficha logística. **Inicio estudiantil** enlaza
-al reporte de cartera.
+## Destinos existentes
+
+- **Comercial.** La agenda, las propuestas y el informe por vendedor
+  usan las oportunidades existentes. La propuesta se gestiona dentro
+  de la oportunidad y la reunión se consulta en la agenda.
+- **Contratos y grupos.** Los contratos pendientes se consultan con
+  el filtro Borrador y el historial con el filtro Inactivo. Los grupos
+  activos usan el listado anterior con filtro de estado.
+- **Atención.** Las solicitudes de baja y refinanciación se alcanzan
+  desde el inicio de Atención. La revisión especializada, la chequera,
+  los documentos y el alta reutilizan sus fuentes actuales. El perfil
+  general conserva el listado administrativo y el de Atención ve
+  los accesos de su puesto.
+- **Finanzas.** Transferencias abre comprobantes y Conciliaciones abre
+  el cotejo bancario. Para reincorporar, Caja busca al pasajero y
+  revisa su cuenta. Para liberados se elige el contrato existente.
+- **Operaciones.** Calendario, próximas salidas, contingentes,
+  control e informe usan el listado operativo y las fichas de cada
+  salida. La logística por contingente sigue disponible.
+- **Tradicional.** El selector abre el catálogo existente o Cobranzas
+  cuando se entra como Caja. Los accesos de clientes, ventas y reportes
+  muestran el registro presencial, sus cobros y los importes por paquete.
+  La Caja compartida conserva el historial de cierres por unidad.
+- **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
+  llevan a la información disponible en Estado del sistema. Las
+  asignaciones de perfiles siguen en la configuración del servidor.
+  Auditoría conserva su consulta y filtros.
+
+## Submódulos pendientes
+
+- **Estudiantil.** Catálogo independiente de productos y gestión transversal
+  de transporte, hotelería y coordinadores. Los datos logísticos actuales
+  se registran por salida.
+- **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
+  consultas, reservas, reporte de reservas, próximas salidas, pasajeros
+  y proveedores. La disponibilidad de cada paquete se edita en el catálogo.
+- **Configuración.** Pantallas para sucursales, medios de pago, cuentas
+  financieras, plantillas documentales, automatizaciones e importaciones.
+  Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
+
+La definición de navegación está en
+[`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).
+Los pendientes son texto dentro de su categoría. Las rutas anteriores del
+panel siguen habilitadas, incluida la entrada directa a Configuración.
+Los breadcrumbs indican la unidad y la página o categoría activa.
 
 ## Perfiles vigentes
 

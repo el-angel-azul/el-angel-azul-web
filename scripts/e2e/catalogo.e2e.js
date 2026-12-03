@@ -77,6 +77,8 @@ async function capture(page,name){if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(p
  await caso('Las cachés personales heredadas desaparecen al abrir la web y al salir del panel',async()=>{
   const keys=['angelAzulAdminPasajerosDemoV4','angelAzulContratosV2','angelAzulFichaAdhesionDemoV1'];
   await client.evaluate(keys=>keys.forEach(key=>localStorage.setItem(key,'[{"nombre":"No debe persistir"}]')),keys);await client.reload();await client.locator('[data-tur-count]').waitFor();assert.equal(await client.evaluate(keys=>keys.some(key=>localStorage.getItem(key)!==null),keys),false);
+  const menuToggle=page.locator('[data-admin-nav-toggle]');
+  if (await menuToggle.getAttribute('aria-expanded')==='false') await menuToggle.click();
   await page.locator('[data-admin-logout]').click();await page.locator('[data-admin-login-form]').waitFor();assert.equal(await page.evaluate(keys=>keys.some(key=>localStorage.getItem(key)!==null),keys),false);
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; solo PGlite.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;

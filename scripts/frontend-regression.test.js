@@ -58,11 +58,18 @@ test("la portada elimina los accesos internos heredados", () => {
   assert.doesNotMatch(source, /createElement|appendChild/);
 });
 
-test("Configuración queda bloqueada para cuentas de agente incluso por URL directa", () => {
-  const source = functionSource("adminCanAccessPath", "fetchAdminSession");
-  assert.match(source, /path !== "\/admin\/configuracion"/);
-  assert.match(source, /=== "admin"/);
-  assert.match(appSource, /if \(!adminCanAccessPath\(path\)\)/);
+test("la navegación aplica el perfil antes de abrir el módulo solicitado", () => {
+  const vm = require("node:vm");
+  const start = appSource.indexOf("const adminRoleHome =");
+  const end = appSource.indexOf("let adminSession", start);
+  const canAccess = vm.runInNewContext(appSource.slice(start, end) + "adminCanAccessPath;");
+  assert.equal(canAccess("/admin/configuracion", "admin"), true);
+  assert.equal(canAccess("/admin/configuracion", "agencia"), false);
+  assert.equal(canAccess("/admin/colegios", "agencia"), true);
+  assert.equal(canAccess("/admin/caja", "vendedor"), false);
+  assert.equal(canAccess("/admin/comercial", "vendedor"), true);
+  assert.equal(canAccess("/admin/operaciones", "caja"), false);
+  assert.match(appSource, /if \(!adminCanAccessPath\(path, session.role\)\)/);
 });
 
 test("las fichas preservan y vuelven a mostrar todos los datos del formulario", () => {

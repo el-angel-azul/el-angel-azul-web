@@ -70,3 +70,20 @@ Antes de trabajar, leer el [alcance](docs/OBJETIVO-MAESTRO.md),
 estructura del panel, modelo de datos y flujos operativos. Actualizar el
 progreso tras cada etapa y seguir con las tareas independientes que puedan
 verificarse en local.
+
+## Menú administrativo
+
+Turismo Estudiantil se organiza en Inicio, Comercial, Contratos y grupos,
+Atención al Cliente, Finanzas y Caja, Operaciones y Reportes. Turismo
+Tradicional se organiza en Inicio, Paquetes turísticos, Ventas y reservas,
+Operaciones y Reportes. Configuración y la cuenta cierran el menú.
+
+La jerarquía definitiva, las rutas reutilizadas y los pendientes están en
+[docs/ESTRUCTURA-PANEL.md](docs/ESTRUCTURA-PANEL.md). Definí los accesos en
+`assets/js/modules/admin-navigation.js`. Respetá la unidad de negocio y
+los permisos del puesto. Configuración se comparte entre unidades y
+requiere Administrador. Mantené los enlaces previos y reutilizá los
+componentes y datos de cada pantalla. Mostrá como pendiente todo
+submódulo que todavía carezca de un flujo operativo. Verificá en Chrome
+el selector, las categorías, la ruta activa, los breadcrumbs y el
+estado del menú después de recargar.

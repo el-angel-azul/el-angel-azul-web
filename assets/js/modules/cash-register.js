@@ -435,7 +435,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <label>Referencia o número de comprobante (opcional)<input name="referencia" maxlength="120"></label>
             <div><button type="submit" class="admin-pasajeros-primary">Guardar egreso</button></div>
           </fieldset><p role="alert"></p></form>
-          <h3>Devoluciones estudiantiles</h3>
+          <h3 data-cash-refunds>Devoluciones estudiantiles</h3>
           ${refundList(actual.devoluciones)}
           ${devoluciones.length ? `<form data-cash-action="/devoluciones" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Registrar una devolución realizada</legend>
@@ -493,6 +493,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       };
       if (panel==='comprobantes') proofPanel.open = true;
       if (panel==='transferencias') transferPanel.open = true;
+      if (panel==='devoluciones') (root.querySelector('[data-cash-refunds]')||root.querySelector('h2')).scrollIntoView({block:'nearest'});
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
         form.onsubmit = async event => {

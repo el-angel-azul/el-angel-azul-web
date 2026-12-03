@@ -32,7 +32,7 @@ function activityLink(event) {
 }
 
 export async function mountStudentDashboard(root,renderShell) {
-  renderShell('<section class="admin-turismo-panel admin-overview"><h1>Inicio estudiantil</h1><p role="status">Consultando el tablero…</p></section>');
+  renderShell('<section class="admin-turismo-panel admin-overview admin-student-dashboard"><h1>Inicio estudiantil</h1><p role="status">Consultando el tablero…</p></section>');
   const shell=root.querySelector('.admin-overview');
   try {
     const response=await fetch('/api/admin/inicio-estudiantil',{cache:'no-store'});
@@ -52,8 +52,10 @@ export async function mountStudentDashboard(root,renderShell) {
       ['Pasajeros con documentación general pendiente',i.documentos_pendientes,attention+'pasajeros&pendiente=documentacion']
     ];
     shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p>${day(i.fecha)}</p></div><div class="admin-payment-actions"><a class="admin-secondary-action" href="#/admin/pagos?informe=cartera">Reporte de cartera</a><a class="admin-secondary-action" href="#/admin/caja?panel=cierres">Informe de cierres de Caja</a></div></div>
-      <div class="admin-payment-dashboard">${indicators.map(([title,value,url])=>`<article>
-        <strong>${escape(value)}</strong><span><a href="${escape(url)}">${title}</a></span></article>`).join('')}</div>
+      <div class="admin-payment-dashboard admin-student-indicators">${indicators.map(([title,value,url])=>`
+        <article><a href="${escape(url)}" aria-label="${escape(title)}" aria-description="${escape(value)}">
+          <span>${escape(title)}</span><strong>${escape(value)}</strong>
+        </a></article>`).join('')}</div>
       <section><h2>Alertas administrativas</h2><ul class="admin-todo">
         <li><a href="#/admin/caja?panel=comprobantes">Comprobantes de transferencia por revisar</a><strong>${i.comprobantes_pendientes}</strong></li>
         <li><a href="${attention}refinanciaciones&amp;estado=pendiente">Refinanciaciones por decidir</a><strong>${i.refinanciaciones_pendientes}</strong></li>

@@ -62,7 +62,7 @@ function proposalStatus(row,latest) {
 function proposalSection(opportunity,rows,canAuthorize) {
   const latest=rows[0];
   const closed=['ganada','perdida'].includes(opportunity.estado);
-  return `<section class="at-section"><h2>Propuestas</h2>
+  return `<section class="at-section" data-commercial-proposals><h2>Propuestas</h2>
     ${rows.map(row=>`<p><a href="${escape(link({id:opportunity.id,propuesta:row.id}))}">Versión ${row.revision} · ${escape(row.titulo)}</a>
       · ${escape(proposalStatus(row,latest))}${opportunity.propuesta_cierre_id===row.id?' · Vinculada al contrato':''}</p>`).join('')||'<p>Todavía no hay propuestas.</p>'}
     ${!closed&&canAuthorize&&latest?.vigente&&!latest.autorizada_en?`<form data-proposal-approval>
@@ -194,6 +194,7 @@ export async function mountCommercial(root,renderShell) {
         if (location.hash===hash) await mountCommercial(root,renderShell);
       });
     }
+    if (params.get('vista')==='propuestas') content.querySelector('[data-commercial-proposals]')?.scrollIntoView({block:'nearest'});
     const proposalForm=content.querySelector('[data-proposal]');
     if (proposalForm) bindSave(proposalForm,async values=>{
       const saved=await request('/'+encodeURIComponent(id)+'/propuestas',{...values,revision:propuestas[0]?.revision||0});
@@ -225,11 +226,13 @@ export async function mountCommercial(root,renderShell) {
     return;
   }
   const q=params.get('q')||'',state=params.get('estado')||'',offset=Number(params.get('offset')||0);
+  const view=params.get('vista')||'';
+  const titles={reuniones:'Reuniones informativas',propuestas:'Propuestas comerciales'};
   const [{rows,next,vendedores},{reuniones}]=await Promise.all([
     request('?'+new URLSearchParams({q,estado:state,offset})),request('/reuniones')
   ]);
-  if (!show(`<div class="at-page-head"><h1>Comercial estudiantil</h1><a class="at-button at-secondary" href="${link({vista:'reportes'})}">Reportes comerciales</a></div>
-    <details class="at-section"><summary>Agenda de reuniones (${reuniones.length})</summary>
+  if (!show(`<div class="at-page-head"><h1>${escape(Object.hasOwn(titles,view)?titles[view]:'Comercial estudiantil')}</h1><a class="at-button at-secondary" href="${link({vista:'reportes'})}">Reportes comerciales</a></div>
+    <details class="at-section" ${view==='reuniones'?'open':''}><summary>Agenda de reuniones (${reuniones.length})</summary>
       ${reuniones.map(r=>`<p><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
         · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</p>`).join('')||'<p>No hay reuniones programadas.</p>'}
     </details>
@@ -248,13 +251,16 @@ export async function mountCommercial(root,renderShell) {
       <label>Estado <select name="estado"><option value="">Todos</option>${options(Object.entries(states).slice(0,5),state)}</select></label>
       <button class="admin-pasajeros-secondary" type="submit">Filtrar</button></form>
     <section class="at-section"><h2>Oportunidades</h2>
-      ${rows.map(row=>`<p><a href="${escape(link({id:row.id}))}">${escape(row.titulo)}</a> · ${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}
-      ${offset?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
-      ${next!==null?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,offset:next}))}">Siguiente</a>`:''}
+      ${view==='propuestas'?'<p>Elegí una oportunidad para consultar sus propuestas o crear una nueva versión.</p>':''}
+      ${rows.map(row=>`<p><a href="${escape(link({id:row.id,...(view==='propuestas'?{vista:view}:{})}))}">${escape(row.titulo)}</a> · ${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}
+      ${offset?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,vista:view,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
+      ${next!==null?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,vista:view,offset:next}))}">Siguiente</a>`:''}
     </section>`)) return;
   content.querySelector('[data-filter]').onsubmit=event=>{
     event.preventDefault();
-    location.hash=link(new FormData(event.currentTarget));
+    const filters=new URLSearchParams(new FormData(event.currentTarget));
+    if (view) filters.set('vista',view);
+    location.hash=link(filters);
   };
   const create=content.querySelector('[data-create]');
   const school=content.querySelector('[data-school-search]');
