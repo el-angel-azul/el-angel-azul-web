@@ -83,6 +83,10 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
       <form class="at-search" data-transfer-search>
         <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
+        <label>Unidad<select name="unidad"><option value="">Todas las unidades</option>
+          <option value="estudiantil" ${filters.get('unidad')==='estudiantil'?'selected':''}>Estudiantil</option>
+          <option value="turismo" ${filters.get('unidad')==='turismo'?'selected':''}>Turismo tradicional</option>
+        </select></label>
         <label>Acreditadas desde<input name="desde" type="date" value="${escape(filters.get('desde')||'')}"></label>
         <label>Acreditadas hasta<input name="hasta" type="date" value="${escape(filters.get('hasta')||'')}"></label>
         <button type="submit" class="at-button">Buscar transferencias</button>
@@ -118,7 +122,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
                   <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
-        </table></div>` : search||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
+        </table></div>` : search||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
     root.querySelector('[data-transfer-search]').onsubmit=event=>{
       event.preventDefault();
       const form=event.currentTarget;

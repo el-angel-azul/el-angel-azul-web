@@ -2136,3 +2136,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   nulo, el reporte incluye sus ingresos como **Cierre sin desglose**.
   PostgreSQL verificó que las sumas por unidad coinciden con todos
   los totales agregados por moneda y medio de pago.
+
+### Transferencias por unidad en Caja
+
+- La conciliación filtra Estudiantil y Turismo tradicional en la misma
+  Caja. Los totales por cuenta y moneda respetan la unidad elegida y
+  mantienen fuera los cobros anulados. Se verificó en PostgreSQL con
+  ambas unidades y en Chrome con el recorrido del comprobante del tutor.

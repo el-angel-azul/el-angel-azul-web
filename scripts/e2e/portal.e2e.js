@@ -229,6 +229,14 @@ async function seed(context){
    await transfers.getByText('Totales conciliados por cuenta',{exact:true}).click();
    const accountTotals=transfers.getByRole('table',{name:'Transferencias confirmadas y conciliadas de la búsqueda'});
    assert.deepEqual(await accountTotals.getByRole('cell').allTextContents(),['Cuenta ficticia','ARS','1','12,34']);
+   const transferUnit=transfers.locator('[name=unidad]');
+   await transferUnit.selectOption('turismo');
+   await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
+   await transfers.getByText('No hay transferencias con esa búsqueda.',{exact:true}).waitFor();
+   await transferUnit.selectOption('estudiantil');
+   await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
+   await transfers.getByRole('row').filter({hasText:'BANCO-DEMO-0001'}).getByText('Conciliada',{exact:true}).waitFor();
+
 
    await cash.locator('[data-cash-proofs] summary').first().click();
    await proof.getByText('Revisar comprobante',{exact:true}).click();

@@ -112,6 +112,13 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const beforeAnnul = (await (await call(root+'/transferencias')).json()).transferencias;
     assert.equal(beforeAnnul.find(row=>row.id===transferId).monto_centavos,'7090');
     assert.equal(beforeAnnul.find(row=>row.id===anonymous.id).unidad,'turismo');
+    const tourismTransfers=await (await call(root+'/transferencias?unidad=turismo')).json();
+    assert.deepEqual(tourismTransfers.transferencias.map(row=>row.id),[anonymous.id]);
+    assert.deepEqual(tourismTransfers.resumen,[{cuenta:bank.cuenta,moneda:'ARS',cantidad:1,centavos:'3000'}]);
+    const studentTransfers=await (await call(root+'/transferencias?unidad=estudiantil')).json();
+    assert.deepEqual(studentTransfers.transferencias.map(row=>row.id),[transferId]);
+    assert.deepEqual(studentTransfers.resumen,[{cuenta:bank.cuenta,moneda:'ARS',cantidad:1,centavos:'7090'}]);
+    assert.equal((await call(root+'/transferencias?unidad=otro')).status,400);
     assert.equal((await call(tourismPath+'/'+anonymous.id+'/anular',{version:unassigned._version,motivo:'Prueba de anulación'})).status,200);
     const {transferencias:afterAnnul,resumen:byAccount} = await (await call(root+'/transferencias')).json();
     assert.equal(afterAnnul.find(row=>row.id===anonymous.id).estado,'anulado');
