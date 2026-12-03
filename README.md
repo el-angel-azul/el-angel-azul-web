@@ -201,6 +201,14 @@ y `agencia`. Se abre una sesión ficticia con los permisos del puesto elegido.
 - En **Caja**, abrí un turno. Bruno permite comprobar el cobro de deuda
   vencida y la rehabilitación. En el cierre, compará el efectivo contado
   con el esperado por moneda.
+- Para probar la imputación y la conciliación de una transferencia,
+  agregá `--cartera` al iniciar la demo. En **Pagos → Cartera**, buscá
+  **LOCAL-001** y abrí **Sin imputar**. Desde la chequera, elegí
+  **Imputar en Caja** y asigná el cobro ficticio de $25 a una cuota.
+  En **Últimos cobros**, abrí ese movimiento y elegí **Ver conciliación
+  bancaria**. Podés registrar una cuenta y referencia ficticias,
+  la fecha de acreditación, moneda ARS e importe $25. Volvé a la
+  chequera con **Ver ficha del pasajero** para consultar la acreditación.
 - En **Mi viaje**, usá un acceso individual de la demo para consultar la
   chequera y descargar el comprobante del mismo pasajero.
 - En **Pasajeros**, filtrá el listado y descargá el Excel. Incluye el contrato

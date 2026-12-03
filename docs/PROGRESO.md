@@ -2618,3 +2618,19 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   libro de cobros y la fecha, sin incluir la cuenta ni la referencia
   bancaria de Caja. Pasaron 35 pruebas de API en PostgreSQL temporal
   y 32 recorridos de Chrome en Cuentas y Mi viaje.
+
+### Validación de la entrega local 1c67b36
+
+- La demo actualizada está abierta en [Cartera de LOCAL-001](http://localhost:52093/admin/#/admin/pagos?informe=cartera&q=LOCAL-001).
+  Se verificó que el contrato tiene una transferencia ficticia de $25
+  pendiente de imputar y acreditar. El recorrido se puede recrear con
+  la opción `--cartera` del servidor de desarrollo.
+- El Excel simulado de cuatro hojas se leyó y produjo tres cuentas
+  sin observaciones de formato. Al compararlo contra la semilla de
+  la demo, sus tres códigos de contrato quedaron sin coincidencia.
+  La conciliación histórica requiere el archivo oficial y una copia
+  autorizada de los datos correspondientes.
+- Pasaron las 354 pruebas de `npm run check` y las 21 suites de
+  navegador en Chrome. Alta presencial, Cuentas, Ficha médica y
+  Operaciones usaron PostgreSQL temporal. Las demás suites usaron
+  sus entornos de prueba.
