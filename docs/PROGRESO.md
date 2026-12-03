@@ -576,3 +576,15 @@ Quedan pendientes la asignación de cupos y sus efectos contractuales.
 
 Suite local 328/328. La prueba cubre un cobro ficticio, el cambio de
 proyección, la confirmación simultánea y la conservación del historial.
+
+### Asignación de cupos de liberados
+
+Administración puede asignar un cupo confirmado a un pasajero activo del
+mismo contrato, con referencia y auditoría. El contrato y la ficha de
+Atención, incluida su chequera, consultan el mismo historial. La migración
+0047 limita las asignaciones al total confirmado y evita duplicados.
+La asignación queda registrada como beneficio contractual. El tratamiento
+de saldos, cuotas y reintegros necesita una regla contractual explícita.
+
+Suite local 328/328. Se verificaron reintentos simultáneos, rechazo al
+agotar los cupos y consulta desde la ficha del pasajero.

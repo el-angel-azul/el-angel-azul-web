@@ -1603,14 +1603,15 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
- const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar)?$/i.exec(path);
+ const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar|\/asignar)?$/i.exec(path);
  if(benefitPath) {
   if(req.method==='GET'&&!benefitPath[2])return json(res,200,{ok:true,...await studentBenefits.read(benefitPath[1])});
   if(req.method==='POST') {
-   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede configurar y confirmar liberados.'});
+   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede configurar, confirmar y asignar liberados.'});
    const input=await readJsonBody(req,10000);
    if(benefitPath[2]) {
-    const saved=await studentBenefits.confirm(benefitPath[1],input,session.user);
+    const save=benefitPath[2]==='/asignar'?studentBenefits.assign:studentBenefits.confirm;
+    const saved=await save(benefitPath[1],input,session.user);
     return json(res,saved.creada?201:200,{ok:true,...saved});
    }
    return json(res,201,{ok:true,regla:await studentBenefits.configure(benefitPath[1],input,session.user)});
