@@ -564,3 +564,15 @@ Suite local 327/327. Se verificó el reemplazo simultáneo, el rechazo de
 una aplicación desactualizada y la aplicación de la sucesora después de
 una autorización nueva. En la demo 3103 se verificó el reemplazo en el
 navegador después de un cobro ficticio.
+
+### Liberados por contrato
+
+La migración 0046 guarda versiones de la regla y una confirmación
+inmutable por contrato. Atención consulta la proyección. Administración
+configura la proporción, el plazo de control y los requisitos de pago,
+puntualidad, historial y cumplimiento grupal. La confirmación exige
+revisar la proyección vigente una vez alcanzada la fecha de control.
+Quedan pendientes la asignación de cupos y sus efectos contractuales.
+
+Suite local 328/328. La prueba cubre un cobro ficticio, el cambio de
+proyección, la confirmación simultánea y la conservación del historial.

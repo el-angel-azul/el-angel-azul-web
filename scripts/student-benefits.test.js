@@ -1,0 +1,64 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-liberados-local-42'});
+const db=require('../lib/db');
+const ledger=require('../lib/payments-ledger');
+const {crearPoolLocal}=require('./helpers/pglite-pool');
+const {seedStudentDemo}=require('./helpers/demo-estudiantil');
+const {createAppServer}=require('../server');
+const {todayInCordoba}=require('../lib/student-delinquency');
+
+test('los liberados se proyectan con la regla del contrato y se confirman a partir de la fecha de control',async()=>{
+ const pool=await crearPoolLocal();
+ db.__test.setPool(pool);
+ const server=createAppServer();
+ try {
+  await seedStudentDemo(pool);
+  const {rows:[contract]}=await pool.query("select id,viaje_id from contratos where codigo_contrato='66727'");
+  const path='/api/admin/atencion/contratos/'+contract.id+'/liberados';
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  let cookie;
+  async function call(path,body) {
+   return fetch(origin+path,{method:body?'POST':'GET',headers:{Origin:origin,...(cookie?{Cookie:cookie}:{}),
+    ...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  }
+  assert.equal((await call(path)).status,401);
+  cookie=(await call('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD})).headers.get('set-cookie').split(';')[0];
+  assert.equal((await (await call(path)).json()).regla,null);
+  const rule={revision:0,cadaPasajeros:2,diasControl:60,porcentajeGrupal:100,pagoTotal:false,puntualidad:false,sinAtrasos:false,referencia:'Cláusula ficticia del contrato'};
+  assert.equal((await call(path,{...rule,cadaPasajeros:0})).status,400);
+  const saved=await call(path,rule);
+  assert.equal(saved.status,201,await saved.clone().text());
+  assert.equal((await call(path,rule)).status,409);
+  const initial=await (await call(path)).json();
+  assert.equal(initial.proyeccion.activos,3);
+  assert.equal(initial.proyeccion.elegibles,3);
+  assert.equal(initial.proyeccion.cantidad,1);
+  await pool.query('update viajes set fecha_salida=$2::date+90 where id=$1',[contract.viaje_id,todayInCordoba()]);
+  assert.equal((await call(path+'/confirmar',{huella:initial.huella,confirmada:true})).status,409);
+  const changed=await call(path,{...rule,revision:1,cadaPasajeros:1,porcentajeGrupal:0,pagoTotal:true});
+  assert.equal(changed.status,201,await changed.clone().text());
+  const beforePayment=await (await call(path)).json();
+  assert.equal(beforePayment.proyeccion.elegibles,0);
+  const {rows:[pax]}=await pool.query("select pasajero_id from pagos_manuales where monto_centavos=67500000");
+  await ledger.create({id:randomUUID(),pasajeroId:pax.pasajero_id,fecha:todayInCordoba(),monto:'1350000',medio:'efectivo',concepto:'Cobro ficticio completo'},'admin');
+  await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,todayInCordoba()]);
+  assert.equal((await call(path+'/confirmar',{huella:beforePayment.huella,confirmada:true})).status,409);
+  const current=await (await call(path)).json();
+  assert.equal(current.proyeccion.elegibles,1);
+  assert.equal(current.proyeccion.cantidad,1);
+  assert.equal(current.puedeConfirmar,true);
+  const confirmations=await Promise.all([0,1].map(()=>call(path+'/confirmar',{huella:current.huella,confirmada:true})));
+  assert.deepEqual(confirmations.map(r=>r.status).sort(),[200,201]);
+  const result=await (await call(path)).json();
+  assert.equal(result.confirmacion.cantidad,1);
+  assert.equal(result.confirmacion.revision,2);
+  assert.equal((await call(path,{...rule,revision:2})).status,409);
+  await assert.rejects(pool.query('update confirmaciones_liberados set cantidad=7 where contrato_id=$1',[contract.id]),/historial/);
+ } finally {
+  if(server.listening) await new Promise(resolve=>server.close(resolve));
+  await pool.close();
+ }
+});

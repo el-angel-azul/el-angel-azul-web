@@ -156,6 +156,7 @@
               ${info.editable?'<details><summary>Archivos del contrato</summary><div data-group-documents></div></details>':''}
             </section>
             ${addenda}
+            <section class="at-section" data-group-benefits></section>
             <section class="at-section"><h2>Opciones de financiación</h2>
             ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
             </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
@@ -190,6 +191,10 @@
               finally { button.disabled=false; }
             };
           }
+          const benefitsRoot=content.querySelector('[data-group-benefits]');
+          if (benefitsRoot) void benefits(benefitsRoot,endpoint,info.editable,active).catch(error=>{
+            if (active()&&benefitsRoot.isConnected) benefitsRoot.innerHTML=`<h2>Liberados</h2><p role="alert">${esc(error.message)}</p>`;
+          });
           const form=content.querySelector('[data-group-contract]');
           if(form) {
             let revision=contract.revision;
@@ -256,6 +261,50 @@
         content.querySelector('[data-at-contract-filter]').oninput=e=>{let shown=0;content.querySelectorAll('[data-at-contract-text]').forEach(row=>{row.hidden=!row.dataset.atContractText.includes(e.target.value.trim().toLocaleLowerCase('es'));if(!row.hidden)shown++;});content.querySelector('[data-at-contract-empty]').hidden=shown!==0;};
       }else{show(`<h1>No encontramos esta sección</h1><a class="at-button" href="${BASE}">Volver a Atención</a>`);}
     }catch(error){show(`<div class="at-empty"><h1>No pudimos abrir Atención</h1><p role="alert">${esc(error.message)}</p><button class="at-button" data-at-retry>Volver a consultar</button></div>`);content.querySelector('[data-at-retry]')?.addEventListener('click',()=>mount(root,renderShell,{canManagePassenger}));}
+  }
+  async function benefits(root,endpoint,editable,active) {
+    const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella}=await request(endpoint+'/liberados');
+    if(!root.isConnected||!active()) return;
+    root.innerHTML=`<h2>Liberados</h2>
+      ${p?`<p>Regla versión ${regla.revision} · 1 liberado cada ${regla.cada_pasajeros} elegibles · ${esc(regla.referencia)}</p>
+        ${dl([['Control previsto',p.fecha_control?date(p.fecha_control):'Salida sin fecha'],
+          ['Pasajeros activos',String(p.activos)],['Sin cuenta confirmada',String(p.sin_cuenta)],
+          ['Pago total',String(p.pagados)],['Con atrasos detectados',String(p.con_atrasos)],
+          ['Elegibles según la regla',String(p.elegibles)],['Cumplimiento grupal',p.cumple_grupo?'Cumple':'No cumple'],
+          ['Liberados proyectados',String(p.cantidad)]])}
+        ${f?`<p role="status">Confirmados: <strong>${f.cantidad}</strong> · ${date(f.confirmada_en)} · ${esc(f.actor)}</p>`:''}
+      `: '<p>Este contrato aún no tiene una regla de liberados.</p>'}
+      ${editable&&!f?`<details><summary>${regla?'Actualizar regla':'Configurar regla'}</summary>
+        <form data-benefit-rule class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+          <label>Pasajeros elegibles por liberado<input name="cadaPasajeros" type="number" min="1" max="10000" value="${esc(regla?.cada_pasajeros)}" required></label>
+          <label>Días antes de salir para el control<input name="diasControl" type="number" min="0" max="365" value="${esc(regla?.dias_control??60)}" required></label>
+          <label>Porcentaje mínimo del grupo elegible<input name="porcentajeGrupal" type="number" min="0" max="100" value="${esc(regla?.porcentaje_grupal)}" required></label>
+          <label class="at-check"><input name="pagoTotal" type="checkbox" ${regla?.exige_pago_total?'checked':''}> Exigir pago total</label>
+          <label class="at-check"><input name="puntualidad" type="checkbox" ${regla?.exige_puntualidad?'checked':''}> Exigir puntualidad en la chequera vigente</label>
+          <label class="at-check"><input name="sinAtrasos" type="checkbox" ${regla?.exige_sin_atrasos_previos?'checked':''}> Exigir chequeras sin atrasos anteriores</label>
+          <label class="admin-payment-wide">Cláusula o referencia contractual<textarea name="referencia" required minlength="3" maxlength="2000" rows="3">${esc(regla?.referencia)}</textarea></label>
+          <button type="submit" class="at-button">Guardar regla</button></fieldset><p role="alert"></p>
+        </form></details>`:''}
+      ${editable&&puedeConfirmar?`<form data-benefit-confirm>
+        <label class="at-check"><input name="confirmada" type="checkbox" required> Confirmo el cálculo según la regla de este contrato.</label>
+        <button type="submit" class="at-button">Confirmar total de liberados</button><p role="alert"></p>
+      </form>`:''}`;
+    for (const form of root.querySelectorAll('form')) form.onsubmit=async event=>{
+      event.preventDefault();
+      const fields=new FormData(form),button=form.querySelector('button'),message=form.querySelector('[role=alert]');
+      button.disabled=true;
+      message.textContent='';
+      try {
+        if (form.hasAttribute('data-benefit-confirm')) await request(endpoint+'/liberados/confirmar',{huella,confirmada:fields.has('confirmada')});
+        else await request(endpoint+'/liberados',{
+          revision:regla?.revision||0,cadaPasajeros:Number(fields.get('cadaPasajeros')),diasControl:Number(fields.get('diasControl')),
+          porcentajeGrupal:Number(fields.get('porcentajeGrupal')),pagoTotal:fields.has('pagoTotal'),
+          puntualidad:fields.has('puntualidad'),sinAtrasos:fields.has('sinAtrasos'),referencia:fields.get('referencia')
+        });
+        if(active()) await benefits(root,endpoint,editable,active);
+      } catch(error) { message.textContent=error.message; }
+      finally { button.disabled=false; }
+    };
   }
   async function refinancing(root,person,account,canDecide,active) {
     const path=API+'/pasajeros/'+encodeURIComponent(person.id)+'/refinanciaciones';
