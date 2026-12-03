@@ -19,6 +19,8 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool);
+    await pool.query("update datos_contrato_grupal set fecha_limite_pago='2027-06-30'");
+
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -84,6 +86,8 @@ async function run(){
     await page.getByText(/Recibida.*Presencial/).waitFor();
     const review=page.locator('[data-at-review]');
     await review.locator('[name="estado"]').selectOption('aprobada');
+    await review.getByText(/El plan tiene vencimientos después de la fecha límite del contrato/).waitFor();
+
     await review.getByRole('button',{name:'Guardar revisión'}).click();
     await review.getByRole('alert').waitFor();
     await review.locator('[name="familiaConfirmo"]').check();
