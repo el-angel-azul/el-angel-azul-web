@@ -2151,3 +2151,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   respuesta. El cajero conservó el importe y la referencia, repitió
   la solicitud y recuperó la confirmación con un solo evento de
   auditoría. El comprobante del tutor quedó asociado al mismo cobro.
+- En PostgreSQL temporal, Caja y Administración intentaron vincular
+  simultáneamente la misma referencia bancaria a cobros de dos unidades.
+  Solo se registró una conciliación. El segundo operador recibió 409
+  y la auditoría conservó un único evento con el actor del guardado.

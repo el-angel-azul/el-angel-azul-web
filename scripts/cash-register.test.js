@@ -308,11 +308,26 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(BigInt(after.cobrado_hoy)-BigInt(before.cobrado_hoy),2556n);
     assert.equal(BigInt(after.cobrado_mes)-BigInt(before.cobrado_mes),2556n);
     assert.equal(after.transferencias_pendientes,before.transferencias_pendientes+1);
-    assert.equal((await call(tourismPath,{...anonymous,id:randomUUID(),fecha:before.fecha,cajaSesionId:activeSession})).status,201);
+    const concurrentTourismId=randomUUID();
+    assert.equal((await call(tourismPath,{...anonymous,id:concurrentTourismId,fecha:before.fecha,cajaSesionId:activeSession})).status,201);
     const {indicadores,actividad}=await (await call(dashboard)).json();
     assert.equal(indicadores.cobrado_hoy,after.cobrado_hoy);
     assert.equal(indicadores.transferencias_pendientes,after.transferencias_pendientes);
     assert.ok(actividad.some(row=>row.entidad==='pago_manual'&&row.actor_username==='agente4'));
+
+    const sharedBankReference={...bank,referencia:'MOV-COMPETIDO-003',fechaAcreditacion:before.fecha};
+    const competing=await Promise.all([
+      call(root+'/conciliar',{...sharedBankReference,pagoId:currentPayment.id,monto:'25.56'},cashier),
+      call(root+'/conciliar',{...sharedBankReference,pagoId:concurrentTourismId,monto:'30'})
+    ]);
+    assert.deepEqual(competing.map(response=>response.status).sort(),[200,409]);
+    assert.match((await competing.find(response=>response.status===409).json()).error,/referencia bancaria ya está conciliada/);
+    const {rows:bankLinks}=await pool.query(`select c.pago_id,c.actor from conciliaciones_transferencia c
+      join eventos_administrativos e on e.entidad_id=c.pago_id and e.actor_username=c.actor
+      where c.referencia=$1 and e.accion='conciliar_transferencia'`,[sharedBankReference.referencia]);
+    assert.deepEqual(bankLinks,[competing[0].status===200
+      ?{pago_id:currentPayment.id,actor:'agente4'}
+      :{pago_id:concurrentTourismId,actor:'admin'}]);
 
     const beforeClose = (await current()).esperado;
     const incoming = {...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
