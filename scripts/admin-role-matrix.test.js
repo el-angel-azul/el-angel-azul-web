@@ -51,7 +51,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       assert.equal(system.status,role==='admin'?200:403);
       if(role==='admin') {
         assert.deepEqual(await system.json(),{
-          ok:true,base:'conectada',conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0,cobros:0,cierres:0},
+          ok:true,base:'conectada',cuentas:profiles.map(([usuario,perfil])=>({usuario,perfil,habilitada:true})),conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0,cobros:0,cierres:0},
           entorno:'pruebas',sesion_horas:8,cuentas_habilitadas:6,correo_configurado:false,firmas_configuradas:false
         });
       }

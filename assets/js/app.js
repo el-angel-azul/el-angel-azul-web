@@ -3122,6 +3122,11 @@
             </div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">
+            <h2>Cuentas y perfiles</h2>
+            <p>Perfiles asignados en la configuración del servidor.</p>
+            <div data-system-users></div>
+          </section>
+          <section class="admin-turismo-panel admin-settings-data">
             <div class="admin-pasajeros-table-head">
               <div><h2>Datos disponibles</h2><p>Recuento de registros de la base.</p></div>
               <button type="button" class="admin-secondary-action" data-admin-download-sheet-data>Exportar datos operativos a Excel</button>
@@ -3134,10 +3139,10 @@
         document.querySelector("[data-admin-download-sheet-data]")?.addEventListener("click", downloadGoogleSheetDataXlsx);
         const system=document.querySelector("[data-admin-system]");
         const counts=document.querySelector("[data-system-counts]");
-        void loadAdminSystemStatus(system,counts);
+        void loadAdminSystemStatus(system,counts,document.querySelector("[data-system-users]"));
       }
 
-      async function loadAdminSystemStatus(system,counts) {
+      async function loadAdminSystemStatus(system,counts,users) {
         const status=system.querySelector("[data-system-status]");
         const field=(key,value)=>{system.querySelector(`[data-system-field="${key}"]`).textContent=value;};
         try {
@@ -3157,6 +3162,12 @@
           field("cuentas",String(data.cuentas_habilitadas));
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
+          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
+          users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+            <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Estado</th></tr></thead>
+            <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
+              <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
+          </table></div>`;
           if(!data.conteos) {
             counts.textContent="No hay conteos verificados.";
             return;
@@ -3171,6 +3182,7 @@
           if(!system.isConnected) return;
           status.setAttribute("role","alert");
           status.textContent="No se pudo comprobar el estado.";
+          users.textContent="No se pudieron consultar las cuentas.";
           counts.textContent="No hay conteos verificados.";
         }
       }

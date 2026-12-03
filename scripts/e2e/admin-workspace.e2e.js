@@ -364,6 +364,10 @@ async function capture(page,name) {
     await status.filter({hasText:'Base verificada'}).waitFor();
     const groups=page.locator('[data-system-counts] span').filter({hasText:/^\d+ Grupos$/}).locator('strong');
     assert.ok(Number(await groups.innerText())>0);
+    const users=page.locator('[data-system-users]');
+    await users.getByRole('row',{name:'admin Administrador Habilitada'}).waitFor();
+    await users.getByRole('row',{name:'agente5 Agencia Deshabilitada'}).waitFor();
+
     await page.getByText(/^\d+ Movimientos de cobro$/).waitFor();
     await page.getByText(/^\d+ Cierres de Caja$/).waitFor();
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();

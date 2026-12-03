@@ -1796,10 +1796,13 @@ function createAppServer() {
             console.error('Error al consultar estado de la base:',safeErrorForLog(error));
           }
         }
-        return json(res,200,{ok:true,base,conteos,
+        const cuentas=Object.entries(ADMIN_USERS).map(([usuario,{role,password}])=>({
+          usuario,perfil:role,habilitada:Boolean(password)
+        }));
+        return json(res,200,{ok:true,base,conteos,cuentas,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
-          cuentas_habilitadas:Object.values(ADMIN_USERS).filter(user=>Boolean(user.password)).length,
+          cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
           correo_configurado:email.correoConfigurado(),
           firmas_configuradas:storage.storageConfigurado()
         });

@@ -1363,3 +1363,31 @@ sin cuenta comparable. Una cuenta solo se cuenta como conciliada si coinciden
 totales, cronograma, cobros e imputaciones y no tiene observaciones de origen.
 Las cuatro pruebas locales pasaron, incluido el caso de un total coincidente
 con una imputación distinta.
+
+### Control de salida con varias páginas
+
+Con 65 pasajeros ficticios, el filtro de documentación devolvió los 44 que
+tenían requisitos pendientes, en páginas de 20, 20 y 4 sin repetidos. El
+perfil Operaciones recibió el estado documental sin importes. Pasaron las
+14 pruebas de organización académica y control de salida.
+
+En Mi viaje se verificó que una cuota ficticia recién vencida muestra la
+fecha de suspensión prevista mientras transcurre el plazo de gracia. El
+portal mantiene el aviso como una cuota vencida hasta que se cumple la
+regla de mora. Pasaron las 19 comprobaciones del portal.
+
+### Vencimientos frente a la fecha límite del contrato
+
+La cuenta grupal y la revisión de una adhesión avisan cuando un plan activo
+tiene vencimientos posteriores a la fecha límite de pago del contrato. Se
+considera el segundo vencimiento cuando está pactado. El aviso es informativo
+y muestra ambas fechas para revisarlas con la familia. En Chrome se verificó
+en un alta presencial ficticia antes de aprobar.
+
+### Cuentas y perfiles en Configuración
+
+El administrador puede consultar qué cuentas están habilitadas y el perfil
+configurado para cada una. La respuesta contiene usuario, perfil y estado.
+La matriz verificó los seis perfiles vigentes y el acceso exclusivo de
+Administración. Chrome comprobó una cuenta habilitada y otra deshabilitada.
+Pasaron sus 76 comprobaciones.
