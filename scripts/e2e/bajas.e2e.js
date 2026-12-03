@@ -87,6 +87,15 @@ async function run(){
     const {rows:[shift]}=await pool.query('select arqueo from caja_sesiones where cerrada_en is not null');
     assert.deepEqual(shift.arqueo.diferencia,{ARS:'0'});
     assert.equal(shift.arqueo.devoluciones[0].referencia,'DEV-FICTICIA-01');
+    const closed=desk.locator('[data-cash-history-results] details').first();
+    await closed.locator('summary').click();
+    await closed.getByText(/Caja abierta el .* por agente4/).waitFor();
+    const refundDate=new Date(shift.arqueo.devoluciones[0].creado_en).toLocaleString('es-AR',{
+      timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'
+    });
+    const refundRow=closed.getByRole('listitem').filter({hasText:'DEV-FICTICIA-01'});
+    assert.ok((await refundRow.innerText()).endsWith('agente4 · '+refundDate));
+
 
     await attention.reload();
     const caseHistory=attention.locator('[data-at-withdrawals]');

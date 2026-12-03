@@ -192,7 +192,7 @@ async function showPaymentEvidence(root, notice = '') {
 }
 
 function refundList(rows = []) {
-  return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
+  return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
 }
 
 function cashCountTable(initial, expected, closing) {
@@ -220,6 +220,7 @@ function closedSession(session) {
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
   return `<details>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
+    <p>Caja abierta el ${escape(date(session.abierta_en))} por ${escape(session.abierta_por)}.</p>
     ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
     <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
     <h4>Egresos</h4>${expenseList(arqueo.egresos)}
