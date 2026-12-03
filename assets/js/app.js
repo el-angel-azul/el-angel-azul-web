@@ -2494,10 +2494,6 @@
 
       function bindAdminShell() {
         adminAccesibilidad();
-        document.querySelectorAll("[data-admin-payment-for]").forEach((button) => button.addEventListener("click", () => {
-          adminPagoDraft = { ...newAdminPagoDraft(), pasajeroId: button.dataset.adminPaymentFor };
-          location.hash = "/admin/pagos";
-        }));
         const sidebar = document.querySelector(".admin-sidebar");
         const toggle = sidebar?.querySelector("[data-admin-nav-toggle]");
         toggle?.addEventListener("click", () => {
@@ -5053,7 +5049,7 @@ ${renderTutorReviewForm(tutor)}
               </div>
               <div class="admin-pasajeros-profile-actions">
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid}))}">Abrir en Atención</a>` : ""}
-                <button type="button" class="admin-pasajeros-primary-button" data-admin-payment-for="${escapeHtml(passengerPaymentKey(passenger, group))}">Registrar pago</button>
+                ${passenger.pasajeroUuid ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-close-profile>Cerrar ficha</button>
               </div>

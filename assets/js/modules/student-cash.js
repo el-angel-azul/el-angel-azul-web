@@ -13,8 +13,13 @@ const paymentForm=(title,body)=>`<fieldset class="admin-payment-fields"><legend>
   <div><button type="submit" class="admin-pasajeros-primary">Guardar</button></div></fieldset><p role="alert"></p>`;
 
 async function request(path,body) {
-  const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
-  const data=await response.json();
+  let response,data;
+  try {
+    response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+    data=await response.json();
+  } catch {
+    throw new Error(body?'No recibimos la confirmación. Podés reintentar el mismo envío con los datos tal como quedaron.':'No pudimos consultar Caja. Volvé a intentar.');
+  }
   if (!response.ok) throw new Error(data.error||'No pudimos consultar Caja.');
   return data;
 }
@@ -24,13 +29,16 @@ function bind(form,save) {
   const id=crypto.randomUUID();
   form.onsubmit=async event=>{
     event.preventDefault();
-    const button=form.querySelector('button[type=submit]'),message=form.querySelector('[role=alert]');
+    const button=form.querySelector('button[type=submit]');
+    const fields=form.querySelector('fieldset'),message=form.querySelector('[role=alert]');
+    if (fields.disabled || button.disabled) return;
     const values=Object.fromEntries(new FormData(form));
-    button.disabled=true;
+    fields.disabled=true;
     message.textContent='';
-    try { await save({...values,id}); }
+    let keepLocked=false;
+    try { keepLocked=(await save({...values,id}))===false; }
     catch(error) { message.textContent=error.message; }
-    finally { button.disabled=false; }
+    finally { fields.disabled=keepLocked; }
   };
 }
 
@@ -149,7 +157,6 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           } catch {
             if (!active()) return;
             collection.reset();
-            collection.querySelector('fieldset').disabled=true;
             const status=client.querySelector('[role=status]');
             status.innerHTML=`Cobro registrado. No pudimos actualizar el saldo y el historial.
               <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>
@@ -158,9 +165,10 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
               event.currentTarget.disabled=true;
               void refreshAfterPayment();
             };
+            return false;
           }
         }
-        await refreshAfterPayment();
+        return refreshAfterPayment();
       });
       const allocation=client.querySelector('[data-allocate]');
       for (const button of client.querySelectorAll('[data-allocate-quota]')) {

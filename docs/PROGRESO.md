@@ -1316,3 +1316,24 @@ Pasaron 340 pruebas de Node y las 21 suites de Chrome con los cambios de
 Contrato e inscripción, Documentación, Ficha médica y Acceso a Mi viaje.
 La demo actualizada con datos ficticios y acceso directo está en el puerto
 54914. La ficha anterior sigue disponible para editar datos administrativos.
+
+### Cobranza operativa desde la ficha administrativa
+
+«Registrar pago en Caja» abre el flujo de Caja con el mismo pasajero
+seleccionado. Chrome verificó que una aprobación del flujo anterior
+sin cuenta confirmada no habilita el cobro desde ese botón. La ruta
+histórica de Pagos sigue disponible. Pasaron la suite de Caja y las
+76 comprobaciones del panel.
+
+En Caja Estudiantil, Chrome simuló que el servidor guardaba el cobro y la
+respuesta se perdía. El formulario conservó importe y referencia y el
+reintento del mismo envío recuperó el comprobante. La base conservó un solo
+movimiento. La pantalla anterior de Pagos todavía tiene un formulario de
+registro manual. Queda pendiente acordar el tratamiento de movimientos
+históricos antes de retirar ese acceso.
+
+Mientras Caja Estudiantil espera la confirmación, el formulario bloquea
+importe, referencia y los demás campos. Si se pierde la respuesta,
+reactiva los campos con los datos originales y conserva el identificador
+del envío. Chrome mantuvo una respuesta en espera, comprobó los controles
+bloqueados y recuperó un solo cobro al reintentar.

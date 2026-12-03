@@ -199,9 +199,10 @@ async function capture(page,name) {
     await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.locator('[data-pax-tab="pagos"]').click();
     assert.match(await page.locator('.admin-main').innerText(),/12\.500,50/);
     assert.match(await page.locator('.admin-main').innerText(),/Cuota de prueba/);
-    await page.locator('[data-admin-payment-for]').click();
-    await page.locator('[data-payment-form]').waitFor();
-    assert.equal(await page.locator('[name="pasajeroId"]').inputValue(),paymentPassenger);
+    await page.getByRole('link',{name:'Registrar pago en Caja'}).click();
+    await page.locator('[data-cash-client]').getByRole('heading',{level:1}).waitFor();
+    const {rows:[paymentRow]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'),paymentRow.pasajero_id);
   });
   await caso('Pagos: búsqueda, anulación con motivo y totales actualizados',async()=>{
     await page.goto(base+'/#/admin/pagos');await page.locator('[data-payment-search-form]').waitFor();
@@ -314,16 +315,13 @@ async function capture(page,name) {
     await page.goto(base+'/#/admin/pasajeros');
     await page.locator('[data-admin-pasajeros-search]').fill('45222333');
     await page.locator('[data-admin-pasajeros-open-profile]').first().click();
-    await page.locator('[data-admin-payment-for]').click();
-    const form=page.locator('[data-payment-form]');await form.waitFor();
-    const id=(await pool.query("select p.legacy_id from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45222333'")).rows[0].legacy_id;
-    assert.equal(await form.locator('[name="pasajeroId"]').inputValue(),id,'El pasajero recién creado debe usar su identificador guardado');
-    await form.locator('[name="monto"]').fill('0,01');
-    await form.locator('[name="medio"]').selectOption('efectivo');
-    await form.locator('[name="concepto"]').fill('Pago posterior a aprobación');
-    await form.locator('[type="submit"]').click();
-    await page.getByRole('status').filter({hasText:'Pago guardado'}).waitFor();
-
+    await page.getByRole('link',{name:'Registrar pago en Caja'}).click();
+    const cashier=page.locator('[data-cash-client]');
+    await cashier.getByRole('heading',{level:1}).waitFor();
+    const {rows:[created]}=await pool.query(`select p.id from pasajeros p join personas pe
+      on pe.id=p.persona_id where pe.numero_documento='45222333'`);
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'),created.id);
+    await cashier.getByText('El pasajero debe estar aprobado y tener un plan confirmado para cobrar.').waitFor();
   });
   await caso('Exportación: informa si falta la herramienta y descarga columnas reales de pasajeros',async()=>{
     await page.goto(base+'/#/admin/pasajeros');await page.reload();

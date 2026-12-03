@@ -64,6 +64,27 @@ async function run() {
     const studentDetail=url=>/^\/api\/admin\/caja\/pasajeros\/[a-f0-9-]+$/i.test(url.pathname);
     const failedDetail=route=>route.fulfill({status:503,json:{error:'Cuenta ficticia no disponible'}});
     await page.route(studentDetail,failedDetail);
+    const charge=url=>url.pathname.endsWith('/cobrar');
+    let releaseResponse;
+    const pausedResponse=new Promise(resolve=>{releaseResponse=resolve;});
+    const lostConfirmation=async route=>{
+      assert.equal((await route.fetch()).status(),201);
+      await pausedResponse;
+      await route.abort();
+    };
+    await page.route(charge,lostConfirmation);
+    await collection.getByRole('button',{name:'Guardar'}).click();
+    try {
+      assert.equal(await collection.getByLabel('Importe recibido').isDisabled(),true);
+      assert.equal(await collection.getByLabel('Referencia').isDisabled(),true);
+    } finally {
+      releaseResponse();
+    }
+    await collection.getByRole('alert').getByText(/No recibimos la confirmación/).waitFor();
+    assert.equal(await collection.getByLabel('Importe recibido').inputValue(),'100');
+    assert.equal(await collection.getByLabel('Referencia').inputValue(),'REC-EST-01');
+    await page.unroute(charge,lostConfirmation);
+
 
     await collection.getByRole('button',{name:'Guardar'}).click();
     const receipt=client.getByRole('status').getByRole('link',{name:'Descargar comprobante'});
@@ -79,6 +100,9 @@ async function run() {
     await client.getByRole('button',{name:'Actualizar cuenta'}).click();
     await client.getByText(/Cobro presencial ficticio.*Confirmado/).waitFor();
     assert.equal(await client.getByText(/Cobro presencial ficticio.*Confirmado/).count(),1);
+    const {rows:[{movimientos}]}=await pool.query("select count(*)::int as movimientos from pagos_manuales where referencia='REC-EST-01'");
+    assert.equal(movimientos,1);
+
     const recorded=client.locator('details').filter({hasText:'Cobro presencial ficticio'});
     await recorded.locator('summary').click();
     await recorded.getByText('Movimiento: '+studentMovement+' · Ref. REC-EST-01',{exact:true}).waitFor();
