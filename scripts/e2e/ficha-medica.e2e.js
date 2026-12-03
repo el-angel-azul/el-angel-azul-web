@@ -103,12 +103,14 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
 
   await caso('Agencia: carga la ficha, queda «Cargada» y se conserva al volver a abrirla', async () => {
     const form = page.locator('.medical-form'); await completar(form);
+    await form.locator('[name=condiciones][value=asma]').check();
     await form.locator('.medical-save').click();
     await page.getByText('Ficha médica guardada.').waitFor();
     assert.match(await page.locator('[data-pax-medica-chip]').innerText(), /Cargada/);
     assert.equal((await pool.query("select ficha_medica_estado e from pasajeros where legacy_id='medica-pasajero-ui'")).rows[0].e, 'cargada');
     await page.reload(); await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click(); await page.locator('[data-pax-tab="medica"]').click();
     assert.equal(await page.locator('[name="alergias.detalle"]').inputValue(), 'Alergia ficticia al maní');
+    assert.equal(await page.locator('[name=condiciones][value=asma]').isChecked(), true);
     const enlace = page.locator('.medical-pdf a'); await enlace.waitFor();
     const pdf = await page.request.get(base + await enlace.getAttribute('href'));
     assert.equal(pdf.status(), 200); assert.equal(pdf.headers()['content-type'], 'application/pdf');

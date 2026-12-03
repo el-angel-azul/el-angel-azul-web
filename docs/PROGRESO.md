@@ -2363,3 +2363,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   en dos páginas oficio. Pasaron los ocho casos en Chrome con PostgreSQL
   temporal. Resta validar la impresión física y confirmar el domicilio
   comercial, que figura distinto en la configuración del sitio público.
+- Las condiciones de salud declaradas aparecen con su etiqueta en
+  Información extra o en el anexo si hace falta. Chrome comprobó el
+  guardado y la reapertura con asma ficticia. La revisión del PDF
+  descargado confirmó la condición en el frente y el campo de
+  enfermedades de la niñez quedó vacío en el dorso. Pasaron los ocho
+  casos de Chrome y los nueve casos de servidor con PostgreSQL temporal.
