@@ -4,8 +4,8 @@ const {preview}=require('./previsualizar-historicos');
 
 const workbook=()=>({Sheets:{
   PASAJEROS:[
-    ['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo','total_personalizado'],
-    ['CON-1','12345678','GR-1','V-1','']
+    ['contrato_codigo','pasajero_dni','pasajero_tipo_doc','grupo_codigo','viaje_codigo','total_personalizado'],
+    ['CON-1','12345678','DNI','GR-1','V-1','']
   ],
   VIAJES_GRUPOS:[['grupo_codigo','viaje_codigo','total_viaje'],['GR-1','V-1','100,01']],
   CUOTAS:[
@@ -38,4 +38,38 @@ test('duplicados, vínculos inválidos y diferencias se señalan en su hoja y fi
     ['PASAJEROS',2,/suma de cuotas/],['CUOTAS',2,/inválido/],['PAGOS',2,/duplicado/],
     ['PAGOS',4,/duplicado/],['PAGOS',5,/sin pasajero/]
   ]) assert.ok(report.observaciones.some(row=>row.hoja===hoja&&row.fila===fila&&message.test(row.motivo)));
+});
+
+test('el contraste separa totales coincidentes, distintos y contratos ausentes en PGlite',async()=>{
+  require('./helpers/sin-secretos');
+  Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria'});
+  const db=require('../lib/db');
+  const pool=await require('./helpers/pglite-pool').crearPoolLocal();
+  try {
+    db.__test.setPool(pool);
+    await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
+    const {contrastar}=require('./previsualizar-historicos');
+    const input=workbook();
+    const original=input.Sheets.PASAJEROS[1];
+    original[0]='66727';
+    original[1]='45996701';
+    original[5]='1350000';
+    input.Sheets.PASAJEROS.push(['SIN-CONTRATO','12345678','DNI','GR-1','V-1','100']);
+    input.Sheets.CUOTAS[1]=['66727','45996701','1','1350000','30/08/2027','pendiente'];
+    input.Sheets.PAGOS.splice(1,2,['66727','45996701','10/07/2027','675000','Efectivo','confirmado','1']);
+    const check=()=>contrastar(input,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'});
+    const {contraste}=await check();
+    assert.deepEqual(contraste.resultados,[
+      {fila:2,estado:'totales_coinciden'},{fila:3,estado:'contrato_sin_coincidencia'}
+    ]);
+    input.Sheets.PAGOS[1][3]='670000';
+    assert.deepEqual((await check()).contraste.resultados[0],{
+      fila:2,estado:'totales_distintos',total_base_centavos:'135000000',cobrado_base_centavos:'67500000'
+    });
+    original[2]='Pasaporte';
+    assert.equal((await check()).contraste.resultados[0].estado,'tipo_documento_no_contrastado');
+    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);
+  } finally {
+    await pool.close();
+  }
 });

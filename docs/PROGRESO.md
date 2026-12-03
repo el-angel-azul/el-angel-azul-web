@@ -755,3 +755,18 @@ solo el archivo y no abre ninguna conexión de base de datos.
 Suite local 334/334, más lectura del Excel simulado con la biblioteca
 real. La prueba agrega duplicados y vínculos inválidos para comprobar
 que el diagnóstico no los toma como cobros conciliados.
+
+### Contraste histórico contra la demo
+
+La previsualización admite `--comparar-demo`. Levanta PGlite en memoria
+con el escenario ficticio del núcleo y contrasta por código de contrato
+estudiantil y número de DNI, en ARS. Informa coincidencias de total y
+cobros, diferencias y cuentas o vínculos ausentes. Otros tipos de
+documento se señalan para revisión. La coincidencia de totales no
+certifica que cada cobro o cuota individual corresponda a la misma
+operación. El Excel simulado trae otros códigos y sus tres contratos
+quedan señalados sin coincidencia con la demo.
+
+Pruebas de integración con coincidencia exacta, diferencia de cobros,
+contrato ausente y tipo de documento distinto. El contraste no escribe
+en las cuentas ni los cobros. El comando no se conecta a la base oficial.

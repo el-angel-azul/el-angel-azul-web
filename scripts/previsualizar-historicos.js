@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 
 const schemas={
-  PASAJEROS:['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo','total_personalizado'],
+  PASAJEROS:['contrato_codigo','pasajero_dni','pasajero_tipo_doc','grupo_codigo','viaje_codigo','total_personalizado'],
   VIAJES_GRUPOS:['grupo_codigo','viaje_codigo','total_viaje'],
   CUOTAS:['contrato_codigo','pasajero_dni','cuota_numero','cuota_monto','cuota_vencimiento','cuota_estado'],
   PAGOS:['contrato_codigo','pasajero_dni','pago_fecha','pago_monto','pago_medio','pago_estado','cuota_asociada']
@@ -116,19 +116,84 @@ function preview(workbook,xlsx) {
     observaciones:alerts.sort((a,b)=>a.hoja.localeCompare(b.hoja)||a.fila-b.fila)};
 }
 
-if(require.main===module) {
-  try {
-    const [file,...extra]=process.argv.slice(2);
-    if(!file||extra.length||!process.env.EAA_XLSX_PATH) {
-      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx');
-    }
-    const xlsx=require(process.env.EAA_XLSX_PATH);
-    const workbook=xlsx.read(fs.readFileSync(file));
+async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
+  if(!/^[A-Z]{3}$/.test(moneda||'')||tipoDocumento!=='DNI') {
+    throw new Error('Indicá explícitamente moneda y tipo DNI para contrastar el formato actual.');
+  }
+  const report=preview(workbook,xlsx);
+  const accepted=new Map(report.cuentas.map(row=>[row.fila,row]));
+  const input=readRows(workbook,xlsx,'PASAJEROS').filter(row=>accepted.has(row.fila))
+    .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}));
+  const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
+  const {rows}=await client.query(`
+    select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
+      a.moneda,a.total_centavos::text,coalesce(cobros.pagado,0)::text as pagado
+    from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
+    left join contratos c on c.codigo_contrato=entrada.codigo and exists(
+      select 1 from viajes v where v.id=c.viaje_id and v.categoria='estudiantil'
+    )
+    left join personas pe on pe.tipo_documento=$2 and pe.numero_documento=entrada.documento
+    left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
+    left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
+    left join lateral (
+      select sum(monto_centavos) as pagado from pagos_manuales
+      where pasajero_id=p.id and estado='confirmado' and moneda=a.moneda
+    ) cobros on true order by entrada.fila`,[JSON.stringify(input.filter(row=>!unsupported.has(row.fila))),tipoDocumento]);
+  const byRow=new Map();
+  for(const row of rows) {
+    if(!byRow.has(row.fila)) byRow.set(row.fila,[]);
+    byRow.get(row.fila).push(row);
+  }
+  const resultados=report.cuentas.map(source=>{
+    const matches=byRow.get(source.fila)||[];
+    const [stored]=matches;
+    let estado;
+    if(unsupported.has(source.fila)) estado='tipo_documento_no_contrastado';
+    else if(matches.length!==1) estado='vinculo_ambiguo';
+    else if(!stored.contrato) estado='contrato_sin_coincidencia';
+    else if(!stored.pasajero) estado='pasajero_sin_coincidencia';
+    else if(!stored.total_centavos) estado='sin_cuenta_confirmada';
+    else if(stored.estado==='baja') estado='cuenta_dada_de_baja';
+    else if(stored.moneda!==moneda) estado='moneda_distinta';
+    else if(stored.total_centavos===source.total_centavos&&stored.pagado===source.cobrado_centavos) estado='totales_coinciden';
+    else estado='totales_distintos';
+    return {fila:source.fila,estado,...(estado==='totales_distintos'?{
+      total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
+    }:{})};
+  });
+  return {...report,contraste:{moneda,tipo_documento:tipoDocumento,resultados}};
+}
+
+async function main(){
+  const [file,mode,extra]=process.argv.slice(2);
+  const demo=mode==='--comparar-demo';
+  if(!file||extra||(mode&&!demo)||!process.env.EAA_XLSX_PATH) {
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo]');
+  }
+  const xlsx=require(process.env.EAA_XLSX_PATH);
+  const workbook=xlsx.read(fs.readFileSync(file));
+  if(!demo) {
     console.log(JSON.stringify(preview(workbook,xlsx),null,2));
-  } catch(error) {
-    console.error(error.message);
-    process.exitCode=1;
+    return;
+  }
+  // El contraste por CLI solo se puede ejecutar contra la demo aislada.
+  require('./helpers/sin-secretos');
+  process.env.NODE_ENV='test';
+  process.env.DATABASE_URL='pglite-en-memoria';
+  const db=require('../lib/db');
+  const pool=await require('./helpers/pglite-pool').crearPoolLocal();
+  try {
+    db.__test.setPool(pool);
+    await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
+    console.log(JSON.stringify(await contrastar(workbook,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'}),null,2));
+  } finally {
+    await pool.close();
   }
 }
 
-module.exports={preview};
+if(require.main===module) main().catch(error=>{
+  console.error(error.message);
+  process.exitCode=1;
+});
+
+module.exports={preview,contrastar};
