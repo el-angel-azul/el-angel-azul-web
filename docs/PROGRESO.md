@@ -2215,3 +2215,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   guardado administrativo, confirmó el mismo identificador de pasajero
   y verificó que la bandeja de incompletas queda vacía. La instancia
   abierta para revisión conserva el caso inicial.
+
+### Motivo del bloqueo de cobro
+
+- Caja distingue una ficha pendiente de aprobación, un pasajero activo
+  sin plan confirmado y una baja. En Chrome se comprobó que al consultar
+  al pasajero activo de prueba sin cuenta se indica derivarlo a Atención
+  y el formulario de cobro queda oculto.

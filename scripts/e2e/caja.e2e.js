@@ -544,6 +544,12 @@ async function run() {
     assert.equal(await saveTourism.isDisabled(),true);
     assert.equal((await pool.query('select id from pagos_manuales where referencia=$1',['REC-TUR-TURNO-CERRADO'])).rows.length,0);
     await tourismPage.close();
+    const {rows:[unfunded]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,estado)
+      select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,'activo' from fichas_adhesion f
+      join inscripciones i on i.id=f.inscripcion_id where f.pasajero_nombre='Mateo' returning id`);
+    await page.goto(origin+'/admin/#/admin/caja?'+new URLSearchParams({id:unfunded.id}));
+    await client.getByText(/falta confirmar su plan. Derivalo a Atención/).waitFor();
+    assert.equal(await client.locator('[data-collect]').count(),0);
     assert.deepEqual(errors,[]);
     console.log('6/6 aprobados; solo PGlite.');
   } finally {

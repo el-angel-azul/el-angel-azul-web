@@ -144,6 +144,9 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       const data=await request(base+'/pasajeros/'+encodeURIComponent(id));
       if (!active()) return;
       const p=data.pasajero;
+      const collectionBlock=p.estado==='baja'?'El pasajero está dado de baja. Consultá el historial de cobros y devoluciones.'
+        :p.estado!=='activo'?'Atención debe revisar y aprobar la ficha antes de cobrar.'
+        :'El pasajero está registrado, pero falta confirmar su plan. Derivalo a Atención antes de cobrar.';
       const allocationHTML=allocations(data);
       const hasUnallocatedPayments=BigInt(data.sin_imputar_centavos||0)>0n;
       const overdue=data.mora?.estado==='suspendido'&&!hasUnallocatedPayments ? data.mora.vencido_centavos : null;
@@ -159,7 +162,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
-        ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
+        ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
         ${allocationHTML}
         ${canRehabilitate&&data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
