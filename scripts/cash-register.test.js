@@ -61,7 +61,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(total,'113142');
     const packageId = (await pool.query("insert into viajes(categoria,destino,titulo,estado) values('turismo','Iguazú','Paquete de prueba','activo') returning id")).rows[0].id;
     const tourismPath = root+'/turismo';
-    const tourism = {id:randomUUID(),paqueteId:packageId,cliente:'Cliente ficticio',tipo:'sena',fecha:'2027-07-10',monto:'20',medio:'efectivo',cajaSesionId:sessionId};
+    const tourism = {id:randomUUID(),paqueteId:packageId,cliente:'Cliente López ficticio',tipo:'sena',fecha:'2027-07-10',monto:'20',medio:'efectivo',cajaSesionId:sessionId};
     const catalog = await (await call(tourismPath)).json();
     assert.ok(catalog.paquetes.some(row=>row.id===packageId));
     assert.equal((await call(tourismPath,tourism)).status,201);
@@ -76,7 +76,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const unassigned = tourismLedger.find(row=>row.id===anonymous.id);
     assert.equal(unassigned.cliente_turismo,null);
     const filtered=async suffix=> (await (await call(tourismPath+suffix)).json()).pagos.map(row=>row.id);
-    assert.deepEqual(await filtered('?q=CLIENTE+FICTICIO&tipo=sena&estado=confirmado'),[tourism.id]);
+    assert.deepEqual(await filtered('?q=CLIENTE+LOPEZ&tipo=sena&estado=confirmado'),[tourism.id]);
     assert.deepEqual(await filtered('?q=Paquete+manual&tipo=total'),[anonymous.id]);
     assert.deepEqual(await filtered('?q=%25'),[]);
     assert.deepEqual(await filtered('?offset=1'),[tourismLedger[1].id]);
@@ -380,6 +380,24 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(passengers.map(row=>row.numero_documento),
       Array.from({length:45},(_,index)=>String(58000001+index)));
     assert.ok(passengers.every(row=>row.habilitado===false));
+
+    const opened=await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'0'}},cashier);
+    assert.equal(opened.status,200);
+    const {registro:{id:directorySession}}=await opened.json();
+    await pool.query(`insert into pagos_manuales
+      (id,fecha,monto_centavos,medio,concepto,actor_username,caja_sesion_id,paquete_turismo,cliente_turismo,tipo_cobro_turismo)
+      select gen_random_uuid(),'2027-07-12',100,'transferencia','Cobro ficticio','agente4',$1,'Paquete ficticio',
+        case when n=26 then 'ZÁRATE Cliente ficticio' else 'Cliente ficticio '||lpad(n::text,2,'0') end,'sena'
+      from generate_series(1,26) n`,[directorySession]);
+    const directoryDay='?desde=2027-07-12&hasta=2027-07-12';
+    const directory=(await (await call(tourismPath+directoryDay,undefined,cashier)).json());
+    assert.equal(directory.masClientes,true);
+    assert.equal(directory.clientes.length,25);
+    assert.ok(directory.clientes.every(row=>!row.nombre.includes('ZÁRATE')));
+    const narrowed=await (await call(tourismPath+directoryDay+'&q=zarate',undefined,cashier)).json();
+    assert.equal(narrowed.masClientes,false);
+    assert.deepEqual(narrowed.clientes,[{nombre:'ZÁRATE Cliente ficticio',cobros:1}]);
+    assert.equal(narrowed.pagos.length,1);
 
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));

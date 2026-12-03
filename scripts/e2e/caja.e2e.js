@@ -204,7 +204,7 @@ async function run() {
       assert.equal(await tourism.getByLabel('Importe recibido').inputValue(),'');
       assert.equal(await tourism.getByLabel('Descripción del paquete').isVisible(),false);
       await tourism.locator('[name=tipo]').selectOption(tipo);
-      await tourism.locator('[name=cliente]').fill('Cliente de Caja ficticio');
+      await tourism.locator('[name=cliente]').fill('Cliente López ficticio');
       await tourism.getByLabel('Importe recibido').fill(monto);
       await tourism.getByLabel('Medio de pago').selectOption(medio);
       if (tipo==='total') {
@@ -257,7 +257,7 @@ async function run() {
     assert.deepEqual(await usd.getByRole('cell').allTextContents(),['0,00','10,00']);
     const history=client.getByRole('region',{name:'Historial de Turismo'});
     await history.getByText('Clientes con cobros registrados',{exact:true}).click();
-    await history.getByRole('button',{name:'Cliente de Caja ficticio',exact:true}).click();
+    await history.getByRole('button',{name:'Cliente López ficticio',exact:true}).click();
     await history.getByRole('button',{name:'Quitar filtro de cliente'}).waitFor();
     assert.equal(await history.getByRole('row').filter({hasText:'Escapada de catálogo ficticia'}).count(),2);
     await history.getByText('Cobros confirmados por paquete',{exact:true}).click();
@@ -270,6 +270,12 @@ async function run() {
     await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();
     const filter=history.locator('[data-tourism-filter]');
     await tourism.getByLabel('Descripción del paquete').fill('Borrador de otra venta ficticia');
+    await filter.getByRole('searchbox').fill('Lopez');
+    await filter.getByRole('button',{name:'Buscar cobros'}).click();
+    await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor({state:'hidden'});
+    const lopezRows=history.getByRole('row').filter({hasText:'Cliente López ficticio'});
+    await lopezRows.nth(1).waitFor();
+    assert.equal(await lopezRows.count(),2);
     await filter.getByRole('searchbox').fill('no coincide');
     await filter.getByRole('button',{name:'Buscar cobros'}).click();
     await history.getByText('No hay cobros con estos filtros.').waitFor();

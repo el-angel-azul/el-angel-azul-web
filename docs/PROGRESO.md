@@ -2411,3 +2411,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   el rótulo «Movimiento:». Chrome probó la búsqueda pegando la línea
   completa en ambas unidades. Pasaron los nueve recorridos y la prueba
   de Caja en PostgreSQL temporal.
+
+### Búsqueda de clientes de Turismo por nombre
+
+- El historial busca nombres, paquetes y referencias sin exigir tildes.
+  En PostgreSQL local, «zarate» encontró el cobro de un cliente ficticio
+  que quedaba fuera de los primeros 25 nombres. Chrome encontró los dos
+  cobros de «López» al buscar «Lopez». Pasaron los nueve recorridos de Caja.
