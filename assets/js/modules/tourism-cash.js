@@ -46,7 +46,8 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
   async function render(message = '') {
     if (!root.isConnected) return;
     const requestedFilters=filters.toString();
-    const {paquetes,pagos,siguiente,resumen,clientes,masClientes} = await request('?'+requestedFilters);
+    const data = await request('?'+requestedFilters);
+    const {paquetes}=data;
     if (!root.isConnected) return;
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     root.innerHTML = `
@@ -91,7 +92,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       filters=new URLSearchParams(new FormData(filterForm));
       void loadHistory();
     };
-    if(requestedFilters===filters.toString())renderHistory(pagos,siguiente,resumen,clientes,masClientes);
+    if(requestedFilters===filters.toString())renderHistory(data);
     else void loadHistory();
     const form = root.querySelector('[data-tourism-payment]');
     form.elements.paqueteId.onchange = () => {
@@ -147,14 +148,14 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     if(!region) return;
     region.textContent='Consultando cobros…';
     try {
-      const {pagos,siguiente,resumen,clientes,masClientes}=await request('?'+filters);
-      if(ticket===historyVersion&&region.isConnected) renderHistory(pagos,siguiente,resumen,clientes,masClientes,message);
+      const data=await request('?'+filters);
+      if(ticket===historyVersion&&region.isConnected) renderHistory(data,message);
     } catch(error) {
       if(ticket===historyVersion&&region.isConnected) region.textContent=error.message;
     }
   }
 
-  function renderHistory(pagos,siguiente,resumen,clientes,masClientes,message='') {
+  function renderHistory({pagos,siguiente,resumen,clientes,masClientes,porPaquete,masPaquetes},message='') {
     const history=root.querySelector('[data-tourism-history]');
     const offset=Number(filters.get('offset')||0);
     history.innerHTML=`<p role="status">${escape(message)}</p>
@@ -170,6 +171,16 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <th scope="col">Moneda recibida</th><th scope="col">Tipo</th><th scope="col">Cantidad</th><th scope="col">Total recibido</th>
         </tr></thead><tbody>${resumen.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.tipo==='sena'?'Seña':'Pago total'}</td>
           <td>${row.cantidad}</td><td>${amount(row.recibido_centavos)}</td></tr>`).join('')}</tbody></table></div>`:''}
+      ${porPaquete?.length?`<details><summary>Cobros confirmados por paquete</summary>
+        <div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Resumen por paquete">
+          <table class="admin-pasajeros-table"><caption>Importes recibidos por paquete</caption>
+          <thead><tr><th scope="col">Paquete</th><th scope="col">Moneda</th><th scope="col">Cobros</th>
+            <th scope="col">Señas</th><th scope="col">Pagos totales</th></tr></thead>
+          <tbody>${porPaquete.map(row=>`<tr><td>${escape(row.paquete)}${row.paquete_id?'':'<span>Descripción manual</span>'}</td>
+            <td>${escape(row.moneda)}</td><td>${row.cobros}</td><td>${amount(row.senas_centavos)}</td>
+            <td>${amount(row.pagos_totales_centavos)}</td></tr>`).join('')}</tbody></table>
+        </div>${masPaquetes?'<p>Se muestran las primeras 25 filas. Podés acotar el resumen con los filtros.</p>':''}
+      </details>`:''}
       ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>

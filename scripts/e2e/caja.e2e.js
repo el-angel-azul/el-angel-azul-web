@@ -123,6 +123,11 @@ async function run() {
     await history.getByRole('button',{name:'Cliente de Caja ficticio',exact:true}).click();
     await history.getByRole('button',{name:'Quitar filtro de cliente'}).waitFor();
     assert.equal(await history.getByRole('row').filter({hasText:'Escapada de catálogo ficticia'}).count(),2);
+    await history.getByText('Cobros confirmados por paquete',{exact:true}).click();
+    const byPackage=history.getByRole('table',{name:'Importes recibidos por paquete'});
+    const packageRow=byPackage.getByRole('row').filter({hasText:'Escapada de catálogo ficticia'});
+    assert.deepEqual(await packageRow.getByRole('cell').allTextContents(),
+      ['Escapada de catálogo ficticia','ARS','2','35,00','85,00']);
     assert.equal(await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).count(),0);
     await history.getByRole('button',{name:'Quitar filtro de cliente'}).click();
     await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();

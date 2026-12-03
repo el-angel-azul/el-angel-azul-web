@@ -1067,3 +1067,7 @@ Caja puede filtrar el historial de Turismo por medio y moneda recibida. El filtr
 ### Clientes con cobros registrados en Turismo
 
 El historial de Turismo incluye una lista de nombres anotados en cobros confirmados. Elegir un nombre filtra sus movimientos y quitar el filtro vuelve a incluir cobros sin identificar. Los nombres se agrupan por texto para la consulta. En Chrome se verificó que al elegir un cliente aparecen su seña y pago total ficticios. Pasaron las pruebas de Caja y conciliación.
+
+### Cobranzas de Turismo por paquete
+
+El historial muestra por paquete y moneda recibida cuántos cobros se confirmaron y cuánto se recibió en señas y pagos totales. Los filtros se aplican a todo el período consultado, también cuando el historial tiene varias páginas. En Chrome se comprobó el resumen de una seña y un pago total ficticios del mismo paquete. Pasaron las pruebas de Caja y conciliación.
