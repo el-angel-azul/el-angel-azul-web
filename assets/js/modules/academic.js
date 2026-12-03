@@ -75,7 +75,7 @@
     return query.size?operationsRoute+'?'+query:operationsRoute;
   }
 
-  function renderControl(root, standaloneId = null, calendarFilters = null) {
+  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '') {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -104,8 +104,8 @@
       <form data-departure-control class="academic-toolbar">
         ${standaloneId?'':label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
         ${label('Buscar pasajero',input('q',standaloneId?'':state.controlQuery,'type="search" maxlength="100" placeholder="Nombre, DNI, colegio o contrato"'))}
-        ${label('Documentación',select('pendiente',[{id:'medica',label:'Ficha médica para revisar'},{id:'general',label:'Estado general incompleto'}],
-          standaloneId?'':state.controlPending,'Todos los estados'))}
+        ${label('Documentación',select('pendiente',[{id:'medica',label:'Ficha médica para revisar'},{id:'general',label:'Estado general incompleto'},{id:'previa',label:'Pendientes antes de salir'}],
+          standaloneId?initialPending:state.controlPending,'Todos los estados'))}
         <button type="submit">Consultar</button>
       </form><section data-departure-result aria-live="polite"></section>`;
     bindTabs(root);
@@ -287,7 +287,7 @@
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
-      renderControl(root,departure,calendarFilters);
+      renderControl(root,departure,calendarFilters,params.get('pendiente')||'');
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
@@ -316,7 +316,7 @@
           <tbody>${salidas.map(row=>`<tr><td><a href="${escape(operationsLink(calendarFilters,{salida:row.id}))}">${escape(row.nombre)}</a>
             <span>${escape(row.titulo)}</span><a href="${escape(operationsLink(calendarFilters,{salida:row.id,seccion:'logistica'}))}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
             <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
-              ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes}</td><td>${escape(logisticsStatus[row.logistica])}</td>
+              ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes? `<a href="${escape(operationsLink(calendarFilters,{salida:row.id,pendiente:'previa'}))}" aria-label="Ver documentación pendiente de ${escape(row.nombre)}">${row.pendientes}</a>`:'0'}</td><td>${escape(logisticsStatus[row.logistica])}</td>
             <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
         </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
         ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{offset:previous}))}">Anterior</a>`:''}

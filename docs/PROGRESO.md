@@ -2478,3 +2478,13 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   que después de guardar y recargar la ficha logística se puede volver
   a la lista filtrada por San José. Pasaron los tres recorridos de
   Operaciones y los 11 de organización académica.
+
+### Padrón detrás del conteo de documentación
+
+- En el calendario de Operaciones, el conteo de documentación pendiente
+  abre el padrón de pasajeros activos con ficha médica o requisitos
+  documentales por resolver. El reporte y el padrón comparten la regla
+  de documentación. Chrome verificó dos pendientes y excluyó a la
+  pasajera que tenía la documentación completa.
+- Pasaron los 14 casos académicos y los tres de Operaciones en Chrome
+  con PGlite y PostgreSQL temporal.

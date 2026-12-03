@@ -14,7 +14,9 @@ const documents=require('../../lib/documents');
 const {createAppServer}=require('../../server');
 
 async function run(){
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal()
+    : await crearPoolLocal();
   db.__test.setPool(pool);
   const objects=new Map();
   documents.__test.setStorage({
@@ -27,6 +29,8 @@ async function run(){
     await seedStudentDemo(pool,{withDeparture:true,withDelinquency:true});
     const {rows:[departure]}=await pool.query('select id,fecha_salida::text from contingentes');
     await pool.query('update contingentes set capacidad=2 where id=$1',[departure.id]);
+    await pool.query(`update pasajeros set documentacion_estado='completa',ficha_medica_estado='cargada'
+      where persona_id=(select id from personas where nombre='Sofía')`);
     await pool.query("update colegios set nombre='Colegio ficticio San José' where nombre='Colegio ficticio Villa Carlos Paz'");
     await pool.query(`insert into contingentes(viaje_id,nombre,fecha_salida,fecha_regreso)
       select viaje_id,'Otra salida de prueba',fecha_salida,fecha_regreso from contingentes where id=$1`,[departure.id]);
@@ -49,7 +53,7 @@ async function run(){
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
     await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).fill('san jose');
     await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
-    await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).waitFor();
+    await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz',exact:true}).waitFor();
     await operations.getByRole('link',{name:'Otra salida de prueba'}).waitFor({state:'hidden'});
     const byDestination=operations.getByRole('table',{name:'Pasajeros activos por destino en todas las salidas filtradas'});
     await byDestination.waitFor();
@@ -57,7 +61,16 @@ async function run(){
       ['Villa Carlos Paz 2027','1','3']);
     assert.match(await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
     await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
-    await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).click();
+    const pendingLink=operations.getByRole('link',{name:'Ver documentación pendiente de Salida ficticia Villa Carlos Paz'});
+    assert.equal(await pendingLink.innerText(),'2');
+    await pendingLink.click();
+    const pendingSelect=operations.locator('select[name=pendiente]');
+    assert.equal(await pendingSelect.inputValue(),'previa');
+    await operations.getByRole('row').filter({hasText:'Bruno Demo Villa Carlos Paz'}).waitFor();
+    assert.equal(await operations.getByRole('table',{name:'Pasajeros asignados'}).locator('tbody tr').count(),2);
+    assert.equal(await operations.getByRole('row').filter({hasText:'Sofía Demo Villa Carlos Paz'}).count(),0);
+    await pendingSelect.selectOption('');
+    await operations.getByRole('button',{name:'Consultar',exact:true}).click();
     const control=operations.locator('[data-departure-result]');
     await operations.getByText('Cómo interpretar el control de salida',{exact:true}).click();
     await operations.getByText(/la rehabilitación se hace desde ese sector/).waitFor();
@@ -180,7 +193,7 @@ async function run(){
     assert.equal(stored.visible_familia,false);
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
-    console.log('3/3 aprobados; solo PGlite y archivos ficticios.');
+    console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
