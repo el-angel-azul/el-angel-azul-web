@@ -1675,3 +1675,12 @@ conservan sus datos propios y las celdas complementarias quedan vacías. Chrome
 verificó el domicilio y los identificadores en el Excel descargado y la ausencia
 de una adhesión prestada en el registro histórico. Pasaron 76 comprobaciones
 del panel y 346 pruebas de Node.
+
+### Recuperación de la consulta de cobros de Turismo
+
+Caja permite volver a consultar tras un fallo de lectura al entrar en
+Cobranzas de Turismo o al actualizar el historial. El reintento del
+historial conserva los filtros y el formulario de cobro. En Chrome se
+simuló un 503 al entrar y otro después de guardar una seña ficticia.
+La consulta volvió a cargar el movimiento confirmado y el arqueo lo
+contabilizó una vez. Pasaron los seis casos de Caja y 346 pruebas de Node.

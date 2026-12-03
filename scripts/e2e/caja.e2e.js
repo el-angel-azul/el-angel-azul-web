@@ -134,19 +134,23 @@ async function run() {
     assert.deepEqual(await openCash.getByRole('row').filter({hasText:'ARS'}).getByRole('cell').allTextContents(),['1.000,00','1.100,00']);
     console.log('ok | La anulación en turno abierto descuenta el cobro y conserva el registro');
 
+    const tourismEndpoint=origin+'/api/admin/caja/turismo?*';
+    const failHistory=route=>route.fulfill({status:503,json:{error:'Historial ficticio no disponible'}});
+    await page.route(tourismEndpoint,failHistory);
     await page.getByRole('navigation',{name:'Cobranzas'}).getByRole('link',{name:'Turismo tradicional'}).click();
+    await client.getByRole('alert').filter({hasText:'Historial ficticio no disponible'}).waitFor();
+    await page.unroute(tourismEndpoint,failHistory);
+    await client.getByRole('button',{name:'Volver a consultar'}).click();
     const tourism=client.locator('[data-tourism-payment]');
     const packageChoice=tourism.locator('[name=paqueteId]');
     const todayInCordoba=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     assert.equal(await tourism.locator('[name=fecha]').inputValue(),todayInCordoba);
     await packageChoice.locator('option').filter({hasText:/Escapada de catálogo ficticia · Iguazú ·/}).waitFor({state:'attached'});
-    const tourismEndpoint=origin+'/api/admin/caja/turismo?*';
     const tourismCharge=origin+'/api/admin/caja/turismo';
     const lostTourismConfirmation=async route=>{
       assert.equal((await route.fetch()).status(),201);
       await route.abort();
     };
-    const failHistory=route=>route.fulfill({status:503,json:{error:'Historial ficticio no disponible'}});
     for (const [tipo,medio,monto] of [['sena','mercado_pago','35'],['total','qr','85']]) {
       await packageChoice.selectOption(catalogPackage.id);
       await tourism.getByText('Precio de catálogo por persona desde ARS 85,00. Ingresá el importe recibido.',{exact:true}).waitFor();
@@ -172,6 +176,8 @@ async function run() {
         assert.equal(await tourism.getByLabel('Importe recibido').inputValue(),'');
         assert.equal(await tourism.getByRole('alert').textContent(),'');
         await page.unroute(tourismEndpoint,failHistory);
+        await client.getByRole('button',{name:'Volver a consultar'}).click();
+        await client.getByRole('row').filter({hasText:'Escapada de catálogo ficticia'}).waitFor();
       }
     }
     const {rows:catalogPayments}=await pool.query(`select tipo_cobro_turismo as tipo,medio,monto_centavos::text as monto,

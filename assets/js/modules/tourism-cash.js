@@ -153,6 +153,12 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     updateAvailability();
   }
 
+  function showLoadError(region, error, retry) {
+    region.innerHTML='<p role="alert"></p><button type="button" class="at-button at-secondary">Volver a consultar</button>';
+    region.querySelector('[role=alert]').textContent=error.message;
+    region.querySelector('button').onclick=retry;
+  }
+
   async function loadHistory(message='') {
     const ticket=++historyVersion;
     const region=root.querySelector('[data-tourism-history]');
@@ -162,7 +168,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       const data=await request('?'+filters);
       if(ticket===historyVersion&&region.isConnected) renderHistory(data,message);
     } catch(error) {
-      if(ticket===historyVersion&&region.isConnected) region.textContent=error.message;
+      if(ticket===historyVersion&&region.isConnected) showLoadError(region,error,()=>loadHistory(message));
     }
   }
 
@@ -245,10 +251,15 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     }
   }
 
-  try {
-    await cashReady;
-    await render();
-  } catch (error) {
-    if (root.isConnected) root.querySelector('[role=alert]').textContent = error.message;
+  async function loadInitial() {
+    if (!root.isConnected) return;
+    root.innerHTML='<p role="status">Consultando cobranzas…</p>';
+    try {
+      await cashReady;
+      await render();
+    } catch (error) {
+      if (root.isConnected) showLoadError(root,error,loadInitial);
+    }
   }
+  await loadInitial();
 }
