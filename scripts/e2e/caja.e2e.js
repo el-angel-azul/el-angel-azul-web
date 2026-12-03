@@ -400,9 +400,23 @@ async function run() {
     await adminPage.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.',{exact:true}).waitFor();
     assert.equal(await adminPage.locator('[data-release]').count(),0);
     const release=client.locator('[data-release]');
+    const releasePath=origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar';
+    const lostRelease=async route=>{
+      assert.equal((await route.fetch()).status(),201);
+      await route.abort();
+    };
+    await page.route(releasePath,lostRelease);
     await release.getByLabel('Motivo').fill('Cuota vencida ficticia ya imputada.');
     await release.getByRole('button',{name:'Guardar'}).click();
+    await release.getByRole('alert').getByText(/No recibimos la confirmación/).waitFor();
+    assert.equal(await release.getByLabel('Motivo').inputValue(),'Cuota vencida ficticia ya imputada.');
+    await page.unroute(releasePath,lostRelease);
+    await release.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Pasajero rehabilitado.',{exact:false}).waitFor();
+    const {rows:[releaseCount]}=await pool.query(`select
+      (select count(*)::int from rehabilitaciones_viaje where pasajero_id=$1) as registros,
+      (select count(*)::int from eventos_administrativos where entidad_id=$1 and accion='rehabilitar_viaje') as eventos`,[brunoId]);
+    assert.deepEqual(releaseCount,{registros:1,eventos:1});
     await page.reload();
     await client.getByRole('heading',{name:/Bruno/}).waitFor();
     assert.equal(await client.locator('[data-release]').count(),0);

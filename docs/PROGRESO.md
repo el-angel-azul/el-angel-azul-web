@@ -1915,3 +1915,9 @@ En Chrome, Administración obtuvo 403 al intentar ejecutar la acción y
 no vio el botón. Caja imputó las cuotas vencidas y rehabilitó al pasajero
 ficticio. Pasaron las suites de Caja y seguimiento de mora en Chrome
 y las 348 pruebas automatizadas.
+
+Caja puede volver a enviar la misma rehabilitación si pierde la confirmación
+del servidor. El identificador del intento conserva un único registro y un
+único evento de auditoría. Chrome simuló un corte después del guardado y
+comprobó el reintento, el motivo conservado y la rehabilitación efectiva.
+Pasaron seis casos de Caja y 348 pruebas.
