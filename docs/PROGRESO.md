@@ -1021,3 +1021,7 @@ Cuando hay un cobro disponible para imputar, Caja puede elegir la cuota directam
 ### Imputación parcial en Caja
 
 Caja muestra el total de cobros sin imputar y el importe disponible por movimiento. La ficha explica que ese dinero ya está descontado del saldo general. En Chrome, imputar una parte dejó visible el remanente de ARS 48.000 y mantuvo suspendido al pasajero ficticio. La imputación del resto habilitó la rehabilitación. Pasaron las seis comprobaciones de Caja.
+
+### Cuotas asociadas a cada cobro en Caja
+
+El historial de Caja muestra a qué cuotas se imputó cada cobro, cuánto se aplicó y a qué versión de la chequera pertenece la cuota. Los cobros anulados conservan sus imputaciones como antecedente. En Chrome se verificó que dos imputaciones de un mismo cobro a una misma cuota se muestran sumadas. Pasaron las seis comprobaciones de Caja y las pruebas de conciliación y refinanciación.

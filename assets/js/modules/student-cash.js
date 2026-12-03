@@ -117,6 +117,9 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
           <p>Movimiento: ${escape(row.id)}</p>
+          ${row.imputaciones?.length?`<p><strong>${row.estado==='anulado'?'Imputaciones anteriores a la anulación':'Cuotas a las que se aplicó el cobro'}</strong></p>
+            <ul>${row.imputaciones.map(item=>`<li>Chequera versión ${item.revision} · Cuota ${item.numero} · ${escape(item.concepto)} · ${money(item.monto_centavos,row.moneda)}</li>`).join('')}</ul>`:''}
+          ${row.arrastrado?'<p>Este cobro forma parte del crédito de una refinanciación.</p>':''}
           ${row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n?`<p>Disponible para imputar: ${money(row.disponible_centavos,row.moneda)}</p>`:''}
           ${row.estado==='anulado' && row.motivo_anulacion? `<p><strong>Motivo de anulación</strong> · ${escape(row.motivo_anulacion)}${row.anulado_por?' · '+escape(row.anulado_por):''}</p>`:''}
           ${canAnnul&&!data.baja&&!row.arrastrado&&row.estado==='confirmado'?`<form data-annul="${escape(row.id)}" class="admin-pasajeros-form">${paymentForm('Anular registro',`

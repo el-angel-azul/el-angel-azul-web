@@ -179,12 +179,18 @@ async function run() {
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.locator('.at-notice').filter({hasText:'Cobros sin imputar'}).getByText(/48[.\s]000/).waitFor();
     await overdue.getByRole('cell',{name:/48[.\s]000/}).waitFor();
+    const paymentDetail=client.locator('details').filter({hasText:'Cuota vencida ficticia'});
+    await paymentDetail.locator('summary').click();
+    await paymentDetail.getByRole('listitem').filter({hasText:/Chequera versión 1.*Cuota 1.*200[.\s]000/}).waitFor();
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     await overdue.getByRole('button',{name:'Imputar a la cuota 1',exact:true}).click();
     assert.equal(await amount.inputValue(),'48000,00');
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
     assert.equal(await overdue.count(),0);
+    await paymentDetail.locator('summary').click();
+    await paymentDetail.getByRole('listitem').filter({hasText:/Chequera versión 1.*Cuota 1.*248[.\s]000/}).waitFor();
+    assert.equal(await paymentDetail.getByRole('listitem').count(),1);
     const release=client.locator('[data-release]');
     await release.getByLabel('Motivo').fill('Cuota vencida ficticia ya imputada.');
     await release.getByRole('button',{name:'Guardar'}).click();
