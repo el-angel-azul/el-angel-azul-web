@@ -92,6 +92,15 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const missing = (await inspectDeparture()).find(row=>row.id===pax[1]);
     assert.deepEqual(missing.requisitos,[{tipo:'autorizacion',estado:'faltante'}]);
     assert.equal(missing.control,'requiere_revision');
+    const base=(await academic.metadata()).contingentes.find(item=>item.id===departure.id);
+    const payload={id:base.id,version:base._version,viajeId:base.viaje_id,nombre:base.nombre,activo:true};
+    await assert.rejects(academic.save('contingentes',{...payload,capacidad:0},'admin'),e=>e.statusCode===400);
+    assert.equal((await academic.save('contingentes',{...payload,capacidad:1},'admin')).registro.capacidad,1);
+    const report=await academic.departureDirectory(new URLSearchParams({estado:'todas',q:'Salida ficticia'}));
+    assert.deepEqual(report.destinos,[{destino:'Prueba',salidas:1,activos:2}]);
+    assert.equal(report.salidas[0].capacidad,1);
+    assert.equal(report.salidas[0].activos,2);
+    assert.equal(report.salidas[0].pendientes,2);
 
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
   } finally {

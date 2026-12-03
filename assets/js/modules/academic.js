@@ -34,7 +34,7 @@
     const row = state.data[type].find(row => row.id === id);
     let value;
     if (type === 'promociones') value = row ? { id, version: row._version, colegioId: row.colegio_id, nivel: row.nivel, anioEgreso: row.anio_egreso, nombre: row.nombre, activo: row.activo, observaciones: row.observaciones } : { id: crypto.randomUUID(), version: null, colegioId: '', nivel: '', anioEgreso: '', nombre: '', activo: true, observaciones: '' };
-    if (type === 'contingentes') value = row ? { id, version: row._version, viajeId: row.viaje_id, fechaSalida: row.fecha_salida || '', fechaRegreso: row.fecha_regreso || '', nombre: row.nombre, activo: row.activo, observaciones: row.observaciones } : { id: crypto.randomUUID(), version: null, viajeId: '', fechaSalida: '', fechaRegreso: '', nombre: '', activo: true, observaciones: '' };
+    if (type === 'contingentes') value = row ? { id, version: row._version, viajeId: row.viaje_id, fechaSalida: row.fecha_salida || '', fechaRegreso: row.fecha_regreso || '', capacidad: row.capacidad ?? '', nombre: row.nombre, activo: row.activo, observaciones: row.observaciones } : { id: crypto.randomUUID(), version: null, viajeId: '', fechaSalida: '', fechaRegreso: '', capacidad: '', nombre: '', activo: true, observaciones: '' };
     if (type === 'grupos' && row) value = { version: row._version, promocionId: row.promocion_id || '', contingentes: [...row.contingentes] };
     if (type === 'pasajeros' && row) value = { version: row._version, contingenteId: row.contingente_id || '' };
     if (value) state.drafts[key] = value;
@@ -43,7 +43,7 @@
   function fields(type, id, value) {
     const data = state.data;
     if (type === 'promociones') return `${label('Buscar colegio por nombre o localidad', input('busquedaColegio', '', 'type="search" autocomplete="off"'))}${label('Colegio', select('colegioId', schoolOptions(value).rows, value.colegioId))}<p data-academic-school-count>${schoolOptions(value).count > 80 ? 'Mostramos hasta 80 opciones. Buscá el colegio para acotar la lista.' : ''}</p>${label('Nivel', select('nivel', ['Primaria', 'Secundaria'].map(id => ({ id, label: id })), value.nivel))}${label('Año de egreso', input('anioEgreso', value.anioEgreso, 'type="number" min="1900" max="9999" required'))}`;
-    if (type === 'contingentes') return `${label('Viaje', select('viajeId', data.viajes.map(row => ({ id: row.id, label: tripName(row.id) })), value.viajeId))}${label('Salida · opcional', input('fechaSalida', value.fechaSalida, 'type="date"'))}${label('Regreso · opcional', input('fechaRegreso', value.fechaRegreso, 'type="date"'))}`;
+    if (type === 'contingentes') return `${label('Viaje', select('viajeId', data.viajes.map(row => ({ id: row.id, label: tripName(row.id) })), value.viajeId))}${label('Salida · opcional', input('fechaSalida', value.fechaSalida, 'type="date"'))}${label('Regreso · opcional', input('fechaRegreso', value.fechaRegreso, 'type="date"'))}${label('Capacidad de pasajeros · opcional', input('capacidad', value.capacidad, 'type="number" min="1" max="100000" step="1"'))}`;
     if (type === 'grupos') {
       const group = data.grupos.find(row => row.id === id);
       const promotions = data.promociones.filter(row => row.colegio_id === group.colegio_id && row.nivel.toLowerCase() === String(group.nivel).toLowerCase() && (row.activo || row.id === value.promocionId));
@@ -57,6 +57,8 @@
   }
   function read(form, value) {
     for (const name of ['colegioId', 'nivel', 'anioEgreso', 'nombre', 'observaciones', 'viajeId', 'fechaSalida', 'fechaRegreso', 'promocionId', 'contingenteId']) if (form.elements.namedItem(name)) value[name] = form.elements.namedItem(name).value;
+    const capacity=form.elements.namedItem('capacidad');
+    if (capacity) value.capacidad=capacity.value===''?null:capacity.valueAsNumber;
     if (form.elements.namedItem('activo')) value.activo = form.elements.activo.checked;
     if (state.tab === 'grupos') value.contingentes = [...form.querySelectorAll('[name="contingentes"]:checked')].map(node => node.value);
   }
@@ -264,7 +266,7 @@
       desde:params.get('desde')||'',hasta:params.get('hasta')||'',offset:params.get('offset')||'0'});
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
-      const {salidas,siguiente}=await request('/salidas?'+filters);
+      const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
       const link=offset=>{
         const query=new URLSearchParams(filters);
@@ -280,11 +282,17 @@
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
           <button type="submit">Filtrar</button>
         </form>
+        ${destinos.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          <caption>Pasajeros activos por destino en todas las salidas filtradas</caption>
+          <thead><tr><th scope="col">Destino</th><th scope="col">Salidas</th><th scope="col">Pasajeros</th></tr></thead>
+          <tbody>${destinos.map(row=>`<tr><td>${escape(row.destino)}</td><td>${row.salidas}</td><td>${row.activos}</td></tr>`).join('')}</tbody>
+        </table></div>`:''}
         ${salidas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-          <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Pasajeros</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Ocupación</th><th>Documentación pendiente</th><th>Estado</th></tr></thead>
           <tbody>${salidas.map(row=>`<tr><td><a href="${route}?${new URLSearchParams({salida:row.id})}">${escape(row.nombre)}</a>
             <span>${escape(row.titulo)}</span><a href="${route}?${new URLSearchParams({salida:row.id,seccion:'logistica'})}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
-            <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.pasajeros}</td>
+            <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
+              ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes}</td>
             <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
         </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
         ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(link(previous))}">Anterior</a>`:''}

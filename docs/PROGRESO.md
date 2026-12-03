@@ -600,3 +600,17 @@ conservan sus importes originales y las devoluciones mantienen su columna.
 
 Suite local 328/328. Se contrastaron dos páginas del mismo período,
 la separación por moneda y una anulación de un cierre anterior.
+
+### Reporte operativo de salidas
+
+Operaciones muestra pasajeros activos agrupados por destino para todo el
+resultado filtrado, con ocupación y pendientes documentales por salida.
+La capacidad opcional se carga al editar la salida en Promociones y
+salidas. Si se supera, el reporte lo señala. Las asignaciones existentes
+se conservan para que el equipo pueda resolver la sobreocupación. Los
+requisitos usan los documentos aprobados del contrato y el estado de
+ficha médica del pasajero. El reporte entrega conteos y evita exponer
+información clínica o financiera.
+
+Suite local 328/328. Verificados el total por destino, una salida
+sobreocupada y los requisitos documentales faltantes.
