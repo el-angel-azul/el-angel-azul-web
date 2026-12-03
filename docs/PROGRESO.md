@@ -1643,3 +1643,6 @@ servidor y siete comprobaciones de la ficha médica en Chrome.
 La descarga del panel en Chrome confirmó el tamaño oficio en cada página.
 La muestra ficticia habitual salió en exactamente dos páginas y se
 revisaron ambas caras renderizadas.
+El dorso tacha la opción de medicación que no corresponde, según la
+instrucción del impreso. Se revisaron visualmente las respuestas Sí y No
+renderizadas y pasaron ocho pruebas de servidor y siete en Chrome.
