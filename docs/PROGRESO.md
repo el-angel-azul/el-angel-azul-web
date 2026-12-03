@@ -2280,3 +2280,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - Al anular el pago adelantado se vuelve a mostrar el aviso para la
   cuota que recuperó saldo pendiente. Los once casos de Cuentas
   pasaron en Chrome con PostgreSQL temporal y datos ficticios.
+
+### Verificación integral con el control de cobros de Caja
+
+- La prueba del portal registra el cobro en dólares después de confirmar
+  la cuenta. Conserva los casos independientes de cuenta sin confirmar y de
+  cuota vencida dentro del plazo de gracia, y verifica la cotización en Mi viaje.
+- Pasaron las 350 pruebas de `npm run check` y las 21 suites de Chrome con
+  datos ficticios. La exportación usó la copia local de la biblioteca de Excel.

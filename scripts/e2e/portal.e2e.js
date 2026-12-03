@@ -16,12 +16,6 @@ async function seed(context){
  const contract=(await pool.query("insert into contratos(legacy_id,viaje_id,grupo_id,codigo_contrato,estado) values('portal-contrato-ui',$1,$2,'PORTAL-UI-001','activo') returning id",[trip,group])).rows[0].id;
  plan=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Dos cuotas de prueba',2) returning id",[contract])).rows[0].id;
  for(let i=0;i<3;i++){const person=(await pool.query('insert into personas(nombre,apellido,numero_documento) values($1,$2,$3) returning id',[['Lucía','Matías','Ajeno'][i],'González de Prueba',String(45111222+i)])).rows[0].id;pax.push((await pool.query('insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id) values($1,$2,$3,$4,$5,$6) returning id',['portal-pax-'+i,person,trip,group,contract,plan])).rows[0].id);}
- const cash=require('../../lib/cash-register');
- const cashSession=await cash.open({id:randomUUID(),inicial:{ARS:'0'}},'admin');
- await ledger.create({id:randomUUID(),pasajeroId:pax[1],cajaSesionId:cashSession.id,
-  fecha:'2026-11-27',monto:'1',medio:'efectivo',concepto:'Cobro en dólares ficticio',
-  moneda:'USD',cotizacion:'1234.50',cotizacionConfirmada:true},'admin');
- await cash.close({sesionId:cashSession.id,contado:{ARS:'0',USD:'1'}},'admin');
  guardian=(await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;for(const id of pax.slice(0,2))await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)",[id,guardian]);
  const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:shift(-35),monto:'40',segundoVencimiento:shift(-20),recargoSegundo:'25'},{concepto:'Segunda cuota',vencimiento:shift(60),monto:'60.01'}]}})).json()).plan;
  assert.equal((await context.request.post(base+'/api/admin/finanzas/pasajeros/'+pax[0]+'/confirmar',{headers:{Origin:base},data:{planId:plan,version:saved.version,planVersion:saved.planVersion}})).status(),201);await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values(gen_random_uuid(),$1,'2026-11-27',1234,'transferencia','Cobro ficticio','admin')",[pax[0]]);
@@ -102,7 +96,7 @@ async function seed(context){
   }
  });
  await caso('Cambiar de pasajero muestra su cuenta y los identificadores de otra familia no abren recursos',async()=>{
-  await client.locator('[data-portal-passenger]').selectOption(pax[1]);await client.getByText('La agencia todavía no confirmó los importes y vencimientos de tu cuenta. Consultanos para revisarlos.').waitFor();await client.getByText('Cotización: ARS 1.234,50 por USD',{exact:true}).waitFor();assert.equal((await family.request.get(base+'/api/portal/pasajeros/'+pax[2]+'/cuenta')).status(),404);assert.equal((await family.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).status(),401);await client.locator('[data-portal-passenger]').selectOption(pax[0]);await client.locator('[data-portal-balance]').waitFor();
+  await client.locator('[data-portal-passenger]').selectOption(pax[1]);await client.getByText('La agencia todavía no confirmó los importes y vencimientos de tu cuenta. Consultanos para revisarlos.').waitFor();assert.equal((await family.request.get(base+'/api/portal/pasajeros/'+pax[2]+'/cuenta')).status(),404);assert.equal((await family.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).status(),401);await client.locator('[data-portal-passenger]').selectOption(pax[0]);await client.locator('[data-portal-balance]').waitFor();
  });
  await caso('Un error de red se informa y permite volver a consultar sin usar datos de otra persona',async()=>{
   await client.route('**/api/portal/pasajeros/*/cuenta?incluir=pagos',route=>route.abort());await client.locator('[data-portal-passenger]').selectOption(pax[1]);await client.locator('[data-portal-details-retry]').waitFor();await client.unroute('**/api/portal/pasajeros/*/cuenta?incluir=pagos');await client.locator('[data-portal-details-retry]').click();await client.getByText('La agencia todavía no confirmó los importes y vencimientos de tu cuenta. Consultanos para revisarlos.').waitFor();await client.locator('[data-portal-passenger]').selectOption(pax[0]);await client.locator('[data-portal-balance]').waitFor();
@@ -324,10 +318,17 @@ async function seed(context){
     cuotas:[{concepto:'Cuota ficticia',vencimiento:shift(-2),monto:'120'}]
   },'admin');
   await accounts.confirm(pax[1],{planId:gracePlan.id,version:terms.version,planVersion:terms.planVersion},'admin');
+  const cash=require('../../lib/cash-register');
+  const cashSession=await cash.open({id:randomUUID(),inicial:{ARS:'0'}},'admin');
+  await ledger.create({id:randomUUID(),pasajeroId:pax[1],cajaSesionId:cashSession.id,
+   fecha:'2026-11-27',monto:'1',medio:'efectivo',concepto:'Cobro en dólares ficticio',
+   moneda:'USD',cotizacion:'1234.50',cotizacionConfirmada:true},'admin');
+  await cash.close({sesionId:cashSession.id,contado:{ARS:'0',USD:'1'}},'admin');
   const {mora}=await accounts.summary(pax[1]);
   assert.equal(mora.estado,'cuotas_vencidas');
   await client.goto(access);
   await client.locator('[data-portal-passenger]').selectOption(pax[1]);
+  await client.getByText('Cotización: ARS 1.234,50 por USD',{exact:true}).waitFor();
   const notice=client.locator('.portal-payment-notice');
   await notice.getByRole('heading',{name:'Tenés cuotas vencidas'}).waitFor();
   await notice.getByText(new RegExp('Suspensión prevista el '+mora.proxima_suspension.split('-').reverse().join('/'))).waitFor();
