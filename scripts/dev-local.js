@@ -151,7 +151,18 @@ async function sembrar(pool) {
       }
     });
   }
+  function listenError(error) {
+    if (error.code === "EADDRINUSE") {
+      console.error(`El puerto local ${PORT} está ocupado. Repetí el comando con PORT=0 para elegir uno libre.`);
+    } else {
+      console.error(`No se pudo abrir la demo local (${error.code || "error de servidor"}).`);
+    }
+    process.exitCode = 1;
+    void pool.close();
+  }
+  server.once("error", listenError);
   server.listen(PORT, "127.0.0.1", () => {
+    server.off("error", listenError);
     console.log(`Local listo: http://localhost:${server.address().port}`);
     console.log(accesoLibre ? "Acceso libre al administrador (solo local, con datos ficticios)." : "Acceso con la cuenta local de prueba.");
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");

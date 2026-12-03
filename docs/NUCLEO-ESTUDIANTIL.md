@@ -22,7 +22,8 @@ La prueba HTTP de Atención usa un contrato ficticio 66727, aprueba dos veces en
 ## Demostración local 66727
 
 Desde esta rama: `PORT=3111 npm run dev -- --libre --nucleo --mora`. Abrir
-[Atención local](http://localhost:3111/admin/#/admin/atencion).
+[Atención local](http://localhost:3111/admin/#/admin/atencion). Si el puerto está ocupado, iniciá con
+`PORT=0 npm run dev -- --libre --nucleo --mora` y abrí la dirección que aparece en la terminal.
 En Cuenta grupal abrir 66727. En Inscripciones queda Mateo para ensayar la
 aprobación. En Pasajeros buscar 66727 para consultar los tres contratos
 individuales y las cuentas. En Caja podés abrir un turno, buscar un pasajero, registrar un cobro ficticio y cerrar con arqueo. Reiniciar descarta los cambios de la base en memoria.

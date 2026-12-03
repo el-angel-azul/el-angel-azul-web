@@ -1071,3 +1071,7 @@ El historial de Turismo incluye una lista de nombres anotados en cobros confirma
 ### Cobranzas de Turismo por paquete
 
 El historial muestra por paquete y moneda recibida cuántos cobros se confirmaron y cuánto se recibió en señas y pagos totales. Los filtros se aplican a todo el período consultado, también cuando el historial tiene varias páginas. En Chrome se comprobó el resumen de una seña y un pago total ficticios del mismo paquete. Pasaron las pruebas de Caja y conciliación.
+
+### Demo actualizada en un puerto libre
+
+Se inició la rama actual en una demo nueva con PGlite, acceso local y el escenario de mora. Se verificaron la portada, el panel, el tablero y el resumen de cobranzas de Turismo. Si se intenta reutilizar un puerto ocupado, el arranque ahora indica cómo elegir uno libre sin cerrar la otra demo. Pasaron también los dos tests de acceso local.
