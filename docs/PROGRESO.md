@@ -1785,3 +1785,11 @@ los mismos criterios. Al abrir la cuenta y volver al listado, se
 conservan los filtros. Chrome comprobó que un contrato ficticio con
 numeración pero sin cobertura de mora aparece solo en la lista de mora.
 Pasaron las 76 comprobaciones del panel y 347 pruebas de Node.
+
+### Guardado administrativo del pasajero
+
+La identidad, el pasajero y su responsable se guardan en una sola
+transacción. Si falla el vínculo, la edición conserva el DNI y el nombre
+anteriores. Un alta fallida tampoco deja una persona permanente sin su
+pasajero. Se simuló el fallo en ambos recorridos por HTTP. Pasaron 347
+pruebas de Node y las suites de Chrome del panel y del alta presencial.

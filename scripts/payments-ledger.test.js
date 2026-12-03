@@ -90,6 +90,26 @@ test('corregir DNI y nombre conserva persona, pasajero y cobros; rechaza un DNI 
  await pool.query("insert into personas(numero_documento,nombre) values ('99999999','Otra persona')");
  const bad=await write({...row,dni:'99999999'});assert.equal(bad.status,200);assert.equal((await bad.json()).ok,false);
  assert.equal((await db.listPasajerosAdmin()).find(p=>p.id==='pasajero-pagos').dni,'45111223');
+ await pool.query(`create function rechazar_vinculo_pasajero() returns trigger language plpgsql as $$
+   begin raise foreign_key_violation using message='Fallo ficticio al vincular responsable'; end $$`);
+ await pool.query(`create trigger fallo_vinculo_pasajero before insert on pasajero_responsables
+   for each row execute function rechazar_vinculo_pasajero()`);
+ try {
+   const previous=await count('personas');
+   const failedEdit=await write({...row,dni:'45111224',nombre:'Edición fallida'});
+   assert.equal(failedEdit.status,200);
+   assert.match((await failedEdit.json()).error,/dato vinculado que no existe/);
+   const unchanged=(await db.listPasajerosAdmin()).find(p=>p.id===row.id);
+   assert.equal(unchanged.dni,'45111223');
+   assert.equal(unchanged.nombre,'José corregido');
+   const failedNew=await req('/api/google-sheets',{sheet:'PASAJEROS',rows:[{...row,id:'alta-fallida',dni:'45111225'}]});
+   assert.equal(failedNew.status,200);
+   assert.match((await failedNew.json()).error,/dato vinculado que no existe/);
+   assert.equal(await count('personas'),previous);
+   assert.equal(await count('pasajeros'),passengers);
+ } finally {
+   await pool.query('drop trigger fallo_vinculo_pasajero on pasajero_responsables');
+ }
 });
 test('base sin migración devuelve un mensaje 503 sin exponer configuración',async()=>{
  await pool.query('alter table pagos_manuales rename to pagos_temporales');
