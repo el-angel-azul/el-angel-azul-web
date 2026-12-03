@@ -6,6 +6,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 }[char]));
 const paymentMeans={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',
   mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
+const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 const meansOptions=Object.entries(paymentMeans).map(([code,label])=>`<option value="${code}">${label}</option>`).join('');
 const amount = value => {
   const cents=BigInt(value);
@@ -197,7 +198,9 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           ${pago.referencia?`<span>Referencia: ${escape(pago.referencia)}</span>`:''}<span>Movimiento: ${escape(pago.id)}</span></td>
           <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
           <td>${escape(paymentMeans[pago.medio]||pago.medio)}</td>
-          <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
+          <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}
+            ${pago.actor_username?`<span>Registró: ${escape(pago.actor_username)}${pago.created_at?` · ${escape(localDateTime.format(new Date(pago.created_at)))}`:''}</span>`:''}
+            ${pago.estado==='anulado'&&pago.motivo_anulacion?`<span>${escape(pago.motivo_anulacion)}${pago.anulado_por?` · ${escape(pago.anulado_por)}`:''}</span>`:''}</td>
           <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && (pago.caja_sesion_id === sessionId || pago.caja_cerrada) ? `<details><summary>Anular cobro</summary>
             <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form">${pago.caja_cerrada ? '<label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>' : ''}<label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No hay cobros con estos filtros.</p>'}
       ${offset>0?'<button type="button" class="at-button at-secondary" data-tourism-prev>Anterior</button>':''}

@@ -136,6 +136,7 @@ async function run() {
     await desk.getByText('Mercado Pago · ARS 35,00',{exact:true}).waitFor();
     await desk.getByText('QR de otro proveedor · ARS 85,00',{exact:true}).waitFor();
     await tourism.getByLabel('Descripción del paquete').fill('Escapada ficticia de mostrador');
+    await tourism.getByLabel('Referencia (opcional)').fill('REC-TUR-11');
     await tourism.getByLabel('Código de moneda').fill('USD');
     await tourism.getByLabel('Importe recibido').fill('10');
     await tourism.getByLabel('Cotización en pesos por unidad').fill('1000');
@@ -173,10 +174,12 @@ async function run() {
     await filter.getByRole('button',{name:'Buscar cobros'}).click();
     await history.getByText('No hay cobros con estos filtros.').waitFor();
     assert.equal(await tourism.getByLabel('Descripción del paquete').inputValue(),'Borrador de otra venta ficticia');
-    await filter.getByRole('searchbox').fill('Escapada ficticia');
+    await filter.getByRole('searchbox').fill('REC-TUR-11');
     await filter.getByLabel('Tipo',{exact:true}).selectOption('sena');
     await filter.getByRole('button',{name:'Buscar cobros'}).click();
     await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();
+    await history.getByText('Referencia: REC-TUR-11',{exact:true}).waitFor();
+    await history.getByRole('row').filter({hasText:'REC-TUR-11'}).getByText(/Registró: agente4 · /).waitFor();
     const summary=history.getByRole('table',{name:'Cobros confirmados de todos los resultados'});
     await summary.getByRole('row').filter({hasText:'USD'}).getByRole('cell',{name:'10,00',exact:true}).waitFor();
     const tourismRow=history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'});
