@@ -2434,3 +2434,15 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   2030 y comprobó que la suspensión sigue debiéndose a una sola cuota.
   Pasaron las dos pruebas de la demo y las suites de Caja, Atención y
   Operaciones en Chrome.
+
+### Mora con imputación parcial y segundo vencimiento
+
+- Con una cuota ficticia de 100 pesos y un segundo importe pactado de
+  120, imputar 40 deja 60 vencidos y mantiene la suspensión. Al imputar
+  los 60 restantes, la cuenta queda pendiente de rehabilitación por Caja.
+  Se verificó en PGlite y PostgreSQL temporal.
+- La verificación en PostgreSQL encontró consultas simultáneas sobre
+  una sola conexión en los metadatos académicos. Se ordenaron dentro
+  de la misma transacción. La prueba volvió a pasar con advertencias
+  de obsolescencia tratadas como errores, y pasaron los 16 casos
+  combinados de academia y mora en PGlite.

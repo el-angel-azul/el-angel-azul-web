@@ -12,7 +12,8 @@ const portal = require('../lib/passenger-portal');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
 
 test('la mora espera diez días hábiles, conserva la inscripción y requiere rehabilitación de Caja',async()=>{
-  const pool = await crearPoolLocal();
+  const pool = process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   try {
     const row = async (sql,params)=> (await pool.query(sql,params)).rows[0];
@@ -26,7 +27,8 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const inspectDeparture = async () => (await academic.departureControl(departure.id,new URLSearchParams())).pasajeros;
     const [entry] = await accounts.plans();
     const configured = await accounts.configure(plan.id,{version:entry.version,planVersion:entry.planVersion,moneda:'ARS',
-      total:'100',cuotas:[{concepto:'Cuota 1',vencimiento:'2024-06-03',monto:'100'}]},'admin');
+      total:'100',cuotas:[{concepto:'Cuota 1',vencimiento:'2024-06-03',monto:'100',
+        segundoVencimiento:'2024-06-18',recargoSegundo:'20'}]},'admin');
     const pax = [];
     for (const num of ['99000100','99000101']) {
       const person = await row('insert into personas(nombre,numero_documento) values($1,$2) returning id',['Pasajero ficticio',num]);
@@ -81,17 +83,22 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     assert.equal((await row('select estado from pasajeros where id=$1',[pax[0]])).estado,'activo');
 
-    const pay = async (id,date)=>{
-      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:'100',medio:'efectivo',concepto:'Cobro ficticio'},'admin');
+    const pay = async (id,date,amount='100')=>{
+      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:amount,medio:'efectivo',concepto:'Cobro ficticio'},'admin');
       return pago;
     };
-    const allocate = async (id,payment)=>{
+    const allocate = async (id,payment,amount='100')=>{
       const {cuotas} = await accounts.summary(id);
-      await accounts.allocate({id:randomUUID(),pagoId:payment.id,cuotaId:cuotas[0].id,monto:'100'},'admin');
+      await accounts.allocate({id:randomUUID(),pagoId:payment.id,cuotaId:cuotas[0].id,monto:amount},'admin');
     };
-    const late = await pay(pax[0],'2024-06-20');
-    await assert.rejects(accounts.rehabilitate(pax[0],{motivo:'Pagó en Caja'},'admin'),e=>e.statusCode===409);
-    await allocate(pax[0],late);
+    const late = await pay(pax[0],'2024-06-20','40');
+    await allocate(pax[0],late,'40');
+    const partlyPaid=await accounts.summary(pax[0],'2024-06-20');
+    assert.equal(partlyPaid.cuotas[0].segundo_importe_centavos,'12000');
+    assert.equal(partlyPaid.mora.estado,'suspendido');
+    assert.equal(partlyPaid.mora.vencido_centavos,'6000');
+    await assert.rejects(accounts.rehabilitate(pax[0],{motivo:'Pagó parcialmente en Caja'},'admin'),e=>e.statusCode===409);
+    await allocate(pax[0],await pay(pax[0],'2024-06-20','60'),'60');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     assert.equal((await queue('99000100'))[0].estado_mora,'pendiente_rehabilitacion');
     assert.equal((await queue('99000100'))[0].vencido_centavos,'0');
@@ -104,7 +111,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'sin_bloqueo_registrado');
     await ledger.annul(late.id,{motivo:'Corrección ficticia',version:late._version},'admin');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'suspendido');
-    await allocate(pax[0],await pay(pax[0],'2024-06-24'));
+    await allocate(pax[0],await pay(pax[0],'2024-06-24','40'),'40');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     await accounts.rehabilitate(pax[0],{motivo:'Nueva acreditación comprobada'},'admin');
 
