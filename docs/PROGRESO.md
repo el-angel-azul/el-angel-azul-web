@@ -2094,3 +2094,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   junto a la moneda recibida y el equivalente en pesos. Chrome verificó
   el registro ficticio de USD 1 a ARS 1.234,50, su cierre de Caja y su
   visualización por el tutor autorizado. Pasaron los 20 casos del portal.
+
+### Bandeja de aprobaciones incompletas
+
+- Atención incorpora el filtro **Aprobación incompleta** en Inscripciones.
+  Encuentra fichas abiertas cuando existe un pasajero del mismo grupo y
+  contrato con la referencia del intento anterior. La prueba HTTP local
+  verificó que una coincidencia de identidad por sí sola queda fuera del
+  filtro. Pasaron las 349 pruebas de Node.

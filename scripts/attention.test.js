@@ -63,11 +63,13 @@ test('aprobación revalida condiciones y pertenencia: un error revierte pasajero
    select i.persona_id,$2,$3,$4 from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
    where f.id=$1 returning id`,[fichaId,trip,group,contract]);
  try {
+  assert.deepEqual((await get('/fichas?estado=aprobacion_parcial')).rows,[]);
   const collision=await review(approval());
   assert.equal(collision.status,409);
   assert.match((await collision.json()).error,/posible duplicación/);
   await pool.query('update pasajeros set observaciones=$2 where id=$1',
     [existing.id,`Creado desde ficha de adhesión ${fichaId}.`]);
+  assert.deepEqual((await get('/fichas?estado=aprobacion_parcial')).rows.map(row=>row.id),[fichaId]);
   const partial=await review(approval());
   assert.equal(partial.status,409);
   assert.match((await partial.json()).error,/pasajero guardado por una aprobación anterior/);
