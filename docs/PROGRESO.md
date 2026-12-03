@@ -1839,3 +1839,9 @@ asignado al pasajero. El plan visible se toma de la cuenta confirmada.
 En Chrome se comparó el número que ve Caja con el que ve el tutor de
 un alta presencial ficticia, se verificó el plan y se descargó el mismo
 comprobante. Pasaron ambas suites de navegador y 347 pruebas de Node.
+
+La chequera PDF muestra el número de contrato individual y el código
+grupal en el encabezado de cada página cuando están disponibles.
+Se renderizaron las dos páginas de una chequera ficticia de 24 cuotas
+y se comprobaron ambos números en el contenido del PDF. Pasaron las
+347 pruebas, incluida la descarga privada de la chequera.
