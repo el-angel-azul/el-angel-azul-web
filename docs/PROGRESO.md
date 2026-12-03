@@ -2102,3 +2102,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   contrato con la referencia del intento anterior. La prueba HTTP local
   verificó que una coincidencia de identidad por sí sola queda fuera del
   filtro. Pasaron las 349 pruebas de Node.
+- En el detalle de una aprobación incompleta, Atención enlaza al
+  pasajero que ya está registrado y mantiene las opciones de revisión.
+  El servidor devuelve el vínculo exacto. La suite de Atención pasó
+  sus 21 casos en PostgreSQL temporal y se comprobó la sintaxis de la
+  interfaz. Queda por verificar este enlace en el navegador.
