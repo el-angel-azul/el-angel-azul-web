@@ -267,7 +267,11 @@ async function capture(page,name) {
     await page.goto(base+'/#/admin/fichas');
     await page.locator('[data-ficha-select]').first().click();
     await page.locator('.admin-fichas-detail').waitFor();await checkLayout(page,1440);
+    const attentionLink=page.getByRole('link',{name:'Revisar en Atención'});
+    assert.match(await attentionLink.getAttribute('href'),/\/admin\/\#\/admin\/atencion\?vista=fichas&id=[a-f0-9-]{36}$/);
     await capture(page,'ficha-detalle');
+    await attentionLink.click();
+    await page.getByRole('heading',{name:'Datos del pasajero'}).waitFor();
     await page.goto(base+'/#/admin/turismo');
     await page.locator('[data-admin-new]').click();
     await page.locator('[data-admin-turismo-editor]').waitFor();await checkLayout(page,1440);

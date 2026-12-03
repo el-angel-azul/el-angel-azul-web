@@ -1545,3 +1545,8 @@ pendiente de validar con las fichas históricas.
 Una edición documental de una ficha aprobada conserva su asignación
 si ya tiene pasajero vinculado. Pasaron 32 pruebas en PGlite y las 20
 de Atención en PostgreSQL 16 temporal.
+
+El detalle de una ficha pendiente de resolución ofrece a Administración
+un enlace directo a Atención. Chrome abrió la ficha desde ese enlace y
+pasó las 76 comprobaciones de `admin-workspace`. El flujo anterior sigue
+presente para las fichas con asignaciones históricas.

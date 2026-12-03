@@ -3990,6 +3990,9 @@
       function renderFichaActionButtons(ficha) {
         const estadoRevision = ficha.estadoRevision || "pendiente";
         const approvalEnabled = canApproveFicha(ficha);
+        const attentionLink = adminSession?.role === "admin" && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(ficha.id)
+          ? `<a class="admin-pasajeros-secondary-button" href="/admin/#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"fichas",id:ficha.id}))}">Revisar en Atención</a>`
+          : "";
         if (estadoRevision === "aprobada") {
           return `
             <div class="admin-fichas-actions">
@@ -4000,6 +4003,7 @@
         if (estadoRevision === "rechazada") {
           return `
             <div class="admin-fichas-actions">
+              ${attentionLink}
               <button type="button" data-ficha-start-review="${escapeHtml(ficha.id)}">Reabrir revisión</button>
             </div>
           `;
@@ -4007,6 +4011,7 @@
         if (["revisada", "observada", "duplicada"].includes(estadoRevision)) {
           return `
             <div class="admin-fichas-actions">
+              ${attentionLink}
               <button type="button" data-ficha-save-assignment="${escapeHtml(ficha.id)}">Guardar asignación validada</button>
               <button type="button" data-ficha-observar="${escapeHtml(ficha.id)}">Marcar observada</button>
               <button type="button" data-ficha-duplicada="${escapeHtml(ficha.id)}">Marcar duplicada</button>
@@ -4017,6 +4022,7 @@
         }
         return `
           <div class="admin-fichas-actions">
+            ${attentionLink}
             <button type="button" data-ficha-start-review="${escapeHtml(ficha.id)}">Marcar en revisión</button>
           </div>
         `;
