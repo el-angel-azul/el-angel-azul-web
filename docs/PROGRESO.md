@@ -832,3 +832,14 @@ siga siendo el mismo después de cargar su contenido guardado.
 
 Chrome 3/3. Al volver a abrir una ficha guardada, Transporte conserva
 su nombre accesible y se puede editar desde el mismo control.
+
+### Historial de Turismo en Caja
+
+El historial de cobros permite buscar por cliente, descripción del
+paquete o referencia y filtrar señas, pagos totales y estado. Consulta
+páginas de 25 movimientos del libro de cobros. Los registros anónimos
+siguen disponibles por paquete o referencia. La búsqueda conserva el
+formulario de un cobro que todavía se está cargando.
+
+Suite local 337/337 y turno de Caja en Chrome 3/3. Se verificó el filtro
+combinado, la búsqueda de un cobro anónimo y la conservación del borrador.

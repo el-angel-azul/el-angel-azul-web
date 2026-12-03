@@ -74,6 +74,12 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(tourismLedger.find(row=>row.id===tourism.id).paquete_turismo,'Paquete de prueba');
     const unassigned = tourismLedger.find(row=>row.id===anonymous.id);
     assert.equal(unassigned.cliente_turismo,null);
+    const filtered=async suffix=> (await (await call(tourismPath+suffix)).json()).pagos.map(row=>row.id);
+    assert.deepEqual(await filtered('?q=CLIENTE+FICTICIO&tipo=sena&estado=confirmado'),[tourism.id]);
+    assert.deepEqual(await filtered('?q=Paquete+manual&tipo=total'),[anonymous.id]);
+    assert.deepEqual(await filtered('?q=%25'),[]);
+    assert.deepEqual(await filtered('?offset=1'),[tourismLedger[1].id]);
+    assert.equal((await call(tourismPath+'?tipo=cuota')).status,400);
     assert.equal((await call(tourismPath+'/'+tourism.id+'/comprobante.pdf')).status,200);
     assert.equal((await call('/api/admin/pagos/'+tourism.id+'/comprobante.pdf')).status,404);
     const studentLedger = (await (await call('/api/admin/pagos')).json()).pagos;

@@ -68,7 +68,18 @@ async function run() {
     await tourism.getByRole('button',{name:'Guardar cobro'}).click();
     await client.getByText('Cobro guardado.',{exact:true}).waitFor();
     await desk.getByText('USD 10,00',{exact:true}).waitFor();
-    console.log('ok | Turismo: seña anónima en dólares, conversión pactada y misma Caja');
+    const history=client.getByRole('region',{name:'Historial de Turismo'});
+    const filter=history.locator('[data-tourism-filter]');
+    await tourism.getByLabel('Descripción del paquete').fill('Borrador de otra venta ficticia');
+    await filter.getByRole('searchbox').fill('no coincide');
+    await filter.getByRole('button',{name:'Buscar cobros'}).click();
+    await history.getByText('No hay cobros con estos filtros.').waitFor();
+    assert.equal(await tourism.getByLabel('Descripción del paquete').inputValue(),'Borrador de otra venta ficticia');
+    await filter.getByRole('searchbox').fill('Escapada ficticia');
+    await filter.getByLabel('Tipo',{exact:true}).selectOption('sena');
+    await filter.getByRole('button',{name:'Buscar cobros'}).click();
+    await history.getByRole('row').filter({hasText:'Escapada ficticia de mostrador'}).waitFor();
+    console.log('ok | Turismo: seña en dólares y búsqueda que conserva el borrador');
 
     const expense=desk.locator('[data-cash-action="/egreso"]');
     await expense.getByLabel('Moneda').selectOption('ARS');

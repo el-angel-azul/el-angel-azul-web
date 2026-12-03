@@ -19,6 +19,8 @@ async function request(suffix = '', body) {
 export async function mountTourismCash(root, cashRoot, {canAnnul}) {
   let sessionId = '';
   let busy = false;
+  let filters=new URLSearchParams();
+  let historyVersion=0;
   let operationId = crypto.randomUUID();
 
   function updateAvailability() {
@@ -28,11 +30,17 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     root.querySelector('[data-tourism-cash-state]').textContent = sessionId ? '' : 'Abrí Caja para registrar un cobro.';
   }
 
-  const cashReady = mountCashRegister(cashRoot, id => { sessionId = id; updateAvailability(); });
+  const cashReady = mountCashRegister(cashRoot, id => {
+    const changed=sessionId!==id;
+    sessionId=id;
+    updateAvailability();
+    if(changed) void loadHistory();
+  });
 
   async function render(message = '') {
     if (!root.isConnected) return;
-    const {paquetes,pagos} = await request();
+    const requestedFilters=filters.toString();
+    const {paquetes,pagos,siguiente} = await request('?'+requestedFilters);
     if (!root.isConnected) return;
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     root.innerHTML = `
@@ -56,15 +64,24 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
         </fieldset>
         <p role="alert"></p>
       </form>
-      <h3>Últimos 100 cobros de Turismo</h3>
-      ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-        <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
-        <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
-          <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span></td>
-          <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
-          <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
-          <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && (pago.caja_sesion_id === sessionId || pago.caja_cerrada) ? `<details><summary>Anular cobro</summary>
-            <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form">${pago.caja_cerrada ? '<label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>' : ''}<label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>Todavía no hay cobros de Turismo.</p>'}`;
+      <section aria-label="Historial de Turismo"><h3>Historial de cobros</h3>
+        <form data-tourism-filter class="at-search">
+          <label>Cliente, paquete o referencia<input type="search" name="q" maxlength="120" value="${escape(filters.get('q'))}"></label>
+          <label>Tipo<select name="tipo" aria-label="Tipo"><option value="">Todos</option><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
+          <label>Estado<select name="estado" aria-label="Estado"><option value="">Todos</option><option value="confirmado">Confirmado</option><option value="anulado">Anulado</option></select></label>
+          <button class="at-button" type="submit">Buscar cobros</button>
+        </form><div data-tourism-history aria-live="polite"></div>
+      </section>`;
+    const filterForm=root.querySelector('[data-tourism-filter]');
+    filterForm.elements.tipo.value=filters.get('tipo')||'';
+    filterForm.elements.estado.value=filters.get('estado')||'';
+    filterForm.onsubmit=event=>{
+      event.preventDefault();
+      filters=new URLSearchParams(new FormData(filterForm));
+      void loadHistory();
+    };
+    if(requestedFilters===filters.toString())renderHistory(pagos,siguiente);
+    else void loadHistory();
     const form = root.querySelector('[data-tourism-payment]');
     form.elements.paqueteId.onchange = () => {
       const manual = !form.elements.paqueteId.value;
@@ -110,7 +127,40 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
         updateAvailability();
       }
     };
-    for (const annulForm of root.querySelectorAll('[data-tourism-annul]')) {
+    updateAvailability();
+  }
+
+  async function loadHistory(message='') {
+    const ticket=++historyVersion;
+    const region=root.querySelector('[data-tourism-history]');
+    if(!region) return;
+    region.textContent='Consultando cobros…';
+    try {
+      const {pagos,siguiente}=await request('?'+filters);
+      if(ticket===historyVersion&&region.isConnected) renderHistory(pagos,siguiente,message);
+    } catch(error) {
+      if(ticket===historyVersion&&region.isConnected) region.textContent=error.message;
+    }
+  }
+
+  function renderHistory(pagos,siguiente,message='') {
+    const history=root.querySelector('[data-tourism-history]');
+    const offset=Number(filters.get('offset')||0);
+    history.innerHTML=`<p role="status">${escape(message)}</p>
+      ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
+          <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span></td>
+          <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
+          <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
+          <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && (pago.caja_sesion_id === sessionId || pago.caja_cerrada) ? `<details><summary>Anular cobro</summary>
+            <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form">${pago.caja_cerrada ? '<label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>' : ''}<label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No hay cobros con estos filtros.</p>'}
+      ${offset>0?'<button type="button" class="at-button at-secondary" data-tourism-prev>Anterior</button>':''}
+      ${siguiente!==null?'<button type="button" class="at-button at-secondary" data-tourism-next>Siguiente</button>':''}`;
+    const changePage=offset=>{filters.set('offset',offset);void loadHistory();};
+    history.querySelector('[data-tourism-prev]')?.addEventListener('click',()=>changePage(Math.max(0,offset-25)));
+    history.querySelector('[data-tourism-next]')?.addEventListener('click',()=>changePage(siguiente));
+    for (const annulForm of history.querySelectorAll('[data-tourism-annul]')) {
       annulForm.onsubmit = async event => {
         event.preventDefault();
         if (busy) return;
@@ -122,7 +172,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           await request('/'+encodeURIComponent(pago.id)+'/anular',{motivo:annulForm.elements.motivo.value,version:pago._version,correccionSinDevolucion:annulForm.elements.correccionSinDevolucion?.checked === true});
           const refreshCash = await cashReady;
           await refreshCash('Cobro anulado.');
-          await render('Anulación guardada.');
+          await loadHistory('Anulación guardada.');
         } catch (error) {
           annulForm.querySelector('[role=alert]').textContent = error.message;
         } finally {

@@ -1335,9 +1335,11 @@ async function handleAdminPayments(req, res, url) {
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   try {
     if (path === "/api/admin/pagos" && req.method === "GET") {
-      const pagos = await paymentsLedger.list(tourism);
-      const paquetes = tourism ? await paymentsLedger.tourismCatalog() : undefined;
-      return json(res, 200, {ok:true,pagos,paquetes});
+      if (tourism) {
+        const history=await paymentsLedger.tourismHistory(url.searchParams);
+        return json(res,200,{ok:true,...history,paquetes:await paymentsLedger.tourismCatalog()});
+      }
+      return json(res,200,{ok:true,pagos:await paymentsLedger.list()});
     }
     if (path === "/api/admin/pagos" && req.method === "POST") {
       const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user,tourism,session.role==="caja");
