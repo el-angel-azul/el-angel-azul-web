@@ -27,6 +27,17 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 
 ## Estado actual de la entrega local
 
+- La aprobación de fichas con financiación configurada se hace en
+  Atención. El panel anterior conserva la aprobación de fichas sin
+  financiación configurada, con guardados separados de pasajero y ficha.
+  Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
+  sin plan, con asignación incompleta o con aprobación parcial.
+- La corrida integral de Chrome cubrió 21 suites sobre `915c46d`.
+  Después se verificaron las mejoras de Caja con las 349 pruebas de Node
+  sobre `a8e0c8e` y los seis recorridos de Caja en Chrome sobre `69c385e`.
+  La evidencia y el alcance están en
+  [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
+
 - Verificado con casos ficticios: aprobación web y presencial, cuenta y
   chequera, comprobantes, Caja con arqueo, acceso del tutor y control de
   salida. Los recorridos y su alcance figuran en
