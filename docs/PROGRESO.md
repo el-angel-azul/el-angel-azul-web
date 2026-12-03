@@ -1059,3 +1059,7 @@ Se retiraron los generadores en desuso de pasajeros, contratos y saldos ficticio
 ### Cobros de paquetes del catálogo en Caja
 
 El selector de Turismo identifica cada paquete por título, destino y fecha de salida cuando está disponible. En Chrome se registraron una seña por Mercado Pago y un pago total por QR para un paquete ficticio del catálogo. Cada registro conservó el paquete, el tipo de cobro y su medio. El arqueo mantuvo separados esos ingresos del efectivo. Pasaron las seis comprobaciones de Caja en Chrome y la prueba de conciliación.
+
+### Historial de Turismo por medio de pago y moneda
+
+Caja puede filtrar el historial de Turismo por medio y moneda recibida. El filtro se aplica a los movimientos y al resumen antes de paginar. En Chrome se comprobó que el filtro de QR en pesos devuelve el pago total ficticio y su importe, y que efectivo en dólares recupera la seña correspondiente. Pasaron las pruebas de Caja y conciliación.

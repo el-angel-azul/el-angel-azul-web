@@ -4,6 +4,9 @@ const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
 }[char]));
+const paymentMeans={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',
+  mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
+const meansOptions=Object.entries(paymentMeans).map(([code,label])=>`<option value="${code}">${label}</option>`).join('');
 const amount = value => {
   const cents=BigInt(value);
   return (cents/100n).toLocaleString('es-AR')+','+String(cents%100n).padStart(2,'0');
@@ -61,7 +64,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <label>Código de moneda<input name="moneda" value="ARS" maxlength="3" pattern="[A-Za-z]{3}" required></label>
           <label data-tourism-rate hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" disabled></label>
           <label data-tourism-rate hidden><input name="cotizacionConfirmada" type="checkbox" disabled> Confirmo la cotización acordada con el dueño</label>
-          <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="mercado_pago">Mercado Pago</option><option value="qr">QR de otro proveedor</option><option value="otro">Otro</option></select></label>
+          <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option>${meansOptions}</select></label>
           <label>Referencia (opcional)<input name="referencia" maxlength="120"></label>
           <div><button type="submit" data-tourism-save class="admin-pasajeros-primary">Guardar cobro</button></div>
         </fieldset>
@@ -72,6 +75,8 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <label>Cliente, paquete, referencia o código de movimiento<input type="search" name="q" maxlength="120" value="${escape(filters.get('q'))}"></label>
           <label>Tipo<select name="tipo" aria-label="Tipo"><option value="">Todos</option><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
           <label>Estado<select name="estado" aria-label="Estado"><option value="">Todos</option><option value="confirmado">Confirmado</option><option value="anulado">Anulado</option></select></label>
+          <label>Medio de pago<select name="medio" aria-label="Medio de pago"><option value="">Todos</option>${meansOptions}</select></label>
+          <label>Moneda recibida<input name="moneda" value="${escape(filters.get('moneda'))}" maxlength="3" pattern="[A-Za-z]{3}" placeholder="Ej. ARS"></label>
           <label>Desde<input type="date" name="desde" value="${escape(filters.get('desde'))}"></label>
           <label>Hasta<input type="date" name="hasta" value="${escape(filters.get('hasta'))}"></label>
           <button class="at-button" type="submit">Buscar cobros</button>
@@ -80,6 +85,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     const filterForm=root.querySelector('[data-tourism-filter]');
     filterForm.elements.tipo.value=filters.get('tipo')||'';
     filterForm.elements.estado.value=filters.get('estado')||'';
+    filterForm.elements.medio.value=filters.get('medio')||'';
     filterForm.onsubmit=event=>{
       event.preventDefault();
       filters=new URLSearchParams(new FormData(filterForm));
@@ -158,11 +164,12 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
         </tr></thead><tbody>${resumen.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.tipo==='sena'?'Seña':'Pago total'}</td>
           <td>${row.cantidad}</td><td>${amount(row.recibido_centavos)}</td></tr>`).join('')}</tbody></table></div>`:''}
       ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-        <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
           <td>${escape(pago.paquete_turismo)}<span>${escape(pago.cliente_turismo || 'Sin identificar')}</span>
           ${pago.referencia?`<span>Referencia: ${escape(pago.referencia)}</span>`:''}<span>Movimiento: ${escape(pago.id)}</span></td>
           <td>${escape(pago.concepto)}</td><td>ARS ${amount(pago.monto_centavos)}${pago.moneda_recibida ? `<span>${escape(pago.moneda_recibida)} ${amount(pago.recibido_centavos)} recibidos</span>` : ''}</td>
+          <td>${escape(paymentMeans[pago.medio]||pago.medio)}</td>
           <td>${pago.estado === 'anulado' ? 'Anulado' : 'Confirmado'}</td>
           <td><a href="${endpoint}/${encodeURIComponent(pago.id)}/comprobante.pdf">Descargar comprobante</a>${canAnnul && pago.estado === 'confirmado' && (pago.caja_sesion_id === sessionId || pago.caja_cerrada) ? `<details><summary>Anular cobro</summary>
             <form data-tourism-annul="${escape(pago.id)}" class="admin-pasajeros-form">${pago.caja_cerrada ? '<label><input name="correccionSinDevolucion" type="checkbox" required> Confirmo que es una corrección de registro sin devolución de dinero</label>' : ''}<label>Motivo<input name="motivo" required minlength="3" maxlength="500"></label><button type="submit" class="admin-pasajeros-secondary">Confirmar anulación</button><p role="alert"></p></form></details>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p>No hay cobros con estos filtros.</p>'}
