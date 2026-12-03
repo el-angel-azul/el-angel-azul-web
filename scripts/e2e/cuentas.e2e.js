@@ -135,6 +135,22 @@ async function seed(context){
   assert.equal(await allocation.getByLabel('Importe en pesos').inputValue(),'15,00');
   await allocation.getByRole('button',{name:'Guardar',exact:true}).click();
   await page.getByText('Cuota actualizada.',{exact:true}).waitFor();
+  const payment=page.locator('[data-cash-client] details').filter({hasText:'Pago ficticio sin imputar'});
+  await payment.locator('summary').click();
+  await payment.getByRole('link',{name:'Ver conciliación bancaria'}).click();
+  const transfers=page.locator('[data-cash-transfers][open]');
+  const transferRows=transfers.locator('tbody tr');
+  await transferRows.first().waitFor();
+  assert.equal(await transferRows.count(),1);
+  assert.equal(await transfers.getByRole('searchbox').inputValue(),new URLSearchParams(page.url().split('?').at(-1)).get('transferencia'));
+  await transfers.getByText('Conciliar transferencia',{exact:true}).click();
+  const bank=transfers.locator('[data-verify-payment]');
+  for (const [key,value] of Object.entries({cuenta:'Cuenta ficticia',referencia:'CUENTAS-UI-BANCO',
+    fechaAcreditacion:`${testYear}-01-21`,moneda:'ARS',monto:'15,00'})) {
+    await bank.locator(`[name="${key}"]`).fill(value);
+  }
+  await bank.getByRole('button',{name:'Guardar conciliación'}).click();
+  await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
   await page.getByRole('link',{name:'Ver ficha del pasajero',exact:true}).click();
   await page.getByText('Chequera del pasajero',{exact:true}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Imputar en Caja',exact:true}).count(),0);

@@ -2600,3 +2600,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   comprobó que el saldo general no volvió a descontarse y que el
   pasajero salió del filtro de cobros sin imputar. Pasaron 12
   recorridos de Cuentas y 9 de Caja.
+- Desde un cobro por transferencia en Caja Estudiantil se abre
+  Conciliación con la búsqueda del movimiento ya cargada. Se conserva
+  el pasajero y el contexto de Atención para volver a la chequera.
+  Chrome verificó la acreditación de $15 contra un extracto ficticio
+  y comprobó que conciliar conserva el saldo y la imputación. Pasaron
+  12 recorridos de Cuentas y 20 de Mi viaje, incluido el comprobante
+  enviado por el tutor y revisado por Caja.

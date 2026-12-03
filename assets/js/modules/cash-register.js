@@ -408,7 +408,7 @@ function bindHistory(panel) {
   };
 }
 
-export async function mountCashRegister(root, onSession, { panel } = {}) {
+export async function mountCashRegister(root, onSession, { panel, transferQuery = '' } = {}) {
   const heading = '<h2>Caja</h2>';
   let operationId = crypto.randomUUID();
   let saving = false;
@@ -486,7 +486,10 @@ export async function mountCashRegister(root, onSession, { panel } = {}) {
       };
       const transferPanel = root.querySelector('[data-cash-transfers]');
       transferPanel.ontoggle = () => {
-        if (transferPanel.open) void showTransfers(transferPanel.querySelector('div'));
+        if (transferPanel.open) {
+          const filters = new URLSearchParams(transferQuery ? {q:transferQuery} : {});
+          void showTransfers(transferPanel.querySelector('div'),'',filters);
+        }
       };
       if (panel==='comprobantes') proofPanel.open = true;
       if (panel==='transferencias') transferPanel.open = true;

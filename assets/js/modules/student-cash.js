@@ -1,4 +1,4 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=18';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=19';
 import {mountTourismCash} from './tourism-cash.js?v=25';
 
 const base='/api/admin/caja';
@@ -99,6 +99,13 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     if (value) attentionOrigin[key]=value;
   }
   let focusAllocation=params.get('accion')==='imputar';
+  function transferLink(paymentId) {
+    const target=new URLSearchParams(params);
+    target.delete('accion');
+    target.set('panel','transferencias');
+    target.set('transferencia',paymentId);
+    return link(target);
+  }
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
     <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
     <section class="attention"><div class="at-content"><div data-cash-desk class="at-section"></div>
@@ -126,7 +133,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     if (button) button.disabled=!sessionId;
     const notice=client.querySelector('[data-session-notice]');
     if (notice) notice.textContent=sessionId?'':'Abrí Caja antes de cobrar.';
-  },{panel:params.get('panel')});
+  },{panel:params.get('panel'),transferQuery:params.get('transferencia')||''});
   const id=params.get('id');
   if (id) {
     async function refreshAfterChange(message, savedForm) {
@@ -180,6 +187,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
+          ${row.medio==='transferencia'&&row.estado==='confirmado'? `<a class="at-button at-secondary" href="${escape(transferLink(row.id))}">Ver conciliación bancaria</a>`:''}
           <p>Movimiento: ${escape(row.id)}${row.referencia?` · Ref. ${escape(row.referencia)}`:''}</p>
           ${row.actor_username?`<p>Registró: ${escape(row.actor_username)}${row.creado_en?` · ${escape(localDateTime.format(new Date(row.creado_en)))}`:''}</p>`:''}
           ${row.imputaciones?.length?`<p><strong>${row.estado==='anulado'?'Imputaciones anteriores a la anulación':'Cuotas a las que se aplicó el cobro'}</strong></p>
