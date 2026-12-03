@@ -33,10 +33,18 @@ test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas 
   assert.equal((await call(path,{id:requestId,motivo:'La familia pide un plan actualizado'})).status,201);
   const {oferta}=await (await call(path)).json();
   const plan=oferta.planes.find(row=>row.cuotas===6);
-  const decision=await call(path+'/'+requestId+'/decision',{estado:'autorizada',confirmada:true,autoridad:'Dueño ficticio',
-    decision:'Autorización ficticia',planId:plan.id,huella:plan.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos});
-  assert.equal(decision.status,200,await decision.clone().text());
+  const decisionPath=path+'/'+requestId+'/decision';
+  const proposal={estado:'autorizada',autoridad:'Dueño ficticio',decision:'Autorización ficticia',
+    planId:plan.id,huella:plan.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos};
   const activation=path+'/'+requestId+'/aplicar';
+  assert.equal((await call(decisionPath,{...proposal,confirmada:false})).status,400);
+  assert.equal((await call(activation,{confirmada:true})).status,409);
+  assert.equal((await accounts.summary(id)).cuenta.id,before.cuenta.id);
+  const decision=await call(decisionPath,{...proposal,confirmada:true});
+  assert.equal(decision.status,200,await decision.clone().text());
+  const {solicitud:savedDecision}=await decision.json();
+  assert.equal(savedDecision.autoridad,proposal.autoridad);
+  assert.equal(savedDecision.decidida_por,'admin');
   assert.equal((await call(activation,{confirmada:false})).status,400);
   const applied=await Promise.all([0,1].map(()=>call(activation,{confirmada:true})));
   for(const response of applied) assert.ok([200,201].includes(response.status),await response.clone().text());
