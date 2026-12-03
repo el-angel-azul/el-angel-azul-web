@@ -39,6 +39,11 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.deepEqual((await accounts.summary(pax[0],'2024-06-19')).mora,{
       estado:'sin_regla',vencido_centavos:'10000',proxima_suspension:null
     });
+    const beforePolicy=(await inspectDeparture()).find(row=>row.id===pax[0]);
+    assert.equal(beforePolicy.control,'requiere_revision');
+    assert.equal(beforePolicy.estado_financiero,'sin_regla');
+    assert.ok(beforePolicy.motivos_control.includes('sin_regla_mora'));
+    assert.equal(beforePolicy.motivos_control.includes('caja'),false);
     const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
     await delinquency.configure(contract.id,settings,'admin');
     await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);

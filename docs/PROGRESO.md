@@ -2247,3 +2247,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   vencidas y deja vacía la fecha de suspensión. Caja avisa que falta
   configurar la regla del contrato. La prueba local distingue una
   deuda de prueba de la fecha de suspensión aún sin calcular.
+- El control de salida indica si Administración debe confirmar la
+  cuenta, configurar la regla de mora o completar los feriados. La
+  prueba local distingue la revisión pendiente sin regla del bloqueo
+  por mora ya confirmado que debe resolver Caja.

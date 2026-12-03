@@ -80,6 +80,8 @@
     const controlReasons = {
       salida_inactiva:'Salida inactiva',pasajero_baja:'Pasajero dado de baja',inscripcion_inactiva:'Inscripción sin activar',
       caja:'Debe resolverlo Caja',sin_fecha:'Falta fecha de salida',cuenta:'Revisar la cuenta con Administración',
+      sin_regla_mora:'Administración debe configurar la regla de mora',
+      calendario_mora_incompleto:'Administración debe completar el calendario de feriados',
       ficha_medica:'Revisar la ficha médica',documentacion:'Revisar la documentación'
     };
     const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
