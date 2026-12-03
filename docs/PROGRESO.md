@@ -1650,3 +1650,6 @@ El PDF completa sexo y domicilio desde la adhesión aprobada vinculada al
 mismo pasajero, persona y viaje. El teléfono se usa cuando está guardado
 en el pasajero. Se revisó el frente renderizado desde la descarga del
 panel y pasaron las siete comprobaciones de Chrome.
+Las páginas del anexo médico incluyen nombre, documento y numeración.
+Una sección que continúa en otra hoja repite su título. Se revisaron
+las páginas del ejemplo extenso y pasaron las ocho pruebas del servidor.
