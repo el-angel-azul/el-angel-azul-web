@@ -2222,3 +2222,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   sin plan confirmado y una baja. En Chrome se comprobó que al consultar
   al pasajero activo de prueba sin cuenta se indica derivarlo a Atención
   y el formulario de cobro queda oculto.
+- La API de Caja devuelve 409 si se intenta cobrar con turno abierto a
+  un pasajero activo sin cuenta confirmada. En PostgreSQL temporal se
+  comprobó que el intento no registra un movimiento ni cambia el
+  efectivo esperado del arqueo.

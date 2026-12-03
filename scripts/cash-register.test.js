@@ -329,6 +329,17 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
       ?{pago_id:currentPayment.id,actor:'agente4'}
       :{pago_id:concurrentTourismId,actor:'admin'}]);
 
+    const {rows:[withoutAccount]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,estado)
+      select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,'activo' from fichas_adhesion f
+      join inscripciones i on i.id=f.inscripcion_id where f.pasajero_nombre='Mateo' returning id`);
+    const blockedPayment={...currentPayment,id:randomUUID(),monto:'50',medio:'efectivo'};
+    const beforeBlocked=await current();
+    const blocked=await call(root+'/pasajeros/'+withoutAccount.id+'/cobrar',blockedPayment,cashier);
+    assert.equal(blocked.status,409);
+    assert.match((await blocked.json()).error,/plan confirmado/);
+    assert.equal((await pool.query('select id from pagos_manuales where id=$1',[blockedPayment.id])).rowCount,0);
+    assert.deepEqual((await current()).esperado,beforeBlocked.esperado);
+
     const beforeClose = (await current()).esperado;
     const incoming = {...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
     const [receipt,closing] = await Promise.all([
