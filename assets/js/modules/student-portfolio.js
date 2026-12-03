@@ -58,7 +58,7 @@ export async function mountPortfolio(root,params) {
         <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Próximas cuotas del período</th></tr></thead>
         <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
-          ${BigInt(row.sin_imputar||0)>0n?`<small>Sin imputar: ${money(row.sin_imputar,row.moneda)}</small>`:''}</td>
+          ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}

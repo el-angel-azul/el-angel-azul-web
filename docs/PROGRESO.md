@@ -2566,3 +2566,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   que el saldo bajó de 100,01 a 85,01 mientras febrero conservó su cuota
   pendiente de 60,01. Pasaron las 13 pruebas de cuentas y los 12 casos
   de Chrome con PostgreSQL temporal.
+- El importe sin imputar de Cartera abre los pasajeros del contrato
+  con cobros pendientes de asociar a sus cuotas. Desde el listado se
+  abre directamente la chequera. Chrome verificó el recorrido con
+  PostgreSQL temporal dentro de los 12 casos de Cuentas.
