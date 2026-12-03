@@ -770,3 +770,13 @@ quedan señalados sin coincidencia con la demo.
 Pruebas de integración con coincidencia exacta, diferencia de cobros,
 contrato ausente y tipo de documento distinto. El contraste no escribe
 en las cuentas ni los cobros. El comando no se conecta a la base oficial.
+
+### Matriz de perfiles del panel
+
+La documentación de navegación y perfiles quedó actualizada en
+[ESTRUCTURA-PANEL.md](ESTRUCTURA-PANEL.md). La prueba HTTP inicia sesión
+como Administrador, Atención, Caja, Vendedor, Operaciones y Agencia.
+Comprueba la ruta de trabajo de cada perfil, el alcance de Agencia
+y la restricción sobre las rutas de las demás áreas.
+
+Suite local 336/336, con 36 consultas cruzadas entre roles y rutas.

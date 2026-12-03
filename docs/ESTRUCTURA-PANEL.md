@@ -1,23 +1,39 @@
 # Estructura del panel
 
-La barra superior selecciona la unidad mediante rutas existentes. Estudiantil
-abre Inicio y Turismo tradicional abre Paquetes turísticos. Configuración
-es compartida y sigue reservada al administrador. El rol Atención solo ve
-su espacio de trabajo. El selector organiza la interfaz. Los servicios
-siguen comprobando la sesión y permisos independientemente de la navegación.
+La cabecera permite pasar de Estudiantil a Turismo tradicional. La
+navegación se arma según el perfil y cada servicio comprueba el acceso
+en el servidor. Configuración se abre desde la cabecera con perfil
+Administrador.
 
-| Unidad | Disponible | Destino de la reorganización |
+| Unidad | Navegación actual |
+|---|---|
+| Estudiantil | Inicio, Comercial, Atención, Operaciones, Caja, Inscripciones, Colegios y grupos, Pasajeros y Pagos |
+| Turismo tradicional | Paquetes turísticos, con pestañas de catálogo y cobranzas. El perfil Caja accede a Turismo desde su propio módulo |
+| Compartida | Sesión, Configuración para Administrador y Caja con movimientos diferenciados por unidad |
+
+**Atención estudiantil** reúne inscripciones, pasajeros, cuenta grupal,
+mora, refinanciaciones y bajas. En la ficha del pasajero se consultan
+tutores, chequera, cobros y seguimiento. El contrato grupal enlaza sus
+condiciones firmadas, adendas, financiaciones, inscripciones, cuenta y
+liberados. **Operaciones** reúne calendario, ocupación, requisitos,
+control de salida y ficha logística. **Inicio estudiantil** enlaza
+al reporte de cartera.
+
+## Perfiles vigentes
+
+| Perfil | Acciones habilitadas | Límites comprobados |
 |---|---|---|
-| Tradicional | Paquetes, publicación en la web y cobranzas en Caja | Inicio comercial, paquetes, ventas y reservas, operaciones, reportes |
-| Estudiantil | Inicio, Atención, Inscripciones, Colegios y grupos, Pasajeros, Pagos | Inicio, Comercial, Contratos y grupos, Atención, Finanzas y Caja, Operaciones, Reportes |
-| Compartida | Configuración y sesión | Usuarios, permisos, numeración, cuentas bancarias, reglas, automatizaciones, importaciones y auditoría |
+| Administrador | Acceso general, Configuración, reporte de cartera y gestión de accesos del portal | Las operaciones que cambian una cuenta siguen exigiendo las confirmaciones del flujo |
+| Atención | Revisión de inscripciones, alta presencial, consulta de cuenta y seguimiento, solicitudes de baja y refinanciación | Los cobros se gestionan en Caja y las decisiones financieras se confirman con Administrador |
+| Caja | Apertura, cobros y anulaciones, imputación, comprobantes y conciliación, egresos, cierre y rehabilitación cuando corresponde | Cartera administrativa y las demás áreas quedan fuera de su sesión |
+| Vendedor | Cartera comercial propia, oportunidades, reuniones, propuestas y reportes de su cartera | La asignación de vendedores y las demás áreas quedan fuera de su sesión |
+| Operaciones | Salidas, control, logística y archivos operativos | Puede consultar el estado de habilitación. El control omite montos y las rutas financieras están restringidas |
+| Agencia | Perfil general anterior para operación del panel. Consulta salidas y puede operar Caja | Configuración, Cartera, Comercial y Atención especializada requieren sus perfiles. La eliminación queda reservada a Administrador |
 
-La ficha central de pasajero debe reutilizar datos, tutores, adhesión, cuenta,
-pagos, documentos y seguimiento. Atención y el panel general conservan
-accesos distintos mientras se verifican las acciones de cada ruta. La ficha
-grupal debe reunir resumen, contrato, suscriptores, pasajeros, inscripciones,
-financiación, cuenta, liberados, documentos, operaciones e historial.
-
-La matriz definitiva distingue Vendedor, Atención, Caja, Administración y
-Contabilidad, Operaciones, Gerencia y Administrador. Los roles adicionales
-requieren permisos de servidor por acción antes de habilitar su navegación.
+Los perfiles especializados se asignan a los agentes existentes mediante
+configuración del servidor. Las decisiones del negocio que requieren
+autorización de Gerencia se registran con el usuario Administrador y la
+autoridad que decidió. La separación de Gerencia y Administración y
+Contabilidad en perfiles propios queda pendiente de definir sus permisos
+por acción. La sesión de Mi viaje es independiente y limita cada consulta
+al pasajero y viaje vinculados.

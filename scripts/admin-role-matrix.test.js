@@ -1,0 +1,54 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ADMIN_PASSWORD:'Prueba-matriz-admin-42',
+  EAA_AGENTE1_PASSWORD:'Prueba-matriz-agente1-42',EAA_ATENCION_USERS:'agente1',
+  EAA_AGENTE2_PASSWORD:'Prueba-matriz-agente2-42',EAA_CAJA_USERS:'agente2',
+  EAA_AGENTE3_PASSWORD:'Prueba-matriz-agente3-42',EAA_VENTAS_USERS:'agente3',
+  EAA_AGENTE4_PASSWORD:'Prueba-matriz-agente4-42',EAA_OPERACIONES_USERS:'agente4',
+  EAA_AGENTE5_PASSWORD:'Prueba-matriz-agente5-42'
+});
+const db=require('../lib/db');
+const {crearPoolLocal}=require('./helpers/pglite-pool');
+const {createAppServer}=require('../server');
+
+test('cada perfil administrativo accede a su área y conserva las restricciones de las otras',async()=>{
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  try {
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    const routes={
+      atencion:'/api/admin/atencion/inicio',
+      caja:'/api/admin/caja',
+      vendedor:'/api/admin/comercial',
+      operaciones:'/api/admin/academico/salidas',
+      agencia:'/api/google-sheets?sheet=COLEGIOS',
+      admin:'/api/admin/finanzas/cartera'
+    };
+    const profiles=[
+      ['admin','admin'],['agente1','atencion'],['agente2','caja'],
+      ['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia']
+    ];
+    for(const [username,role] of profiles) {
+      const login=await fetch(origin+'/api/admin/login',{
+        method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+        body:JSON.stringify({username,password:process.env['EAA_'+username.toUpperCase()+'_PASSWORD']})
+      });
+      assert.equal(login.status,200,username);
+      const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
+      const get=path=>fetch(origin+path,{headers});
+      assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      for(const [owner,path] of Object.entries(routes)) {
+        const allowed=role===owner||role==='admin'||(role==='agencia'&&['caja','operaciones'].includes(owner));
+        const response=await get(path);
+        assert.equal(response.status,allowed?200:403,role+' '+path);
+      }
+    }
+  } finally {
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+});
