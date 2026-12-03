@@ -251,7 +251,7 @@ async function run(){
       headers:{Origin:origin},data:{estado:'rechazada',nota:'Corrección ficticia',version:snapshot.version}
     });
     assert.equal(rejectedByRole.status(),403);
-    const corrected={...toCorrect,domicilioNumero:'321'};
+    const corrected={...toCorrect,domicilioNumero:'321',pasajeroNombre:'Lucía María'};
     assert.equal((await send(corrected)).status(),409);
 
     await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+originalId);
@@ -276,10 +276,25 @@ async function run(){
     assert.equal(await historyRegion.getByRole('row').count(),2);
     const newReview=page.locator('[data-at-review]');
     await newReview.locator('[name=estado]').selectOption('aprobada');
-    await newReview.locator('[name=familiaConfirmo]').check();
-    await newReview.getByRole('button',{name:'Guardar revisión'}).click();
-    await page.getByRole('link',{name:'Abrir pasajero'}).waitFor();
-    const {rows:history}=await pool.query(`select f.id,f.estado_revision,i.estado,i.pasajero_id,f.domicilio_numero,
+    await newReview.getByText('Nombre registrado: Lucía González de Prueba.').waitFor();
+    assert.equal(await newReview.locator('[name=identidadConfirmada]').count(),0);
+    const correctedRoute='/api/admin/atencion/fichas/'+correctedId;
+    const {version,plan:correctedPlan}=await (await context.request.get(origin+correctedRoute)).json();
+    const forced=await context.request.post(origin+correctedRoute+'/revision',{
+      headers:{Origin:origin},data:{estado:'aprobada',version,familiaConfirmo:true,identidadConfirmada:true,
+        planCondicionesVersion:correctedPlan.version,planVersion:correctedPlan.planVersion}
+    });
+    assert.equal(forced.status(),409);
+    await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+correctedId);
+    const identityReview=legacyPage.locator('[data-at-review]');
+    await identityReview.locator('[name=estado]').selectOption('aprobada');
+    await identityReview.locator('[name=familiaConfirmo]').check();
+    await identityReview.getByRole('button',{name:'Guardar revisión'}).click();
+    await identityReview.getByRole('alert').getByText(/El nombre actual difiere/).waitFor();
+    await identityReview.locator('[name=identidadConfirmada]').check();
+    await identityReview.getByRole('button',{name:'Guardar revisión'}).click();
+    await legacyPage.getByRole('link',{name:'Abrir pasajero'}).waitFor();
+    const {rows:history}=await pool.query(`select f.id,f.estado_revision,i.estado,i.pasajero_id,f.domicilio_numero,f.pasajero_nombre,
       f.firma_storage_path from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
       where f.id in ($1,$2)`,[originalId,correctedId]);
     const oldFicha=history.find(row=>row.id===originalId);
@@ -292,13 +307,22 @@ async function run(){
     assert.equal(newFicha.estado_revision,'aprobada');
     assert.ok(newFicha.pasajero_id);
     assert.equal(newFicha.domicilio_numero,'321');
+    assert.equal(oldFicha.pasajero_nombre,'Lucía');
+    assert.equal(newFicha.pasajero_nombre,'Lucía María');
+    const {rows:[registered]}=await pool.query(`select pe.nombre from pasajeros p
+      join personas pe on pe.id=p.persona_id where p.id=$1`,[newFicha.pasajero_id]);
+    assert.equal(registered.nombre,'Lucía María');
+    const {rows:[audited]}=await pool.query(`select actor_username,detalle from eventos_administrativos
+      where entidad_id=$1 and accion='rectificar_nombre'`,[correctedId]);
+    assert.equal(audited.actor_username,'admin');
+    assert.deepEqual(audited.detalle,{origen:'atencion',campos:['nombre','apellido']});
     const approvedRoute='/api/admin/atencion/fichas/'+correctedId;
     const approvedSnapshot=await (await adminContext.request.get(origin+approvedRoute)).json();
     const cannotReplace=await adminContext.request.post(origin+approvedRoute+'/revision',{
       headers:{Origin:origin},data:{estado:'rechazada',nota:'Intento ficticio sobre ficha aprobada',version:approvedSnapshot.version}
     });
     assert.equal(cannotReplace.status(),409);
-    console.log('ok | Administración habilita una ficha corregida y Atención la aprueba conservando la original');
+    console.log('ok | Administración coteja y aprueba el nombre corregido sin cambiar la ficha original');
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
     console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);

@@ -2511,3 +2511,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   original y volvió al envío pendiente con el domicilio correcto,
   antes de aprobarlo. Pasaron los cinco recorridos en PostgreSQL
   temporal y las 21 pruebas de Atención en PGlite.
+- Para el reenvío con nombre corregido y el mismo documento,
+  Administración puede cotejarlo y aprobarlo en una transacción si la
+  persona carece de otros vínculos vigentes. La firma y los datos escritos
+  en la ficha anterior se conservan. Chrome verificó el bloqueo sin el
+  cotejo, el bloqueo desde Atención y el alta con el nombre corregido.
+  Pasaron cinco recorridos en PostgreSQL temporal y 21 pruebas de
+  Atención en PGlite.

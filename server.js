@@ -1731,7 +1731,7 @@ async function handleAttention(req,res,url) {
    if(body.estado==='rechazada'&&session.role!=='admin') {
     return json(res,403,{ok:false,error:'Solo Administración puede habilitar otro envío de la ficha.'});
    }
-   return json(res,200,{ok:true,...await attention.review(id,body,session.user)});
+   return json(res,200,{ok:true,...await attention.review(id,body,session.user,{canCorrectName:session.role==='admin'})});
   }
  }
  return json(res,405,{ok:false,error:"Método no permitido"});

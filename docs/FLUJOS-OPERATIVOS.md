@@ -27,5 +27,8 @@
 3. La familia envía y firma una ficha nueva. Atención comprueba los datos
    y el plan, y la aprueba. La ficha original y las notas quedan en el historial.
 
-Las discrepancias entre la identidad firmada y la persona ya registrada
-requieren un cotejo administrativo de la identidad.
+Si el envío corregido cambia el nombre con el mismo documento, Administración
+puede cotejarlo y aprobar esa ficha cuando la persona todavía carece de pasajero,
+cliente, cuenta de portal u otra inscripción vigente. La corrección y la aprobación
+quedan auditadas y se guardan en una sola transacción. Las discrepancias de
+documento o los casos con otros vínculos requieren revisión administrativa.
