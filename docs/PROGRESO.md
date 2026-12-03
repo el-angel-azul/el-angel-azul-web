@@ -1739,3 +1739,9 @@ correspondiente aunque su familia haya cambiado de selección. En Chrome se
 retuvo la respuesta del guardado para simular ese cambio. La otra ficha
 conservó Pendiente y la ficha guardada mostró Cargada al volver a ella.
 Pasaron siete pruebas de ficha médica en Chrome y 346 pruebas de Node.
+
+El panel de agencia también mantiene el estado médico asociado al pasajero
+que se guardó. En Chrome se retuvo la respuesta del guardado de Lucía
+mientras se abría la ficha de Mateo. Mateo conservó Pendiente y Lucía
+mostró Cargada al reabrirla. Pasaron ocho comprobaciones de ficha médica
+en Chrome y 346 pruebas de Node.

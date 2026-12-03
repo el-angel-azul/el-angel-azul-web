@@ -2478,7 +2478,7 @@
           if (!passenger) continue;
           passenger.fichaMedica = "Cargada";
           const chip = document.querySelector("[data-pax-medica-chip]");
-          if (chip) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
+          if (chip?.dataset.paxMedicaChip === event.detail?.id) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
         }
       });
 
@@ -5082,7 +5082,7 @@ ${renderTutorReviewForm(tutor)}
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">Pago: ${escapeHtml(payment.estadoPago || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">Documentación: ${escapeHtml(passenger.documentacion || "Pendiente")}</span>
-              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip>Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
+              <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip="${escapeHtml(passengerPaymentKey(passenger, group))}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
             </div>
 
             <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">

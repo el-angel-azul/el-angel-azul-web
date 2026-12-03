@@ -95,6 +95,46 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     if (process.env.E2E_MEDICAL_PDF) require('node:fs').writeFileSync(process.env.E2E_MEDICAL_PDF,bytes,{flag:'wx'});
   });
 
+  await caso('Agencia: el guardado demorado no cambia el estado de otro pasajero', async () => {
+    const key = await page.locator('[data-medical-record]').getAttribute('data-medical-passenger');
+    const endpoint = base + '/api/admin/pasajeros/' + encodeURIComponent(key) + '/ficha-medica';
+    let release, confirm;
+    const hold = new Promise(resolve => { release = resolve; });
+    const written = new Promise(resolve => { confirm = resolve; });
+    const delay = async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const response = await route.fetch();
+      confirm(response.ok());
+      await hold;
+      await route.fulfill({ response });
+    };
+    await page.route(endpoint,delay);
+    try {
+      await page.evaluate(() => window.addEventListener('eaa-medical-saved', () => {
+        document.documentElement.dataset.testMedicalSaved = 'true';
+      }, { once:true }));
+      const form = page.locator('.medical-form');
+      await form.locator('[name="consentimiento"]').check();
+      const request = page.waitForRequest(req => req.url() === endpoint && req.method() === 'PUT');
+      await form.locator('.medical-save').click();
+      await request;
+      assert.equal(await written,true);
+      await page.locator('[data-admin-pasajeros-close-profile]').click();
+      await page.locator('[data-admin-pasajeros-open-profile="46222333"]').click();
+      const chip = page.locator('[data-pax-medica-chip]');
+      assert.equal(await chip.innerText(),'Ficha médica: Pendiente');
+      release();
+      await page.locator('html[data-test-medical-saved="true"]').waitFor({state:'attached'});
+      assert.equal(await chip.innerText(),'Ficha médica: Pendiente');
+      await page.locator('[data-admin-pasajeros-close-profile]').click();
+      await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click();
+      assert.equal(await chip.innerText(),'Ficha médica: Cargada');
+    } finally {
+      release();
+      await page.unroute(endpoint,delay);
+    }
+  });
+
   await caso('Familia: ve la ficha en Mi viaje con los datos de la agencia y la corrige', async () => {
     await page.locator('[data-pax-tab="acceso"]').click();
     const widget = page.locator('[data-portal-access-admin]');
