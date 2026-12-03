@@ -1599,3 +1599,6 @@ Persona, inscripción y ficha se guardan en la misma transacción. Si se
 pausa el viaje después de resolver el contexto, la solicitud rechazada
 no deja una persona suelta. Pasaron 345 pruebas de Node y las 21 de
 Atención en PostgreSQL 16 temporal.
+Se simuló un fallo al insertar la ficha después de escribir persona e
+inscripción. La base revirtió ambos registros y el reintento válido
+creó una sola ficha. Pasaron las diez pruebas de inscripción por enlace.

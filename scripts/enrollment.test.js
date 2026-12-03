@@ -48,3 +48,21 @@ test('un viaje inactivo pausa el enlace y rechaza el envío de un formulario ya 
  assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,1);
  assert.equal((await pool.query('select id from personas where numero_documento=$1',['45111225'])).rows.length,0);
 });
+test('si falla la ficha se revierten la persona y la inscripción y se puede reenviar',async()=>{
+ await pool.query("update viajes set estado='activo' where id=$1",[trip]);
+ const row=await settings();
+ const resolved=await db.contextoInscripcion({codigo:row.inscripcion_codigo});
+ const documento='45111226';
+ const data=fixture({colegioId:school,planPagoId:plan,documento});
+ await pool.query(`alter table fichas_adhesion add constraint fallo_local_ficha
+   check (pasajero_numero_documento <> '45111226')`);
+ try {
+  await assert.rejects(db.insertFichaPublica(data,resolved),{code:'23514',constraint:'fallo_local_ficha'});
+  assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,1);
+  assert.equal((await pool.query('select id from personas where numero_documento=$1',[documento])).rows.length,0);
+ } finally {
+  await pool.query('alter table fichas_adhesion drop constraint fallo_local_ficha');
+ }
+ assert.equal((await request('/api/public/fichas',{...data,inscripcionCodigo:row.inscripcion_codigo},null)).status,201);
+ assert.equal((await pool.query('select count(*)::int as n from fichas_adhesion where pasajero_numero_documento=$1',[documento])).rows[0].n,1);
+});
