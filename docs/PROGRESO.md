@@ -1981,3 +1981,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - En Chrome también se interrumpió la respuesta de un cierre ya guardado.
   El cajero recuperó la confirmación con el mismo conteo y observación,
   y pudo consultar el arqueo tras un fallo temporal del historial.
+
+### Responsables y observación en el arqueo descargable
+
+- El CSV del turno incluye quién abrió y cerró la caja y la observación
+  registrada al contar. Se verificó en Chrome con un cierre ficticio y
+  una observación que empieza con un signo igual, exportada como texto.
+  Pasaron los seis recorridos de Caja.

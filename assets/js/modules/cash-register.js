@@ -305,6 +305,10 @@ function closingDifferences(arqueos, corrections) {
 
 const csvCurrency=value=>/^[A-Z]{3}$/.test(value)?value:'';
 const csvMoney=value=>amount(value).replaceAll('.','');
+const csvText=value=>{
+  const text=String(value??'');
+  return /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(text) ? "'"+text : text;
+};
 
 function downloadCashCsv(filename, sheet) {
   const csv=sheet.map(row=>row.map(cell=>`"${String(cell).replaceAll('"','""')}"`).join(';')).join('\r\n');
@@ -321,10 +325,11 @@ function exportShift(session) {
   const rows=cashCurrencies(inicial,arqueo.esperado,arqueo).map(code=>[
     session.id,date(session.abierta_en),date(session.cerrada_en),csvCurrency(code),
     csvMoney(inicial?.[code]||0),csvMoney(arqueo.esperado[code]||0),
-    csvMoney(arqueo.contado[code]),csvMoney(arqueo.diferencia[code])
+    csvMoney(arqueo.contado[code]),csvMoney(arqueo.diferencia[code]),
+    csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion)
   ]);
   downloadCashCsv('arqueo-caja-'+session.id+'.csv',[
-    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia'],
+    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre'],
     ...rows
   ]);
 }

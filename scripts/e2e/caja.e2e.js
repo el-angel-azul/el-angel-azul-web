@@ -295,7 +295,7 @@ async function run() {
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await closing.getByRole('alert').getByText('Contá el efectivo en todas las monedas de la caja.').waitFor();
     await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
-    await closing.getByLabel('Observación del cierre (opcional)').fill('Faltante ficticio de un peso al contar.');
+    await closing.getByLabel('Observación del cierre (opcional)').fill('= Faltante ficticio de un peso al contar.');
     const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
     const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});
     await page.route(closingHistoryEndpoint,failedClosingHistory);
@@ -307,7 +307,7 @@ async function run() {
     await closing.getByRole('alert').filter({hasText:/\S/}).waitFor();
     assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
     assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),
-      'Faltante ficticio de un peso al contar.');
+      '= Faltante ficticio de un peso al contar.');
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
     await desk.locator('[data-cash-history][open]').waitFor();
@@ -334,7 +334,7 @@ async function run() {
     await desk.getByRole('listitem').filter({hasText:/Turismo tradicional ·\s*Efectivo · USD 10,00/}).waitFor();
     await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
     await shift.locator(':scope > summary').click();
-    await shift.getByText('Observación del cierre · Faltante ficticio de un peso al contar.',{exact:true}).waitFor();
+    await shift.getByText('Observación del cierre · = Faltante ficticio de un peso al contar.',{exact:true}).waitFor();
     const expenseRecord=shift.getByRole('listitem').filter({hasText:'Combustible ficticio'});
     assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
@@ -346,6 +346,8 @@ async function run() {
     const shiftCsv=fs.readFileSync(await downloadedShift.path(),'utf8');
     assert.match(shiftCsv,/"ARS";"1000,00";"1070,00";"1069,00";"-1,00"/);
     assert.match(shiftCsv,/"USD";"0,00";"10,00";"10,00";"0,00"/);
+    assert.match(shiftCsv,/"Abierta por";"Cerrada por";"Observación del cierre"/);
+    assert.match(shiftCsv,/"agente4";"agente4";"'= Faltante ficticio de un peso al contar\."/);
     await shift.getByText('Ingresos por unidad',{exact:true}).click();
     await shift.getByText(/Estudiantil ·\s*Efectivo · ARS 100,00/).waitFor();
     await shift.getByText(/Turismo tradicional ·\s*Efectivo · USD 10,00/).waitFor();
