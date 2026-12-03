@@ -1823,3 +1823,13 @@ conexión entre la lectura del saldo y el historial. La respuesta en
 curso conservó los importes y movimientos anteriores. La consulta
 siguiente mostró el nuevo cobro y el saldo actualizado. Pasaron los
 14 casos del portal en PostgreSQL y los 13 habituales en PGlite.
+
+### Selección de la adhesión descargable en Mi viaje
+
+Mi viaje usa el mismo criterio para mostrar el enlace y descargar la
+ficha. Prioriza la adhesión asociada al contrato individual y después
+la aprobada vinculada al pasajero. Conserva el acceso a fichas enviadas
+compatibles y excluye las rechazadas, duplicadas o asociadas a otro
+pasajero. Se comprobó por HTTP el rechazo de una ficha descartada y la
+selección de una aprobación vinculada frente a una entrega posterior.
+Pasaron 347 pruebas y las suites de portal y alta presencial en Chrome.

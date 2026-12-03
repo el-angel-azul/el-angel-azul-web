@@ -71,6 +71,20 @@ test('el PDF propio se descarga con sesión y otro pasajero no puede solicitarlo
  const created=await request('/api/public/fichas',data,null);assert.equal(created.status,201,await created.clone().text());
  const pdf=await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,cookie);assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');assert.equal((await pdf.text()).slice(0,5),'%PDF-');
  assert.equal((await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,null)).status,401);
+ const [{id,inscripcion_id}]=(await pool.query("select id,inscripcion_id from fichas_adhesion where pasajero_numero_documento='45111222'")).rows;
+ await pool.query("update fichas_adhesion set estado_revision='rechazada' where id=$1",[id]);
+ await pool.query("update inscripciones set estado='cancelada' where id=$1",[inscripcion_id]);
+ const beforeReplacement=await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,cookie);
+ assert.equal(beforeReplacement.status,404);
+ const later=await request('/api/public/fichas',{...data,domicilioNumero:'456'},null);
+ assert.equal(later.status,201,await later.clone().text());
+ await pool.query("update fichas_adhesion set estado_revision='aprobada',created_at=now()-interval '1 day' where id=$1",[id]);
+ await pool.query('update inscripciones set pasajero_id=$1 where id=$2',[pax[0],inscripcion_id]);
+ const identity=(await pool.query('select id from portal_identidades where responsable_id=$1',[guardian])).rows[0];
+ const portal=require('../lib/passenger-portal');
+ assert.equal(await portal.fichaId(identity,pax[0]),id);
+ const [{ficha_disponible}]=(await portal.me({...identity,responsable_id:guardian})).pasajeros.filter(row=>row.id===pax[0]);
+ assert.equal(ficha_disponible,true);
 });
 test('la chequera PDF descarga solo la cuenta confirmada del pasajero propio',async()=>{
  const path=id=>`/api/portal/pasajeros/${id}/chequera.pdf`;
