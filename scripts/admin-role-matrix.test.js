@@ -75,6 +75,17 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
         const response=await get(path);
         assert.equal(response.status,allowed?200:403,role+' '+path);
       }
+      const passenger='/api/admin/atencion/pasajeros/'+record;
+      const sensitiveActions=[
+        ...['decision','aplicar','reemplazar'].map(action=>`refinanciaciones/${record}/${action}`),
+        ...['decision','liquidacion','aprobar-liquidacion','ejecutar'].map(action=>`bajas/${record}/${action}`)
+      ];
+      for(const action of sensitiveActions) {
+        const response=await fetch(`${origin}${passenger}/${action}`,{
+          method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:'{}'
+        });
+        assert.equal(response.status,role==='admin'?400:403,role+' '+action);
+      }
     }
   } finally {
     if(server.listening) await new Promise(resolve=>server.close(resolve));

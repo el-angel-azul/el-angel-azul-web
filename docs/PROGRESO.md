@@ -1488,3 +1488,7 @@ La suite de Caja pasó con datos ficticios.
 También se verificó el cierre concurrente con Turismo abierto en otra
 pestaña. El paquete y el importe permanecen en el formulario, Guardar
 queda deshabilitado y la referencia del borrador no aparece en el libro.
+
+La matriz HTTP comprobó siete acciones de autorización y ejecución de
+bajas y refinanciaciones con los seis perfiles locales. Los cinco agentes
+reciben 403 y la sesión administradora llega a la validación del pedido.
