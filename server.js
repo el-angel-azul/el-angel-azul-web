@@ -1785,8 +1785,6 @@ function createAppServer() {
             const {rows:[row]}=await db.getPool().query(`with contratos_estudiantiles as (
               select c.id from contratos c join viajes v on v.id=c.viaje_id
               where c.estado='activo' and v.categoria in ('estudiantil','mixto')
-            ), fecha_operativa as (
-              select (now() at time zone 'America/Argentina/Cordoba')::date as hoy
             )
             select
               (select count(*)::int from grupos) as grupos,
@@ -1798,14 +1796,8 @@ function createAppServer() {
               (select count(*)::int from caja_sesiones where cerrada_en is not null) as cierres,
               (select count(*)::int from contratos_estudiantiles) as contratos_activos,
               exists(select 1 from numeracion_estudiantil where clave='cliente') as numeracion_clientes,
-              (select count(*)::int from contratos_estudiantiles c where exists(
-                select 1 from numeracion_estudiantil n where n.clave='contrato:'||c.id::text
-              )) as contratos_numerados,
-              (select count(*)::int from contratos_estudiantiles c cross join fecha_operativa
-                where hoy <= (select r.calendario_hasta from reglas_mora_contrato r
-                  where r.contrato_id=c.id and r.vigente_desde<=hoy
-                  order by r.vigente_desde desc limit 1)
-              ) as contratos_con_calendario`);
+              (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados,
+              (select count(*)::int from contratos_estudiantiles c where ${attention.COVERED_CONTRACT_SQL}) as contratos_con_calendario`);
             const {contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario,...counts}=row;
             operacion={contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario};
             conteos=counts;

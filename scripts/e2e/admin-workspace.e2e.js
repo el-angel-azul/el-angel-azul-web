@@ -407,6 +407,20 @@ async function capture(page,name) {
       select id,$1::date-2,$1::date-1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
     await page.reload();
     await calendarState.getByText(/^0 de [1-9]\d*$/).waitFor();
+    await page.getByRole('link',{name:'Ver contratos sin cobertura de mora'}).click();
+    const contractLink=page.getByRole('link',{name:'UI-001',exact:true});
+    await contractLink.click();
+    await page.getByRole('link',{name:'Contratos',exact:true}).click();
+    await contractLink.waitFor();
+    assert.equal(await page.locator('select[name=pendiente]').inputValue(),'mora');
+
+    await page.goto(base+'/#/admin/configuracion');
+    await page.getByRole('link',{name:'Ver contratos sin numeración'}).click();
+    await page.getByRole('heading',{name:'Contratos grupales'}).waitFor();
+    assert.equal(await page.locator('select[name=pendiente]').inputValue(),'numeracion');
+    assert.equal(await contractLink.count(),0);
+    await page.goto(base+'/#/admin/configuracion');
+    await status.filter({hasText:'Base verificada'}).waitFor();
     await page.getByText(/^\d+ Movimientos de cobro$/).waitFor();
     await page.getByText(/^\d+ Cierres de Caja$/).waitFor();
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();

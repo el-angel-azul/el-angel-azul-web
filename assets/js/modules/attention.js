@@ -174,7 +174,9 @@
             <label>Fecha límite de pago<input type="date" name="fecha_limite_pago" value="${esc(contract.fecha_limite_pago)}"></label>
             <button class="at-button" type="submit">Guardar contrato</button><p data-group-feedback role="status"></p>
           </form>`:subscribers.map((row,i)=>dl([`Suscriptor ${i+1}`, 'DNI', 'Teléfono', 'Correo'].map((label,index)=>[label,row[fields[index][0]]]))).join('');
-          show(`<section class="at-section"><a class="at-back" href="${link('cuenta-grupal')}">Contratos</a>
+          const listFilters = new URLSearchParams(params);
+          listFilters.delete('id');
+          show(`<section class="at-section"><a class="at-back" href="${link('cuenta-grupal',Object.fromEntries(listFilters))}">Contratos</a>
             <h1>Cuenta grupal · ${esc(data.codigo_contrato)}</h1>
             ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
             ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
@@ -249,13 +251,13 @@
           }
         }else{
           const filters=new URLSearchParams({q:params.get('q')||'',estado:params.get('estado')||'',
-            vendedor:params.get('vendedor')||'',offset:params.get('offset')||'0'});
+            vendedor:params.get('vendedor')||'',pendiente:params.get('pendiente')||'',offset:params.get('offset')||'0'});
           const data=await request(API+'/contratos/listado?'+filters);
           const states={activo:'Activo',borrador:'Borrador',inactivo:'Inactivo'};
           const sellers={'':'Todos',admin:'Admin',...Object.fromEntries([1,2,3,4,5].map(n=>['agente'+n,'Agente '+n])),'sin-asignar':'Sin vendedor'};
           const options=(values,current)=>Object.entries(values).map(([key,value])=>
             `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(value)}</option>`).join('');
-          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
+          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{...Object.fromEntries(filters),id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
             <small>${esc(states[row.estado])} · ${row.inscripcion_abierta?'Adhesión abierta':'Adhesión cerrada'}</small></td>
             <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
             <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
@@ -266,6 +268,7 @@
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
+              <label>Configuración<select name="pendiente">${options({'':'Todas',numeracion:'Sin numeración individual',mora:'Sin cobertura de mora para hoy'},filters.get('pendiente'))}</select></label>
               <button type="submit" class="at-button">Filtrar</button></form>
             ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros','Estado de cuenta'],rows):'<p>No hay contratos con estos filtros.</p>'}
             ${pager(params,data.next)}</section>`)) return;

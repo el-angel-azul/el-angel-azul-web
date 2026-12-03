@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=propuestas"],
-          ["script", "assets/js/modules/attention.js?v=volver-filtros"]
+          ["script", "assets/js/modules/attention.js?v=pendientes-contrato"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -3120,8 +3120,8 @@
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
-              <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong></article>
-              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong></article>
+              <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
+              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a></article>
             </div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">

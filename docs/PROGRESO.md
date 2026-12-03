@@ -1778,3 +1778,10 @@ regla anterior aún incluyera el día. El indicador es de cobertura a la
 fecha de consulta. La suspensión de un pasajero se calcula a partir de
 su cuota y su propio calendario. Pasaron 76 comprobaciones del panel
 y 347 pruebas de Node.
+
+Configuración abre el listado de contratos activos con el filtro de
+numeración o calendario pendiente. Los recuentos y filtros consultan
+los mismos criterios. Al abrir la cuenta y volver al listado, se
+conservan los filtros. Chrome comprobó que un contrato ficticio con
+numeración pero sin cobertura de mora aparece solo en la lista de mora.
+Pasaron las 76 comprobaciones del panel y 347 pruebas de Node.
