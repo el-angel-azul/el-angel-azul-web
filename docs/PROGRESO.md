@@ -993,3 +993,7 @@ El diagnóstico compara por separado los totales de la cuenta y los números, im
 ### Contraste histórico de cobros individuales
 
 El diagnóstico coteja los cobros confirmados por fecha, importe y medio en la moneda de la cuenta. Señala los cobros sin coincidencia en la base o en el Excel y conserva la cantidad cuando hay movimientos equivalentes. La prueba local detectó que un cobro figuraba como transferencia en el Excel y como efectivo en la base, aunque coincidían los importes totales. Pasaron las tres pruebas de históricos en PGlite.
+
+### Contraste histórico de imputaciones
+
+Cuando el Excel indica una cuota para un cobro, el contraste verifica el número y el importe aplicado en la chequera vigente. Si no se declara una cuota, compara el cobro por fecha, importe y medio. Las tres pruebas de históricos pasaron, incluido un caso en que coinciden el cobro, las cuotas y los totales, pero la imputación apunta a una cuota distinta. El informe identifica la fila del Excel y la imputación que figura en la base local.

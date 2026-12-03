@@ -147,20 +147,43 @@ function comparePayments(source,stored) {
   const remaining=new Map();
   for (const row of stored) {
     const id=signature(row);
-    const match=remaining.get(id)||{...row,cantidad:0};
-    match.cantidad++;
-    remaining.set(id,match);
+    if (!remaining.has(id)) remaining.set(id,[]);
+    remaining.get(id).push(row);
   }
   const differences=[];
-  for (const row of source) {
-    const id=signature({fecha:normalizedDate(row.pago_fecha),monto:cents(row.pago_monto)?.toString(),
-      medio:row.pago_medio.toLowerCase().replace(/\s+/g,'_')});
-    const match=remaining.get(id);
-    if (!match) differences.push({fila:row.fila,estado:'cobro_sin_coincidencia_en_base'});
-    else if (--match.cantidad===0) remaining.delete(id);
+  const unmatched=[];
+  function take(id,index) {
+    const options=remaining.get(id);
+    const [match]=options.splice(index,1);
+    if (!options.length) remaining.delete(id);
+    return match;
   }
-  for (const row of remaining.values()) differences.push({estado:'cobro_sin_coincidencia_en_archivo',
-    fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,cantidad:row.cantidad});
+  // Reservar primero todas las coincidencias exactas antes de usar cobros equivalentes.
+  for (const row of source) {
+    const amount=cents(row.pago_monto)?.toString();
+    const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
+      medio:row.pago_medio.toLowerCase().replace(/\s+/g,'_')});
+    const index=row.cuota_asociada?remaining.get(id)?.findIndex(item=>
+      item.imputaciones.length===1 &&
+      String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
+    ):-1;
+    if (index>=0) take(id,index);
+    else unmatched.push({row,id});
+  }
+  for (const {row,id} of unmatched) {
+    if (!remaining.has(id)) {
+      differences.push({fila:row.fila,estado:'cobro_sin_coincidencia_en_base'});
+      continue;
+    }
+    const match=take(id,0);
+    if (row.cuota_asociada) differences.push({fila:row.fila,estado:'imputacion_distinta',
+      cuota_archivo:row.cuota_asociada,imputaciones_base:match.imputaciones});
+  }
+  for (const rows of remaining.values()) {
+    const [row]=rows;
+    differences.push({estado:'cobro_sin_coincidencia_en_archivo',
+      fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,cantidad:rows.length});
+  }
   return differences;
 }
 
@@ -219,11 +242,17 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
     left join lateral (
-      select sum(monto_centavos) as pagado,
-        jsonb_agg(jsonb_build_object('fecha',fecha::text,'monto',monto_centavos::text,'medio',medio)
-          order by fecha,id) as movimientos
-      from pagos_manuales
-      where pasajero_id=p.id and estado='confirmado' and moneda=a.moneda
+      select sum(pm.monto_centavos) as pagado,
+        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,
+          'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
+      from pagos_manuales pm
+      left join lateral (
+        select jsonb_agg(jsonb_build_object('numero',cuota.numero,'monto',i.monto_centavos::text)
+          order by cuota.numero) as cuotas
+        from imputaciones_pagos i join cuotas_pasajeros cuota on cuota.id=i.cuota_id
+        where i.pago_id=pm.id and cuota.cuenta_id=a.id
+      ) imputadas on true
+      where pm.pasajero_id=p.id and pm.estado='confirmado' and pm.moneda=a.moneda
     ) cobros on true
     left join lateral (
       select jsonb_agg(jsonb_build_object('numero',q.numero,'monto',q.monto_centavos::text,'fecha',q.vencimiento::text)

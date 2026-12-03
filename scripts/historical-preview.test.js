@@ -71,6 +71,17 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       ]},cobros:{estado:'coincide'}
     });
     input.Sheets.CUOTAS[3][4]='10/08/2027';
+    input.Sheets.PAGOS[1][6]='2';
+    input.Sheets.CUOTAS[1][5]='pendiente';
+    input.Sheets.CUOTAS[3][5]='pagada';
+    const changedAllocation=(await check()).contraste.resultados[0];
+    assert.equal(changedAllocation.estado,'totales_coinciden');
+    assert.equal(changedAllocation.cronograma.estado,'coincide');
+    assert.deepEqual(changedAllocation.cobros,{estado:'distinto',diferencias:[
+      {fila:2,estado:'imputacion_distinta',cuota_archivo:'2',imputaciones_base:[{numero:1,monto:'67500000'}]}
+    ]});
+    input.Sheets.CUOTAS[1][5]='pagada';
+    input.Sheets.CUOTAS[3][5]='pendiente';
     input.Sheets.PAGOS[1][6]='99';
     assert.deepEqual((await check()).contraste.resultados[0],{
       fila:2,estado:'totales_coinciden',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},cobros:{estado:'origen_requiere_revision'}
