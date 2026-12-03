@@ -44,7 +44,19 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(warning.estado,'cuotas_vencidas');
     assert.equal(warning.proxima_suspension,'2024-06-19');
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
-    assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
+    let ruleReads=0;
+    db.__test.setPool({...pool,async connect(){
+      const client=await pool.connect();
+      return {...client,query(sql,params){
+        if (sql.includes('from reglas_mora_contrato')) ruleReads++;
+        return client.query(sql,params);
+      }};
+    }});
+    const controls=await inspectDeparture();
+    db.__test.setPool(pool);
+    assert.equal(controls.length,2);
+    assert.equal(controls.find(row=>row.id===pax[0]).control,'bloqueado');
+    assert.equal(ruleReads,1);
     await attention.addNote('pasajeros',pax[0],{id:randomUUID(),texto:'Seguimiento presencial ficticio'},'admin');
     const queue=async (query='')=>(await attention.delinquencyQueue(new URLSearchParams({q:query}))).rows;
     const listed=(await queue('99000100'))[0];

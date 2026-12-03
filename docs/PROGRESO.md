@@ -1197,3 +1197,29 @@ La misma prueba comprobó que tras restaurar se conservan el operador de
 apertura y cierre, la sesión del tutor y el alcance de sus vínculos. Un
 pasajero sin vínculo devuelve 404 y una invitación ya usada sigue devolviendo
 401. Se usaron exclusivamente identidades ficticias.
+
+### Regresión posterior a la prueba de restauración
+
+Sobre el commit local `c6c6325` pasaron 340 pruebas de Node y las 21 suites
+de Chrome en ejecuciones completas, con la biblioteca local de Excel
+configurada. Se inició una demo de esa revisión con acceso directo y el
+escenario de mora en el puerto 53191.
+
+### Trazabilidad de cobros en Turismo
+
+El historial muestra el operador y la hora de registro. Cuando hay una
+anulación, incluye el motivo y quién la realizó. En Chrome se encontró por
+referencia una seña ficticia en dólares registrada sin identificar al cliente
+y se comprobó que su comprobante correspondía al mismo movimiento.
+Pasó la suite de Caja.
+
+### Consulta de reglas de mora en Operaciones
+
+El control de salida lee una sola vez las reglas de mora de cada contrato
+por consulta. Mantiene el cálculo de cuotas y bloqueos por pasajero. La
+prueba local verificó dos pasajeros del mismo contrato, una sola lectura
+de reglas y la conservación del bloqueo por mora.
+
+La chequera y la imputación hacen el cálculo de importes y saldos con
+enteros en centavos. Los resultados de la API conservan su formato.
+Pasaron 16 pruebas específicas de cuentas, mora, refinanciación y restauración.

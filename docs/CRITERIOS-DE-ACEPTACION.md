@@ -33,6 +33,7 @@
 | Liberados | [Liberados en Chrome](../scripts/e2e/liberados.e2e.js), [Cálculo, confirmación y asignación](../scripts/student-benefits.test.js) | Confirmar la regla y el efecto sobre cuotas, saldos o reintegros de cada contrato |
 | Mi viaje | [Portal en Chrome](../scripts/e2e/portal.e2e.js), [sesiones y recursos](../scripts/passenger-portal.test.js), [publicación de contrato y adendas](../scripts/documents.test.js) | Probar avisos externos si se habilita el canal de correo |
 | Operaciones | [Organización académica en Chrome](../scripts/e2e/academico.e2e.js), [recorrido con perfil operativo](../scripts/e2e/operaciones.e2e.js), [permisos de documentos](../scripts/documents.test.js) | Validar calendarios, logística y documentación con el equipo antes de la primera salida real |
+| Respaldo y restauración | [Restauración de una copia local](../scripts/restauracion-local.test.js). Verifica chequera, cobro, comprobante, arqueo, auditoría de Caja y aislamiento del portal después de restaurar | Validar la recuperación de la base administrada y del almacenamiento privado con una copia autorizada |
 | Históricos y entrega | [Previsualización y contraste en PGlite](../scripts/historical-preview.test.js), resultados consolidados en [PROGRESO.md](PROGRESO.md) | Archivo histórico oficial, conciliación de correlativos y saldos, y validación empresarial. Las pruebas locales no acreditan despliegue ni migraciones de producción |
 
 
