@@ -1598,6 +1598,12 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
+ const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);
+ if(addendum && req.method==='POST') {
+  if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar adendas.'});
+  const result=await groupContract.recordAddendum(addendum[1].toLowerCase(),await readJsonBody(req,45000),session.user);
+  return json(res,result.creada?201:200,{ok:true,...result});
+ }
  const signedContract=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/firma$/i.exec(path);
  if(signedContract && req.method==='POST') {
   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar un contrato firmado.'});

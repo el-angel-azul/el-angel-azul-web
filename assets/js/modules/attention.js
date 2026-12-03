@@ -103,6 +103,18 @@
               <label class="admin-payment-wide at-check"><input type="checkbox" name="confirmada" required> Confirmo que verifiqué el PDF y los datos acordados.</label>
               <button type="submit" class="at-button">Registrar contrato firmado</button>
             </fieldset><p role="alert"></p></form>`:'<p>Todavía no se registraron las condiciones firmadas.</p>';
+          const addenda=signed?`<section class="at-section"><h2>Adendas firmadas</h2>
+            ${info.adendas.map(entry=>`<details><summary>Adenda ${entry.numero} · ${date(entry.fecha_firma)}</summary>
+              <p class="at-commercial-text">${esc(entry.resumen)}</p><p>Registrada por ${esc(entry.registrado_por)}</p>
+              ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(entry.documento_id)}/archivo">Descargar PDF de la adenda</a>`:''}</details>`).join('')||'<p>Todavía no hay adendas registradas.</p>'}
+            ${info.editable?`<details><summary>Registrar adenda</summary><form data-signed-addendum><fieldset class="admin-payment-fields">
+              <label>PDF de adenda aprobado<select name="documentoId" required data-approved-addenda><option value="">Elegí el PDF</option>
+                ${info.documentosAdenda.map(file=>`<option value="${esc(file.id)}">${esc(file.nombre_original)}</option>`).join('')}</select></label>
+              <label>Fecha de firma<input type="date" name="fechaFirma" min="${esc(signed.fecha_firma)}" required></label>
+              <label class="admin-payment-wide">Cambios acordados<textarea name="resumen" required minlength="3" maxlength="6000" rows="3"></textarea></label>
+              <label class="admin-payment-wide at-check"><input type="checkbox" name="confirmada" required> Confirmo que verifiqué el PDF firmado de esta adenda.</label>
+              <button type="submit" class="at-button">Guardar adenda</button></fieldset><p role="alert"></p></form></details>`:''}
+          </section>`:'';
           const subscribers=contract.suscriptores || [{},{}];
           const fields=[['nombre','Nombre completo','text',120],['dni','DNI','text',8],['telefono','Teléfono','tel',40],['email','Correo','email',160]];
           const edit=info.editable? `<form data-group-contract>
@@ -125,35 +137,41 @@
             <section class="at-section"><h2>Contrato firmado</h2>${signedBody}
               ${info.editable?'<details><summary>Archivos del contrato</summary><div data-group-documents></div></details>':''}
             </section>
+            ${addenda}
             <section class="at-section"><h2>Opciones de financiación</h2>
             ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
             </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
-          const signedForm=content.querySelector('[data-signed-contract]');
           const documents=content.querySelector('[data-group-documents]');
           if (documents) documents.parentElement.ontoggle=()=>{
             if (!documents.parentElement.open || documents.childElementCount) return;
             void window.ElAngelAzulDocuments?.mount(documents,{type:'contratos',id,onUpdated:async ()=>{
               const fresh=await request(endpoint);
-              const select=content.querySelector('[data-approved-contracts]');
-              if (!select?.isConnected) return;
-              const previous=select.value;
-              select.replaceChildren(new Option('Elegí el PDF',''));
-              for (const file of fresh.documentosFirma) select.add(new Option(file.nombre_original,file.id));
-              if ([...select.options].some(option=>option.value===previous)) select.value=previous;
+              for (const [selector,files] of [['[data-approved-contracts]',fresh.documentosFirma],['[data-approved-addenda]',fresh.documentosAdenda]]) {
+                const select=content.querySelector(selector);
+                if (!select?.isConnected) continue;
+                const previous=select.value;
+                select.replaceChildren(new Option('Elegí el PDF',''));
+                for (const file of files) select.add(new Option(file.nombre_original,file.id));
+                if ([...select.options].some(option=>option.value===previous)) select.value=previous;
+              }
             }});
           };
-          if (signedForm) signedForm.onsubmit=async event=>{
-            event.preventDefault();
-            const values=Object.fromEntries(new FormData(signedForm));
-            const button=signedForm.querySelector('button'),message=signedForm.querySelector('[role=alert]');
-            button.disabled=true;
-            message.textContent='';
-            try {
-              await request(endpoint+'/firma',{...values,revision:contract.revision,confirmada:values.confirmada==='on'});
-              if (active()) await mount(root,renderShell,{canManagePassenger});
-            } catch(error) { message.textContent=error.message; }
-            finally { button.disabled=false; }
-          };
+          for (const [selector,suffix] of [['[data-signed-contract]','/firma'],['[data-signed-addendum]','/adendas']]) {
+            const signedForm=content.querySelector(selector);
+            if (!signedForm) continue;
+            signedForm.onsubmit=async event=>{
+              event.preventDefault();
+              const values=Object.fromEntries(new FormData(signedForm));
+              const button=signedForm.querySelector('button'),message=signedForm.querySelector('[role=alert]');
+              button.disabled=true;
+              message.textContent='';
+              try {
+                await request(endpoint+suffix,{...values,revision:contract.revision,confirmada:values.confirmada==='on'});
+                if (active()) await mount(root,renderShell,{canManagePassenger});
+              } catch(error) { message.textContent=error.message; }
+              finally { button.disabled=false; }
+            };
+          }
           const form=content.querySelector('[data-group-contract]');
           if(form) {
             let revision=contract.revision;

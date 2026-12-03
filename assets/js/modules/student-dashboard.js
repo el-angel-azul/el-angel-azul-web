@@ -13,7 +13,7 @@ const actions={
   abrir:'Apertura',cerrar:'Cierre',egreso:'Egreso registrado',registrar_devolucion:'Devolución registrada',
   crear:'Registrado',anular:'Anulado',corregir_cobro_cerrado:'Corrección de cierre',conciliar_transferencia:'Transferencia conciliada',
   revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',rechazada:'Rechazada',duplicada:'Duplicada',
-  actualizar_suscriptores:'Suscriptores actualizados',registrar_condiciones_firmadas:'Condiciones firmadas registradas'
+  actualizar_suscriptores:'Suscriptores actualizados',registrar_condiciones_firmadas:'Condiciones firmadas registradas',registrar_adenda_firmada:'Adenda firmada registrada'
 };
 
 export async function mountStudentDashboard(root,renderShell) {

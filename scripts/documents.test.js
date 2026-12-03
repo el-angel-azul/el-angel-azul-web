@@ -162,3 +162,30 @@ test('el contrato firmado conserva producto, suscriptores y financiación tras e
  assert.equal(result.firmado.documento_id,documento.id);
  await assert.rejects(pool.query("update condiciones_contratos_firmados set servicios='Cambio directo' where contrato_id=$1",[contract]),/historial/);
 });
+
+test('las adendas aprobadas se numeran sin reemplazar el contrato ni duplicar reintentos',async()=>{
+ const path='/api/admin/atencion/contratos/'+contract+'/adendas';
+ const uploads=await Promise.all(['A','B'].map(label=>request(adminList('contratos',contract),{
+  ...uploadData('adenda_firmada'),nombre:'Adenda ficticia '+label+'.pdf'
+ })));
+ for(const response of uploads) assert.equal(response.status,201,await response.clone().text());
+ const attachments=(await Promise.all(uploads.map(r=>r.json()))).map(r=>r.documento);
+ const changes=attachments.map(row=>({documentoId:row.id,fechaFirma:'2026-01-02',confirmada:true,resumen:'Cambio ficticio de horario'}));
+ assert.equal((await request(path,changes[0],agency)).status,403);
+ assert.equal((await request(path,changes[0])).status,409);
+ for(const file of attachments) assert.equal((await review(file,'aprobado',false)).status,200);
+ assert.equal((await request(path,{...changes[0],fechaFirma:'2025-12-31'})).status,400);
+ assert.equal((await request(path,{...changes[0],documentoId:docs[0].id})).status,409);
+ const registered=await Promise.all(changes.map(change=>request(path,change)));
+ for(const response of registered) assert.equal(response.status,201,await response.clone().text());
+ const records=await Promise.all(registered.map(r=>r.json()));
+ assert.deepEqual(records.map(row=>row.numero).sort(),[1,2]);
+ assert.equal((await request(path,changes[0])).status,200);
+ assert.equal((await request(path,{...changes[0],resumen:'Cambio diferente'})).status,409);
+ const detail=await (await request('/api/admin/atencion/contratos/'+contract)).json();
+ assert.equal(detail.firmado.datos.producto,'Bariloche 2027');
+ assert.deepEqual(detail.adendas.map(row=>row.numero),[2,1]);
+ assert.deepEqual(detail.documentosAdenda,[]);
+ assert.equal((await request('/api/admin/documentos/'+attachments[0].id+'/archivo')).status,200);
+ await assert.rejects(pool.query('delete from adendas_contratos where contrato_id=$1',[contract]),/historial/);
+});

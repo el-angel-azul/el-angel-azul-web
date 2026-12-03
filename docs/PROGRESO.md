@@ -494,3 +494,16 @@ revisión firmada, desplegar la financiación y ubicar el PDF vinculado.
 Suite local 322/322. La prueba modifica el catálogo y el nombre del plan
 después de firmar y comprueba que la copia conserva sus valores y fechas.
 Queda registrar adendas firmadas sin reemplazar las condiciones originales.
+
+### Adendas firmadas del contrato
+
+Administración adjunta la adenda como PDF, la aprueba y registra su
+fecha y cambios acordados desde la cuenta grupal. El documento debe
+pertenecer al contrato original y la fecha no puede anteceder su firma.
+La migración 0042 asigna un número por contrato y conserva las adendas
+en un historial inmutable. El registro no reemplaza las condiciones
+originales ni aplica cambios automáticos en cuotas o cobros.
+
+Suite local 323/323, con numeración simultánea, reintentos, permisos y
+descarga. En la demo 3099 se verificó en el navegador el historial y el
+enlace al PDF de una adenda ficticia del contrato 66727.
