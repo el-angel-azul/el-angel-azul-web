@@ -1017,3 +1017,7 @@ La ficha de Caja muestra los vencimientos, el segundo importe pactado, el saldo 
 ### Imputación desde las cuotas pendientes
 
 Cuando hay un cobro disponible para imputar, Caja puede elegir la cuota directamente en la tabla de pendientes. La acción selecciona la cuota, propone el menor importe entre su saldo y el cobro disponible y enfoca el campo para revisarlo. El movimiento se confirma al guardar. En Chrome se verificaron el importe propuesto, el foco y el saldo de la cuota antes y después de confirmar. Pasaron las seis comprobaciones de Caja.
+
+### Imputación parcial en Caja
+
+Caja muestra el total de cobros sin imputar y el importe disponible por movimiento. La ficha explica que ese dinero ya está descontado del saldo general. En Chrome, imputar una parte dejó visible el remanente de ARS 48.000 y mantuvo suspendido al pasajero ficticio. La imputación del resto habilitó la rehabilitación. Pasaron las seis comprobaciones de Caja.

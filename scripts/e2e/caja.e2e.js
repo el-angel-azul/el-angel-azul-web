@@ -175,6 +175,13 @@ async function run() {
     assert.equal(await amount.inputValue(),'248000,00');
     assert.equal(await amount.evaluate(node=>node===document.activeElement),true);
     assert.equal(await overdue.count(),1);
+    await amount.fill('200000');
+    await allocation.getByRole('button',{name:'Guardar'}).click();
+    await client.locator('.at-notice').filter({hasText:'Cobros sin imputar'}).getByText(/48[.\s]000/).waitFor();
+    await overdue.getByRole('cell',{name:/48[.\s]000/}).waitFor();
+    await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    await overdue.getByRole('button',{name:'Imputar a la cuota 1',exact:true}).click();
+    assert.equal(await amount.inputValue(),'48000,00');
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
     assert.equal(await overdue.count(),0);

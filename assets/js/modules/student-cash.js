@@ -104,6 +104,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
       client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
+        ${BigInt(data.sin_imputar_centavos||0)>0n&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
@@ -116,6 +117,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
           <p>Movimiento: ${escape(row.id)}</p>
+          ${row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n?`<p>Disponible para imputar: ${money(row.disponible_centavos,row.moneda)}</p>`:''}
           ${row.estado==='anulado' && row.motivo_anulacion? `<p><strong>Motivo de anulación</strong> · ${escape(row.motivo_anulacion)}${row.anulado_por?' · '+escape(row.anulado_por):''}</p>`:''}
           ${canAnnul&&!data.baja&&!row.arrastrado&&row.estado==='confirmado'?`<form data-annul="${escape(row.id)}" class="admin-pasajeros-form">${paymentForm('Anular registro',`
             <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
