@@ -2120,3 +2120,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   verificó el acceso para Administración y su ausencia para Atención.
   Las fichas con financiación configurada mantienen su derivación a
   Atención y requieren revisar el caso antes de habilitar la cuenta.
+- La prueba completa del panel recuperó un fallo real simulado entre el
+  guardado del pasajero y la aprobación. Desde el filtro de Atención
+  abrió la revisión administrativa, completó la ficha, comprobó un
+  único pasajero y descargó su PDF. Pasaron los 76 casos del panel.

@@ -300,10 +300,10 @@ async function capture(page,name) {
     await page.getByText(/El pasajero quedó guardado/).first().waitFor();
     assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before+1);
     await page.unroute('**/api/google-sheets');
-    await page.reload();
-    await page.locator('[data-admin-fichas-filter="revision"]').click();
-    await page.locator('[data-ficha-select]').first().click();
     const fichaAprobadaId=await page.locator('[data-ficha-aprobar]').getAttribute('data-ficha-aprobar');
+    await page.goto(base+'/#/admin/atencion?vista=fichas&estado=aprobacion_parcial');
+    await page.getByRole('row').filter({hasText:'45222333'}).getByRole('link',{name:/^Abrir/}).click();
+    await page.getByRole('link',{name:'Abrir revisión administrativa'}).click();
     await page.getByRole('button',{name:'Completar aprobación',exact:true}).waitFor();
     await page.locator('[data-ficha-aprobar]').click();
     await page.getByText(/Ficha aprobada. Se conservó el pasajero que ya estaba registrado/).first().waitFor();
