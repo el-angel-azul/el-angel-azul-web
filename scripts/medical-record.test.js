@@ -26,7 +26,10 @@ async function request(path, payload, cookie = admin, origin = base, method = pa
 const route = (id = pax, scope = 'admin') => `/api/${scope}/pasajeros/${id}/ficha-medica`;
 
 test.before(async () => {
-  pool = await crearPoolLocal(); db.__test.setPool(pool); server = createAppServer();
+  pool = process.env.EAA_TEST_POSTGRES_LOCAL === '1'
+    ? await require('./helpers/postgres-local').crearPostgresLocal()
+    : await crearPoolLocal();
+  db.__test.setPool(pool); server = createAppServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
   for (const user of ['admin', 'agente1']) {
     const response = await request('/api/admin/login', { username: user, password: process.env[user === 'admin' ? 'EAA_ADMIN_PASSWORD' : 'EAA_AGENTE1_PASSWORD'] }, null, base, 'POST');
@@ -133,6 +136,15 @@ test('editar datos del pasajero conserva la ficha digital y respeta la observaci
   assert.equal((await save('Observada')).ficha_medica_estado,'Observada');
   assert.equal((await save('Pendiente')).ficha_medica_estado,'Observada');
   assert.deepEqual(await stored(),snapshot);
+
+  const [medicalUpdate] = await Promise.all([
+    request(route(),body(ficha(),snapshot.revision),admin),
+    save('Pendiente')
+  ]);
+  assert.equal(medicalUpdate.status,200);
+  const latest = (await db.listPasajerosAdmin()).find(item => item.pasajero_uuid === pax);
+  assert.equal(latest.ficha_medica_estado,'Cargada');
+  assert.equal((await stored()).revision,snapshot.revision+1);
 });
 
 test('la tabla no es legible desde el cliente y las hojas del panel no incluyen datos de salud', async () => {

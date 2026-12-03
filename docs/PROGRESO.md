@@ -1752,3 +1752,12 @@ la edición de datos personales y el panel vuelve a leer el estado
 confirmado. La prueba comprobó que la revisión y el contenido médico
 siguen intactos. Pasaron 347 pruebas de Node y las suites de ficha
 médica y panel administrativo en Chrome.
+
+### Concurrencia en PostgreSQL 16 local
+
+Pasaron las 22 pruebas conjuntas de Atención y Caja sobre PostgreSQL 16
+descartable, incluida la asignación de números sin duplicados, el cobro
+vinculado y el arqueo. Pasaron nueve pruebas de ficha médica en el mismo
+motor. La nueva comprobación guarda una ficha médica al mismo tiempo
+que una edición general del pasajero y confirma que se conserva la
+revisión nueva con estado Cargada. La suite normal pasó 347 pruebas.
