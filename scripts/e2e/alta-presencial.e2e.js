@@ -117,7 +117,7 @@ async function run(){
 
     await page.getByRole('link',{name:'Chequera y pagos'}).click();
     await page.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
-    const {rows:[approved]}=await pool.query(`select i.pasajero_id,a.plan_id from fichas_adhesion f
+    const {rows:[approved]}=await pool.query(`select i.pasajero_id,a.plan_id,a.plan_nombre from fichas_adhesion f
       join inscripciones i on i.id=f.inscripcion_id join cuentas_pasajeros_vigentes a using(pasajero_id)
       where f.id=$1 and f.estado_revision='aprobada'`,[submitted.id]);
     assert.equal(approved.plan_id,submitted.plan_pago_id);
@@ -134,7 +134,9 @@ async function run(){
     const collection=await cashier.request.get(origin+'/api/admin/caja/pasajeros?q='+document);
     assert.equal(collection.status(),200);
     const {pasajeros}=await collection.json();
-    assert.ok(pasajeros.some(row=>row.id===approved.pasajero_id&&row.habilitado));
+    const collecting=pasajeros.find(row=>row.id===approved.pasajero_id);
+    assert.ok(collecting?.habilitado);
+    assert.ok(collecting.contrato_individual);
     const cashPage=await cashier.newPage();
     cashPage.setDefaultTimeout(8000);
     await cashPage.goto(`${origin}/admin/#/admin/caja?id=${approved.pasajero_id}`);
@@ -175,6 +177,9 @@ async function run(){
     family.setDefaultTimeout(8000);
     await family.goto(await invite.locator('[data-portal-link]').inputValue());
     await family.locator('[data-portal-passenger]').selectOption(approved.pasajero_id);
+    await family.getByText('Ver información del viaje',{exact:true}).click();
+    await family.getByText(collecting.contrato_individual,{exact:true}).waitFor();
+    await family.locator('[data-portal-account]').getByText(approved.plan_nombre,{exact:true}).waitFor();
     const paymentRow=family.getByRole('row').filter({hasText:'Primer cobro de alta presencial'});
     const portalReceiptPath=await paymentRow.getByRole('link',{name:'Descargar PDF'}).getAttribute('href');
     assert.equal(portalReceiptPath.split('/').slice(-2).join('/'),receiptPath.split('/').slice(-2).join('/'));

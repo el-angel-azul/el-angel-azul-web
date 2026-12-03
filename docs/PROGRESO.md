@@ -1833,3 +1833,9 @@ compatibles y excluye las rechazadas, duplicadas o asociadas a otro
 pasajero. Se comprobó por HTTP el rechazo de una ficha descartada y la
 selección de una aprobación vinculada frente a una entrega posterior.
 Pasaron 347 pruebas y las suites de portal y alta presencial en Chrome.
+
+Mi viaje muestra el contrato grupal y el número de contrato individual
+asignado al pasajero. El plan visible se toma de la cuenta confirmada.
+En Chrome se comparó el número que ve Caja con el que ve el tutor de
+un alta presencial ficticia, se verificó el plan y se descargó el mismo
+comprobante. Pasaron ambas suites de navegador y 347 pruebas de Node.
