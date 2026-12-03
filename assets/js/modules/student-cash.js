@@ -238,20 +238,39 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     }
     return loadAccountView(renderDetail);
   }
-  return loadAccountView(async()=>{
-    const q=params.get('q')||'',offset=Number(params.get('offset')||0);
-    const {pasajeros,next}=q?await request(base+'/pasajeros?'+new URLSearchParams({q,offset})):{pasajeros:[],next:null};
-    if (!active()) return;
-    client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
-      <form class="at-search"><label>Tutor, teléfono, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
-        <button type="submit" class="at-button">Buscar</button></form>
+  const q=params.get('q')||'',offset=Number(params.get('offset')||0);
+  client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
+    <form class="at-search"><label>Tutor, teléfono, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
+      <button type="submit" class="at-button">Buscar</button></form>
+    <div data-cash-search-results></div>`;
+  const results=client.querySelector('[data-cash-search-results]');
+  client.querySelector('form').onsubmit=event=>{
+    event.preventDefault();
+    const query=new FormData(event.currentTarget).get('q').trim();
+    if(query.length<2) return;
+    const target=link({q:query});
+    if(location.hash===target) return loadResults();
+    location.hash=target;
+  };
+  let requestVersion=0;
+  async function loadResults() {
+    if(!q) return;
+    const version=++requestVersion;
+    results.innerHTML='<p role="status">Buscando pasajeros…</p>';
+    try {
+      const {pasajeros,next}=await request(base+'/pasajeros?'+new URLSearchParams({q,offset}));
+      if(!active()||version!==requestVersion) return;
+      results.innerHTML=`
       ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
-        <br>${escape([p.tutor,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),p.viaje,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}
+        <br>${escape([p.tutor,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),p.viaje,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||'<p>No encontramos pasajeros.</p>'}
       ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
       ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;
-    client.querySelector('form').onsubmit=event=>{
-      event.preventDefault();
-      location.hash=link({q:new FormData(event.currentTarget).get('q')});
-    };
-  });
+    } catch(error) {
+      if(!active()||version!==requestVersion) return;
+      results.innerHTML='<p role="alert"></p><button type="button" class="at-button at-secondary">Volver a consultar</button>';
+      results.querySelector('[role=alert]').textContent=error.message;
+      results.querySelector('button').onclick=loadResults;
+    }
+  }
+  return loadResults();
 }

@@ -2323,3 +2323,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   tildes devolvió tres páginas ordenadas sin filas repetidas ni perdidas.
   El resultado mantuvo el bloqueo de cobro de los pasajeros sin cuenta.
   Pasó en PostgreSQL temporal y PGlite.
+- El buscador de Caja conserva el formulario disponible durante la
+  consulta y después de un error. Chrome verificó que el cajero puede
+  enviar otra búsqueda con la anterior pendiente, y que la respuesta
+  tardía no reemplaza los resultados actuales. Pasaron los seis recorridos.
