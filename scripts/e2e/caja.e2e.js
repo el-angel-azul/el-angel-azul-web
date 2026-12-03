@@ -67,6 +67,9 @@ async function run() {
     await annul.getByLabel('Motivo').fill('Importe de prueba cargado por error');
     await annul.getByRole('button',{name:'Guardar'}).click();
     await wrong.locator('summary').filter({hasText:'Anulado'}).waitFor();
+    await wrong.locator('summary').click();
+    await wrong.getByText(/Importe de prueba cargado por error.*agente4/).waitFor();
+    assert.equal(await wrong.locator('[data-annul]').count(),0);
     const openCash=desk.getByRole('table',{name:'Efectivo del turno'});
     assert.deepEqual(await openCash.getByRole('row').filter({hasText:'ARS'}).getByRole('cell').allTextContents(),['1.000,00','1.100,00']);
     console.log('ok | La anulación en turno abierto descuenta el cobro y conserva el registro');

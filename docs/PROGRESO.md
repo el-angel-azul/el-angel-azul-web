@@ -915,3 +915,7 @@ Caja permite anotar una referencia o número de comprobante al registrar un egre
 ### Anulaciones de Caja en Chrome
 
 Se verificaron dos correcciones con el perfil Caja. Durante el turno abierto, el cobro queda marcado como anulado y su importe se resta del efectivo esperado. Después del cierre, el formulario exige confirmar que fue un error de registro sin devolución. El historial muestra el motivo y el operador, conserva el arqueo original y no cambia el efectivo del turno siguiente. Pasaron las seis comprobaciones en Chrome con datos ficticios.
+
+### Motivo de anulación en la ficha de Caja
+
+El detalle de un cobro anulado muestra el motivo registrado y el operador que lo anuló. La consulta usa el historial del pasajero en Caja. En Chrome se verificó el motivo, el operador y que el movimiento anulado ya no presenta la acción de anular. Pasaron las seis comprobaciones de Caja con datos ficticios.

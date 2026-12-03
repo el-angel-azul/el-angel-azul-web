@@ -92,6 +92,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>
+          ${row.estado==='anulado' && row.motivo_anulacion? `<p><strong>Motivo de anulación</strong> · ${escape(row.motivo_anulacion)}${row.anulado_por?' · '+escape(row.anulado_por):''}</p>`:''}
           ${canAnnul&&!data.baja&&!row.arrastrado&&row.estado==='confirmado'?`<form data-annul="${escape(row.id)}" class="admin-pasajeros-form">${paymentForm('Anular registro',`
             <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
             ${row.caja_cerrada?'<label><input type="checkbox" name="correccionSinDevolucion" required> Confirmo que fue un error de registro y no hubo devolución.</label>':''}`)}</form>`:''}
