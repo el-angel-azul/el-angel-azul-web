@@ -7,8 +7,13 @@ const link=values=>route+'?'+new URLSearchParams(values);
 const date=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
 
 async function request(path,body) {
-  const response=await fetch(api+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
-  const data=await response.json();
+  let response,data;
+  try {
+    response=await fetch(api+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+    data=await response.json();
+  } catch {
+    throw new Error(body?'No recibimos la confirmación. Podés reintentar el mismo envío con los datos tal como quedaron.':'No pudimos consultar Comercial. Volvé a intentar.');
+  }
   if (!response.ok) throw new Error(data.error||'No pudimos consultar Comercial.');
   return data;
 }
@@ -18,6 +23,7 @@ function bindSave(form,save) {
   form.onsubmit=async event=>{
     event.preventDefault();
     const button=form.querySelector('button[type=submit]');
+    if (button.disabled) return;
     const message=form.querySelector('[role=alert]');
     button.disabled=true;
     message.textContent='';

@@ -1939,3 +1939,12 @@ y una propuesta pendiente de aprobación. Se generó con las mismas
 operaciones que usa Comercial. Se comprobó que el vendedor puede ver
 su caso y que Caja permanece fuera de su acceso. La demo quedó en
 el puerto 53185. Pasaron las 349 pruebas.
+
+### Reintento de propuesta en Ventas
+
+Comercial informa cuando no llega la confirmación y conserva el
+formulario para reenviar el mismo intento. En Chrome se perdió la
+respuesta tras guardar una propuesta ficticia. El reintento abrió la
+versión ya guardada y se comprobó que existía una sola propuesta.
+Administración la autorizó y Ventas la vinculó al contrato grupal.
+Pasó la suite de Comercial y las 349 pruebas automatizadas.

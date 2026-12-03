@@ -67,10 +67,22 @@ async function run() {
     await proposal.locator('[name=vigenteHasta]').fill(day);
     await proposal.locator('[name=alcance]').fill('Viaje ficticio a Villa Carlos Paz.');
     await proposal.locator('[name=condiciones]').fill('Condiciones comerciales ficticias.');
+    const proposalPath=url=>url.pathname.endsWith('/propuestas');
+    const dropConfirmation=async route=>{
+      if(route.request().method()!=='POST') return route.continue();
+      assert.equal((await route.fetch()).status(),201);
+      await route.abort();
+    };
+    await seller.route(proposalPath,dropConfirmation);
+    await proposal.getByRole('button', { name: 'Guardar versión' }).click();
+    await proposal.getByRole('alert').getByText(/No recibimos la confirmación/).waitFor();
+    assert.equal(await proposal.locator('[name=alcance]').inputValue(),'Viaje ficticio a Villa Carlos Paz.');
+    await seller.unroute(proposalPath,dropConfirmation);
     await proposal.getByRole('button', { name: 'Guardar versión' }).click();
     await seller.locator('[data-commercial-print]').getByText(/Pendiente de autorización/).waitFor();
     assert.equal(await seller.getByRole('button', { name: 'Imprimir propuesta' }).count(), 0);
     const proposalUrl = seller.url();
+    assert.equal((await pool.query('select count(*)::int as n from propuestas_comerciales')).rows[0].n,1);
 
     const admin = await openSession('admin', process.env.EAA_ADMIN_PASSWORD);
     await admin.goto(opportunityUrl);
