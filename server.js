@@ -1502,12 +1502,7 @@ async function handlePassengerPortal(req,res,url) {
       if(resource[2]==="cuenta")return json(res,200,{ok:true,...await passengerPortal.account(identity,resource[1],{includePayments:url.searchParams.get("incluir")==="pagos"})});
       if(resource[2]==="contrato")return json(res,200,{ok:true,...await passengerPortal.contract(identity,resource[1])});
       if(resource[2]==="solicitudes")return json(res,200,{ok:true,solicitudes:await passengerPortal.requests(identity,resource[1])});
-      if(resource[2]==="chequera.pdf") {
-        const pdf=await passengerPortal.booklet(identity,resource[1]);
-        res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="chequera.pdf"',
-          "Cache-Control":"no-store",...securityHeaders(req)});
-        return res.end(Buffer.from(pdf));
-      }
+      if(resource[2]==="chequera.pdf")return sendBooklet(req,res,await passengerPortal.booklet(identity,resource[1]));
       if(resource[2]==="pagos")return json(res,200,{ok:true,pagos:await passengerPortal.payments(identity,resource[1])});
       const id=await passengerPortal.fichaId(identity,resource[1]);const [row]=await db.listFichasAdmin(id);
       if(!row)return json(res,404,{ok:false,error:"Ficha no encontrada."});
@@ -1522,6 +1517,12 @@ async function handlePassengerPortal(req,res,url) {
 }
 
 const studentDelinquency = require("./lib/student-delinquency");
+
+function sendBooklet(req,res,pdf) {
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="chequera.pdf"',
+    "Cache-Control":"no-store",...securityHeaders(req)});
+  return res.end(Buffer.from(pdf));
+}
 
 async function handleStudentAccounts(req, res, url) {
   const session = currentAdminSession(req);
@@ -1665,6 +1666,8 @@ async function handleAttention(req,res,url) {
  if(req.method==='GET') {
   const receipt=/^\/pasajeros\/([0-9a-f-]+)\/pagos\/([0-9a-f-]+)\/comprobante\.pdf$/.exec(path);
   if(receipt)return await sendPaymentReceipt(req,res,await paymentsLedger.receipt(receipt[2],false,receipt[1]));
+  const booklet=/^\/pasajeros\/([0-9a-f-]+)\/chequera\.pdf$/.exec(path);
+  if(booklet)return sendBooklet(req,res,await attention.booklet(booklet[1]));
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});

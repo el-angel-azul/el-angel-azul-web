@@ -1845,3 +1845,11 @@ grupal en el encabezado de cada página cuando están disponibles.
 Se renderizaron las dos páginas de una chequera ficticia de 24 cuotas
 y se comprobaron ambos números en el contenido del PDF. Pasaron las
 347 pruebas, incluida la descarga privada de la chequera.
+
+### Chequera PDF desde Atención
+
+La cuenta del pasajero permite descargar la chequera con la misma plantilla
+de Mi viaje. Atención y Administración tienen acceso cuando la cuenta
+está confirmada. Se comprobó un PDF de dos páginas con el perfil Atención,
+el rechazo a otros perfiles y la descarga de una nueva cuenta en Chrome.
+Pasaron 347 pruebas y el recorrido de alta presencial en el navegador.

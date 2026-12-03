@@ -121,6 +121,11 @@ async function run(){
       join inscripciones i on i.id=f.inscripcion_id join cuentas_pasajeros_vigentes a using(pasajero_id)
       where f.id=$1 and f.estado_revision='aprobada'`,[submitted.id]);
     assert.equal(approved.plan_id,submitted.plan_pago_id);
+    const booklet=page.getByRole('link',{name:'Descargar chequera en PDF'});
+    const bookletPath=await booklet.getAttribute('href');
+    const downloadBooklet=page.waitForEvent('download');
+    await booklet.click();
+    assert.equal((await downloadBooklet).suggestedFilename(),'chequera.pdf');
     const {rows:[counts]}=await pool.query(`select
       (select count(*)::int from contratos_individuales where pasajero_id=$1) as contratos,
       (select count(*)::int from pagos_manuales where pasajero_id=$1) as cobros`,[approved.pasajero_id]);
@@ -131,6 +136,7 @@ async function run(){
       headers:{Origin:origin},data:{username:'agente2',password:process.env.EAA_AGENTE2_PASSWORD}
     });
     assert.equal(cashLogin.status(),200);
+    assert.equal((await cashier.request.get(origin+bookletPath)).status(),403);
     const collection=await cashier.request.get(origin+'/api/admin/caja/pasajeros?q='+document);
     assert.equal(collection.status(),200);
     const {pasajeros}=await collection.json();

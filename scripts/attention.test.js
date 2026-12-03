@@ -69,6 +69,13 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
  assert.equal((await pool.query('select count(*)::int as n from cuotas_pasajeros')).rows[0].n,24);assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
  const data=await get('/pasajeros/'+pax);assert.equal(data.cuenta.saldo_centavos,'240000');assert.equal(data.pasajero.contrato_individual,'66727-01');assert.equal(data.pasajero.numero_cliente,'43187');assert.equal(data.tutores.length,1);assert.equal(data.tutores[0].numero_documento,'12345678');assert.equal((await get('/pasajeros?q=45111222')).rows.length,1);
  assert.deepEqual((await get('/pasajeros/'+pax+'/notas')).fichas,[fichaId]);
+ const booklet='/api/admin/atencion/pasajeros/'+pax+'/chequera.pdf';
+ const pdf=await request(booklet);
+ assert.equal(pdf.status,200);
+ assert.equal(pdf.headers.get('cache-control'),'no-store');
+ assert.equal((await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer())).getPageCount(),2);
+ assert.equal((await request(booklet,null,null)).status,401);
+ assert.equal((await request(booklet,null,agency)).status,403);
  assert.equal((await review({...approval(),version:(await get('/fichas/'+fichaId)).version,estado:'observada',nota:'No cambiar'})).status,409);
  const legacy=await db.updateFichasAdmin([{id:fichaId,estado_revision:'pendiente'}],'admin');
  assert.equal(legacy.updated,0);
