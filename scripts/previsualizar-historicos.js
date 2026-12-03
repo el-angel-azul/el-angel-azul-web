@@ -142,6 +142,28 @@ function compareSchedule(source,stored) {
   return differences;
 }
 
+function comparePayments(source,stored) {
+  const signature=({fecha,monto,medio})=>key(fecha,monto,medio);
+  const remaining=new Map();
+  for (const row of stored) {
+    const id=signature(row);
+    const match=remaining.get(id)||{...row,cantidad:0};
+    match.cantidad++;
+    remaining.set(id,match);
+  }
+  const differences=[];
+  for (const row of source) {
+    const id=signature({fecha:normalizedDate(row.pago_fecha),monto:cents(row.pago_monto)?.toString(),
+      medio:row.pago_medio.toLowerCase().replace(/\s+/g,'_')});
+    const match=remaining.get(id);
+    if (!match) differences.push({fila:row.fila,estado:'cobro_sin_coincidencia_en_base'});
+    else if (--match.cantidad===0) remaining.delete(id);
+  }
+  for (const row of remaining.values()) differences.push({estado:'cobro_sin_coincidencia_en_archivo',
+    fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,cantidad:row.cantidad});
+  return differences;
+}
+
 async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   if(!/^[A-Z]{3}$/.test(moneda||'')||tipoDocumento!=='DNI') {
     throw new Error('Indicá explícitamente moneda y tipo DNI para contrastar el formato actual.');
@@ -174,12 +196,21 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     if (!schedules.has(id)) schedules.set(id,[]);
     schedules.get(id).push(row);
   }
+  const payments=new Map();
+  const invalidPayments=new Set();
+  for (const row of tables.PAGOS) {
+    const id=passengerKey(row);
+    if (alertsBySheet.get('PAGOS')?.has(row.fila)) invalidPayments.add(id);
+    if (row.pago_estado!=='confirmado') continue;
+    if (!payments.has(id)) payments.set(id,[]);
+    payments.get(id).push(row);
+  }
   const keysByRow=new Map(acceptedPassengers.map(row=>[row.fila,passengerKey(row)]));
   const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
   const {rows}=await client.query(`
     select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
       a.moneda,a.total_centavos::text,coalesce(cobros.pagado,0)::text as pagado,
-      coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas
+      coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos
     from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
     left join contratos c on c.codigo_contrato=entrada.codigo and exists(
       select 1 from viajes v where v.id=c.viaje_id and v.categoria='estudiantil'
@@ -188,7 +219,10 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
     left join lateral (
-      select sum(monto_centavos) as pagado from pagos_manuales
+      select sum(monto_centavos) as pagado,
+        jsonb_agg(jsonb_build_object('fecha',fecha::text,'monto',monto_centavos::text,'medio',medio)
+          order by fecha,id) as movimientos
+      from pagos_manuales
       where pasajero_id=p.id and estado='confirmado' and moneda=a.moneda
     ) cobros on true
     left join lateral (
@@ -215,16 +249,21 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     else if(stored.total_centavos===source.total_centavos&&stored.pagado===source.cobrado_centavos) estado='totales_coinciden';
     else estado='totales_distintos';
     const id=keysByRow.get(source.fila);
-    let cronograma;
+    let cronograma,cobros;
     if (['totales_coinciden','totales_distintos'].includes(estado)) {
       if (invalidSchedule.has(id)) cronograma={estado:'origen_requiere_revision'};
       else {
         const diferencias=compareSchedule(schedules.get(id)||[],stored.cuotas);
         cronograma=diferencias.length?{estado:'distinto',diferencias}:{estado:'coincide'};
       }
+      if (invalidPayments.has(id)) cobros={estado:'origen_requiere_revision'};
+      else {
+        const diferencias=comparePayments(payments.get(id)||[],stored.pagos);
+        cobros=diferencias.length?{estado:'distinto',diferencias}:{estado:'coincide'};
+      }
     }
     return {fila:source.fila,estado,...(needsReview.has(source.fila)?{origen_requiere_revision:true}:{}),
-      ...(cronograma?{cronograma}:{}),
+      ...(cronograma?{cronograma,cobros}:{}),
       ...(estado==='totales_distintos'?{
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};

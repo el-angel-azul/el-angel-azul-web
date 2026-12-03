@@ -62,23 +62,36 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     const check=()=>contrastar(input,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'});
     const {contraste}=await check();
     assert.deepEqual(contraste.resultados,[
-      {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
+      {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'},cobros:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
     ]);
     input.Sheets.CUOTAS[3][4]='11/08/2027';
     assert.deepEqual((await check()).contraste.resultados[0],{
       fila:2,estado:'totales_coinciden',cronograma:{estado:'distinto',diferencias:[
         {fila:4,numero:'2',estado:'cuota_distinta',monto_base_centavos:'67500000',fecha_base:'2027-08-10'}
-      ]}
+      ]},cobros:{estado:'coincide'}
     });
     input.Sheets.CUOTAS[3][4]='10/08/2027';
     input.Sheets.PAGOS[1][6]='99';
     assert.deepEqual((await check()).contraste.resultados[0],{
-      fila:2,estado:'totales_coinciden',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'}
+      fila:2,estado:'totales_coinciden',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},cobros:{estado:'origen_requiere_revision'}
     });
     input.Sheets.PAGOS[1][6]='1';
+    input.Sheets.PAGOS[1][4]='Transferencia';
+    const changedMedium=(await check()).contraste.resultados[0];
+    assert.equal(changedMedium.estado,'totales_coinciden');
+    assert.deepEqual(changedMedium.cobros,{estado:'distinto',diferencias:[
+      {fila:2,estado:'cobro_sin_coincidencia_en_base'},
+      {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',
+        medio_base:'efectivo',cantidad:1}
+    ]});
+    input.Sheets.PAGOS[1][4]='Efectivo';
     input.Sheets.PAGOS[1][3]='670000';
     assert.deepEqual((await check()).contraste.resultados[0],{
-      fila:2,estado:'totales_distintos',total_base_centavos:'135000000',cobrado_base_centavos:'67500000',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'}
+      fila:2,estado:'totales_distintos',total_base_centavos:'135000000',cobrado_base_centavos:'67500000',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},
+      cobros:{estado:'distinto',diferencias:[
+        {fila:2,estado:'cobro_sin_coincidencia_en_base'},
+        {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',medio_base:'efectivo',cantidad:1}
+      ]}
     });
     original[2]='Pasaporte';
     assert.equal((await check()).contraste.resultados[0].estado,'tipo_documento_no_contrastado');

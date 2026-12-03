@@ -989,3 +989,7 @@ El contraste de solo lectura ahora señala en cada cuenta si hay observaciones e
 ### Contraste de cronogramas históricos
 
 El diagnóstico compara por separado los totales de la cuenta y los números, importes y primeros vencimientos de las cuotas confirmadas. Identifica cuotas faltantes en el archivo o en la base y señala la fila de las cuotas distintas. Si las cuotas de origen tienen observaciones, indica que requieren revisión. Las tres pruebas locales pasaron, incluido un caso con totales iguales y un vencimiento distinto por un día.
+
+### Contraste histórico de cobros individuales
+
+El diagnóstico coteja los cobros confirmados por fecha, importe y medio en la moneda de la cuenta. Señala los cobros sin coincidencia en la base o en el Excel y conserva la cantidad cuando hay movimientos equivalentes. La prueba local detectó que un cobro figuraba como transferencia en el Excel y como efectivo en la base, aunque coincidían los importes totales. Pasaron las tres pruebas de históricos en PGlite.
