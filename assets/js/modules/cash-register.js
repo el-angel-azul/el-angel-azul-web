@@ -226,8 +226,12 @@ function refundList(rows = []) {
   return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
 }
 
+function cashCurrencies(initial, expected, closing) {
+  return [...new Set([...Object.keys(initial || {}), ...Object.keys(expected), ...Object.keys(closing?.contado || {})])];
+}
+
 function cashCountTable(initial, expected, closing) {
-  const codes = [...new Set([...Object.keys(initial || {}), ...Object.keys(expected), ...Object.keys(closing?.contado || {})])];
+  const codes = cashCurrencies(initial, expected, closing);
   return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
     <caption>${closing ? 'Arqueo del turno' : 'Efectivo del turno'}</caption>
     <thead><tr><th scope="col">Moneda</th><th scope="col">Apertura</th><th scope="col">Esperado</th>
@@ -255,7 +259,7 @@ function incomeByUnit(rows,title='Ingresos por unidad') {
   </details>`;
 }
 
-function closedSession(session) {
+function closedSession(session,index) {
   const {arqueo} = session;
   const income = arqueo.ingresos.map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
@@ -263,6 +267,7 @@ function closedSession(session) {
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
     <p>Caja abierta el ${escape(date(session.abierta_en))} por ${escape(session.abierta_por)}.</p>
     ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
+    <button type="button" class="admin-pasajeros-secondary" data-cash-shift-export="${index}">Descargar arqueo del turno en CSV</button>
     ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
 
     <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
@@ -298,26 +303,45 @@ function closingDifferences(arqueos, corrections) {
   return differences + adjustments;
 }
 
-function exportClosingSummary(query, resumen, arqueos, corrections) {
-  const range=[query.get('desde')||'',query.get('hasta')||''];
-  const currency=value=>/^[A-Z]{3}$/.test(value)?value:'';
-  const money=value=>amount(value).replaceAll('.','');
-  const rows=[
-    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['Devoluciones',row.devoluciones]]
-      .map(([type,value])=>[type,currency(row.moneda),means[row.medio]||'Otro','',money(value)])),
-    ...arqueos.flatMap(row=>[['Sobrantes de efectivo',row.sobrante],['Faltantes de efectivo',row.faltante]]
-      .map(([type,value])=>[type,currency(row.moneda),'Efectivo',row.cierres,money(value)])),
-    ...corrections.map(row=>['Anulaciones posteriores',currency(row.moneda),means[row.medio]||'Otro',row.cantidad,money(row.centavos)])
-  ];
-  const sheet=[['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe'],
-    ...rows.map(row=>[...range,...row])];
+const csvCurrency=value=>/^[A-Z]{3}$/.test(value)?value:'';
+const csvMoney=value=>amount(value).replaceAll('.','');
+
+function downloadCashCsv(filename, sheet) {
   const csv=sheet.map(row=>row.map(cell=>`"${String(cell).replaceAll('"','""')}"`).join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
   const download=document.createElement('a');
   download.href=url;
-  download.download='resumen-cierres-caja.csv';
+  download.download=filename;
   download.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function exportShift(session) {
+  const {inicial,arqueo}=session;
+  const rows=cashCurrencies(inicial,arqueo.esperado,arqueo).map(code=>[
+    session.id,date(session.abierta_en),date(session.cerrada_en),csvCurrency(code),
+    csvMoney(inicial?.[code]||0),csvMoney(arqueo.esperado[code]||0),
+    csvMoney(arqueo.contado[code]),csvMoney(arqueo.diferencia[code])
+  ]);
+  downloadCashCsv('arqueo-caja-'+session.id+'.csv',[
+    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia'],
+    ...rows
+  ]);
+}
+
+function exportClosingSummary(query, resumen, arqueos, corrections) {
+  const range=[query.get('desde')||'',query.get('hasta')||''];
+  const rows=[
+    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['Devoluciones',row.devoluciones]]
+      .map(([type,value])=>[type,csvCurrency(row.moneda),means[row.medio]||'Otro','',csvMoney(value)])),
+    ...arqueos.flatMap(row=>[['Sobrantes de efectivo',row.sobrante],['Faltantes de efectivo',row.faltante]]
+      .map(([type,value])=>[type,csvCurrency(row.moneda),'Efectivo',row.cierres,csvMoney(value)])),
+    ...corrections.map(row=>['Anulaciones posteriores',csvCurrency(row.moneda),means[row.medio]||'Otro',row.cantidad,csvMoney(row.centavos)])
+  ];
+  downloadCashCsv('resumen-cierres-caja.csv',[
+    ['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe'],
+    ...rows.map(row=>[...range,...row])
+  ]);
 }
 
 function bindHistory(panel) {
@@ -341,6 +365,9 @@ function bindHistory(panel) {
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
       results.querySelector('[data-cash-history-export]')?.addEventListener('click',
         ()=>exportClosingSummary(query,resumen,arqueos,correcciones));
+      for(const button of results.querySelectorAll('[data-cash-shift-export]')) {
+        button.addEventListener('click',()=>exportShift(cierres[Number(button.dataset.cashShiftExport)]));
+      }
       results.querySelector('[data-cash-prev]')?.addEventListener('click',()=>void search(pagina-1));
       results.querySelector('[data-cash-next]')?.addEventListener('click',()=>void search(pagina+1));
     } catch (error) {

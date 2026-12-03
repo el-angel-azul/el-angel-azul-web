@@ -1880,3 +1880,9 @@ Los sobrantes, faltantes y anulaciones posteriores tienen filas propias.
 En Chrome se verificaron una seña ficticia en USD, un faltante en ARS,
 el rango de fechas y una anulación posterior. Pasaron los seis casos
 de Caja y 347 pruebas automatizadas.
+
+Cada cierre permite descargar su arqueo en CSV con el identificador del
+turno, fecha de apertura y cierre y una fila por moneda. El archivo toma
+los importes del cierre guardado. En Chrome se comprobó el faltante de
+ARS 1,00 y el arqueo sin diferencia de USD 10,00 en el mismo turno
+ficticio. Pasaron los seis casos de Caja y 347 pruebas.

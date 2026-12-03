@@ -320,6 +320,13 @@ async function run() {
     assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
     assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
+    const shiftExport=page.waitForEvent('download');
+    await shift.getByRole('button',{name:'Descargar arqueo del turno en CSV'}).click();
+    const downloadedShift=await shiftExport;
+    assert.match(downloadedShift.suggestedFilename(),/^arqueo-caja-[a-f0-9-]+\.csv$/i);
+    const shiftCsv=fs.readFileSync(await downloadedShift.path(),'utf8');
+    assert.match(shiftCsv,/"ARS";"1000,00";"1070,00";"1069,00";"-1,00"/);
+    assert.match(shiftCsv,/"USD";"0,00";"10,00";"10,00";"0,00"/);
     await shift.getByText('Ingresos por unidad',{exact:true}).click();
     await shift.getByText(/Estudiantil ·\s*Efectivo · ARS 100,00/).waitFor();
     await shift.getByText(/Turismo tradicional ·\s*Efectivo · USD 10,00/).waitFor();
