@@ -2087,3 +2087,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - La familia puede consultar el importe que se aplicó a cada cuota junto
   a su saldo. Chrome verifica la cuota pagada después de imputar
   el cobro y antes de rehabilitar el viaje. Pasaron los 20 casos del portal.
+
+### Cotización del cobro en Mi viaje
+
+- Los cobros en divisas muestran la cotización registrada por Caja
+  junto a la moneda recibida y el equivalente en pesos. Chrome verificó
+  el registro ficticio de USD 1 a ARS 1.234,50, su cierre de Caja y su
+  visualización por el tutor autorizado. Pasaron los 20 casos del portal.
