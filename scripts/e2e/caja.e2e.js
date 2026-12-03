@@ -48,6 +48,11 @@ async function run() {
     await client.getByRole('link',{name:/Bruno/}).waitFor({state:'hidden'});
     await client.getByRole('link',{name:/Lucía/}).waitFor();
     assert.equal(await client.getByRole('link',{name:/Demo Villa Carlos Paz/}).count(),1);
+    const displayName=await client.getByRole('link',{name:/Lucía/}).innerText();
+    await client.getByRole('searchbox').fill(displayName);
+    await client.getByRole('button',{name:'Buscar'}).click();
+    await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('q')===displayName);
+    await client.getByRole('link',{name:displayName,exact:true}).waitFor();
     await client.getByRole('link',{name:/Lucía/}).click();
     const collection=client.locator('[data-collect]');
     await collection.waitFor();
