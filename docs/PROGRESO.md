@@ -2295,3 +2295,13 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   ficha médica y Mi viaje con PostgreSQL local descartable. Se volvió a
   comprobar el rechazo de una aprobación incompleta en Atención, la
   unicidad de cobros y la pertenencia del tutor antes de descargar archivos.
+
+### Diagnóstico del archivo histórico
+
+- El diagnóstico distingue una plantilla sin filas, un archivo que
+  requiere revisión y un archivo con cuentas previsualizadas. Una hoja
+  de grupos sola requiere revisión. Este resultado se refiere a la
+  lectura del archivo. El contraste con la copia local se informa aparte.
+- La exportación de pasajeros encontrada trae dos filas y carece de
+  cronogramas e importes de cobros. La conciliación oficial sigue pendiente.
+  Pasaron las seis pruebas del diagnóstico.

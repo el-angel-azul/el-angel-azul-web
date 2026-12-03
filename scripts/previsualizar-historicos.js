@@ -142,7 +142,11 @@ function previewTables(tables) {
     accounts.push({fila:row.fila,total_centavos:contractTotal?.toString()??null,cuotas_centavos:String(scheduled),
       cobrado_centavos:String(confirmed),saldo_centavos:contractTotal===null?null:String(contractTotal-confirmed)});
   }
-  return {filas:Object.fromEntries(Object.entries(tables).map(([name,rows])=>[name,rows.length])),cuentas:accounts,
+  const filas=Object.fromEntries(Object.entries(tables).map(([name,rows])=>[name,rows.length]));
+  const tieneFilas=Object.values(filas).some(Boolean);
+  let estado='sin_datos';
+  if(tieneFilas) estado=alerts.length||!accounts.length?'requiere_revision':'previsualizado';
+  return {estado,filas,cuentas:accounts,
     observaciones:alerts.sort((a,b)=>a.hoja.localeCompare(b.hoja)||a.fila-b.fila)};
 }
 

@@ -20,6 +20,17 @@ const workbook=()=>({Sheets:{
 }});
 const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFGH'[c]}${r+1}`}};
 
+test('la plantilla vacía se distingue de una previsualización con cuentas',()=>{
+  const input=workbook();
+  for(const sheet of Object.values(input.Sheets)) sheet.splice(1);
+  assert.equal(preview(input,xlsx).estado,'sin_datos');
+  input.Sheets.VIAJES_GRUPOS.push(workbook().Sheets.VIAJES_GRUPOS[1]);
+  assert.equal(preview(input,xlsx).estado,'requiere_revision');
+  input.Sheets.PAGOS.push(workbook().Sheets.PAGOS[1]);
+  assert.equal(preview(input,xlsx).estado,'requiere_revision');
+  assert.equal(preview(workbook(),xlsx).estado,'previsualizado');
+});
+
 test('la previsualización detecta fórmulas y errores con su celda exacta',()=>{
   const input=workbook();
   input.Sheets.PAGOS.D2={t:'n',v:50.01,f:'A1'};
