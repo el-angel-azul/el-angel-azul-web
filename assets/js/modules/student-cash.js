@@ -87,7 +87,7 @@ function allocations(data) {
     <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>`)}</form>`;
 }
 
-export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger}) {
+export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=params.get('unidad')==='turismo';
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
@@ -161,7 +161,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
         ${allocationHTML}
-        ${data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
+        ${canRehabilitate&&data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
           <p>${escape(label[row.medio])}${row.moneda_recibida?' · Recibido: '+money(row.recibido_centavos,row.moneda_recibida):''} · <a href="/api/admin/pagos/${encodeURIComponent(row.id)}/comprobante.pdf">Descargar comprobante</a></p>

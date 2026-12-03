@@ -1906,3 +1906,12 @@ Usa cuentas ficticias y los controles de acceso normales del servidor.
 La demo de Caja del puerto 52773 encontró a Bruno y su contrato
 66727-02. Atención y Configuración quedaron fuera de ese acceso.
 Pasaron las 348 pruebas.
+
+### Rehabilitación exclusiva del perfil Caja
+
+El servidor y el formulario reservan la rehabilitación al perfil Caja.
+Administración y Atención pueden consultar el estado de la deuda.
+En Chrome, Administración obtuvo 403 al intentar ejecutar la acción y
+no vio el botón. Caja imputó las cuotas vencidas y rehabilitó al pasajero
+ficticio. Pasaron las suites de Caja y seguimiento de mora en Chrome
+y las 348 pruebas automatizadas.

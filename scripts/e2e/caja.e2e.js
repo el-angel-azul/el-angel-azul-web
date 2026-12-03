@@ -384,6 +384,21 @@ async function run() {
     await paymentDetail.locator('summary').click();
     await paymentDetail.getByRole('listitem').filter({hasText:/Chequera versión 1.*Cuota 1.*248[.\s]000/}).waitFor();
     assert.equal(await paymentDetail.getByRole('listitem').count(),1);
+    const adminContext=await browser.newContext();
+    await adminContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const adminLogin=await adminContext.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}
+    });
+    assert.equal(adminLogin.status(),200);
+    const adminPage=await adminContext.newPage();
+    const brunoId=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
+    const unauthorized=await adminContext.request.post(origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar',{
+      headers:{Origin:origin},data:{motivo:'Intento ficticio con perfil administrativo'}
+    });
+    assert.equal(unauthorized.status(),403);
+    await adminPage.goto(page.url());
+    await adminPage.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.',{exact:true}).waitFor();
+    assert.equal(await adminPage.locator('[data-release]').count(),0);
     const release=client.locator('[data-release]');
     await release.getByLabel('Motivo').fill('Cuota vencida ficticia ya imputada.');
     await release.getByRole('button',{name:'Guardar'}).click();
@@ -421,13 +436,6 @@ async function run() {
     await closedHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
     assert.match(fs.readFileSync(await (await adjustedExport).path(),'utf8'),/"Anulaciones posteriores";"ARS";"Efectivo";"1";"100,00"/);
     console.log('ok | Una corrección posterior conserva el arqueo y queda identificada aparte');
-    const adminContext=await browser.newContext();
-    await adminContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
-    const adminLogin=await adminContext.request.post(origin+'/api/admin/login',{
-      headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}
-    });
-    assert.equal(adminLogin.status(),200);
-    const adminPage=await adminContext.newPage();
     await adminPage.goto(page.url());
     await adminPage.getByRole('link',{name:'Ver ficha del pasajero'}).click();
     await adminPage.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();

@@ -1545,7 +1545,7 @@ async function handleStudentAccounts(req, res, url) {
     }
     const release = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([^/]+)\/rehabilitar$/.exec(url.pathname);
     if (release && req.method === "POST") {
-      if (!["admin","agencia","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no puede rehabilitar viajes."});
+      if (session.role!=="caja") return json(res,403,{ok:false,error:"Solo el perfil Caja puede rehabilitar viajes."});
       return json(res,201,{ok:true,rehabilitacion:await studentAccounts.rehabilitate(safeDecode(release[1]),body,session.user)});
     }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);

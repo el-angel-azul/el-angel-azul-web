@@ -9170,12 +9170,12 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=28"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=29"),loadAttentionResources()]);
               if (currentPath() !== path) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
                 bindAdminShell();
-              },{canAnnul:["admin","caja"].includes(session.role),canOpenPassenger:session.role==="admin"});
+              },{canAnnul:["admin","caja"].includes(session.role),canOpenPassenger:session.role==="admin",canRehabilitate:session.role==="caja"});
             } catch (error) {
               if (currentPath() === path) {
                 const message=root.querySelector('[data-cash-client]');

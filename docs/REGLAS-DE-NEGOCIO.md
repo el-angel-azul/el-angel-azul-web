@@ -12,7 +12,7 @@
 - Cada cuota puede tener segundo vencimiento e importe configurable. El
   recargo, la suspensión, la pérdida de plan y la cancelación son hechos distintos.
 - Regla informada para suspensión: diez días hábiles desde el vencimiento
-  impago, de lunes a viernes y excluyendo feriados. Caja rehabilita tras
+  impago, de lunes a viernes y excluyendo feriados. Solo el perfil Caja rehabilita tras
   cobrar las cuotas vencidas, sin recargo para la rehabilitación ni nueva
   inscripción. La suspensión impide viajar. El sistema señala el caso y
   Atención registra lo conversado presencialmente con la familia. Para
