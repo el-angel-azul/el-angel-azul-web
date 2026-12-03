@@ -1742,6 +1742,30 @@ async function handleAttention(req,res,url) {
  }
 }
 
+const businessDirectory = require('./lib/business-directory');
+
+async function handleBusinessDirectory(req,res,url,kind,session) {
+  if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
+  const canRead = kind==='productos' ? ['admin','vendedor'].includes(session.role) : ['admin','agencia'].includes(session.role);
+  const canWrite = canRead && session.role!=='vendedor';
+  if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
+  if (req.method==='POST' && requireSameOrigin(req,res)) return;
+  try {
+    if (req.method==='GET') return json(res,200,{ok:true,canWrite,...await businessDirectory.list(kind,url.searchParams)});
+    if (req.method==='POST') {
+      await businessDirectory.save(kind,await readJsonBody(req,10000),session.user);
+      return json(res,200,{ok:true});
+    }
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch (error) {
+    if (error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if (error.code==='23505') return json(res,409,{ok:false,error:'Ya existe un registro con esos datos.'});
+    if (error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración de este módulo.'});
+    throw error;
+  }
+}
+
 function createAppServer() {
   return http.createServer(async (req, res) => {
     res.req = req;
@@ -1782,6 +1806,8 @@ function createAppServer() {
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
+      const directory = /^\/api\/admin\/(?:comercial\/(productos)|turismo\/(reservas|proveedores))$/.exec(url.pathname);
+      if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2],attentionSession);
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
       if (url.pathname==='/api/admin/estado-sistema' && req.method==='GET') {
         if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el estado del sistema.'});

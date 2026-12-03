@@ -2694,3 +2694,19 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   con red demorada y la conservación de sección en cinco filtros.
   También se probaron Caja, Comercial, Operaciones, Liberados y
   Catálogo, y se recorrieron los destinos de Turismo con y sin cobros.
+
+### Productos estudiantiles, Reservas y Proveedores
+
+- Los tres accesos están conectados al menú. Productos reutiliza
+  `viajes` y el catálogo que lee Operaciones. Conserva la regla
+  vigente de un producto estudiantil por destino y nivel. Los
+  productos mixtos se consultan y se editan desde el catálogo
+  de Turismo Tradicional.
+- Reservas vincula el cliente, teléfono y cantidad de plazas con
+  un paquete. Las reservas pendientes no consumen cupo. Confirmar
+  valida el cupo configurado y mantiene los cobros en Caja. Los
+  proveedores guardan contacto, servicio, observaciones y estado.
+- La migración `0051` está preparada y se ejecutó en PGlite.
+  Chrome verificó altas, cambios de estado, persistencia al recargar,
+  vista móvil, acceso por rol, separación de unidades y el límite
+  de plazas. Ventas tiene acceso de lectura a Productos.

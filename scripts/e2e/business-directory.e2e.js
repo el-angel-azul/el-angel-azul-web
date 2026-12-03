@@ -1,0 +1,95 @@
+require('../helpers/sin-secretos');
+process.env.NODE_ENV='test';
+process.env.DATABASE_URL='pglite-en-memoria';
+process.env.EAA_POSTGRES_MIGRATION_ENABLED='true';
+process.env.EAA_ADMIN_PASSWORD='Prueba-directorios-admin-42';
+process.env.EAA_AGENTE1_PASSWORD='Prueba-directorios-ventas-42';
+process.env.EAA_VENTAS_USERS='agente1';
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+
+(async()=>{
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  let browser;
+  try {
+    const {rows:[pack]}=await pool.query(`insert into viajes(categoria,titulo,destino,estado)
+      values ('turismo','Paquete ficticio Iguazú','Iguazú','activo') returning id`);
+    await pool.query("insert into viajes_turismo_detalle(viaje_id,cupos,disponibilidad) values ($1,2,'disponible')",[pack.id]);
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const context=await browser.newContext({viewport:{width:1440,height:900}});
+    await context.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
+    await login(context,'admin',process.env.EAA_ADMIN_PASSWORD);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    await page.goto(base+'/admin/#/admin');
+    const menu=page.locator('.admin-business-sidebar');
+    const payloads=[
+      ['comercial','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
+      ['ventas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
+      ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios']
+    ];
+    for (const [category,label,item,fields,state,stateLabel,name] of payloads) {
+      if(item==='reserva') await menu.locator('[data-admin-unit]').selectOption('tradicional');
+      const group=menu.locator('[data-admin-category='+category+']');
+      await group.locator('summary').click();
+      await group.getByRole('link',{name:label,exact:true}).click();
+      const main=page.locator('[data-business-directory]');
+      await main.getByRole('heading',{name:label,exact:true}).waitFor();
+      await main.getByRole('button',{name:'Crear '+item,exact:true}).click();
+      const form=main.locator('[data-directory-form]');
+      for (const [key,value] of Object.entries(fields)) await form.locator('[name='+key+']').fill(value);
+      if(item==='reserva') await form.locator('[name=paquete_id]').selectOption(pack.id);
+      await form.getByRole('button',{name:'Guardar',exact:true}).click();
+      await main.getByText('Cambios guardados.',{exact:true}).waitFor();
+      const row=main.getByRole('row').filter({hasText:name});
+      await row.getByRole('button',{name:/Editar/}).click();
+      await form.locator('[name=estado]').selectOption(state);
+      await form.getByRole('button',{name:'Guardar',exact:true}).click();
+      await main.getByText('Cambios guardados.',{exact:true}).waitFor();
+      await page.reload();
+      await row.getByText(stateLabel,{exact:true}).waitFor();
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label);
+      await page.setViewportSize({width:1440,height:900});
+      console.log('ok | '+label+' accesible desde el menú, permite alta y edición, y conserva los datos al recargar');
+    }
+    const products=await context.request.get(base+'/api/admin/comercial/productos');
+    assert.equal(products.status(),200);
+    const [product]=(await products.json()).rows;
+    const academic=await context.request.get(base+'/api/admin/academico');
+    assert.equal(academic.status(),200);
+    assert.ok((await academic.json()).viajes.some(row=>row.id===product.id));
+    const directory=base+'/api/admin/turismo/reservas';
+    const reservation={id:require('node:crypto').randomUUID(),paquete_id:product.id,cliente:'Prueba',telefono:'12345',plazas:2,estado:'pendiente'};
+    assert.equal((await context.request.post(directory,{headers:{Origin:base},data:reservation})).status(),400);
+    const overCapacity=await context.request.post(directory,{headers:{Origin:base},
+      data:{...reservation,paquete_id:pack.id,estado:'confirmada'}});
+    assert.equal(overCapacity.status(),409);
+    assert.match((await overCapacity.json()).error,/plazas suficientes/);
+    assert.equal((await context.request.post(directory,{headers:{Origin:base},
+      data:{...reservation,paquete_id:pack.id}})).status(),200);
+    const selling=await browser.newContext();
+    await login(selling,'agente1',process.env.EAA_AGENTE1_PASSWORD);
+    assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);
+    assert.equal((await selling.request.post(base+'/api/admin/comercial/productos',{headers:{Origin:base},data:{}})).status(),403);
+    assert.equal((await selling.request.get(directory)).status(),403);
+    assert.equal(await pool.query('select 1 from pagos_manuales').then(result=>result.rows.length),0);
+    console.log('ok | Producto reutilizado por Operaciones, reserva limitada a paquetes de Turismo y permisos por perfil');
+  } finally {
+    await browser?.close();
+    await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+
+  async function login(context,username,password) {
+    const result=await context.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username,password}});
+    assert.equal(result.status(),200);
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});

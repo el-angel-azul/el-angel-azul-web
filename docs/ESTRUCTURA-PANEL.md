@@ -45,6 +45,8 @@ En pantallas pequeñas el menú empieza plegado.
   cuando se entra como Caja. Los accesos de clientes, ventas y reportes
   muestran el registro presencial, sus cobros y los importes por paquete.
   La Caja compartida conserva el historial de cierres por unidad.
+  Reservas registra cliente, contacto y plazas vinculadas al paquete.
+  Proveedores mantiene el directorio de contactos y servicios.
 - **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
   llevan a la información disponible en Estado del sistema. Las
   asignaciones de perfiles siguen en la configuración del servidor.
@@ -52,12 +54,10 @@ En pantallas pequeñas el menú empieza plegado.
 
 ## Submódulos pendientes
 
-- **Estudiantil.** Catálogo independiente de productos y gestión transversal
-  de transporte, hotelería y coordinadores. Los datos logísticos actuales
+- **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
 - **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
-  consultas, reservas, reporte de reservas, próximas salidas, pasajeros
-  y proveedores. La disponibilidad de cada paquete se edita en el catálogo.
+  consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
 - **Configuración.** Pantallas para sucursales, medios de pago, cuentas
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.

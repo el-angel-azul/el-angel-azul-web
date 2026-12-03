@@ -27,7 +27,7 @@ export const navigation = {
       ['Oportunidades comerciales', '/admin/comercial', commercial],
       ['Vendedores', '/admin/comercial?vista=reportes&seccion=vendedores', admin],
       ['Propuestas comerciales', '/admin/comercial?vista=propuestas', commercial],
-      ['Productos estudiantiles']
+      ['Productos estudiantiles', '/admin/comercial?vista=productos', commercial]
     ]],
     ['contratos', 'Contratos y grupos', 'groups', [
       ['Contratos grupales', '/admin/contratos', general],
@@ -81,12 +81,12 @@ export const navigation = {
     ['ventas', 'Ventas y reservas', 'groups', [
       ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],
       ['Consultas'],
-      ['Reservas'],
+      ['Reservas', '/admin/turismo?vista=reservas', general],
       ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas'],
       ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
-      ['Próximas salidas'], ['Pasajeros'], ['Proveedores']
+      ['Próximas salidas'], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
     ]],
     ['reportes', 'Reportes', 'reports', [
       ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],

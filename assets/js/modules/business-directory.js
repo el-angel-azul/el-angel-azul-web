@@ -1,0 +1,139 @@
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+const labels = {
+  activo:'Activo', inactivo:'Inactivo', borrador:'Borrador', revision:'En revisión',
+  pendiente:'Pendiente', confirmada:'Confirmada', cancelada:'Cancelada'
+};
+const modules = {
+  productos: {
+    title:'Productos estudiantiles', item:'producto', path:'/admin/comercial',
+    intro:'Consultá y administrá los viajes que usan los contratos y contingentes estudiantiles.',
+    fields:[['titulo','Nombre del producto',150,true],['destino','Destino',120,true],
+      ['nivel','Nivel',80],['anio','Año','year']],
+    columns:[['titulo','Producto'],['destino','Destino'],['nivel','Nivel'],['anio','Año'],['contratos','Contratos']],
+    states:['borrador','revision','activo','inactivo']
+  },
+  reservas: {
+    title:'Reservas', item:'reserva', path:'/admin/turismo',
+    intro:'Registrá los pedidos de plazas por paquete y seguí su estado. Los cobros se registran en Caja.',
+    fields:[['paquete_id','Paquete','package',true],['cliente','Cliente',150,true],
+      ['telefono','Teléfono','tel',true],['plazas','Plazas','count',true],['observaciones','Observaciones','notes']],
+    columns:[['cliente','Cliente'],['paquete','Paquete'],['telefono','Teléfono'],['plazas','Plazas']],
+    states:['pendiente','confirmada','cancelada']
+  },
+  proveedores: {
+    title:'Proveedores', item:'proveedor', path:'/admin/turismo',
+    intro:'Mantené los contactos y servicios de los proveedores de Turismo Tradicional.',
+    fields:[['nombre','Proveedor',150,true],['servicio','Servicio',100,true],
+      ['telefono','Teléfono','tel'],['email','Correo','email'],['observaciones','Observaciones','notes']],
+    columns:[['nombre','Proveedor'],['servicio','Servicio'],['telefono','Teléfono'],['email','Correo']],
+    states:['activo','inactivo']
+  }
+};
+
+const option = (value, label, current) => `<option value="${esc(value)}" ${String(current)===String(value)?'selected':''}>${esc(label)}</option>`;
+
+function field([key,label,type,required], row, packages) {
+  const value = row?.[key] ?? (key==='plazas'?1:'');
+  const attributes = `name="${key}" ${required?'required':''}`;
+  let control;
+  if (type==='package') {
+    const previous = row && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:row.paquete+' (inactivo)'}] : [];
+    control = `<select ${attributes}>${option('','Elegí un paquete',value)}${[...previous,...packages].map(pack=>option(pack.id,pack.titulo,value)).join('')}</select>`;
+  } else if (type==='notes') {
+    control = `<textarea ${attributes} maxlength="1000" rows="3">${esc(value)}</textarea>`;
+  } else {
+    const rules = {year:'type="number" min="1900" max="2199"',count:'type="number" min="1" max="500"',
+      email:'type="email" maxlength="150"',tel:'type="tel" maxlength="60"'};
+    control = `<input ${attributes} ${rules[type] || `maxlength="${type}"`} value="${esc(value)}">`;
+  }
+  return `<label>${label}${control}</label>`;
+}
+
+async function request(url, body) {
+  const response = await fetch(url, body ? {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  } : {cache:'no-store'});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'No pudimos completar la operación.');
+  return data;
+}
+
+export async function mountBusinessDirectory(root, kind, params) {
+  const config = modules[kind];
+  const endpoint = '/api'+config.path+'/'+kind;
+  const filters = Object.fromEntries(['q','estado','offset'].filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
+  const href = values => '#'+config.path+'?'+new URLSearchParams({vista:kind,...values});
+  const heading = `<header class="at-page-head"><div><h1>${config.title}</h1><p>${config.intro}</p></div></header>`;
+  const offset = Number(filters.offset || 0);
+
+  async function load(message='') {
+    root.innerHTML = heading+'<p role="status">Cargando registros…</p>';
+    let data;
+    try { data = await request(endpoint+'?'+new URLSearchParams(filters)); }
+    catch (error) {
+      if (!root.isConnected) return;
+      root.innerHTML = heading+'<p role="alert"></p><button class="at-button at-secondary" type="button">Volver a consultar</button>';
+      root.querySelector('[role=alert]').textContent = error.message;
+      root.querySelector('button').onclick = () => load();
+      return;
+    }
+    if (!root.isConnected) return;
+    const {rows, next, options, canWrite} = data;
+    const canCreate = canWrite && (kind!=='reservas' || options.length>0);
+    root.innerHTML = heading+`
+      <p role="status">${esc(message)}</p>
+      <form class="at-search" data-directory-filter>
+        <label>Buscar<input type="search" name="q" maxlength="100" value="${esc(filters.q)}"></label>
+        <label>Estado<select name="estado">${option('','Todos',filters.estado||'')}${config.states.map(state=>option(state,labels[state],filters.estado)).join('')}</select></label>
+        <button class="at-button" type="submit">Filtrar</button>
+        ${canCreate?`<button class="at-button at-secondary" type="button" data-directory-create>Crear ${config.item}</button>`:''}
+      </form>
+      ${canWrite&&kind==='reservas'&&!canCreate?'<p>Activá un paquete en el catálogo antes de crear una reserva.</p>':''}
+      <div data-directory-editor></div>
+      ${rows.length?`<div class="at-table-scroll" tabindex="0" role="region" aria-label="${config.title}">
+        <table><thead><tr>${config.columns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th scope="col">Estado</th>${canWrite?'<th scope="col">Acciones</th>':''}</tr></thead>
+        <tbody>${rows.map(row=>`<tr>${config.columns.map(([key])=>`<td>${esc(row[key] ?? '—')}</td>`).join('')}<td>${esc(labels[row.estado])}</td>
+          ${canWrite?`<td>${row.categoria==='mixto'?'<span>Gestionado en Catálogo</span>':`<button type="button" class="at-button at-secondary" data-directory-edit="${esc(row.id)}" aria-label="Editar ${esc(row[config.columns[0][0]])}">Editar</button>`}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p>No encontramos registros para esta búsqueda.</p>'}
+      <nav aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
+      ${next!==null?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:next}))}">Siguiente</a>`:''}</nav>`;
+    root.querySelector('[data-directory-filter]').onsubmit = event => {
+      event.preventDefault();
+      location.hash = href(Object.fromEntries(new FormData(event.currentTarget)));
+    };
+    const editor=root.querySelector('[data-directory-editor]');
+    function edit(row, trigger) {
+      const id = row?.id || crypto.randomUUID();
+      editor.innerHTML = `<form class="admin-pasajeros-form" data-directory-form>
+        <fieldset class="admin-payment-fields"><legend>${row?'Editar':'Crear'} ${config.item}</legend>
+        ${config.fields.map(def=>field(def,row,options)).join('')}
+        <label>Estado<select name="estado">${config.states.map(state=>option(state,labels[state],row?.estado || config.states[0])).join('')}</select></label>
+        <div><button class="at-button" type="submit">Guardar</button>
+        <button class="at-button at-secondary" type="button" data-directory-cancel>Cancelar</button></div>
+        </fieldset><p role="alert"></p></form>`;
+      const form=editor.querySelector('form');
+      const fields=form.querySelector('fieldset');
+      form.querySelector('input,select')?.focus();
+      form.querySelector('[data-directory-cancel]').onclick=()=>{editor.replaceChildren();trigger.focus();};
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if (fields.disabled) return;
+        const body={...Object.fromEntries(new FormData(form)),id,...(row?{version:row.version}:{})};
+        fields.disabled=true;
+        form.querySelector('[role=alert]').textContent='';
+        try {
+          await request(endpoint,body);
+          if (root.isConnected) await load('Cambios guardados.');
+        } catch (error) {
+          if (form.isConnected) form.querySelector('[role=alert]').textContent=error.message;
+        } finally {fields.disabled=false;}
+      };
+    }
+    root.querySelector('[data-directory-create]')?.addEventListener('click',event=>edit(null,event.currentTarget));
+    for (const button of root.querySelectorAll('[data-directory-edit]')) {
+      button.onclick=()=>edit(rows.find(row=>row.id===button.dataset.directoryEdit),button);
+    }
+  }
+  await load();
+}
