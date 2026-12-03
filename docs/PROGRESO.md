@@ -2388,3 +2388,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Administración en Atención. Tras anular el cobro ficticio en Caja,
   ambas pantallas volvieron a mostrar el saldo anterior. Atención
   conservó el cobro como anulado. Pasaron los nueve recorridos de Caja.
+
+### Permisos de fichas médicas y comprobantes
+
+- La matriz HTTP de los seis perfiles verifica el acceso directo a la
+  ficha médica, su PDF y el comprobante de Caja. Se usó un registro
+  inexistente: los perfiles habilitados reciben 404 y los que carecen
+  del permiso reciben 403. Pasó en PGlite y PostgreSQL descartable.
+- Los roles definitivos de Gerencia y Administración y Contabilidad
+  siguen pendientes de confirmación de la agencia.

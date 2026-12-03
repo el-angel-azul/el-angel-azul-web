@@ -76,6 +76,15 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
         const response=await get(path);
         assert.equal(response.status,allowed?200:403,role+' '+path);
       }
+      const medical='/api/admin/pasajeros/'+record+'/ficha-medica';
+      const canReadMedical=role==='admin'||role==='agencia';
+      for (const path of [medical,medical+'.pdf']) {
+        const response=await get(path);
+        assert.equal(response.status,canReadMedical?404:403,role+' '+path);
+      }
+      const receipt='/api/admin/pagos/'+record+'/comprobante.pdf';
+      const canReadReceipt=['admin','agencia','caja'].includes(role);
+      assert.equal((await get(receipt)).status,canReadReceipt?404:403,role+' '+receipt);
       const passenger='/api/admin/atencion/pasajeros/'+record;
       const sensitiveActions=[
         ...['decision','aplicar','reemplazar'].map(action=>`refinanciaciones/${record}/${action}`),
