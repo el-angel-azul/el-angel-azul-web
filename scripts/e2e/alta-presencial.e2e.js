@@ -99,8 +99,11 @@ async function run(){
       select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,i.plan_pago_id,$2 from fichas_adhesion f
       join inscripciones i on i.id=f.inscripcion_id where f.id=$1 returning id`,
       [submitted.id,`Creado desde ficha de adhesión ${submitted.id}.`]);
-    await page.locator('[data-at-search] select[name=estado]').selectOption('aprobacion_parcial');
-    await page.getByRole('button',{name:'Buscar'}).click();
+    await page.goto(origin+'/admin/#/admin/atencion');
+    const openPartial=page.getByRole('link',{name:/Aprobaciones incompletas/});
+    assert.match(await openPartial.innerText(),/1/);
+    await openPartial.click();
+    assert.equal(await page.locator('[data-at-search] select[name=estado]').inputValue(),'aprobacion_parcial');
     await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
     await page.getByText(/Una aprobación anterior guardó al pasajero/).waitFor();
     assert.equal(await page.locator('[data-at-review] option[value="aprobada"]').count(),0);

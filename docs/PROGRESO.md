@@ -2111,3 +2111,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Inscripciones, el aviso en el detalle y el enlace al pasajero
   existente. La opción de aprobar y habilitar la cuenta se oculta
   mientras el caso necesita revisión. Pasó la suite de alta presencial.
+- El inicio de Atención muestra el número de aprobaciones incompletas
+  y abre la bandeja filtrada cuando hay casos pendientes. El conteo
+  y el listado usan la misma condición. Chrome comprobó el aviso
+  y la apertura del pasajero ficticio desde el inicio.
