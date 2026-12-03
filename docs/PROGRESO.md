@@ -1005,3 +1005,7 @@ Datos y tutor muestra la salida asignada, su vigencia y las fechas del contingen
 ### Búsqueda del pasajero desde los datos del tutor
 
 Atención encuentra pasajeros por nombre, apellido, DNI o CUIL del responsable vinculado. Los documentos admiten el formato con separadores. También se incorporaron el contrato individual y el número de cliente a la búsqueda. En Chrome se comprobó que el CUIL ficticio con guiones devuelve los tres pasajeros vinculados sin duplicarlos. Pasaron los 19 tests de Atención.
+
+### Búsqueda en Caja por tutor y contrato individual
+
+Caja admite el CUIL o DNI con separadores y el nombre del tutor en ambos órdenes. El contrato individual y el número de cliente permiten acotar la búsqueda. Con datos ficticios, Chrome encontró los tres pasajeros de una familia por CUIL y abrió solo a la pasajera del contrato 66727-01. Pasaron las seis comprobaciones de Caja y la prueba de conciliación.

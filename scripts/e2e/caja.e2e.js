@@ -36,8 +36,15 @@ async function run() {
     const desk=page.locator('[data-cash-desk]');
     const client=page.locator('[data-cash-client]');
     await page.goto(origin+'/admin/#/admin/caja');
-    await client.getByRole('searchbox').fill('66727');
+    await client.getByRole('searchbox').fill('20-12345678-6');
     await client.getByRole('button',{name:'Buscar'}).click();
+    await client.getByRole('link',{name:/Lucía/}).waitFor();
+    assert.equal(await client.getByRole('link',{name:/Demo Villa Carlos Paz/}).count(),3);
+    await client.getByRole('searchbox').fill('66727-01');
+    await client.getByRole('button',{name:'Buscar'}).click();
+    await client.getByRole('link',{name:/Bruno/}).waitFor({state:'hidden'});
+    await client.getByRole('link',{name:/Lucía/}).waitFor();
+    assert.equal(await client.getByRole('link',{name:/Demo Villa Carlos Paz/}).count(),1);
     await client.getByRole('link',{name:/Lucía/}).click();
     const collection=client.locator('[data-collect]');
     await collection.waitFor();

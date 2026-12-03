@@ -145,7 +145,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
     <form class="at-search"><label>Tutor, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
       <button type="submit" class="at-button">Buscar</button></form>
     ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
-      <br>${escape([p.tutor,p.colegio,p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}
+      <br>${escape([p.tutor,p.colegio,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}
     ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
     ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;
   client.querySelector('form').onsubmit=event=>{
