@@ -153,6 +153,29 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'11'}})).status,200);
     assert.deepEqual((await current()).esperado,{ARS:'1100'});
 
+    const cierres = root+'/cierres';
+    assert.equal((await call(cierres,undefined,'')).status,401);
+    for (const query of ['?desde=2027-02-30','?desde=2027-08-02&hasta=2027-08-01','?pagina=0']) {
+      assert.equal((await call(cierres+query)).status,400);
+    }
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      select gen_random_uuid(),timestamp with time zone '2027-08-02 02:00Z','ficticio','{}',
+        timestamp with time zone '2027-08-02 02:59Z','ficticio',$1::jsonb from generate_series(1,22)`,
+      [JSON.stringify(history[0].arqueo)]);
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2027-08-02 02:55Z','ficticio','{}','2027-08-02 03:00Z','ficticio',$1::jsonb)`,
+      [JSON.stringify(history[0].arqueo)]);
+    const range = cierres+'?desde=2027-08-01&hasta=2027-08-01';
+    const first = await (await call(range)).json();
+    const second = await (await call(range+'&pagina=2')).json();
+    assert.equal(first.haySiguiente,true);
+    assert.equal(second.haySiguiente,false);
+    assert.equal(first.cierres.length,20);
+    assert.equal(second.cierres.length,2);
+    assert.equal(new Set([...first.cierres,...second.cierres].map(row=>row.id)).size,22);
+    assert.ok([...first.cierres,...second.cierres].every(row=>new Date(row.cerrada_en).toISOString()==='2027-08-02T02:59:00.000Z'));
+    assert.deepEqual(first.cierres[0].arqueo,history[0].arqueo);
+
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));
     await pool.close();

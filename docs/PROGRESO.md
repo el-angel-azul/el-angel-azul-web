@@ -303,3 +303,12 @@ registros históricos. Caja y el cierre muestran los ingresos separados por
 medio y moneda, y el arqueo físico sigue contando solo el efectivo. Los
 comprobantes identifican el medio registrado. Esto registra cobros
 presenciales ya realizados y no inicia transacciones con los proveedores.
+
+### Historial de cierres de Caja
+
+Caja permite buscar los cierres por fecha local de Argentina, con un extremo
+o con ambos, y recorrerlos de a 20. Conserva el arqueo de cada turno con sus
+medios de cobro, egresos y devoluciones. El índice 0034 cubre el orden del
+historial. La suite local pasó 314/314 y comprueba acceso, fechas inválidas,
+límite de medianoche y paginación sin duplicados con cierres simultáneos.
+La demo 3083 incluye un cierre ficticio creado desde la API local.

@@ -151,6 +151,59 @@ function refundList(rows = []) {
   return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
 }
 
+function closedSession(session) {
+  const {arqueo} = session;
+  const counts = Object.entries(arqueo.contado).map(([code,counted])=>`
+    <li>${escape(code)} · Esperado ${amount(arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(arqueo.diferencia[code])}</li>`);
+  const income = arqueo.ingresos.map(row=>`
+    <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
+  const expenses = (arqueo.egresos || []).map(row=>`
+    <li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`);
+  return `<details>
+    <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
+    <ul>${counts.join('')}</ul>
+    <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
+    <h4>Egresos</h4><ul>${expenses.join('') || '<li>Sin egresos</li>'}</ul>
+    <h4>Devoluciones</h4>${refundList(arqueo.devoluciones)}
+  </details>`;
+}
+
+function bindHistory(panel) {
+  const form = panel.querySelector('form');
+  const results = panel.querySelector('[data-cash-history-results]');
+  let filters = new URLSearchParams();
+  let searched = false;
+
+  async function search(page) {
+    searched = true;
+    form.querySelector('fieldset').disabled = true;
+    results.textContent = 'Consultando cierres…';
+    try {
+      const query = new URLSearchParams(filters);
+      query.set('pagina',page);
+      const {cierres,pagina,haySiguiente} = await request('/cierres?'+query);
+      results.innerHTML = `${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+        <p>Página ${pagina}</p>
+        ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
+        ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
+      results.querySelector('[data-cash-prev]')?.addEventListener('click',()=>void search(pagina-1));
+      results.querySelector('[data-cash-next]')?.addEventListener('click',()=>void search(pagina+1));
+    } catch (error) {
+      results.textContent = error.message;
+    } finally {
+      form.querySelector('fieldset').disabled = false;
+    }
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    filters = new URLSearchParams(new FormData(form));
+    void search(1);
+  };
+  panel.ontoggle = () => {
+    if (panel.open && !searched) void search(1);
+  };
+}
+
 export async function mountCashRegister(root, onSession) {
   const heading = '<h2>Caja</h2>';
   let operationId = crypto.randomUUID();
@@ -158,7 +211,7 @@ export async function mountCashRegister(root, onSession) {
   async function refresh(message = '') {
     if (!root.isConnected) return;
     try {
-      const [{actual,historial,correcciones},{devoluciones}] = await Promise.all([request(''),request('/devoluciones')]);
+      const [{actual,correcciones},{devoluciones}] = await Promise.all([request(''),request('/devoluciones')]);
       if (!root.isConnected) return;
       onSession(actual?.id || '');
       root.innerHTML = heading + `
@@ -208,8 +261,17 @@ export async function mountCashRegister(root, onSession) {
             ${escape(row.moneda)} ${amount(row.monto_centavos)} · Cierre: ${escape(date(row.cerrada_en))}<br>
             ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}</li>`).join('')}
         </ul></details>` : ''}
-        <h3>Últimos cierres</h3>
-        ${historial.length ? historial.map(session=>`<details><summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary><ul>${Object.entries(session.arqueo.contado).map(([code,counted])=>`<li>${escape(code)} · Esperado ${amount(session.arqueo.esperado[code] || 0)} · Contado ${amount(counted)} · Diferencia ${amount(session.arqueo.diferencia[code])}</li>`).join('')}</ul><h4>Ingresos</h4><ul>${session.arqueo.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('') || '<li>Sin ingresos</li>'}</ul><h4>Egresos</h4><ul>${(session.arqueo.egresos || []).map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`).join('') || '<li>Sin egresos</li>'}</ul><h4>Devoluciones</h4>${refundList(session.arqueo.devoluciones)}</details>`).join('') : '<p>Todavía no hay cierres.</p>'}`;
+        <details data-cash-history>
+          <summary>Historial de cierres</summary>
+          <form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+            <legend>Filtrar por fecha de cierre</legend>
+            <label>Desde<input type="date" name="desde"></label>
+            <label>Hasta<input type="date" name="hasta"></label>
+            <div><button type="submit" class="admin-pasajeros-primary">Buscar cierres</button></div>
+          </fieldset></form>
+          <div data-cash-history-results aria-live="polite"></div>
+        </details>`;
+      bindHistory(root.querySelector('[data-cash-history]'));
       const proofPanel = root.querySelector('[data-cash-proofs]');
       proofPanel.ontoggle = () => {
         if (proofPanel.open) void showPaymentEvidence(proofPanel.querySelector('div'));
@@ -246,7 +308,8 @@ export async function mountCashRegister(root, onSession) {
             fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
             await request(action,body);
             operationId = crypto.randomUUID();
-            await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Últimos cierres.' }[action]);
+            await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
+            if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;
           } catch (failure) {
             error.textContent = failure.message;
           } finally {

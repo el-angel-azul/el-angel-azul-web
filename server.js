@@ -1273,6 +1273,7 @@ async function handleCashRegister(req, res, url) {
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, {ok:false,error:"Caja requiere la base de datos habilitada."});
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   if (req.method === "GET" && url.pathname === "/api/admin/caja") return json(res, 200, {ok:true,...await cashRegister.status()});
+  if (req.method === "GET" && url.pathname === "/api/admin/caja/cierres") return json(res,200,{ok:true,...await cashRegister.closedSessions(url.searchParams)});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/devoluciones") return json(res,200,{ok:true,devoluciones:await cashRegister.pendingRefunds()});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,transferencias:await cashRegister.transfers()});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/comprobantes") return json(res,200,{ok:true,comprobantes:await documents.paymentEvidence()});
