@@ -1,4 +1,4 @@
-import {mountCashRegister} from './cash-register.js?v=12';
+import {mountCashRegister} from './cash-register.js?v=13';
 
 const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({

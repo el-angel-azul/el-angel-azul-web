@@ -167,17 +167,22 @@ function cashCountTable(initial, expected, closing) {
   </table></div>`;
 }
 
+function expenseList(rows) {
+  if (!rows?.length) return '<p>Todavía no hay egresos.</p>';
+  return `<ul>${rows.map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}
+    ${row.referencia ? ` · Ref. ${escape(row.referencia)}` : ''}
+    ${row.actor ? ` · ${escape(row.actor)}` : ''}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>`;
+}
+
 function closedSession(session) {
   const {arqueo} = session;
   const income = arqueo.ingresos.map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
-  const expenses = (arqueo.egresos || []).map(row=>`
-    <li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}</li>`);
   return `<details>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
     ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
     <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
-    <h4>Egresos</h4><ul>${expenses.join('') || '<li>Sin egresos</li>'}</ul>
+    <h4>Egresos</h4>${expenseList(arqueo.egresos)}
     <h4>Devoluciones</h4>${refundList(arqueo.devoluciones)}
   </details>`;
 }
@@ -261,12 +266,13 @@ export async function mountCashRegister(root, onSession) {
           <h3>Ingresos registrados</h3>
           ${actual.ingresos.length ? `<ul>${actual.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>` : '<p>Todavía no hay ingresos vinculados.</p>'}
           <h3>Egresos de efectivo</h3>
-          ${actual.egresos.length ? `<ul>${actual.egresos.map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.actor)}</li>`).join('')}</ul>` : '<p>Todavía no hay egresos.</p>'}
+          ${expenseList(actual.egresos)}
           <form data-cash-action="/egreso" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Registrar egreso</legend>
             <label>Moneda<select name="moneda" required>${Object.keys(actual.esperado).map(code=>`<option>${escape(code)}</option>`).join('')}</select></label>
             <label>Importe<input name="monto" inputmode="decimal" required></label>
             <label>Concepto<input name="concepto" minlength="3" maxlength="200" required></label>
+            <label>Referencia o número de comprobante (opcional)<input name="referencia" maxlength="120"></label>
             <div><button type="submit" class="admin-pasajeros-primary">Guardar egreso</button></div>
           </fieldset><p role="alert"></p></form>
           <h3>Devoluciones estudiantiles</h3>

@@ -90,6 +90,7 @@ async function run() {
     await expense.getByLabel('Moneda').selectOption('ARS');
     await expense.getByLabel('Importe').fill('30');
     await expense.getByLabel('Concepto').fill('Combustible ficticio');
+    await expense.getByLabel('Referencia o número de comprobante (opcional)').fill('REC-FICTICIO-011');
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await desk.getByText('Egreso guardado.',{exact:true}).waitFor();
     const closing=desk.locator('[data-cash-action="/cerrar"]');
@@ -104,6 +105,8 @@ async function run() {
 
     const shift=desk.locator('[data-cash-history-results] details').first();
     await shift.locator('summary').click();
+    const expenseRecord=shift.getByRole('listitem').filter({hasText:'Combustible ficticio'});
+    assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
     assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
 

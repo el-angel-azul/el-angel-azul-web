@@ -907,3 +907,7 @@ Mi viaje explica que para volver a estar habilitado hay que regularizar las cuot
 ### Saldo de apertura y arqueo por moneda
 
 Caja muestra el efectivo inicial y esperado por moneda durante el turno. El historial recupera el saldo inicial guardado y lo muestra junto con el esperado, el contado y la diferencia. La prueba en Chrome verificó que una moneda incorporada durante el turno abre en cero y que el historial conserva la apertura de ARS 1.000,00, un efectivo esperado de ARS 1.070,00 y un faltante de ARS 1,00. Pasaron las cuatro comprobaciones de Caja en Chrome y la prueba de conciliación en PGlite.
+
+### Referencia de los egresos de Caja
+
+Caja permite anotar una referencia o número de comprobante al registrar un egreso. El turno abierto y su cierre muestran el concepto, importe, referencia, operador y fecha. La migración 0049 agrega el campo con valor vacío para los egresos anteriores. Se aplicó únicamente en PGlite. En Chrome, el egreso ficticio de combustible conservó su referencia y operador en el cierre, y las cuatro comprobaciones de Caja pasaron.
