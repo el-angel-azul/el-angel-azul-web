@@ -59,13 +59,14 @@ async function seed(context){
   await rule.getByText('Último vencimiento de las cuentas activas: 2027-02-10.').waitFor();
   await rule.locator('[name=calendarioHasta]').fill('2027-01-31');
   await rule.getByText(/El calendario termina antes del último vencimiento/).waitFor();
-  await rule.locator('[name=calendarioHasta]').fill('2027-12-31');
+  await rule.locator('[name=calendarioHasta]').fill('2027-02-10');
   await rule.locator('[data-mora-coverage]').waitFor({state:'hidden'});
-  await rule.locator('[name=feriados]').fill('2027-03-10\n2027-02-10\n2027-02-10');
+  await rule.locator('[name=feriados]').fill('2027-02-10\n2027-01-11\n2027-02-10');
   await rule.getByRole('button',{name:'Guardar regla de mora'}).click();
   await panel.getByText('Feriados registrados (2)',{exact:true}).click();
   assert.deepEqual(await panel.locator('[data-mora-rules] details li').allTextContents(),
-    ['2027-02-10','2027-03-10']);
+    ['2027-01-11','2027-02-10']);
+  await panel.getByText('Falta cobertura para calcular el plazo de mora de la cuota del 2027-02-10.').waitFor();
   await panel.evaluate(node=>node.open=false);
  });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{

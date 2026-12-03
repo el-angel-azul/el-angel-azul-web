@@ -2265,3 +2265,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   propuesta es anterior, avisa que falta cubrir otro tramo. La referencia
   no certifica que estén cargados todos los feriados ni que se cubra el
   plazo posterior al último vencimiento. Pasaron los 11 casos en Chrome.
+- Cuentas comprueba el calendario guardado con el mismo cálculo de días
+  hábiles que usa la suspensión. Muestra el próximo primer vencimiento
+  cuyo plazo no puede calcularse con las reglas registradas. Chrome
+  verificó el aviso cuando el calendario termina el mismo día de la
+  última cuota ficticia. Pasaron los 11 casos de Cuentas.

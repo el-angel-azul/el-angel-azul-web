@@ -71,13 +71,14 @@
         const path = '/api/admin/finanzas/mora/contratos/'+encodeURIComponent(contractId);
         panel.innerHTML = '<p role="status">Consultando reglas de mora…</p>';
         try {
-          const {reglas,ultimo_vencimiento:ultimoVencimiento} = await request(path);
+          const {reglas,ultimo_vencimiento:ultimoVencimiento,proximo_vencimiento_sin_cobertura:sinCobertura} = await request(path);
           if (!panel.isConnected || current!==ruleRequest) return;
           panel.innerHTML = `${reglas.length?`<ul>${reglas.map(row=>`<li>
             Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}
             ${row.feriados?.length?`<details><summary>Feriados registrados (${row.feriados.length})</summary>
             <ul>${row.feriados.map(holiday=>`<li>${escape(holiday)}</li>`).join('')}</ul></details>`:
               '<span> · Sin feriados registrados</span>'}</li>`).join('')}</ul>`:'<p>Todavía no hay reglas de mora para este contrato.</p>'}
+            ${sinCobertura?`<p role="status">Falta cobertura para calcular el plazo de mora de la cuota del ${escape(sinCobertura)}.</p>`:''}
             <form data-mora-rule class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
               <label>Vigencia desde<input type="date" name="vigenteDesde" required></label>
               <label>Calendario verificado hasta<input type="date" name="calendarioHasta" required></label>
