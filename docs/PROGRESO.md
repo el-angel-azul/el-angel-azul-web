@@ -2163,3 +2163,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   publicado coincide por SHA-256 con la local. Las 76 reglas con
   selectores `admin-login` de la hoja principal son idénticas.
   El panel con sesión todavía requiere una comparación visual.
+- En Chrome, el acceso publicado y el local compartían dimensiones pero
+  la lista de módulos del escritorio había crecido en la rama local.
+  La lista previa al inicio de sesión vuelve a mostrar los seis módulos
+  de Hostinger. Las capturas del recuadro coinciden por SHA-256 a
+  1440 y 390 px. La comparación del panel autenticado sigue pendiente.

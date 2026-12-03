@@ -2288,6 +2288,8 @@
 
       function renderAdminLogin(errorMessage = "") {
         document.body?.setAttribute("data-app-entry", "admin");
+        const highlights = ["fichas", "colegios", "pasajeros", "pagos", "turismo", "configuracion"]
+          .map(id => adminModules.find(module => module.id === id));
         document.getElementById("app").innerHTML = `
           <div class="admin-login-screen">
             <section class="admin-login-card" aria-label="Acceso interno El Ángel Azul">
@@ -2302,7 +2304,7 @@
                   <p>Operá inscripciones, pasajeros, pagos y turismo desde un panel privado.</p>
                 </div>
                 <div class="admin-login-highlights" aria-label="Módulos disponibles">
-                  ${adminModules.filter((module) => module.id !== "home").map((module) => `<span>${adminIconSvg(module.icon)}${escapeHtml(module.label)}</span>`).join("")}
+                  ${highlights.map((module) => `<span>${adminIconSvg(module.icon)}${escapeHtml(module.id === "turismo" ? "Turismo web" : module.label)}</span>`).join("")}
                 </div>
                 <p class="admin-login-footer">© El Ángel Azul · Acceso restringido</p>
               </div>
