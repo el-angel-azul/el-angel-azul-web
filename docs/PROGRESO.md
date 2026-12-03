@@ -2404,3 +2404,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   de la ficha médica. La sesión restaurada descarga el PDF propio y
   recibe 404 para el pasajero ajeno. El mismo recorrido recupera la
   chequera, los comprobantes, el arqueo y la auditoría del turno.
+
+### Búsqueda con la línea completa del comprobante
+
+- Estudiantil y Turismo aceptan el identificador del cobro con o sin
+  el rótulo «Movimiento:». Chrome probó la búsqueda pegando la línea
+  completa en ambas unidades. Pasaron los nueve recorridos y la prueba
+  de Caja en PostgreSQL temporal.

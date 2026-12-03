@@ -298,7 +298,7 @@ async function run() {
     await tourismRow.waitFor();
     const tourismReceipt=await tourismRow.getByRole('link',{name:'Descargar comprobante'}).getAttribute('href');
     const movement=tourismReceipt.split('/').at(-2);
-    await filter.getByRole('searchbox').fill(movement);
+    await filter.getByRole('searchbox').fill('Movimiento: '+movement);
     await filter.getByRole('button',{name:'Buscar cobros'}).click();
     await tourismRow.getByText('Movimiento: '+movement,{exact:true}).waitFor();
     assert.equal(await tourismRow.count(),1);
@@ -501,7 +501,7 @@ async function run() {
     console.log('ok | Caja cobra e imputa la cuota vencida y rehabilita al pasajero');
     await page.goto(origin+'/admin/#/admin/caja');
     await client.getByRole('heading',{name:'Buscar pasajero para cobrar'}).waitFor();
-    await client.getByRole('searchbox').fill(studentMovement);
+    await client.getByRole('searchbox').fill('Movimiento: '+studentMovement);
     await client.getByRole('button',{name:'Buscar',exact:true}).click();
     await client.getByRole('link',{name:/Lucía/}).click();
     await client.getByRole('heading',{name:/Lucía/}).waitFor();
