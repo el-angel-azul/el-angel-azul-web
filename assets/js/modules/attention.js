@@ -128,13 +128,15 @@
             <small>${esc(states[row.estado])} · ${row.inscripcion_abierta?'Adhesión abierta':'Adhesión cerrada'}</small></td>
             <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
             <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
-            <td>${esc(sellers[row.vendedor]||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td></tr>`);
+            <td>${esc(sellers[row.vendedor]||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td>
+            <td>${row.cuentas?`<strong>${money(row.pendiente)}</strong><small>Pendiente · ${money(row.pagado)} cobrado</small>
+              ${BigInt(row.favor)>0n?`<small>${money(row.favor)} a favor</small>`:''}`:'Sin cuentas vigentes'}</td></tr>`);
           if (!show(`<section class="at-section"><h1>Contratos grupales</h1>
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
               <button type="submit" class="at-button">Filtrar</button></form>
-            ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros'],rows):'<p>No hay contratos con estos filtros.</p>'}
+            ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros','Estado de cuenta'],rows):'<p>No hay contratos con estos filtros.</p>'}
             ${pager(params,data.next)}</section>`)) return;
           content.querySelector('form').onsubmit=event=>{
             event.preventDefault();

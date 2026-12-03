@@ -397,3 +397,11 @@ ficha nueva mantiene sus reglas de elegibilidad independientes.
 Suite local 318/318. Se comprobó un contrato inactivo con adhesiones
 cerradas y su filtro por vendedor. En la demo 3090 se verificó la búsqueda
 por código y el acceso al detalle.
+
+### Estado financiero en el listado de contratos
+
+El listado muestra saldo pendiente, cobrado y crédito de cada contrato.
+Comparte el cálculo de la cuenta grupal y distingue contratos sin cuentas
+vigentes. Suma deuda y crédito por separado por pasajero y excluye bajas
+ejecutadas. Suite local 318/318. En la demo 3091 se comprobó que el saldo
+del contrato ficticio 66727 coincide en ambas pantallas.
