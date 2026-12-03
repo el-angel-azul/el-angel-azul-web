@@ -1039,3 +1039,7 @@ El inicio estudiantil cuenta las solicitudes por decidir y las autorizadas que a
 ### Acceso directo a transferencias desde el tablero
 
 Inicio estudiantil muestra cuántos comprobantes de transferencia esperan revisión. La alerta abre Comprobantes recibidos en Caja, y el indicador de transferencias abre Conciliación. Chrome verificó ambos accesos y que un comprobante ficticio deja de contarse como pendiente al aprobarlo. Pasaron las 18 comprobaciones del portal.
+
+### Actividad administrativa reciente
+
+El tablero incorpora los eventos de bajas, refinanciaciones y rehabilitaciones por Caja y enlaza al expediente o cuenta correspondiente. La consulta usa los eventos guardados por cada operación. En Chrome se verificaron los enlaces de una baja ejecutada y una refinanciación aplicada. Pasó también la prueba de conciliación y tablero en PGlite.

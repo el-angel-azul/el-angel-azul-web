@@ -7,14 +7,29 @@ const destinations={
   ficha_adhesion: ['Inscripción',attention+'fichas'],
   contrato_grupal: ['Contrato grupal',attention+'cuenta-grupal'],
   caja: ['Caja','#/admin/caja'],
-  pago_manual: ['Cobro','#/admin/caja']
+  pago_manual: ['Cobro','#/admin/caja'],
+  solicitud_baja: ['Baja',attention+'bajas','bajas'],
+  solicitud_refinanciacion: ['Refinanciación',attention+'refinanciaciones','refinanciaciones'],
+  pasajero: ['Pasajero',attention+'pasajeros','cuenta']
 };
 const actions={
   abrir:'Apertura',cerrar:'Cierre',egreso:'Egreso registrado',registrar_devolucion:'Devolución registrada',
   crear:'Registrado',anular:'Anulado',corregir_cobro_cerrado:'Corrección de cierre',conciliar_transferencia:'Transferencia conciliada',
-  revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',rechazada:'Rechazada',duplicada:'Duplicada',
+  revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',duplicada:'Duplicada',
+  registrar:'Solicitud registrada',autorizada:'Autorización registrada',rechazada:'Solicitud rechazada',
+  aplicar:'Aplicada',reemplazar_autorizacion:'Autorización reemplazada',registrar_autorizacion:'Autorización registrada',
+  registrar_rechazo:'Solicitud rechazada',preparar_liquidacion:'Liquidación preparada',aprobar_liquidacion:'Liquidación aprobada',
+  ejecutar_baja:'Baja ejecutada',rehabilitar_viaje:'Rehabilitado para viajar',
   actualizar_suscriptores:'Suscriptores actualizados',registrar_condiciones_firmadas:'Condiciones firmadas registradas',registrar_adenda_firmada:'Adenda firmada registrada'
 };
+
+function activityLink(event) {
+  const [label,fallback,section]=destinations[event.entidad];
+  const href=event.pasajero_id&&section
+    ?attention+'pasajeros&'+new URLSearchParams({id:event.pasajero_id,seccion:section})
+    :fallback;
+  return `<a href="${escape(href)}">${label} · ${escape(actions[event.accion]||event.accion.replaceAll('_',' '))}</a>`;
+}
 
 export async function mountStudentDashboard(root,renderShell) {
   renderShell('<section class="admin-turismo-panel admin-overview"><h1>Inicio estudiantil</h1><p role="status">Consultando el tablero…</p></section>');
@@ -50,7 +65,7 @@ export async function mountStudentDashboard(root,renderShell) {
         ${salidas.length?`<ul class="admin-todo">${salidas.map(s=>`<li><a href="#/admin/operaciones${s.contingente?'?'+new URLSearchParams({salida:s.id}):''}">${escape(s.titulo)}${s.contingente?' · '+escape(s.contingente):''}</a><strong>${day(s.salida)}</strong></li>`).join('')}</ul>`:'<p>No hay salidas con fecha programada.</p>'}
       </section>
       <section><h2>Actividad reciente</h2>
-        ${actividad.length?`<ul class="admin-todo">${actividad.map(e=>`<li><a href="${destinations[e.entidad][1]}">${destinations[e.entidad][0]} · ${escape(actions[e.accion]||e.accion.replaceAll('_',' '))}</a>
+        ${actividad.length?`<ul class="admin-todo">${actividad.map(e=>`<li>${activityLink(e)}
           <span>${escape(e.actor_username)} · ${escape(time(e.created_at))}</span></li>`).join('')}</ul>`:'<p>Todavía no hay actividad registrada.</p>'}
       </section>`;
   } catch(error) {

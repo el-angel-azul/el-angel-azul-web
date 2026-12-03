@@ -9324,7 +9324,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=7");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=8");
             if (currentPath() !== path) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{

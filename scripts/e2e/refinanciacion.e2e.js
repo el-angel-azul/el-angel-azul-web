@@ -111,6 +111,8 @@ async function run(){
     await admin.goto(start);
     await count(toDecide,0);
     await count(toApply,0);
+    await admin.getByRole('link',{name:'Refinanciación · Aplicada',exact:true}).click();
+    await admin.getByRole('link',{name:'Ver chequera vigente'}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('ok | El cobro posterior exige renovar la autorización y ambos cobros quedan en la chequera conciliada');
   } finally {

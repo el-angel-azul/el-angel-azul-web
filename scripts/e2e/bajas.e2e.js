@@ -94,6 +94,9 @@ async function run(){
     await caseHistory.getByText(/Comprobante: DEV-FICTICIA-01 · Registró: agente4/).waitFor();
     assert.equal(await caseHistory.getByText('Devolución pendiente de registrar',{exact:true}).count(),0);
     assert.equal((await pool.query('select count(*)::int as n from caja_devoluciones')).rows[0].n,1);
+    await admin.goto(origin+'/admin/#/admin');
+    await admin.getByRole('link',{name:'Baja · Baja ejecutada',exact:true}).click();
+    await admin.getByText('Devolución registrada',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('ok | Atención registra el pedido, Administración ejecuta con autorización y Caja registra una devolución');
   } finally {
