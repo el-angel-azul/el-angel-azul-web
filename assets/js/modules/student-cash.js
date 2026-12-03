@@ -42,12 +42,13 @@ function bind(form,save) {
   };
 }
 
-function collectionForm() {
+function collectionForm(overdue) {
   return `<form data-collect class="admin-pasajeros-form">${paymentForm('Registrar cobro',`
     <label>Fecha<input type="date" name="fecha" value="${today()}" required></label>
     <label>Medio<select name="medio">${Object.entries(label).map(([key,value])=>`<option value="${key}">${value}</option>`).join('')}</select></label>
     <label>Moneda recibida<input name="moneda" value="ARS" required pattern="[A-Za-z]{3}" maxlength="3"></label>
     <label>Importe recibido<input name="monto" inputmode="decimal" required></label>
+    ${overdue?'<div><button type="button" class="at-button at-secondary" data-collect-overdue>Usar total vencido en pesos</button></div>':''}
     <label data-foreign-field hidden>Cotización acordada en pesos<input name="cotizacion" inputmode="decimal" disabled></label>
     <label data-foreign-field hidden><input type="checkbox" name="cotizacionConfirmada" disabled> Confirmo la cotización acordada con el dueño.</label>
     <p class="admin-payment-wide" data-foreign-preview aria-live="polite" hidden></p>
@@ -99,7 +100,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   let sessionId='',latestReceipt=null;
   const cashReady=mountCashRegister(desk,id=>{
     sessionId=id;
-    const button=client.querySelector('[data-collect] button');
+    const button=client.querySelector('[data-collect] button[type="submit"]');
     if (button) button.disabled=!sessionId;
     const notice=client.querySelector('[data-session-notice]');
     if (notice) notice.textContent=sessionId?'':'Abrí Caja antes de cobrar.';
@@ -111,6 +112,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       if (!active()) return;
       const p=data.pasajero;
       const allocationHTML=allocations(data);
+      const overdue=data.mora?.estado==='suspendido' ? data.mora.vencido_centavos : null;
       client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         <p>${escape([p.numero_documento&&'Documento '+p.numero_documento,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),
@@ -123,7 +125,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status">${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
-        ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm()}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
+        ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
         ${allocationHTML}
         ${data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
@@ -142,8 +144,16 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         </details>`).join('')||'<p>Este pasajero todavía no tiene cobros.</p>'}`;
       const collection=client.querySelector('[data-collect]');
       if (collection) {
-        collection.querySelector('button').disabled=!sessionId;
+        collection.querySelector('button[type="submit"]').disabled=!sessionId;
         bindForeignAmount(collection,value=>value.trim().replace(',','.'));
+        const fillOverdue=collection.querySelector('[data-collect-overdue]');
+        if (fillOverdue) fillOverdue.onclick=()=>{
+          const cents=overdue.padStart(3,'0');
+          collection.elements.moneda.value='ARS';
+          collection.elements.monto.value=cents.slice(0,-2)+','+cents.slice(-2);
+          collection.elements.moneda.dispatchEvent(new Event('input'));
+          collection.elements.monto.focus();
+        };
       }
       bind(collection,async values=>{
         const result=await request(base+'/pasajeros/'+encodeURIComponent(id)+'/cobrar',{

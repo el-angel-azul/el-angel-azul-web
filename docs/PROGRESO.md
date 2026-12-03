@@ -1567,3 +1567,8 @@ mora con datos ficticios.
 La suite de Mi viaje coteja por HTTP el saldo vencido y estado de la misma
 cuenta en Caja, Atención y Portal, antes del cobro, tras imputarlo y tras
 la rehabilitación. Pasaron las 19 comprobaciones con datos ficticios.
+
+Caja permite cargar al formulario el total vencido en pesos para una
+cuenta suspendida. El operador revisa el importe y guarda el cobro. Chrome
+comprobó que el atajo usa $248.000 del saldo vencido, conserva el proceso
+separado de imputación y permite después rehabilitar. Pasaron los seis recorridos.

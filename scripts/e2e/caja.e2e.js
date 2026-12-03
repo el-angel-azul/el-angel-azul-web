@@ -312,7 +312,8 @@ async function run() {
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
-    await collection.getByLabel('Importe recibido').fill('248000');
+    await collection.getByRole('button',{name:'Usar total vencido en pesos'}).click();
+    assert.equal(await collection.getByLabel('Importe recibido').inputValue(),'248000,00');
     await collection.getByLabel('Concepto').fill('Cuota vencida ficticia');
     await collection.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cobro registrado.',{exact:false}).waitFor();
