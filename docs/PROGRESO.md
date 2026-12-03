@@ -1640,3 +1640,6 @@ campos impresos. Se revisaron el frente y el dorso renderizados de una
 muestra ficticia. Se conserva el arte de las fotos, con pequeñas
 irregularidades del original en el dorso. Pasaron ocho pruebas de
 servidor y siete comprobaciones de la ficha médica en Chrome.
+La descarga del panel en Chrome confirmó el tamaño oficio en cada página.
+La muestra ficticia habitual salió en exactamente dos páginas y se
+revisaron ambas caras renderizadas.

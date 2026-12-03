@@ -3,6 +3,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env, { NODE_ENV: 'test', DATABASE_URL: 'pglite-en-memoria', EAA_POSTGRES_MIGRATION_ENABLED: 'true', EAA_ADMIN_PASSWORD: 'Prueba-medica-local-42', EAA_AGENTE1_PASSWORD: 'Prueba-medica-agencia-42' });
 const assert = require('node:assert/strict');
+const { PDFDocument } = require('pdf-lib');
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const { crearPoolLocal } = require('../helpers/pglite-pool');
 const db = require('../../lib/db');
@@ -80,7 +81,15 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     const enlace = page.locator('.medical-pdf a'); await enlace.waitFor();
     const pdf = await page.request.get(base + await enlace.getAttribute('href'));
     assert.equal(pdf.status(), 200); assert.equal(pdf.headers()['content-type'], 'application/pdf');
-    assert.equal((await pdf.body()).subarray(0, 5).toString(), '%PDF-');
+    const bytes = await pdf.body();
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    const document = await PDFDocument.load(bytes);
+    assert.ok(document.getPageCount() >= 2);
+    for (const {width,height} of document.getPages().map(page=>page.getSize())) {
+      assert.ok(Math.abs(width - 216 * 72 / 25.4) < 0.01);
+      assert.ok(Math.abs(height - 330 * 72 / 25.4) < 0.01);
+    }
+    if (process.env.E2E_MEDICAL_PDF) require('node:fs').writeFileSync(process.env.E2E_MEDICAL_PDF,bytes,{flag:'wx'});
   });
 
   await caso('Familia: ve la ficha en Mi viaje con los datos de la agencia y la corrige', async () => {
