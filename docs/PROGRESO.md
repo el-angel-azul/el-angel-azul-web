@@ -1614,3 +1614,10 @@ El recorrido de alta presencial también genera un acceso individual para
 el tutor ficticio. Se verificó que al elegir al pasajero recién aprobado
 puede consultar y descargar el mismo comprobante que Caja. Pasaron los
 cuatro pasos en Chrome, con servicios ficticios locales.
+
+### Revisión integral de la demostración
+
+En `26f5449` pasaron las 346 pruebas de Node y las 21 suites de Chrome.
+La demo actualizada en el puerto 60971 respondió HTTP 200 en `/admin/`.
+La prueba integrada cubre alta presencial, aprobación, Caja, arqueo y
+comprobante de Mi viaje para el mismo pasajero ficticio.
