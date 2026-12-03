@@ -2168,3 +2168,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   La lista previa al inicio de sesión vuelve a mostrar los seis módulos
   de Hostinger. Las capturas del recuadro coinciden por SHA-256 a
   1440 y 390 px. La comparación del panel autenticado sigue pendiente.
+
+### Diagnóstico de vínculos históricos de fichas aprobadas
+
+- Atención cuenta y filtra fichas aprobadas cuyo pasajero falta o
+  corresponde a otra persona o viaje. El detalle indica que
+  Administración debe revisarlo y retira el acceso directo al vínculo
+  inconsistente. En PostgreSQL temporal se introdujo una vinculación
+  ficticia incorrecta, se comprobó su detección y se restauró.
+  Pasaron las 21 pruebas de Atención.

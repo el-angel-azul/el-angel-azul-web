@@ -110,6 +110,20 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
  const saved=(await get('/fichas/'+fichaId)).ficha;
  assert.deepEqual([saved.pasajero_id,saved.colegio_id,saved.plan_pago_id],[pax,school,plan]);
  assert.equal(saved.observaciones,'Revisión documental ficticia');
+ const {rows:[wrong]}=await pool.query(`with other as (
+  insert into personas(nombre,apellido,numero_documento) values('Persona','Ajena ficticia','18900112') returning id)
+  insert into pasajeros(persona_id,viaje_id) select id,$1 from other returning id`,[trip]);
+ try {
+  await pool.query('update inscripciones set pasajero_id=$1 where pasajero_id=$2',[wrong.id,pax]);
+  assert.deepEqual((await get('/fichas?estado=vinculo_inconsistente')).rows.map(row=>row.id),[fichaId]);
+  assert.equal((await get('/inicio')).vinculos_inconsistentes,1);
+  assert.equal((await get('/fichas/'+fichaId)).ficha.vinculo_inconsistente,true);
+ } finally {
+  await pool.query('update inscripciones set pasajero_id=$1 where pasajero_id=$2',[pax,wrong.id]);
+  await pool.query('delete from pasajeros where id=$1',[wrong.id]);
+ }
+ assert.deepEqual((await get('/fichas?estado=vinculo_inconsistente')).rows,[]);
+
 });
 test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta ni cambiar plan o dar de baja',async()=>{
  assert.equal((await pool.query("select relrowsecurity from pg_class where relname='atencion_seguimientos'")).rows[0].relrowsecurity,true);
