@@ -58,7 +58,7 @@ function proposalSection(opportunity,rows,canAuthorize) {
   const closed=['ganada','perdida'].includes(opportunity.estado);
   return `<section class="at-section"><h2>Propuestas</h2>
     ${rows.map(row=>`<p><a href="${escape(link({id:opportunity.id,propuesta:row.id}))}">Versión ${row.revision} · ${escape(row.titulo)}</a>
-      · ${escape(proposalStatus(row,latest))}</p>`).join('')||'<p>Todavía no hay propuestas.</p>'}
+      · ${escape(proposalStatus(row,latest))}${opportunity.propuesta_cierre_id===row.id?' · Vinculada al contrato':''}</p>`).join('')||'<p>Todavía no hay propuestas.</p>'}
     ${!closed&&canAuthorize&&latest?.vigente&&!latest.autorizada_en?`<form data-proposal-approval>
       <label><input name="confirmada" type="checkbox" required> Confirmo que revisé la versión ${latest.revision}.</label>
       <button type="submit" class="admin-pasajeros-primary">Autorizar propuesta</button><p role="alert"></p>
@@ -110,7 +110,8 @@ export async function mountCommercial(root,renderShell) {
       (key!=='asignacion'||vendedores.length) && (key!=='ganada'||row.contratos_disponibles.length));
     if (!show(`<a class="at-back" href="${route}">Volver a oportunidades</a>
       <h1>${escape(row.titulo)}</h1><p>${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>
-      ${row.codigo_contrato?`<p>Contrato grupal: <strong>${escape(row.codigo_contrato)}</strong></p>`:''}
+      ${row.codigo_contrato?`<p>Contrato grupal: <strong>${escape(row.codigo_contrato)}</strong>
+        ${vendedores.length?` · <a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.contrato_id})}">Abrir cuenta grupal</a>`:''}</p>`:''}
       ${['ganada','perdida'].includes(row.estado)?'':`<section class="at-section">
         <h2>Registrar actividad</h2>
         <form data-activity class="admin-pasajeros-form"><fieldset class="admin-payment-fields">

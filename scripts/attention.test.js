@@ -330,6 +330,16 @@ test('las propuestas preservan sus versiones y el cierre exige la autorización 
  await assert.rejects(pool.query('update propuestas_comerciales set titulo=$2 where id=$1',[draft.id,'Título alterado']),/historial comercial/);
  const closed=await (await request(path,null,seller)).json();
  assert.equal(closed.oportunidad.codigo_contrato,'66728');
+ assert.equal(closed.oportunidad.propuesta_cierre_id,propuestas[0].id);
+ const {contract:origin}=await get('/contratos/'+contract2);
+ assert.equal(origin.oportunidad_id,id);
+ assert.equal(origin.vendedor,'agente3');
+ assert.equal(origin.propuesta_id,propuestas[0].id);
+ assert.equal(origin.propuesta_revision,2);
+ assert.equal(origin.propuesta,revision.titulo);
+ assert.equal((await request('/api/admin/atencion/contratos/'+contract2,null,seller)).status,403);
+ await assert.rejects(pool.query('update oportunidades_estudiantiles set propuesta_cierre_id=null where id=$1',[id]),/origen comercial/);
+
  assert.equal(closed.propuestas[0].autorizada_por,'admin');
  assert.equal(closed.propuestas[0].condiciones,revision.condiciones);
 });

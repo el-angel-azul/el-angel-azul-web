@@ -89,7 +89,13 @@
             ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
             <p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>
             <a class="at-button at-secondary" href="${link('pasajeros',{q:data.codigo_contrato})}">Ver pasajeros del contrato</a>
-            </section><section class="at-section"><h2>Opciones de financiación</h2>
+            </section>
+            ${contract.oportunidad_id?`<section class="at-section"><h2>Origen comercial</h2>
+              ${dl([['Oportunidad',contract.oportunidad],['Vendedor',contract.vendedor],['Propuesta autorizada',contract.propuesta_id?`Versión ${contract.propuesta_revision} · ${contract.propuesta}`:'Sin propuesta vinculada']])}
+              ${info.editable?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id})}">Abrir oportunidad</a>`:''}
+              ${info.editable&&contract.propuesta_id?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id,propuesta:contract.propuesta_id})}">Ver propuesta aprobada</a>`:''}
+            </section>`:''}
+            <section class="at-section"><h2>Opciones de financiación</h2>
             ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
             </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
           const form=content.querySelector('[data-group-contract]');

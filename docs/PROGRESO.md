@@ -373,3 +373,16 @@ actual indicado también para versiones archivadas o vencidas.
 Suite local 317/317. Se verificaron la concurrencia, el cierre y la
 preservación de la primera versión. En el navegador se verificó la vista
 de una propuesta ficticia autorizada en la demo 3088.
+
+### Origen comercial del contrato grupal
+
+Al ganar una oportunidad con propuesta, la migración 0038 permite fijar
+la revisión autorizada exacta. Las claves foráneas protegen la pertenencia
+a la misma oportunidad y el vínculo con la autorización. El origen
+comercial ganado conserva vendedor, colegio y contrato. Los cierres
+históricos sin vínculo explícito siguen sin propuesta asignada.
+
+La cuenta grupal informa el origen comercial y permite a Administración
+abrir la oportunidad o la propuesta. Desde Comercial, Administración
+puede volver a la cuenta. Suite local 317/317. Recorrido entre las pantallas
+verificado con un contrato ficticio en la demo 3089.
