@@ -322,6 +322,19 @@ async function run(){
     await identityReview.getByRole('button',{name:'Guardar revisión'}).click();
     await identityReview.getByRole('alert').getByText(/El nombre actual difiere/).waitFor();
     await identityReview.locator('[name=identidadConfirmada]').check();
+    const draftNote='La familia cotejó los datos del reenvío.';
+    await identityReview.locator('[name=nota]').fill(draftNote);
+    await pool.query("update planes_pago set nombre='Plan ficticio actualizado' where id=$1",[correctedPlan.id]);
+    await identityReview.getByRole('button',{name:'Guardar revisión'}).click();
+    await identityReview.getByRole('alert').getByText(/confirmá las condiciones actuales del plan/).waitFor();
+    await identityReview.getByRole('button',{name:'Actualizar ficha y plan'}).click();
+    await identityReview.getByText(/Plan ficticio actualizado/).waitFor();
+    assert.equal(await identityReview.locator('[name=estado]').inputValue(),'aprobada');
+    assert.equal(await identityReview.locator('[name=nota]').inputValue(),draftNote);
+    assert.equal(await identityReview.locator('[name=familiaConfirmo]').isChecked(),false);
+    assert.equal(await identityReview.locator('[name=identidadConfirmada]').isChecked(),false);
+    await identityReview.locator('[name=familiaConfirmo]').check();
+    await identityReview.locator('[name=identidadConfirmada]').check();
     await identityReview.getByRole('button',{name:'Guardar revisión'}).click();
     await legacyPage.getByRole('link',{name:'Abrir pasajero'}).waitFor();
     const {rows:history}=await pool.query(`select f.id,f.estado_revision,i.estado,i.pasajero_id,f.domicilio_numero,f.pasajero_nombre,

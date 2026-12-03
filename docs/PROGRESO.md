@@ -2535,3 +2535,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   la aprobación devuelve 409. PostgreSQL revierte el cambio de nombre,
   el alta del pasajero y el evento de auditoría. La ficha sigue pendiente
   y se puede aprobar con el plan vigente. Pasaron los cinco recorridos.
+- Si una aprobación devuelve un conflicto, Atención ofrece **Actualizar
+  ficha y plan**. Conserva el resultado elegido, si sigue disponible,
+  y la nota escrita. Las confirmaciones del plan y la identidad se
+  solicitan nuevamente. Chrome modificó un plan con la ficha abierta,
+  verificó la recuperación y completó la aprobación con el plan vigente.
+  Pasaron los cinco recorridos en PostgreSQL temporal.
