@@ -45,7 +45,7 @@ function collectionForm() {
     <label>Referencia<input name="referencia" maxlength="120"></label>`)}</form>`;
 }
 
-function pendingInstallments(data) {
+function pendingInstallments(data,canAllocate) {
   if (!data.plan || data.baja) return '';
   const pending=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
   if (!pending.length) return '<p>No hay cuotas pendientes.</p>';
@@ -54,10 +54,13 @@ function pendingInstallments(data) {
     <table><caption>Cuotas pendientes</caption><thead><tr>
       <th scope="col">Cuota</th><th scope="col">Primer vencimiento</th><th scope="col">Segundo vencimiento pactado</th>
       <th scope="col">Saldo</th><th scope="col">Estado</th>
+      ${canAllocate?'<th scope="col">Imputación</th>':''}
     </tr></thead><tbody>${pending.map(row=>`<tr>
       <th scope="row">${row.numero} · ${escape(row.concepto)}</th><td>${dueDate(row.vencimiento)}</td>
       <td>${row.segundo_vencimiento?`${dueDate(row.segundo_vencimiento)} · ${money(row.segundo_importe_centavos,data.moneda)}`:'—'}</td>
       <td>${money(row.pendiente_centavos,data.moneda)}</td><td>${row.estado==='vencida'?'Vencida':'Pendiente'}</td>
+      ${canAllocate?`<td><button class="at-button at-secondary" type="button" data-allocate-quota="${escape(row.id)}"
+        aria-label="Imputar a la cuota ${escape(row.numero)}">Imputar</button></td>`:''}
     </tr>`).join('')}</tbody></table>
     ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe muestra lo pactado. El saldo refleja las cuotas y los movimientos registrados.</p>':''}
   </div>`;
@@ -97,16 +100,17 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
       const data=await request(base+'/pasajeros/'+encodeURIComponent(id));
       if (!active()) return;
       const p=data.pasajero;
+      const allocationHTML=allocations(data);
       client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
-        ${pendingInstallments(data)}
+        ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status">${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm()}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
-        ${allocations(data)}
+        ${allocationHTML}
         ${data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
@@ -138,7 +142,19 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
         await (await cashReady)();
         if (active()) await renderDetail('Cobro registrado.');
       });
-      bind(client.querySelector('[data-allocate]'),async values=>{
+      const allocation=client.querySelector('[data-allocate]');
+      for (const button of client.querySelectorAll('[data-allocate-quota]')) {
+        button.onclick=()=>{
+          const quota=data.cuotas.find(row=>row.id===button.dataset.allocateQuota);
+          const credit=data.pagos.find(row=>row.id===allocation.elements.pagoId.value);
+          const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
+          const amount=(due<available?due:available).toString().padStart(3,'0');
+          allocation.elements.cuotaId.value=quota.id;
+          allocation.elements.monto.value=amount.slice(0,-2)+','+amount.slice(-2);
+          allocation.elements.monto.focus();
+        };
+      }
+      bind(allocation,async values=>{
         await request('/api/admin/finanzas/imputaciones',{...values,monto:values.monto.trim().replace(',','.')});
         if (active()) await renderDetail('Cuota actualizada.');
       });

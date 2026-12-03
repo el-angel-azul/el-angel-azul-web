@@ -170,7 +170,11 @@ async function run() {
     await client.getByText('Cobro registrado.',{exact:false}).waitFor();
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     const allocation=client.locator('[data-allocate]');
-    await allocation.getByLabel('Importe en pesos').fill('248000');
+    await overdue.getByRole('button',{name:'Imputar a la cuota 1',exact:true}).click();
+    const amount=allocation.getByLabel('Importe en pesos');
+    assert.equal(await amount.inputValue(),'248000,00');
+    assert.equal(await amount.evaluate(node=>node===document.activeElement),true);
+    assert.equal(await overdue.count(),1);
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
     assert.equal(await overdue.count(),0);
