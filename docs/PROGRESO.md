@@ -655,3 +655,15 @@ dentro de Atención y no se envía a la familia.
 
 Suite local 329/329. Verificados el aviso antes del umbral, la fecha de
 incumplimiento, el crédito arrastrado y una cuota sin regla vigente.
+
+### Chequera descargable en Mi viaje
+
+El tutor puede descargar la cuenta confirmada de cada pasajero vinculado.
+El PDF muestra el contrato, la versión del plan, el saldo, los dos
+vencimientos disponibles y el estado de cada cuota. También se muestra
+la fecha prevista de suspensión cuando corresponda. La descarga exige
+sesión del portal, pertenencia y cuenta confirmada.
+
+Suite local 330/330. Se comprobó la descarga propia y el rechazo sin
+sesión del portal, sin pertenencia y sin cuenta. Se renderizaron y
+revisaron ambas páginas de un ejemplo ficticio de 24 cuotas.

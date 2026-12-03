@@ -48,6 +48,26 @@ test('el PDF propio se descarga con sesión y otro pasajero no puede solicitarlo
  const pdf=await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,cookie);assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');assert.equal((await pdf.text()).slice(0,5),'%PDF-');
  assert.equal((await request(`/api/portal/pasajeros/${pax[0]}/ficha.pdf`,null,null)).status,401);
 });
+test('la chequera PDF descarga solo la cuenta confirmada del pasajero propio',async()=>{
+ const path=id=>`/api/portal/pasajeros/${id}/chequera.pdf`;
+ assert.equal((await request(path(pax[0]),null,admin)).status,401);
+ assert.equal((await request(path(pax[2]),null,cookie)).status,404);
+ assert.equal((await request(path(pax[0]),null,cookie)).status,404);
+ const accounts=require('../lib/student-accounts');
+ const [offer]=await accounts.plans();
+ const terms=await accounts.configure(plan,{version:offer.version,planVersion:offer.planVersion,moneda:'ARS',total:'100',
+  cuotas:[{concepto:'Primera cuota',vencimiento:'2027-01-10',monto:'50'},
+   {concepto:'Segunda cuota',vencimiento:'2027-02-10',monto:'50'}]},'admin');
+ await accounts.confirm(pax[0],{planId:plan,version:terms.version,planVersion:terms.planVersion},'admin');
+ const pdf=await request(path(pax[0]),null,cookie);
+ assert.equal(pdf.status,200,await pdf.clone().text().then(text=>text.slice(0,100)));
+ assert.equal(pdf.headers.get('content-type'),'application/pdf');
+ assert.equal(pdf.headers.get('cache-control'),'no-store');
+ assert.match(pdf.headers.get('content-disposition'),/attachment; filename="chequera.pdf"/);
+ const parsed=await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer());
+ assert.equal(parsed.getTitle(),'Chequera de cuotas');
+ assert.equal(parsed.getPageCount(),1);
+});
 test('el comprobante exige pertenencia y refleja la anulación del cobro',async()=>{
  const payments=(await(await request(`/api/portal/pasajeros/${pax[0]}/pagos`,null,cookie)).json()).pagos;
  const receipt = `/api/portal/pasajeros/${pax[0]}/pagos/${payments[0].id}/comprobante.pdf`;
