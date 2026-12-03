@@ -449,3 +449,17 @@ La demo 3095 permitió verificar el recorrido Inicio → control de salida →
 calendario con datos ficticios. Queda integrar la asignación operativa de
 transporte, hotelería, coordinadores e itinerarios.
 Suite local 319/319, con filtros de fechas, salidas inactivas y permisos.
+
+### Ficha logística por contingente
+
+El calendario y el control previo enlazan a Logística. Administración
+y el rol Operaciones pueden cargar transporte, alojamiento, coordinación
+y un itinerario con fecha y hora local. La API valida las fechas contra
+la salida y regreso del contingente cuando están definidos. Agencia
+puede consultar. La migración 0039 conserva cada revisión y su autor
+sin modificar la asignación de pasajeros ni la cuenta.
+
+Suite local 320/320, con validación, reintentos, permisos y guardados
+simultáneos. En la demo 3096 se verificó en el navegador la carga y
+visualización de logística ficticia. Queda adjuntar documentación
+operativa al contingente.

@@ -101,3 +101,29 @@ test('Operaciones consulta el calendario y un contingente sin acceder a edición
  const padron=await read(base+'/contingentes/'+departures[0].id+'/control');
  assert.deepEqual(padron.pasajeros.map(row=>[row.id,row.control,row.saldo_centavos]),[[passengers[0],'bloqueado',null]]);
 });
+
+test('logística guarda revisiones del contingente, con itinerario validado y acceso acotado',async()=>{
+ const path='/api/admin/academico/contingentes/'+departures[1].id+'/logistica';
+ assert.equal((await request(path,null,null)).status,401);
+ const input={id:crypto.randomUUID(),revision:0,transporte:'Micro ficticio',alojamiento:'Hotel ficticio',
+  coordinacion:'Coordinación de prueba',itinerario:[
+   {fecha:'2027-09-02',hora:'08:30',actividad:'Salida de la excursión'},
+   {fecha:'2027-09-01',hora:'19:00',actividad:'Llegada al hotel'}
+  ]};
+ assert.equal((await request(path,input,agency)).status,403);
+ assert.equal((await request(path,input,operations,'https://otro.invalid')).status,403);
+ assert.equal((await request(path,{...input,itinerario:[{...input.itinerario[0],fecha:'2027-08-31'}]},operations)).status,400);
+ const created=await request(path,input,operations);
+ assert.equal(created.status,201,await created.clone().text());
+ assert.equal((await request(path,input,operations)).status,200);
+ const changes=await Promise.all(['Alojamiento alternativo','Otro alojamiento'].map(alojamiento=>
+  request(path,{...input,id:crypto.randomUUID(),revision:1,alojamiento},operations)));
+ assert.deepEqual(changes.map(r=>r.status).sort(),[201,409]);
+ const {salida,revisiones}=await (await request(path,null,agency)).json();
+ assert.equal(salida.id,departures[1].id);
+ assert.deepEqual(revisiones.map(row=>row.revision),[2,1]);
+ assert.equal(revisiones[1].alojamiento,input.alojamiento);
+ assert.equal(revisiones[1].actor,'agente5');
+ assert.deepEqual(revisiones[1].itinerario.map(row=>row.fecha),['2027-09-01','2027-09-02']);
+ await assert.rejects(pool.query("update logistica_contingentes set transporte='editado' where id=$1",[input.id]),/historial/);
+});

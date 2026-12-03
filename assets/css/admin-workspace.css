@@ -411,6 +411,9 @@ body[data-app-entry="admin"] .academic-admin .academic-tabs button[aria-pressed=
 .academic-admin .academic-departures label,.academic-admin .academic-check { display:flex; align-items:center; gap:12px; min-height:44px; }
 .academic-admin input[type="checkbox"] { flex:0 0 22px; width:22px; height:22px; min-height:22px; accent-color:#0765a4; }
 .academic-admin .academic-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:8px; }
+.academic-admin .academic-logistics-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.academic-admin [data-itinerary] { flex-direction: column; align-items: stretch; }
+.academic-admin [data-itinerary-row] { margin: 0; }
 .academic-admin [role="alert"] { color:#a02b35; font-weight:600; }
 .academic-admin [role="status"]:empty { display:none; }
 .academic-admin p { max-width:75ch; }

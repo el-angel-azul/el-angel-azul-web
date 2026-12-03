@@ -77,7 +77,8 @@
       autorizacion:'Autorización',comprobante_pago:'Comprobante de transferencia',otro:'Otro documento'};
     const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
     const choices = standaloneId ? [] : state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
-    root.innerHTML = `${standaloneId?'<a href="#/admin/operaciones">Volver a salidas</a>':`<h2>Promociones y salidas</h2>${tabs('control')}`}
+    root.innerHTML = `${standaloneId?`<nav class="academic-tabs" aria-label="Vista de la salida"><a href="#/admin/operaciones">Volver a salidas</a>
+      <a href="#/admin/operaciones?${new URLSearchParams({salida:standaloneId,seccion:'logistica'})}">Ficha logística</a></nav>`:`<h2>Promociones y salidas</h2>${tabs('control')}`}
       ${standaloneId?'<h1>Control previo a la salida</h1>':'<h3>Control previo a la salida</h3>'}<p>Consultá a los pasajeros asignados y revisá su situación actual antes de viajar.</p>
       <form data-departure-control class="academic-toolbar">
         ${standaloneId?'':label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
@@ -175,10 +176,84 @@
     try { state.data = await request(); render(root); }
     catch (error) { if (root.isConnected) { root.innerHTML = `<h2>Promociones y salidas</h2><p role="alert">${escape(error.message)}</p><button type="button" data-academic-retry>Volver a consultar</button>`; root.querySelector('button').onclick = () => mount(root); } }
   }
-  async function mountOperations(root,params) {
+  const logisticsFields=[['transporte','Transporte'],['alojamiento','Alojamiento'],['coordinacion','Coordinación']];
+  function itineraryRow(item={}) {
+    return `<fieldset data-itinerary-row class="academic-fields"><legend>Actividad</legend>
+      ${label('Fecha',input('fecha',item.fecha,'type="date" required'))}
+      ${label('Hora local · opcional',input('hora',item.hora,'type="time"'))}
+      ${label('Actividad o punto de encuentro',input('actividad',item.actividad,'required minlength="3" maxlength="300"'))}
+      <div><button type="button" data-remove-itinerary>Quitar actividad</button></div></fieldset>`;
+  }
+
+  function readLogistics(revision) {
+    return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>`).join('')}
+      <h3>Itinerario</h3>${revision.itinerario.length?`<ol>${revision.itinerario.map(row=>
+        `<li>${escape(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
+  }
+
+  async function mountLogistics(root,departure,canEdit,message='') {
+    const endpoint='/contingentes/'+encodeURIComponent(departure)+'/logistica';
+    const route='#/admin/operaciones';
+    const control=route+'?'+new URLSearchParams({salida:departure});
+    root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
+    try {
+      const {salida,revisiones}=await request(endpoint);
+      if (!root.isConnected) return;
+      const latest=revisiones[0];
+      root.innerHTML=`<nav class="academic-tabs" aria-label="Vista de la salida">
+        <a href="${route}">Volver a salidas</a><a href="${escape(control)}">Control previo</a></nav>
+        <h1>Ficha logística</h1><p>${escape(salida.titulo)} · ${escape(salida.nombre)}
+          · ${escape(salida.fecha_salida||'Fecha por confirmar')}${salida.fecha_regreso?' al '+escape(salida.fecha_regreso):''}</p>
+        <p role="status">${escape(message)}</p>
+        ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
+        ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
+          <form data-logistics><fieldset class="academic-fields">
+            ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
+            <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
+            <div data-itinerary class="academic-actions">${(latest?.itinerario||[]).map(itineraryRow).join('')}</div>
+            <div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar logística</button></div>
+          </fieldset><p role="alert"></p></form></details>`:''}
+        ${revisiones.length>1?`<section><h2>Historial de logística</h2>
+          ${revisiones.slice(1).map(row=>`<details><summary>Revisión ${row.revision} · ${escape(row.actor)} ·
+            ${escape(new Date(row.creada_en).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba'}))}</summary>${readLogistics(row)}</details>`).join('')}</section>`:''}`;
+      const form=root.querySelector('[data-logistics]');
+      if (!form) return;
+      const operation=crypto.randomUUID();
+      const itinerary=form.querySelector('[data-itinerary]');
+      form.querySelector('[data-add-itinerary]').onclick=()=>{
+        if (itinerary.children.length>=50) { form.querySelector('[role=alert]').textContent='El itinerario admite hasta 50 actividades.'; return; }
+        itinerary.insertAdjacentHTML('beforeend',itineraryRow());
+        itinerary.lastElementChild.querySelector('input').focus();
+      };
+      itinerary.onclick=event=>{
+        const remove=event.target.closest('[data-remove-itinerary]');
+        if (remove) remove.closest('[data-itinerary-row]').remove();
+      };
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const fieldset=form.querySelector('fieldset'), feedback=form.querySelector('[role=alert]');
+        const payload={id:operation,revision:latest?.revision||0,
+          ...Object.fromEntries(logisticsFields.map(([key])=>[key,form.elements[key].value])),
+          itinerario:[...itinerary.children].map(item=>Object.fromEntries(
+            [...item.querySelectorAll('input')].map(field=>[field.name,field.value])))};
+        fieldset.disabled=true;
+        feedback.textContent='';
+        try {
+          await request(endpoint,payload);
+          if (root.isConnected) await mountLogistics(root,departure,canEdit,'Logística guardada.');
+        } catch(error) { feedback.textContent=error.message; }
+        finally { fieldset.disabled=false; }
+      };
+    } catch(error) {
+      if (root.isConnected) show(root.querySelector('p'),error);
+    }
+  }
+
+  async function mountOperations(root,params,{canEdit=false}={}) {
     const route='#/admin/operaciones';
     const departure=params.get('salida');
     if (departure) {
+      if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit);
       renderControl(root,departure);
       return;
     }
@@ -205,7 +280,7 @@
         ${salidas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
           <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Pasajeros</th><th>Estado</th></tr></thead>
           <tbody>${salidas.map(row=>`<tr><td><a href="${route}?${new URLSearchParams({salida:row.id})}">${escape(row.nombre)}</a>
-            <span>${escape(row.titulo)}</span></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
+            <span>${escape(row.titulo)}</span><a href="${route}?${new URLSearchParams({salida:row.id,seccion:'logistica'})}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
             <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.pasajeros}</td>
             <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
         </table></div>`:'<p>No hay salidas con estos filtros.</p>'}

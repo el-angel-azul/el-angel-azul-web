@@ -1359,6 +1359,17 @@ async function handleAcademic(req,res,url) {
     if(url.pathname==="/api/admin/academico" && req.method==="GET")return json(res,200,{ok:true,...await academic.metadata()});
     if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET")
       return json(res,200,{ok:true,...await academic.departureDirectory(url.searchParams)});
+    const logistics=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/logistica$/.exec(url.pathname);
+    if (logistics) {
+      if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a logística."});
+      const id=safeDecode(logistics[1]);
+      if (req.method==="GET") return json(res,200,{ok:true,...await academic.logistics(id)});
+      if (req.method==="POST") {
+        if (!["admin","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta puede consultar la logística de la salida."});
+        const result=await academic.saveLogistics(id,await readJsonBody(req,80000),session.user);
+        return json(res,result.creada?201:200,{ok:true,...result});
+      }
+    }
     const control=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/control$/.exec(url.pathname);
     if (control && req.method==="GET") {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
@@ -1668,7 +1679,8 @@ function createAppServer() {
       if (attentionSession?.role==='operaciones' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && (url.pathname==='/api/admin/academico/salidas' ||
-            /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname)));
+            /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname))) ||
+          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/logistica$/i.test(url.pathname));
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Operaciones.'});
       }
       if (attentionSession?.role==='vendedor' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
