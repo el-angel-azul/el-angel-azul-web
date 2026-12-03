@@ -1991,3 +1991,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - Caja muestra el identificador de cada egreso junto al concepto y su
   referencia. En Chrome se comprobó que el mismo identificador aparece
   en el turno abierto y en el arqueo histórico.
+
+### Búsqueda de pasajeros en Caja
+
+- Caja tolera espacios adicionales en los nombres de pasajeros y tutores.
+  Los símbolos de la consulta se buscan literalmente, de modo que `%%`
+  ya no muestra una lista de pasajeros sin coincidencia. La prueba HTTP
+  conserva las búsquedas por contrato, nombre invertido y tutor vinculado.
+  Pasaron las 349 pruebas locales.

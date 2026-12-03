@@ -247,6 +247,9 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const byDisplayName=await read(root+'/pasajeros?'+new URLSearchParams({q:`${person.apellido}, ${person.nombre}`}));
     assert.ok(byDisplayName.pasajeros.some(row=>row.id===pax));
     assert.deepEqual((await read(root+'/pasajeros?q=%2C%2C')).pasajeros,[]);
+    assert.deepEqual((await read(root+'/pasajeros?q=%25%25')).pasajeros,[]);
+    const bySpacedName=await read(root+'/pasajeros?'+new URLSearchParams({q:`${person.nombre}   ${person.apellido}`}));
+    assert.ok(bySpacedName.pasajeros.some(row=>row.id===pax));
     if(person.tutor) assert.ok((await read(root+'/pasajeros?'+new URLSearchParams({q:person.tutor}))).pasajeros.some(row=>row.id===pax));
     const {rows:[secondaryTutor]}=await pool.query(`insert into responsables(nombre,apellido)
       values('Tutor','Secundario ficticio') returning id`);
