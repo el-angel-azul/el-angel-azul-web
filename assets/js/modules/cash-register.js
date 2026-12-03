@@ -263,6 +263,8 @@ function closedSession(session) {
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
     <p>Caja abierta el ${escape(date(session.abierta_en))} por ${escape(session.abierta_por)}.</p>
     ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
+    ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
+
     <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
     ${incomeByUnit(arqueo.ingresosPorUnidad)}
     <h4>Egresos</h4>${expenseList(arqueo.egresos)}
@@ -375,6 +377,7 @@ export async function mountCashRegister(root, onSession, { panel } = {}) {
             <legend>Arqueo y cierre</legend>
             <p class="admin-payment-wide">Contá el efectivo físico e ingresá el total por moneda, incluso si es cero. El cierre guarda la diferencia.</p>
             <label class="admin-payment-wide">Efectivo contado, un importe por renglón<textarea name="conteo" rows="3" required placeholder="${escape(Object.keys(actual.esperado).map(code=>code+' 0').join('\n'))}"></textarea></label>
+            <label class="admin-payment-wide">Observación del cierre (opcional)<textarea name="observacion" maxlength="500" rows="2"></textarea></label>
             <div><button type="submit" class="admin-pasajeros-primary">Confirmar cierre</button></div>
           </fieldset><p role="alert"></p></form>` : `<form data-cash-action="/abrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Abrir Caja</legend>
@@ -425,7 +428,7 @@ export async function mountCashRegister(root, onSession, { panel } = {}) {
           try {
             let body;
             if (action === '/abrir') body = {id:operationId,inicial:counts(form)};
-            if (action === '/cerrar') body = {sesionId:actual.id,contado:counts(form)};
+            if (action === '/cerrar') body = {sesionId:actual.id,contado:counts(form),observacion:form.elements.observacion.value};
             if (action === '/egreso') {
               body = {id:operationId,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
               body.monto = body.monto.trim().replace(',','.');

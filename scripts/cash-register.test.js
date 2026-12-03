@@ -144,14 +144,18 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual((await current()).esperado,{ARS:'17006',USD:'1546'});
     const incomplete = await call(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'170'}});
     assert.equal(incomplete.status,400);
-    const close = {sesionId:sessionId,contado:{ARS:'170',USD:'15.46'}};
+    const close = {sesionId:sessionId,contado:{ARS:'170',USD:'15.46'},observacion:' Diferencia ficticia al contar. '};
+    assert.equal((await call(root+'/cerrar',{...close,observacion:'x'.repeat(501)})).status,400);
+
     assert.equal((await call(root+'/cerrar',close)).status,200);
     assert.equal((await call(root+'/cerrar',close)).status,200);
+    assert.equal((await call(root+'/cerrar',{...close,observacion:'Otro cierre'})).status,409);
     assert.equal((await current()),null);
     assert.equal((await create(randomUUID(),'efectivo','50.01')).status,409);
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     const history = (await (await call(root)).json()).historial;
     assert.deepEqual(history[0].arqueo.diferencia,{ARS:'-6',USD:'0'});
+    assert.equal(history[0].arqueo.observacion,'Diferencia ficticia al contar.');
     assert.deepEqual(history[0].arqueo.ingresos.map(row=>row.centavos),['7001','4212','3321','7090','101']);
     const audit = (await pool.query("select accion from eventos_administrativos where entidad='caja' and entidad_id=$1 order by id",[sessionId])).rows;
     assert.deepEqual(audit.map(row=>row.accion),['abrir','egreso','cerrar']);

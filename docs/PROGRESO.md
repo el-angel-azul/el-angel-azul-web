@@ -1415,3 +1415,17 @@ referencia y fecha. Pasaron Caja y las 19 comprobaciones del portal.
 La verificación completa de Node después de incorporar el rango de
 acreditación pasó 342 pruebas. La demo local del núcleo estudiantil y
 Caja se actualizó en el puerto 56398 con datos ficticios y acceso directo.
+
+El editor de planes muestra la fecha límite del contrato y actualiza el
+aviso mientras Administración carga primeros y segundos vencimientos.
+Chrome comprobó que el aviso aparece al cargar un segundo vencimiento
+posterior y desaparece al retirarlo. Pasaron las diez comprobaciones de
+Cuentas, incluida la conservación de los planes ya confirmados.
+
+### Observación en el cierre de Caja
+
+El cajero puede anotar una explicación al cerrar. La observación queda
+guardada en el arqueo histórico junto con el conteo y su diferencia. Se
+verificó que el mismo cierre puede reintentarse, que cambiar la nota
+después del cierre devuelve conflicto y que el historial la muestra.
+Pasaron Caja y Bajas en Chrome, junto con conciliación y restauración.
