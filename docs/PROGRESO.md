@@ -2270,3 +2270,6 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cuyo plazo no puede calcularse con las reglas registradas. Chrome
   verificó el aviso cuando el calendario termina el mismo día de la
   última cuota ficticia. Pasaron los 11 casos de Cuentas.
+- La prueba de Cuentas usa vencimientos del año siguiente al momento
+  de ejecución para seguir verificando la cobertura de cuotas futuras.
+  Los once casos pasaron en Chrome.

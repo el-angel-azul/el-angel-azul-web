@@ -4,14 +4,15 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');const {crearPoolLocal}=require('../helpers/pglite-pool');const db=require('../../lib/db');const {createAppServer}=require('../../server');
 let pool,server,browser,base,paxId;const results=[];const planId='11111111-2222-4333-8444-555555555555';
+const testYear=new Date().getUTCFullYear()+1;
 async function caso(name,fn){try{await fn();results.push(['ok',name]);}catch(error){results.push(['FALLA',name,error.message]);}console.log(results.at(-1).join(' | '));}
 async function seed(context){
  const save=async(sheet,row)=>{const response=await context.request.post(base+'/api/google-sheets',{headers:{Origin:base},data:{sheet,rows:[row],expectedVersions:{[row.id]:null}}});assert.equal((await response.json()).ok,true);};
  const school=(await pool.query("insert into colegios(nombre) values('Colegio de prueba cuentas') returning id")).rows[0].id;
- await save('GRUPOS',{id:'grupo-cuentas-ui',colegio_id:school,nivel:'Secundaria',viaje:'Bariloche 2027',curso:'5°',division:'A',estado:'Activo'});await save('CONTRATOS',{id:'contrato-cuentas-ui',grupo_id:'grupo-cuentas-ui',codigo_contrato:'CUENTAS-UI-001',estado:'Activo'});await save('PLANES_PAGO',{id:planId,contrato_id:'contrato-cuentas-ui',nombre:'Dos cuotas configuradas',cuotas:'2',activo:'TRUE'});await save('PASAJEROS',{id:'pax-cuentas-ui',grupo_id:'grupo-cuentas-ui',contrato_id:'contrato-cuentas-ui',dni:'45111222',nombre:'Lucía',apellido:'González de Prueba',plan_pago_id:planId,estado:'Activo'});
+ await save('GRUPOS',{id:'grupo-cuentas-ui',colegio_id:school,nivel:'Secundaria',viaje:`Bariloche ${testYear}`,curso:'5°',division:'A',estado:'Activo'});await save('CONTRATOS',{id:'contrato-cuentas-ui',grupo_id:'grupo-cuentas-ui',codigo_contrato:'CUENTAS-UI-001',estado:'Activo'});await save('PLANES_PAGO',{id:planId,contrato_id:'contrato-cuentas-ui',nombre:'Dos cuotas configuradas',cuotas:'2',activo:'TRUE'});await save('PASAJEROS',{id:'pax-cuentas-ui',grupo_id:'grupo-cuentas-ui',contrato_id:'contrato-cuentas-ui',dni:'45111222',nombre:'Lucía',apellido:'González de Prueba',plan_pago_id:planId,estado:'Activo'});
  const {rows:[contract]}=await pool.query("select id from contratos where codigo_contrato='CUENTAS-UI-001'");
  await require('../../lib/group-contract').save(contract.id,{
-  revision:0,fecha_limite_pago:'2027-02-15',
+  revision:0,fecha_limite_pago:`${testYear}-02-15`,
   suscriptores:[{nombre:'Suscriptor ficticio Uno',dni:'20202020'},{nombre:'Suscriptor ficticio Dos',dni:'30303030'}]
  },'admin');
  paxId=(await(await context.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).json()).rows[0].id;
@@ -23,11 +24,11 @@ async function seed(context){
   await page.goto(base+'/admin/#/admin/pagos');await widget.locator('[data-account-passenger]').selectOption(paxId);await widget.locator('[data-account-confirm]').waitFor();assert.equal(await widget.locator('[data-account-confirm]').isDisabled(),true);assert.match(await widget.innerText(),/todavía no tiene importes/);
  });
  await caso('Configurar plan: los errores conservan campos y el guardado habilita la confirmación',async()=>{
-  await widget.locator('.admin-account-plans summary').click();await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('100,01');for(const [i,date,monto] of [[0,'2027-01-10','40'],[1,'2027-02-10','60,01']]){await form.locator(`[name="vencimiento_${i}"]`).fill(date);await form.locator(`[name="monto_${i}"]`).fill(monto);}await form.locator('[name="condiciones"]').fill('Condiciones de prueba <img src=x onerror=window.__cuentaXss=1>');
+  await widget.locator('.admin-account-plans summary').click();await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('100,01');for(const [i,date,monto] of [[0,`${testYear}-01-10`,'40'],[1,`${testYear}-02-10`,'60,01']]){await form.locator(`[name="vencimiento_${i}"]`).fill(date);await form.locator(`[name="monto_${i}"]`).fill(monto);}await form.locator('[name="condiciones"]').fill('Condiciones de prueba <img src=x onerror=window.__cuentaXss=1>');
   const warning=form.locator('[data-plan-deadline]');
-  assert.match(await warning.innerText(),/Fecha límite del contrato: 15\/02\/2027/);
-  await form.locator('[name="segundo_1"]').fill('2027-02-16');
-  await warning.getByText(/16\/02\/2027.*es posterior/).waitFor();
+  assert.ok((await warning.innerText()).includes(`Fecha límite del contrato: 15/02/${testYear}`));
+  await form.locator('[name="segundo_1"]').fill(`${testYear}-02-16`);
+  await warning.getByText(new RegExp(`16/02/${testYear}.*es posterior`)).waitFor();
   await form.locator('[name="segundo_1"]').fill('');
   assert.doesNotMatch(await warning.innerText(),/es posterior/);
   await page.route('**/api/admin/finanzas/planes/'+planId,route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({ok:false,error:'El plan cambió en otra sesión.'})}));await form.locator('[type="submit"]').click();await form.locator('[role="alert"]').waitFor();assert.equal(await form.locator('[name="total"]').inputValue(),'100,01');await page.unroute('**/api/admin/finanzas/planes/'+planId);await form.locator('[type="submit"]').click();await widget.locator('[data-account-condition-message]').filter({hasText:'Condiciones guardadas'}).waitFor();await widget.locator('[data-account-confirm]:enabled').waitFor();
@@ -55,18 +56,18 @@ async function seed(context){
   await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
   const rule=panel.locator('[data-mora-rule]');
   await panel.getByText('Todavía no hay reglas de mora para este contrato.').waitFor();
-  await rule.locator('[name=vigenteDesde]').fill('2027-01-01');
-  await rule.getByText('Último vencimiento de las cuentas activas: 2027-02-10.').waitFor();
-  await rule.locator('[name=calendarioHasta]').fill('2027-01-31');
+  await rule.locator('[name=vigenteDesde]').fill(`${testYear}-01-01`);
+  await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
+  await rule.locator('[name=calendarioHasta]').fill(`${testYear}-01-31`);
   await rule.getByText(/El calendario termina antes del último vencimiento/).waitFor();
-  await rule.locator('[name=calendarioHasta]').fill('2027-02-10');
+  await rule.locator('[name=calendarioHasta]').fill(`${testYear}-02-10`);
   await rule.locator('[data-mora-coverage]').waitFor({state:'hidden'});
-  await rule.locator('[name=feriados]').fill('2027-02-10\n2027-01-11\n2027-02-10');
+  await rule.locator('[name=feriados]').fill(`${testYear}-02-10\n${testYear}-01-11\n${testYear}-02-10`);
   await rule.getByRole('button',{name:'Guardar regla de mora'}).click();
   await panel.getByText('Feriados registrados (2)',{exact:true}).click();
   assert.deepEqual(await panel.locator('[data-mora-rules] details li').allTextContents(),
-    ['2027-01-11','2027-02-10']);
-  await panel.getByText('Falta cobertura para calcular el plazo de mora de la cuota del 2027-02-10.').waitFor();
+    [`${testYear}-01-11`,`${testYear}-02-10`]);
+  await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
   await panel.evaluate(node=>node.open=false);
  });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
