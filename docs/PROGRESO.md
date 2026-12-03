@@ -1706,3 +1706,11 @@ La demo abierta en el puerto 63540 se verificó también por sus rutas de
 trabajo. Atención devolvió los tres contratos individuales del 66727 y
 la ficha de Mateo pendiente. Caja encontró a Bruno con el mismo contrato
 individual que figura en Atención. Fue una consulta sobre datos ficticios.
+
+### Reintento de consulta de Caja estudiantil
+
+Ante un fallo al buscar o abrir una cuenta, Caja ofrece volver a consultar
+en el mismo contexto. En Chrome, un 503 al buscar por tutor preservó la
+búsqueda y otro 503 al abrir la cuenta permitió recuperar al mismo
+pasajero. Después se completó el cobro y el arqueo con datos ficticios.
+Pasaron los seis casos de Caja y 346 pruebas de Node.

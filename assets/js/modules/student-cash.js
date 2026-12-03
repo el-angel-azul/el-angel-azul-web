@@ -1,5 +1,5 @@
 import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=16';
-import {mountTourismCash} from './tourism-cash.js?v=22';
+import {mountTourismCash} from './tourism-cash.js?v=23';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -97,6 +97,19 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   const desk=root.querySelector('[data-cash-desk]'),client=root.querySelector('[data-cash-client]');
   if (tourism) return mountTourismCash(client,desk,{canAnnul});
   const active=()=>location.hash===hash&&client.isConnected;
+  async function loadAccountView(render) {
+    if (!active()) return;
+    client.innerHTML='<p role="status">Consultando Caja…</p>';
+    try {
+      await render();
+    } catch (error) {
+      if (!active()) return;
+      client.innerHTML='<p role="alert"></p><button type="button" class="at-button at-secondary">Volver a consultar</button> <a class="at-back">Volver a buscar</a>';
+      client.querySelector('[role=alert]').textContent=error.message;
+      client.querySelector('button').onclick=()=>loadAccountView(render);
+      client.querySelector('a').href=params.has('id')?link({q:params.get('q')||''}):route;
+    }
+  }
   let sessionId='',latestReceipt=null;
   const cashReady=mountCashRegister(desk,id=>{
     sessionId=id;
@@ -215,20 +228,22 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         if (active()) await renderDetail('Registro anulado.');
       });
     }
-    return renderDetail();
+    return loadAccountView(renderDetail);
   }
-  const q=params.get('q')||'',offset=Number(params.get('offset')||0);
-  const {pasajeros,next}=q?await request(base+'/pasajeros?'+new URLSearchParams({q,offset})):{pasajeros:[],next:null};
-  if (!active()) return;
-  client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
-    <form class="at-search"><label>Tutor, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
-      <button type="submit" class="at-button">Buscar</button></form>
-    ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
-      <br>${escape([p.tutor,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),p.viaje,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}
-    ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
-    ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;
-  client.querySelector('form').onsubmit=event=>{
-    event.preventDefault();
-    location.hash=link({q:new FormData(event.currentTarget).get('q')});
-  };
+  return loadAccountView(async()=>{
+    const q=params.get('q')||'',offset=Number(params.get('offset')||0);
+    const {pasajeros,next}=q?await request(base+'/pasajeros?'+new URLSearchParams({q,offset})):{pasajeros:[],next:null};
+    if (!active()) return;
+    client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
+      <form class="at-search"><label>Tutor, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
+        <button type="submit" class="at-button">Buscar</button></form>
+      ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
+        <br>${escape([p.tutor,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),p.viaje,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||(q?'<p>No encontramos pasajeros.</p>':'')}
+      ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
+      ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;
+    client.querySelector('form').onsubmit=event=>{
+      event.preventDefault();
+      location.hash=link({q:new FormData(event.currentTarget).get('q')});
+    };
+  });
 }

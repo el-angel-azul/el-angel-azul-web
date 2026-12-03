@@ -39,8 +39,15 @@ async function run() {
     const desk=page.locator('[data-cash-desk]');
     const client=page.locator('[data-cash-client]');
     await page.goto(origin+'/admin/#/admin/caja');
+    const searchPath=url=>url.pathname==='/api/admin/caja/pasajeros'&&url.searchParams.has('q');
+    const failedSearch=route=>route.fulfill({status:503,json:{error:'Búsqueda ficticia no disponible'}});
+    await page.route(searchPath,failedSearch);
     await client.getByRole('searchbox').fill('20-12345678-6');
     await client.getByRole('button',{name:'Buscar'}).click();
+    await client.getByRole('alert').filter({hasText:'Búsqueda ficticia no disponible'}).waitFor();
+    await page.unroute(searchPath,failedSearch);
+    await client.getByRole('button',{name:'Volver a consultar'}).click();
+    assert.equal(await client.getByRole('searchbox').inputValue(),'20-12345678-6');
     await client.getByRole('link',{name:/Lucía/}).waitFor();
     assert.equal(await client.getByRole('link',{name:/Demo Villa Carlos Paz/}).count(),3);
     await client.getByRole('searchbox').fill('66727-01');
@@ -54,7 +61,13 @@ async function run() {
     await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('q')===displayName);
     await client.getByRole('link',{name:displayName,exact:true}).waitFor();
     await client.getByText(/Colegio ficticio Villa Carlos Paz 6° A · Villa Carlos Paz Primaria 2027 · 66727-01/).waitFor();
+    const studentDetail=url=>/^\/api\/admin\/caja\/pasajeros\/[a-f0-9-]+$/i.test(url.pathname);
+    const failedDetail=route=>route.fulfill({status:503,json:{error:'Cuenta ficticia no disponible'}});
+    await page.route(studentDetail,failedDetail);
     await client.getByRole('link',{name:/Lucía/}).click();
+    await client.getByRole('alert').filter({hasText:'Cuenta ficticia no disponible'}).waitFor();
+    await page.unroute(studentDetail,failedDetail);
+    await client.getByRole('button',{name:'Volver a consultar'}).click();
     const collection=client.locator('[data-collect]');
     await collection.waitFor();
     await client.getByText(/Documento .* · Colegio ficticio Villa Carlos Paz 6° A · Contrato 66727-01/).waitFor();
@@ -68,8 +81,6 @@ async function run() {
     await collection.getByLabel('Importe recibido').fill('100');
     await collection.getByLabel('Concepto').fill('Cobro presencial ficticio');
     await collection.getByLabel('Referencia').fill('REC-EST-01');
-    const studentDetail=url=>/^\/api\/admin\/caja\/pasajeros\/[a-f0-9-]+$/i.test(url.pathname);
-    const failedDetail=route=>route.fulfill({status:503,json:{error:'Cuenta ficticia no disponible'}});
     await page.route(studentDetail,failedDetail);
     const charge=url=>url.pathname.endsWith('/cobrar');
     let releaseResponse;
