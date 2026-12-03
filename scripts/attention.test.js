@@ -513,4 +513,16 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
  assert.equal(approved.status,200,await approved.clone().text());
  const {pasajeroId}=await approved.json();
  assert.equal((await get(`/pasajeros/${pasajeroId}`)).cuenta.cuotas.length,24);
+
+ const {rows:[tourist]}=await pool.query(`with trip as (
+   insert into viajes(categoria,destino,titulo,estado)
+   values('turismo','Bariloche 2027','Paquete individual ficticio','activo') returning id
+ ), person as (
+   insert into personas(nombre,apellido,numero_documento)
+   values('Turista','Ficticio','45996991') returning id
+ ) insert into pasajeros(persona_id,viaje_id,estado)
+   select person.id,trip.id,'activo' from person,trip returning id`);
+ assert.deepEqual((await get('/pasajeros?q=45996991')).rows,[]);
+ assert.equal((await request(`/api/admin/atencion/pasajeros/${tourist.id}`,null,admin)).status,404);
+ assert.equal((await request(`/api/admin/caja/pasajeros/${tourist.id}`,null,admin)).status,404);
 });

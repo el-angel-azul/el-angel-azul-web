@@ -1626,3 +1626,7 @@ El panel muestra el enlace de adhesión como pausado si el viaje está
 inactivo, y Mi viaje deja de ofrecerlo hasta que vuelva a estar disponible.
 Pasaron 23 pruebas HTTP y las suites de Inscripción por contrato y Portal
 en Chrome con datos ficticios.
+La prueba de viajes mixtos también comprobó que un pasajero ficticio
+asignado a turismo individual no aparece en la búsqueda estudiantil y
+sus rutas de Atención y Caja estudiantil responden 404. Pasaron las 22
+pruebas conjuntas de Atención y Caja.
