@@ -2060,3 +2060,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   exige que el colegio de la ficha coincida. Se verificó el rechazo de
   un colegio ajeno y la aprobación correcta en las suites de ficha
   médica y panel de Chrome con PGlite.
+
+### Ficha histórica y médica en PostgreSQL
+
+- Con `EAA_TEST_POSTGRES_LOCAL=1`, la suite de ficha médica de Chrome
+  usa un PostgreSQL temporal. Pasaron los ocho recorridos y sus
+  comprobaciones previas de aprobación histórica. Se rechazaron el
+  documento de otro pasajero, un grupo distinto y un colegio ajeno.
+  Luego la ficha válida quedó disponible en el panel y en Mi viaje.

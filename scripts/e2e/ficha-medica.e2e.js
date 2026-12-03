@@ -1,5 +1,5 @@
 // Ficha médica: la agencia la carga en el panel y la familia la ve y la corrige en Mi viaje.
-// Solo servidor propio, PGlite en memoria y datos ficticios.
+// Solo servidor propio y datos ficticios.
 require('../helpers/sin-secretos');
 Object.assign(process.env, { NODE_ENV: 'test', DATABASE_URL: 'pglite-en-memoria', EAA_POSTGRES_MIGRATION_ENABLED: 'true', EAA_ADMIN_PASSWORD: 'Prueba-medica-local-42', EAA_AGENTE1_PASSWORD: 'Prueba-medica-agencia-42' });
 const assert = require('node:assert/strict');
@@ -67,7 +67,10 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
 }
 
 (async () => {
-  pool = await crearPoolLocal(); db.__test.setPool(pool); server = createAppServer();
+  pool = process.env.EAA_TEST_POSTGRES_LOCAL === '1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal()
+    : await crearPoolLocal();
+  db.__test.setPool(pool); server = createAppServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
   const adminContext = await browser.newContext(), familyContext = await browser.newContext();
@@ -255,6 +258,6 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
       '/api/admin/pasajeros/'+pax+'/ficha-medica.pdf');
   });
   assert.deepEqual(errors, []);
-  console.log(`${results.filter((r) => r[0] === 'ok').length}/${results.length} aprobados; solo PGlite.`);
+  console.log(`${results.filter((r) => r[0] === 'ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL === '1' ? 'PostgreSQL temporal' : 'PGlite'}.`);
   if (results.some((r) => r[0] !== 'ok')) process.exitCode = 1;
 })().catch((error) => { console.error(error); process.exitCode = 1; }).finally(async () => { await browser?.close(); if (server?.listening) await new Promise((r) => server.close(r)); await pool?.close(); });
