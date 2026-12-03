@@ -1506,3 +1506,7 @@ pública. Falta cotejar el panel autenticado de Hostinger con la demo.
 El panel publicado abrió en la pantalla de ingreso en la pestaña de
 Hostinger. La comparación de las vistas autenticadas queda pendiente de
 una sesión vigente del administrador.
+
+En `5d5ed67` volvieron a pasar las 21 suites de Chrome, incluidos los
+conflictos de turno de ambos circuitos de Caja. Pasaron también las cinco
+pruebas de previsualización histórica y restauración, con datos ficticios.
