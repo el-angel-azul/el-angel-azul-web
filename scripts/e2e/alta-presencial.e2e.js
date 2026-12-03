@@ -107,6 +107,11 @@ async function run(){
     await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
     await page.getByText(/Una aprobación anterior guardó al pasajero/).waitFor();
     assert.equal(await page.locator('[data-at-review] option[value="aprobada"]').count(),0);
+    assert.equal(await page.getByRole('link',{name:'Abrir revisión administrativa'}).count(),0);
+    await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+submitted.id);
+    await legacyPage.reload();
+    await legacyPage.getByRole('link',{name:'Abrir revisión administrativa'}).click();
+    await legacyPage.locator('[data-admin-fichas-detail]').getByText(document,{exact:true}).first().waitFor();
     await page.getByRole('link',{name:'Revisar pasajero registrado'}).click();
     await page.waitForURL(url=>url.hash.includes(partial.id));
     await page.getByRole('link',{name:'Chequera y pagos'}).waitFor();

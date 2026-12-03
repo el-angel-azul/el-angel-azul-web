@@ -2115,3 +2115,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   y abre la bandeja filtrada cuando hay casos pendientes. El conteo
   y el listado usan la misma condición. Chrome comprobó el aviso
   y la apertura del pasajero ficticio desde el inicio.
+- Administración puede abrir la misma ficha en el panel de revisión
+  anterior desde el detalle de una aprobación incompleta. Chrome
+  verificó el acceso para Administración y su ausencia para Atención.
+  Las fichas con financiación configurada mantienen su derivación a
+  Atención y requieren revisar el caso antes de habilitar la cuenta.

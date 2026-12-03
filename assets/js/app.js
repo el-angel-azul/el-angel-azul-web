@@ -4428,6 +4428,7 @@
         const needle = normalizeFichaSearchText(search);
         if (!needle) return true;
         return [
+          ficha.id,
           ficha.pasajeroNombre,
           ficha.pasajeroApellido,
           ficha.pasajeroNumeroDocumento,
@@ -9274,6 +9275,18 @@ ${renderTutorReviewForm(tutor)}
           return;
         }
         if (path === "/admin/fichas") {
+          const requestedFicha = currentHashParams().get("ficha");
+          const ficha = requestedFicha && loadFichasAdhesionDemo().find(item => item.id === requestedFicha);
+          if (ficha) {
+            adminFichasTipo = "pax";
+            adminFichasSearch = ficha.pasajeroNumeroDocumento || ficha.pasajeroDni || ficha.id;
+            adminFichasFilterColegio = "";
+            adminFichasFilterViaje = "";
+            adminFichasSinVincular = false;
+            adminFichasSelectedId = ficha.id;
+            adminFichasManuallyClosed = false;
+            history.replaceState(history.state, "", adminRouteHref(path));
+          }
           renderAdminFichasRecibidas();
           return;
         }
