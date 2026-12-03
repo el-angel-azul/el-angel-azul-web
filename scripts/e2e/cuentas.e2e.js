@@ -68,6 +68,19 @@ async function seed(context){
   assert.deepEqual(await panel.locator('[data-mora-rules] details li').allTextContents(),
     [`${testYear}-01-11`,`${testYear}-02-10`]);
   await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
+  const accounts=require('../../lib/student-accounts');
+  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
+  const current=await accounts.summary(passenger.id);
+  const {pago}=await require('../../lib/payments-ledger').create({
+    id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-02-01`,
+    monto:'60.01',medio:'transferencia',concepto:'Pago adelantado ficticio'
+  },'admin');
+  await accounts.allocate({id:require('node:crypto').randomUUID(),cuotaId:current.cuotas[1].id,
+    pagoId:pago.id,monto:'60.01'},'admin');
+  await panel.locator('[data-mora-contract]').selectOption('');
+  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
+  await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
+  assert.equal(await panel.getByText(/Falta cobertura para calcular el plazo de mora/).count(),0);
   await panel.evaluate(node=>node.open=false);
  });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{

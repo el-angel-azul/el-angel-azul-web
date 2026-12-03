@@ -2273,3 +2273,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - La prueba de Cuentas usa vencimientos del año siguiente al momento
   de ejecución para seguir verificando la cobertura de cuotas futuras.
   Los once casos pasaron en Chrome.
+- El aviso de cobertura considera cuotas con saldo pendiente. Chrome
+  verificó que al imputar por completo un pago adelantado desaparece
+  la alerta de esa cuota, mientras se conserva la referencia del
+  último vencimiento del contrato. Pasaron los once casos de Cuentas.

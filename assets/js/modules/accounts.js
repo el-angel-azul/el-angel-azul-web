@@ -71,7 +71,7 @@
         const path = '/api/admin/finanzas/mora/contratos/'+encodeURIComponent(contractId);
         panel.innerHTML = '<p role="status">Consultando reglas de mora…</p>';
         try {
-          const {reglas,ultimo_vencimiento:ultimoVencimiento,proximo_vencimiento_sin_cobertura:sinCobertura} = await request(path);
+          const {reglas,ultimo_vencimiento:ultimoVencimiento,ultimo_vencimiento_pendiente:ultimoPendiente,proximo_vencimiento_sin_cobertura:sinCobertura} = await request(path);
           if (!panel.isConnected || current!==ruleRequest) return;
           panel.innerHTML = `${reglas.length?`<ul>${reglas.map(row=>`<li>
             Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}
@@ -94,7 +94,7 @@
           if (coverage) {
             const calendarEnd=form.elements.calendarioHasta;
             calendarEnd.oninput=()=>{
-              const shortCalendar=calendarEnd.value && calendarEnd.value<ultimoVencimiento;
+              const shortCalendar=calendarEnd.value && ultimoPendiente && calendarEnd.value<ultimoPendiente;
               coverage.hidden=!shortCalendar;
               coverage.textContent=shortCalendar
                 ?'El calendario termina antes del último vencimiento confirmado. Cargá el tramo siguiente cuando tengas los feriados verificados.'
