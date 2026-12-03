@@ -1692,3 +1692,12 @@ El README explica cómo iniciar la demo aislada y recorrer el contrato
 enlaza la prueba de descarga del Excel con la adhesión aprobada.
 La demo del puerto 63540 respondió HTTP 200 en inicio, administrador y
 listado público de colegios. Pasaron las 346 pruebas automatizadas.
+
+### Regresión integral de navegador
+
+Sobre `18f2412`, pasaron las 21 suites de Chrome con PGlite y datos
+ficticios. La misma revisión incluye el alta presencial, la aprobación,
+el primer cobro, el comprobante entregado al tutor y el arqueo exacto.
+También pasaron la descarga del Excel con la adhesión vinculada, los
+reintentos de Cobranzas de Turismo y la ficha médica. El resultado
+corresponde al entorno local.
