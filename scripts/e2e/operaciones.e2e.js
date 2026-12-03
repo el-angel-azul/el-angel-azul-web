@@ -68,6 +68,28 @@ async function run(){
     await operations.getByRole('button',{name:'Consultar'}).click();
     await suspended.waitFor();
     assert.equal(await passenger.count(),0);
+    await pool.query(`update pasajeros set documentacion_estado='completa' where persona_id=(select id from personas where nombre='Bruno')`);
+    const {rows:[contract]}=await pool.query(`select contrato_id from pasajeros where persona_id=(select id from personas where nombre='Bruno')`);
+    await require('../../lib/contract-information').save(contract.contrato_id,{
+      revision:0,requisitos:['autorizacion'],avisos:[]
+    },'admin');
+    await operations.getByRole('searchbox').fill('Bruno');
+    await operations.locator('[name=pendiente]').selectOption('general');
+    await operations.getByRole('button',{name:'Consultar'}).click();
+    await suspended.getByText('Debe resolverlo Caja',{exact:true}).waitFor();
+    await suspended.getByText(/Revisar la documentación/i).waitFor();
+    const {randomUUID}=require('node:crypto');
+    const docId=randomUUID();
+    await pool.query(`insert into documentos(id,entidad_tipo,entidad_id,pasajero_id,tipo_documento,
+      storage_path,nombre_original,mime_type,tamano_bytes,sha256,uploaded_actor)
+      select $1,'pasajero',p.id,p.id,'autorizacion',$2,'Autorización ficticia.pdf','application/pdf',1,$3,'admin'
+      from pasajeros p join personas pe on pe.id=p.persona_id where pe.nombre='Bruno'`,
+      [docId,'privados/'+docId+'/'+randomUUID()+'.pdf','a'.repeat(64)]);
+    await pool.query("update documentos set estado='aprobado' where id=$1",[docId]);
+    await operations.getByRole('button',{name:'Consultar'}).click();
+    await control.getByText('No hay pasajeros asignados que coincidan con la búsqueda.').waitFor();
+
+
     console.log('ok | Operaciones consulta la ocupación y documentación sin ver importes');
 
     await operations.getByRole('link',{name:'Ficha logística'}).click();

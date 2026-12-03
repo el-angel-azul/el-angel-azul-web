@@ -25,7 +25,25 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 | Documentación y entrega | Objetivo, reglas, arquitectura y seguimiento versionados | Contrastar los criterios de aceptación al cerrar cada pendiente |
 
 
-## Estado para retomar
+## Estado actual de la entrega local
+
+- Verificado con casos ficticios: aprobación web y presencial, cuenta y
+  chequera, comprobantes, Caja con arqueo, acceso del tutor y control de
+  salida. Los recorridos y su alcance figuran en
+  [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
+- La comparación con Hostinger cubrió la primera pantalla pública en
+  escritorio y celular. El panel publicado con sesión queda por comparar.
+- Queda trabajo de producto en la cobertura de Turismo tradicional y en la
+  configuración compartida. Los cobros de catálogo o manuales, el historial
+  y los resúmenes de Caja ya se probaron. Eso no acredita un circuito
+  independiente de consultas y reservas ni una restauración de respaldos.
+- Quedan decisiones de El Ángel Azul sobre Gerencia, Administración y
+  Contabilidad, cláusulas financieras y archivos históricos. La simulación
+  histórica no acredita la conciliación de datos oficiales. Consultá
+  [decisiones pendientes](DECISIONES-PENDIENTES.md) antes de habilitar reglas
+  o escrituras reales.
+
+## Registro del punto de partida
 
 - Completado localmente: plan con segundo vencimiento opcional y cronograma congelado. Atención muestra el importe imputado y el saldo por cuota.
 - Implementado y verificado en la API: Mi viaje muestra el mismo segundo vencimiento del plan confirmado. Pagos lo muestra antes de confirmar una cuenta.
@@ -1143,3 +1161,24 @@ En Caja Estudiantil, un fallo al volver a consultar la cuenta después del
 cobro mantiene disponible el comprobante, limpia el importe y bloquea el
 reenvío del formulario hasta actualizar la cuenta. La prueba de Chrome
 descargó el PDF durante el fallo y recuperó el historial con un único cobro.
+
+### Identificación de un cobro estudiantil
+
+En los cobros del pasajero, Caja muestra la referencia registrada, el
+operador y la hora de registro en el detalle del movimiento. En Chrome se
+verificó que el identificador visible corresponde al comprobante descargado
+y que la referencia y el operador persisten después de recuperar la cuenta.
+
+### Documentación pendiente en el control de salida
+
+El filtro de Operaciones incluye pasajeros con requisitos del contrato sin
+aprobar, aunque el estado general de documentación figure completo. Se aplica
+antes de paginar. La fila muestra los pendientes documentales junto a un
+bloqueo financiero si coinciden. Chrome verificó un pasajero ficticio
+suspendido por mora al que también le faltaba la autorización del contrato.
+Pasaron las tres comprobaciones de Operaciones.
+
+El filtro y el motivo de revisión usan la misma condición de la base.
+Al aprobar la autorización ficticia, el pasajero dejó de aparecer con
+el filtro documental activo. Las tres comprobaciones de Operaciones
+volvieron a pasar.
