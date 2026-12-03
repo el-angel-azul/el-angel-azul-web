@@ -241,6 +241,9 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const found=await read(root+'/pasajeros?q=66727');
     assert.ok(found.pasajeros.some(row=>row.id===pax&&row.habilitado));
     const person=found.pasajeros.find(row=>row.id===pax);
+    const byDisplayName=await read(root+'/pasajeros?'+new URLSearchParams({q:`${person.apellido}, ${person.nombre}`}));
+    assert.ok(byDisplayName.pasajeros.some(row=>row.id===pax));
+    assert.deepEqual((await read(root+'/pasajeros?q=%2C%2C')).pasajeros,[]);
     if(person.tutor) assert.ok((await read(root+'/pasajeros?'+new URLSearchParams({q:person.tutor}))).pasajeros.some(row=>row.id===pax));
     for (const path of ['/api/admin/pagos','/api/google-sheets?sheet=PASAJEROS','/api/admin/finanzas/planes','/api/admin/atencion/inicio']) {
       assert.equal((await call(path,undefined,cashier)).status,403);

@@ -1510,3 +1510,7 @@ una sesión vigente del administrador.
 En `5d5ed67` volvieron a pasar las 21 suites de Chrome, incluidos los
 conflictos de turno de ambos circuitos de Caja. Pasaron también las cinco
 pruebas de previsualización histórica y restauración, con datos ficticios.
+
+La búsqueda de Caja admite «Apellido, Nombre» de pasajeros y tutores.
+La prueba HTTP local comprobó la búsqueda por el nombre mostrado y que
+una consulta de solo comas no trae pasajeros. Pasó en PGlite y PostgreSQL 16.
