@@ -126,7 +126,7 @@ if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') test('el portal conserva el mismo 
   return {
    release:()=>client.release(),
    query:async(sql,values)=>{
-    if(!committed&&sql.includes('cotizacion_micros::text')&&sql.includes('from pagos_manuales where pasajero_id=$1')){
+    if(!committed&&sql.includes('cotizacion_micros::text')&&sql.includes('where pm.pasajero_id=$1 order by pm.fecha')){
      await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,moneda,monto_centavos,medio,concepto,actor_username)
        values($1,$2,current_date,'ARS',151,'efectivo','Cobro ficticio concurrente','admin')`,[operationId,pax[0]]);
      committed=true;

@@ -175,6 +175,8 @@ async function seed(context){
   const pdf=await require('pdf-lib').PDFDocument.create();
   pdf.addPage();
   await client.reload();
+  const paymentRow=client.getByRole('row').filter({hasText:'Cobro ficticio'});
+  await paymentRow.getByText('Acreditación pendiente de verificar',{exact:true}).waitFor();
   await client.getByRole('button',{name:'Enviar comprobante de transferencia'}).click();
   const documents=client.locator('[data-portal-documents]');
   const upload=documents.locator('[data-document-upload]');
@@ -221,6 +223,9 @@ async function seed(context){
    assert.equal(await fields.locator('[name=monto]').inputValue(),'12,34');
    await fields.getByRole('button',{name:'Guardar conciliación'}).click();
    await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
+   await client.reload();
+   await paymentRow.getByText(/^Acreditación verificada el /).waitFor();
+   await file.getByText(/Pendiente/).waitFor();
    const {rows:[bankAudit]}=await pool.query(`select count(*)::int as cantidad
     from eventos_administrativos e join conciliaciones_transferencia c on c.pago_id=e.entidad_id
     where e.accion='conciliar_transferencia' and c.referencia='BANCO-DEMO-0001'`);
@@ -260,6 +265,9 @@ async function seed(context){
    await proofs.getByText('Comprobante aprobado y vinculado al cobro.').waitFor();
    await client.reload();
    await file.getByText(/Aprobado/).waitFor();
+   await paymentRow.getByText(/^Acreditación verificada el /).waitFor();
+   assert.equal(await paymentRow.getByText(/BANCO-DEMO-0001|Cuenta ficticia/).count(),0);
+
    assert.equal(await client.locator('[data-portal-balance]').innerText(),balance);
    await cash.goto(dashboard);
    await count(0);

@@ -2607,3 +2607,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   y comprobó que conciliar conserva el saldo y la imputación. Pasaron
   12 recorridos de Cuentas y 20 de Mi viaje, incluido el comprobante
   enviado por el tutor y revisado por Caja.
+- Mi viaje muestra si Caja aún debe verificar una transferencia o
+  la fecha de acreditación verificada. La conciliación y la revisión
+  del archivo del tutor quedan identificadas por separado. Pasaron
+  20 recorridos de portal en Chrome y 14 pruebas de la API en
+  PostgreSQL temporal, incluido el aislamiento de familias y la
+  lectura consistente frente a un cobro concurrente.
