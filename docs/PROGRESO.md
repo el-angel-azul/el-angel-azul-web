@@ -1602,3 +1602,6 @@ Atención en PostgreSQL 16 temporal.
 Se simuló un fallo al insertar la ficha después de escribir persona e
 inscripción. La base revirtió ambos registros y el reintento válido
 creó una sola ficha. Pasaron las diez pruebas de inscripción por enlace.
+Chrome comprobó que una familia con la ficha abierta ve el aviso al
+desactivar el viaje, conserva sus datos y guarda una sola ficha al
+reactivarlo y reintentar. Pasaron Inscripción por contrato y Alta presencial.

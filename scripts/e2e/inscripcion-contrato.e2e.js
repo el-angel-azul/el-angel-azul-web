@@ -15,7 +15,23 @@ async function caso(name,run){try{await run();results.push(['ok',name]);}catch(e
  await caso('La familia ve su grupo y abre una ficha con viaje, colegio y plan correctos',async()=>{await client.goto(link);await client.getByRole('heading',{name:'Tu ficha de adhesión'}).waitFor();assert.match(await client.locator('.enrollment-entry').innerText(),/Colegio de prueba de adhesión/);await client.getByRole('link',{name:'Completar mi ficha de adhesión'}).click();await client.locator('[data-ficha-adhesion-form]').waitFor();await client.locator('[data-ficha-contrato]').filter({hasText:'ENLACE-UI-001'}).waitFor();await client.locator('[name="planPagoId"]').check();});
  await caso('Ficha completa con firma se guarda con los vínculos del enlace',async()=>{
   const form=client.locator('[data-ficha-adhesion-form]'),data=fixture({colegioId:school,planPagoId:plan});for(const [name,value]of Object.entries(data)){if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones','planPagoId'].includes(name))continue;const field=form.locator('[name="'+name+'"]');if(!await field.count())continue;if(await field.evaluate(node=>node.tagName==='SELECT'))await field.selectOption(value);else await field.fill(String(value));}
-  for(const [name,date]of[['pasajeroNacimiento','2009-03-14'],['responsableNacimiento','1980-05-02']]){const parts=date.split('-'),group=form.locator('[data-dob-group="'+name+'"]');await group.locator('[data-dob-day]').fill(parts[2]);await group.locator('[data-dob-month]').fill(parts[1]);await group.locator('[data-dob-year]').fill(parts[0]);}await form.locator('[data-ficha-signature-text]').fill('María Prueba');await form.locator('[name="aceptaCondiciones"]').check();await form.locator('[type="submit"]').click();await client.getByText('Recibimos tu ficha correctamente.').waitFor();const row=(await pool.query('select colegio_id,grupo_id,contrato_id,plan_pago_id from inscripciones')).rows[0];assert.equal(row.colegio_id,school);assert.equal(row.plan_pago_id,plan);assert.ok(row.grupo_id&&row.contrato_id);
+  for(const [name,date]of[['pasajeroNacimiento','2009-03-14'],['responsableNacimiento','1980-05-02']]){const parts=date.split('-'),group=form.locator('[data-dob-group="'+name+'"]');await group.locator('[data-dob-day]').fill(parts[2]);await group.locator('[data-dob-month]').fill(parts[1]);await group.locator('[data-dob-year]').fill(parts[0]);}
+  await form.locator('[data-ficha-signature-text]').fill('María Prueba');
+  await form.locator('[name="aceptaCondiciones"]').check();
+  const {rows:[trip]}=await pool.query(`select v.id,v.estado from viajes v
+    join contratos c on c.viaje_id=v.id where c.legacy_id='contrato-enlace'`);
+  const submit=form.locator('[type="submit"]');
+  await pool.query("update viajes set estado='inactivo' where id=$1",[trip.id]);
+  try {
+   await submit.click();
+   await form.locator('[data-ficha-error]').getByText(/La inscripción del grupo no está disponible/).waitFor();
+   assert.equal(await form.locator('[name="pasajeroNombre"]').inputValue(),data.pasajeroNombre);
+   assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,0);
+  } finally {await pool.query('update viajes set estado=$2 where id=$1',[trip.id,trip.estado]);}
+  await submit.click();
+  await client.getByText('Recibimos tu ficha correctamente.').waitFor();
+  const row=(await pool.query('select colegio_id,grupo_id,contrato_id,plan_pago_id from inscripciones')).rows[0];
+  assert.equal(row.colegio_id,school);assert.equal(row.plan_pago_id,plan);assert.ok(row.grupo_id&&row.contrato_id);
  });
  await caso('Pausar desde el administrador cierra el enlace sin borrar la solicitud',async()=>{await widget.locator('[name="abierta"]').uncheck();await widget.locator('[type="submit"]').click();await widget.locator('[data-enrollment-message]').filter({hasText:'Habilitación guardada.'}).waitFor();await client.goto(link);await client.getByRole('alert').filter({hasText:'pausada'}).waitFor();assert.equal(await client.getByRole('link',{name:'Completar mi ficha de adhesión'}).count(),0);assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,1);});
  await caso('Renovar invalida el enlace anterior y conserva la ficha recibida',async()=>{await widget.locator('[name="abierta"]').check();await widget.locator('[type="submit"]').click();await widget.locator('[data-enrollment-message]').filter({hasText:'Habilitación guardada.'}).waitFor();await widget.locator('[data-enrollment-rotate]').click();await widget.locator('[data-enrollment-message]').filter({hasText:'Enlace renovado.'}).waitFor();newLink=await widget.locator('[data-enrollment-link]').inputValue();assert.notEqual(newLink,link);await client.goto(link);await client.reload();await client.getByRole('alert').filter({hasText:'no está vigente'}).waitFor();await client.goto(newLink);await client.getByRole('link',{name:'Completar mi ficha de adhesión'}).waitFor();});
