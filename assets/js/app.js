@@ -3486,6 +3486,7 @@
           planNombre: row.plan_nombre || "",
           planCuotas: row.plan_cuotas || "",
           estadoRevision: row.estado_revision || "pendiente",
+          planConfigurado: row.plan_configurado === true,
           documentacionEstado: row.documentacion_estado || "pendiente",
           fichaMedicaEstado: row.ficha_medica_estado || "pendiente",
           autorizacionEstado: row.autorizacion_estado || "pendiente",
@@ -3968,7 +3969,7 @@
       }
 
       function canApproveFicha(ficha) {
-        return fichaValidationResult(ficha).canApprove && fichaApprovalChecklist(ficha).every((item) => item.ok);
+        return !ficha.planConfigurado && fichaValidationResult(ficha).canApprove && fichaApprovalChecklist(ficha).every((item) => item.ok);
       }
 
       function renderFichaApprovalChecklist(ficha) {
@@ -4016,7 +4017,7 @@
               <button type="button" data-ficha-observar="${escapeHtml(ficha.id)}">Marcar observada</button>
               <button type="button" data-ficha-duplicada="${escapeHtml(ficha.id)}">Marcar duplicada</button>
               <button type="button" data-ficha-rechazar="${escapeHtml(ficha.id)}">Rechazar con motivo</button>
-              <button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>${adminFichasSiguienteId ? "Aprobar y pasar a la siguiente" : "Aprobar y crear pasajero"}</button>
+              ${ficha.planConfigurado ? '<p>Confirmá el plan y la chequera desde Atención.</p>' : `<button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>${adminFichasSiguienteId ? "Aprobar y pasar a la siguiente" : "Aprobar y crear pasajero"}</button>`}
             </div>
           `;
         }

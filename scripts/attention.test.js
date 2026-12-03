@@ -61,6 +61,10 @@ test('aprobación revalida condiciones y pertenencia: un error revierte pasajero
  assert.equal((await get('/fichas/'+fichaId)).version,detail.version);
 });
 test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registra cobros ni correos',async()=>{
+ assert.equal((await db.listFichasAdmin(fichaId))[0].plan_configurado,true);
+ const oldApproval=await db.updateFichasAdmin([{id:fichaId,estado_revision:'aprobada'}],'admin');
+ assert.equal(oldApproval.updated,0);
+ assert.match(oldApproval.failed[0].error,/Aprobá esta ficha desde Atención/);
  const responses=await Promise.all([review(approval()),review(approval())]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);pax=(await pool.query('select id from pasajeros')).rows[0].id;
  assert.equal((await pool.query('select count(*)::int as n from cuotas_pasajeros')).rows[0].n,24);assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
  const data=await get('/pasajeros/'+pax);assert.equal(data.cuenta.saldo_centavos,'240000');assert.equal(data.pasajero.contrato_individual,'66727-01');assert.equal(data.pasajero.numero_cliente,'43187');assert.equal(data.tutores.length,1);assert.equal(data.tutores[0].numero_documento,'12345678');assert.equal((await get('/pasajeros?q=45111222')).rows.length,1);

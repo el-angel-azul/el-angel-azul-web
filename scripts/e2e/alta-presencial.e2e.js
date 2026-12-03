@@ -1,6 +1,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ADMIN_PASSWORD:'Prueba-local-alta-admin-42',
   EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-alta-42',
   EAA_CAJA_USERS:'agente2',EAA_AGENTE2_PASSWORD:'Prueba-local-alta-caja-42'
 });
@@ -76,6 +77,21 @@ async function run(){
     assert.equal(submitted.pasajero_id,null);
     const {rows:[event]}=await pool.query("select actor_username from eventos_administrativos where entidad_id=$1 and accion='registrar_presencial'",[submitted.id]);
     assert.equal(event.actor_username,'agente1');
+    const adminContext=await browser.newContext();
+    await adminContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    assert.equal((await adminContext.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}
+    })).status(),200);
+    const legacyPage=await adminContext.newPage();
+    legacyPage.setDefaultTimeout(8000);
+    await legacyPage.goto(origin+'/admin/#/admin/fichas');
+    await legacyPage.locator(`[data-ficha-select="${submitted.id}"]`).click();
+    await legacyPage.locator('[data-ficha-start-review]').click();
+    await legacyPage.getByText('Confirmá el plan y la chequera desde Atención.').waitFor();
+    assert.equal(await legacyPage.locator('[data-ficha-aprobar]').count(),0);
+    await legacyPage.getByRole('link',{name:'Revisar en Atención'}).click();
+    await legacyPage.getByRole('heading',{name:'Revisar inscripción'}).waitFor();
+    await adminContext.close();
     console.log('ok | Firma, canal presencial y actor registrados, sin crear la cuenta antes de revisar');
 
     await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();

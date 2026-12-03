@@ -1550,3 +1550,9 @@ El detalle de una ficha pendiente de resolución ofrece a Administración
 un enlace directo a Atención. Chrome abrió la ficha desde ese enlace y
 pasó las 76 comprobaciones de `admin-workspace`. El flujo anterior sigue
 presente para las fichas con asignaciones históricas.
+
+Las fichas con un plan configurado se aprueban en Atención. La pantalla
+anterior muestra el acceso a Atención al administrador y el servidor
+rechaza una aprobación directa desde esa ruta. Se conservó la revisión
+histórica para las fichas sin contrato individual generado en Atención.
+Pasaron 343 pruebas de Node y las suites de alta presencial y panel en Chrome.
