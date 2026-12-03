@@ -71,7 +71,7 @@
         const path = '/api/admin/finanzas/mora/contratos/'+encodeURIComponent(contractId);
         panel.innerHTML = '<p role="status">Consultando reglas de mora…</p>';
         try {
-          const {reglas} = await request(path);
+          const {reglas,ultimo_vencimiento:ultimoVencimiento} = await request(path);
           if (!panel.isConnected || current!==ruleRequest) return;
           panel.innerHTML = `${reglas.length?`<ul>${reglas.map(row=>`<li>
             Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}
@@ -83,10 +83,23 @@
               <label>Calendario verificado hasta<input type="date" name="calendarioHasta" required></label>
               <label>Días hábiles después del primer vencimiento<input type="number" name="diasHabiles" value="10" min="1" max="60" required></label>
               <label class="admin-payment-wide">Feriados (una fecha AAAA-MM-DD por línea)<textarea name="feriados" rows="3"></textarea></label>
+              ${ultimoVencimiento?`<p class="admin-payment-wide">Último vencimiento de las cuentas activas: ${escape(ultimoVencimiento)}.</p>
+                <p class="admin-payment-wide" data-mora-coverage role="status" hidden></p>`:''}
               <p class="admin-payment-wide">La regla aplica a cuotas cuyo primer vencimiento esté dentro de esta vigencia. Revisá los feriados antes de guardar.</p>
               <button type="submit" class="admin-pasajeros-primary">Guardar regla de mora</button>
             </fieldset><p data-mora-message role="status"></p></form>`;
           const form = panel.querySelector('form');
+          const coverage=panel.querySelector('[data-mora-coverage]');
+          if (coverage) {
+            const calendarEnd=form.elements.calendarioHasta;
+            calendarEnd.oninput=()=>{
+              const shortCalendar=calendarEnd.value && calendarEnd.value<ultimoVencimiento;
+              coverage.hidden=!shortCalendar;
+              coverage.textContent=shortCalendar
+                ?'El calendario termina antes del último vencimiento confirmado. Cargá el tramo siguiente cuando tengas los feriados verificados.'
+                :'';
+            };
+          }
           form.onsubmit = async event => {
             event.preventDefault();
             const fieldset = form.querySelector('fieldset');

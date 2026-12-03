@@ -1538,7 +1538,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,...await studentAccounts.portfolio(url.searchParams)});
     }
     const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
-    if (rule && req.method === "GET") return json(res,200,{ok:true,reglas:await studentDelinquency.rules(rule[1])});
+    if (rule && req.method === "GET") return json(res,200,{ok:true,...await studentDelinquency.calendarOverview(rule[1])});
     if (rule && req.method === "POST") {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo el administrador puede configurar la mora."});
       return json(res,201,{ok:true,regla:await studentDelinquency.configure(rule[1],body,session.user)});

@@ -2260,3 +2260,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   se guardaron fechas ficticias repetidas y desordenadas y se verificó
   que el calendario muestra cada fecha una sola vez, en orden.
   Pasaron los once casos de Cuentas.
+- Al configurar la mora, Cuentas muestra el último primer vencimiento
+  de las cuotas de pasajeros activos del contrato. Si la fecha de fin
+  propuesta es anterior, avisa que falta cubrir otro tramo. La referencia
+  no certifica que estén cargados todos los feriados ni que se cubra el
+  plazo posterior al último vencimiento. Pasaron los 11 casos en Chrome.

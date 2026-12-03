@@ -56,7 +56,11 @@ async function seed(context){
   const rule=panel.locator('[data-mora-rule]');
   await panel.getByText('Todavía no hay reglas de mora para este contrato.').waitFor();
   await rule.locator('[name=vigenteDesde]').fill('2027-01-01');
+  await rule.getByText('Último vencimiento de las cuentas activas: 2027-02-10.').waitFor();
+  await rule.locator('[name=calendarioHasta]').fill('2027-01-31');
+  await rule.getByText(/El calendario termina antes del último vencimiento/).waitFor();
   await rule.locator('[name=calendarioHasta]').fill('2027-12-31');
+  await rule.locator('[data-mora-coverage]').waitFor({state:'hidden'});
   await rule.locator('[name=feriados]').fill('2027-03-10\n2027-02-10\n2027-02-10');
   await rule.getByRole('button',{name:'Guardar regla de mora'}).click();
   await panel.getByText('Feriados registrados (2)',{exact:true}).click();
