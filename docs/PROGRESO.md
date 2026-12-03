@@ -1517,3 +1517,6 @@ una consulta de solo comas no trae pasajeros. Pasó en PGlite y PostgreSQL 16.
 Cuando la búsqueda coincide con un tutor secundario, Caja lo muestra en
 la fila del pasajero. La búsqueda por contrato conserva el tutor principal.
 Ambos casos pasaron en PGlite y PostgreSQL 16 con datos ficticios.
+La búsqueda de Caja muestra curso, división y viaje junto al tutor y al
+contrato individual. Chrome verificó esos datos en el resultado de Lucía
+y aprobó los seis recorridos de Caja.

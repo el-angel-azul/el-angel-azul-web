@@ -53,6 +53,7 @@ async function run() {
     await client.getByRole('button',{name:'Buscar'}).click();
     await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('q')===displayName);
     await client.getByRole('link',{name:displayName,exact:true}).waitFor();
+    await client.getByText(/Colegio ficticio Villa Carlos Paz 6° A · Villa Carlos Paz Primaria 2027 · 66727-01/).waitFor();
     await client.getByRole('link',{name:/Lucía/}).click();
     const collection=client.locator('[data-collect]');
     await collection.waitFor();
