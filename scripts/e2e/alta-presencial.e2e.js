@@ -91,7 +91,6 @@ async function run(){
     assert.equal(await legacyPage.locator('[data-ficha-aprobar]').count(),0);
     await legacyPage.getByRole('link',{name:'Revisar en Atención'}).click();
     await legacyPage.getByRole('heading',{name:'Revisar inscripción'}).waitFor();
-    await adminContext.close();
     console.log('ok | Firma, canal presencial y actor registrados, sin crear la cuenta antes de revisar');
 
     await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
@@ -148,7 +147,8 @@ async function run(){
     await payment.getByLabel('Concepto').fill('Primer cobro de alta presencial');
     await payment.getByRole('button',{name:'Guardar'}).click();
     const receipt=cashPage.getByRole('status').getByRole('link',{name:'Descargar comprobante'});
-    const pdf=await cashier.request.get(origin+await receipt.getAttribute('href'));
+    const receiptPath=await receipt.getAttribute('href');
+    const pdf=await cashier.request.get(origin+receiptPath);
     assert.equal(pdf.status(),200);
     assert.equal((await pdf.body()).subarray(0,5).toString(),'%PDF-');
     await page.reload();
@@ -163,7 +163,28 @@ async function run(){
     await cashier.close();
     console.log('ok | Atención confirma condiciones, crea el contrato individual y habilita el cobro en Caja');
     console.log('ok | Caja cobra a la ficha recién aprobada, emite comprobante y cierra con arqueo exacto');
-    console.log('3/3 aprobados; solo PGlite.');
+    await legacyPage.goto(`${origin}/admin/#/admin/atencion?vista=pasajeros&id=${approved.pasajero_id}&seccion=acceso`);
+    const invite=legacyPage.locator('[data-at-portal-access]');
+    const recipient=invite.locator('option').filter({hasText:/Responsable$/});
+    await invite.locator('[name="destinatario"]').selectOption(await recipient.getAttribute('value'));
+    await invite.locator('[name="verificado"]').check();
+    await invite.getByRole('button',{name:'Generar enlace individual'}).click();
+    const portal=await browser.newContext();
+    await portal.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const family=await portal.newPage();
+    family.setDefaultTimeout(8000);
+    await family.goto(await invite.locator('[data-portal-link]').inputValue());
+    await family.locator('[data-portal-passenger]').selectOption(approved.pasajero_id);
+    const paymentRow=family.getByRole('row').filter({hasText:'Primer cobro de alta presencial'});
+    const portalReceiptPath=await paymentRow.getByRole('link',{name:'Descargar PDF'}).getAttribute('href');
+    assert.equal(portalReceiptPath.split('/').slice(-2).join('/'),receiptPath.split('/').slice(-2).join('/'));
+    const portalPdf=await portal.request.get(origin+portalReceiptPath);
+    assert.equal(portalPdf.status(),200);
+    assert.equal((await portalPdf.body()).subarray(0,5).toString(),'%PDF-');
+    await portal.close();
+    await adminContext.close();
+    console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
+    console.log('4/4 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

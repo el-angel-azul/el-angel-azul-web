@@ -1610,3 +1610,7 @@ Alta presencial ahora se verifica en Chrome hasta el cobro de la ficha
 recién aprobada. Dos perfiles completaron la ficha y cobraron $100
 ficticios. El comprobante PDF respondió 200, Atención leyó el cobro de la
 misma cuenta y el cierre arrojó diferencia cero. Pasaron los tres pasos.
+El recorrido de alta presencial también genera un acceso individual para
+el tutor ficticio. Se verificó que al elegir al pasajero recién aprobado
+puede consultar y descargar el mismo comprobante que Caja. Pasaron los
+cuatro pasos en Chrome, con servicios ficticios locales.
