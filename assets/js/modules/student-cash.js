@@ -93,6 +93,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   const q=params.get('q')||'',offset=Number(params.get('offset')||0);
   const searchParams=q?{q,...(offset?{offset}:{})}:null;
   const searchLink=searchParams?link(searchParams):route;
+  const attentionOrigin=q?{cajaQ:q,...(offset?{cajaOffset:offset}:{})}:{};
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
     <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
     <section class="attention"><div class="at-content"><div data-cash-desk class="at-section"></div>
@@ -157,7 +158,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         <p>${escape([p.numero_documento&&'Documento '+p.numero_documento,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),
           (p.contrato_individual||p.codigo_contrato)&&'Contrato '+(p.contrato_individual||p.codigo_contrato)].filter(Boolean).join(' · '))}</p>
-        ${canOpenPassenger?`<a class="at-button at-secondary" href="#/admin/atencion?${escape(new URLSearchParams({vista:'pasajeros',id:p.id,seccion:'cuenta'}))}">Ver ficha del pasajero</a>`:''}
+        ${canOpenPassenger?`<a class="at-button at-secondary" href="#/admin/atencion?${escape(new URLSearchParams({vista:'pasajeros',id:p.id,seccion:'cuenta',...attentionOrigin}))}">Ver ficha del pasajero</a>`:''}
         ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
         ${hasUnallocatedPayments&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. ${hasUnallocatedPayments?'Revisá e imputá los cobros registrados antes de volver a cobrar.':'Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.'}</p>`:''}

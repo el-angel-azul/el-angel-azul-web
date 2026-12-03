@@ -2369,3 +2369,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   descargado confirmó la condición en el frente y el campo de
   enfermedades de la niñez quedó vacío en el dorso. Pasaron los ocho
   casos de Chrome y los nueve casos de servidor con PostgreSQL temporal.
+
+### Regreso de la ficha integral a Caja
+
+- El enlace autorizado de Caja a la ficha integral conserva la búsqueda
+  y el desplazamiento de origen. Chrome verificó que Administración abre
+  la chequera, consulta Datos y tutor y vuelve al mismo pasajero de Caja
+  con la búsqueda y la página originales. Pasaron los siete recorridos de Caja.

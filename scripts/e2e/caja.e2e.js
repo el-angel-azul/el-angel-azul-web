@@ -527,13 +527,20 @@ async function run() {
     await closedHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
     assert.match(fs.readFileSync(await (await adjustedExport).path(),'utf8'),/"Anulaciones posteriores";"ARS";"Efectivo";"1";"100,00"/);
     console.log('ok | Una corrección posterior conserva el arqueo y queda identificada aparte');
-    await adminPage.goto(page.url());
+    const cashURL=new URL(page.url());
+    const cashQuery=new URLSearchParams(cashURL.hash.split('?')[1]);
+    cashQuery.set('q','Villa Carlos Paz');
+    cashQuery.set('offset','20');
+    cashURL.hash='/admin/caja?'+cashQuery;
+    await adminPage.goto(cashURL.href);
     await adminPage.getByRole('link',{name:'Ver ficha del pasajero'}).click();
     await adminPage.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
+    await adminPage.getByRole('link',{name:'Datos y tutor',exact:true}).click();
+    await adminPage.getByRole('link',{name:'Chequera y pagos',exact:true}).click();
     await adminPage.getByRole('link',{name:'Abrir en Caja'}).click();
     await adminPage.getByRole('heading',{name:/Lucía/}).waitFor();
-    assert.equal(new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]).get('id'),
-      new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'));
+    const returnedQuery=new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]);
+    for(const name of ['id','q','offset']) assert.equal(returnedQuery.get(name),cashQuery.get(name));
     await adminContext.close();
     const tourismPage=await context.newPage();
     await tourismPage.goto(origin+'/admin/#/admin/caja?unidad=turismo');
