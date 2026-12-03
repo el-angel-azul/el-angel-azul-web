@@ -2003,3 +2003,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   escriban sin acento. La prueba HTTP local encuentra a Ángela Secundário
   por apellido y nombre sin tildes y devuelve la grafía registrada.
   Pasaron las 349 pruebas de `npm run check`.
+- Caja encuentra a los pasajeros vinculados al teléfono de un tutor.
+  La búsqueda usa el número completo registrado y admite cambios de
+  espacios, signos y paréntesis. Se verificó con un tutor secundario
+  ficticio y las 349 pruebas locales.

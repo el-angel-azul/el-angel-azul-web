@@ -251,12 +251,14 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const bySpacedName=await read(root+'/pasajeros?'+new URLSearchParams({q:`${person.nombre}   ${person.apellido}`}));
     assert.ok(bySpacedName.pasajeros.some(row=>row.id===pax));
     if(person.tutor) assert.ok((await read(root+'/pasajeros?'+new URLSearchParams({q:person.tutor}))).pasajeros.some(row=>row.id===pax));
-    const {rows:[secondaryTutor]}=await pool.query(`insert into responsables(nombre,apellido)
-      values('Ángela','Secundário ficticio') returning id`);
+    const {rows:[secondaryTutor]}=await pool.query(`insert into responsables(nombre,apellido,telefono)
+      values('Ángela','Secundário ficticio','+54 (379) 555-1234') returning id`);
     await pool.query(`insert into pasajero_responsables(pasajero_id,responsable_id,vinculo,es_principal)
       values($1,$2,'Tutor',false)`,[pax,secondaryTutor.id]);
     const bySecondary=await read(root+'/pasajeros?'+new URLSearchParams({q:'Secundario ficticio, Angela'}));
     assert.deepEqual(bySecondary.pasajeros.map(row=>[row.id,row.tutor]),[[pax,'Ángela Secundário ficticio']]);
+    const byPhone=await read(root+'/pasajeros?'+new URLSearchParams({q:'+54 379 555 1234'}));
+    assert.deepEqual(byPhone.pasajeros.map(row=>[row.id,row.tutor]),[[pax,'Ángela Secundário ficticio']]);
     const byContract=await read(root+'/pasajeros?q=66727');
     assert.equal(byContract.pasajeros.find(row=>row.id===pax).tutor,person.tutor);
     for (const path of ['/api/admin/pagos','/api/google-sheets?sheet=PASAJEROS','/api/admin/finanzas/planes','/api/admin/atencion/inicio']) {
