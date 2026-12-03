@@ -1544,6 +1544,7 @@ async function handleStudentAccounts(req, res, url) {
 
 const groupContract = require('./lib/group-contract');
 const withdrawals = require('./lib/student-withdrawals');
+const refinancing = require('./lib/student-refinancing');
 
 const commercial = require('./lib/student-commercial');
 
@@ -1625,6 +1626,7 @@ async function handleAttention(req,res,url) {
   if(receipt)return await sendPaymentReceipt(req,res,await paymentsLedger.receipt(receipt[2],false,receipt[1]));
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
+  if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
   if(statement)return json(res,200,{ok:true,...await attention.contractStatement(statement[1])});
@@ -1632,6 +1634,18 @@ async function handleAttention(req,res,url) {
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
+ }
+ const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/decision)?$/i.exec(path);
+ if(refinancingPath) {
+  const [,passengerId,requestId]=refinancingPath;
+  if(req.method==='GET'&&!requestId)return json(res,200,{ok:true,...await refinancing.read(passengerId,{includeOffer:session.role==='admin'})});
+  if(req.method==='POST') {
+   if(requestId&&session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar la decisión.'});
+   const input=await readJsonBody(req,10000);
+   if(requestId)return json(res,200,{ok:true,solicitud:await refinancing.decide(passengerId,requestId,input,session.user)});
+   const result=await refinancing.create(passengerId,input,session.user);
+   return json(res,result.creada?201:200,{ok:true,...result});
+  }
  }
  const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar))?$/.exec(path);
  if(withdrawalsPath) {

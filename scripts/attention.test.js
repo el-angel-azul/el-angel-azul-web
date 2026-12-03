@@ -164,6 +164,37 @@ test('liquidación de baja conserva importes y revisiones, rechaza saldos desact
  assert.equal(after.cuenta.pagado_centavos,before.pagado_centavos);
 });
 
+test('Atención registra solicitudes de refinanciación y solo Administración autoriza el precio vigente',async()=>{
+ const path='/api/admin/atencion/pasajeros/'+pax+'/refinanciaciones';
+ const input={id:randomUUID(),motivo:'La familia solicita revisar el plan'};
+ const before=(await get('/pasajeros/'+pax)).cuenta;
+ assert.equal((await request(path,input)).status,201);
+ assert.equal((await request(path,input)).status,200);
+ assert.equal((await request(path,{...input,id:randomUUID()})).status,409);
+ const queue=await get('/refinanciaciones?q=66727');
+ assert.ok(queue.rows.some(row=>row.id===input.id));
+ const agent=await get('/pasajeros/'+pax+'/refinanciaciones');
+ assert.equal(agent.oferta,undefined);
+ const {oferta}=await (await request(path,null,admin)).json();
+ const [plan]=oferta.planes;
+ const decision={estado:'autorizada',confirmada:true,autoridad:'Dueño ficticio',decision:'Se aprueba evaluar el precio actual',
+  planId:plan.id,huella:plan.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos};
+ const destination=path+'/'+input.id+'/decision';
+ assert.equal((await request(destination,decision)).status,403);
+ assert.equal((await request(destination,{...decision,pagadoCentavos:'0'},admin)).status,409);
+ const accepted=await request(destination,decision,admin);
+ assert.equal(accepted.status,200,await accepted.clone().text());
+ assert.equal((await request(destination,decision,admin)).status,200);
+ const {solicitud}=await accepted.json();
+ assert.equal(solicitud.propuesta.nuevo_saldo_centavos,'235000');
+ assert.equal(solicitud.propuesta.plan.cronograma.length,24);
+ const after=(await get('/pasajeros/'+pax)).cuenta;
+ assert.equal(after.pagado_centavos,before.pagado_centavos);
+ assert.equal(after.saldo_centavos,before.saldo_centavos);
+ assert.deepEqual(after.cuotas,before.cuotas);
+ await assert.rejects(pool.query("update solicitudes_refinanciacion set motivo='alterado' where id=$1",[input.id]),/historial/);
+});
+
 test('la baja exige la revisión vigente aprobada, cancela deuda futura y conserva el cobro y la devolución pendiente',async()=>{
  const path='/api/admin/atencion/pasajeros/'+pax+'/bajas';
  const {solicitudes}=await get('/pasajeros/'+pax+'/bajas');

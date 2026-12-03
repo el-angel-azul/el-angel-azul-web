@@ -520,3 +520,17 @@ asignado. El vendedor solo consulta su cartera.
 
 Suite local 325/325. En la demo 3100 se comprobó la conversión del 50 %
 de un caso ficticio y el filtro por temporada en el navegador.
+
+### Solicitudes de refinanciación
+
+Atención registra el pedido de la familia desde la ficha del pasajero.
+La bandeja lista pendientes, autorizadas y rechazadas. Administración
+documenta la decisión del dueño y, al autorizar, conserva el plan de
+precio actualizado, sus condiciones, lo pagado y el saldo resultante.
+Si el plan o la cuenta cambiaron desde la consulta, exige revisarlos
+otra vez. La migración 0043 protege la solicitud y su decisión.
+
+Suite local 326/326. En la demo 3101 se consultó en el navegador una
+propuesta ficticia autorizada. La autorización aún no aplica la
+refinanciación. Queda crear el nuevo cronograma vigente sin reemplazar
+las cuotas ni las imputaciones originales.
