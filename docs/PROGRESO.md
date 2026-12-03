@@ -1667,3 +1667,11 @@ conservan esas celdas vacías. En Chrome se abrió el Excel descargado de un
 pasajero ficticio y se verificaron los identificadores y las columnas
 operativas. Pasaron 76 comprobaciones del panel y 346 pruebas de Node.
 La demo actualizada usa datos ficticios en `http://localhost:63173/admin/`.
+
+El domicilio y los datos complementarios del Excel provienen de la adhesión
+aprobada del mismo pasajero, persona y viaje. Cuando existe contrato individual,
+se usa su ficha asociada. Los pasajeros históricos sin una ficha vinculada
+conservan sus datos propios y las celdas complementarias quedan vacías. Chrome
+verificó el domicilio y los identificadores en el Excel descargado y la ausencia
+de una adhesión prestada en el registro histórico. Pasaron 76 comprobaciones
+del panel y 346 pruebas de Node.

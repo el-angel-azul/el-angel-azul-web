@@ -3418,6 +3418,7 @@
           pasajeroUuid: row.pasajero_uuid || "",
           contratoIndividual: row.contrato_individual || "",
           numeroCliente: row.numero_cliente || "",
+          adhesionAprobada: row.adhesion_aprobada,
           nombre: row.nombre || "",
           apellido: row.apellido || "",
           responsableApellido: row.responsable_apellido || "",
@@ -4716,7 +4717,6 @@ ${renderTutorReviewForm(tutor)}
       ];
 
       function adminPasajerosExportRows(rows) {
-        const fichas = loadFichasAdhesionDemo();
         const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
         const sorted = [...rows].sort((a, b) => (
           collator.compare(a.group.colegio, b.group.colegio)
@@ -4725,23 +4725,23 @@ ${renderTutorReviewForm(tutor)}
           || collator.compare(a.passenger.apellido || "", b.passenger.apellido || "")
         ));
         return sorted.map(({ group, passenger: p, payment }) => {
-          const f = fichas.find((item) => item.tipo !== "tutor" && normalizeFichaDni(item.pasajeroNumeroDocumento) === normalizeFichaDni(p.dni) && normalizeFichaSearchText(item.viaje) === normalizeFichaSearchText(group.viaje)) || {};
+          const f = p.adhesionAprobada || {};
           return {
             "Colegio": group.colegio, "Curso": group.nivel, "Grado/Año": group.curso, "División": group.division,
             "Contrato": p.codigoContrato || "", "Contrato individual": p.contratoIndividual || "",
             "N.º de cliente": p.numeroCliente || "", "Plan": payment.planPago || p.planNombre || "", "Cuotas": payment.cuotas ?? p.planCuotas ?? "",
             "Apellido": p.apellido || "", "Nombre": p.nombre || "", "DNI": p.dni || "",
-            "Nacimiento": p.nacimiento || f.pasajeroNacimiento || "", "Sexo": f.pasajeroSexo || "",
-            "Tutor apellido": p.responsableApellido || f.responsableApellido || "",
-            "Tutor nombre": p.responsable || f.responsableNombre || "",
-            "Parentesco": p.vinculo || f.responsableParentesco || "",
-            "Tutor DNI": p.responsableDni || f.responsableNumeroDocumento || "",
-            "CUIL/CUIT": p.responsableCuilCuit || f.responsableCuilCuit || "",
-            "Celular": f.responsableCelular || p.responsableTelefono || p.telefono || "",
-            "Email": p.responsableEmail || f.responsableEmail || "",
-            "Calle y número": [f.domicilioCalle, f.domicilioNumero].filter(Boolean).join(" "),
-            "Barrio": f.domicilioBarrio || "", "Localidad": f.domicilioLocalidad || "",
-            "Provincia": f.domicilioProvincia || "", "CP": f.domicilioCodigoPostal || "",
+            "Nacimiento": p.nacimiento || f.pasajero_nacimiento || "", "Sexo": f.pasajero_sexo || "",
+            "Tutor apellido": p.responsableApellido || f.responsable_apellido || "",
+            "Tutor nombre": p.responsable || f.responsable_nombre || "",
+            "Parentesco": p.vinculo || f.responsable_parentesco || "",
+            "Tutor DNI": p.responsableDni || f.responsable_numero_documento || "",
+            "CUIL/CUIT": p.responsableCuilCuit || f.responsable_cuil_cuit || "",
+            "Celular": f.responsable_celular || p.responsableTelefono || p.telefono || "",
+            "Email": p.responsableEmail || f.responsable_email || "",
+            "Calle y número": [f.domicilio_calle, f.domicilio_numero].filter(Boolean).join(" "),
+            "Barrio": f.domicilio_barrio || "", "Localidad": f.domicilio_localidad || "",
+            "Provincia": f.domicilio_provincia || "", "CP": f.domicilio_codigo_postal || "",
             "Estado": p.estado || "", "Documentación": p.documentacion || "", "Ficha médica": p.fichaMedica || "",
             "Estado de pago": payment.estadoPago || ""
           };

@@ -329,13 +329,13 @@ async function capture(page,name) {
   });
   await caso('Exportación: informa si falta la herramienta y descarga columnas reales de pasajeros',async()=>{
     await pool.query(`insert into clientes_estudiantiles (persona_id, numero)
-      select id, 100001 from personas where numero_documento = '45111222'`);
+      select id, 100001 from personas where numero_documento = '45222333'`);
     await pool.query(`insert into contratos_individuales
       (pasajero_id, ficha_id, contrato_id, correlativo, numero, creado_por)
       select p.id, (select id from fichas_adhesion where estado_revision = 'aprobada'),
         p.contrato_id, 1, 'EAA-0001', 'prueba-excel'
       from pasajeros p join personas per on per.id = p.persona_id
-      where per.numero_documento = '45111222'`);
+      where per.numero_documento = '45222333'`);
     await page.goto(base+'/#/admin/pasajeros');await page.reload();
     await page.locator('[data-admin-pasajeros-export]').click();
     await page.locator('[data-export-error]').waitFor();
@@ -344,7 +344,7 @@ async function capture(page,name) {
     const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
     await page.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
     await page.addScriptTag({url:library});
-    await page.locator('[data-admin-pasajeros-search]').fill('45111222');
+    await page.locator('[data-admin-pasajeros-search]').fill('45222333');
     const downloadPromise=page.waitForEvent('download');
     await page.locator('[data-admin-pasajeros-export]').click();
     const download=await downloadPromise;
@@ -352,11 +352,16 @@ async function capture(page,name) {
     const workbook=xlsx.read(fs.readFileSync(await download.path()),{type:'buffer'});
     const data=xlsx.utils.sheet_to_json(workbook.Sheets.Pasajeros);
     assert.equal(data.length,1);
-    assert.equal(data[0].Apellido,'Fernández de los Ángeles');assert.equal(data[0].DNI,'45111222');
+    assert.equal(data[0].Apellido,'González de Prueba');assert.equal(data[0].DNI,'45222333');
+    assert.equal(data[0]['Calle y número'],'San Martín 123');
     assert.equal(data[0]['Contrato individual'],'EAA-0001');
     assert.equal(data[0]['N.º de cliente'],'100001');
     assert.equal(data[0].Plan,'12 cuotas mensuales');assert.equal(data[0]['División'],'B');
-    assert.equal(data[0]['Tutor apellido'],'Fernández');assert.equal(data[0].Email,(await db.listPasajerosAdmin()).find(p=>p.dni==='45111222').responsable_email);
+    const passengers=await db.listPasajerosAdmin();
+    const approved=passengers.find(p=>p.dni==='45222333');
+    assert.equal(data[0]['Tutor apellido'],approved.responsable_apellido);
+    assert.equal(data[0].Email,approved.responsable_email);
+    assert.equal(passengers.find(p=>p.dni==='45111222').adhesion_aprobada,null);
     await page.locator('[data-admin-pasajeros-clear-filters]').click();
   });
   for(const width of [390,320]) await caso(`${width}px: edición de contratos y alta de pasajeros`,async()=>{
