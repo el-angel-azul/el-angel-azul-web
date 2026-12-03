@@ -9,7 +9,8 @@
     "db:check": "node scripts/db-check.js",
     "check": "node --check server.js && node --check assets/js/app.js && npm test",
     "test": "node --test --import ./scripts/helpers/sin-secretos.js scripts/*.test.js",
-    "dev": "node scripts/dev-local.js"
+    "dev": "node scripts/dev-local.js",
+    "test:e2e": "node scripts/run-e2e.js"
   },
   "engines": {
     "node": ">=20"

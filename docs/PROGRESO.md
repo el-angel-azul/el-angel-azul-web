@@ -957,3 +957,7 @@ El panel explica cuándo puede confirmarse el cálculo de liberados y qué falta
 ### Historial del cálculo de liberados
 
 El panel distingue la proyección actual del cálculo guardado al confirmar los cupos. En Chrome se reprogramó una salida ficticia después de la confirmación y asignación. La proyección mostró la nueva fecha de control, mientras que el cálculo confirmado conservó la fecha original y el cupo asignado. Pasaron el recorrido en Chrome y la prueba de confirmación en PGlite.
+
+### Ejecución local consolidada
+
+El comando `npm run test:e2e` ejecuta las suites de navegador y admite nombres para repetir un circuito. En esta revisión pasaron los 337 tests de `npm run check` y las 21 suites de Chrome. La demo actual se inició en el puerto 3111 con PGlite, acceso local y el escenario de mora. Los comandos y dependencias de prueba quedaron en [Núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).

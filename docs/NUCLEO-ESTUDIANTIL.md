@@ -13,27 +13,44 @@ Los PR de Atención reutilizan una ficha firmada, validan contrato, colegio, pla
 
 La migración agrega un registro de cliente por persona y un contrato individual por ficha y pasajero, con número único y referencia al contrato grupal. Un contador de cliente independiente y otro por contrato avanzan en la transacción de aprobación. La configuración es optativa por contrato para conservar el flujo histórico. Los contratos habilitados requieren un contador de cliente al asignar el primer número. Los números emitidos se guardan aparte del código grupal para que una edición posterior no los cambie. No hay valores iniciales, importación histórica ni asignación retroactiva. Atención solo consulta los números.
 
-Los dos meses y los $20.000 son referencias actuales configurables. Primer vencimiento, segundo vencimiento, gracia, recargo, mora, pérdida de plan y cancelación son conceptos distintos. El umbral de liberados varía por contrato. La refinanciación conserva el plan anterior y sus pagos. Las bajas esperan cláusulas validadas para calcular importes y las fechas esperan la tabla de correspondencia. Todavía no se ejecutan estas reglas.
+Los dos meses y los $20.000 son referencias que requieren validación de la empresa. Primer vencimiento, segundo vencimiento, gracia, recargo, mora, pérdida de plan y cancelación son conceptos distintos. El umbral de liberados varía por contrato. La refinanciación conserva el plan anterior y sus pagos. Las bajas esperan cláusulas validadas para calcular importes y las fechas esperan la tabla de correspondencia. La suspensión por mora y la rehabilitación usan la regla vigente de cada contrato. Los importes de bajas y refinanciaciones requieren autorización registrada.
 
 ## Verificación y avance
 
-La prueba HTTP de Atención usa un contrato ficticio 66727, aprueba dos veces en simultáneo y comprueba que el pasajero conserve 66727-01 y el cliente 43187 junto con sus cuotas. También verifica rechazo por permisos y reversión ante condiciones desactualizadas. Falta ampliar al escenario de Villa Carlos Paz con las tres financiaciones, suscriptores, los dos vencimientos, recibos y estado grupal, además de comprobar el recorrido nuevo en navegador.
+La prueba HTTP de Atención usa un contrato ficticio 66727, aprueba dos veces en simultáneo y comprueba que el pasajero conserve 66727-01 y el cliente 43187 junto con sus cuotas. También verifica rechazo por permisos y reversión ante condiciones desactualizadas. Las pruebas de navegador y de servidor por circuito están enlazadas en [Criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
 
 ## Demostración local 66727
 
-Desde esta rama: `PORT=3064 npm run dev -- --libre --nucleo`. Abrir
-[Atención local](http://localhost:3064/admin/#/admin/atencion).
+Desde esta rama: `PORT=3111 npm run dev -- --libre --nucleo --mora`. Abrir
+[Atención local](http://localhost:3111/admin/#/admin/atencion).
 En Cuenta grupal abrir 66727. En Inscripciones queda Mateo para ensayar la
 aprobación. En Pasajeros buscar 66727 para consultar los tres contratos
-individuales y las cuentas. En Panel general → Pagos se puede registrar otro
-cobro ficticio. Reiniciar descarta los cambios de la base en memoria.
+individuales y las cuentas. En Caja podés abrir un turno, buscar un pasajero, registrar un cobro ficticio y cerrar con arqueo. Reiniciar descarta los cambios de la base en memoria.
 
 El caso de prueba genera tres planes (2, 6 y 12 cuotas), tres cuentas,
 un cobro imputado de $675.000 y un saldo grupal de $3.771.000. Verifica
 que cambiar el plan futuro mantenga el total de las cuentas confirmadas.
 Los vencimientos de la demo son ficticios. La demo incluye dos suscriptores y un segundo vencimiento por cuota.
-Caja con arqueo queda pendiente.
+Con `--mora`, el vencimiento ficticio de Bruno permite revisar la suspensión, la imputación y la rehabilitación por Caja. El escenario de mora ajusta una fecha para que los días vencidos se puedan probar al iniciar la demo.
 
 ## Ficha del contrato grupal en la demo
 
 En Atención → Cuenta grupal → 66727 se muestran producto, colegio, fecha de salida, fecha límite de pago, financiación, suscriptores y saldo. Administración puede editar los dos suscriptores y la fecha límite. Atención conserva acceso de consulta. La migración 0021 protege estos datos con RLS y la edición exige dos DNI distintos y la revisión vigente. La auditoría registra quién cambió el contrato y su revisión. Los suscriptores no son los tutores individuales ni representan una firma digital. Esta ficha todavía no bloquea la activación de contratos históricos incompletos.
+
+
+## Ejecutar las verificaciones
+
+`npm run check` verifica el servidor y ejecuta las pruebas de Node con
+datos ficticios. Para probar interfaces en Chrome, instalá Playwright
+localmente o indicá la ruta de una instalación existente con
+`PLAYWRIGHT_PATH`. Por defecto se usa Chrome. Podés cambiar el canal con
+`PLAYWRIGHT_CHANNEL`.
+
+```sh
+npm run test:e2e -- caja atencion-mora bajas refinanciacion portal
+```
+
+Sin nombres, `npm run test:e2e` ejecuta todos los archivos de
+`scripts/e2e`. La suite `admin-workspace` requiere `E2E_XLSX_PATH`,
+la ruta local de la biblioteca XLSX que usa el panel para probar la
+exportación. Los escenarios abren servidores propios en loopback.
