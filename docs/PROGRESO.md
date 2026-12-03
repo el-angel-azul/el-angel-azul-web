@@ -2029,3 +2029,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   que ya se había registrado. En Chrome se simuló el fallo de la
   segunda escritura, se recargó y se completó la ficha con el mismo
   registro. Pasaron los 76 casos del panel con PGlite.
+- El botón muestra **Completar aprobación** cuando el panel reconoce
+  al pasajero del intento anterior por ficha, DNI, grupo y contrato.
+  La prueba recarga la bandeja, comprueba el botón y confirma que queda
+  un solo pasajero. Pasaron los 76 casos del panel.

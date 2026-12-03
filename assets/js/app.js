@@ -4000,6 +4000,15 @@
         `;
       }
 
+      function passengerFromPartialApproval(ficha, context, group) {
+        const dni = normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni);
+        if (!dni || !context.contratoId) return undefined;
+        return group?.pasajeros.find(passenger =>
+          normalizeFichaDni(passenger.dni) === dni &&
+          passenger.observaciones === `Creado desde ficha de adhesión ${ficha.id}.` &&
+          passenger.contratoId === context.contratoId);
+      }
+
       function renderFichaActionButtons(ficha) {
         const estadoRevision = ficha.estadoRevision || "pendiente";
         const approvalEnabled = canApproveFicha(ficha);
@@ -4022,6 +4031,11 @@
           `;
         }
         if (["revisada", "observada", "duplicada"].includes(estadoRevision)) {
+          const context = fichaAssignmentContext(ficha);
+          const group = adminPasajerosDemo.find(item => item.id === context.grupoId);
+          const approvalLabel = passengerFromPartialApproval(ficha, context, group)
+            ? "Completar aprobación"
+            : adminFichasSiguienteId ? "Aprobar y pasar a la siguiente" : "Aprobar y crear pasajero";
           return `
             <div class="admin-fichas-actions">
               ${attentionLink}
@@ -4029,7 +4043,7 @@
               <button type="button" data-ficha-observar="${escapeHtml(ficha.id)}">Marcar observada</button>
               <button type="button" data-ficha-duplicada="${escapeHtml(ficha.id)}">Marcar duplicada</button>
               <button type="button" data-ficha-rechazar="${escapeHtml(ficha.id)}">Rechazar con motivo</button>
-              ${ficha.planConfigurado ? '<p>Confirmá el plan y la chequera desde Atención.</p>' : `<button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>${adminFichasSiguienteId ? "Aprobar y pasar a la siguiente" : "Aprobar y crear pasajero"}</button>`}
+              ${ficha.planConfigurado ? '<p>Confirmá el plan y la chequera desde Atención.</p>' : `<button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>${approvalLabel}</button>`}
             </div>
           `;
         }
@@ -4309,7 +4323,7 @@
           renderAdminFichasRecibidas();
           return;
         }
-        const resumedPassenger = group.pasajeros.find(passenger => normalizeFichaDni(passenger.dni) === dni && passenger.observaciones === `Creado desde ficha de adhesión ${id}.` && passenger.contratoId === context.contratoId);
+        const resumedPassenger = passengerFromPartialApproval(ficha, context, group);
         const duplicatedDni = adminPasajerosDemo.some((adminGroup) => (
           adminGroup.pasajeros.some((passenger) => normalizeFichaDni(passenger.dni) === dni)
         ));

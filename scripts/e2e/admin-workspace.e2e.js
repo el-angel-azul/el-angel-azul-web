@@ -304,6 +304,7 @@ async function capture(page,name) {
     await page.locator('[data-admin-fichas-filter="revision"]').click();
     await page.locator('[data-ficha-select]').first().click();
     const fichaAprobadaId=await page.locator('[data-ficha-aprobar]').getAttribute('data-ficha-aprobar');
+    await page.getByRole('button',{name:'Completar aprobación',exact:true}).waitFor();
     await page.locator('[data-ficha-aprobar]').click();
     await page.getByText(/Ficha aprobada. Se conservó el pasajero que ya estaba registrado/).first().waitFor();
     assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before+1);
