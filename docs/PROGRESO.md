@@ -1853,3 +1853,12 @@ de Mi viaje. Atención y Administración tienen acceso cuando la cuenta
 está confirmada. Se comprobó un PDF de dos páginas con el perfil Atención,
 el rechazo a otros perfiles y la descarga de una nueva cuenta en Chrome.
 Pasaron 347 pruebas y el recorrido de alta presencial en el navegador.
+
+### Demostración y regresión integral actualizadas
+
+La revisión `33a8e1d` pasó las 21 suites de Chrome con PGlite y datos
+ficticios. La demo de esa versión quedó abierta en
+`http://localhost:51301/admin/`. Se comprobó el inicio, el listado
+público de colegios, el contrato 66727 en Atención y la descarga de
+una chequera de esa misma cuenta. La comparación del panel autenticado
+publicado y las validaciones empresariales siguen pendientes.
