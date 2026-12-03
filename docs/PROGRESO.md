@@ -949,3 +949,7 @@ Atención registró el pedido y consultó el resultado. Administración registr�
 ### Cambio de saldo después de autorizar una refinanciación
 
 Si el saldo cambió, aplicar la autorización anterior muestra el conflicto, actualiza los importes y deja disponible la revisión para volver a consultar al dueño. En Chrome se registró un cobro ficticio entre autorización y aplicación. La autorización anterior quedó reemplazada, el saldo de la nueva propuesta se redujo por el importe recibido y ambos cobros se conservaron en la cuenta.
+
+### Liberados por contrato en Chrome
+
+El panel explica cuándo puede confirmarse el cálculo de liberados y qué falta si el control aún no está habilitado. Chrome verificó una regla ficticia antes y después de la fecha de control. Administración confirmó y asignó un cupo, y Atención lo consultó desde la ficha sin permisos de edición. La asignación conservó los cobros existentes. El efecto económico definitivo sigue sujeto a la regla que confirme la empresa.

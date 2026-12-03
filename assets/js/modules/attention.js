@@ -319,6 +319,7 @@
           <label class="admin-payment-wide">Cláusula o referencia contractual<textarea name="referencia" required minlength="3" maxlength="2000" rows="3">${esc(regla?.referencia)}</textarea></label>
           <button type="submit" class="at-button">Guardar regla</button></fieldset><p role="alert"></p>
         </form></details>`:''}
+      ${editable&&p&&!f&&!puedeConfirmar?`<p class="at-notice">${!p.fecha_control?'Cargá la fecha de salida para calcular el día de control.':p.al_dia<p.fecha_control?`Podés confirmar los cupos desde el ${date(p.fecha_control)} si el contrato está activo.`:'El contrato debe estar activo para confirmar los cupos.'}</p>`:''}
       ${editable&&puedeConfirmar?`<form data-benefit-confirm>
         <label class="at-check"><input name="confirmada" type="checkbox" required> Confirmo el cálculo según la regla de este contrato.</label>
         <button type="submit" class="at-button">Confirmar total de liberados</button><p role="alert"></p>

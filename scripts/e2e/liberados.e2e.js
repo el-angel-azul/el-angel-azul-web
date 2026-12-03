@@ -1,0 +1,82 @@
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
+  EAA_ADMIN_PASSWORD:'Prueba-local-liberados-42'
+});
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+
+async function run(){
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const errors=[];
+    async function session(username,password) {
+      const context=await browser.newContext({viewport:{width:390,height:844}});
+      await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      const login=await context.request.post(origin+'/api/admin/login',{headers:{Origin:origin},data:{username,password}});
+      assert.equal(login.status(),200);
+      const page=await context.newPage();
+      page.setDefaultTimeout(8000);
+      page.on('pageerror',error=>errors.push(error.message));
+      return page;
+    }
+
+    const {rows:[contract]}=await pool.query("select id,viaje_id from contratos where codigo_contrato='66727'");
+    const today=require('../../lib/student-delinquency').todayInCordoba();
+    await pool.query('update viajes set fecha_salida=$2::date+90 where id=$1',[contract.viaje_id,today]);
+    const path=origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+contract.id;
+    const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
+    await admin.goto(path);
+    const benefits=admin.locator('[data-group-benefits]');
+    await benefits.getByText('Configurar regla',{exact:true}).click();
+    const rule=benefits.locator('[data-benefit-rule]');
+    await rule.locator('[name=cadaPasajeros]').fill('2');
+    await rule.locator('[name=porcentajeGrupal]').fill('100');
+    await rule.locator('[name=referencia]').fill('Cláusula ficticia de dos pasajeros por cupo.');
+    await rule.getByRole('button',{name:'Guardar regla'}).click();
+    await benefits.getByText(/Podés confirmar los cupos desde el/).waitFor();
+    assert.equal(await benefits.locator('[data-benefit-confirm]').count(),0);
+
+    await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,today]);
+    await admin.reload();
+    const confirmation=benefits.locator('[data-benefit-confirm]');
+    await confirmation.getByRole('checkbox').check();
+    await confirmation.getByRole('button').click();
+    const assignment=benefits.locator('[data-benefit-assign]');
+    const passenger=assignment.locator('[name=pasajeroId]');
+    await passenger.selectOption({label:await passenger.locator('option').filter({hasText:'Lucía'}).textContent()});
+    await assignment.locator('[name=referencia]').fill('Asignación ficticia autorizada.');
+    await assignment.getByRole('button').click();
+    await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
+    assert.equal(await assignment.count(),0);
+
+    const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
+    await attention.goto(path);
+    const readOnly=attention.locator('[data-group-benefits]');
+    await readOnly.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
+    assert.equal(await readOnly.locator('form').count(),0);
+    await readOnly.getByRole('link',{name:/Lucía/}).click();
+    await attention.getByText(/Liberado · cupo 1 del contrato 66727/).waitFor();
+    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);
+    assert.deepEqual(errors,[]);
+    console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
