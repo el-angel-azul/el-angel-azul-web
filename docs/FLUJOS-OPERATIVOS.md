@@ -27,7 +27,8 @@
 3. La familia envía y firma una ficha nueva. Atención comprueba los datos
    y el plan, y la aprueba. La ficha original y las notas quedan en el historial.
 
-Si el envío corregido cambia el nombre con el mismo documento, Administración
+Si el envío corregido cambia el nombre o la fecha de nacimiento con el mismo
+documento, Administración
 puede cotejarlo y aprobar esa ficha cuando la persona todavía carece de pasajero,
 cliente, cuenta de portal u otra inscripción vigente. La corrección y la aprobación
 quedan auditadas y se guardan en una sola transacción. Las discrepancias de

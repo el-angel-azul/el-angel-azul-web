@@ -251,7 +251,7 @@ async function run(){
       headers:{Origin:origin},data:{estado:'rechazada',nota:'Corrección ficticia',version:snapshot.version}
     });
     assert.equal(rejectedByRole.status(),403);
-    const corrected={...toCorrect,domicilioNumero:'321',pasajeroNombre:'Lucía María'};
+    const corrected={...toCorrect,domicilioNumero:'321',pasajeroNombre:'Lucía María',pasajeroNacimiento:'2009-03-15'};
     assert.equal((await send(corrected)).status(),409);
 
     await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+originalId);
@@ -309,7 +309,7 @@ async function run(){
     assert.match((await staleApproval.json()).error,/confirmá las condiciones actuales del plan/);
     const {rows:[rolledBack]}=await pool.query(`select pe.nombre,f.estado_revision,i.pasajero_id,
       exists(select 1 from pasajeros p where p.persona_id=pe.id) as pasajero_creado,
-      exists(select 1 from eventos_administrativos e where e.entidad_id=f.id and e.accion='rectificar_nombre') as auditado
+      exists(select 1 from eventos_administrativos e where e.entidad_id=f.id and e.accion='rectificar_identidad') as auditado
       from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
       join personas pe on pe.id=i.persona_id where f.id=$1`,[correctedId]);
     assert.deepEqual(rolledBack,{
@@ -320,7 +320,7 @@ async function run(){
     await identityReview.locator('[name=estado]').selectOption('aprobada');
     await identityReview.locator('[name=familiaConfirmo]').check();
     await identityReview.getByRole('button',{name:'Guardar revisión'}).click();
-    await identityReview.getByRole('alert').getByText(/El nombre actual difiere/).waitFor();
+    await identityReview.getByRole('alert').getByText(/Los datos de identidad difieren/).waitFor();
     await identityReview.locator('[name=identidadConfirmada]').check();
     const draftNote='La familia cotejó los datos del reenvío.';
     await identityReview.locator('[name=nota]').fill(draftNote);
@@ -352,13 +352,14 @@ async function run(){
     assert.equal(newFicha.domicilio_numero,'321');
     assert.equal(oldFicha.pasajero_nombre,'Lucía');
     assert.equal(newFicha.pasajero_nombre,'Lucía María');
-    const {rows:[registered]}=await pool.query(`select pe.nombre from pasajeros p
+    const {rows:[registered]}=await pool.query(`select pe.nombre,pe.nacimiento::text from pasajeros p
       join personas pe on pe.id=p.persona_id where p.id=$1`,[newFicha.pasajero_id]);
     assert.equal(registered.nombre,'Lucía María');
+    assert.equal(registered.nacimiento,'2009-03-15');
     const {rows:[audited]}=await pool.query(`select actor_username,detalle from eventos_administrativos
-      where entidad_id=$1 and accion='rectificar_nombre'`,[correctedId]);
+      where entidad_id=$1 and accion='rectificar_identidad'`,[correctedId]);
     assert.equal(audited.actor_username,'admin');
-    assert.deepEqual(audited.detalle,{origen:'atencion',campos:['nombre','apellido']});
+    assert.deepEqual(audited.detalle,{origen:'atencion',campos:['nombre','nacimiento']});
     const approvedRoute='/api/admin/atencion/fichas/'+correctedId;
     const approvedSnapshot=await (await adminContext.request.get(origin+approvedRoute)).json();
     const cannotReplace=await adminContext.request.post(origin+approvedRoute+'/revision',{

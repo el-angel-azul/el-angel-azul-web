@@ -2541,3 +2541,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   solicitan nuevamente. Chrome modificó un plan con la ficha abierta,
   verificó la recuperación y completó la aprobación con el plan vigente.
   Pasaron los cinco recorridos en PostgreSQL temporal.
+- El cotejo administrativo también incluye la fecha de nacimiento
+  corregida con el mismo documento. Antes de aprobar se muestra la fecha
+  anterior y solo se actualizan los datos de identidad que cambiaron.
+  El recorrido comprobó la fecha en el pasajero final y los campos
+  anotados en auditoría. Pasaron 352 pruebas de servidor, las suites
+  de alta, inscripción y portal en Chrome, y el alta con PostgreSQL temporal.
