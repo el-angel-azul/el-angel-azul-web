@@ -969,3 +969,7 @@ El servidor deriva el estado y sus motivos de las mismas condiciones. Operacione
 ### Filtros de documentación para Operaciones
 
 Desde el control de salida se puede filtrar por fichas médicas para revisar o por estado general de documentación incompleto. El servidor aplica el filtro junto con la búsqueda antes de paginar. En Chrome se verificó que el filtro deja de incluir a una pasajera cuando su ficha médica pasa a cargada y conserva los casos pendientes. Pasaron las tres comprobaciones de Operaciones y los 13 tests de organización académica.
+
+### Fechas de salida para la familia
+
+Mi viaje muestra las fechas de la salida asignada. Si la fecha de regreso de esa salida está vacía, queda a confirmar. Cuando la salida está inactiva, el portal indica que la familia debe consultar con la agencia. En Chrome se verificaron la fecha incompleta, la reprogramación y el aviso de inactividad con datos ficticios. Pasaron las 18 comprobaciones de navegador y los 13 tests del portal.

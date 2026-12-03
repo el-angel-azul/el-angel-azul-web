@@ -181,6 +181,30 @@ async function seed(context){
    await cash.close();
   }
  });
+ await caso('La familia ve fechas de su salida asignada y un aviso si queda inactiva',async()=>{
+  const {rows:[group]}=await pool.query('select grupo_id,viaje_id from pasajeros where id=$1',[pax[0]]);
+  await pool.query("update viajes set fecha_salida='2027-09-06',fecha_regreso='2027-09-10' where id=$1",[group.viaje_id]);
+  const {rows:[departure]}=await pool.query(`insert into contingentes(viaje_id,nombre,fecha_salida,activo)
+    values($1,'Salida ficticia del portal','2027-10-12',true) returning id`,[group.viaje_id]);
+  await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',[departure.id,group.grupo_id,group.viaje_id]);
+  await pool.query('update pasajeros set contingente_id=$2 where id=$1',[pax[0],departure.id]);
+  const openTrip=()=>client.getByText('Ver información del viaje',{exact:true}).click();
+  await client.reload();
+  await openTrip();
+  await client.getByText('12/10/2027 · A confirmar',{exact:true}).waitFor();
+  assert.equal(await client.getByText(/10\/09\/2027/).count(),0);
+
+  await pool.query("update contingentes set fecha_salida='2027-10-15',fecha_regreso='2027-10-20' where id=$1",[departure.id]);
+  await client.reload();
+  await openTrip();
+  await client.getByText('15/10/2027 · 20/10/2027',{exact:true}).waitFor();
+
+  await pool.query('update contingentes set activo=false where id=$1',[departure.id]);
+  await client.reload();
+  await openTrip();
+  await client.getByText(/La salida está inactiva/).waitFor();
+  assert.equal(await client.getByText(/20\/10\/2027/).count(),0);
+ });
  await caso('Revocar desde el panel invalida la sesión; reabrir un enlace usado no recupera datos',async()=>{
   await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('details').evaluate(node=>node.open=true);await widget.locator('[data-portal-revoke-reason]').fill('Revocación ficticia de revisión');await widget.locator('[data-portal-revoke]').click();await widget.locator('[data-portal-revoke-message]').filter({hasText:'Accesos revocados'}).waitFor();await client.reload();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);await client.goto(link);await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();
  });
