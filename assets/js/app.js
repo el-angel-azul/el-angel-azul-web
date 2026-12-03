@@ -67,7 +67,7 @@
       }
 
       function isAdminPath(path) {
-        return path === "/admin/caja" || path === "/admin/comercial" || path === "/admin/atencion" || path === "/admin" ||
+        return path === "/admin/operaciones" || path === "/admin/caja" || path === "/admin/comercial" || path === "/admin/atencion" || path === "/admin" ||
           path === "/admin-turismo" ||
           path === "/admin/turismo" ||
           path === "/admin/fichas" ||
@@ -2145,6 +2145,7 @@
 
 
       const adminModules = [
+        {id:"operaciones",label:"Operaciones",path:"/admin/operaciones",icon:"flight"},
         {id:"caja",label:"Caja",path:"/admin/caja",icon:"payments",unit:"estudiantil"},
         { id:"comercial", label:"Comercial estudiantil", path:"/admin/comercial", icon:"assignment", adminOnly:true },
         { id:"atencion", label:"Atención estudiantil", path:"/admin/atencion", icon:"assignment", adminOnly:true },
@@ -2235,6 +2236,7 @@
 
       function adminVisibleModules() {
         const role = String(adminSession?.role || "admin").toLowerCase();
+        if (role === "operaciones") return adminModules.filter(module => module.id === "operaciones");
         if (role === "caja") return adminModules.filter(module => module.id === "caja");
         if (role === "vendedor") return adminModules.filter((module) => module.id === "comercial");
         if (role === "atencion") return adminModules.filter((module) => module.id === "atencion");
@@ -9259,6 +9261,17 @@ ${renderTutorReviewForm(tutor)}
             location.replace(adminRouteHref("/admin/atencion"));
             return;
           }
+          if (session.role === "operaciones" && path !== "/admin/operaciones") {
+            location.replace(adminRouteHref("/admin/operaciones"));
+            return;
+          }
+          if (path === "/admin/operaciones") {
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("operaciones",'<section data-operations class="admin-turismo-panel academic-admin"></section>');
+            bindAdminShell();
+            await window.ElAngelAzulAcademic.mountOperations(root.querySelector("[data-operations]"),currentHashParams());
+            return;
+          }
           if (session.role === "caja" && path !== "/admin/caja") {
             location.replace(adminRouteHref("/admin/caja"));
             return;
@@ -9315,7 +9328,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=1");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=2");
             if (currentPath() !== path) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{

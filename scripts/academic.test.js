@@ -1,13 +1,13 @@
 const test=require('node:test');const assert=require('node:assert/strict');const crypto=require('node:crypto');
-Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-academico-local-42',EAA_AGENTE1_PASSWORD:'Prueba-academico-agencia-42'});
-const db=require('../lib/db');const {crearPoolLocal}=require('./helpers/pglite-pool');const {createAppServer}=require('../server');let pool,server,base,admin,agency;const schools=[],trips=[],groups=[],passengers=[],promotions=[],departures=[];
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-academico-local-42',EAA_AGENTE1_PASSWORD:'Prueba-academico-agencia-42',EAA_OPERACIONES_USERS:'agente5',EAA_AGENTE5_PASSWORD:'Prueba-operaciones-local-42'});
+const db=require('../lib/db');const {crearPoolLocal}=require('./helpers/pglite-pool');const {createAppServer}=require('../server');let pool,server,base,admin,agency,operations;const schools=[],trips=[],groups=[],passengers=[],promotions=[],departures=[];
 async function request(path,data,session=admin,origin=base){return fetch(base+path,{method:data?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});}
 async function meta(){const r=await request('/api/admin/academico');assert.equal(r.status,200);return r.json();}
 async function save(type,data){const r=await request('/api/admin/academico/'+type,data);assert.ok([200,201].includes(r.status),await r.clone().text());return(await r.json()).registro;}
 async function link(index,promotion,targets,version){const row=(await meta()).grupos.find(row=>row.id===groups[index]);return request('/api/admin/academico/grupos/'+row.id,{promocionId:promotion,contingentes:targets,version:version||row._version});}
 async function assign(index,target,version){const row=(await meta()).pasajeros.find(row=>row.id===passengers[index]);return request('/api/admin/academico/pasajeros/'+row.id,{contingenteId:target,version:version||row._version});}
 test.before(async()=>{
- pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;for(const [name,password] of [['admin',process.env.EAA_ADMIN_PASSWORD],['agente1',process.env.EAA_AGENTE1_PASSWORD]]){const r=await request('/api/admin/login',{username:name,password},null);const cookie=r.headers.get('set-cookie').split(';')[0];if(name==='admin')admin=cookie;else agency=cookie;}
+ pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;for(const [name,password] of [['admin',process.env.EAA_ADMIN_PASSWORD],['agente1',process.env.EAA_AGENTE1_PASSWORD],['agente5',process.env.EAA_AGENTE5_PASSWORD]]){const r=await request('/api/admin/login',{username:name,password},null);const cookie=r.headers.get('set-cookie').split(';')[0];if(name==='admin')admin=cookie;else if(name==='agente1')agency=cookie;else operations=cookie;}
  for(const name of ['Colegio A de prueba','Colegio B de prueba'])schools.push((await pool.query('insert into colegios(nombre) values($1) returning id',[name])).rows[0].id);
  for(const destination of ['Bariloche 2027','Carlos Paz 2027'])trips.push((await pool.query("insert into viajes(categoria,nivel,destino,titulo) values('estudiantil','Secundaria',$1,$1) returning id",[destination])).rows[0].id);
  for(const [trip,school,division]of[[0,0,'A'],[0,0,'B'],[0,1,'A'],[1,0,'C']])groups.push((await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5°',$3) returning id",[trips[trip],schools[school],division])).rows[0].id);
@@ -77,4 +77,27 @@ test('control previo: restringe el padrón al contingente y expone estados sin d
  for (const key of ['numero_documento','storage_path','requisitos_medicos','actor_username']) assert.equal(Object.hasOwn(pax,key),false);
  const filtered=await (await request(path+'?q='+encodeURIComponent('Colegio B'))).json();
  assert.equal(filtered.pasajeros.length,0);
+});
+
+
+test('Operaciones consulta el calendario y un contingente sin acceder a edición ni al padrón masivo',async()=>{
+ const base='/api/admin/academico';
+ const read=async path=>{
+  const response=await request(path,null,operations);
+  assert.equal(response.status,200,await response.clone().text());
+  return response.json();
+ };
+ assert.equal((await request(base+'/salidas',null,null)).status,401);
+ assert.equal((await request(base,null,operations)).status,403);
+ assert.equal((await request('/api/admin/pagos',null,operations)).status,403);
+ assert.equal((await request(base+'/contingentes',{},operations)).status,403);
+ await pool.query("update viajes set estado='activo' where id=$1",[trips[0]]);
+ const upcoming=await read(base+'/salidas?estado=proximas&desde=2027-01-01&hasta=2027-12-31');
+ assert.ok(upcoming.salidas.some(row=>row.id===departures[1].id));
+ assert.ok(!upcoming.salidas.some(row=>row.id===departures[0].id));
+ const old=await read(base+'/salidas?estado=inactivas&q=renombrada');
+ assert.deepEqual(old.salidas.map(row=>row.id),[departures[0].id]);
+ assert.equal((await request(base+'/salidas?desde=2027-04-31',null,operations)).status,400);
+ const padron=await read(base+'/contingentes/'+departures[0].id+'/control');
+ assert.deepEqual(padron.pasajeros.map(row=>[row.id,row.control,row.saldo_centavos]),[[passengers[0],'bloqueado',null]]);
 });

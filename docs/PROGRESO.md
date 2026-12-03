@@ -435,3 +435,17 @@ sus entradas de Comercial, Caja o Atención.
 Suite local 318/318, con pruebas de acceso, cobro, separación de Turismo
 y transferencias. Demo 3094 verificada en el navegador, incluido el
 enlace a contratos activos.
+
+### Calendario y padrón de Operaciones
+
+Operaciones consulta las salidas por fecha, estado y texto, con cantidad
+de pasajeros asignados. Tanto el calendario como Inicio enlazan al
+control del contingente seleccionado. El padrón usa el control existente
+y consulta los estados financieros y documentales sin duplicar pasajeros.
+El rol optativo `EAA_OPERACIONES_USERS` ve el calendario y los estados de
+control, sin saldos individuales, documentos privados ni permisos de edición.
+
+La demo 3095 permitió verificar el recorrido Inicio → control de salida →
+calendario con datos ficticios. Queda integrar la asignación operativa de
+transporte, hotelería, coordinadores e itinerarios.
+Suite local 319/319, con filtros de fechas, salidas inactivas y permisos.

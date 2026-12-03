@@ -105,6 +105,12 @@ for (const username of String(process.env.EAA_CAJA_USERS || '').split(',').map(v
   }
   ADMIN_USERS[username].role='caja';
 }
+for (const username of String(process.env.EAA_OPERACIONES_USERS || '').split(',').map(value=>value.trim()).filter(Boolean)) {
+  if (!/^agente[1-5]$/.test(username) || !['agencia','operaciones'].includes(ADMIN_USERS[username].role)) {
+    throw new Error('EAA_OPERACIONES_USERS admite agentes sin otro rol específico.');
+  }
+  ADMIN_USERS[username].role='operaciones';
+}
 const adminSessions = new Map();
 
 // SEGURIDAD: antes /api/admin/login no tenía ningún límite de intentos -
@@ -1351,10 +1357,12 @@ async function handleAcademic(req,res,url) {
   if(req.method==="POST" && requireSameOrigin(req,res))return;
   try {
     if(url.pathname==="/api/admin/academico" && req.method==="GET")return json(res,200,{ok:true,...await academic.metadata()});
+    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET")
+      return json(res,200,{ok:true,...await academic.departureDirectory(url.searchParams)});
     const control=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/control$/.exec(url.pathname);
     if (control && req.method==="GET") {
-      if (!["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
-      return json(res,200,{ok:true,...await academic.departureControl(control[1],url.searchParams)});
+      if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
+      return json(res,200,{ok:true,...await academic.departureControl(control[1],url.searchParams,{showAmounts:session.role!=="operaciones"})});
     }
 
     if(req.method!=="POST")return json(res,405,{ok:false,error:"Método no permitido"});
@@ -1656,6 +1664,12 @@ function createAppServer() {
           (req.method==='POST' && /^\/api\/admin\/finanzas\/mora\/pasajeros\/[a-f0-9-]{36}\/rehabilitar$/i.test(url.pathname)) ||
           (req.method==='GET' && /^\/api\/admin\/documentos\/[a-f0-9-]{36}\/archivo$/i.test(url.pathname));
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Caja.'});
+      }
+      if (attentionSession?.role==='operaciones' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
+        const allowed=['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
+          (req.method==='GET' && (url.pathname==='/api/admin/academico/salidas' ||
+            /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname)));
+        if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Operaciones.'});
       }
       if (attentionSession?.role==='vendedor' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname==='/api/admin/comercial' || url.pathname.startsWith('/api/admin/comercial/') ||

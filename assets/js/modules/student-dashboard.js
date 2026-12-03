@@ -44,7 +44,7 @@ export async function mountStudentDashboard(root,renderShell) {
         <li><a href="#/admin/caja">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
       </ul></section>
       <section><h2>Próximas salidas</h2>
-        ${salidas.length?`<ul class="admin-todo">${salidas.map(s=>`<li><a href="#/admin/grupos">${escape(s.titulo)}${s.contingente?' · '+escape(s.contingente):''}</a><strong>${day(s.salida)}</strong></li>`).join('')}</ul>`:'<p>No hay salidas con fecha programada.</p>'}
+        ${salidas.length?`<ul class="admin-todo">${salidas.map(s=>`<li><a href="#/admin/operaciones${s.contingente?'?'+new URLSearchParams({salida:s.id}):''}">${escape(s.titulo)}${s.contingente?' · '+escape(s.contingente):''}</a><strong>${day(s.salida)}</strong></li>`).join('')}</ul>`:'<p>No hay salidas con fecha programada.</p>'}
       </section>
       <section><h2>Actividad reciente</h2>
         ${actividad.length?`<ul class="admin-todo">${actividad.map(e=>`<li><a href="${destinations[e.entidad][1]}">${destinations[e.entidad][0]} · ${escape(actions[e.accion]||e.accion.replaceAll('_',' '))}</a>

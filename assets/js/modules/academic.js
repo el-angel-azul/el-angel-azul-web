@@ -66,7 +66,7 @@
     root.querySelectorAll('[data-academic-tab]').forEach(button=>button.onclick=()=>{state.tab=button.dataset.academicTab;render(root);});
   }
 
-  function renderControl(root) {
+  function renderControl(root, standaloneId = null) {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -76,12 +76,12 @@
     const requirements = {dni_frente:'DNI frente',dni_dorso:'DNI dorso',ficha_medica:'Ficha médica adjunta',
       autorizacion:'Autorización',comprobante_pago:'Comprobante de transferencia',otro:'Otro documento'};
     const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
-    const choices = state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
-    root.innerHTML = `<h2>Promociones y salidas</h2>${tabs('control')}
-      <h3>Control previo a la salida</h3><p>Consultá a los pasajeros asignados y revisá su situación actual antes de viajar.</p>
+    const choices = standaloneId ? [] : state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
+    root.innerHTML = `${standaloneId?'<a href="#/admin/operaciones">Volver a salidas</a>':`<h2>Promociones y salidas</h2>${tabs('control')}`}
+      ${standaloneId?'<h1>Control previo a la salida</h1>':'<h3>Control previo a la salida</h3>'}<p>Consultá a los pasajeros asignados y revisá su situación actual antes de viajar.</p>
       <form data-departure-control class="academic-toolbar">
-        ${label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
-        ${label('Buscar pasajero',input('q',state.controlQuery,'type="search" maxlength="100" placeholder="Nombre, DNI, colegio o contrato"'))}
+        ${standaloneId?'':label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
+        ${label('Buscar pasajero',input('q',standaloneId?'':state.controlQuery,'type="search" maxlength="100" placeholder="Nombre, DNI, colegio o contrato"'))}
         <button type="submit">Consultar</button>
       </form><section data-departure-result aria-live="polite"></section>`;
     bindTabs(root);
@@ -90,13 +90,16 @@
     let ticket = 0;
     async function load(offset=0) {
       const current = ++ticket;
-      const id = form.elements.contingente.value;
-      state.selected.control = id;
-      state.controlQuery = form.elements.q.value;
+      const id = standaloneId || form.elements.contingente.value;
+      const search = form.elements.q.value;
+      if (!standaloneId) {
+        state.selected.control = id;
+        state.controlQuery = search;
+      }
       if (!id) { result.innerHTML = '<p>Elegí un contingente para revisar sus pasajeros.</p>'; return; }
       result.innerHTML = '<p role="status">Consultando el estado de la salida…</p>';
       try {
-        const query = new URLSearchParams({q:state.controlQuery,offset});
+        const query = new URLSearchParams({q:search,offset});
         const data = await request('/contingentes/'+encodeURIComponent(id)+'/control?'+query);
         if (current!==ticket || !result.isConnected) return;
         result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.activo?'':' · Salida inactiva'}</p>
@@ -105,7 +108,7 @@
             <tbody>${data.pasajeros.map(row=>`<tr>
               <td><strong>${escape([row.nombre,row.apellido].filter(Boolean).join(' '))}</strong>
                 <span>${escape([row.colegio,[row.curso,row.division].filter(Boolean).join(' '),row.codigo_contrato].filter(Boolean).join(' · '))}</span></td>
-              <td><strong>${escape(financial[row.estado_financiero])}</strong><span>Saldo: ${formatMoney(row.saldo_centavos)}</span>
+              <td><strong>${escape(financial[row.estado_financiero])}</strong>${row.saldo_centavos===null?'':`<span>Saldo: ${formatMoney(row.saldo_centavos)}</span>`}
                 ${Number(row.vencido_centavos)>0?`<span>Cuotas vencidas: ${formatMoney(row.vencido_centavos)}</span>`:''}</td>
               <td><span>General: ${escape(documentary[row.documentacion_estado] || 'Por revisar')}</span>
                 <span>Ficha médica: ${escape(medical[row.ficha_medica_estado] || 'Por revisar')}</span>
@@ -122,7 +125,7 @@
       }
     }
     form.onsubmit = event=>{event.preventDefault();void load();};
-    form.elements.contingente.onchange = ()=>{void load();};
+    if (!standaloneId) form.elements.contingente.onchange = ()=>{void load();};
     void load();
   }
 
@@ -172,5 +175,49 @@
     try { state.data = await request(); render(root); }
     catch (error) { if (root.isConnected) { root.innerHTML = `<h2>Promociones y salidas</h2><p role="alert">${escape(error.message)}</p><button type="button" data-academic-retry>Volver a consultar</button>`; root.querySelector('button').onclick = () => mount(root); } }
   }
-  window.ElAngelAzulAcademic = { mount, clear: () => { state = fresh(); } };
+  async function mountOperations(root,params) {
+    const route='#/admin/operaciones';
+    const departure=params.get('salida');
+    if (departure) {
+      renderControl(root,departure);
+      return;
+    }
+    const filters=new URLSearchParams({q:params.get('q')||'',estado:params.get('estado')||'proximas',
+      desde:params.get('desde')||'',hasta:params.get('hasta')||'',offset:params.get('offset')||'0'});
+    root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
+    try {
+      const {salidas,siguiente}=await request('/salidas?'+filters);
+      if (!root.isConnected) return;
+      const link=offset=>{
+        const query=new URLSearchParams(filters);
+        query.set('offset',offset);
+        return route+'?'+query;
+      };
+      const previous=Math.max(0,Number(filters.get('offset'))-20);
+      root.innerHTML=`<h1>Operaciones</h1><h2>Calendario de salidas</h2>
+        <form class="academic-toolbar">
+          ${label('Buscar viaje o salida',input('q',filters.get('q'),'type="search" maxlength="100"'))}
+          ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
+          ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
+          ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
+          <button type="submit">Filtrar</button>
+        </form>
+        ${salidas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Pasajeros</th><th>Estado</th></tr></thead>
+          <tbody>${salidas.map(row=>`<tr><td><a href="${route}?${new URLSearchParams({salida:row.id})}">${escape(row.nombre)}</a>
+            <span>${escape(row.titulo)}</span></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
+            <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.pasajeros}</td>
+            <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
+        </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
+        ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(link(previous))}">Anterior</a>`:''}
+        ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(link(siguiente))}">Siguiente</a>`:''}`;
+      root.querySelector('form').onsubmit=event=>{
+        event.preventDefault();
+        location.hash=route+'?'+new URLSearchParams(new FormData(event.currentTarget));
+      };
+    } catch(error) {
+      if(root.isConnected) show(root.querySelector('p'),error);
+    }
+  }
+  window.ElAngelAzulAcademic = { mount, mountOperations, clear: () => { state = fresh(); } };
 })();
