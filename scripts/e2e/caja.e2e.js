@@ -57,6 +57,20 @@ async function run() {
     assert.equal(fs.readFileSync(await (await downloaded).path()).subarray(0,5).toString(),'%PDF-');
     console.log('ok | Estudiantil: búsqueda, bloqueo con Caja cerrada, cobro y recibo');
 
+    const luciaUrl=page.url();
+    await collection.getByLabel('Importe recibido').fill('20');
+    await collection.getByLabel('Concepto').fill('Cobro ficticio a corregir');
+    await collection.getByRole('button',{name:'Guardar'}).click();
+    const wrong=client.locator('details').filter({hasText:'Cobro ficticio a corregir'});
+    await wrong.locator('summary').click();
+    const annul=wrong.locator('[data-annul]');
+    await annul.getByLabel('Motivo').fill('Importe de prueba cargado por error');
+    await annul.getByRole('button',{name:'Guardar'}).click();
+    await wrong.locator('summary').filter({hasText:'Anulado'}).waitFor();
+    const openCash=desk.getByRole('table',{name:'Efectivo del turno'});
+    assert.deepEqual(await openCash.getByRole('row').filter({hasText:'ARS'}).getByRole('cell').allTextContents(),['1.000,00','1.100,00']);
+    console.log('ok | La anulación en turno abierto descuenta el cobro y conserva el registro');
+
     await page.getByRole('navigation',{name:'Cobranzas'}).getByRole('link',{name:'Turismo tradicional'}).click();
     const tourism=client.locator('[data-tourism-payment]');
     await tourism.getByLabel('Descripción del paquete').fill('Escapada ficticia de mostrador');
@@ -144,8 +158,26 @@ async function run() {
     assert.equal(await client.locator('[data-release]').count(),0);
     assert.equal(await client.getByText('Viaje suspendido por mora.',{exact:true}).count(),0);
     console.log('ok | Caja cobra e imputa la cuota vencida y rehabilita al pasajero');
+    await page.goto(luciaUrl);
+    const original=client.locator('details').filter({hasText:'Cobro presencial ficticio'});
+    await original.locator('summary').click();
+    const correct=original.locator('[data-annul]');
+    await correct.getByLabel('Motivo').fill('Corrección ficticia posterior al cierre');
+    const confirmation=correct.getByLabel(/Confirmo que fue un error/);
+    assert.equal(await confirmation.evaluate(input=>input.validity.valueMissing),true);
+    await correct.getByRole('button',{name:'Guardar'}).click();
+    assert.equal(await correct.count(),1);
+    await confirmation.check();
+    await correct.getByRole('button',{name:'Guardar'}).click();
+    await original.locator('summary').filter({hasText:'Anulado'}).waitFor();
+    await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
+    await desk.getByText(/Corrección ficticia posterior al cierre.*agente4/).waitFor();
+    const after=await (await context.request.get(origin+'/api/admin/caja')).json();
+    assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
+    assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
+    console.log('ok | Una corrección posterior conserva el arqueo y queda identificada aparte');
     assert.deepEqual(errors,[]);
-    console.log('4/4 aprobados; solo PGlite.');
+    console.log('6/6 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

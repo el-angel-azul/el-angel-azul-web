@@ -911,3 +911,7 @@ Caja muestra el efectivo inicial y esperado por moneda durante el turno. El hist
 ### Referencia de los egresos de Caja
 
 Caja permite anotar una referencia o número de comprobante al registrar un egreso. El turno abierto y su cierre muestran el concepto, importe, referencia, operador y fecha. La migración 0049 agrega el campo con valor vacío para los egresos anteriores. Se aplicó únicamente en PGlite. En Chrome, el egreso ficticio de combustible conservó su referencia y operador en el cierre, y las cuatro comprobaciones de Caja pasaron.
+
+### Anulaciones de Caja en Chrome
+
+Se verificaron dos correcciones con el perfil Caja. Durante el turno abierto, el cobro queda marcado como anulado y su importe se resta del efectivo esperado. Después del cierre, el formulario exige confirmar que fue un error de registro sin devolución. El historial muestra el motivo y el operador, conserva el arqueo original y no cambia el efectivo del turno siguiente. Pasaron las seis comprobaciones en Chrome con datos ficticios.
