@@ -285,6 +285,22 @@ async function run(){
         planCondicionesVersion:correctedPlan.version,planVersion:correctedPlan.planVersion}
     });
     assert.equal(forced.status(),409);
+    const {rows:[otherTrip]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado)
+      values('estudiantil','Viaje ficticio existente','Otro viaje ficticio','activo') returning id`);
+    const {rows:[existingPassenger]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,estado)
+      select i.persona_id,$2,'activo' from inscripciones i join fichas_adhesion f on f.inscripcion_id=i.id
+      where f.id=$1 returning id`,[correctedId,otherTrip.id]);
+    const blockedSnapshot=await (await adminContext.request.get(origin+correctedRoute)).json();
+    assert.equal(blockedSnapshot.identidad.puedeCorregir,false);
+    const blockedAmendment=await adminContext.request.post(origin+correctedRoute+'/revision',{
+      headers:{Origin:origin},data:{estado:'aprobada',version:blockedSnapshot.version,familiaConfirmo:true,
+        identidadConfirmada:true,planCondicionesVersion:correctedPlan.version,planVersion:correctedPlan.planVersion}
+    });
+    assert.equal(blockedAmendment.status(),409);
+    const {rows:[preserved]}=await pool.query(`select pe.nombre from personas pe
+      join pasajeros p on p.persona_id=pe.id where p.id=$1`,[existingPassenger.id]);
+    assert.equal(preserved.nombre,'Lucía');
+    await pool.query('delete from pasajeros where id=$1',[existingPassenger.id]);
     await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+correctedId);
     const identityReview=legacyPage.locator('[data-at-review]');
     await identityReview.locator('[name=estado]').selectOption('aprobada');

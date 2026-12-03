@@ -2518,3 +2518,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cotejo, el bloqueo desde Atención y el alta con el nombre corregido.
   Pasaron cinco recorridos en PostgreSQL temporal y 21 pruebas de
   Atención en PGlite.
+- La prueba del cotejo añade un pasajero ficticio con el mismo documento
+  en otro viaje. Administración tampoco puede cambiar ese nombre desde
+  la ficha reenviada. La API devuelve 409 y el pasajero anterior mantiene
+  su nombre. Pasaron los cinco recorridos con PostgreSQL temporal.
