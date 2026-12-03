@@ -340,6 +340,8 @@ async function run() {
     assert.equal(exported.suggestedFilename(),'resumen-cierres-caja.csv');
     const summaryCsv=fs.readFileSync(await exported.path(),'utf8');
     assert.match(summaryCsv,/"Ingresos";"USD";"Efectivo";"";"10,00"/);
+    assert.match(summaryCsv,/"Desglose de ingresos";"USD";"Efectivo";"";"10,00";"Turismo tradicional"/);
+    assert.match(summaryCsv,/"Desglose de ingresos";"ARS";"Efectivo";"";"100,00";"Estudiantil"/);
     assert.ok(summaryCsv.includes(`"${todayInCordoba}";"${todayInCordoba}";"Ingresos"`));
     assert.match(summaryCsv,/"Faltantes de efectivo";"ARS";"Efectivo";"1";"1,00"/);
     assert.doesNotMatch(summaryCsv,/Combustible ficticio|REC-FICTICIO-011/);

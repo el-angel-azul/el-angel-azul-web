@@ -335,18 +335,20 @@ function exportShift(session) {
   ]);
 }
 
-function exportClosingSummary(query, resumen, arqueos, corrections) {
+function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections) {
   const range=[query.get('desde')||'',query.get('hasta')||''];
   const rows=[
     ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['Devoluciones',row.devoluciones]]
       .map(([type,value])=>[type,csvCurrency(row.moneda),means[row.medio]||'Otro','',csvMoney(value)])),
+    ...ingresosPorUnidad.map(row=>['Desglose de ingresos',csvCurrency(row.moneda),
+      means[row.medio]||'Otro','',csvMoney(row.centavos),unitNames[row.unidad]||'Cierre sin desglose']),
     ...arqueos.flatMap(row=>[['Sobrantes de efectivo',row.sobrante],['Faltantes de efectivo',row.faltante]]
       .map(([type,value])=>[type,csvCurrency(row.moneda),'Efectivo',row.cierres,csvMoney(value)])),
     ...corrections.map(row=>['Anulaciones posteriores',csvCurrency(row.moneda),means[row.medio]||'Otro',row.cantidad,csvMoney(row.centavos)])
   ];
   downloadCashCsv('resumen-cierres-caja.csv',[
-    ['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe'],
-    ...rows.map(row=>[...range,...row])
+    ['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe','Unidad'],
+    ...rows.map(row=>[...range,...row.slice(0,5),row[5]||''])
   ]);
 }
 
@@ -370,7 +372,7 @@ function bindHistory(panel) {
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
       results.querySelector('[data-cash-history-export]')?.addEventListener('click',
-        ()=>exportClosingSummary(query,resumen,arqueos,correcciones));
+        ()=>exportClosingSummary(query,resumen,ingresosPorUnidad,arqueos,correcciones));
       for(const button of results.querySelectorAll('[data-cash-shift-export]')) {
         button.addEventListener('click',()=>exportShift(cierres[Number(button.dataset.cashShiftExport)]));
       }

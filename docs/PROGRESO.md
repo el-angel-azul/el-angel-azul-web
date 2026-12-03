@@ -2124,3 +2124,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   guardado del pasajero y la aprobación. Desde el filtro de Atención
   abrió la revisión administrativa, completó la ficha, comprobó un
   único pasajero y descargó su PDF. Pasaron los 76 casos del panel.
+
+### Desglose por unidad en el CSV de cierres
+
+- El resumen descargable incluye los ingresos de Estudiantil y Turismo
+  tradicional como renglones de desglose, con moneda y medio de pago.
+  Los totales del período se mantienen como renglones independientes.
+  Chrome verificó ambas unidades en el mismo cierre de Caja ficticio.
+  Pasaron los seis recorridos de Caja.
