@@ -305,7 +305,7 @@ async function capture(page,name) {
     await page.locator('[data-ficha-select]').first().click();
     const fichaAprobadaId=await page.locator('[data-ficha-aprobar]').getAttribute('data-ficha-aprobar');
     await page.locator('[data-ficha-aprobar]').click();
-    await page.getByText(/Ficha aprobada y pasajero creado/).first().waitFor();
+    await page.getByText(/Ficha aprobada. Se conservó el pasajero que ya estaba registrado/).first().waitFor();
     assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before+1);
     assert.equal((await pool.query('select estado_revision from fichas_adhesion')).rows[0].estado_revision,'aprobada');
     // Tras aprobar se pasa a la siguiente ficha: el PDF se baja desde la ficha ya aprobada.

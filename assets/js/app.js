@@ -4394,9 +4394,12 @@
         const siguienteId = adminFichasSiguienteId;
         adminFichasManuallyClosed = !siguienteId;
         adminFichasSelectedId = siguienteId;
-        adminFichasSaveMessage(saved, siguienteId
-          ? "Ficha aprobada y pasajero creado. Ahora ves la siguiente."
-          : "Ficha aprobada y pasajero creado. No quedan más fichas en esta bandeja.");
+        const confirmacion = resumedPassenger
+          ? "Ficha aprobada. Se conservó el pasajero que ya estaba registrado."
+          : "Ficha aprobada y pasajero creado.";
+        adminFichasSaveMessage(saved, `${confirmacion} ${siguienteId
+          ? "Ahora ves la siguiente."
+          : "No quedan más fichas en esta bandeja."}`);
         renderAdminFichasRecibidas();
       }
 

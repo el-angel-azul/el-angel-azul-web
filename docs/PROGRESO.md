@@ -2022,3 +2022,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   vinculados al teléfono de un tutor ficticio. Luego pasó al contrato
   individual, abrió la cuenta de Lucía y registró su cobro y recibo.
   Pasaron los seis recorridos de Caja.
+
+### Recuperación de una ficha histórica con aprobación parcial
+
+- El panel confirma cuándo completa la aprobación usando el pasajero
+  que ya se había registrado. En Chrome se simuló el fallo de la
+  segunda escritura, se recargó y se completó la ficha con el mismo
+  registro. Pasaron los 76 casos del panel con PGlite.
