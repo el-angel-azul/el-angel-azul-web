@@ -9,6 +9,11 @@ async function seed(context){
  const save=async(sheet,row)=>{const response=await context.request.post(base+'/api/google-sheets',{headers:{Origin:base},data:{sheet,rows:[row],expectedVersions:{[row.id]:null}}});assert.equal((await response.json()).ok,true);};
  const school=(await pool.query("insert into colegios(nombre) values('Colegio de prueba cuentas') returning id")).rows[0].id;
  await save('GRUPOS',{id:'grupo-cuentas-ui',colegio_id:school,nivel:'Secundaria',viaje:'Bariloche 2027',curso:'5°',division:'A',estado:'Activo'});await save('CONTRATOS',{id:'contrato-cuentas-ui',grupo_id:'grupo-cuentas-ui',codigo_contrato:'CUENTAS-UI-001',estado:'Activo'});await save('PLANES_PAGO',{id:planId,contrato_id:'contrato-cuentas-ui',nombre:'Dos cuotas configuradas',cuotas:'2',activo:'TRUE'});await save('PASAJEROS',{id:'pax-cuentas-ui',grupo_id:'grupo-cuentas-ui',contrato_id:'contrato-cuentas-ui',dni:'45111222',nombre:'Lucía',apellido:'González de Prueba',plan_pago_id:planId,estado:'Activo'});
+ const {rows:[contract]}=await pool.query("select id from contratos where codigo_contrato='CUENTAS-UI-001'");
+ await require('../../lib/group-contract').save(contract.id,{
+  revision:0,fecha_limite_pago:'2027-02-15',
+  suscriptores:[{nombre:'Suscriptor ficticio Uno',dni:'20202020'},{nombre:'Suscriptor ficticio Dos',dni:'30303030'}]
+ },'admin');
  paxId=(await(await context.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).json()).rows[0].id;
 }
 (async()=>{
@@ -19,6 +24,12 @@ async function seed(context){
  });
  await caso('Configurar plan: los errores conservan campos y el guardado habilita la confirmación',async()=>{
   await widget.locator('.admin-account-plans summary').click();await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('100,01');for(const [i,date,monto] of [[0,'2027-01-10','40'],[1,'2027-02-10','60,01']]){await form.locator(`[name="vencimiento_${i}"]`).fill(date);await form.locator(`[name="monto_${i}"]`).fill(monto);}await form.locator('[name="condiciones"]').fill('Condiciones de prueba <img src=x onerror=window.__cuentaXss=1>');
+  const warning=form.locator('[data-plan-deadline]');
+  assert.match(await warning.innerText(),/Fecha límite del contrato: 15\/02\/2027/);
+  await form.locator('[name="segundo_1"]').fill('2027-02-16');
+  await warning.getByText(/16\/02\/2027.*es posterior/).waitFor();
+  await form.locator('[name="segundo_1"]').fill('');
+  assert.doesNotMatch(await warning.innerText(),/es posterior/);
   await page.route('**/api/admin/finanzas/planes/'+planId,route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({ok:false,error:'El plan cambió en otra sesión.'})}));await form.locator('[type="submit"]').click();await form.locator('[role="alert"]').waitFor();assert.equal(await form.locator('[name="total"]').inputValue(),'100,01');await page.unroute('**/api/admin/finanzas/planes/'+planId);await form.locator('[type="submit"]').click();await widget.locator('[data-account-condition-message]').filter({hasText:'Condiciones guardadas'}).waitFor();await widget.locator('[data-account-confirm]:enabled').waitFor();
  });
  await caso('Confirmar genera dos cuotas exactas con saldo real y condiciones escapadas',async()=>{
