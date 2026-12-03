@@ -87,6 +87,11 @@
     root.innerHTML = `${standaloneId?`<nav class="academic-tabs" aria-label="Vista de la salida"><a href="#/admin/operaciones">Volver a salidas</a>
       <a href="#/admin/operaciones?${new URLSearchParams({salida:standaloneId,seccion:'logistica'})}">Ficha logística</a></nav>`:`<h2>Promociones y salidas</h2>${tabs('control')}`}
       ${standaloneId?'<h1>Control previo a la salida</h1>':'<h3>Control previo a la salida</h3>'}<p>Consultá a los pasajeros asignados y revisá su situación actual antes de viajar.</p>
+      <details><summary>Cómo interpretar el control de salida</summary><ul>
+        <li><strong>Bloqueado.</strong> Hay un impedimento para viajar. Si el motivo indica Caja, la rehabilitación se hace desde ese sector.</li>
+        <li><strong>Requiere revisión.</strong> Verificá los datos o documentos que indica la fila antes de la salida.</li>
+        <li><strong>Sin bloqueo registrado.</strong> Los controles del sistema no detectaron impedimentos.</li>
+      </ul></details>
       <form data-departure-control class="academic-toolbar">
         ${standaloneId?'':label('Contingente',select('contingente',choices,state.selected.control || '','Elegí una salida'))}
         ${label('Buscar pasajero',input('q',standaloneId?'':state.controlQuery,'type="search" maxlength="100" placeholder="Nombre, DNI, colegio o contrato"'))}

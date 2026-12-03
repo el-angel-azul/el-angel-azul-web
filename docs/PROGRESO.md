@@ -1449,3 +1449,7 @@ Operaciones distingue salidas activas e inactivas para la elegibilidad de
 viaje. El cierre de adhesiones y la inactividad operativa tienen efectos
 distintos de la cancelación grupal. Queda pendiente definir el tratamiento
 de adhesiones, deudas y devoluciones de un viaje cancelado.
+
+El control de salida explica sus tres estados y señala a Caja como
+responsable de la rehabilitación por mora. Pasaron las tres comprobaciones
+de Operaciones en Chrome con datos y archivos ficticios.
