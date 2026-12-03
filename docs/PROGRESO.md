@@ -2446,3 +2446,13 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   de la misma transacción. La prueba volvió a pasar con advertencias
   de obsolescencia tratadas como errores, y pasaron los 16 casos
   combinados de academia y mora en PGlite.
+
+### Regresión de los recorridos críticos en PostgreSQL
+
+- Se habilitó PostgreSQL temporal en la matriz de roles. La corrida
+  anterior de esa matriz usó PGlite en ambas ejecuciones porque la
+  variable aún no se leía en ese archivo.
+- Pasaron 48 pruebas de servidor sobre roles, Atención, Caja, ficha médica,
+  portal y mora. En Chrome pasaron los 11 casos de Cuentas y los ocho de
+  ficha médica con el mismo motor. Las ejecuciones trataron los avisos de
+  obsolescencia como errores.
