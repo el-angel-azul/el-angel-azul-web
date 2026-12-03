@@ -12,7 +12,8 @@ const {seedStudentDemo} = require('./helpers/demo-estudiantil');
 const {createAppServer} = require('../server');
 
 test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda', async () => {
-  const pool = await crearPoolLocal();
+  const pool = process.env.EAA_TEST_POSTGRES_LOCAL === '1'
+    ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   const server = createAppServer();
   try {

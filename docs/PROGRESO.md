@@ -1472,3 +1472,7 @@ La demo del puerto 57651 entregó el módulo de Caja con el reintento de
 cierres. Los cobros se verificaron con la suite específica de Chrome.
 Para la aceptación general siguen pendientes las decisiones de alcance,
 reglas, permisos y datos detalladas en [Decisiones pendientes](DECISIONES-PENDIENTES.md).
+
+PostgreSQL 16 temporal aprobó las 20 pruebas de Atención y el recorrido
+HTTP de Caja. Se comprobaron correlativos concurrentes, apertura de turno
+único, arqueo y correcciones posteriores con datos ficticios.
