@@ -1,5 +1,5 @@
 import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=20';
-import {mountTourismCash} from './tourism-cash.js?v=26';
+import {mountTourismCash} from './tourism-cash.js?v=27';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -91,10 +91,12 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=params.get('unidad')==='turismo';
   const q=params.get('q')||'',offset=Number(params.get('offset')||0);
-  const searchParams=q?{q,...(offset?{offset}:{})}:null;
-  const searchLink=searchParams?link(searchParams):route;
-  const attentionOrigin=q?{cajaQ:q,...(offset?{cajaOffset:offset}:{})}:{};
-  for (const key of ['q','offset','pendiente','contrato']) {
+  const section=params.get('seccion');
+  const scope=['cobranzas','rehabilitaciones'].includes(section)?{seccion:section}:{};
+  const searchParams={...scope,...(q?{q}:{}),...(offset?{offset}:{})};
+  const searchLink=q||scope.seccion?link(searchParams):route;
+  const attentionOrigin={...(scope.seccion?{cajaSeccion:section}:{}),...(q?{cajaQ:q}:{}),...(offset?{cajaOffset:offset}:{})};
+  for (const key of ['q','offset','pendiente','contrato','lista']) {
     const value=params.get('atencion_'+key);
     if (value) attentionOrigin[key]=value;
   }
@@ -272,7 +274,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     event.preventDefault();
     const query=new FormData(event.currentTarget).get('q').trim();
     if(query.length<2) return;
-    const target=link({q:query});
+    const target=link({...scope,q:query});
     if(location.hash===target) return loadResults();
     location.hash=target;
   };
@@ -287,8 +289,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       results.innerHTML=`
       ${pasajeros.map(p=>`<p><a href="${escape(link({...searchParams,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
         <br>${escape([p.tutor,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),p.viaje,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||'<p>No encontramos pasajeros.</p>'}
-      ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
-      ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;
+      ${offset?`<a class="at-button at-secondary" href="${escape(link({...scope,q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
+      ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({...scope,q,offset:next}))}">Siguiente</a>`}`;
     } catch(error) {
       if(!active()||version!==requestVersion) return;
       results.innerHTML='<p role="alert"></p><button type="button" class="at-button at-secondary">Volver a consultar</button>';

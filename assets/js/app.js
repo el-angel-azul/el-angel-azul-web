@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=propuestas"],
-          ["script", "assets/js/modules/attention.js?v=sidebar-unidades"]
+          ["script", "assets/js/modules/attention.js?v=contexto-menu"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2394,6 +2394,8 @@
       let adminNavigation;
       const adminMenuMemory = {};
       let adminMenuViewport;
+      let adminMenuFocusTarget;
+      const adminMenuScroll = new Map();
       const adminMenuKey = () => `eaa-admin-navigation:${adminSession?.user || ""}:${adminSession?.role || ""}`;
       function readAdminMenu() {
         try { return JSON.parse(localStorage.getItem(adminMenuKey())) || adminMenuMemory[adminMenuKey()] || {}; }
@@ -2425,6 +2427,7 @@
         const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
+            <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
             <div class="admin-shell">
               <aside class="admin-sidebar admin-business-sidebar" aria-label="Navegación interna" data-unit="${unit}" data-mode="${mode}" ${collapsed ? "data-collapsed" : ""}>
                 <div class="admin-menu-heading">
@@ -2455,7 +2458,7 @@
                   </div>
                 </div>
               </aside>
-              <main class="admin-main">
+              <div class="admin-main" id="admin-content" tabindex="-1">
                 <nav class="admin-breadcrumbs" aria-label="Ruta de navegación"><ol>
                   <li><a href="${adminRouteHref(unitPath(unit))}">${adminNavigation.unitNames[unit]}</a></li>
                   ${active ? `<li ${!active.link ? 'aria-current="page"' : ""}>${active.category.label}</li>${active.link ? `<li aria-current="page">${active.link.title}</li>` : ""}` : ""}
@@ -2467,7 +2470,7 @@
                     ${adminSectionTabs.map((tab) => `<a ${tab.id === moduleId ? 'class="is-active" aria-current="page"' : ""} href="${adminRouteHref(tab.path)}">${tab.label}</a>`).join("")}
                   </nav>` : ""}
                 ${contentHtml}
-              </main>
+              </div>
             </div>
           </div>
         `;
@@ -2516,14 +2519,37 @@
 
       function bindAdminShell() {
         adminAccesibilidad();
+        const content = document.querySelector(".admin-main");
+        const focusContent = () => {
+          if (content?.isConnected) {
+            content.focus({preventScroll:true});
+            content.scrollIntoView({block:"start"});
+          }
+        };
+        document.querySelector("[data-admin-skip]")?.addEventListener("click", event => {
+          event.preventDefault();
+          focusContent();
+        });
+        if (adminMenuFocusTarget === location.hash) {
+          adminMenuFocusTarget = null;
+          requestAnimationFrame(focusContent);
+        }
         const sidebar = document.querySelector(".admin-business-sidebar");
         adminMenuViewport?.abort();
         if (sidebar) {
           adminMenuViewport = new AbortController();
           const viewport = matchMedia("(max-width: 900px)");
+          const scrollKey = adminMenuKey() + ":" + sidebar.dataset.unit;
+          if (sidebar.dataset.mode === "desktop") sidebar.scrollTop = adminMenuScroll.get(scrollKey) || 0;
+          sidebar.addEventListener("scroll", () => {
+            if (sidebar.dataset.mode === "desktop" && !sidebar.hasAttribute("data-collapsed")) {
+              adminMenuScroll.set(scrollKey, sidebar.scrollTop);
+            }
+          }, {passive:true});
           const toggle = sidebar.querySelector("[data-admin-nav-toggle]");
           const nav = sidebar.querySelector("#admin-module-nav");
           const setCollapsed = (collapsed, persist = true) => {
+            if (collapsed && nav.contains(document.activeElement)) toggle.focus({preventScroll:true});
             nav.hidden = collapsed;
             sidebar.toggleAttribute("data-collapsed", collapsed);
             toggle.setAttribute("aria-expanded", String(!collapsed));
@@ -2540,9 +2566,23 @@
             setCollapsed(true);
             toggle.focus();
           };
+          const navigateFromMenu = target => {
+            if (sidebar.dataset.mode === "mobile") setCollapsed(true);
+            if (target === location.hash) focusContent();
+            else adminMenuFocusTarget = target;
+          };
+          sidebar.addEventListener("click", event => {
+            const anchor=event.target.closest(".admin-category-nav a");
+            if (anchor && event.button===0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+              event.preventDefault();
+              navigateFromMenu(anchor.hash);
+              location.hash = anchor.hash;
+            }
+          });
           sidebar.querySelector("[data-admin-unit]").onchange = event => {
             const option = event.currentTarget.selectedOptions[0];
             saveAdminMenu({unit:option.value});
+            navigateFromMenu(option.dataset.path);
             location.hash = option.dataset.path;
           };
           const groups = [...sidebar.querySelectorAll("[data-admin-category]")];
@@ -6067,11 +6107,15 @@ ${renderTutorReviewForm(tutor)}
         });
       }
 
+      function adminGruposInScope() {
+        return currentHashParams().get("estado") === "activo"
+          ? adminPasajerosDemo.filter(group => normalizeFichaSearchText(group.estado || "Activo") === "activo")
+          : adminPasajerosDemo;
+      }
+
       function adminGruposFilteredRows() {
         const search = normalizeFichaSearchText(adminGruposSearch);
-        const onlyActive = currentHashParams().get("estado") === "activo";
-        return adminPasajerosDemo.filter((group) => {
-          if (onlyActive && normalizeFichaSearchText(group.estado || "Activo") !== "activo") return false;
+        return adminGruposInScope().filter((group) => {
           const matchesNivel = !adminGruposFilterNivel || group.nivel === adminGruposFilterNivel;
           const matchesViaje = !adminGruposFilterViaje || group.viaje === adminGruposFilterViaje;
           const matchesColegio = !adminGruposFilterColegio || group.colegio === adminGruposFilterColegio;
@@ -6177,7 +6221,8 @@ ${renderTutorReviewForm(tutor)}
       }
 
       function renderAdminGrupos() {
-        const groups = adminPasajerosDemo;
+        const groups = adminGruposInScope();
+        const activeOnly = currentHashParams().get("estado") === "activo";
         const filteredRows = adminGruposFilteredRows();
         const colegios = uniqueValues(groups, "colegio");
         const viajes = uniqueValues(groups.filter((group) => !adminGruposFilterNivel || group.nivel === adminGruposFilterNivel), "viaje");
@@ -6193,7 +6238,7 @@ ${renderTutorReviewForm(tutor)}
 
         document.getElementById("app").innerHTML = renderAdminShell("grupos", `
           <section class="admin-turismo-panel admin-overview">
-            <h1>Grupos y contratos</h1>
+            <h1>${activeOnly ? "Grupos activos" : "Grupos y contratos"}</h1>
             <div class="admin-pasajeros-breadcrumb">
               <span>Grupos: ${groups.length}</span>
               <span>Colegios únicos: ${uniqueSchools}</span>
@@ -7293,7 +7338,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=26').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=27').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9113,7 +9158,11 @@ ${renderTutorReviewForm(tutor)}
         });
       }
 
+      let renderRevision = 0;
       async function render() {
+        const revision = ++renderRevision;
+        const hash = location.hash;
+        const isCurrent = () => revision === renderRevision && hash === location.hash;
         const path = currentPath();
         window.ElAngelAzulAttention?.clear();
         if (path === "/" || path.startsWith("/turismo")) turismoPublicPackagesCache = null;
@@ -9219,12 +9268,13 @@ ${renderTutorReviewForm(tutor)}
         if (isAdminPath(path)) {
           document.body?.setAttribute("data-app-entry", "admin");
           const session = await fetchAdminSession();
+          if (!isCurrent()) return;
           if (!session) {
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=2");
-          if (currentPath() !== path) return;
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=3");
+          if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
             location.replace(adminRouteHref(session.role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo"));
@@ -9244,14 +9294,14 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=37"),loadAttentionResources()]);
-              if (currentPath() !== path) return;
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=38"),loadAttentionResources()]);
+              if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
                 bindAdminShell();
               },{canAnnul:["admin","caja"].includes(session.role),canOpenPassenger:session.role==="admin",canRehabilitate:session.role==="caja"});
             } catch (error) {
-              if (currentPath() === path) {
+              if (isCurrent()) {
                 const message=root.querySelector('[data-cash-client]');
                 if (message) message.innerHTML=`<p role="alert">${escapeHtml(error.message)}</p><a href="#/admin/caja">Volver a Caja</a>`;
                 else root.innerHTML=`<p role="alert">${escapeHtml(error.message)}</p>`;
@@ -9262,27 +9312,28 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=7"),loadAttentionResources()]);
-              if (currentPath() !== path) return;
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=8"),loadAttentionResources()]);
+              if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
                 bindAdminShell();
               });
             } catch (error) {
-              if (currentPath() === path) root.innerHTML = `<section class="layout"><h1>Comercial estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p></section>`;
+              if (isCurrent()) root.innerHTML = `<section class="layout"><h1>Comercial estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p></section>`;
             }
             return;
           }
           if (path === "/admin/atencion") {
             try {
               await loadAttentionResources();
-              if (currentPath() !== "/admin/atencion") return;
+              if (!isCurrent()) return;
               const root = document.getElementById("app");
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
               }, { canManagePassenger: session.role === "admin" });
             } catch (error) {
+              if (!isCurrent()) return;
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;
               document.querySelector("[data-attention-retry]").onclick = render;
             }
@@ -9290,7 +9341,7 @@ ${renderTutorReviewForm(tutor)}
           }
           if (path === "/admin" && session.role === "admin") {
             const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=10");
-            if (currentPath() !== path) return;
+            if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
               root.innerHTML=renderAdminShell("home",html);
@@ -9300,7 +9351,7 @@ ${renderTutorReviewForm(tutor)}
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && session.role==="admin") {
             const {mountPortfolio}=await import("./modules/student-portfolio.js?v=5");
-            if (currentPath()!==path || currentHashParams().get("informe")!=="cartera") return;
+            if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
             bindAdminShell();
@@ -9309,7 +9360,7 @@ ${renderTutorReviewForm(tutor)}
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
             const {mountAdminAudit}=await import("./modules/admin-audit.js?v=1");
-            if (currentPath()!==path || currentHashParams().get("vista")!=="auditoria") return;
+            if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel"></section>');
             bindAdminShell();
@@ -9317,6 +9368,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           await hydrateGoogleSheetsData();
+          if (!isCurrent()) return;
         }
         if (path === "/admin") {
           renderAdminHome();

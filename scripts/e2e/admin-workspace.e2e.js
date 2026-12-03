@@ -194,6 +194,65 @@ async function capture(page,name) {
   await auth(context);await seed(context);
   const page=await context.newPage();page.setDefaultTimeout(8000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await caso('Móvil: abrir Caja por teclado mueve el foco al contenido y pliega el menú',async()=>{
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(base+'/admin/#/admin');
+    const menu=page.locator('.admin-business-sidebar');
+    const toggle=menu.getByRole('button',{name:'Menú lateral'});
+    await toggle.waitFor();
+    if (await toggle.getAttribute('aria-expanded')==='false') await toggle.click();
+    const finances=menu.locator('[data-admin-category="finanzas"]');
+    await finances.locator('summary').click();
+    await finances.getByRole('link',{name:'Caja',exact:true}).press('Enter');
+    await page.getByRole('heading',{name:'Buscar pasajero para cobrar'}).waitFor();
+    await page.waitForFunction(()=>document.activeElement.classList.contains('admin-main'));
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.getByRole('main').count(),1);
+  });
+
+  await caso('Un catálogo demorado no reemplaza el tablero de la otra unidad',async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    let reached, resume;
+    const waiting=new Promise(resolve=>{reached=resolve;});
+    const delayed=new Promise(resolve=>{resume=resolve;});
+    const sheet=url=>url.pathname==='/api/google-sheets'&&url.searchParams.get('sheet')==='TURISMO';
+    const intercept=async route=>{reached();await delayed;await route.continue();};
+    await page.route(sheet,intercept);
+    try {
+      await page.goto(base+'/admin/#/admin/turismo');
+      await Promise.race([waiting,page.waitForTimeout(3000).then(()=>{throw new Error('No comenzó la lectura de Turismo.');})]);
+      await page.evaluate(()=>{location.hash='/admin';});
+      await page.getByRole('heading',{name:'Inicio estudiantil'}).waitFor();
+      const response=page.waitForResponse(r=>sheet(new URL(r.url())));
+      resume();
+      await response;
+      await page.waitForLoadState('networkidle');
+      assert.equal(await page.getByRole('heading',{name:'Inicio estudiantil'}).count(),1);
+      assert.equal(await page.getByLabel('Unidad de negocio').inputValue(),'estudiantil');
+    } finally {resume();await page.unroute(sheet,intercept);}
+  });
+
+  await caso('Filtrar desde el menú conserva la sección activa y el destino',async()=>{
+    const paths=[
+      ['/admin/atencion?vista=pasajeros&seccion=cuenta','Buscar','cuenta','Estados de cuenta individuales'],
+      ['/admin/atencion?vista=cuenta-grupal&seccion=liberados','Filtrar','liberados','Liberados'],
+      ['/admin/comercial?vista=reportes&seccion=vendedores','Filtrar','vendedores','Vendedores'],
+      ['/admin/operaciones?seccion=reporte','Filtrar','reporte','Operativos'],
+      ['/admin/caja?seccion=rehabilitaciones','Buscar','rehabilitaciones','Reincorporaciones']
+    ];
+    for (const [route,button,section,label] of paths){
+      await page.goto(base+'/admin/#'+route);
+      const main=page.locator('.admin-main');
+      const crumb=main.getByRole('navigation',{name:'Ruta de navegación'}).getByText(label,{exact:true});
+      await crumb.waitFor();
+      await main.locator('input[name=q]').first().fill('Prueba');
+      await main.getByRole('button',{name:button,exact:true}).first().click();
+      await page.waitForURL(url=>url.hash.includes('q=Prueba')).catch(error=>{throw new Error(route+' · '+error.message);});
+      assert.equal(new URLSearchParams(page.url().split('?').at(-1)).get('seccion'),section);
+      await main.getByRole('navigation',{name:'Ruta de navegación'}).getByText(label,{exact:true}).waitFor();
+    }
+  });
+
   for(const width of widths) {
     await page.setViewportSize({width,height:960});
     for(const route of routes) await caso(`${width}px: ${route||'resumen'}`,async()=>{

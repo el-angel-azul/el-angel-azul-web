@@ -71,6 +71,7 @@
   const operationsRoute='#/admin/operaciones';
   function operationsLink(filters,extra={}) {
     const query=new URLSearchParams(filters);
+    if (extra.seccion==='logistica' && query.has('seccion')) query.set('origen',query.get('seccion'));
     for (const [key,value] of Object.entries(extra)) query.set(key,value);
     return query.size?operationsRoute+'?'+query:operationsRoute;
   }
@@ -284,6 +285,8 @@
     for (const key of ['q','estado','desde','hasta','offset']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
+    const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
+    if (['control','reporte'].includes(section)) calendarFilters.set('seccion',section);
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
@@ -291,14 +294,13 @@
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
-    for (const [key,value] of calendarFilters) filters.set(key,value);
+    for (const [key,value] of calendarFilters) if (key!=='seccion') filters.set(key,value);
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
       const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
-      const section=params.get('seccion');
       const sectionTitle=section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
         :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas';
       root.innerHTML=`<h1>Operaciones</h1><h2>${sectionTitle}</h2>
@@ -322,11 +324,11 @@
               ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes? `<a href="${escape(operationsLink(calendarFilters,{salida:row.id,pendiente:'previa'}))}" aria-label="Ver documentación pendiente de ${escape(row.nombre)}">${row.pendientes}</a>`:'0'}</td><td>${escape(logisticsStatus[row.logistica])}</td>
             <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
         </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
-        ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{offset:previous}))}">Anterior</a>`:''}
-        ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{offset:siguiente}))}">Siguiente</a>`:''}`;
+        ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:previous}))}">Anterior</a>`:''}
+        ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:siguiente}))}">Siguiente</a>`:''}`;
       root.querySelector('form').onsubmit=event=>{
         event.preventDefault();
-        location.hash=operationsLink(new FormData(event.currentTarget));
+        location.hash=operationsLink(new FormData(event.currentTarget),calendarFilters.has('seccion')?{seccion:section}:{});
       };
     } catch(error) {
       if(root.isConnected) show(root.querySelector('p'),error);

@@ -1,4 +1,4 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=18';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=20';
 
 const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -54,7 +54,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     if (!root.isConnected) return;
     const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     root.innerHTML = `
-      <h2>Registrar cobro de Turismo</h2>
+      <h2 data-tourism-payment-title tabindex="-1">Registrar cobro de Turismo</h2>
       <p role="status">${escape(message)}</p>
       <p data-tourism-cash-state></p>
       <form data-tourism-payment class="admin-pasajeros-form">
@@ -76,7 +76,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
         </fieldset>
         <p role="alert"></p>
       </form>
-      <section aria-label="Historial de Turismo"><h3>Historial de cobros</h3>
+      <section aria-label="Historial de Turismo"><h3 data-tourism-history-title tabindex="-1">Historial de cobros</h3>
         <form data-tourism-filter class="at-search">
           <label>Cliente, paquete, referencia o código de movimiento<input type="search" name="q" maxlength="120" value="${escape(filters.get('q'))}"></label>
           <label>Tipo<select name="tipo" aria-label="Tipo"><option value="">Todos</option><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
@@ -178,11 +178,11 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     const history=root.querySelector('[data-tourism-history]');
     const offset=Number(filters.get('offset')||0);
     history.innerHTML=`<p role="status">${escape(message)}</p>
-      ${clientes?.length||filters.get('cliente')?`<details data-tourism-clients ${filters.get('cliente')||section==='clientes'?'open':''}>
+      ${clientes?.length||filters.get('cliente')||section==='clientes'?`<details data-tourism-clients ${filters.get('cliente')||section==='clientes'?'open':''}>
         <summary>Clientes con cobros registrados</summary>
         <p>Los cobros se agrupan por el nombre anotado.</p>
         ${filters.get('cliente')?`<p>Mostrando: ${escape(filters.get('cliente'))} <button type="button" data-tourism-clear-client class="at-button at-secondary">Quitar filtro de cliente</button></p>`:''}
-        <ul>${(clientes||[]).map(row=>`<li><button type="button" class="at-button at-secondary" data-tourism-client="${escape(row.nombre)}">${escape(row.nombre)}</button> · ${row.cobros} ${row.cobros===1?'cobro':'cobros'}</li>`).join('')}</ul>
+        ${clientes?.length?`<ul>${clientes.map(row=>`<li><button type="button" class="at-button at-secondary" data-tourism-client="${escape(row.nombre)}">${escape(row.nombre)}</button> · ${row.cobros} ${row.cobros===1?'cobro':'cobros'}</li>`).join('')}</ul>`:'<p>No hay clientes con cobros para esta búsqueda.</p>'}
         ${masClientes?'<p>Se muestran los primeros 25 nombres. Usá el buscador para acotar la lista.</p>':''}
       </details>`:''}
       ${resumen.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
@@ -190,7 +190,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
           <th scope="col">Moneda recibida</th><th scope="col">Tipo</th><th scope="col">Cantidad</th><th scope="col">Total recibido</th>
         </tr></thead><tbody>${resumen.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.tipo==='sena'?'Seña':'Pago total'}</td>
           <td>${row.cantidad}</td><td>${amount(row.recibido_centavos)}</td></tr>`).join('')}</tbody></table></div>`:''}
-      ${porPaquete?.length?`<details><summary>Cobros confirmados por paquete</summary>
+      ${porPaquete?.length?`<details data-tourism-sales-report ${section==='reportes'?'open':''}><summary>Cobros confirmados por paquete</summary>
         <div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Resumen por paquete">
           <table class="admin-pasajeros-table"><caption>Importes recibidos por paquete</caption>
           <thead><tr><th scope="col">Paquete</th><th scope="col">Moneda</th><th scope="col">Cobros</th>
@@ -199,7 +199,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
             <td>${escape(row.moneda)}</td><td>${row.cobros}</td><td>${amount(row.senas_centavos)}</td>
             <td>${amount(row.pagos_totales_centavos)}</td></tr>`).join('')}</tbody></table>
         </div>${masPaquetes?'<p>Se muestran las primeras 25 filas. Podés acotar el resumen con los filtros.</p>':''}
-      </details>`:''}
+      </details>`:section==='reportes'?'<section data-tourism-sales-report><h3 tabindex="-1">Cobros confirmados por paquete</h3><p>No hay cobros confirmados para esta búsqueda.</p></section>':''}
       ${pagos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <thead><tr><th>Fecha</th><th>Paquete y cliente</th><th>Tipo</th><th>Importe</th><th>Medio</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>${pagos.map(pago=>`<tr><td>${escape(pago.fecha.split('-').reverse().join('/'))}</td>
@@ -259,9 +259,17 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
     try {
       await cashReady;
       await render();
-      const sections = {clientes:'[data-tourism-clients]',ventas:'[data-tourism-filter]',
-        reportes:'[data-tourism-history] table'};
-      if (Object.hasOwn(sections,section)) root.querySelector(sections[section])?.scrollIntoView({block:'nearest'});
+      const sections = {
+        clientes:'[data-tourism-clients] summary',
+        ventas:'[data-tourism-history-title]',
+        pagos:'[data-tourism-payment-title]',
+        reportes:'[data-tourism-sales-report] :is(summary, h3)'
+      };
+      const destination = Object.hasOwn(sections,section) ? root.querySelector(sections[section]) : null;
+      if (destination) {
+        destination.scrollIntoView({block:'nearest'});
+        destination.focus({preventScroll:true});
+      }
     } catch (error) {
       if (root.isConnected) showLoadError(root,error,loadInitial);
     }

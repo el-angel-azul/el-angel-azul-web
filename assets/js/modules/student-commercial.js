@@ -94,8 +94,9 @@ async function showReport(params,show,content) {
     temporada:params.get('temporada')||'',offset:params.get('offset')||'0'});
   const {vendedores,temporadas,contratos,next,filtroVendedores}=await request('/reportes?'+filters);
   const offset=Number(filters.get('offset'));
-  const page=nextOffset=>escape(link({...Object.fromEntries(filters),offset:nextOffset}));
-  if (!show(`<a class="at-back" href="${route}">Volver a Comercial</a><h1>Reportes comerciales</h1>
+  const reportSection=params.get('seccion')==='vendedores'?{seccion:'vendedores'}:{};
+  const page=nextOffset=>escape(link({...Object.fromEntries(filters),...reportSection,offset:nextOffset}));
+  if (!show(`<a class="at-back" href="${route}">Volver a Comercial</a><h1>${reportSection.seccion?'Vendedores':'Reportes comerciales'}</h1>
     <form class="at-search"><label>Buscar colegio, oportunidad o contrato<input type="search" name="q" maxlength="100" value="${escape(filters.get('q'))}"></label>
       ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,v])],filters.get('vendedor'))}</select></label>`:''}
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
@@ -113,7 +114,7 @@ async function showReport(params,show,content) {
     ${next===null?'':`<a class="at-button at-secondary" href="${page(next)}">Siguiente</a>`}`)) return;
   content.querySelector('form').onsubmit=event=>{
     event.preventDefault();
-    location.hash=link({vista:'reportes',...Object.fromEntries(new FormData(event.currentTarget))});
+    location.hash=link({vista:'reportes',...reportSection,...Object.fromEntries(new FormData(event.currentTarget))});
   };
 }
 

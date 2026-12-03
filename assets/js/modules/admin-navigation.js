@@ -83,7 +83,7 @@ export const navigation = {
       ['Consultas'],
       ['Reservas'],
       ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas'],
-      ['Pagos', tourismCash, general, '/admin/caja?unidad=turismo']
+      ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
       ['Próximas salidas'], ['Pasajeros'], ['Proveedores']
@@ -138,6 +138,12 @@ export function activeDestination(categories, path, params) {
   const [canonical, fallback = ''] = (aliases[path] || path).split('?');
   const current = new URLSearchParams([...new URLSearchParams(fallback), ...params]);
   if (canonical === '/admin/atencion' && !current.has('vista')) current.set('vista','inicio');
+  if (canonical === '/admin/operaciones' && current.get('seccion') === 'logistica' &&
+      ['control','reporte'].includes(current.get('origen'))) current.set('seccion',current.get('origen'));
+  if (canonical === '/admin/atencion' && current.get('vista') === 'pasajeros' &&
+      current.get('lista') === 'cuenta') current.set('seccion','cuenta');
+  if (!current.has('seccion') && ((canonical === '/admin/turismo' && current.get('vista') === 'cobranzas') ||
+      (canonical === '/admin/caja' && current.get('unidad') === 'turismo' && !current.has('panel')))) current.set('seccion','pagos');
   let best = null;
   for (const category of categories) {
     for (const link of category.links) {

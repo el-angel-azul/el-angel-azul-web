@@ -2671,3 +2671,26 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - La batería integral de Chrome aprobó las 21 suites. Se repitieron
   Espacio de trabajo, Caja y Comercial después del ajuste de acceso
   directo por perfil.
+
+### Auditoría de los recorridos del menú
+
+- Se revisaron en paralelo Estudiantil, Turismo Tradicional y
+  accesibilidad y permisos. La auditoría siguió enlaces, búsquedas,
+  filtros, cambios de unidad y vuelta desde fichas con datos ficticios.
+- Chequera individual, Liberados, Vendedores, Operaciones y
+  Reincorporaciones conservan el contexto al filtrar o paginar.
+  En Turismo, Clientes conserva su estado vacío, Ventas abre el
+  historial, Pagos apunta al formulario y Reportes abre el resumen
+  por paquete.
+- En móvil el menú se pliega al elegir un destino y el foco pasa
+  al contenido. El panel ofrece un enlace de salto y tiene un
+  único landmark principal. El scroll interno del menú se conserva
+  en escritorio. Una consulta demorada ya no reemplaza la vista
+  activa al cambiar de unidad.
+- Grupos activos calcula sus indicadores sobre el mismo conjunto
+  que muestra el listado.
+- Chrome aprobó los 81 casos del espacio de trabajo. Las pruebas
+  reproducen el acceso por teclado en móvil, el cambio de unidad
+  con red demorada y la conservación de sección en cinco filtros.
+  También se probaron Caja, Comercial, Operaciones, Liberados y
+  Catálogo, y se recorrieron los destinos de Turismo con y sin cobros.
