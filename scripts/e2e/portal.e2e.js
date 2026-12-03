@@ -143,6 +143,9 @@ async function seed(context){
   await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'40'},'admin');
   await client.reload();
   await notice.getByRole('heading',{name:'Falta la rehabilitación del viaje'}).waitFor();
+  const paidInstallment=client.getByRole('row').filter({hasText:'Primera cuota'});
+  await paidInstallment.getByText(/Aplicado a la cuota:.*40,00/).waitFor();
+  await paidInstallment.getByText('Pagada',{exact:true}).waitFor();
   await compareMora('pendiente_rehabilitacion','0');
   await accounts.rehabilitate(pax[0],{motivo:'Cuota vencida ficticia acreditada'},'admin');
   await client.reload();

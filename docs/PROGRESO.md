@@ -2081,3 +2081,9 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   frente a la edición desactualizada de otro.
 - Pasaron las 349 pruebas de Node y las 21 suites de Chrome con datos
   ficticios después de los cambios de Caja y fichas históricas.
+
+### Importe aplicado a la cuota en Mi viaje
+
+- La familia puede consultar el importe que se aplicó a cada cuota junto
+  a su saldo. Chrome verifica la cuota pagada después de imputar
+  el cobro y antes de rehabilitar el viaje. Pasaron los 20 casos del portal.
