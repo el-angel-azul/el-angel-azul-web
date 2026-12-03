@@ -321,3 +321,12 @@ arqueos guardados, abarcan todas las páginas y conservan centavos exactos.
 Las correcciones posteriores se siguen consultando en su historial.
 La suite local pasó 314/314. Demo 3084 con dos cierres ficticios que muestran
 Mercado Pago, QR y egresos en efectivo.
+
+### Comprobantes desde Atención
+
+La pestaña Chequera y pagos permite descargar el comprobante de un cobro
+del pasajero desde Atención y muestra el medio y la moneda recibida.
+La ruta verifica el vínculo entre pasajero y pago, reutiliza el PDF de
+Caja y conserva la marca de anulación. La consulta no concede acceso al
+libro de Caja ni acciones de cobro. Suite local 314/314 y descarga ficticia
+comprobada en la demo 3085.

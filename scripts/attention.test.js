@@ -73,6 +73,18 @@ test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta
 test('consulta refleja cobros reales del libro y distingue cuotas sin imputar, sin permitir registrarlos desde Atención',async()=>{
  const r=await request('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:'2026-12-02',monto:'50',medio:'efectivo',concepto:'PRUEBA LOCAL de consulta',referencia:''},admin);assert.equal(r.status,201,await r.clone().text());
  const data=await get('/pasajeros/'+pax);assert.equal(data.pagos.length,1);assert.equal(data.cuenta.pagado_centavos,'5000');assert.equal(data.cuenta.saldo_centavos,'235000');assert.equal(data.cuenta.sin_imputar_centavos,'5000');assert.equal(data.cuenta.cuotas[0].pendiente_centavos,'10000');
+ const receipt='/api/admin/atencion/pasajeros/'+pax+'/pagos/'+data.pagos[0].id+'/comprobante.pdf';
+ const pdf=await request(receipt);
+ assert.equal(pdf.status,200);
+ assert.equal(pdf.headers.get('content-type'),'application/pdf');
+ assert.equal(pdf.headers.get('cache-control'),'private, no-store');
+ assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+ assert.equal((await request(receipt,null,null)).status,401);
+ assert.equal((await request(receipt,null,agency)).status,403);
+ assert.equal((await request(receipt.replace(pax,randomUUID()))).status,404);
+ assert.equal((await request(receipt.replace(data.pagos[0].id,randomUUID()))).status,404);
+ assert.equal((await request('/api/admin/pagos/'+data.pagos[0].id+'/comprobante.pdf')).status,403);
+
 });
 test('el seguimiento se pagina sin truncar el historial y valida el destino de cada nota',async()=>{
  await pool.query("insert into atencion_seguimientos(id,pasajero_id,texto,actor_username) select gen_random_uuid(),$1,'PRUEBA LOCAL '||n,'agente1' from generate_series(1,42) n",[pax]);

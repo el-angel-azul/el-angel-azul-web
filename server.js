@@ -1513,6 +1513,8 @@ async function handleAttention(req,res,url) {
   return json(res,200,{ok:true,...await groupContract.save(contractDetail[1],await readJsonBody(req,10000),session.user)});
  }
  if(req.method==='GET') {
+  const receipt=/^\/pasajeros\/([0-9a-f-]+)\/pagos\/([0-9a-f-]+)\/comprobante\.pdf$/.exec(path);
+  if(receipt)return await sendPaymentReceipt(req,res,await paymentsLedger.receipt(receipt[2],false,receipt[1]));
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
