@@ -1658,3 +1658,12 @@ La revisión integral de `0b14a28` pasó 346 pruebas en Node y 21 suites de
 Chrome. La demo actualizada en el puerto 62198 respondió HTTP 200 en
 `/admin/`. La revisión visual del PDF médico fue digital y se hizo con
 datos ficticios en papel oficio de 216 × 330 mm.
+
+### Excel de pasajeros
+
+La exportación agrega el contrato individual y el número de cliente en dos
+columnas junto al contrato grupal. Los registros históricos sin numeración
+conservan esas celdas vacías. En Chrome se abrió el Excel descargado de un
+pasajero ficticio y se verificaron los identificadores y las columnas
+operativas. Pasaron 76 comprobaciones del panel y 346 pruebas de Node.
+La demo actualizada usa datos ficticios en `http://localhost:63173/admin/`.

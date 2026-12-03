@@ -328,6 +328,14 @@ async function capture(page,name) {
     await cashier.getByText('El pasajero debe estar aprobado y tener un plan confirmado para cobrar.').waitFor();
   });
   await caso('Exportación: informa si falta la herramienta y descarga columnas reales de pasajeros',async()=>{
+    await pool.query(`insert into clientes_estudiantiles (persona_id, numero)
+      select id, 100001 from personas where numero_documento = '45111222'`);
+    await pool.query(`insert into contratos_individuales
+      (pasajero_id, ficha_id, contrato_id, correlativo, numero, creado_por)
+      select p.id, (select id from fichas_adhesion where estado_revision = 'aprobada'),
+        p.contrato_id, 1, 'EAA-0001', 'prueba-excel'
+      from pasajeros p join personas per on per.id = p.persona_id
+      where per.numero_documento = '45111222'`);
     await page.goto(base+'/#/admin/pasajeros');await page.reload();
     await page.locator('[data-admin-pasajeros-export]').click();
     await page.locator('[data-export-error]').waitFor();
@@ -345,6 +353,8 @@ async function capture(page,name) {
     const data=xlsx.utils.sheet_to_json(workbook.Sheets.Pasajeros);
     assert.equal(data.length,1);
     assert.equal(data[0].Apellido,'Fernández de los Ángeles');assert.equal(data[0].DNI,'45111222');
+    assert.equal(data[0]['Contrato individual'],'EAA-0001');
+    assert.equal(data[0]['N.º de cliente'],'100001');
     assert.equal(data[0].Plan,'12 cuotas mensuales');assert.equal(data[0]['División'],'B');
     assert.equal(data[0]['Tutor apellido'],'Fernández');assert.equal(data[0].Email,(await db.listPasajerosAdmin()).find(p=>p.dni==='45111222').responsable_email);
     await page.locator('[data-admin-pasajeros-clear-filters]').click();

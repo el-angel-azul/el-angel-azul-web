@@ -3416,6 +3416,8 @@
         return {
           id: row.id || "",
           pasajeroUuid: row.pasajero_uuid || "",
+          contratoIndividual: row.contrato_individual || "",
+          numeroCliente: row.numero_cliente || "",
           nombre: row.nombre || "",
           apellido: row.apellido || "",
           responsableApellido: row.responsable_apellido || "",
@@ -4706,7 +4708,8 @@ ${renderTutorReviewForm(tutor)}
       // Exporta las filas filtradas en pantalla. Los datos de domicilio y tutor
       // salen de la ficha con el mismo DNI (si no hay ficha, quedan vacíos).
       const ADMIN_PASAJEROS_EXPORT_COLUMNS = [
-        "Colegio", "Curso", "Grado/Año", "División", "Contrato", "Plan", "Cuotas", "Apellido", "Nombre", "DNI",
+        "Colegio", "Curso", "Grado/Año", "División", "Contrato", "Contrato individual", "N.º de cliente",
+        "Plan", "Cuotas", "Apellido", "Nombre", "DNI",
         "Nacimiento", "Sexo", "Tutor apellido", "Tutor nombre", "Parentesco", "Tutor DNI", "CUIL/CUIT", "Celular",
         "Email", "Calle y número", "Barrio", "Localidad", "Provincia", "CP", "Estado", "Documentación",
         "Ficha médica", "Estado de pago"
@@ -4725,7 +4728,8 @@ ${renderTutorReviewForm(tutor)}
           const f = fichas.find((item) => item.tipo !== "tutor" && normalizeFichaDni(item.pasajeroNumeroDocumento) === normalizeFichaDni(p.dni) && normalizeFichaSearchText(item.viaje) === normalizeFichaSearchText(group.viaje)) || {};
           return {
             "Colegio": group.colegio, "Curso": group.nivel, "Grado/Año": group.curso, "División": group.division,
-            "Contrato": p.codigoContrato || "", "Plan": payment.planPago || p.planNombre || "", "Cuotas": payment.cuotas ?? p.planCuotas ?? "",
+            "Contrato": p.codigoContrato || "", "Contrato individual": p.contratoIndividual || "",
+            "N.º de cliente": p.numeroCliente || "", "Plan": payment.planPago || p.planNombre || "", "Cuotas": payment.cuotas ?? p.planCuotas ?? "",
             "Apellido": p.apellido || "", "Nombre": p.nombre || "", "DNI": p.dni || "",
             "Nacimiento": p.nacimiento || f.pasajeroNacimiento || "", "Sexo": f.pasajeroSexo || "",
             "Tutor apellido": p.responsableApellido || f.responsableApellido || "",
