@@ -497,4 +497,20 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
  ]) assert.equal((await request(path,null,admin)).status,200,path);
  const afterDashboard=await (await request('/api/admin/inicio-estudiantil',null,admin)).json();
  assert.deepEqual(afterDashboard.indicadores,beforeDashboard.indicadores);
+ const {rows:[enrollment]}=await pool.query('select inscripcion_codigo from contratos where id=$1',[contract]);
+ await pool.query(`insert into viajes(categoria,nivel,destino,titulo,estado)
+   select 'estudiantil',nivel,destino,'Otro viaje con el mismo destino','activo' from viajes where id=$1`,[trip]);
+ const documento='45112301';
+ const submitted=await request('/api/public/fichas',{
+  ...fixture({colegioId:school,planPagoId:plan,documento}),inscripcionCodigo:enrollment.inscripcion_codigo
+ },null);
+ assert.equal(submitted.status,201,await submitted.clone().text());
+ const {rows:[form]}=await pool.query(`select f.id,i.viaje_id from fichas_adhesion f
+   join inscripciones i on i.id=f.inscripcion_id where f.pasajero_numero_documento=$1`,[documento]);
+ assert.equal(form.viaje_id,trip);
+ const snapshot=await get('/fichas/'+form.id);
+ const approved=await request(`/api/admin/atencion/fichas/${form.id}/revision`,{...approval(),version:snapshot.version});
+ assert.equal(approved.status,200,await approved.clone().text());
+ const {pasajeroId}=await approved.json();
+ assert.equal((await get(`/pasajeros/${pasajeroId}`)).cuenta.cuotas.length,24);
 });

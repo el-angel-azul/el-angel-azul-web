@@ -1585,3 +1585,7 @@ Atención, contratos, planes, refinanciación e Inicio estudiantil incluyen
 viajes mixtos, que Caja y Operaciones ya podían consultar. La prueba
 reclasificó un viaje ficticio y comprobó que conserva sus pasajeros,
 contrato, chequeras e indicadores. Pasaron 52 pruebas locales.
+El envío por contrato utiliza el identificador del viaje vinculado al
+contrato. Se verificó una adhesión para un viaje mixto con otro viaje del
+mismo destino y nivel. Quedó en el viaje del contrato y Atención generó
+las 24 cuotas. Pasaron las 21 pruebas de Atención en PostgreSQL 16.
