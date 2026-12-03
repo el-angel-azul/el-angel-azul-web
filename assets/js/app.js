@@ -2434,7 +2434,7 @@
                 <span><strong>El Ángel Azul</strong><small>Panel interno</small></span>
               </a>
               <nav class="admin-unit-nav" aria-label="Cambiar unidad de negocio">
-                ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" ${value === unit ? 'aria-current="true"' : ""}>${value === "estudiantil" ? "Estudiantil" : "Turismo tradicional"}</a>`).join("")}
+                ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" data-admin-unit="${value}" ${value === unit ? 'aria-current="true"' : ""}>${value === "estudiantil" ? "Estudiantil" : "Turismo tradicional"}</a>`).join("")}
               </nav>
               <div class="admin-shell-session">
                 ${adminIconSvg("account_circle", "admin-session-icon")}
@@ -2453,10 +2453,6 @@
                   </button>
                 </div>
                 <div id="admin-module-nav" ${collapsed ? "hidden" : ""}>
-                  <nav class="admin-menu-unit" aria-label="Unidad de negocio">
-                    <span>Unidad de negocio</span>
-                    ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" data-admin-unit="${value}" ${value === unit ? 'aria-current="true"' : ""}>${adminNavigation.unitNames[value]}</a>`).join("")}
-                  </nav>
                   <nav class="admin-category-nav" aria-label="${adminNavigation.unitNames[unit]}">
                     ${categories.map(category=>`<details class="admin-menu-category ${active?.category.id === category.id ? "is-current" : ""}" data-admin-category="${category.id}" ${expanded.includes(category.id)?"open":""}>
                       <summary>${adminIconSvg(category.icon,"admin-nav-icon")}<span>${category.label}</span><svg class="admin-menu-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
@@ -2543,14 +2539,12 @@
         adminAccesibilidad();
         const content = document.querySelector(".admin-main");
         const focusContent = () => {
-          if (content?.isConnected) {
-            content.focus({preventScroll:true});
-            content.scrollIntoView({block:"start"});
-          }
+          if (content?.isConnected) content.focus({preventScroll: true});
         };
         document.querySelector("[data-admin-skip]")?.addEventListener("click", event => {
           event.preventDefault();
           focusContent();
+          content?.scrollIntoView({block: "start", behavior: "instant"});
         });
         if (adminMenuFocusTarget === location.hash) {
           adminMenuFocusTarget = null;
@@ -2594,10 +2588,9 @@
             else adminMenuFocusTarget = target;
           };
           sidebar.addEventListener("click", event => {
-            const anchor=event.target.closest(".admin-category-nav a, [data-admin-unit]");
+            const anchor=event.target.closest(".admin-category-nav a");
             if (anchor && event.button===0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
               event.preventDefault();
-              if (anchor.dataset.adminUnit) saveAdminMenu({unit:anchor.dataset.adminUnit});
               navigateFromMenu(anchor.hash);
               location.hash = anchor.hash;
             }
@@ -3250,7 +3243,13 @@
           numeraciones:'[data-system-field="numeracion-clientes"]', reglas:'[data-system-field="calendario-mora"]',
           integraciones:'[data-system-field="correo"]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
-        if (selector) document.querySelector(selector)?.scrollIntoView({block:"nearest"});
+        const target = selector && document.querySelector(selector);
+        if (target?.matches("[data-admin-settings-accounts]")) {
+          system.before(target);
+        } else if (target) {
+          const card = target.closest("article");
+          card?.parentElement.prepend(card);
+        }
         void loadAdminSystemStatus(system,counts,document.querySelector("[data-system-users]"));
       }
 

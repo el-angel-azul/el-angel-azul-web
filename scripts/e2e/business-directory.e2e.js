@@ -36,7 +36,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios']
     ];
     for (const [category,label,item,fields,state,stateLabel,name] of payloads) {
-      if(item==='reserva') await menu.locator('[data-admin-unit=tradicional]').click();
+      if(item==='reserva') await page.locator('[data-admin-unit=tradicional]').click();
       const group=menu.locator('[data-admin-category='+category+']');
       await group.locator('summary').click();
       await group.getByRole('link',{name:label,exact:true}).click();

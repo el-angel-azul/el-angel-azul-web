@@ -550,7 +550,6 @@ body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(580px, 100vw); margin: 0;
   overflow-y: auto; overscroll-behavior: contain; border: 0; border-left: 1px solid var(--admin-line); border-radius: 0;
   background: var(--admin-surface); box-shadow: -8px 0 24px rgba(15, 30, 45, .14); padding: 24px 24px 0;
-  animation: admin-drawer-in 200ms cubic-bezier(.16, 1, .3, 1);
 }
 body[data-app-entry="admin"] .admin-fichas-detail-head { position: sticky; top: -24px; z-index: 1; margin: -24px -24px 0; padding: 24px; background: var(--admin-surface); border-bottom: 1px solid var(--admin-line); }
 body[data-app-entry="admin"] .admin-fichas-detail-head h2 { font-size: 20px; outline: none; }
@@ -559,8 +558,6 @@ body[data-app-entry="admin"] .admin-fichas-detail .admin-fichas-actions {
   background: var(--admin-surface); border-top: 1px solid var(--admin-line);
 }
 body[data-app-entry="admin"] .admin-fichas-detail-layout { padding-bottom: 24px; }
-@keyframes admin-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail { animation: none; } }
 @media (max-width: 640px) {
   body[data-app-entry="admin"] .admin-turismo-panel.admin-fichas-detail { width: 100vw; padding: 16px 16px 0; }
   body[data-app-entry="admin"] .admin-fichas-detail-head { top: -16px; margin: -16px -16px 0; padding: 16px; }
@@ -579,7 +576,6 @@ body[data-app-entry="admin"] .admin-turismo-panel.admin-pasajeros-profile {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(640px, 100vw); margin: 0;
   overflow-y: auto; overscroll-behavior: contain; border: 0; border-left: 1px solid var(--admin-line); border-radius: 0;
   background: var(--admin-surface); box-shadow: -8px 0 24px rgba(15, 30, 45, .14); padding: 0 24px 24px; gap: 0;
-  animation: admin-drawer-in 200ms cubic-bezier(.16, 1, .3, 1);
 }
 body[data-app-entry="admin"] .admin-pasajeros-profile-top { position: sticky; top: 0; z-index: 2; margin: 0 -24px 16px; padding: 20px 24px 0; background: var(--admin-surface); border-bottom: 1px solid var(--admin-line); }
 body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-section-head { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
@@ -590,7 +586,6 @@ body[data-app-entry="admin"] .admin-pasajeros-profile-top > .admin-pasajeros-pro
 body[data-app-entry="admin"] .admin-pasajeros-tabs { margin: 0; padding: 0; border: 0; background: none; }
 body[data-app-entry="admin"] .admin-pasajeros-profile .admin-pasajeros-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body[data-app-entry="admin"] .admin-pasajeros-profile [hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] .admin-turismo-panel.admin-pasajeros-profile { animation: none; } }
 @media (max-width: 640px) {
   body[data-app-entry="admin"] .admin-turismo-panel.admin-pasajeros-profile { width: 100vw; padding: 0 16px 16px; }
   body[data-app-entry="admin"] .admin-pasajeros-profile-top { margin: 0 -16px 16px; padding: 16px 16px 0; }
@@ -773,36 +768,11 @@ body[data-app-entry="admin"] .admin-menu-heading button:focus-visible { outline:
 body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-label { display: none; }
 body[data-app-entry="admin"] .admin-business-sidebar[data-collapsed] .admin-menu-heading { justify-content: center; padding-inline: 4px; }
 body[data-app-entry="admin"] .admin-business-sidebar [hidden] { display: none; }
-body[data-app-entry="admin"] .admin-business-sidebar nav.admin-menu-unit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 12px;
-  color: var(--admin-muted);
-  font-size: .8125rem;
-}
-body[data-app-entry="admin"] .admin-menu-unit > span {
-  padding-inline: 8px;
-  font-weight: 600;
-}
-body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-unit a {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  color: var(--admin-text);
-  text-decoration: none;
-}
-body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-unit a[aria-current="true"] {
-  background: var(--admin-selected);
-  border-color: var(--admin-line);
-  color: var(--admin-accent);
-  font-weight: 600;
-}
 body[data-app-entry="admin"] .admin-business-sidebar:not(.is-open) nav.admin-category-nav {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 0 8px 8px;
+  padding: 8px;
 }
 body[data-app-entry="admin"] .admin-menu-category {
   min-width: 0;
@@ -835,7 +805,6 @@ body[data-app-entry="admin"] .admin-menu-category summary {
 body[data-app-entry="admin"] .admin-menu-category summary:hover { background: var(--admin-wash); }
 body[data-app-entry="admin"] .admin-menu-category.is-current summary {
   color: var(--admin-accent);
-  background: var(--admin-selected);
 }
 body[data-app-entry="admin"] .admin-menu-category ul { list-style: none; margin: 4px 0; padding: 0 0 0 18px; }
 body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-category li a {
@@ -847,6 +816,21 @@ body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-category li a {
   font-size: .875rem;
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-category a[aria-current="page"] {
+  background: transparent;
+  color: var(--admin-accent);
+  font-weight: 650;
+}
+body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-category a[aria-current="page"]:hover {
+  background: var(--admin-wash);
+}
+body[data-app-entry="admin"] .admin-business-sidebar .admin-menu-category a[aria-current="page"]::before {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 body[data-app-entry="admin"] .admin-menu-pending {
   display: flex;

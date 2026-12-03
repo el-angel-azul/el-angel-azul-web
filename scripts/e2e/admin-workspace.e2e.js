@@ -126,7 +126,7 @@ async function capture(page,name) {
   await caso('Menú: jerarquía, navegación real, unidad y estado persistentes',async()=>{
     await loginPage.goto(base+'/admin/#/admin');
     const menu=loginPage.locator('.admin-business-sidebar');
-    const picker=menu.getByRole('navigation',{name:'Unidad de negocio',exact:true});
+    const picker=loginPage.getByRole('navigation',{name:'Cambiar unidad de negocio',exact:true});
     await picker.waitFor();
     const category=menu.locator('[data-admin-category="comercial"]');
     await category.locator('summary').click();
@@ -171,7 +171,7 @@ async function capture(page,name) {
         const menu=profile.locator('.admin-business-sidebar');
         await menu.waitFor();
         assert.deepEqual(await menu.locator('[data-admin-category]').evaluateAll(nodes=>nodes.map(x=>x.dataset.adminCategory)),categories);
-        const picker=menu.getByRole('navigation',{name:'Unidad de negocio',exact:true});
+        const picker=profile.getByRole('navigation',{name:'Cambiar unidad de negocio',exact:true});
         if (role==='caja') {
           await picker.locator('[data-admin-unit=tradicional]').click();
           await profile.waitForURL('**/#/admin/caja?unidad=turismo');
@@ -228,7 +228,7 @@ async function capture(page,name) {
       await response;
       await page.waitForLoadState('networkidle');
       assert.equal(await page.getByRole('heading',{name:'Inicio estudiantil'}).count(),1);
-      assert.equal(await page.locator('.admin-menu-unit [aria-current=true]').getAttribute('data-admin-unit'),'estudiantil');
+      assert.equal(await page.locator('.admin-unit-nav [aria-current=true]').getAttribute('data-admin-unit'),'estudiantil');
     } finally {resume();await page.unroute(sheet,intercept);}
   });
 
