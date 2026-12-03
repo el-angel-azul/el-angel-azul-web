@@ -941,3 +941,7 @@ Con tres sesiones independientes se verificó la solicitud presencial en Atenci�
 ### Seguimiento de una devolución desde Atención
 
 El historial de baja muestra el importe devuelto que registró Caja, junto con la referencia, la fecha y el operador. Si la liquidación no prevé una devolución, el historial lo indica. Chrome verificó el paso de devolución pendiente a registrada y la consulta desde la sesión de Atención. Pasaron también las 19 pruebas de Atención en PGlite.
+
+### Refinanciación autorizada en Chrome
+
+Atención registró el pedido y consultó el resultado. Administración registró la autorización del dueño y aplicó un plan ficticio de seis cuotas. La revisión aplicada queda abierta para acceder a la chequera vigente. En la prueba, el cobro previo se conservó una sola vez, el saldo coincidió con la propuesta y la chequera anterior quedó accesible. Pasaron el recorrido de Chrome y la prueba de refinanciación en PGlite.

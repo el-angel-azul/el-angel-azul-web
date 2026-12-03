@@ -369,7 +369,7 @@
         <button type="submit" class="at-button">Guardar decisión</button>
       </fieldset><p role="alert"></p></form>`:''}
       <h3>Historial de solicitudes</h3>
-      ${solicitudes.map(row=>`<details ${row.id===pending?.id||row.estado==='autorizada'?'open':''}><summary>${esc(refinanceState[row.estado])} · ${date(row.registrada_en)}</summary>
+      ${solicitudes.map(row=>`<details ${row.id===pending?.id||row.estado==='autorizada'||(row.id===solicitudes[0]?.id&&row.estado==='aplicada')?'open':''}><summary>${esc(refinanceState[row.estado])} · ${date(row.registrada_en)}</summary>
         <p>${esc(row.motivo)}</p>
         ${row.decidida_en?`<p>${esc(row.autoridad)} · ${esc(row.decision)}</p>`:''}
         ${row.propuesta?`<p>${row.aplicada_en?`Aplicada el ${date(row.aplicada_en)} · Chequera versión ${row.revision_cuenta}`:row.estado==='reemplazada'?'Autorización anterior.':'Propuesta autorizada pendiente de aplicar.'}</p>${dl([

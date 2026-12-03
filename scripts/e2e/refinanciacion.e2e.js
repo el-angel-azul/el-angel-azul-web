@@ -1,0 +1,88 @@
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
+  EAA_ADMIN_PASSWORD:'Prueba-local-refinanciacion-42'
+});
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+
+async function run(){
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const errors=[];
+    async function session(username,password) {
+      const context=await browser.newContext({viewport:{width:390,height:844}});
+      await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      const login=await context.request.post(origin+'/api/admin/login',{headers:{Origin:origin},data:{username,password}});
+      assert.equal(login.status(),200);
+      const page=await context.newPage();
+      page.setDefaultTimeout(8000);
+      page.on('pageerror',error=>errors.push(error.message));
+      return page;
+    }
+
+    const {rows:[passenger]}=await pool.query("select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.nombre='Lucía'");
+    const path=origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=refinanciaciones&id='+passenger.id;
+    const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
+    await attention.goto(path);
+    const create=attention.locator('[data-request-refinancing]');
+    await create.getByLabel('Motivo conversado con la familia').fill('La familia solicita distribuir el saldo en seis cuotas.');
+    await create.getByRole('button',{name:'Registrar solicitud'}).click();
+    await attention.locator('summary').filter({hasText:'Pendiente de decisión'}).waitFor();
+    assert.equal(await attention.locator('[data-decide-refinancing]').count(),0);
+
+    const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
+    await admin.goto(path);
+    const decision=admin.locator('[data-decide-refinancing]');
+    await decision.locator('[name=estado]').selectOption('autorizada');
+    const plan=decision.locator('[name=planId]');
+    await plan.selectOption({label:await plan.locator('option').filter({hasText:'6 cuotas'}).textContent()});
+    await decision.locator('[data-refinancing-preview]').getByText('Nuevo saldo propuesto',{exact:true}).waitFor();
+    assert.match(await decision.locator('[data-refinancing-preview]').innerText(),/813[.\s]000/);
+    await decision.locator('[name=autoridad]').fill('Dueño ficticio');
+    await decision.locator('[name=decision]').fill('Autorizó el plan de seis cuotas.');
+    await decision.getByRole('checkbox').check();
+    await decision.getByRole('button',{name:'Guardar decisión'}).click();
+
+    const apply=admin.locator('[data-apply-refinancing]');
+    await apply.getByRole('checkbox').waitFor();
+    await attention.reload();
+    await attention.getByText('Propuesta autorizada pendiente de aplicar.').waitFor();
+    assert.equal(await attention.locator('[data-apply-refinancing]').count(),0);
+    await apply.getByRole('checkbox').check();
+    await apply.getByRole('button',{name:'Aplicar refinanciación'}).click();
+    await admin.getByRole('link',{name:'Ver chequera vigente'}).waitFor();
+
+    await attention.reload();
+    await attention.getByRole('heading',{name:'Chequeras anteriores'}).waitFor();
+    const previous=attention.locator('details').filter({has:attention.locator('summary').filter({hasText:'Versión 1 · 2 cuotas'})});
+    await previous.locator('summary').click();
+    await previous.getByRole('cell',{name:/675[.\s]000/}).first().waitFor();
+    await attention.getByRole('link',{name:'Ver chequera vigente'}).click();
+    const current=attention.locator('[data-chequera]');
+    await current.getByText('Refinanciada · versión 2').waitFor();
+    assert.equal(await current.locator('tbody tr').count(),6);
+    assert.match(await current.innerText(),/813[.\s]000/);
+    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,1);
+    assert.deepEqual(errors,[]);
+    console.log('ok | El nuevo plan conserva el cobro, el saldo queda conciliado y la revisión anterior sigue disponible');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
