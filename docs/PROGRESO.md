@@ -1921,3 +1921,12 @@ del servidor. El identificador del intento conserva un único registro y un
 único evento de auditoría. Chrome simuló un corte después del guardado y
 comprobó el reintento, el motivo conservado y la rehabilitación efectiva.
 Pasaron seis casos de Caja y 348 pruebas.
+
+### Control de salida durante el cobro y la rehabilitación
+
+Con sesiones independientes de Caja y Operaciones, Chrome verificó
+el control de salida del mismo pasajero ficticio. Operaciones lo vio
+bloqueado por mora y lo mantuvo bloqueado después de imputar el pago
+de las cuotas vencidas. Al rehabilitarlo desde Caja, desapareció el
+bloqueo financiero y se mantuvo la revisión de la ficha médica.
+Pasaron las suites de Caja y Operaciones.

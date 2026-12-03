@@ -2,7 +2,8 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
-  EAA_ADMIN_PASSWORD:'Prueba-local-admin-caja-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42'
+  EAA_ADMIN_PASSWORD:'Prueba-local-admin-caja-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42',
+  EAA_OPERACIONES_USERS:'agente5',EAA_AGENTE5_PASSWORD:'Prueba-local-operaciones-42'
 });
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -18,7 +19,7 @@ async function run() {
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool,{withDelinquency:true});
+    await seedStudentDemo(pool,{withDeparture:true,withDelinquency:true});
     const {rows:[catalogPackage]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado,fecha_salida)
       values('turismo','Iguazú','Escapada de catálogo ficticia','activo',current_date+30) returning id`);
     await pool.query("insert into viajes_turismo_detalle(viaje_id,precio_valor,moneda) values($1,85,'ARS')",[catalogPackage.id]);
@@ -344,6 +345,18 @@ async function run() {
     await client.getByRole('button',{name:'Buscar',exact:true}).click();
     await client.getByRole('link',{name:/Bruno/}).click();
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    const operationsContext=await browser.newContext();
+    await operationsContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    assert.equal((await operationsContext.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente5',password:process.env.EAA_AGENTE5_PASSWORD}
+    })).status(),200);
+    const {rows:[departure]}=await pool.query("select id from contingentes where nombre='Salida ficticia Villa Carlos Paz'");
+    const operationsPage=await operationsContext.newPage();
+    operationsPage.setDefaultTimeout(8000);
+    await operationsPage.goto(origin+'/admin/#/admin/operaciones?salida='+departure.id);
+    const bruno=operationsPage.locator('[data-departure-result]').getByRole('row').filter({hasText:'Bruno Demo Villa Carlos Paz'});
+    await bruno.getByText('Bloqueado',{exact:true}).waitFor();
+    await bruno.getByText('Debe resolverlo Caja',{exact:true}).waitFor();
     const due=client.getByRole('table',{name:'Cuotas pendientes'});
     const overdue=due.getByRole('row').filter({has:page.getByRole('rowheader',{name:'1 · Cuota 1',exact:true})});
     await overdue.getByRole('cell',{name:'Vencida',exact:true}).waitFor();
@@ -380,6 +393,9 @@ async function run() {
     assert.equal(await amount.inputValue(),'48000,00');
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
+    await operationsPage.reload();
+    await bruno.getByText('Bloqueado',{exact:true}).waitFor();
+    await bruno.getByText('Debe resolverlo Caja',{exact:true}).waitFor();
     assert.equal(await overdue.count(),0);
     await paymentDetail.locator('summary').click();
     await paymentDetail.getByRole('listitem').filter({hasText:/Chequera versión 1.*Cuota 1.*248[.\s]000/}).waitFor();
@@ -417,6 +433,11 @@ async function run() {
       (select count(*)::int from rehabilitaciones_viaje where pasajero_id=$1) as registros,
       (select count(*)::int from eventos_administrativos where entidad_id=$1 and accion='rehabilitar_viaje') as eventos`,[brunoId]);
     assert.deepEqual(releaseCount,{registros:1,eventos:1});
+    await operationsPage.reload();
+    await bruno.getByText('Requiere revisión',{exact:true}).waitFor();
+    assert.equal(await bruno.getByText('Debe resolverlo Caja',{exact:true}).count(),0);
+    await bruno.getByText('Revisar la ficha médica',{exact:true}).waitFor();
+    await operationsContext.close();
     await page.reload();
     await client.getByRole('heading',{name:/Bruno/}).waitFor();
     assert.equal(await client.locator('[data-release]').count(),0);
