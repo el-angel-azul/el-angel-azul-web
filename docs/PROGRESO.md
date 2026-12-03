@@ -718,3 +718,15 @@ anterior. Ahora verifica los nombres y destinos de las secciones,
 el acceso a Configuración desde la cabecera, la apertura de sesión
 y las dimensiones de los controles. La exportación usa una copia
 temporal de la versión de XLSX que ya usa el proyecto.
+
+### Turno presencial de Caja verificado en Chrome
+
+El recorrido nuevo cubre el perfil Caja en pantalla móvil, la búsqueda
+de un pasajero por contrato, el bloqueo antes de abrir, el cobro con su
+recibo, la seña anónima de Turismo en USD y el egreso en ARS. Verifica
+que el cierre exija contar ambas monedas y que el historial conserve
+el faltante de ARS sin alterar el arqueo de USD. El perfil tampoco
+tiene acceso al reporte de cartera de Administración.
+
+3/3 casos nuevos en PGlite. El conjunto de navegador acumula 239 casos
+aprobados en 14 guiones, con las verificaciones de los tramos previos.

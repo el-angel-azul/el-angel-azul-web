@@ -1,0 +1,103 @@
+// Turno presencial compartido por las dos unidades, con datos ficticios.
+require('../helpers/sin-secretos');
+Object.assign(process.env,{
+  NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42'
+});
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+
+async function run() {
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  let browser;
+  try {
+    await seedStudentDemo(pool);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const origin='http://127.0.0.1:'+server.address().port;
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const context=await browser.newContext({viewport:{width:390,height:844}});
+    await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const login=await context.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD}
+    });
+    assert.equal(login.status(),200);
+    assert.equal((await context.request.get(origin+'/api/admin/finanzas/cartera')).status(),403);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    const desk=page.locator('[data-cash-desk]');
+    const client=page.locator('[data-cash-client]');
+    await page.goto(origin+'/admin/#/admin/caja');
+    await client.getByRole('searchbox').fill('66727');
+    await client.getByRole('button',{name:'Buscar'}).click();
+    await client.getByRole('link',{name:/Lucía/}).click();
+    const collection=client.locator('[data-collect]');
+    await collection.waitFor();
+    assert.equal(await collection.getByRole('button').isDisabled(),true);
+
+    await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 1000');
+    await desk.getByRole('button',{name:'Abrir Caja'}).click();
+    await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    assert.equal(await collection.getByRole('button').isEnabled(),true);
+    await collection.getByLabel('Importe recibido').fill('100');
+    await collection.getByLabel('Concepto').fill('Cobro presencial ficticio');
+    await collection.getByRole('button',{name:'Guardar'}).click();
+    const receipt=client.getByRole('status').getByRole('link',{name:'Descargar comprobante'});
+    await receipt.waitFor();
+    const downloaded=page.waitForEvent('download');
+    await receipt.click();
+    assert.equal(fs.readFileSync(await (await downloaded).path()).subarray(0,5).toString(),'%PDF-');
+    console.log('ok | Estudiantil: búsqueda, bloqueo con Caja cerrada, cobro y recibo');
+
+    await page.getByRole('navigation',{name:'Cobranzas'}).getByRole('link',{name:'Turismo tradicional'}).click();
+    const tourism=client.locator('[data-tourism-payment]');
+    await tourism.getByLabel('Descripción del paquete').fill('Escapada ficticia de mostrador');
+    await tourism.getByLabel('Código de moneda').fill('USD');
+    await tourism.getByLabel('Importe recibido').fill('10');
+    await tourism.getByLabel('Cotización en pesos por unidad').fill('1000');
+    await tourism.getByLabel('Confirmo la cotización acordada con el dueño').check();
+    await tourism.getByLabel('Medio de pago').selectOption('efectivo');
+    await tourism.getByRole('button',{name:'Guardar cobro'}).click();
+    await client.getByText('Cobro guardado.',{exact:true}).waitFor();
+    await desk.getByText('USD 10,00',{exact:true}).waitFor();
+    console.log('ok | Turismo: seña anónima en dólares, conversión pactada y misma Caja');
+
+    const expense=desk.locator('[data-cash-action="/egreso"]');
+    await expense.getByLabel('Moneda').selectOption('ARS');
+    await expense.getByLabel('Importe').fill('30');
+    await expense.getByLabel('Concepto').fill('Combustible ficticio');
+    await expense.getByRole('button',{name:'Guardar egreso'}).click();
+    await desk.getByText('Egreso guardado.',{exact:true}).waitFor();
+    const closing=desk.locator('[data-cash-action="/cerrar"]');
+    await closing.locator('[name="conteo"]').fill('ARS 1069');
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await closing.getByRole('alert').getByText('Contá el efectivo en todas las monedas de la caja.').waitFor();
+    await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
+    await desk.locator('[data-cash-history][open]').waitFor();
+    await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+
+    const {actual,historial}=await (await context.request.get(origin+'/api/admin/caja')).json();
+    assert.equal(actual,null);
+    assert.deepEqual(historial[0].arqueo.esperado,{ARS:'107000',USD:'1000'});
+    assert.deepEqual(historial[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
+    assert.deepEqual(errors,[]);
+    console.log('ok | Egreso, conteo obligatorio por moneda, cierre y diferencia persistida');
+    console.log('3/3 aprobados; solo PGlite.');
+  } finally {
+    await browser?.close();
+    if(server.listening) await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
