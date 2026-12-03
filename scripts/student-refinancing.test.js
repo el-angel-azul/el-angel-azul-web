@@ -72,6 +72,39 @@ test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas 
   assert.equal(solicitudes[0].revision_cuenta,2);
   assert.deepEqual(historial.map(row=>row.revision_cuenta),[1]);
   assert.equal(historial[0].cuotas[0].acreditado_centavos,'67500000');
+
+  const secondId=randomUUID();
+  assert.equal((await call(path,{id:secondId,motivo:'Se reconsidera el plan de nuevo'})).status,201);
+  const review=async request=>{
+   const {oferta}=await (await call(path)).json();
+   const current=oferta.planes.find(item=>item.id===plan.id);
+   return call(path+'/'+request+'/decision',{estado:'autorizada',confirmada:true,autoridad:'Dueño ficticio',
+    decision:'Autorización revisada',planId:current.id,huella:current.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos});
+  };
+  assert.equal((await review(secondId)).status,200);
+  await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-02',medio:'efectivo',monto:'20',concepto:'Cobro posterior ficticio'},'admin');
+  const oldPath=path+'/'+secondId;
+  assert.equal((await call(oldPath+'/aplicar',{confirmada:true})).status,409);
+  const replacement={id:randomUUID(),confirmada:true,motivo:'Se recibió un cobro después de autorizar'};
+  const replacements=await Promise.all([0,1].map(()=>call(oldPath+'/reemplazar',replacement)));
+  for(const response of replacements) assert.ok([200,201].includes(response.status),await response.clone().text());
+  assert.deepEqual(replacements.map(r=>r.status).sort(),[200,201]);
+  assert.equal((await call(oldPath+'/reemplazar',{...replacement,id:randomUUID()})).status,409);
+  assert.equal((await call(path+'/'+replacement.id+'/aplicar',{confirmada:true})).status,409);
+  const revisited=await (await call(path)).json();
+  const superseded=revisited.solicitudes.find(row=>row.id===secondId);
+  assert.equal(superseded.estado,'reemplazada');
+  assert.equal(superseded.reemplazada_por_id,replacement.id);
+  assert.equal(superseded.propuesta.pagado_centavos,'67505000');
+  assert.equal(revisited.oferta.pagado_centavos,'67507000');
+  assert.equal((await review(replacement.id)).status,200);
+  const replaced=await call(path+'/'+replacement.id+'/aplicar',{confirmada:true});
+  assert.equal(replaced.status,201,await replaced.clone().text());
+  const latest=await accounts.summary(id);
+  assert.equal(latest.cuenta.revision_cuenta,3);
+  assert.equal(latest.pagado_centavos,'67507000');
+  assert.equal(latest.saldo_centavos,'81293000');
+  assert.equal(latest.sin_imputar_centavos,'0');
  } finally {
   if(server.listening) await new Promise(resolve=>server.close(resolve));
   await pool.close();

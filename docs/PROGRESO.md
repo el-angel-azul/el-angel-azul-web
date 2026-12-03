@@ -551,3 +551,16 @@ Suite local 327/327. La demo 3102 verificó en el navegador un cambio de
 dos a seis cuotas, con $675.000 acreditados y $813.000 de saldo. Queda
 permitir reemplazar una autorización que haya quedado desactualizada
 por un cobro posterior, conservando la decisión original.
+
+### Revisión de una autorización desactualizada
+
+Cuando un cobro cambia la cuenta antes de aplicar una refinanciación,
+Administración puede reemplazar la autorización y abrir una solicitud
+pendiente con el saldo actualizado. La migración 0045 enlaza ambas
+solicitudes del mismo pasajero y conserva la decisión y el motivo
+anteriores. La sucesora exige aprobación explícita antes de aplicar.
+
+Suite local 327/327. Se verificó el reemplazo simultáneo, el rechazo de
+una aplicación desactualizada y la aplicación de la sucesora después de
+una autorización nueva. En la demo 3103 se verificó el reemplazo en el
+navegador después de un cobro ficticio.

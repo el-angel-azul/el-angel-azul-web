@@ -11,7 +11,7 @@
   const link=(view,extra={})=>BASE+'?'+new URLSearchParams({vista:view,...extra});
   const dl=items=>`<dl class="at-data">${items.map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value||'Sin datos')}</dd></div>`).join('')}</dl>`;
   const withdrawalState = {pendiente:'Pendiente de decisión',autorizada:'Autorizada por el dueño',rechazada:'Rechazada'};
-  const refinanceState={...withdrawalState,aplicada:'Aplicada'};
+  const refinanceState={...withdrawalState,aplicada:'Aplicada',reemplazada:'Reemplazada'};
   let generation=0;
   async function request(path,body){let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}catch(_){throw Error('No recibimos confirmación. Revisá la conexión y volvé a consultar antes de repetir el cambio.');}
     const data=await response.json();if(response.status===401)window.dispatchEvent(new Event('eaa-admin-session-lost'));
@@ -263,6 +263,8 @@
     if (!root.isConnected||!active()) return;
     const pending=solicitudes.find(row=>row.estado==='pendiente');
     const open=solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado));
+    const stale=row=>row.propuesta?.pagado_centavos!==account.pagado_centavos||
+      row.propuesta?.saldo_anterior_centavos!==account.saldo_centavos;
     root.innerHTML=`<h2>Refinanciación</h2>
       ${!open && person.estado==='activo' && account.cuenta?`<form data-request-refinancing class="admin-pasajeros-form">
         <label>Motivo conversado con la familia<textarea name="motivo" rows="3" minlength="3" maxlength="2000" required></textarea></label>
@@ -281,16 +283,24 @@
         <button type="submit" class="at-button">Guardar decisión</button>
       </fieldset><p role="alert"></p></form>`:''}
       <h3>Historial de solicitudes</h3>
-      ${solicitudes.map(row=>`<details ${row.id===pending?.id?'open':''}><summary>${esc(refinanceState[row.estado])} · ${date(row.registrada_en)}</summary>
+      ${solicitudes.map(row=>`<details ${row.id===pending?.id||row.estado==='autorizada'?'open':''}><summary>${esc(refinanceState[row.estado])} · ${date(row.registrada_en)}</summary>
         <p>${esc(row.motivo)}</p>
         ${row.decidida_en?`<p>${esc(row.autoridad)} · ${esc(row.decision)}</p>`:''}
-        ${row.propuesta?`<p>${row.aplicada_en?`Aplicada el ${date(row.aplicada_en)} · Chequera versión ${row.revision_cuenta}`:'Propuesta autorizada pendiente de aplicar.'}</p>${dl([
+        ${row.propuesta?`<p>${row.aplicada_en?`Aplicada el ${date(row.aplicada_en)} · Chequera versión ${row.revision_cuenta}`:row.estado==='reemplazada'?'Autorización anterior.':'Propuesta autorizada pendiente de aplicar.'}</p>${dl([
           ['Plan',row.propuesta.plan.nombre],['Precio actualizado',money(row.propuesta.plan.total_centavos)],
           ['Pagado',money(row.propuesta.pagado_centavos)],['Saldo anterior',money(row.propuesta.saldo_anterior_centavos)],
           ['Saldo al refinanciar',money(row.propuesta.nuevo_saldo_centavos)]])}`:''}
-        ${row.estado==='autorizada'&&canDecide?`<form data-apply-refinancing="${esc(row.id)}">
+        ${row.estado==='autorizada'&&stale(row)?'<p class="at-notice">El saldo cambió después de la autorización. Revisá la propuesta con el dueño antes de aplicar.</p>':''}
+        ${row.estado==='autorizada'&&canDecide&&!stale(row)?`<form data-apply-refinancing="${esc(row.id)}">
           <label class="at-check"><input type="checkbox" required> Confirmo aplicar el plan autorizado. Lo pagado se acredita desde las primeras cuotas de la nueva chequera.</label>
           <button type="submit" class="at-button">Aplicar refinanciación</button><p role="alert"></p></form>`:''}
+        ${row.estado==='autorizada'&&canDecide?`<details><summary>Preparar una nueva autorización</summary>
+          <form data-replace-refinancing="${esc(row.id)}" class="admin-pasajeros-form">
+            <label>Motivo de la revisión<textarea name="motivo" minlength="3" maxlength="2000" rows="3" required></textarea></label>
+            <label class="at-check"><input name="confirmada" type="checkbox" required> Confirmo que la nueva propuesta se consultará con el dueño.</label>
+            <button type="submit" class="at-button">Crear solicitud de revisión</button><p role="alert"></p>
+          </form></details>`:''}
+        ${row.reemplazada_por_id?`<p>Motivo del reemplazo: ${esc(row.motivo_reemplazo)} · ${esc(row.reemplazo_actor)} · ${date(row.reemplazada_en)}</p>`:''}
         ${row.estado==='aplicada'?`<a href="${link('pasajeros',{id:person.id,seccion:'cuenta'})}">Ver chequera vigente</a>`:''}
       </details>`).join('')||'<p>Todavía no hay solicitudes.</p>'}
       ${historial.length?`<h3>Chequeras anteriores</h3>${historial.map(row=>`<details>
@@ -327,6 +337,22 @@
       } catch(failure) { error.textContent=failure.message; }
       finally { button.disabled=false; }
     };
+    for (const form of root.querySelectorAll('[data-replace-refinancing]')) {
+      const successor=crypto.randomUUID();
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const fields=new FormData(form),button=form.querySelector('button'),error=form.querySelector('[role=alert]');
+        button.disabled=true;
+        error.textContent='';
+        try {
+          await request(path+'/'+encodeURIComponent(form.dataset.replaceRefinancing)+'/reemplazar',{
+            id:successor,motivo:fields.get('motivo'),confirmada:fields.has('confirmada')
+          });
+          if(active()) await refinancing(root,person,account,canDecide,active);
+        } catch(failure) { error.textContent=failure.message; }
+        finally { button.disabled=false; }
+      };
+    }
     for(const form of [create,decision].filter(Boolean)) form.onsubmit=async event=>{
       event.preventDefault();
       const values=Object.fromEntries(new FormData(form)),button=form.querySelector('button'),error=form.querySelector('[role=alert]');
