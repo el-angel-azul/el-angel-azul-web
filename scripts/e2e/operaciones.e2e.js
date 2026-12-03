@@ -58,6 +58,20 @@ async function run(){
     await suspended.getByText('Bloqueado',{exact:true}).waitFor();
     await suspended.getByText('Debe resolverlo Caja',{exact:true}).waitFor();
     assert.doesNotMatch(await suspended.innerText(),/Saldo:|\$/);
+    const {rows:[policy]}=await pool.query(`select contrato_id,vigente_desde::text,calendario_hasta::text
+      from reglas_mora_contrato`);
+    await pool.query(`update reglas_mora_contrato set calendario_hasta=vigente_desde+5
+      where contrato_id=$1 and vigente_desde=$2`,[policy.contrato_id,policy.vigente_desde]);
+    try {
+      await operations.getByRole('button',{name:'Consultar'}).click();
+      await suspended.getByText('Requiere revisión',{exact:true}).waitFor();
+      await suspended.getByText('Administración debe completar el calendario de feriados',{exact:true}).waitFor();
+      assert.doesNotMatch(await suspended.innerText(),/Saldo:|\$/);
+      assert.equal(await suspended.getByText('Debe resolverlo Caja',{exact:true}).count(),0);
+    } finally {
+      await pool.query(`update reglas_mora_contrato set calendario_hasta=$3
+        where contrato_id=$1 and vigente_desde=$2`,[policy.contrato_id,policy.vigente_desde,policy.calendario_hasta]);
+    }
     await operations.getByRole('searchbox').fill('Lucía');
     await operations.getByRole('button',{name:'Consultar'}).click();
     await passenger.waitFor();

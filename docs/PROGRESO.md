@@ -2251,3 +2251,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cuenta, configurar la regla de mora o completar los feriados. La
   prueba local distingue la revisión pendiente sin regla del bloqueo
   por mora ya confirmado que debe resolver Caja.
+- Chrome verificó que un calendario de feriados incompleto deja el
+  pasajero en revisión por Administración en el control de salida.
+  La vista de Operaciones conserva la privacidad de los importes.
+  Pasaron los tres recorridos de Operaciones con datos ficticios.
