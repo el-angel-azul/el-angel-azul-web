@@ -182,6 +182,22 @@ function closedSummary(rows) {
   </table></div>`;
 }
 
+function closingDifferences(arqueos, corrections) {
+  const differences = arqueos.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>Diferencias de efectivo por moneda</caption>
+    <thead><tr><th scope="col">Moneda</th><th scope="col">Cierres</th><th scope="col">Sobrantes</th><th scope="col">Faltantes</th></tr></thead>
+    <tbody>${arqueos.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.cierres}</td>
+      <td>${amount(row.sobrante)}</td><td>${amount(row.faltante)}</td></tr>`).join('')}</tbody>
+    </table></div>` : '';
+  const adjustments = corrections.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>Anulaciones posteriores de cobros de estos cierres</caption>
+    <thead><tr><th scope="col">Moneda</th><th scope="col">Medio</th><th scope="col">Anulaciones</th><th scope="col">Importe</th></tr></thead>
+    <tbody>${corrections.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${escape(means[row.medio] || row.medio)}</td>
+      <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
+    </table></div>` : '';
+  return differences + adjustments;
+}
+
 function bindHistory(panel) {
   const form = panel.querySelector('form');
   const results = panel.querySelector('[data-cash-history-results]');
@@ -195,8 +211,8 @@ function bindHistory(panel) {
     try {
       const query = new URLSearchParams(filters);
       query.set('pagina',page);
-      const {cierres,pagina,haySiguiente,resumen} = await request('/cierres?'+query);
-      results.innerHTML = `${closedSummary(resumen)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      const {cierres,pagina,haySiguiente,resumen,arqueos,correcciones} = await request('/cierres?'+query);
+      results.innerHTML = `${closedSummary(resumen)}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;

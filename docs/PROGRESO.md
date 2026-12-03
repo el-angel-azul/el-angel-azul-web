@@ -588,3 +588,15 @@ de saldos, cuotas y reintegros necesita una regla contractual explícita.
 
 Suite local 328/328. Se verificaron reintentos simultáneos, rechazo al
 agotar los cupos y consulta desde la ficha del pasajero.
+
+### Diferencias y correcciones de Caja por período
+
+El historial de cierres suma los faltantes y sobrantes por moneda por
+separado para que las diferencias de distintos turnos sigan visibles.
+También muestra las anulaciones registradas después del cierre, agrupadas
+por moneda recibida y medio del movimiento original. Ambos totales cubren
+todo el rango, con independencia de la página. Los arqueos históricos
+conservan sus importes originales y las devoluciones mantienen su columna.
+
+Suite local 328/328. Se contrastaron dos páginas del mismo período,
+la separación por moneda y una anulación de un cierre anterior.
