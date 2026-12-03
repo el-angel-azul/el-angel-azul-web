@@ -6996,7 +6996,10 @@ ${renderTutorReviewForm(tutor)}
         const draft = adminPagoDraft;
         const passengers = adminPasajerosRows();
         const confirmed = adminPagos.filter((pago) => pago.estado === "confirmado");
-        const total = confirmed.reduce((sum, pago) => sum + Number(pago.monto_centavos), 0) / 100;
+        const totalCentavos = confirmed.reduce((sum, pago) => sum + Number(pago.monto_centavos), 0);
+        const sinTurnoCentavos = confirmed.reduce((sum, pago) =>
+          sum + (pago.caja_sesion_id ? 0 : Number(pago.monto_centavos)), 0);
+        const total = totalCentavos / 100;
         const filtered = adminPagos.filter((pago) => normalizeFichaSearchText([pago.pasajero_nombre, pago.pasajero_apellido, pago.pasajero_dni, pago.concepto, pago.referencia].join(" ")).includes(normalizeFichaSearchText(adminPagoSearch)));
         const annul = adminPagos.find((pago) => pago.id === adminPagoAnularId);
         const field = (name, label, attributes = "") => `<label>${label}<input name="${name}" value="${escapeHtml(draft[name])}" ${attributes}></label>`;
@@ -7005,7 +7008,9 @@ ${renderTutorReviewForm(tutor)}
             <h1>Pagos</h1>
             <p>Registrá cobros en pesos o en moneda extranjera. La cuenta del pasajero se lleva en pesos y Caja conserva la moneda recibida.</p>
             ${adminPagosLoaded ? `<div class="admin-payment-dashboard">
-              <article><strong>${escapeHtml(formatAdminMoney(total))}</strong><span>Total cobrado confirmado</span></article>
+              <article><strong>${escapeHtml(formatAdminMoney(total))}</strong><span>Total cobrado confirmado</span>
+                ${sinTurnoCentavos>0?`<span>Sin turno: ${escapeHtml(formatAdminMoney(sinTurnoCentavos/100))}</span>
+                  <span>En turnos de Caja: ${escapeHtml(formatAdminMoney((totalCentavos-sinTurnoCentavos)/100))}</span>`:''}</article>
               <article><strong>${confirmed.length}</strong><span>Pagos confirmados</span></article>
               <article><strong>${new Set(confirmed.map((pago) => pago.pasajero_legacy_id)).size}</strong><span>Pasajeros con cobros</span></article>
               <article><strong>${adminPagos.length - confirmed.length}</strong><span>Pagos anulados</span></article>

@@ -197,6 +197,9 @@ async function capture(page,name) {
     assert.equal(payments.pagos[0].caja_sesion_id,null);
     await page.getByRole('row').filter({hasText:'REF-UI-001'}).getByText('Registro sin turno de Caja',{exact:true}).waitFor();
     assert.match(await page.locator('.admin-payment-dashboard').innerText(),/12\.500,50/);
+    const dashboard=page.locator('.admin-payment-dashboard');
+    await dashboard.getByText(/Sin turno:.*12\.500,50/).waitFor();
+    await dashboard.getByText(/En turnos de Caja:.*0,00/).waitFor();
     await page.reload();await page.locator('[data-payment-profile]').first().click();
     await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.locator('[data-pax-tab="pagos"]').click();
     assert.match(await page.locator('.admin-main').innerText(),/12\.500,50/);
@@ -218,6 +221,7 @@ async function capture(page,name) {
     assert.equal(await page.locator('[data-payment-annul]').count(),0);
     assert.match(await page.locator('.admin-payment-ledger').innerText(),/Transferencia devuelta de prueba/);
     assert.match(await page.locator('.admin-payment-dashboard strong').first().innerText(),/0,00/);
+    assert.equal(await page.locator('.admin-payment-dashboard').getByText(/Sin turno:/).count(),0);
     await capture(page,'pagos-historial');
     const ledger=await (await context.request.get(base+'/api/admin/pagos')).json();
     assert.equal(ledger.pagos.length,1);assert.equal(ledger.pagos[0].estado,'anulado');

@@ -2236,3 +2236,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   confirmó la etiqueta en un cobro ficticio sin turno y el aviso de
   derivación a Atención para un pasajero sin plan. Pasaron los 76
   casos del panel.
+- El total confirmado de Pagos muestra cuánto se registró con turno y
+  cuánto sin turno cuando existen cobros confirmados fuera de Caja.
+  Chrome verificó el desglose con un cobro ficticio y que desaparece
+  al anularlo. Pasaron los 76 casos del panel.
