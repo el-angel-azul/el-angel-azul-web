@@ -246,7 +246,8 @@ function expenseList(rows) {
   if (!rows?.length) return '<p>Todavía no hay egresos.</p>';
   return `<ul>${rows.map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}
     ${row.referencia ? ` · Ref. ${escape(row.referencia)}` : ''}
-    ${row.actor ? ` · ${escape(row.actor)}` : ''}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>`;
+    ${row.actor ? ` · ${escape(row.actor)}` : ''}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}
+    ${row.id ? `<div>Movimiento: ${escape(row.id)}</div>` : ''}</li>`).join('')}</ul>`;
 }
 
 const unitNames={turismo:'Turismo tradicional',estudiantil:'Estudiantil',sin_desglose:'Cierre sin desglose'};

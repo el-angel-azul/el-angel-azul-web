@@ -290,6 +290,9 @@ async function run() {
     assert.equal(await expense.getByLabel('Concepto').inputValue(),'Combustible ficticio');
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await desk.getByText('Egreso guardado.',{exact:true}).waitFor();
+    const activeExpense=desk.getByRole('listitem').filter({hasText:'Combustible ficticio'});
+    const expenseMovement=await activeExpense.getByText(/^Movimiento: /).innerText();
+    assert.match(expenseMovement,/^Movimiento: [a-f0-9-]{36}$/i);
     const closing=desk.locator('[data-cash-action="/cerrar"]');
     await closing.locator('[name="conteo"]').fill('ARS 1069');
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
@@ -337,6 +340,7 @@ async function run() {
     await shift.getByText('Observación del cierre · = Faltante ficticio de un peso al contar.',{exact:true}).waitFor();
     const expenseRecord=shift.getByRole('listitem').filter({hasText:'Combustible ficticio'});
     assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
+    await expenseRecord.getByText(expenseMovement,{exact:true}).waitFor();
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
     assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
     const shiftExport=page.waitForEvent('download');

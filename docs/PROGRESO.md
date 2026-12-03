@@ -1988,3 +1988,6 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   registrada al contar. Se verificó en Chrome con un cierre ficticio y
   una observación que empieza con un signo igual, exportada como texto.
   Pasaron los seis recorridos de Caja.
+- Caja muestra el identificador de cada egreso junto al concepto y su
+  referencia. En Chrome se comprobó que el mismo identificador aparece
+  en el turno abierto y en el arqueo histórico.
