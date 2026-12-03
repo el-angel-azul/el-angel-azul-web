@@ -343,3 +343,15 @@ test('las propuestas preservan sus versiones y el cierre exige la autorización 
  assert.equal(closed.propuestas[0].autorizada_por,'admin');
  assert.equal(closed.propuestas[0].condiciones,revision.condiciones);
 });
+
+test('el listado de contratos incluye los cerrados a adhesiones y permite filtrar por vendedor',async()=>{
+ const id=(await pool.query("select id from contratos where codigo_contrato='66728'")).rows[0].id;
+ await pool.query("update contratos set inscripcion_abierta=false,estado='inactivo' where id=$1",[id]);
+ const list=await get('/contratos/listado?q=66728&vendedor=agente3&estado=inactivo');
+ assert.deepEqual(list.rows.map(row=>[row.id,row.vendedor,row.estado,row.inscripcion_abierta]),[[id,'agente3','inactivo',false]]);
+ assert.equal(list.next,null);
+ assert.equal((await get('/contratos/listado?vendedor=sin-asignar&q=66728')).rows.length,0);
+ assert.equal((await get('/contratos')).rows.some(row=>row.id===id),false);
+ assert.equal((await request('/api/admin/atencion/contratos/listado?estado=desconocido')).status,400);
+ assert.equal((await request('/api/admin/atencion/contratos/listado',null,seller)).status,403);
+});

@@ -17,7 +17,7 @@
     if(!response.ok||!data.ok)throw Error(data.error||'No pudimos consultar Atención. Volvé a intentar.');return data;
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
-  function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',offset:next}))}">Siguiente</a>`:''}</nav>`;}
+  function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
   async function mount(root,renderShell,{canManagePassenger=false}={}){const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
     const tabs = [['inicio','Inicio'],['fichas','Inscripciones'],['pasajeros','Pasajeros'],['alta','Nueva ficha'],['cuenta-grupal','Cuenta grupal'],['mora','Seguimiento de mora'],['bajas','Bajas']];
@@ -117,8 +117,29 @@
             };
           }
         }else{
-          const data=await request(API+'/contratos');
-          show(`<section class="at-section"><h1>Cuenta grupal</h1><p>Elegí un contrato con inscripción abierta.</p>${table(['Contrato','Colegio','Viaje'],data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a></td><td>${esc(row.colegio)}</td><td>${esc(row.destino)}</td></tr>`))}</section>`);
+          const filters=new URLSearchParams({q:params.get('q')||'',estado:params.get('estado')||'',
+            vendedor:params.get('vendedor')||'',offset:params.get('offset')||'0'});
+          const data=await request(API+'/contratos/listado?'+filters);
+          const states={activo:'Activo',borrador:'Borrador',inactivo:'Inactivo'};
+          const sellers={'':'Todos',admin:'Admin',...Object.fromEntries([1,2,3,4,5].map(n=>['agente'+n,'Agente '+n])),'sin-asignar':'Sin vendedor'};
+          const options=(values,current)=>Object.entries(values).map(([key,value])=>
+            `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(value)}</option>`).join('');
+          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
+            <small>${esc(states[row.estado])} · ${row.inscripcion_abierta?'Adhesión abierta':'Adhesión cerrada'}</small></td>
+            <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
+            <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
+            <td>${esc(sellers[row.vendedor]||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td></tr>`);
+          if (!show(`<section class="at-section"><h1>Contratos grupales</h1>
+            <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
+              <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
+              <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
+              <button type="submit" class="at-button">Filtrar</button></form>
+            ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros'],rows):'<p>No hay contratos con estos filtros.</p>'}
+            ${pager(params,data.next)}</section>`)) return;
+          content.querySelector('form').onsubmit=event=>{
+            event.preventDefault();
+            location.hash=link('cuenta-grupal',Object.fromEntries(new FormData(event.currentTarget))).split('#')[1];
+          };
         }
       }else if(view==='fichas'&&params.get('id')){
         const id=params.get('id'),data=await request(API+'/fichas/'+encodeURIComponent(id)),f=data.ficha,a=data.asignacion||{},plan=data.plan;

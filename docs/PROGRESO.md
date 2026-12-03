@@ -386,3 +386,14 @@ La cuenta grupal informa el origen comercial y permite a Administración
 abrir la oportunidad o la propuesta. Desde Comercial, Administración
 puede volver a la cuenta. Suite local 317/317. Recorrido entre las pantallas
 verificado con un contrato ficticio en la demo 3089.
+
+### Listado de contratos grupales
+
+Cuenta grupal lista los contratos estudiantiles con paginación y filtros por
+código, colegio, viaje, estado y vendedor. Incluye contratos con adhesión
+cerrada y muestra cantidad de pasajeros y activos. La selección para una
+ficha nueva mantiene sus reglas de elegibilidad independientes.
+
+Suite local 318/318. Se comprobó un contrato inactivo con adhesiones
+cerradas y su filtro por vendedor. En la demo 3090 se verificó la búsqueda
+por código y el acceso al detalle.
