@@ -1575,3 +1575,8 @@ separado de imputación y permite después rehabilitar. Pasaron los seis recorri
 Con cobros sin imputar, Caja prioriza el aviso para revisar esos cobros y
 oculta el atajo de cargar el total vencido. Chrome verificó el cambio al
 registrar el cobro y completó los seis recorridos de Caja.
+
+Inicio de Atención enlaza a Seguimiento de mora y menciona los casos
+pendientes de rehabilitación. La prueba HTTP del recorrido del portal
+comprobó la presencia del pasajero en la cola aun con saldo vencido cero
+y su retiro después de rehabilitarlo. Pasaron Portal y Atención mora.

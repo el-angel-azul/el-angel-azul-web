@@ -118,6 +118,14 @@ async function seed(context){
     assert.equal(mora.estado,estado);
     assert.equal(mora.vencido_centavos,vencidoCentavos);
    }
+   const queue=await admin.request.get(`${base}/api/admin/atencion/mora?q=45111222`);
+   assert.equal(queue.status(),200);
+   const row=(await queue.json()).rows.find(candidate=>candidate.id===pax[0]);
+   if (estado==='al_dia') assert.equal(row,undefined);
+   else {
+    assert.equal(row?.estado_mora,estado);
+    assert.equal(row.vencido_centavos,vencidoCentavos);
+   }
   }
   await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
   await compareMora('suspendido','4000');
