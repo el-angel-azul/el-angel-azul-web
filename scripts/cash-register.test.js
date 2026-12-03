@@ -358,6 +358,29 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n))});
     assert.equal((await pool.query('select id from pagos_manuales where id=$1',[incoming.id])).rowCount,booked?1:0);
 
+    await pool.query(`with nuevas_personas as (
+      insert into personas(numero_documento,nombre,apellido)
+      select (58000000+n)::text,'Pasajero ficticio','Paginación '||lpad(n::text,2,'0')
+      from generate_series(1,45) n
+      returning id
+    )
+    insert into pasajeros(persona_id,viaje_id)
+    select np.id,p.viaje_id from nuevas_personas np cross join pasajeros p where p.id=$1`,[pax]);
+    const buscar=async offset=>{
+      const query=new URLSearchParams({q:'paginacion',offset:String(offset)});
+      const response=await call(root+'/pasajeros?'+query,undefined,cashier);
+      assert.equal(response.status,200);
+      return response.json();
+    };
+    const firstPage=await buscar(0);
+    const secondPage=await buscar(firstPage.next);
+    const lastPage=await buscar(secondPage.next);
+    assert.deepEqual([firstPage.next,secondPage.next,lastPage.next],[20,40,null]);
+    const passengers=[...firstPage.pasajeros,...secondPage.pasajeros,...lastPage.pasajeros];
+    assert.deepEqual(passengers.map(row=>row.numero_documento),
+      Array.from({length:45},(_,index)=>String(58000001+index)));
+    assert.ok(passengers.every(row=>row.habilitado===false));
+
   } finally {
     if (server.listening) await new Promise(resolve=>server.close(resolve));
     await pool.close();

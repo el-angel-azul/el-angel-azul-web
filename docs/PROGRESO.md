@@ -2316,3 +2316,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   automatizaciones del objetivo maestro con sus pruebas y los insumos
   pendientes. El aviso de mora en pantalla y el envío por correo quedan
   registrados como verificaciones diferentes.
+
+### Paginación de búsqueda en Caja
+
+- Con 45 pasajeros ficticios y una sesión de Caja, una búsqueda sin
+  tildes devolvió tres páginas ordenadas sin filas repetidas ni perdidas.
+  El resultado mantuvo el bloqueo de cobro de los pasajeros sin cuenta.
+  Pasó en PostgreSQL temporal y PGlite.
