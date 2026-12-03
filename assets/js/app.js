@@ -9338,7 +9338,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && session.role==="admin") {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=1");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=2");
             if (currentPath()!==path || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');

@@ -7,6 +7,23 @@ function money(value,code) {
   return esc(`${code} ${whole},${String(cents%100n).padStart(2,'0')}`);
 }
 
+function contractLink(row) {
+  return `<a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.id})}">${esc(row.codigo_contrato)}</a>
+    <small>${esc(row.colegio||row.titulo)}</small>`;
+}
+
+function financialEvents(rows) {
+  if(!rows.length) return '<p>Sin refinanciaciones, devoluciones ni cupos para estos filtros.</p>';
+  return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <thead><tr><th scope="col">Contrato</th><th scope="col">Refinanciaciones</th><th scope="col">Devoluciones en pesos</th>
+      <th scope="col">Cupos liberados confirmados</th></tr></thead>
+    <tbody>${rows.map(row=>`<tr><td>${contractLink(row)}</td>
+      <td>${row.pendientes??0} pendientes · ${row.autorizadas??0} autorizadas<br>${row.aplicadas??0} aplicadas en el período</td>
+      <td>${money(row.pendiente??'0','ARS')} pendientes<br>${money(row.pagado??'0','ARS')} pagados en el período</td>
+      <td>${row.liberados===null?'Sin cálculo confirmado':`${row.asignados} de ${row.liberados} asignados`}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
 export async function mountPortfolio(root,params) {
   const filters=new URLSearchParams();
   for(const key of ['q','desde','hasta']) if(params.get(key)) filters.set(key,params.get(key));
@@ -27,11 +44,11 @@ export async function mountPortfolio(root,params) {
       ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
         <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Próximas cuotas del período</th></tr></thead>
-        <tbody>${data.filas.map(row=>`<tr><td><a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.id})}">${esc(row.codigo_contrato)}</a>
-          <small>${esc(row.colegio||row.titulo)}</small></td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
+        <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
-      </table></div>`:'<p>No hay cuentas ni cobros para estos filtros.</p>'}`;
+      </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
+      <h2>Refinanciaciones, devoluciones y liberados</h2>${financialEvents(data.movimientos)}`;
     root.querySelector('form').onsubmit=event=>{
       event.preventDefault();
       const values=new URLSearchParams(new FormData(event.currentTarget));

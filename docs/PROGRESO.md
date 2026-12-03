@@ -627,3 +627,17 @@ operativa de pasajeros, que sigue las reglas de mora del contrato.
 
 Suite local 329/329. La integración compara el reporte con la cuenta
 individual y verifica los filtros de cobro y contrato.
+
+### Seguimiento financiero por contrato
+
+El reporte de cartera también muestra refinanciaciones pendientes,
+autorizadas y aplicadas, devoluciones pendientes y pagadas, y cupos
+confirmados y asignados. Los filtros de contrato, colegio y destino se
+aplican a todo el reporte. El período acota las refinanciaciones
+aplicadas y las devoluciones pagadas. Las gestiones abiertas y los cupos
+se muestran según su estado actual. La consulta usa los registros de
+Atención, Caja y Contratos y conserva el acceso exclusivo de Administración.
+
+Suite local 329/329. Se verificó el reporte con una autorización de
+refinanciación, una devolución antes y después de pagarla y un cupo
+confirmado y asignado.

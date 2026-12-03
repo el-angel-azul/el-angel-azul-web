@@ -60,6 +60,9 @@ test('los liberados se proyectan con la regla del contrato y se confirman a part
   assert.deepEqual(claims.map(r=>r.status).sort(),[200,201]);
   const full=await (await call(path)).json();
   assert.equal(full.asignaciones.length,1);
+  const portfolio=await (await call('/api/admin/finanzas/cartera?q=66727')).json();
+  assert.equal(portfolio.movimientos[0].liberados,1);
+  assert.equal(portfolio.movimientos[0].asignados,1);
   assert.equal(full.asignaciones[0].cupo,1);
   assert.equal(full.candidatos.length,0);
   const another=result.candidatos.find(row=>row.id!==pax.pasajero_id);

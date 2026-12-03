@@ -188,6 +188,10 @@ test('Atención registra solicitudes de refinanciación y solo Administración a
  const {solicitud}=await accepted.json();
  assert.equal(solicitud.propuesta.nuevo_saldo_centavos,'235000');
  assert.equal(solicitud.propuesta.plan.cronograma.length,24);
+ const portfolio='/api/admin/finanzas/cartera?q=66727';
+ assert.equal((await request(portfolio,null,cookie)).status,403);
+ const {movimientos}=await (await request(portfolio,null,admin)).json();
+ assert.equal(movimientos[0].autorizadas,1);
  const after=(await get('/pasajeros/'+pax)).cuenta;
  assert.equal(after.pagado_centavos,before.pagado_centavos);
  assert.equal(after.saldo_centavos,before.saldo_centavos);
@@ -246,6 +250,9 @@ test('Caja registra una devolución exacta una sola vez y la conserva en el arqu
  assert.equal((await request(route,null,cookie)).status,403);
  const {devoluciones:[pending]}=await read(route);
  assert.equal(pending.monto_centavos,'5000');
+ const portfolio='/api/admin/finanzas/cartera?q=66727';
+ const report=async()=> (await read(portfolio,admin)).movimientos[0];
+ assert.equal((await report()).pendiente,'5000');
  assert.equal((await request(root+'/abrir',{id:sessionId,inicial:{ARS:'40',USD:'20'}},agency)).status,200);
  const data={sesionId:sessionId,solicitudId:pending.solicitud_id,medio:'efectivo',monto:'50',referencia:'Comprobante ficticio 001',entregaConfirmada:true};
  assert.equal((await request(route,data,agency, 'https://ajeno.invalid')).status,403);
@@ -259,6 +266,8 @@ test('Caja registra una devolución exacta una sola vez y la conserva en el arqu
  for(const result of results) assert.equal(result.status,200,await result.clone().text());
  assert.equal((await request(route,{...data,medio:'transferencia'},agency)).status,409);
  assert.deepEqual((await read(route)).devoluciones,[]);
+ assert.equal((await report()).pendiente,'0');
+ assert.equal((await report()).pagado,'5000');
  const {actual}=await read(root);
  assert.deepEqual(actual.esperado,{ARS:'15000',USD:'2000'});
  assert.equal(actual.devoluciones.length,1);
