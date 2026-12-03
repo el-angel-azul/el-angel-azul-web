@@ -179,10 +179,30 @@ se vincula en vez de duplicarse; si el nombre ya existe con otro código se agre
 la localidad; reimportar no pisa nombres editados ni reactiva colegios dados de baja.
 Aplicar en producción solo con OK del dueño.
 
-## Pendientes de producto
+## Probar el circuito completo en local
 
-- Pagos todavía usa datos de demostración; no representa cobranza real.
-- Cargar los colegios del Padrón en la base real (ver «Importar el Padrón de colegios»).
-- Exportación de pasajeros a Excel y Supabase Storage (Fase 3).
-- Retirar el adaptador muerto de Google Sheets solo después de un período
-  estable en PostgreSQL.
+```bash
+npm ci
+PORT=0 npm run dev -- --libre --nucleo --mora
+```
+
+Abrí la dirección que imprime el servidor y agregale `/admin/` para entrar
+al panel. También podés iniciar la demo con `npm run dev` para probar la
+pantalla de ingreso con la cuenta local de prueba. La demo usa datos
+ficticios y archivos en memoria. Al reiniciarla, vuelve a la semilla inicial.
+
+- En **Atención**, buscá el contrato **66727**. Mateo permite recorrer
+  la adhesión, la aprobación y la cuenta individual.
+- En **Caja**, abrí un turno. Bruno permite comprobar el cobro de deuda
+  vencida y la rehabilitación. En el cierre, compará el efectivo contado
+  con el esperado por moneda.
+- En **Mi viaje**, usá un acceso individual de la demo para consultar la
+  chequera y descargar el comprobante del mismo pasajero.
+- En **Pasajeros**, filtrá el listado y descargá el Excel. Incluye el contrato
+  individual, el número de cliente y los datos complementarios de su
+  adhesión aprobada cuando existe un vínculo confirmado.
+
+La [matriz de aceptación](docs/CRITERIOS-DE-ACEPTACION.md) enlaza las
+pruebas de cada recorrido. Las reglas de negocio que requieren validación y
+los datos que debe aportar la empresa figuran en
+[Decisiones pendientes](docs/DECISIONES-PENDIENTES.md).

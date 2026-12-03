@@ -7,19 +7,19 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 
 | Área | Estado | Dependencia o próxima verificación |
 |---|---|---|
-| Turismo tradicional y estudiantil | Navegación diferenciada y Caja compartida con registro por unidad | Revisar el recorrido comercial completo de Turismo |
+| Turismo tradicional y estudiantil | Navegación diferenciada y Caja compartida con registro por unidad | Confirmar el alcance de reservas y operaciones fuera de Caja |
 | CRM, colegios y vendedores | Cartera por vendedor, reuniones, propuestas y conversión a contrato | Contrastar procesos con vendedores y fuentes históricas |
 | Productos y temporadas | Catálogo operativo y versión conservada en el contrato firmado | Contrastar contratos históricos |
 | Contratos, suscriptores y numeración | Firma, adendas, contrato individual y contador transaccional | Conciliar correlativos históricos antes de una importación |
-| Adhesión web y presencial | Revisión en Atención, pertenencia, aprobación y cuenta confirmada | Completar prueba integral con todas las entradas |
+| Adhesión web y presencial | Recorridos web y presencial probados en Chrome con revisión en Atención, aprobación y cuenta | Validación operativa con el equipo |
 | Financiación y chequeras | Versiones, ambos vencimientos, imputación y descarga privada | Validar el tratamiento del recargo y el formato histórico |
 | Cobranzas y estados de cuenta | Cobros, anulación, recibos y conciliación. Cartera por contrato | Verificar saldos al importar históricos |
 | Caja | Apertura, egresos, divisas, ventas, devoluciones, arqueo y reportes por período | Validar conciliación con extractos reales cuando se autorice |
 | Mora, refinanciaciones, bajas y liberados | Suspensión y rehabilitación, revisiones de refinanciación, baja y devolución, cupos por contrato | Validar calendarios, cláusulas y efecto financiero de liberados |
-| Portal del tutor | Viaje, varias personas vinculadas, contrato publicado, chequera, recibos, documentos y solicitudes | Revisar recorridos integrados en navegador con datos ficticios |
-| Operaciones | Calendario, contingentes, ocupación, logística y control documental | Revisión integral por perfil operativo |
+| Portal del tutor | Viaje, varias personas vinculadas, contrato publicado, chequera, recibos, documentos y solicitudes probadas en Chrome | Probar avisos externos si se habilita el correo |
+| Operaciones | Calendario, contingentes, ocupación, logística y control documental probados con perfil operativo | Validación con el equipo antes de una salida real |
 | Reportes | Comercial, cartera, cierres y salidas con datos de los registros vigentes | Comparar cifras y criterios de negocio con fuentes reales |
-| Usuarios y auditoría | Roles y sesiones separadas, trazabilidad de operaciones | Completar matriz de permisos y pruebas de regresión |
+| Usuarios y auditoría | Matriz HTTP de los seis perfiles vigentes y trazabilidad de operaciones | Definir accesos separados de Gerencia y Administración y Contabilidad |
 | Automatizaciones | Avisos de mora en panel y portal. Correo preparado | Validar remitente y DNS antes de habilitar envíos |
 | Importación histórica | Padrón de colegios con herramienta local. Los históricos financieros requieren revisión | Validar fuente, identidad, correlativos y saldos |
 | Documentación y entrega | Objetivo, reglas, arquitectura y seguimiento versionados | Contrastar los criterios de aceptación al cerrar cada pendiente |
@@ -1684,3 +1684,11 @@ historial conserva los filtros y el formulario de cobro. En Chrome se
 simuló un 503 al entrar y otro después de guardar una seña ficticia.
 La consulta volvió a cargar el movimiento confirmado y el arqueo lo
 contabilizó una vez. Pasaron los seis casos de Caja y 346 pruebas de Node.
+
+### Guía de entrega local
+
+El README explica cómo iniciar la demo aislada y recorrer el contrato
+66727, Caja, Mi viaje y la exportación de pasajeros. La matriz de aceptación
+enlaza la prueba de descarga del Excel con la adhesión aprobada.
+La demo del puerto 63540 respondió HTTP 200 en inicio, administrador y
+listado público de colegios. Pasaron las 346 pruebas automatizadas.
