@@ -2456,3 +2456,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   portal y mora. En Chrome pasaron los 11 casos de Cuentas y los ocho de
   ficha médica con el mismo motor. Las ejecuciones trataron los avisos de
   obsolescencia como errores.
+
+### Demo presencial de Caja de Turismo
+
+- `--turismo-caja` agrega dos clientes con cobros de catálogo, una seña
+  anónima de mostrador en dólares y un turno histórico con diferencia
+  cero en pesos y dólares. Se puede abrir un turno propio para practicar.
+- Pasaron las cinco pruebas de acceso local. Chrome abrió el historial
+  con perfil de Caja y filtró el cobro de Sofía López a 390 px.

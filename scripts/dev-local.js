@@ -115,6 +115,30 @@ async function sembrar(pool) {
     disponibilidad: "a_confirmar", fotos: JSON.stringify([{url:"assets/img/turismo/hero/cataratas-iguazu.webp",alt:"Cataratas del Iguazú",principal:true}])
   }], [], "admin");
   if(catalog.failed.length)throw new Error("No se pudo preparar el catálogo ficticio local.");
+  if (process.argv.includes("--turismo-caja")) {
+    const {rows:[packageDemo]} = await pool.query("select id from viajes where legacy_id='catalogo-local'");
+    const cash = require("../lib/cash-register");
+    const ledger = require("../lib/payments-ledger");
+    const shift = await cash.open({id:randomUUID(),inicial:{ARS:"0"}},"admin");
+    const common = {
+      fecha:new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Cordoba"}).format(new Date()),
+      cajaSesionId:shift.id
+    };
+    await ledger.create({
+      ...common,id:randomUUID(),paqueteId:packageDemo.id,cliente:"Sofía López de prueba",
+      tipo:"sena",monto:"15000",medio:"efectivo"
+    },"admin",true);
+    await ledger.create({
+      ...common,id:randomUUID(),paqueteId:packageDemo.id,cliente:"Mateo Díaz de prueba",
+      tipo:"total",monto:"42000",medio:"qr"
+    },"admin",true);
+    await ledger.create({
+      ...common,id:randomUUID(),paquete:"Escapada anotada en mostrador (ficticia)",
+      tipo:"sena",monto:"10",medio:"efectivo",moneda:"USD",cotizacion:"1000",cotizacionConfirmada:true
+    },"admin",true);
+    await cash.close({sesionId:shift.id,contado:{ARS:"15000",USD:"10"}},"admin");
+  }
+
 }
 
 (async () => {
@@ -220,6 +244,9 @@ async function sembrar(pool) {
       console.log("Atención: abrí Aprobaciones incompletas y buscá a Alicia para completar la ficha.");
     }
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
+    if (process.argv.includes("--turismo-caja")) {
+      console.log("Caja de Turismo: encontrá a Sofía López y Mateo Díaz, un cobro anónimo y un cierre ficticio en pesos y dólares.");
+    }
     if (process.argv.includes("--nucleo")) {
       if (perfil === "vendedor") console.log("Comercial: abrí Propuesta ficticia para sexto para revisar la reunión y el borrador.");
       if ([null,"admin","atencion"].includes(perfil)) {

@@ -73,12 +73,19 @@ test('modo local libre: entra sin clave, tolera cookies viejas y conserva la pro
 });
 
 test("la demo permite revisar Caja con el perfil y los permisos reales del módulo", async () => {
-  const local = await abrirLocal("--perfil=caja");
+  const local = await abrirLocal("--perfil=caja", "--turismo-caja");
   try {
     const identity = await (await fetch(local.base + "/api/admin/me")).json();
     assert.equal(identity.authenticated, true);
     assert.equal(identity.role, "caja");
-    assert.equal((await fetch(local.base + "/api/admin/caja")).status, 200);
+    const cash = await (await fetch(local.base + "/api/admin/caja")).json();
+    assert.equal(cash.actual,null);
+    assert.deepEqual(cash.historial[0].arqueo.diferencia,{ARS:"0",USD:"0"});
+    const tourism = await (await fetch(local.base + "/api/admin/caja/turismo")).json();
+    assert.equal(tourism.pagos.length,3);
+    assert.equal(tourism.pagos.filter(row=>row.cliente_turismo===null).length,1);
+    const search = await (await fetch(local.base + "/api/admin/caja/turismo?q=lopez")).json();
+    assert.deepEqual(search.clientes,[{nombre:"Sofía López de prueba",cobros:1}]);
     assert.equal((await fetch(local.base + "/api/admin/estado-sistema")).status, 403);
     assert.equal((await fetch(local.base + "/api/admin/atencion/inicio")).status, 403);
   } finally { await local.close(); }
