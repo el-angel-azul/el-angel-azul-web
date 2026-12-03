@@ -107,5 +107,22 @@ test("la demo de Atención incluye una aprobación incompleta recuperable cuando
     const detail=await(await fetch(local.base+"/api/admin/atencion/fichas/"+rows[0].id)).json();
     assert.ok(detail.ficha.pasajero_aprobacion_parcial);
     assert.equal(detail.plan.version,0);
+    const sheets=local.base+"/api/google-sheets";
+    const {rows:adhesions}=await(await fetch(sheets+"?sheet=FICHAS_ADHESION")).json();
+    const ficha=adhesions.find(row=>row.id===rows[0].id);
+    const saved=await fetch(sheets,{
+      method:"POST",
+      headers:{Origin:local.base,"Content-Type":"application/json"},
+      body:JSON.stringify({sheet:"FICHAS_ADHESION",rows:[{...ficha,estado_revision:"aprobada"}],
+        expectedVersions:{[ficha.id]:ficha._version}})
+    });
+    assert.equal(saved.status,200);
+    const result=await saved.json();
+    assert.equal(result.ok,true,JSON.stringify(result));
+    const approved=await(await fetch(local.base+"/api/admin/atencion/fichas/"+ficha.id)).json();
+    assert.equal(approved.ficha.estado_revision,"aprobada");
+    assert.equal(approved.ficha.pasajero_id,detail.ficha.pasajero_aprobacion_parcial);
+    const remaining=await(await fetch(local.base+"/api/admin/atencion/fichas?estado=aprobacion_parcial")).json();
+    assert.deepEqual(remaining.rows,[]);
   } finally { await local.close(); }
 });

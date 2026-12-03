@@ -2211,3 +2211,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   y una ficha pendiente de completar. La prueba local verificó el
   acceso a la ficha, el vínculo detectado y que el plan de ejemplo
   carece de financiación configurada.
+- La prueba de la demo completó la aprobación de Alicia desde el
+  guardado administrativo, confirmó el mismo identificador de pasajero
+  y verificó que la bandeja de incompletas queda vacía. La instancia
+  abierta para revisión conserva el caso inicial.
