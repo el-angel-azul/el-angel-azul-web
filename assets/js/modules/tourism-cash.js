@@ -52,7 +52,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       <p data-tourism-cash-state></p>
       <form data-tourism-payment class="admin-pasajeros-form">
         <fieldset class="admin-payment-fields">
-          <label class="admin-payment-wide">Paquete<select name="paqueteId"><option value="">Ingresar descripción manual</option>${paquetes.map(item=>`<option value="${escape(item.id)}">${escape(item.titulo)}</option>`).join('')}</select></label>
+          <label class="admin-payment-wide">Paquete<select name="paqueteId"><option value="">Ingresar descripción manual</option>${paquetes.map(item=>`<option value="${escape(item.id)}">${escape([item.titulo,item.destino,item.fecha_salida?.split('-').reverse().join('/')].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>
           <label class="admin-payment-wide" data-manual-package>Descripción del paquete<input name="paquete" maxlength="200" required></label>
           <label>Cliente (opcional)<input name="cliente" maxlength="120"></label>
           <label>Tipo de cobro<select name="tipo" required><option value="sena">Seña</option><option value="total">Pago total</option></select></label>

@@ -19,6 +19,8 @@ async function run() {
   let browser;
   try {
     await seedStudentDemo(pool,{withDelinquency:true});
+    const {rows:[catalogPackage]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado,fecha_salida)
+      values('turismo','Iguazú','Escapada de catálogo ficticia','activo',current_date+30) returning id`);
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -84,6 +86,25 @@ async function run() {
 
     await page.getByRole('navigation',{name:'Cobranzas'}).getByRole('link',{name:'Turismo tradicional'}).click();
     const tourism=client.locator('[data-tourism-payment]');
+    const packageChoice=tourism.locator('[name=paqueteId]');
+    await packageChoice.locator('option').filter({hasText:/Escapada de catálogo ficticia · Iguazú ·/}).waitFor({state:'attached'});
+    for (const [tipo,medio,monto] of [['sena','mercado_pago','35'],['total','qr','85']]) {
+      await packageChoice.selectOption(catalogPackage.id);
+      assert.equal(await tourism.getByLabel('Descripción del paquete').isVisible(),false);
+      await tourism.locator('[name=tipo]').selectOption(tipo);
+      await tourism.getByLabel('Importe recibido').fill(monto);
+      await tourism.getByLabel('Medio de pago').selectOption(medio);
+      await tourism.getByRole('button',{name:'Guardar cobro'}).click();
+      await client.getByText('Cobro guardado.',{exact:true}).waitFor();
+    }
+    const {rows:catalogPayments}=await pool.query(`select tipo_cobro_turismo as tipo,medio,monto_centavos::text as monto,
+      paquete_turismo as titulo from pagos_manuales where paquete_turismo_id=$1 order by tipo`,[catalogPackage.id]);
+    assert.deepEqual(catalogPayments,[
+      {tipo:'sena',medio:'mercado_pago',monto:'3500',titulo:'Escapada de catálogo ficticia'},
+      {tipo:'total',medio:'qr',monto:'8500',titulo:'Escapada de catálogo ficticia'}
+    ]);
+    await desk.getByText('Mercado Pago · ARS 35,00',{exact:true}).waitFor();
+    await desk.getByText('QR de otro proveedor · ARS 85,00',{exact:true}).waitFor();
     await tourism.getByLabel('Descripción del paquete').fill('Escapada ficticia de mostrador');
     await tourism.getByLabel('Código de moneda').fill('USD');
     await tourism.getByLabel('Importe recibido').fill('10');

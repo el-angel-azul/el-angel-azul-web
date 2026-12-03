@@ -1055,3 +1055,7 @@ Al abrir un pasajero o una inscripción desde la lista, el enlace de regreso con
 ### Datos de ejemplo fuera del panel operativo
 
 Se retiraron los generadores en desuso de pasajeros, contratos y saldos ficticios del código del panel. La demo local sigue usando su semilla explícita en PGlite. Ante un error de lectura, el panel indica que conserva la última consulta de la sesión. Pasaron los 338 tests de Node y los 75 casos de Chrome del panel administrativo.
+
+### Cobros de paquetes del catálogo en Caja
+
+El selector de Turismo identifica cada paquete por título, destino y fecha de salida cuando está disponible. En Chrome se registraron una seña por Mercado Pago y un pago total por QR para un paquete ficticio del catálogo. Cada registro conservó el paquete, el tipo de cobro y su medio. El arqueo mantuvo separados esos ingresos del efectivo. Pasaron las seis comprobaciones de Caja en Chrome y la prueba de conciliación.
