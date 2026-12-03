@@ -1079,3 +1079,7 @@ Se inició la rama actual en una demo nueva con PGlite, acceso local y el escena
 ### Equivalente en pesos antes de cobrar
 
 Caja muestra el equivalente en pesos en las cobranzas estudiantiles y de Turismo cuando se registra una moneda extranjera. El cálculo redondea a centavos con la misma regla del servidor. Si cambia la cotización, se requiere confirmarla de nuevo. En Chrome se verificó una seña ficticia en dólares y que editar la cotización cambia el equivalente y desmarca la confirmación. Pasaron Caja y conciliación.
+
+### Precio de catálogo al seleccionar un paquete en Caja
+
+Al seleccionar un paquete, Caja muestra el precio publicado desde por persona y su moneda como referencia. El cajero carga el importe que recibió. Chrome verificó que una seña ficticia puede cargarse por un importe inferior al precio mostrado y que el campo de cobro comienza vacío. Pasaron las pruebas de Caja y conciliación.

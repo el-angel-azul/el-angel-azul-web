@@ -57,6 +57,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       <form data-tourism-payment class="admin-pasajeros-form">
         <fieldset class="admin-payment-fields">
           <label class="admin-payment-wide">Paquete<select name="paqueteId"><option value="">Ingresar descripción manual</option>${paquetes.map(item=>`<option value="${escape(item.id)}">${escape([item.titulo,item.destino,item.fecha_salida?.split('-').reverse().join('/')].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>
+          <p class="admin-payment-wide" data-package-price aria-live="polite" hidden></p>
           <label class="admin-payment-wide" data-manual-package>Descripción del paquete<input name="paquete" maxlength="200" required></label>
           <label>Cliente (opcional)<input name="cliente" maxlength="120"></label>
           <label>Tipo de cobro<select name="tipo" required><option value="sena">Seña</option><option value="total">Pago total</option></select></label>
@@ -101,6 +102,16 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
       form.querySelector('[data-manual-package]').hidden = !manual;
       form.elements.paquete.disabled = !manual;
       form.elements.paquete.required = manual;
+      const price=form.querySelector('[data-package-price]');
+      const selected=paquetes.find(item=>item.id===form.elements.paqueteId.value);
+      price.hidden=manual;
+      if (selected) {
+        const available=selected.precio!==null&&/^[A-Z]{3}$/.test(selected.moneda||'');
+        price.textContent=available
+          ? 'Precio de catálogo por persona desde '+selected.moneda+' '+Number(selected.precio).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Ingresá el importe recibido.'
+          : 'Precio de catálogo a consultar. Ingresá el importe recibido.';
+      } else price.textContent='';
+
     };
     bindForeignAmount(form,window.ElAngelAzulPayments.amountText);
     updateAvailability();

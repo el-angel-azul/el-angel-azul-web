@@ -21,6 +21,7 @@ async function run() {
     await seedStudentDemo(pool,{withDelinquency:true});
     const {rows:[catalogPackage]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado,fecha_salida)
       values('turismo','Iguazú','Escapada de catálogo ficticia','activo',current_date+30) returning id`);
+    await pool.query("insert into viajes_turismo_detalle(viaje_id,precio_valor,moneda) values($1,85,'ARS')",[catalogPackage.id]);
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -90,6 +91,8 @@ async function run() {
     await packageChoice.locator('option').filter({hasText:/Escapada de catálogo ficticia · Iguazú ·/}).waitFor({state:'attached'});
     for (const [tipo,medio,monto] of [['sena','mercado_pago','35'],['total','qr','85']]) {
       await packageChoice.selectOption(catalogPackage.id);
+      await tourism.getByText('Precio de catálogo por persona desde ARS 85,00. Ingresá el importe recibido.',{exact:true}).waitFor();
+      assert.equal(await tourism.getByLabel('Importe recibido').inputValue(),'');
       assert.equal(await tourism.getByLabel('Descripción del paquete').isVisible(),false);
       await tourism.locator('[name=tipo]').selectOption(tipo);
       await tourism.locator('[name=cliente]').fill('Cliente de Caja ficticio');
