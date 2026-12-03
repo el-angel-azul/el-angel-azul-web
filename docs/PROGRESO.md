@@ -2493,3 +2493,15 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   solo a los pasajeros de la salida y sus estados, sin mostrar el DNI
   ni los importes. Pasaron los 14 casos de organización académica y
   los tres recorridos de Operaciones en Chrome con PostgreSQL temporal.
+
+### Reenvío de una ficha observada
+
+- Administración puede habilitar el reenvío desde Atención cuando una
+  ficha fue observada y aún no existe un pasajero registrado para el viaje.
+  El motivo y la firma original se conservan. La inscripción anterior
+  queda cancelada y la nueva ficha se revisa por separado.
+- Chrome verificó que Atención sola recibe 403 al intentar liberar el
+  reenvío, que la familia puede corregir el domicilio después de la
+  habilitación y que rechazar por esta vía una ficha aprobada devuelve 409.
+  Pasaron cinco recorridos de alta presencial y 26 pruebas de Atención
+  y doble envío. El recorrido de Chrome pasó en PostgreSQL temporal.

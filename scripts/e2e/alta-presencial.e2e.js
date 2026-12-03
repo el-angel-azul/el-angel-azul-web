@@ -14,7 +14,8 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run(){
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -227,9 +228,73 @@ async function run(){
       assert.ok(content.includes(contractLine));
     }
     await portal.close();
+    const {rows:[assignment]}=await pool.query(`select c.inscripcion_codigo,g.colegio_id
+      from contratos c join grupos g on c.grupo_id=g.id where c.codigo_contrato='66727'`);
+    const toCorrect={
+      ...fixture({colegioId:assignment.colegio_id,planPagoId:approved.plan_id,documento:'45996709'}),
+      nivel:'Primaria',grado:'6°',destino:'Villa Carlos Paz',inscripcionCodigo:assignment.inscripcion_codigo
+    };
+    const send=data=>context.request.post(origin+'/api/public/fichas',{headers:{Origin:origin},data});
+    const original=await send(toCorrect);
+    assert.equal(original.status(),201,await original.text());
+    const originalId=(await original.json()).id;
+    const originalRoute='/api/admin/atencion/fichas/'+originalId;
+    await page.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+originalId);
+    const observed=page.locator('[data-at-review]');
+    await observed.locator('[name=estado]').selectOption('observada');
+    await observed.locator('[name=nota]').fill('La familia confirmó que el número de domicilio debe corregirse.');
+    await observed.getByRole('button',{name:'Guardar revisión'}).click();
+    await page.getByText('Observada',{exact:true}).waitFor();
+    assert.equal(await observed.locator('option[value=rechazada]').count(),0);
+    const snapshot=await (await context.request.get(origin+originalRoute)).json();
+    const rejectedByRole=await context.request.post(origin+originalRoute+'/revision',{
+      headers:{Origin:origin},data:{estado:'rechazada',nota:'Corrección ficticia',version:snapshot.version}
+    });
+    assert.equal(rejectedByRole.status(),403);
+    const corrected={...toCorrect,domicilioNumero:'321'};
+    assert.equal((await send(corrected)).status(),409);
+
+    await legacyPage.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+originalId);
+    const replacement=legacyPage.locator('[data-at-review]');
+    await replacement.locator('[name=estado]').selectOption('rechazada');
+    await replacement.getByText(/La ficha firmada queda en el historial/).waitFor();
+    await replacement.locator('[name=nota]').fill('Reenvío autorizado para corregir el domicilio.');
+    await replacement.getByRole('button',{name:'Guardar revisión'}).click();
+    await legacyPage.getByText('Revisión finalizada',{exact:true}).waitFor();
+    await legacyPage.getByText('Reenvío autorizado para corregir el domicilio.',{exact:true}).first().waitFor();
+    const correctedResponse=await send(corrected);
+    assert.equal(correctedResponse.status(),201,await correctedResponse.text());
+    const correctedId=(await correctedResponse.json()).id;
+    await page.goto(origin+'/admin/#/admin/atencion?vista=fichas&id='+correctedId);
+    await page.getByText('San Martín 321',{exact:true}).waitFor();
+    const newReview=page.locator('[data-at-review]');
+    await newReview.locator('[name=estado]').selectOption('aprobada');
+    await newReview.locator('[name=familiaConfirmo]').check();
+    await newReview.getByRole('button',{name:'Guardar revisión'}).click();
+    await page.getByRole('link',{name:'Abrir pasajero'}).waitFor();
+    const {rows:history}=await pool.query(`select f.id,f.estado_revision,i.estado,i.pasajero_id,f.domicilio_numero,
+      f.firma_storage_path from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
+      where f.id in ($1,$2)`,[originalId,correctedId]);
+    const oldFicha=history.find(row=>row.id===originalId);
+    const newFicha=history.find(row=>row.id===correctedId);
+    assert.equal(oldFicha.estado_revision,'rechazada');
+    assert.equal(oldFicha.estado,'cancelada');
+    assert.equal(oldFicha.pasajero_id,null);
+    assert.equal(oldFicha.domicilio_numero,'123');
+    assert.ok(oldFicha.firma_storage_path);
+    assert.equal(newFicha.estado_revision,'aprobada');
+    assert.ok(newFicha.pasajero_id);
+    assert.equal(newFicha.domicilio_numero,'321');
+    const approvedRoute='/api/admin/atencion/fichas/'+correctedId;
+    const approvedSnapshot=await (await adminContext.request.get(origin+approvedRoute)).json();
+    const cannotReplace=await adminContext.request.post(origin+approvedRoute+'/revision',{
+      headers:{Origin:origin},data:{estado:'rechazada',nota:'Intento ficticio sobre ficha aprobada',version:approvedSnapshot.version}
+    });
+    assert.equal(cannotReplace.status(),409);
+    console.log('ok | Administración habilita una ficha corregida y Atención la aprueba conservando la original');
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
-    console.log('4/4 aprobados; solo PGlite.');
+    console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

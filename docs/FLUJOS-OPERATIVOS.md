@@ -17,3 +17,15 @@
   si aún no figura en el catálogo. Las ventas son presenciales.
 - Operaciones. Consulta contingente, datos documentales y elegibilidad del
   pasajero antes de la salida. Trabaja con los pasajeros ya vinculados.
+
+## Corregir una ficha de adhesión observada
+
+1. Atención marca la ficha como observada y deja por escrito qué dato verificó con la familia.
+2. Si hace falta firmar de nuevo, Administración abre la ficha observada,
+   elige **Habilitar un nuevo envío** y registra el motivo. La opción
+   requiere que todavía no exista un pasajero para esa inscripción.
+3. La familia envía y firma una ficha nueva. Atención comprueba los datos
+   y el plan, y la aprueba. La ficha original y las notas quedan en el historial.
+
+Las discrepancias entre la identidad firmada y la persona ya registrada
+requieren un cotejo administrativo de la identidad.

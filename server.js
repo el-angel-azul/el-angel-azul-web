@@ -1727,7 +1727,12 @@ async function handleAttention(req,res,url) {
   const body=await readJsonBody(req,20000);
   if(!body||typeof body!=='object'||Array.isArray(body))return json(res,400,{ok:false,error:"Revisá los datos enviados."});
   if(action==='notas'){const result=await attention.addNote(kind,id,body,session.user);return json(res,result.creada?201:200,{ok:true,...result});}
-  if(action==='revision'&&kind==='fichas')return json(res,200,{ok:true,...await attention.review(id,body,session.user)});
+  if(action==='revision'&&kind==='fichas') {
+   if(body.estado==='rechazada'&&session.role!=='admin') {
+    return json(res,403,{ok:false,error:'Solo Administración puede habilitar otro envío de la ficha.'});
+   }
+   return json(res,200,{ok:true,...await attention.review(id,body,session.user)});
+  }
  }
  return json(res,405,{ok:false,error:"Método no permitido"});
  }catch(error){
