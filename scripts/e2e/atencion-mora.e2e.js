@@ -92,6 +92,14 @@ async function run(){
     await family.getByRole('link',{name:/Demo Villa Carlos Paz, Bruno/}).waitFor({state:'hidden'});
     await family.getByRole('link',{name:/Demo Villa Carlos Paz, Lucía/}).waitFor();
     assert.equal(await family.locator('tbody tr').count(),2);
+    await family.getByRole('link',{name:/Demo Villa Carlos Paz, Lucía/}).click();
+    await page.getByRole('link',{name:'Chequera y pagos'}).click();
+    await page.locator('[data-chequera]').getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
+    await page.locator('.at-back').getByText('Pasajeros',{exact:true}).click();
+    await family.getByRole('link',{name:/Demo Villa Carlos Paz, Lucía/}).waitFor();
+    assert.equal(await page.getByRole('searchbox').inputValue(),'20-12345678-6');
+    assert.equal(await select.inputValue(),'documentacion');
+    assert.equal(await family.locator('tbody tr').count(),2);
     await select.selectOption('plan');
     await page.getByRole('button',{name:'Buscar',exact:true}).click();
     await page.getByRole('heading',{name:'No encontramos resultados'}).waitFor();

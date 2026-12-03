@@ -1047,3 +1047,7 @@ El tablero incorpora los eventos de bajas, refinanciaciones y rehabilitaciones p
 ### Listados de pasajeros pendientes desde el tablero
 
 Los indicadores de documentación general pendiente y pasajeros sin plan confirmado abren el listado de Atención con el filtro correspondiente. Los filtros se aplican a pasajeros activos y se combinan con la búsqueda por tutor antes de paginar. Chrome verificó la búsqueda por CUIL y que solo queden los casos pendientes del tipo seleccionado. Pasaron los 21 tests de Atención y Caja.
+
+### Regreso al listado de Atención
+
+Al abrir un pasajero o una inscripción desde la lista, el enlace de regreso conserva la búsqueda, el filtro y la página. Se verificó en Chrome que una búsqueda ficticia por CUIL con filtro de documentación se mantiene al abrir un pasajero, consultar la chequera y volver.
