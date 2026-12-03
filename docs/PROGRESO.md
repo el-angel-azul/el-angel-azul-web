@@ -1605,3 +1605,8 @@ creó una sola ficha. Pasaron las diez pruebas de inscripción por enlace.
 Chrome comprobó que una familia con la ficha abierta ve el aviso al
 desactivar el viaje, conserva sus datos y guarda una sola ficha al
 reactivarlo y reintentar. Pasaron Inscripción por contrato y Alta presencial.
+
+Alta presencial ahora se verifica en Chrome hasta el cobro de la ficha
+recién aprobada. Dos perfiles completaron la ficha y cobraron $100
+ficticios. El comprobante PDF respondió 200, Atención leyó el cobro de la
+misma cuenta y el cierre arrojó diferencia cero. Pasaron los tres pasos.

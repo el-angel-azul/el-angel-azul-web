@@ -127,6 +127,7 @@ async function run(){
       (select count(*)::int from pagos_manuales where pasajero_id=$1) as cobros`,[approved.pasajero_id]);
     assert.deepEqual(counts,{contratos:1,cobros:0});
     const cashier=await browser.newContext();
+    await cashier.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
     const cashLogin=await cashier.request.post(origin+'/api/admin/login',{
       headers:{Origin:origin},data:{username:'agente2',password:process.env.EAA_AGENTE2_PASSWORD}
     });
@@ -135,9 +136,34 @@ async function run(){
     assert.equal(collection.status(),200);
     const {pasajeros}=await collection.json();
     assert.ok(pasajeros.some(row=>row.id===approved.pasajero_id&&row.habilitado));
+    const cashPage=await cashier.newPage();
+    cashPage.setDefaultTimeout(8000);
+    await cashPage.goto(`${origin}/admin/#/admin/caja?id=${approved.pasajero_id}`);
+    const desk=cashPage.locator('[data-cash-desk]');
+    await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
+    await desk.getByRole('button',{name:'Abrir Caja'}).click();
+    await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    const payment=cashPage.locator('[data-collect]');
+    await payment.getByLabel('Importe recibido').fill('100');
+    await payment.getByLabel('Concepto').fill('Primer cobro de alta presencial');
+    await payment.getByRole('button',{name:'Guardar'}).click();
+    const receipt=cashPage.getByRole('status').getByRole('link',{name:'Descargar comprobante'});
+    const pdf=await cashier.request.get(origin+await receipt.getAttribute('href'));
+    assert.equal(pdf.status(),200);
+    assert.equal((await pdf.body()).subarray(0,5).toString(),'%PDF-');
+    await page.reload();
+    await page.getByText('Primer cobro de alta presencial',{exact:true}).waitFor();
+    const closing=desk.locator('[data-cash-action="/cerrar"]');
+    await closing.locator('[name="conteo"]').fill('ARS 100');
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await desk.getByRole('button',{name:'Abrir Caja'}).waitFor();
+    const {historial}=await (await cashier.request.get(origin+'/api/admin/caja')).json();
+    assert.deepEqual(historial[0].arqueo.esperado,{ARS:'10000'});
+    assert.deepEqual(historial[0].arqueo.diferencia,{ARS:'0'});
     await cashier.close();
     console.log('ok | Atención confirma condiciones, crea el contrato individual y habilita el cobro en Caja');
-    console.log('2/2 aprobados; solo PGlite.');
+    console.log('ok | Caja cobra a la ficha recién aprobada, emite comprobante y cierra con arqueo exacto');
+    console.log('3/3 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
