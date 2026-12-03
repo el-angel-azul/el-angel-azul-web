@@ -337,6 +337,9 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const blocked=await call(root+'/pasajeros/'+withoutAccount.id+'/cobrar',blockedPayment,cashier);
     assert.equal(blocked.status,409);
     assert.match((await blocked.json()).error,/plan confirmado/);
+    const legacyBlocked=await call('/api/admin/pagos',{...blockedPayment,pasajeroId:withoutAccount.id});
+    assert.equal(legacyBlocked.status,409);
+    assert.match((await legacyBlocked.json()).error,/plan confirmado/);
     assert.equal((await pool.query('select id from pagos_manuales where id=$1',[blockedPayment.id])).rowCount,0);
     assert.deepEqual((await current()).esperado,beforeBlocked.esperado);
 

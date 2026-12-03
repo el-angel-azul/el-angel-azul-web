@@ -2226,3 +2226,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   un pasajero activo sin cuenta confirmada. En PostgreSQL temporal se
   comprobó que el intento no registra un movimiento ni cambia el
   efectivo esperado del arqueo.
+- El servidor aplica la misma validación de pasajero activo y cuenta
+  confirmada al vincular un cobro desde el puesto de Caja o desde
+  Pagos. PostgreSQL temporal comprobó el rechazo en ambas rutas y que
+  el efectivo esperado se conserva. El registro administrativo
+  anterior fuera de un turno sigue disponible.
