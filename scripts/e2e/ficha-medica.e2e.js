@@ -147,6 +147,15 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     await context.close();
   });
 
+  await caso('Atención abre la misma ficha médica con el perfil administrador', async () => {
+    await page.goto(base+'/admin/#/admin/atencion?'+new URLSearchParams({vista:'pasajeros',id:pax}));
+    await page.getByRole('link',{name:'Ficha médica',exact:true}).click();
+    const record=page.locator('[data-at-medical-record]');
+    await record.locator('.medical-form').waitFor();
+    assert.ok(await record.locator('[name="alergias.detalle"]').inputValue());
+    assert.equal(await record.getByRole('link',{name:'Abrir PDF para imprimir'}).getAttribute('href'),
+      '/api/admin/pasajeros/'+pax+'/ficha-medica.pdf');
+  });
   assert.deepEqual(errors, []);
   console.log(`${results.filter((r) => r[0] === 'ok').length}/${results.length} aprobados; solo PGlite.`);
   if (results.some((r) => r[0] !== 'ok')) process.exitCode = 1;

@@ -366,6 +366,10 @@ async function capture(page,name) {
     await status.filter({hasText:'Base verificada'}).waitFor();
     const groups=page.locator('[data-system-counts] span').filter({hasText:/^\d+ Grupos$/}).locator('strong');
     assert.ok(Number(await groups.innerText())>0);
+    await page.getByText(/^\d+ Movimientos de cobro$/).waitFor();
+    await page.getByText(/^\d+ Cierres de Caja$/).waitFor();
+    await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();
+
     await page.route('**/api/admin/estado-sistema',route=>route.abort());
     try {
       await page.reload();

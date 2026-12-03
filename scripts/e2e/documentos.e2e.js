@@ -49,5 +49,13 @@ async function caso(name,run){try{await run();results.push(['ok',name]);}catch(e
   await client.evaluate(()=>document.fonts.ready);await own.evaluate(node=>node.scrollIntoView({block:'start'}));await client.evaluate(()=>scrollBy(0,-110));if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await client.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'documentos-'+width+'.png')});}
  });
  await caso('Cerrar sesión retira documentos y descarta selecciones privadas sin guardarlas en el navegador',async()=>{await own.locator('[name="tipo"]').selectOption('otro');await own.locator('[name="archivo"]').setInputFiles(file);await client.locator('[data-portal-logout]').click();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-documents]').count(),0);await client.goto(await invite());await client.locator('[data-portal-passenger]').selectOption(pax[0]);await own.locator('[data-document-selection]').filter({hasText:'Ningún archivo seleccionado.'}).waitFor();});
+ await caso('La ficha de Atención abre el mismo archivo del pasajero para Administración',async()=>{
+  await page.getByRole('link',{name:'Abrir en Atención',exact:true}).click();
+  await page.getByRole('link',{name:'Documentación',exact:true}).click();
+  const files=page.locator('[data-at-documents]');
+  await files.getByText('Foto ficticia.jpg',{exact:true}).waitFor();
+  await files.locator('[data-document-upload]').waitFor();
+  await page.locator('[data-at-document-requirements]').getByRole('heading',{name:'Documentación requerida'}).waitFor();
+ });
  assert.deepEqual(errors,[]);console.log(`${results.filter(row=>row[0]==='ok').length}/${results.length} aprobados; solo PGlite y objetos ficticios.`);if(results.some(row=>row[0]!=='ok'))process.exitCode=1;
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});

@@ -17,6 +17,12 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDelinquency:true,withDeparture:true});
+    const {rows:[contract]}=await pool.query(`select p.contrato_id from pasajeros p
+      join personas pe on pe.id=p.persona_id where pe.nombre='Bruno'`);
+    await require('../../lib/contract-information').save(contract.contrato_id,{
+      revision:0,requisitos:['autorizacion'],avisos:[]
+    },'admin');
+
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -39,6 +45,18 @@ async function run(){
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     await row.getByText('1 cuota',{exact:true}).waitFor();
     await row.getByRole('link',{name:'Ver o anotar seguimiento'}).click();
+    await page.getByRole('link',{name:'Documentación',exact:true}).click();
+    const requirements=page.locator('[data-at-document-requirements]');
+    await requirements.getByText('Falta adjuntar',{exact:true}).waitFor();
+    await requirements.getByText('Autorización',{exact:true}).waitFor();
+    const id=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
+    assert.equal((await context.request.get(origin+'/api/admin/documentos/pasajeros/'+id)).status(),403);
+    assert.equal(await page.locator('[data-at-documents]').count(),0);
+    await page.getByRole('link',{name:'Ficha médica',exact:true}).click();
+    await page.getByText('Los datos de salud se consultan con un perfil autorizado.').waitFor();
+    assert.equal(await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).count(),0);
+    assert.equal((await context.request.get(origin+'/api/admin/pasajeros/'+id+'/ficha-medica')).status(),403);
+    await page.getByRole('link',{name:'Seguimiento',exact:true}).click();
     const notes=page.locator('[data-at-notes]');
     await notes.getByText(/la familia consultó en persona/).waitFor();
     const note='La familia vino en persona y acordó consultar a Caja el lunes.';

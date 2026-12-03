@@ -13,7 +13,10 @@ Administrador.
 
 **Atención estudiantil** reúne inscripciones, pasajeros, cuenta grupal,
 mora, refinanciaciones y bajas. En la ficha del pasajero se consultan
-tutores, chequera, cobros y seguimiento. El contrato grupal enlaza sus
+tutores, inscripciones vinculadas, contrato, chequera, cobros, documentación
+y seguimiento. Administración también puede abrir la ficha médica y gestionar
+el acceso a Mi viaje. Atención ve el estado de la ficha médica y los requisitos
+documentales sin acceder a los archivos desde ese perfil. El contrato grupal enlaza sus
 condiciones firmadas, adendas, financiaciones, inscripciones, cuenta y
 liberados. **Operaciones** reúne calendario, ocupación, requisitos,
 control de salida y ficha logística. **Inicio estudiantil** enlaza

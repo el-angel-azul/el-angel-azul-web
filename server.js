@@ -1748,6 +1748,7 @@ function createAppServer() {
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && ['/api/public/colegios','/api/public/inscripcion-context'].includes(url.pathname)) ||
           (req.method==='POST' && url.pathname==='/api/public/fichas') ||
+          (req.method==='GET' && /^\/api\/admin\/pasajeros\/[a-f0-9-]{36}\/informacion$/i.test(url.pathname)) ||
           (req.method==='GET' && /^\/api\/admin\/fichas\/[0-9a-f-]+\/pdf$/.test(url.pathname));
         if(!allowed)return json(res,403,{ok:false,error:"Atención no puede realizar esta operación. Los cobros y cambios financieros se gestionan en Caja."});
       }
@@ -1786,7 +1787,9 @@ function createAppServer() {
               (select count(*)::int from contratos) as contratos,
               (select count(*)::int from pasajeros) as pasajeros,
               (select count(*)::int from inscripciones) as inscripciones,
-              (select count(*)::int from viajes where categoria='turismo') as turismo`);
+              (select count(*)::int from viajes where categoria='turismo') as turismo,
+              (select count(*)::int from pagos_manuales) as cobros,
+              (select count(*)::int from caja_sesiones where cerrada_en is not null) as cierres`);
             conteos=row;
             base='conectada';
           } catch(error) {

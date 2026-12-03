@@ -1261,3 +1261,58 @@ equivalente ARS 10.005,00 y referencia del movimiento.
 La ejecución completa de `npm run check` posterior a los cambios de Caja
 pasó 340 pruebas. La demo actualizada con el núcleo y el caso de mora
 está disponible en el puerto 54363.
+
+### Visibilidad de Caja en Configuración
+
+Estado del sistema incluye los recuentos de movimientos de cobro y cierres
+guardados. Configuración identifica la descarga existente como exportación
+operativa a Excel y explica qué hace falta para recuperar el sistema.
+Pasaron la matriz de permisos y las 76 comprobaciones del panel en Chrome.
+
+### Documentación en la ficha de Atención
+
+La ficha del pasajero incorpora la pestaña «Documentación». Atención
+consulta los requisitos y su estado, mientras que Administración puede
+ver y gestionar allí los mismos archivos privados de la ficha existente.
+Chrome verificó un requisito faltante con el perfil Atención, la
+denegación del acceso a archivos para ese perfil y la vista del mismo
+archivo desde Administración. Pasaron Atención y las 12 comprobaciones
+de Documentos.
+
+### Contrato e inscripción desde la ficha de Atención
+
+La ficha reúne el número de cliente, el contrato individual, el enlace al
+contrato grupal y hasta 20 fichas de adhesión vinculadas por la inscripción.
+Muestra el canal y estado de cada ficha y permite volver a la revisión
+original. En Chrome se verificó el recorrido de ida y vuelta desde un alta
+presencial aprobada. Pasaron Alta presencial e Inscripción por contrato.
+
+### Ficha médica desde Atención
+
+Administración puede abrir la ficha médica guardada y su PDF desde la
+ficha del pasajero en Atención. El perfil Atención solo ve el estado.
+Las pruebas de Chrome comprobaron que el formulario y el PDF apuntan
+al mismo pasajero y que Atención recibe 403 al solicitar los datos de
+salud. Pasaron ambas suites con expedientes ficticios.
+
+### Acceso a Mi viaje desde la ficha de Atención
+
+La ficha ofrece al administrador la gestión de invitaciones y revocaciones
+del portal para los destinatarios vinculados. Reutiliza las verificaciones
+existentes. En Chrome se generó un enlace ficticio desde esta pestaña y se
+comprobó que el perfil Atención no la ve. Pasaron las 19 comprobaciones de
+Mi viaje y la suite de Atención.
+
+### Desde el listado administrativo hasta Atención
+
+La ficha que se abre desde Pasajeros ofrece al administrador un enlace
+a Atención con el identificador del mismo registro. En Chrome se siguió
+el enlace y se comprobó que Documentación muestra el archivo previamente
+cargado. Pasaron las 12 comprobaciones de Documentos.
+
+### Regresión de la ficha integral
+
+Pasaron 340 pruebas de Node y las 21 suites de Chrome con los cambios de
+Contrato e inscripción, Documentación, Ficha médica y Acceso a Mi viaje.
+La demo actualizada con datos ficticios y acceso directo está en el puerto
+54914. La ficha anterior sigue disponible para editar datos administrativos.

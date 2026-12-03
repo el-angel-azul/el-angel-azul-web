@@ -89,6 +89,13 @@ async function run(){
     await review.locator('[name="familiaConfirmo"]').check();
     await review.getByRole('button',{name:'Guardar revisión'}).click();
     await page.getByRole('link',{name:'Abrir pasajero'}).click();
+    await page.getByRole('link',{name:'Contrato e inscripción'}).click();
+    await page.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
+    await page.getByRole('row').filter({hasText:'Presencial'}).getByRole('cell',{name:'Aprobada'}).waitFor();
+    await page.getByRole('link',{name:'Abrir ficha de adhesión'}).click();
+    await page.getByText('Revisión finalizada',{exact:true}).waitFor();
+    await page.getByRole('link',{name:'Abrir pasajero'}).click();
+
     await page.getByRole('link',{name:'Chequera y pagos'}).click();
     await page.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
     const {rows:[approved]}=await pool.query(`select i.pasajero_id,a.plan_id from fichas_adhesion f

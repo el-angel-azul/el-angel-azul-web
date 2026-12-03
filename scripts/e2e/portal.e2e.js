@@ -217,6 +217,17 @@ async function seed(context){
  await caso('Cerrar sesión retira la información privada y el servidor rechaza reutilizar la sesión',async()=>{
   await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('[type="submit"]').click();await widget.locator('[data-portal-link]').waitFor();const newLink=await widget.locator('[data-portal-link]').inputValue();await client.goto(newLink);await client.locator('[data-portal-logout]').click();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);assert.equal((await family.request.get(base+'/api/portal/me')).status(),401);
  });
+ await caso('El administrador genera el acceso desde la ficha de Atención',async()=>{
+  await page.goto(base+'/admin/#/admin/atencion?'+new URLSearchParams({vista:'pasajeros',id:pax[0]}));
+  await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();
+  const widget=page.locator('[data-at-portal-access]');
+  await widget.locator('[name="destinatario"]').selectOption('0');
+  await widget.locator('[name="verificado"]').check();
+  await widget.getByRole('button',{name:'Generar enlace individual'}).click();
+  const output=widget.locator('[data-portal-link]');
+  await output.waitFor();
+  assert.equal(new URL(await output.inputValue()).origin,base);
+ });
  await caso('La cuenta de agencia no ve la gestión de accesos privados',async()=>{
   const context=await browser.newContext();await context.route('**/*',route=>(new URL(route.request().url()).origin===base || (process.env.E2E_FONTS==='online' && ['fonts.googleapis.com','fonts.gstatic.com'].includes(new URL(route.request().url()).hostname)))?route.continue():route.abort());assert.equal((await context.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}})).status(),200);const agent=await context.newPage();await agent.goto(base+'/admin/#/admin/pasajeros');await agent.locator('[data-admin-pasajeros-open-profile="45111222"]').click();assert.equal(await agent.locator('[data-portal-access-admin]').count(),0);await context.close();
  });

@@ -3128,9 +3128,10 @@
           <section class="admin-turismo-panel admin-settings-data">
             <div class="admin-pasajeros-table-head">
               <div><h2>Datos disponibles</h2><p>Recuento de registros de la base.</p></div>
-              <button type="button" class="admin-secondary-action" data-admin-download-sheet-data>Descargar respaldo Excel</button>
+              <button type="button" class="admin-secondary-action" data-admin-download-sheet-data>Exportar datos operativos a Excel</button>
             </div>
             <div class="admin-settings-counts" data-system-counts></div>
+            <p>El Excel sirve para consultar datos operativos. La recuperación del sistema requiere una copia de la base y de los archivos privados.</p>
           </section>
         `);
         bindAdminShell();
@@ -3164,7 +3165,7 @@
             counts.textContent="No hay conteos verificados.";
             return;
           }
-          for(const [key,label] of Object.entries({grupos:"Grupos",contratos:"Contratos",pasajeros:"Pasajeros",inscripciones:"Inscripciones",turismo:"Viajes de turismo"})) {
+          for(const [key,label] of Object.entries({grupos:"Grupos",contratos:"Contratos",pasajeros:"Pasajeros",inscripciones:"Inscripciones",turismo:"Viajes de turismo",cobros:"Movimientos de cobro",cierres:"Cierres de Caja"})) {
             const item=document.createElement("span"),count=document.createElement("strong");
             count.textContent=String(data.conteos[key]);
             item.append(count," "+label);
@@ -3406,6 +3407,7 @@
       function sheetPassengerFromRow(row = {}) {
         return {
           id: row.id || "",
+          pasajeroUuid: row.pasajero_uuid || "",
           nombre: row.nombre || "",
           apellido: row.apellido || "",
           responsableApellido: row.responsable_apellido || "",
@@ -5050,6 +5052,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>DNI ${escapeHtml(passenger.dni || "Pendiente")} · ${escapeHtml(group.viaje)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</p>
               </div>
               <div class="admin-pasajeros-profile-actions">
+                ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid}))}">Abrir en Atención</a>` : ""}
                 <button type="button" class="admin-pasajeros-primary-button" data-admin-payment-for="${escapeHtml(passengerPaymentKey(passenger, group))}">Registrar pago</button>
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-close-profile>Cerrar ficha</button>
