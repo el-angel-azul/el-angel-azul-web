@@ -1009,3 +1009,7 @@ Atención encuentra pasajeros por nombre, apellido, DNI o CUIL del responsable v
 ### Búsqueda en Caja por tutor y contrato individual
 
 Caja admite el CUIL o DNI con separadores y el nombre del tutor en ambos órdenes. El contrato individual y el número de cliente permiten acotar la búsqueda. Con datos ficticios, Chrome encontró los tres pasajeros de una familia por CUIL y abrió solo a la pasajera del contrato 66727-01. Pasaron las seis comprobaciones de Caja y la prueba de conciliación.
+
+### Cuotas pendientes visibles antes del cobro en Caja
+
+La ficha de Caja muestra los vencimientos, el segundo importe pactado, el saldo y el estado de las cuotas pendientes antes de registrar un cobro. En Chrome se comprobó que una cuota vencida muestra el saldo y el segundo importe por separado, y desaparece de pendientes al imputar el pago completo. Pasaron las seis comprobaciones de Caja y la prueba de conciliación con datos ficticios.

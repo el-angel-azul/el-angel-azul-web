@@ -154,6 +154,12 @@ async function run() {
     await client.getByRole('button',{name:'Buscar',exact:true}).click();
     await client.getByRole('link',{name:/Bruno/}).click();
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    const due=client.getByRole('table',{name:'Cuotas pendientes'});
+    const overdue=due.getByRole('row').filter({has:page.getByRole('rowheader',{name:'1 · Cuota 1',exact:true})});
+    await overdue.getByRole('cell',{name:'Vencida',exact:true}).waitFor();
+    assert.match(await overdue.innerText(),/248[.\s]000.*Vencida/s);
+    assert.match(await overdue.innerText(),/268[.\s]000/);
+
     assert.equal(await client.locator('[data-release]').count(),0);
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
@@ -167,6 +173,7 @@ async function run() {
     await allocation.getByLabel('Importe en pesos').fill('248000');
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
+    assert.equal(await overdue.count(),0);
     const release=client.locator('[data-release]');
     await release.getByLabel('Motivo').fill('Cuota vencida ficticia ya imputada.');
     await release.getByRole('button',{name:'Guardar'}).click();

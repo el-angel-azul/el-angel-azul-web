@@ -45,6 +45,24 @@ function collectionForm() {
     <label>Referencia<input name="referencia" maxlength="120"></label>`)}</form>`;
 }
 
+function pendingInstallments(data) {
+  if (!data.plan || data.baja) return '';
+  const pending=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
+  if (!pending.length) return '<p>No hay cuotas pendientes.</p>';
+  const dueDate=value=>escape(value.split('-').reverse().join('/'));
+  return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Cuotas pendientes">
+    <table><caption>Cuotas pendientes</caption><thead><tr>
+      <th scope="col">Cuota</th><th scope="col">Primer vencimiento</th><th scope="col">Segundo vencimiento pactado</th>
+      <th scope="col">Saldo</th><th scope="col">Estado</th>
+    </tr></thead><tbody>${pending.map(row=>`<tr>
+      <th scope="row">${row.numero} · ${escape(row.concepto)}</th><td>${dueDate(row.vencimiento)}</td>
+      <td>${row.segundo_vencimiento?`${dueDate(row.segundo_vencimiento)} · ${money(row.segundo_importe_centavos,data.moneda)}`:'—'}</td>
+      <td>${money(row.pendiente_centavos,data.moneda)}</td><td>${row.estado==='vencida'?'Vencida':'Pendiente'}</td>
+    </tr>`).join('')}</tbody></table>
+    ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe muestra lo pactado. El saldo refleja las cuotas y los movimientos registrados.</p>':''}
+  </div>`;
+}
+
 function allocations(data) {
   const credits=data.pagos.filter(row=>row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n);
   const dues=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
@@ -81,10 +99,11 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
       const p=data.pasajero;
       client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
-        ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos)}</strong></p>`:''}
+        ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
+        ${pendingInstallments(data)}
         <p role="status">${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm()}`:'<p>El pasajero debe estar aprobado y tener un plan confirmado para cobrar.</p>'}
         ${allocations(data)}
