@@ -32,10 +32,13 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
   financiación configurada, con guardados separados de pasajero y ficha.
   Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
   sin plan, con asignación incompleta o con aprobación parcial.
-- La corrida integral de Chrome cubrió 21 suites sobre `915c46d`.
-  Después se verificaron las mejoras de Caja con las 349 pruebas de Node
-  sobre `a8e0c8e` y los seis recorridos de Caja en Chrome sobre `69c385e`.
-  La evidencia y el alcance están en
+- La verificación integral más reciente cubrió las 350 pruebas de Node y
+  las 21 suites de Chrome sobre `2b467b1`. Se abrió una demo nueva de esa
+  rama y se comprobó en Chrome que Atención muestra la aprobación incompleta
+  de Alicia y que Mi viaje pide el enlace individual. Para reproducirla,
+  usar `PORT=0 npm run dev -- --libre --nucleo --mora --aprobacion-parcial`.
+  El comando informa la dirección local y los casos ficticios disponibles.
+  La evidencia y su alcance están en
   [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
 
 - Verificado con casos ficticios: aprobación web y presencial, cuenta y
