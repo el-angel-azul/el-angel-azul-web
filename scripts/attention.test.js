@@ -428,3 +428,33 @@ test('el reporte separa conversión, contratos ganados e inscriptos y limita cad
  assert.equal((await request(root+'/reportes?temporada=inválida',null,seller)).status,400);
  assert.equal((await request(root+'/reportes',null,agency)).status,403);
 });
+
+test('dos operadores aprueban fichas distintas del mismo contrato sin repetir correlativos',async()=>{
+ const {rows:[enrollment]}=await pool.query('select inscripcion_codigo from contratos where id=$1',[contract]);
+ const documents=['45222091','45222092'];
+ for(const documento of documents) {
+  const response=await request('/api/public/fichas',{
+   ...fixture({colegioId:school,planPagoId:plan,documento}),inscripcionCodigo:enrollment.inscripcion_codigo
+  },null);
+  assert.equal(response.status,201,await response.clone().text());
+ }
+ const {rows:forms}=await pool.query('select id from fichas_adhesion where pasajero_numero_documento=any($1::text[]) order by id',[documents]);
+ assert.equal(forms.length,2);
+ const snapshots=await Promise.all(forms.map(row=>get('/fichas/'+row.id)));
+ const approvals=await Promise.all(forms.map((row,index)=>request(
+  '/api/admin/atencion/fichas/'+row.id+'/revision',
+  {...approval(),version:snapshots[index].version},index===0?cookie:admin
+ )));
+ for(const response of approvals) assert.equal(response.status,200,await response.clone().text());
+ const {rows:assigned}=await pool.query(`select ci.numero as contrato,ce.numero::text as cliente,
+   (select count(*)::int from cuotas_pasajeros q where q.cuenta_id=ca.id) as cuotas
+   from pasajeros p join personas pe on pe.id=p.persona_id
+   join contratos_individuales ci on ci.pasajero_id=p.id
+   join clientes_estudiantiles ce on ce.persona_id=p.persona_id
+   join cuentas_pasajeros_vigentes ca on ca.pasajero_id=p.id
+   where pe.numero_documento=any($1::text[]) and p.contrato_id=$2 order by ci.numero`,[documents,contract]);
+ assert.deepEqual(assigned,[
+  {contrato:'66727-02',cliente:'43188',cuotas:24},
+  {contrato:'66727-03',cliente:'43189',cuotas:24}
+ ]);
+});

@@ -10,4 +10,5 @@
 | Fechas | Falta la correspondencia entre firma, salida y fecha límite de pago |
 | Históricos | Validar los Excel, reglas de identidad, secuencias y saldos antes de reservar correlativos definitivos |
 | Comprobantes | Confirmar serie y formato operativo antes de emitir numeración definitiva |
+| Roles internos | Confirmar qué usuarios corresponden a Gerencia y Administración y Contabilidad, y qué acciones puede autorizar cada perfil. En la prueba local las decisiones del dueño quedan registradas por Administración |
 | Correo y producción | Verificar remitente y DNS. Publicación y escrituras reales requieren autorización explícita |

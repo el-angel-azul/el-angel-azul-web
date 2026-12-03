@@ -136,7 +136,7 @@ test('el contrato firmado conserva producto, suscriptores y financiación tras e
  const {rows:[plan]}=await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio firmado',1) returning id",[contract]);
  const finance=require('../lib/student-accounts');
  const selected=(await finance.plans()).find(row=>row.id===plan.id);
- await finance.configure(plan.id,{version:0,planVersion:selected.planVersion,moneda:'ARS',total:'20',
+ const financing=await finance.configure(plan.id,{version:0,planVersion:selected.planVersion,moneda:'ARS',total:'20',
   cuotas:[{vencimiento:'2027-02-01',monto:'20',concepto:'Cuota ficticia'}]},'admin');
  const uploaded=await request(adminList('contratos',contract),uploadData());
  assert.equal(uploaded.status,201,await uploaded.clone().text());
@@ -152,6 +152,11 @@ test('el contrato firmado conserva producto, suscriptores y financiación tras e
  assert.equal((await request(path+'/firma',{...signed,servicios:'Condiciones distintas'})).status,409);
  await pool.query("update viajes set titulo='Catálogo actualizado',anio=2029 where id=$1",[trip]);
  await pool.query("update planes_pago set nombre='Plan actualizado' where id=$1",[plan.id]);
+ const changed=(await finance.plans()).find(row=>row.id===plan.id);
+ assert.equal(changed.version,financing.version);
+ const latest=await finance.configure(plan.id,{version:changed.version,planVersion:changed.planVersion,
+  moneda:'ARS',total:'32',cuotas:[{vencimiento:'2027-02-01',monto:'32',concepto:'Cuota actualizada de prueba'}]},'admin');
+ assert.equal(latest.total_centavos,'3200');
  const result=await (await request(path)).json();
  assert.equal(result.contract.producto,'Catálogo actualizado');
  assert.equal(result.firmado.datos.producto,'Bariloche 2027');

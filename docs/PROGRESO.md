@@ -1025,3 +1025,9 @@ Caja muestra el total de cobros sin imputar y el importe disponible por movimien
 ### Cuotas asociadas a cada cobro en Caja
 
 El historial de Caja muestra a qué cuotas se imputó cada cobro, cuánto se aplicó y a qué versión de la chequera pertenece la cuota. Los cobros anulados conservan sus imputaciones como antecedente. En Chrome se verificó que dos imputaciones de un mismo cobro a una misma cuota se muestran sumadas. Pasaron las seis comprobaciones de Caja y las pruebas de conciliación y refinanciación.
+
+### Revisión integral de accesos, numeración y precios pactados
+
+La revisión detectó versiones distintas de los módulos de Operaciones y del portal en los accesos directos del panel. Se sincronizaron las entradas y se repitieron los 75 casos del panel en Chrome. También se comprobó que dos sesiones HTTP puedan aprobar fichas distintas del mismo contrato y generar correlativos distintos, y que cambiar el precio vigente de una financiación conserve el importe pactado en el contrato firmado.
+
+Resultados locales con datos ficticios: 338 tests de Node y 21 suites de navegador aprobadas. Quedan registradas las decisiones de la empresa sobre los roles internos, las reglas comerciales y la conciliación histórica.
