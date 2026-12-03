@@ -899,3 +899,7 @@ En Chrome, la cuenta de Atención encontró al pasajero ficticio suspendido, con
 ### Saldo vencido en la chequera de Atención
 
 La chequera muestra el saldo de cuotas vencidas y, cuando corresponde, la suspensión, la fecha prevista, la falta de una regla o de cobertura de feriados, o la rehabilitación pendiente. Se verificó en Chrome con el mismo pasajero ficticio suspendido y luego con deuda vencida sin regla aplicable. La prueba conservó el importe y siguió pasando el recorrido de notas presenciales.
+
+### Aviso de suspensión para la familia
+
+Mi viaje explica que para volver a estar habilitado hay que regularizar las cuotas vencidas y pedir la rehabilitación a Caja. La prueba en Chrome siguió el aviso desde la suspensión hasta su retiro después de la rehabilitación. También comprobó el saldo vencido y que el botón del aviso lleva el foco al plan de pago. Portal en Chrome 16/16 con datos ficticios.

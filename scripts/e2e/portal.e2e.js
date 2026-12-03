@@ -4,6 +4,11 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');const {crearPoolLocal}=require('../helpers/pglite-pool');const db=require('../../lib/db');const {createAppServer}=require('../../server');
 let pool,server,browser,base,guardian,plan;const pax=[];const results=[];
 async function caso(name,fn){try{await fn();results.push(['ok',name]);}catch(error){results.push(['FALLA',name,error.message]);}console.log(results.at(-1).join(' | '));}
+const {randomUUID}=require('node:crypto');
+const accounts=require('../../lib/student-accounts');
+const ledger=require('../../lib/payments-ledger');
+const delinquency=require('../../lib/student-delinquency');
+const shift=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
 async function seed(context){
  const school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio portal') returning id")).rows[0].id;
  const trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,anio,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027',2027,'activo') returning id")).rows[0].id;
@@ -12,8 +17,11 @@ async function seed(context){
  plan=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Dos cuotas de prueba',2) returning id",[contract])).rows[0].id;
  for(let i=0;i<3;i++){const person=(await pool.query('insert into personas(nombre,apellido,numero_documento) values($1,$2,$3) returning id',[['Lucía','Matías','Ajeno'][i],'González de Prueba',String(45111222+i)])).rows[0].id;pax.push((await pool.query('insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id) values($1,$2,$3,$4,$5,$6) returning id',['portal-pax-'+i,person,trip,group,contract,plan])).rows[0].id);}
  guardian=(await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;for(const id of pax.slice(0,2))await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)",[id,guardian]);
- const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:'2027-01-10',monto:'40'},{concepto:'Segunda cuota',vencimiento:'2027-02-10',monto:'60.01'}]}})).json()).plan;
+ const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:shift(-35),monto:'40'},{concepto:'Segunda cuota',vencimiento:shift(60),monto:'60.01'}]}})).json()).plan;
  assert.equal((await context.request.post(base+'/api/admin/finanzas/pasajeros/'+pax[0]+'/confirmar',{headers:{Origin:base},data:{planId:plan,version:saved.version,planVersion:saved.planVersion}})).status(),201);await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values(gen_random_uuid(),$1,'2026-11-27',1234,'transferencia','Cobro ficticio','admin')",[pax[0]]);
+ await delinquency.configure(contract,{
+  vigenteDesde:shift(-40),calendarioHasta:shift(90),diasHabiles:10,feriados:[]
+ },'admin');
  await pool.query("insert into solicitudes_refinanciacion(id,pasajero_id,motivo,registrada_por) values(gen_random_uuid(),$1,'Seguimiento interno ficticio','admin')",[pax[0]]);
  const ficha=require('../helpers/ficha-ficticia')({colegioId:school,planPagoId:plan});assert.equal((await context.request.post(base+'/api/public/fichas',{headers:{Origin:base},data:ficha})).status(),201);
 }
@@ -95,6 +103,26 @@ async function seed(context){
  });
  for(const width of [1440,390,320])await caso(`${width}px: portal legible y controles accesibles`,async()=>{
   await client.setViewportSize({width,height:960});await client.evaluate(()=>scrollTo(0,0));const geometry=await client.locator('.angel-passenger-portal').evaluate(root=>({overflow:document.documentElement.scrollWidth>innerWidth+1,cut:[...root.querySelectorAll('button,select')].filter(n=>{const r=n.getBoundingClientRect();return r.height<44||r.left<0||r.right>innerWidth+1;}).length,heading:root.querySelector('h1').getBoundingClientRect().top}));assert.equal(geometry.overflow,false,JSON.stringify(geometry));assert.equal(geometry.cut,0,JSON.stringify(geometry));assert.ok(geometry.heading>=0);if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await client.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'portal-'+width+'.png')});}
+ });
+ await caso('La familia ve la suspensión, la rehabilitación pendiente y su resolución',async()=>{
+  const notice=client.locator('.portal-payment-notice');
+  await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
+  assert.match(await notice.innerText(),/40,00/);
+  await notice.getByRole('button',{name:'Ver cuotas y pagos'}).click();
+  assert.equal(await client.evaluate(()=>document.activeElement.textContent),'Plan de pago');
+
+  const {pago}=await ledger.create({
+   id:randomUUID(),pasajeroId:pax[0],fecha:delinquency.todayInCordoba(),monto:'40',
+   medio:'efectivo',concepto:'Cuota vencida ficticia'
+  },'admin');
+  const account=await accounts.summary(pax[0]);
+  await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'40'},'admin');
+  await client.reload();
+  await notice.getByRole('heading',{name:'Falta la rehabilitación del viaje'}).waitFor();
+  await accounts.rehabilitate(pax[0],{motivo:'Cuota vencida ficticia acreditada'},'admin');
+  await client.reload();
+  await client.locator('[data-portal-balance]').waitFor();
+  assert.equal(await notice.count(),0);
  });
  await caso('Revocar desde el panel invalida la sesión; reabrir un enlace usado no recupera datos',async()=>{
   await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('details').evaluate(node=>node.open=true);await widget.locator('[data-portal-revoke-reason]').fill('Revocación ficticia de revisión');await widget.locator('[data-portal-revoke]').click();await widget.locator('[data-portal-revoke-message]').filter({hasText:'Accesos revocados'}).waitFor();await client.reload();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);await client.goto(link);await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();
