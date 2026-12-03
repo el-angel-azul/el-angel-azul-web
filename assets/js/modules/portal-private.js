@@ -102,9 +102,16 @@
     });
     window.ElAngelAzulContractInformation?.mount(details.querySelector('[data-passenger-information]'),{mode:'portal',id:passenger.id,type:'pasajeros',onSessionLost:()=>signedOut('Tu acceso venció. Pedí un nuevo enlace individual.')});
     details.querySelector('[data-medical-go]')?.addEventListener('click',()=>{const section=details.querySelector('[data-portal-medical]');section.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>section.querySelector('select,input')?.focus({preventScroll:true}),350);});
-    const medicalSaved=event=>{if(event.detail?.id!==passenger.id)return;passenger.ficha_medica_estado='cargada';details.querySelector('[data-medical-notice]')?.remove();const fact=details.querySelector('[data-medical-fact]');if(fact)fact.textContent=states.cargada;window.removeEventListener('eaa-medical-saved',medicalSaved);};
-    window.addEventListener('eaa-medical-saved',medicalSaved);
-    window.ElAngelAzulMedicalRecord?.mount(details.querySelector('[data-portal-medical]'),{mode:'portal',id:passenger.id,onSessionLost:()=>signedOut('Tu acceso venció. Pedí un nuevo enlace individual.')});
+    window.ElAngelAzulMedicalRecord?.mount(details.querySelector('[data-portal-medical]'),{
+      mode:'portal',id:passenger.id,onSessionLost:()=>signedOut('Tu acceso venció. Pedí un nuevo enlace individual.'),
+      onSaved:()=>{
+        passenger.ficha_medica_estado='cargada';
+        if(ticket!==generation||!details.isConnected)return;
+        details.querySelector('[data-medical-notice]')?.remove();
+        const fact=details.querySelector('[data-medical-fact]');
+        if(fact)fact.textContent=states.cargada;
+      }
+    });
     const documentsSection=details.querySelector('[data-portal-documents]');
     const documentsReady=window.ElAngelAzulDocuments?.mount(documentsSection,{mode:'portal',id:passenger.id,onSessionLost:()=>signedOut('Tu acceso venció. Pedí un nuevo enlace individual.')});
     details.querySelector('[data-transfer-proof]').onclick=async()=>{

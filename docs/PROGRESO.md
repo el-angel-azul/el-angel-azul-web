@@ -1731,3 +1731,11 @@ chequera y el saldo siguen disponibles. En Chrome se simuló un 503 y
 se recuperó una refinanciación ficticia en revisión con el mismo saldo.
 La suite del portal también cotejó suspensión y rehabilitación entre
 Mi viaje, Atención y Caja. Pasaron los 20 casos del portal y 346 pruebas.
+
+### Estado de ficha médica al cambiar de pasajero
+
+Una confirmación de guardado en Mi viaje actualiza el estado del pasajero
+correspondiente aunque su familia haya cambiado de selección. En Chrome se
+retuvo la respuesta del guardado para simular ese cambio. La otra ficha
+conservó Pendiente y la ficha guardada mostró Cargada al volver a ella.
+Pasaron siete pruebas de ficha médica en Chrome y 346 pruebas de Node.

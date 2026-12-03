@@ -28,7 +28,7 @@ async function seed() {
   const person2 = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Mateo','Acosta de Prueba','46222333') returning id")).rows[0].id;
   const pax2 = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-dos',$1,$2,$3,$4) returning id", [person2, trip, group, contract])).rows[0].id;
   await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax2, guardian]);
-  return { pax, pax2, person2 };
+  return { pax, pax2, guardian };
 }
 
 // Completa lo mínimo válido. `form` es el formulario de la ficha médica.
@@ -54,7 +54,7 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
   const adminContext = await browser.newContext(), familyContext = await browser.newContext();
   for (const context of [adminContext, familyContext]) await context.route('**/*', (route) => (new URL(route.request().url()).origin === base || (process.env.E2E_FONTS === 'online' && ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(route.request().url()).hostname))) ? route.continue() : route.abort());
   assert.equal((await adminContext.request.post(base + '/api/admin/login', { headers: { Origin: base }, data: { username: 'admin', password: process.env.EAA_ADMIN_PASSWORD } })).status(), 200);
-  const { pax, pax2, person2 } = await seed();
+  const { pax, pax2, guardian } = await seed();
   const page = await adminContext.newPage(), client = await familyContext.newPage();
   const errors = []; for (const p of [page, client]) p.on('pageerror', (error) => errors.push(error.message));
   let link;
@@ -143,20 +143,47 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     assert.equal(await page.evaluate(() => window.ElAngelAzulMedicalRecord.telefonoWhatsapp('(379) 15-412-3456')), '5493794123456');
     assert.equal(await page.evaluate(() => window.ElAngelAzulMedicalRecord.telefonoWhatsapp('+54 9 379 412-3456')), '5493794123456');
     assert.equal(await page.evaluate(() => window.ElAngelAzulMedicalRecord.telefonoWhatsapp('123')), '');
-    const invitation = await portalService.invite(pax2, { tipo: 'pasajero', destinatarioId: person2, canalVerificado: true }, 'admin');
+    await pool.query("update pasajeros set ficha_medica_estado='pendiente' where id=$1",[pax]);
+    const invitation = await portalService.invite(pax2, { tipo: 'responsable', destinatarioId: guardian, canalVerificado: true }, 'admin');
     const context = await browser.newContext(); const familia = await context.newPage();
     await context.route('**/*', (route) => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
     await familia.goto(base + '/#/mi-viaje?acceso=' + invitation.enlace.split('acceso=')[1]);
+    const selector = familia.locator('[data-portal-passenger]');
+    await selector.selectOption(pax2);
     const banner = familia.locator('[data-medical-notice]'); await banner.waitFor();
     assert.match(await banner.innerText(), /Falta completar la ficha médica/);
     await banner.locator('[data-medical-go]').click();
     const form = familia.locator('[data-portal-medical] .medical-form'); await form.waitFor();
     await completar(form);
+    const pendingSave = base + '/api/portal/pasajeros/' + pax2 + '/ficha-medica';
+    let finish, announce;
+    const hold = new Promise(resolve => { finish = resolve; });
+    const saved = new Promise(resolve => { announce = resolve; });
+    await familia.route(pendingSave, async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const response = await route.fetch();
+      announce();
+      await hold;
+      await route.fulfill({ response });
+    });
     await form.locator('.medical-save').click();
-    await familia.getByText('Ficha médica guardada.').waitFor();
+    await saved;
+    await selector.selectOption(pax);
+    await familia.getByRole('heading',{name:'Lucía González de Prueba'}).waitFor();
+    const fact = familia.locator('[data-medical-fact]');
+    assert.equal(await fact.innerText(),'Pendiente');
+    const received = familia.waitForResponse(response => response.url() === pendingSave && response.request().method() === 'PUT');
+    finish();
+    const response = await received;
+    assert.ok(response.ok());
+    await response.finished();
+    assert.equal(await fact.innerText(),'Pendiente');
+    await selector.selectOption(pax2);
+    await familia.getByRole('heading',{name:'Mateo Acosta de Prueba'}).waitFor();
     assert.equal(await familia.locator('[data-medical-notice]').count(), 0);
     assert.match(await familia.locator('[data-medical-fact]').innerText(), /Cargada/);
     await context.close();
+    await pool.query("update pasajeros set ficha_medica_estado='cargada' where id=$1",[pax]);
   });
 
   await caso('Atención abre la misma ficha médica con el perfil administrador', async () => {

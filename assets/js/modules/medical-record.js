@@ -193,7 +193,7 @@
     </div>`;
   }
 
-  function mount(root, { id, mode = 'admin', contacto = null, onSessionLost = () => {} }) {
+  function mount(root, { id, mode = 'admin', contacto = null, onSessionLost = () => {}, onSaved = () => {} }) {
     if (!root || !id || !V) return;
     roots.add(root);
     root.classList.add('medical-record');
@@ -237,7 +237,8 @@
         ficha = await request(path, { revision: ficha.revision, consentimiento: true, datos });
         dibujar();
         mensaje('Ficha médica guardada.');
-        window.dispatchEvent(new CustomEvent('eaa-medical-saved', { detail: { id } }));
+        onSaved();
+        if (mode === 'admin') window.dispatchEvent(new CustomEvent('eaa-medical-saved', { detail: { id } }));
       } catch (error) {
         if (error.status === 401 && mode === 'portal') onSessionLost();
         if (error.errores) mostrarErrores(form, error.errores);
