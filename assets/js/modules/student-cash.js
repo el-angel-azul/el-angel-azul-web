@@ -1,5 +1,5 @@
-import {mountCashRegister} from './cash-register.js?v=14';
-import {mountTourismCash} from './tourism-cash.js?v=14';
+import {mountCashRegister} from './cash-register.js?v=15';
+import {mountTourismCash} from './tourism-cash.js?v=15';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -93,7 +93,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul}) {
     if (button) button.disabled=!sessionId;
     const notice=client.querySelector('[data-session-notice]');
     if (notice) notice.textContent=sessionId?'':'Abrí Caja antes de cobrar.';
-  });
+  },{panel:params.get('panel')});
   const id=params.get('id');
   if (id) {
     async function renderDetail(message='') {

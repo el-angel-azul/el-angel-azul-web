@@ -1035,3 +1035,7 @@ Resultados locales con datos ficticios: 338 tests de Node y 21 suites de navegad
 ### Alertas de refinanciación en el tablero
 
 El inicio estudiantil cuenta las solicitudes por decidir y las autorizadas que aún deben aplicarse. Cada alerta abre su listado filtrado. Chrome verificó el cambio de los contadores desde la solicitud hasta la aplicación, incluido el reemplazo de una autorización después de un cobro ficticio. También pasó la prueba del tablero y conciliación de Caja.
+
+### Acceso directo a transferencias desde el tablero
+
+Inicio estudiantil muestra cuántos comprobantes de transferencia esperan revisión. La alerta abre Comprobantes recibidos en Caja, y el indicador de transferencias abre Conciliación. Chrome verificó ambos accesos y que un comprobante ficticio deja de contarse como pendiente al aprobarlo. Pasaron las 18 comprobaciones del portal.

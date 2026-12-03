@@ -146,15 +146,20 @@ async function seed(context){
   const cash=await admin.newPage();
   try {
    cash.setDefaultTimeout(8000);
-   await cash.goto(base+'/admin/#/admin/caja');
-   const proofs=cash.locator('[data-cash-proofs]');
-   await proofs.locator('summary').first().click();
+   const dashboard=base+'/admin/#/admin';
+   const alert=cash.getByRole('link',{name:'Comprobantes de transferencia por revisar'});
+   const count=value=>alert.locator('..').getByText(String(value),{exact:true}).waitFor();
+   await cash.goto(dashboard);
+   await count(1);
+   await alert.click();
+   const proofs=cash.locator('[data-cash-proofs][open]');
    const proof=proofs.getByRole('row').filter({hasText:'Extracto ficticio.pdf'});
    await proof.getByText('Revisar comprobante',{exact:true}).click();
    assert.equal(await proof.getByRole('button',{name:'Aprobar comprobante'}).isDisabled(),true);
 
-   const transfers=cash.locator('[data-cash-transfers]');
-   await transfers.locator('summary').first().click();
+   await cash.goto(dashboard);
+   await cash.getByRole('link',{name:'Transferencias pendientes de conciliar'}).click();
+   const transfers=cash.locator('[data-cash-transfers][open]');
    const transfer=transfers.getByRole('row').filter({hasText:'12,34'});
    await transfer.getByText('Conciliar transferencia',{exact:true}).click();
    const fields=transfer.locator('form');
@@ -167,8 +172,7 @@ async function seed(context){
    await fields.getByRole('button',{name:'Guardar conciliación'}).click();
    await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
 
-   await proofs.locator('summary').first().click();
-   await proofs.locator('summary').first().click();
+   await cash.locator('[data-cash-proofs] summary').first().click();
    await proof.getByText('Revisar comprobante',{exact:true}).click();
    const {rows:[payment]}=await pool.query("select id from pagos_manuales where concepto='Cobro ficticio'");
    await proof.locator('[name=pagoId]').selectOption(payment.id);
@@ -177,6 +181,8 @@ async function seed(context){
    await client.reload();
    await file.getByText(/Aprobado/).waitFor();
    assert.equal(await client.locator('[data-portal-balance]').innerText(),balance);
+   await cash.goto(dashboard);
+   await count(0);
   } finally {
    await cash.close();
   }
