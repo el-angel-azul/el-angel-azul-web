@@ -1391,3 +1391,17 @@ configurado para cada una. La respuesta contiene usuario, perfil y estado.
 La matriz verificó los seis perfiles vigentes y el acceso exclusivo de
 Administración. Chrome comprobó una cuenta habilitada y otra deshabilitada.
 Pasaron sus 76 comprobaciones.
+
+### Búsqueda de transferencias en Caja
+
+Conciliación permite buscar por cuenta receptora, referencia bancaria,
+referencia de cobro, pasajero o paquete. Busca sobre los registros antes de
+aplicar el límite de resultados y conserva el filtro tras guardar una
+conciliación. Se verificó una transferencia ficticia conciliada en Chrome
+y la búsqueda de una transferencia anulada en la prueba de Caja.
+
+Caja muestra los totales conciliados por cuenta receptora y moneda para
+toda la búsqueda. El resumen incluye transferencias confirmadas y
+conciliadas, con el importe en centavos. La prueba de Caja verificó la
+exclusión de una anulación y Chrome comprobó una acreditación ficticia
+filtrada por referencia. Pasaron Caja y las 19 comprobaciones del portal.

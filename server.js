@@ -1316,7 +1316,7 @@ async function handleCashRegister(req, res, url) {
     const result=await paymentsLedger.create({...body,pasajeroId:student[1]},session.user,false,true);
     return json(res,result.creado?201:200,{ok:true,...result});
   }
-  if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,transferencias:await cashRegister.transfers()});
+  if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,...await cashRegister.transfers(url.searchParams)});
   if (req.method === "GET" && url.pathname === "/api/admin/caja/comprobantes") return json(res,200,{ok:true,comprobantes:await documents.paymentEvidence()});
   const proof = /^\/api\/admin\/caja\/comprobantes\/([^/]+)\/revisar$/.exec(url.pathname);
   if (req.method === "POST" && proof) return json(res,200,{ok:true,documento:await documents.reviewPaymentEvidence(proof[1],await readJsonBody(req,10000),session.user)});

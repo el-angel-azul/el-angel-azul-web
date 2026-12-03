@@ -171,6 +171,13 @@ async function seed(context){
    await fields.locator('[name=monto]').fill('12,34');
    await fields.getByRole('button',{name:'Guardar conciliación'}).click();
    await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
+   const search=transfers.getByRole('searchbox');
+   await search.fill('BANCO-DEMO-0001');
+   await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
+   await transfers.getByRole('row').filter({hasText:'BANCO-DEMO-0001'}).getByText('Conciliada',{exact:true}).waitFor();
+   await transfers.getByText('Totales conciliados por cuenta',{exact:true}).click();
+   const accountTotals=transfers.getByRole('table',{name:'Transferencias confirmadas y conciliadas de la búsqueda'});
+   assert.deepEqual(await accountTotals.getByRole('cell').allTextContents(),['Cuenta ficticia','ARS','1','12,34']);
 
    await cash.locator('[data-cash-proofs] summary').first().click();
    await proof.getByText('Revisar comprobante',{exact:true}).click();

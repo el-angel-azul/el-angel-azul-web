@@ -73,13 +73,25 @@ function counts(form) {
   return values;
 }
 
-async function showTransfers(root, notice = '') {
+async function showTransfers(root, notice = '', search = '') {
   if (!root.isConnected) return;
   try {
-    const {transferencias} = await request('/transferencias');
+    const {transferencias,resumen} = await request('/transferencias?'+new URLSearchParams({q:search}));
     if (!root.isConnected) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
+      <form class="at-search" data-transfer-search>
+        <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
+        <button type="submit" class="at-button">Buscar transferencias</button>
+      </form>
+
+      ${resumen.length?`<details><summary>Totales conciliados por cuenta</summary>
+        <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          <caption>Transferencias confirmadas y conciliadas de la búsqueda</caption>
+          <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Total</th></tr></thead>
+          <tbody>${resumen.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
+            <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
+        </table></div></details>`:''}
       ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <caption>Transferencias pendientes primero, hasta 100 movimientos</caption>
         <thead><tr><th>Cobro</th><th>Importe recibido</th><th>Estado</th><th>Extracto bancario</th></tr></thead>
@@ -100,7 +112,13 @@ async function showTransfers(root, notice = '') {
                   <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
-        </table></div>` : '<p>Todavía no hay transferencias registradas.</p>'}`;
+        </table></div>` : search?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
+    root.querySelector('[data-transfer-search]').onsubmit=event=>{
+      event.preventDefault();
+      const form=event.currentTarget;
+      form.querySelector('button').disabled=true;
+      void showTransfers(root,'',form.elements.q.value.trim());
+    };
     for (const form of root.querySelectorAll('[data-verify-payment]')) {
       form.onsubmit = async event => {
         event.preventDefault();
@@ -113,7 +131,7 @@ async function showTransfers(root, notice = '') {
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
             moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
-          await showTransfers(root,'Transferencia conciliada.');
+          await showTransfers(root,'Transferencia conciliada.',search);
         } catch (error) {
           alert.textContent = error.message;
         } finally {
@@ -125,7 +143,7 @@ async function showTransfers(root, notice = '') {
     if (!root.isConnected) return;
     root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
     root.querySelector('p').textContent = error.message;
-    root.querySelector('button').onclick = () => showTransfers(root);
+    root.querySelector('button').onclick = () => showTransfers(root,'',search);
   }
 }
 
