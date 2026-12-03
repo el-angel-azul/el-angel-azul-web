@@ -2556,3 +2556,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   enero y febrero y luego acotó el período a febrero.
 - Pasaron los 12 casos de Cuentas con PostgreSQL temporal y las 33
   pruebas de cuentas y Atención en PGlite.
+- Al filtrar la cartera, las consultas leen cuentas, cuotas y cobros
+  de los contratos encontrados. Con dos contratos ficticios se verificó
+  la selección en cada consulta y que un filtro sin coincidencias no
+  lea cuentas. Pasaron las 13 pruebas de cuentas en PGlite y los 12
+  recorridos de Cuentas en Chrome con PostgreSQL temporal.

@@ -113,3 +113,37 @@ test('cartera separa el período de cobros de los saldos y proyecciones actuales
  assert.deepEqual(outside.proyeccionMensual,[]);
  assert.deepEqual((await (await request(path+'?q=sin-coincidencias')).json()).filas,[]);
 });
+
+test('el filtro de cartera limita las cuentas, cuotas y cobros consultados',async()=>{
+ const {rows:[group]}=await pool.query(`insert into grupos(viaje_id,colegio_id,curso,division)
+   select viaje_id,colegio_id,'6°','B' from grupos where legacy_id='grupo-cuenta' returning id,viaje_id`);
+ const {rows:[second]}=await pool.query(`insert into contratos(viaje_id,grupo_id,codigo_contrato,estado)
+   values($1,$2,'SEGUNDO-CONTRATO','activo') returning id`,[group.viaje_id,group.id]);
+ const {rows:[secondPlan]}=await pool.query(`insert into planes_pago(contrato_id,nombre,cuotas)
+   values($1,'Plan de otro contrato',2) returning id`,[second.id]);
+ const {rows:[other]}=await pool.query(`update pasajeros set grupo_id=$2,contrato_id=$3,plan_pago_id=$4
+   where legacy_id=$1 returning id`,[passengerIds['otro-pax'],group.id,second.id,secondPlan.id]);
+ const accounts=require('../lib/student-accounts');
+ const before=(await accounts.plans()).find(row=>row.id===secondPlan.id);
+ const after=await accounts.configure(secondPlan.id,{...conditions(),version:before.version,planVersion:before.planVersion},'admin');
+ await accounts.confirm(other.id,{planId:secondPlan.id,version:after.version,planVersion:after.planVersion},'admin');
+ assert.equal((await accounts.list()).length,2);
+ const activated=[];
+ db.__test.setPool({...pool,async connect(){
+  const client=await pool.connect();
+  return {...client,query(sql,values){
+   if(sql.includes('where ($1::uuid[] is null or p.contrato_id=any($1))')) activated.push(['contratos',values[0]]);
+   if(sql.includes('where q.cuenta_id=any($1::uuid[])')) activated.push(['cuentas',values[0]]);
+   if(sql.includes('estado=\'confirmado\' and pasajero_id=any($1::uuid[])')) activated.push(['pasajeros',values[0]]);
+   return client.query(sql,values);
+  }};
+ }});
+ try {
+  const report=await accounts.portfolio(new URLSearchParams({q:'PRUEBA-CUENTAS'}));
+  assert.deepEqual(report.filas.map(row=>row.codigo_contrato),['PRUEBA-CUENTAS']);
+  assert.deepEqual(activated,[['contratos',[account.contrato_id]],['cuentas',[account.id]],['pasajeros',[account.pasajero_id]]]);
+  activated.length=0;
+  assert.deepEqual((await accounts.portfolio(new URLSearchParams({q:'ausente'}))).filas,[]);
+  assert.deepEqual(activated,[]);
+ } finally { db.__test.setPool(pool); }
+});
