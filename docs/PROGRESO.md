@@ -2056,3 +2056,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   que un grupo distinto del mismo viaje se rechaza y que la asignación
   original permite completar la ficha. Pasaron ambas suites del panel
   y ficha médica con PGlite.
+- Si el grupo del pasajero tiene colegio asignado, el servidor también
+  exige que el colegio de la ficha coincida. Se verificó el rechazo de
+  un colegio ajeno y la aprobación correcta en las suites de ficha
+  médica y panel de Chrome con PGlite.

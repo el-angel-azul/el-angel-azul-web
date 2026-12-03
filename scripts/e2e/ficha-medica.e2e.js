@@ -34,6 +34,12 @@ async function seed() {
     pasajero_dni:'45111222',grupo_asignado_id:'medica-grupo-ajeno-ui'}],'admin');
   assert.equal(wrongGroup.updated,0);
   assert.match(wrongGroup.failed[0].error,/grupo o contrato/);
+  const {rows:[otherSchool]} = await pool.query(`insert into colegios(nombre)
+    values('Otro colegio ficticio médico') returning id`);
+  const wrongSchool = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',
+    pasajero_dni:'45111222',colegio_id:otherSchool.id}],'admin');
+  assert.equal(wrongSchool.updated,0);
+  assert.match(wrongSchool.failed[0].error,/colegio de la ficha/);
   const mapped = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111222'}],'admin');
   assert.equal(mapped.updated,1,JSON.stringify(mapped.failed));
   const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;
