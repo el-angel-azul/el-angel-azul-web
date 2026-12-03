@@ -880,3 +880,8 @@ pendientes. El diagnóstico exige acceso de Administración.
 
 Suite local 337/337 y panel en Chrome 75/75. Verificados el acceso
 exclusivo, los conteos de PGlite y el estado ante un error de red.
+
+### Circuito comercial en Chrome
+
+- Tres comprobaciones con PGlite y datos ficticios en pantalla móvil. Ventas crea la oportunidad a partir del padrón y marca la reunión realizada. Administración autoriza la propuesta y Ventas obtiene la opción de imprimirla. El cierre conserva la propuesta autorizada asociada al contrato grupal y muestra el vínculo en los reportes.
+- La prueba usa dos sesiones separadas y bloquea solicitudes externas. El cotejo con contratos históricos sigue pendiente.
