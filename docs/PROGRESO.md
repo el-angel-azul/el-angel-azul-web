@@ -2547,3 +2547,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   El recorrido comprobó la fecha en el pasajero final y los campos
   anotados en auditoría. Pasaron 352 pruebas de servidor, las suites
   de alta, inscripción y portal en Chrome, y el alta con PostgreSQL temporal.
+
+### Proyección mensual de la cartera
+
+- El reporte separa por mes y moneda las próximas cuotas pendientes.
+  Usa los mismos importes y filtros que el proyectado por contrato.
+  Las cuotas vencidas siguen en su propia columna. Chrome comprobó
+  enero y febrero y luego acotó el período a febrero.
+- Pasaron los 12 casos de Cuentas con PostgreSQL temporal y las 33
+  pruebas de cuentas y Atención en PGlite.

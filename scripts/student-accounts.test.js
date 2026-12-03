@@ -95,7 +95,7 @@ test('cartera separa el período de cobros de los saldos y proyecciones actuales
  assert.equal((await request(path+'?desde=2026-02-30')).status,400);
  const result=await request(path+'?q=PRUEBA-CUENTAS&desde=2026-11-27&hasta=2027-12-31');
  assert.equal(result.status,200,await result.clone().text());
- const {filas:[report]}=await result.json();
+ const {filas:[report],proyeccionMensual}=await result.json();
  const current=await summary();
  const total=(await pool.query("select sum(monto_centavos)::text as n from pagos_manuales where estado='confirmado' and fecha='2026-11-27'")).rows[0].n;
  assert.equal(report.cobrado,total);
@@ -103,8 +103,13 @@ test('cartera separa el período de cobros de los saldos y proyecciones actuales
  assert.equal(report.cuentas,1);
  assert.equal(report.vencido,String(current.cuotas.filter(q=>q.estado==='vencida').reduce((s,q)=>s+BigInt(q.pendiente_centavos),0n)));
  assert.equal(report.proyectado,String(current.cuotas.filter(q=>q.estado==='pendiente').reduce((s,q)=>s+BigInt(q.pendiente_centavos),0n)));
+ assert.equal(String(proyeccionMensual.reduce((sum,row)=>sum+BigInt(row.pendiente),0n)),report.proyectado);
+ const pending=current.cuotas.filter(q=>q.estado==='pendiente');
+ assert.deepEqual(proyeccionMensual.map(row=>row.mes),[...new Set(pending.map(q=>q.vencimiento.slice(0,7)))]);
+ assert.ok(proyeccionMensual.every(row=>row.moneda==='ARS'));
  const outside=await (await request(path+'?desde=2025-01-01&hasta=2025-01-02')).json();
  assert.equal(outside.filas[0].cobrado,'0');
  assert.equal(outside.filas[0].saldo,report.saldo);
+ assert.deepEqual(outside.proyeccionMensual,[]);
  assert.deepEqual((await (await request(path+'?q=sin-coincidencias')).json()).filas,[]);
 });

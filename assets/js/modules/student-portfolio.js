@@ -12,6 +12,17 @@ function contractLink(row) {
     <small>${esc(row.colegio||row.titulo)}</small>`;
 }
 
+function monthlyForecast(rows) {
+  if (!rows.length) return '<p>No hay cuotas próximas pendientes en el período.</p>';
+  const month=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric',timeZone:'UTC'});
+  return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>Próximos vencimientos por mes</caption>
+    <thead><tr><th scope="col">Mes</th><th scope="col">Moneda</th><th scope="col">Cuotas</th><th scope="col">Pendiente</th></tr></thead>
+    <tbody>${rows.map(row=>`<tr><td>${month.format(new Date(row.mes+'-01T00:00:00Z'))}</td><td>${esc(row.moneda)}</td>
+      <td>${row.cuotas}</td><td>${money(row.pendiente,row.moneda)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
 function financialEvents(rows) {
   if(!rows.length) return '<p>Sin refinanciaciones, devoluciones ni cupos para estos filtros.</p>';
   return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
@@ -48,6 +59,7 @@ export async function mountPortfolio(root,params) {
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
+      ${monthlyForecast(data.proyeccionMensual||[])}
       <h2>Refinanciaciones, devoluciones y liberados</h2>${financialEvents(data.movimientos)}`;
     root.querySelector('form').onsubmit=event=>{
       event.preventDefault();

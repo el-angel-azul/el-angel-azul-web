@@ -94,5 +94,19 @@ async function seed(context){
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
   await page.setViewportSize({width,height:960});await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const geometry=await widget.evaluate(node=>({pageOverflow:document.documentElement.scrollWidth>innerWidth+1,small:[...node.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).length,cut:[...node.querySelectorAll('input,select')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1);}).map(n=>n.name)}));assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));assert.equal(geometry.small,0,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await widget.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cuentas-'+width+'.png')});}
  });
+ await caso('La cartera desglosa próximos vencimientos por mes y respeta el período',async()=>{
+  await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
+   informe:'cartera',q:'CUENTAS-UI-001',desde:`${testYear}-01-01`,hasta:`${testYear}-02-28`
+  }));
+  const forecast=page.getByRole('table',{name:'Próximos vencimientos por mes'});
+  const january=forecast.getByRole('row').filter({hasText:'enero'});
+  await january.getByRole('cell',{name:'ARS 40,00',exact:true}).waitFor();
+  await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
+  await page.getByLabel('Desde',{exact:true}).fill(`${testYear}-02-01`);
+  await page.getByRole('button',{name:'Filtrar',exact:true}).click();
+  await january.waitFor({state:'hidden'});
+  await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
+  assert.equal(await forecast.locator('tbody tr').count(),1);
+ });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
