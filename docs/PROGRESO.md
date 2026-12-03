@@ -2613,3 +2613,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   20 recorridos de portal en Chrome y 14 pruebas de la API en
   PostgreSQL temporal, incluido el aislamiento de familias y la
   lectura consistente frente a un cobro concurrente.
+- Atención consulta la misma acreditación bancaria que Mi viaje,
+  desde el historial de la chequera. Se comparte la consulta del
+  libro de cobros y la fecha, sin incluir la cuenta ni la referencia
+  bancaria de Caja. Pasaron 35 pruebas de API en PostgreSQL temporal
+  y 32 recorridos de Chrome en Cuentas y Mi viaje.

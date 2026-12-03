@@ -154,6 +154,9 @@ async function seed(context){
   await page.getByRole('link',{name:'Ver ficha del pasajero',exact:true}).click();
   await page.getByText('Chequera del pasajero',{exact:true}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Imputar en Caja',exact:true}).count(),0);
+  const historyRow=page.getByRole('row').filter({hasText:'Pago ficticio sin imputar'});
+  await historyRow.getByText(/^Acreditación verificada el /).waitFor();
+  assert.equal(await historyRow.getByText(/Cuenta ficticia|CUENTAS-UI-BANCO/).count(),0);
   const account=await require('../../lib/student-accounts').summary(passenger.id);
   assert.equal(account.sin_imputar_centavos,'0');
   assert.equal(account.saldo_centavos,'8501');
