@@ -2147,3 +2147,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   período de acreditación, unidad, búsqueda, cuenta, moneda, cantidad y
   total. Chrome comprobó el archivo de Estudiantil desde la pestaña de
   Caja en el recorrido del tutor. Pasaron los 20 casos del portal.
+- Chrome simuló que Caja guarda la conciliación y se pierde la
+  respuesta. El cajero conservó el importe y la referencia, repitió
+  la solicitud y recuperó la confirmación con un solo evento de
+  auditoría. El comprobante del tutor quedó asociado al mismo cobro.

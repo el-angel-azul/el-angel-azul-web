@@ -217,8 +217,20 @@ async function seed(context){
    await fields.getByRole('button',{name:'Guardar conciliación'}).click();
    await fields.getByRole('alert').getByText('El importe y la moneda del extracto deben coincidir con el cobro registrado.').waitFor();
    await fields.locator('[name=monto]').fill('12,34');
+   await cash.route(base+'/api/admin/caja/conciliar',async route=>{
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   },{times:1});
+   await fields.getByRole('button',{name:'Guardar conciliación'}).click();
+   await fields.getByRole('alert').filter({hasText:/\S/}).waitFor();
+   assert.equal(await fields.locator('[name=referencia]').inputValue(),'BANCO-DEMO-0001');
+   assert.equal(await fields.locator('[name=monto]').inputValue(),'12,34');
    await fields.getByRole('button',{name:'Guardar conciliación'}).click();
    await transfers.getByText('Transferencia conciliada.',{exact:true}).waitFor();
+   const {rows:[bankAudit]}=await pool.query(`select count(*)::int as cantidad
+    from eventos_administrativos e join conciliaciones_transferencia c on c.pago_id=e.entidad_id
+    where e.accion='conciliar_transferencia' and c.referencia='BANCO-DEMO-0001'`);
+   assert.equal(bankAudit.cantidad,1);
    const search=transfers.getByRole('searchbox');
    await search.fill('BANCO-DEMO-0001');
    await transfers.getByLabel('Acreditadas desde').fill(delinquency.todayInCordoba());
