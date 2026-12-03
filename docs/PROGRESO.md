@@ -1646,3 +1646,7 @@ revisaron ambas caras renderizadas.
 El dorso tacha la opción de medicación que no corresponde, según la
 instrucción del impreso. Se revisaron visualmente las respuestas Sí y No
 renderizadas y pasaron ocho pruebas de servidor y siete en Chrome.
+El PDF completa sexo y domicilio desde la adhesión aprobada vinculada al
+mismo pasajero, persona y viaje. El teléfono se usa cuando está guardado
+en el pasajero. Se revisó el frente renderizado desde la descarga del
+panel y pasaron las siete comprobaciones de Chrome.

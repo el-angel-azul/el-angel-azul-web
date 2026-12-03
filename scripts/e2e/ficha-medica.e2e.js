@@ -17,9 +17,12 @@ async function seed() {
   const school = (await pool.query("insert into colegios(nombre) values('Colegio ficticio médico') returning id")).rows[0].id;
   const trip = (await pool.query("insert into viajes(categoria,nivel,destino,titulo,anio,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027',2027,'activo') returning id")).rows[0].id;
   const group = (await pool.query("insert into grupos(legacy_id,viaje_id,colegio_id,curso,division) values('medica-grupo-ui',$1,$2,'5°','A') returning id", [trip, school])).rows[0].id;
-  const contract = (await pool.query("insert into contratos(legacy_id,viaje_id,grupo_id,codigo_contrato,estado) values('medica-contrato-ui',$1,$2,'MEDICA-UI-001','activo') returning id", [trip, group])).rows[0].id;
+  const {rows:[{id:contract,inscripcion_codigo:code}]} = await pool.query("insert into contratos(legacy_id,viaje_id,grupo_id,codigo_contrato,estado) values('medica-contrato-ui',$1,$2,'MEDICA-UI-001','activo') returning id,inscripcion_codigo", [trip, group]);
   const person = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Lucía','González de Prueba','45111222') returning id")).rows[0].id;
   const pax = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-ui',$1,$2,$3,$4) returning id", [person, trip, group, contract])).rows[0].id;
+  const adhesion = await db.insertFichaPublica(require('../helpers/ficha-ficticia')({colegioId:school,documento:'45111222'}),await db.contextoInscripcion({codigo:code}));
+  const mapped = await db.updateFichasAdmin([{id:adhesion.id,estado_revision:'aprobada',pasajero_dni:'45111222'}],'admin');
+  assert.equal(mapped.updated,1,JSON.stringify(mapped.failed));
   const guardian = (await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;
   await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax, guardian]);
   const person2 = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Mateo','Acosta de Prueba','46222333') returning id")).rows[0].id;
