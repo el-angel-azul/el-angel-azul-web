@@ -8,6 +8,8 @@ const schemas={
   PAGOS:['contrato_codigo','pasajero_dni','pago_fecha','pago_monto','pago_medio','pago_estado','cuota_asociada']
 };
 
+const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
+
 const key=(...parts)=>JSON.stringify(parts);
 const passengerKey=row=>key(row.contrato_codigo,row.pasajero_dni);
 const groupKey=row=>key(row.viaje_codigo,row.grupo_codigo);
@@ -34,7 +36,9 @@ function readRows(workbook,xlsx,name) {
   if(!sheet) throw new Error(`Falta la hoja ${name}.`);
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
-  const entries=schemas[name].map(header=>{
+  const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
+  const expected=hasSecond?[...schemas[name],...secondHeaders]:schemas[name];
+  const entries=expected.map(header=>{
     const index=headers.indexOf(header);
     if(index<0||headers.lastIndexOf(header)!==index) throw new Error(`${name}: columna obligatoria ausente o duplicada (${header}).`);
     return [header,index];
@@ -101,6 +105,13 @@ function previewTables(tables) {
        !['pagada','en_revision','pendiente','vencida'].includes(row.cuota_estado)){
       flag(row,'Importe, vencimiento o estado de cuota inválido');continue;
     }
+    if(row.cuota_segundo_vencimiento||row.cuota_segundo_importe) {
+      const secondDate=normalizedDate(row.cuota_segundo_vencimiento);
+      const secondAmount=cents(row.cuota_segundo_importe);
+      if(!secondDate||secondDate<=normalizedDate(row.cuota_vencimiento)||secondAmount===null||secondAmount<amount) {
+        flag(row,'Segundo vencimiento o importe inválido');
+      }
+    }
     balance.scheduled+=amount;
     installments.set(id,{row,amount,assigned:0n});
   }
@@ -145,6 +156,14 @@ function compareSchedule(source,stored) {
       continue;
     }
     storedByNumber.delete(row.cuota_numero);
+    const secondInfo={fila:row.fila,numero:row.cuota_numero,
+      fecha_base:base.segundo_vencimiento,importe_base_centavos:base.segundo_importe};
+    if(!Object.hasOwn(row,'cuota_segundo_vencimiento')) {
+      if(base.segundo_vencimiento) differences.push({...secondInfo,estado:'segundo_vencimiento_no_informado'});
+    } else if(base.segundo_vencimiento!==normalizedDate(row.cuota_segundo_vencimiento) ||
+       base.segundo_importe!==(cents(row.cuota_segundo_importe)?.toString()??null)) {
+      differences.push({...secondInfo,estado:'segundo_vencimiento_distinto'});
+    }
     if (base.monto!==cents(row.cuota_monto)?.toString() || base.fecha!==normalizedDate(row.cuota_vencimiento)) {
       differences.push({fila:row.fila,numero:row.cuota_numero,estado:'cuota_distinta',
         monto_base_centavos:base.monto,fecha_base:base.fecha});
@@ -267,9 +286,17 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
       where pm.pasajero_id=p.id and pm.estado='confirmado' and pm.moneda=a.moneda
     ) cobros on true
     left join lateral (
-      select jsonb_agg(jsonb_build_object('numero',q.numero,'monto',q.monto_centavos::text,'fecha',q.vencimiento::text)
+      select jsonb_agg(jsonb_build_object('numero',q.numero,'monto',q.monto_centavos::text,'fecha',q.vencimiento::text,
+        'segundo_vencimiento',termino.datos->>'segundo_vencimiento',
+        'segundo_importe',case when termino.datos->>'segundo_vencimiento' is not null
+          then (q.monto_centavos+(termino.datos->>'recargo_segundo_centavos')::bigint)::text end)
         order by q.numero) as cuotas
-      from cuotas_pasajeros q where q.cuenta_id=a.id
+      from cuotas_pasajeros q
+      left join lateral (
+        select item.datos from jsonb_array_elements(a.cronograma) item(datos)
+        where item.datos->>'numero'=q.numero::text
+      ) termino on true
+      where q.cuenta_id=a.id
     ) cronograma on true order by entrada.fila`,[JSON.stringify(input.filter(row=>!unsupported.has(row.fila))),tipoDocumento]);
   const byRow=new Map();
   for(const row of rows) {
@@ -331,13 +358,15 @@ function templateWorkbook(xlsx) {
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
+    ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
     ['Estados de PAGOS: confirmado, en_revision, anulado, rechazado.'],
     ['Ejemplo ficticio: contrato CON-1, DNI 12345678, cuota 1 por 100,01.']
   ];
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  for (const [name,headers] of Object.entries(schemas)) {
+  for (const [name,requiredHeaders] of Object.entries(schemas)) {
+    const headers=name==='CUOTAS'?[...requiredHeaders,...secondHeaders]:requiredHeaders;
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
     sheet['!cols']=headers.map(header=>({wch:Math.max(18,header.length+3)}));
     xlsx.utils.book_append_sheet(workbook,sheet,name);

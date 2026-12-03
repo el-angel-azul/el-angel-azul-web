@@ -1948,3 +1948,11 @@ respuesta tras guardar una propuesta ficticia. El reintento abrió la
 versión ya guardada y se comprobó que existía una sola propuesta.
 Administración la autorizó y Ventas la vinculó al contrato grupal.
 Pasó la suite de Comercial y las 349 pruebas automatizadas.
+
+### Conciliación histórica del segundo vencimiento
+
+- La plantilla de cuotas admite fecha e importe del segundo vencimiento.
+  La previsualización señala datos incompletos o inválidos y compara ambos
+  vencimientos contra la chequera guardada. Si el Excel usa el formato
+  anterior y la cuenta tiene segundo vencimiento, queda para revisión.
+- Verificado con la generación de plantilla, el Excel ficticio y PGlite.

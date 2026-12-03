@@ -18,7 +18,7 @@ const workbook=()=>({Sheets:{
     ['CON-1','12345678','26/02/2026','50','Transferencia','en_revision','1']
   ]
 }});
-const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFG'[c]}${r+1}`}};
+const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFGH'[c]}${r+1}`}};
 
 test('la previsualización detecta fórmulas y errores con su celda exacta',()=>{
   const input=workbook();
@@ -27,6 +27,18 @@ test('la previsualización detecta fórmulas y errores con su celda exacta',()=>
   delete input.Sheets.PAGOS.D2;
   input.Sheets.CUOTAS.E2={t:'e',v:7};
   assert.throws(()=>preview(input,xlsx),/CUOTAS: revisá la celda E2 \(cuota_vencimiento\)/);
+  delete input.Sheets.CUOTAS.E2;
+  const [headers,installment]=input.Sheets.CUOTAS;
+  headers.push('cuota_segundo_vencimiento');
+  assert.throws(()=>preview(input,xlsx),/CUOTAS:.*cuota_segundo_importe/);
+  headers.push('cuota_segundo_importe');
+  installment.push('28/02/2026','100,01');
+  assert.ok(preview(input,xlsx).observaciones.some(row=>
+    row.hoja==='CUOTAS'&&row.fila===2&&row.motivo==='Segundo vencimiento o importe inválido'));
+  installment[6]='01/03/2026';
+  assert.deepEqual(preview(input,xlsx).observaciones,[]);
+  input.Sheets.CUOTAS.H2={t:'n',v:100.01,f:'D2'};
+  assert.throws(()=>preview(input,xlsx),/CUOTAS: revisá la celda H2 \(cuota_segundo_importe\)/);
 });
 
 test('la previsualización concilia importes exactos y excluye cobros en revisión',()=>{
@@ -79,6 +91,13 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     input.Sheets.CUOTAS.push(['66727','45996701','2','675000','10/08/2027','pendiente']);
     input.Sheets.PAGOS.splice(1,2,['66727','45996701','10/07/2027','675000','Efectivo','confirmado','1']);
     const check=()=>contrastar(input,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'});
+    const legacy=(await check()).contraste.resultados[0];
+    assert.equal(legacy.cronograma.estado,'distinto');
+    assert.ok(legacy.cronograma.diferencias.every(row=>row.estado==='segundo_vencimiento_no_informado'));
+    const installments=input.Sheets.CUOTAS;
+    installments[0].push('cuota_segundo_vencimiento','cuota_segundo_importe');
+    installments[1].push('20/07/2027','695000');
+    installments[3].push('20/08/2027','695000');
     const {contraste}=await check();
     assert.deepEqual(contraste.resumen,{
       filas_pasajeros:2,cuentas_conciliadas:1,cuentas_a_revisar:1,filas_sin_cuenta_comparable:0
@@ -87,6 +106,12 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.deepEqual(contraste.resultados,[
       {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'},cobros:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
     ]);
+    installments[3][7]='695001';
+    assert.deepEqual((await check()).contraste.resultados[0].cronograma,{
+      estado:'distinto',diferencias:[{fila:4,numero:'2',fecha_base:'2027-08-20',
+        importe_base_centavos:'69500000',estado:'segundo_vencimiento_distinto'}]
+    });
+    installments[3][7]='695000';
     input.Sheets.CUOTAS[3][4]='11/08/2027';
     assert.deepEqual((await check()).contraste.resultados[0],{
       fila:2,estado:'totales_coinciden',cronograma:{estado:'distinto',diferencias:[
