@@ -90,6 +90,9 @@ function allocations(data) {
 export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=params.get('unidad')==='turismo';
+  const q=params.get('q')||'',offset=Number(params.get('offset')||0);
+  const searchParams=q?{q,...(offset?{offset}:{})}:null;
+  const searchLink=searchParams?link(searchParams):route;
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
     <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
     <section class="attention"><div class="at-content"><div data-cash-desk class="at-section"></div>
@@ -107,7 +110,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       client.innerHTML='<p role="alert"></p><button type="button" class="at-button at-secondary">Volver a consultar</button> <a class="at-back">Volver a buscar</a>';
       client.querySelector('[role=alert]').textContent=error.message;
       client.querySelector('button').onclick=()=>loadAccountView(render);
-      client.querySelector('a').href=params.has('id')?link({q:params.get('q')||''}):route;
+      client.querySelector('a').href=searchLink;
     }
   }
   let sessionId='',latestReceipt=null;
@@ -150,7 +153,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       const allocationHTML=allocations(data);
       const hasUnallocatedPayments=BigInt(data.sin_imputar_centavos||0)>0n;
       const overdue=data.mora?.estado==='suspendido'&&!hasUnallocatedPayments ? data.mora.vencido_centavos : null;
-      client.innerHTML=`<a class="at-back" href="${escape(link({q:params.get('q')||''}))}">Volver a buscar</a>
+      client.innerHTML=`<a class="at-back" href="${escape(searchLink)}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         <p>${escape([p.numero_documento&&'Documento '+p.numero_documento,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),
           (p.contrato_individual||p.codigo_contrato)&&'Contrato '+(p.contrato_individual||p.codigo_contrato)].filter(Boolean).join(' · '))}</p>
@@ -238,7 +241,6 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     }
     return loadAccountView(renderDetail);
   }
-  const q=params.get('q')||'',offset=Number(params.get('offset')||0);
   client.innerHTML=`<h1>Buscar pasajero para cobrar</h1>
     <form class="at-search"><label>Tutor, teléfono, pasajero, DNI, colegio, contrato o código de movimiento<input type="search" name="q" value="${escape(q)}" required minlength="2" maxlength="100"></label>
       <button type="submit" class="at-button">Buscar</button></form>
@@ -261,7 +263,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       const {pasajeros,next}=await request(base+'/pasajeros?'+new URLSearchParams({q,offset}));
       if(!active()||version!==requestVersion) return;
       results.innerHTML=`
-      ${pasajeros.map(p=>`<p><a href="${escape(link({q,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
+      ${pasajeros.map(p=>`<p><a href="${escape(link({...searchParams,id:p.id}))}">${escape(p.apellido)}, ${escape(p.nombre)}</a> · ${escape(p.numero_documento)}
         <br>${escape([p.tutor,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),p.viaje,p.contrato_individual||p.codigo_contrato].filter(Boolean).join(' · '))} · ${p.habilitado?'Habilitado para cobrar':'Cobro no habilitado'}</p>`).join('')||'<p>No encontramos pasajeros.</p>'}
       ${offset?`<a class="at-button at-secondary" href="${escape(link({q,offset:Math.max(0,offset-20)}))}">Anterior</a>`:''}
       ${next===null?'':`<a class="at-button at-secondary" href="${escape(link({q,offset:next}))}">Siguiente</a>`}`;

@@ -568,8 +568,26 @@ async function run() {
     await page.goto(origin+'/admin/#/admin/caja?'+new URLSearchParams({id:unfunded.id}));
     await client.getByText(/falta confirmar su plan. Derivalo a Atención/).waitFor();
     assert.equal(await client.locator('[data-collect]').count(),0);
+    await pool.query(`with nuevas_personas as (
+      insert into personas(numero_documento,nombre,apellido)
+      select (58000000+n)::text,'Pasajero ficticio','Segunda página '||lpad(n::text,2,'0')
+      from generate_series(1,21) n returning id
+    )
+    insert into pasajeros(persona_id,viaje_id)
+    select np.id,p.viaje_id from nuevas_personas np cross join pasajeros p where p.id=$1`,[unfunded.id]);
+    await page.goto(origin+'/admin/#/admin/caja?'+new URLSearchParams({q:'segunda pagina'}));
+    await client.getByRole('link',{name:'Siguiente',exact:true}).click();
+    const passenger=client.getByRole('link',{name:/Segunda página 21/});
+    await passenger.click();
+    await client.getByRole('heading',{name:/Segunda página 21/}).waitFor();
+    await client.getByRole('link',{name:'Volver a buscar'}).click();
+    await passenger.waitFor();
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('offset'),'20');
+    assert.equal(await client.getByRole('searchbox').inputValue(),'segunda pagina');
+    assert.equal(await client.getByRole('link',{name:/Segunda página 01/}).count(),0);
+    console.log('ok | Volver de un pasajero conserva la página de resultados');
     assert.deepEqual(errors,[]);
-    console.log('6/6 aprobados; solo PGlite.');
+    console.log('7/7 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

@@ -2327,3 +2327,6 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   consulta y después de un error. Chrome verificó que el cajero puede
   enviar otra búsqueda con la anterior pendiente, y que la respuesta
   tardía no reemplaza los resultados actuales. Pasaron los seis recorridos.
+- Al abrir un pasajero desde la segunda página y volver a buscar, Caja
+  conserva la consulta y la página. Se verificó con 21 pasajeros
+  ficticios en Chrome. Pasaron los siete recorridos de Caja.
