@@ -1438,3 +1438,14 @@ ambos cambios respondió HTTP 200 en `/admin/`. La demo arrancó con
 `PORT=0 npm run dev -- --libre --nucleo --mora` y datos ficticios.
 Chrome completó las 21 suites de extremo a extremo sobre datos ficticios,
 incluidos adhesión, Caja, Atención, documentos, ficha médica y Mi viaje.
+
+### Autorizaciones del dueño
+
+Las pruebas HTTP verificaron que una refinanciación pendiente conserva la
+cuenta y que la baja requiere aprobar y ejecutar la revisión vigente. El
+registro de la decisión identifica al dueño consultado y al usuario que la
+cargó. Pasaron las 20 pruebas de Atención y la prueba de refinanciación.
+Operaciones distingue salidas activas e inactivas para la elegibilidad de
+viaje. El cierre de adhesiones y la inactividad operativa tienen efectos
+distintos de la cancelación grupal. Queda pendiente definir el tratamiento
+de adhesiones, deudas y devoluciones de un viaje cancelado.

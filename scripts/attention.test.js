@@ -128,6 +128,9 @@ test('Atención registra solicitudes de baja y administración documenta la deci
  const authorization=await request(path+'/'+written.id+'/decision',{...decision,estado:'autorizada'},admin);
  assert.equal(authorization.status,200);
  const {solicitud}=await authorization.json();
+ assert.equal(solicitud.nombre_autoriza,decision.nombreAutoriza);
+ assert.equal(solicitud.decidida_por,'admin');
+ assert.ok(solicitud.decidida_en);
  assert.equal(solicitud.cuenta_al_decidir.pagado_centavos,'5000');
  assert.equal(solicitud.cuenta_al_decidir.saldo_centavos,'235000');
  assert.equal((await get('/bajas?estado=autorizada')).rows[0].id,written.id);
@@ -212,6 +215,7 @@ test('la baja exige la revisión vigente aprobada, cancela deuda futura y conser
  const executionData={liquidacionId:current.id,ejecucionConfirmada:true};
  await assert.rejects(pool.query("update pasajeros set estado='baja' where id=$1",[pax]),/liquidación aprobada/);
  assert.equal((await request(executionPath,executionData,admin)).status,409);
+ assert.equal((await get('/pasajeros/'+pax)).pasajero.estado,'activo');
  assert.equal((await request(reviewPath,{...approvalData,liquidacionId:older.id},admin)).status,409);
  assert.equal((await request(reviewPath,approvalData)).status,403);
  assert.equal((await request(reviewPath,{...approvalData,autorizacionConfirmada:false},admin)).status,400);
