@@ -177,7 +177,8 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     }
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       select gen_random_uuid(),timestamp with time zone '2027-08-02 02:00Z','ficticio','{}',
-        timestamp with time zone '2027-08-02 02:59Z','ficticio',$1::jsonb from generate_series(1,22)`,
+        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then $1::jsonb-'ingresosPorUnidad' else $1::jsonb end
+      from generate_series(1,22) n`,
       [JSON.stringify(history[0].arqueo)]);
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       values(gen_random_uuid(),'2027-08-02 02:55Z','ficticio','{}','2027-08-02 03:00Z','ficticio',$1::jsonb)`,
@@ -192,6 +193,11 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(new Set([...first.cierres,...second.cierres].map(row=>row.id)).size,22);
     assert.ok([...first.cierres,...second.cierres].every(row=>new Date(row.cerrada_en).toISOString()==='2027-08-02T02:59:00.000Z'));
     assert.deepEqual(first.resumen,second.resumen);
+    assert.deepEqual(first.ingresosPorUnidad,second.ingresosPorUnidad);
+    const qrByUnit=first.ingresosPorUnidad.filter(row=>row.medio==='qr');
+    assert.equal(qrByUnit.find(row=>row.unidad==='sin_desglose').centavos,'3321');
+    assert.equal(qrByUnit.find(row=>row.unidad!=='sin_desglose').centavos,String(3321*21));
+
     assert.deepEqual(first.arqueos,second.arqueos);
     assert.deepEqual(first.arqueos,[
       {moneda:'ARS',cierres:22,sobrante:'0',faltante:'132'},
@@ -206,7 +212,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(first.resumen.find(row=>row.moneda==='USD'),{
       moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),devoluciones:'0'
     });
-    assert.deepEqual(first.cierres[0].arqueo,history[0].arqueo);
+    assert.ok([...first.cierres,...second.cierres].some(row=>!Object.hasOwn(row.arqueo,'ingresosPorUnidad')));
 
     const session=await call('/api/admin/login',{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD});
     assert.equal(session.status,200);

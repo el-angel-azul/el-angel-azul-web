@@ -214,15 +214,26 @@ function expenseList(rows) {
     ${row.actor ? ` · ${escape(row.actor)}` : ''}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>`;
 }
 
+const unitNames={turismo:'Turismo tradicional',estudiantil:'Estudiantil',sin_desglose:'Cierre sin desglose'};
+
+function incomeByUnit(rows,title='Ingresos por unidad') {
+  if (!rows?.length) return '';
+  return `<details><summary>${escape(title)}</summary>
+    <ul>${rows.map(row=>`<li>${escape(unitNames[row.unidad] || row.unidad)} ·
+      ${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>
+  </details>`;
+}
+
 function closedSession(session) {
   const {arqueo} = session;
   const income = arqueo.ingresos.map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
-  return `<details>
+  return `<details data-cash-closed>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
     <p>Caja abierta el ${escape(date(session.abierta_en))} por ${escape(session.abierta_por)}.</p>
     ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
     <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
+    ${incomeByUnit(arqueo.ingresosPorUnidad)}
     <h4>Egresos</h4>${expenseList(arqueo.egresos)}
     <h4>Devoluciones</h4>${refundList(arqueo.devoluciones)}
   </details>`;
@@ -267,8 +278,8 @@ function bindHistory(panel) {
     try {
       const query = new URLSearchParams(filters);
       query.set('pagina',page);
-      const {cierres,pagina,haySiguiente,resumen,arqueos,correcciones} = await request('/cierres?'+query);
-      results.innerHTML = `${closedSummary(resumen)}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones} = await request('/cierres?'+query);
+      results.innerHTML = `${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
@@ -306,6 +317,7 @@ export async function mountCashRegister(root, onSession, { panel } = {}) {
           ${cashCountTable(actual.inicial, actual.esperado)}
           <h3>Ingresos registrados</h3>
           ${actual.ingresos.length ? `<ul>${actual.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>` : '<p>Todavía no hay ingresos vinculados.</p>'}
+          ${incomeByUnit(actual.ingresosPorUnidad)}
           <h3>Egresos de efectivo</h3>
           ${expenseList(actual.egresos)}
           <form data-cash-action="/egreso" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
@@ -357,7 +369,9 @@ export async function mountCashRegister(root, onSession, { panel } = {}) {
           </fieldset></form>
           <div data-cash-history-results aria-live="polite"></div>
         </details>`;
-      bindHistory(root.querySelector('[data-cash-history]'));
+      const historyPanel=root.querySelector('[data-cash-history]');
+      bindHistory(historyPanel);
+      if (panel==='cierres') historyPanel.open=true;
       const proofPanel = root.querySelector('[data-cash-proofs]');
       proofPanel.ontoggle = () => {
         if (proofPanel.open) void showPaymentEvidence(proofPanel.querySelector('div'));

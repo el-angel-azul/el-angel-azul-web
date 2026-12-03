@@ -112,6 +112,12 @@ async function capture(page,name) {
     assert.equal(new Set(links).size,links.length);
     assert.equal(await loginPage.locator('.admin-shell-header a[href="#/admin/configuracion"]').count(),1);
   });
+  await caso('Inicio abre directamente el informe de cierres de Caja',async()=>{
+    await loginPage.getByRole('link',{name:'Informe de cierres de Caja',exact:true}).click();
+    const history=loginPage.locator('[data-cash-history][open]');
+    await history.getByRole('button',{name:'Buscar cierres'}).waitFor();
+    await history.getByText('No hay cierres para estas fechas.').waitFor();
+  });
   await loginContext.close();
   const context=await browser.newContext();
   await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
