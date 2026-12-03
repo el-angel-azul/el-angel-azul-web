@@ -9,9 +9,10 @@ const accounts=require('../lib/student-accounts');
 const portal=require('../lib/passenger-portal');
 const ledger=require('../lib/payments-ledger');
 const cash=require('../lib/cash-register');
+const medical=require('../lib/medical-record');
 const {generate}=require('../lib/payment-receipt');
 
-test('una copia ficticia restaura chequera, comprobantes y arqueo cerrado',async()=>{
+test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica',async()=>{
   const origen=await crearPoolLocal();
   let restaurado;
   try {
@@ -34,6 +35,16 @@ test('una copia ficticia restaura chequera, comprobantes y arqueo cerrado',async
     const sesion=await portal.consume(acceso);
     const {rows:[ajeno]}=await origen.query('select id from pasajeros where id<>$1 limit 1',[pasajeroId]);
     await origen.query('delete from pasajero_responsables where pasajero_id=$1 and responsable_id=$2',[ajeno.id,tutor.id]);
+    const negative={tiene:false,detalle:''};
+    const fichaMedica=await medical.save(pasajeroId,{
+      revision:0,consentimiento:true,
+      datos:{
+        grupoSanguineo:'No sé',cobertura:{tipo:'sin_cobertura'},
+        contactos:[{nombre:'Contacto ficticio de respaldo',parentesco:'Madre',telefono:'3795550123'}],
+        alergias:negative,medicacion:negative,dieta:negative,cirugias:negative,limitaciones:negative,
+        condiciones:['asma'],vacunaAntitetanica:'no_sabe',autorizaciones:{atencionUrgencia:true}
+      }
+    },{admin:'admin'});
     const copia=await origen.copiaLocal();
 
     restaurado=await crearPoolLocal({copia});
@@ -50,6 +61,11 @@ test('una copia ficticia restaura chequera, comprobantes y arqueo cerrado',async
     assert.equal(identidad.responsable_id,tutor.id);
     await portal.owns(identidad,pasajeroId);
     await assert.rejects(portal.owns(identidad,ajeno.id),{statusCode:404});
+    assert.deepEqual(await medical.read(pasajeroId,{identity:identidad}),fichaMedica);
+    const fichaPdf=await medical.pdf(pasajeroId,{identity:identidad});
+    assert.ok(fichaPdf.nombreArchivo.endsWith('.pdf'));
+    assert.equal(Buffer.from(fichaPdf.bytes).subarray(0,5).toString(),'%PDF-');
+    await assert.rejects(medical.pdf(ajeno.id,{identity:identidad}),{statusCode:404});
     await assert.rejects(portal.consume(acceso),{statusCode:401});
     const {rows:auditoria}=await restaurado.query(`select accion,actor_username from eventos_administrativos
       where entidad='caja' and entidad_id=$1 order by accion`,[turno.id]);

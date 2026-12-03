@@ -2397,3 +2397,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   del permiso reciben 403. Pasó en PGlite y PostgreSQL descartable.
 - Los roles definitivos de Gerencia y Administración y Contabilidad
   siguen pendientes de confirmación de la agencia.
+
+### Recuperación de la ficha médica desde una copia local
+
+- La restauración ficticia de PGlite conserva el contenido y la versión
+  de la ficha médica. La sesión restaurada descarga el PDF propio y
+  recibe 404 para el pasajero ajeno. El mismo recorrido recupera la
+  chequera, los comprobantes, el arqueo y la auditoría del turno.
