@@ -2255,3 +2255,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   pasajero en revisión por Administración en el control de salida.
   La vista de Operaciones conserva la privacidad de los importes.
   Pasaron los tres recorridos de Operaciones con datos ficticios.
+- Administración puede desplegar el listado de feriados guardados
+  junto a la vigencia y el fin de cobertura de cada regla. En Chrome
+  se guardaron fechas ficticias repetidas y desordenadas y se verificó
+  que el calendario muestra cada fecha una sola vez, en orden.
+  Pasaron los once casos de Cuentas.

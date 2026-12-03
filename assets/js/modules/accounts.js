@@ -73,7 +73,11 @@
         try {
           const {reglas} = await request(path);
           if (!panel.isConnected || current!==ruleRequest) return;
-          panel.innerHTML = `<ul>${reglas.map(row=>`<li>Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}</li>`).join('')}</ul>
+          panel.innerHTML = `${reglas.length?`<ul>${reglas.map(row=>`<li>
+            Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}
+            ${row.feriados?.length?`<details><summary>Feriados registrados (${row.feriados.length})</summary>
+            <ul>${row.feriados.map(holiday=>`<li>${escape(holiday)}</li>`).join('')}</ul></details>`:
+              '<span> · Sin feriados registrados</span>'}</li>`).join('')}</ul>`:'<p>Todavía no hay reglas de mora para este contrato.</p>'}
             <form data-mora-rule class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
               <label>Vigencia desde<input type="date" name="vigenteDesde" required></label>
               <label>Calendario verificado hasta<input type="date" name="calendarioHasta" required></label>

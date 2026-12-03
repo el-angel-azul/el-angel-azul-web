@@ -49,6 +49,21 @@ async function seed(context){
  await caso('Editar el plan conserva el calendario y el precio de la cuenta ya confirmada',async()=>{
   await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('120');await form.locator('[name="monto_0"]').fill('60');await form.locator('[name="monto_1"]').fill('60');await form.locator('[type="submit"]').click();await widget.locator('[data-account-condition-message]').filter({hasText:'Condiciones guardadas'}).waitFor();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.match(await widget.locator('.admin-account-table tbody tr').first().innerText(),/40,00/);
  });
+ await caso('Mora permite revisar los feriados guardados en el calendario del contrato',async()=>{
+  const panel=widget.locator('[data-mora-config]');
+  await panel.evaluate(node=>node.open=true);
+  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
+  const rule=panel.locator('[data-mora-rule]');
+  await panel.getByText('Todavía no hay reglas de mora para este contrato.').waitFor();
+  await rule.locator('[name=vigenteDesde]').fill('2027-01-01');
+  await rule.locator('[name=calendarioHasta]').fill('2027-12-31');
+  await rule.locator('[name=feriados]').fill('2027-03-10\n2027-02-10\n2027-02-10');
+  await rule.getByRole('button',{name:'Guardar regla de mora'}).click();
+  await panel.getByText('Feriados registrados (2)',{exact:true}).click();
+  assert.deepEqual(await panel.locator('[data-mora-rules] details li').allTextContents(),
+    ['2027-02-10','2027-03-10']);
+  await panel.evaluate(node=>node.open=false);
+ });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
   await page.setViewportSize({width,height:960});await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const geometry=await widget.evaluate(node=>({pageOverflow:document.documentElement.scrollWidth>innerWidth+1,small:[...node.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).length,cut:[...node.querySelectorAll('input,select')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1);}).map(n=>n.name)}));assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));assert.equal(geometry.small,0,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await widget.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cuentas-'+width+'.png')});}
  });
