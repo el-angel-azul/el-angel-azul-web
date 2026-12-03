@@ -123,6 +123,7 @@ async function capture(page,name) {
     for(const route of routes) await caso(`${width}px: ${route||'resumen'}`,async()=>{
       await page.goto(base+'/#/admin'+(route?'/'+route:''));
       await page.locator('.admin-main').waitFor();
+      if(route==='colegios') await page.locator('.admin-colegios-table tbody tr').first().waitFor();
       await checkLayout(page,width);
       if(width<=900){
         assert.equal(await page.locator('.admin-sidebar nav').isVisible(),false);
@@ -352,6 +353,16 @@ async function capture(page,name) {
     await page.locator('[data-admin-pasajeros-form]').waitFor();
     await checkLayout(page,width);
     await page.locator('[data-admin-pasajeros-cancel]').first().click();
+  });
+  await caso('Configuración consulta y filtra los eventos de auditoría',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion');
+    await page.getByRole('link',{name:'Consultar auditoría'}).click();
+    await page.getByRole('heading',{name:'Auditoría',exact:true}).waitFor();
+    await page.getByLabel('Entidad',{exact:true}).fill('colegios');
+    await page.getByRole('button',{name:'Buscar cambios'}).click();
+    const rows=page.getByRole('table',{name:'Eventos registrados'}).locator('tbody tr');
+    await rows.first().getByRole('cell',{name:'colegios',exact:true}).waitFor();
+    assert.ok((await rows.allTextContents()).every(text=>text.includes('colegios')));
   });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);

@@ -3120,6 +3120,7 @@
               <div>
                 <h1>Estado del sistema</h1>
                 <span>Información operativa. Las credenciales se administran de forma privada en el servidor.</span>
+                <a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria">Consultar auditoría</a>
               </div>
               <span class="admin-system-badge is-online">
                 <i aria-hidden="true"></i>
@@ -9345,6 +9346,15 @@ ${renderTutorReviewForm(tutor)}
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
             bindAdminShell();
             await mountPortfolio(root.querySelector("[data-portfolio]"),currentHashParams());
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
+            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=1");
+            if (currentPath()!==path || currentHashParams().get("vista")!=="auditoria") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel"></section>');
+            bindAdminShell();
+            await mountAdminAudit(root.querySelector("[data-audit]"),currentHashParams());
             return;
           }
           await hydrateGoogleSheetsData();

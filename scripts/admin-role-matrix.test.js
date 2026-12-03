@@ -28,6 +28,11 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       agencia:'/api/google-sheets?sheet=COLEGIOS',
       admin:'/api/admin/finanzas/cartera'
     };
+    const record=require('node:crypto').randomUUID();
+    await pool.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
+      select 'ficha_medica',$1,'guardar','familia:identificador-ficticio','{"nota":"Detalle privado ficticio"}'::jsonb
+      from generate_series(1,42)`,[record]);
+    assert.equal((await fetch(origin+'/api/admin/auditoria')).status,401);
     const profiles=[
       ['admin','admin'],['agente1','atencion'],['agente2','caja'],
       ['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia']
@@ -41,6 +46,21 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
       const get=path=>fetch(origin+path,{headers});
       assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      const audit='/api/admin/auditoria?entidad=Ficha+medica&registro='+record;
+      const first=await get(audit);
+      assert.equal(first.status,role==='admin'?200:403);
+      if(role==='admin') {
+        const {eventos,siguiente}=await first.json();
+        assert.equal(eventos.length,40);
+        assert.equal(eventos[0].usuario,'Familia');
+        assert.deepEqual(Object.keys(eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','usuario']);
+        const next=await (await get(audit+'&antes='+siguiente)).json();
+        assert.equal(next.eventos.length,2);
+        assert.equal(new Set([...eventos,...next.eventos].map(event=>event.id)).size,42);
+        assert.equal(next.siguiente,null);
+        assert.equal((await get('/api/admin/auditoria?registro=invalido')).status,400);
+      }
+
       for(const [owner,path] of Object.entries(routes)) {
         const allowed=role===owner||role==='admin'||(role==='agencia'&&['caja','operaciones'].includes(owner));
         const response=await get(path);

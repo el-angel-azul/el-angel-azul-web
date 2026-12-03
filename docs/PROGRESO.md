@@ -855,3 +855,15 @@ transacción sobre el libro de Caja.
 
 Suite local 337/337 y Caja en Chrome 3/3. Se comprobaron el rango
 inclusivo, el total independiente de la página y el importe en USD.
+
+### Consulta de auditoría en Configuración
+
+Administración puede buscar eventos por entidad, acción e identificador
+del registro. El historial usa un cursor por identificador de evento
+y muestra la fecha local, el actor y la acción. La consulta omite los
+detalles internos guardados en cada evento. Las operaciones de una
+familia se identifican como Familia en esta pantalla.
+
+Suite local 337/337 y panel en Chrome 74/74. Verificados el acceso
+exclusivo, los filtros, dos páginas sin duplicados y la omisión del
+contenido privado.

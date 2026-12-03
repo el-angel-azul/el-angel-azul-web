@@ -1774,6 +1774,12 @@ function createAppServer() {
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
+      if (url.pathname==='/api/admin/auditoria' && req.method==='GET') {
+        if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar la auditoría.'});
+        if (attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede consultar la auditoría.'});
+        if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'La auditoría requiere la base habilitada.'});
+        return json(res,200,{ok:true,...await require('./lib/admin-audit').list(url.searchParams)});
+      }
       if (url.pathname==='/api/admin/inicio-estudiantil' && req.method==='GET') {
         if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el tablero.'});
         if (attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Tu cuenta no tiene acceso al tablero general.'});
