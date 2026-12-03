@@ -106,7 +106,21 @@ async function seed(context){
  });
  await caso('La familia ve la suspensión, la rehabilitación pendiente y su resolución',async()=>{
   const notice=client.locator('.portal-payment-notice');
+  async function compareMora(estado,vencidoCentavos) {
+   const responses=await Promise.all([
+    admin.request.get(`${base}/api/admin/caja/pasajeros/${pax[0]}`),
+    admin.request.get(`${base}/api/admin/atencion/pasajeros/${pax[0]}`),
+    family.request.get(`${base}/api/portal/pasajeros/${pax[0]}/cuenta`)
+   ]);
+   assert.deepEqual(responses.map(response=>response.status()),[200,200,200]);
+   const [cash,attention,portal]=await Promise.all(responses.map(response=>response.json()));
+   for (const mora of [cash.mora,attention.cuenta.mora,portal.mora]) {
+    assert.equal(mora.estado,estado);
+    assert.equal(mora.vencido_centavos,vencidoCentavos);
+   }
+  }
   await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
+  await compareMora('suspendido','4000');
   assert.match(await notice.innerText(),/40,00/);
   assert.doesNotMatch(await notice.innerText(),/65,00/);
   assert.match(await notice.innerText(),/solo las cuotas vencidas, sin recargo/);
@@ -121,10 +135,12 @@ async function seed(context){
   await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'40'},'admin');
   await client.reload();
   await notice.getByRole('heading',{name:'Falta la rehabilitación del viaje'}).waitFor();
+  await compareMora('pendiente_rehabilitacion','0');
   await accounts.rehabilitate(pax[0],{motivo:'Cuota vencida ficticia acreditada'},'admin');
   await client.reload();
   await client.locator('[data-portal-balance]').waitFor();
   assert.equal(await notice.count(),0);
+  await compareMora('al_dia','0');
  });
  await caso('El tutor adjunta un comprobante y Caja lo vincula a una transferencia conciliada',async()=>{
   const objects=new Map();

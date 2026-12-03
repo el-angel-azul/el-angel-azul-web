@@ -1564,3 +1564,6 @@ Mi viaje usa el saldo vencido calculado por el servidor cuando existe.
 Chrome verificó que una cuota ficticia de $40 con segundo importe de
 $65 sigue mostrando $40 para rehabilitar. Pasaron Portal, Caja y Atención
 mora con datos ficticios.
+La suite de Mi viaje coteja por HTTP el saldo vencido y estado de la misma
+cuenta en Caja, Atención y Portal, antes del cobro, tras imputarlo y tras
+la rehabilitación. Pasaron las 19 comprobaciones con datos ficticios.
