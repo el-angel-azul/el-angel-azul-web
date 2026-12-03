@@ -1930,3 +1930,12 @@ bloqueado por mora y lo mantuvo bloqueado después de imputar el pago
 de las cuotas vencidas. Al rehabilitarlo desde Caja, desapareció el
 bloqueo financiero y se mantuvo la revisión de la ficha médica.
 Pasaron las suites de Caja y Operaciones.
+
+### Caso ficticio de Ventas
+
+La demo con `--perfil=vendedor --nucleo` incluye una oportunidad
+asignada al vendedor local, con su primer contacto, una reunión próxima
+y una propuesta pendiente de aprobación. Se generó con las mismas
+operaciones que usa Comercial. Se comprobó que el vendedor puede ver
+su caso y que Caja permanece fuera de su acceso. La demo quedó en
+el puerto 53185. Pasaron las 349 pruebas.

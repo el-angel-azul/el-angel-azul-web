@@ -83,3 +83,18 @@ test("la demo permite revisar Caja con el perfil y los permisos reales del módu
     assert.equal((await fetch(local.base + "/api/admin/atencion/inicio")).status, 403);
   } finally { await local.close(); }
 });
+
+test("la demo de Ventas ofrece una reunión y una propuesta ficticias con el perfil vendedor", async () => {
+  const local = await abrirLocal("--perfil=vendedor","--nucleo");
+  try {
+    const identity=await (await fetch(local.base+"/api/admin/me")).json();
+    assert.equal(identity.role,"vendedor");
+    const {rows}=await(await fetch(local.base+"/api/admin/comercial")).json();
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].titulo,"Propuesta ficticia para sexto");
+    const {reuniones,propuestas}=await(await fetch(local.base+"/api/admin/comercial/"+rows[0].id)).json();
+    assert.equal(reuniones[0].estado,"programada");
+    assert.equal(propuestas[0].revision,1);
+    assert.equal((await fetch(local.base+"/api/admin/caja")).status,403);
+  } finally { await local.close(); }
+});

@@ -28,6 +28,7 @@ if (usuarioLocal === "agente1") {
 }
 process.env.PORT = String(PORT);
 
+const { randomUUID } = require("node:crypto");
 const db = require("../lib/db");
 const { crearPoolLocal } = require("./helpers/pglite-pool");
 
@@ -115,7 +116,31 @@ async function sembrar(pool) {
   require("../lib/documents").__test.setStorage(fakeStorage());
   require("../lib/catalog-media").__test.setStorage(fakeStorage());
   await sembrar(pool);
-  if (process.argv.includes("--nucleo")) await require("./helpers/demo-estudiantil").seedStudentDemo(pool, {withDeparture:true,withDelinquency:process.argv.includes("--mora")});
+  if (process.argv.includes("--nucleo")) {
+    await require("./helpers/demo-estudiantil").seedStudentDemo(pool, {
+      withDeparture:true, withDelinquency:process.argv.includes("--mora")
+    });
+    if (perfil === "vendedor") {
+      const commercial = require("../lib/student-commercial");
+      const {rows:[grupo]} = await pool.query("select colegio_id from grupos where legacy_id='demo-vcp-grupo'");
+      const session = {user:usuarioLocal, role:perfil};
+      const opportunity = await commercial.create({
+        id:randomUUID(), colegioId:grupo.colegio_id, titulo:"Propuesta ficticia para sexto",
+        detalle:"El colegio consultó presencialmente por un viaje de egresados."
+      },session,[usuarioLocal]);
+      const day = new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+      await commercial.recordMeeting(opportunity.id,null,{
+        id:randomUUID(), fechaHora:day+"T10:00", lugar:"Oficina de prueba",
+        detalle:"Revisar destinos, fechas y alcance con el colegio."
+      },session);
+      await commercial.saveProposal(opportunity.id,{
+        id:randomUUID(), revision:0, titulo:"Villa Carlos Paz · Propuesta ficticia",
+        alcance:"Viaje estudiantil con alojamiento y excursiones de prueba.",
+        condiciones:"Borrador ficticio pendiente de aprobación.",
+        vigenteHasta:day
+      },session);
+    }
+  }
   const server = require("../server").createAppServer();
   if (accesoLibre) {
     // La autenticación normal del servidor se conserva. Solo este adaptador
@@ -177,6 +202,7 @@ async function sembrar(pool) {
     console.log(accesoLibre ? `Acceso local con perfil ${perfil} y datos ficticios.` : "Acceso con la cuenta local de prueba.");
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
     if (process.argv.includes("--nucleo")) {
+      if (perfil === "vendedor") console.log("Comercial: abrí Propuesta ficticia para sexto para revisar la reunión y el borrador.");
       if ([null,"admin","atencion"].includes(perfil)) {
         console.log("Atención: buscá el contrato 66727. Mateo está pendiente de aprobación.");
       }
