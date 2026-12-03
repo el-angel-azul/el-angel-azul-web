@@ -977,3 +977,7 @@ Mi viaje muestra las fechas de la salida asignada. Si la fecha de regreso de esa
 ### Itinerario después de reprogramar una salida
 
 Operaciones ve cuántas actividades del itinerario vigente quedaron fuera de las nuevas fechas. El aviso usa la misma regla con la que el servidor valida el guardado. En Chrome se verificó que la revisión incompatible se conserva, el guardado exige corregir la fecha y el aviso desaparece al guardar la revisión corregida. Pasaron las tres comprobaciones de Operaciones y los 13 tests de organización académica.
+
+### Estado de logística en el calendario de salidas
+
+La agenda muestra si cada salida tiene ficha de logística y si su itinerario requiere revisar las fechas. La consulta lee la última revisión de los contingentes de la página y conserva el alcance de los permisos. En Chrome, una salida ficticia pasó por los estados Sin ficha, Revisar fechas y Ficha cargada. Pasaron las tres comprobaciones de Operaciones y los 13 tests de organización académica.

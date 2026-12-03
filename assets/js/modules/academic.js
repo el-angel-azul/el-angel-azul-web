@@ -284,6 +284,7 @@
         query.set('offset',offset);
         return route+'?'+query;
       };
+      const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
       root.innerHTML=`<h1>Operaciones</h1><h2>Calendario de salidas</h2>
         <form class="academic-toolbar">
@@ -299,11 +300,11 @@
           <tbody>${destinos.map(row=>`<tr><td>${escape(row.destino)}</td><td>${row.salidas}</td><td>${row.activos}</td></tr>`).join('')}</tbody>
         </table></div>`:''}
         ${salidas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-          <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Ocupación</th><th>Documentación pendiente</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Salida</th><th>Fecha</th><th>Regreso</th><th>Ocupación</th><th>Documentación pendiente</th><th>Logística</th><th>Estado</th></tr></thead>
           <tbody>${salidas.map(row=>`<tr><td><a href="${route}?${new URLSearchParams({salida:row.id})}">${escape(row.nombre)}</a>
             <span>${escape(row.titulo)}</span><a href="${route}?${new URLSearchParams({salida:row.id,seccion:'logistica'})}">Logística</a></td><td>${escape(row.fecha_salida||'Por confirmar')}</td>
             <td>${escape(row.fecha_regreso||'Por confirmar')}</td><td>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
-              ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes}</td>
+              ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</td><td>${row.pendientes}</td><td>${escape(logisticsStatus[row.logistica])}</td>
             <td>${row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'}</td></tr>`).join('')}</tbody>
         </table></div>`:'<p>No hay salidas con estos filtros.</p>'}
         ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(link(previous))}">Anterior</a>`:''}

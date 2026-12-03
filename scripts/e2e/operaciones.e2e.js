@@ -45,6 +45,7 @@ async function run(){
     const operations=page.locator('[data-operations]');
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
     assert.match(await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
+    await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
     await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).click();
     const control=operations.locator('[data-departure-result]');
     const passenger=control.getByRole('row').filter({hasText:'Lucía Demo Villa Carlos Paz'});
@@ -92,7 +93,10 @@ async function run(){
       'update contingentes set fecha_salida=fecha_salida+1,fecha_regreso=fecha_regreso+1 where id=$1 returning fecha_salida::text',
       [departure.id]
     );
-    await page.reload();
+    await operations.getByRole('link',{name:'Volver a salidas'}).click();
+    const departureRow=operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'});
+    await departureRow.getByText('Revisar fechas',{exact:true}).waitFor();
+    await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
     const outOfRange=operations.getByText('Hay 1 actividad fuera de las fechas de la salida.',{exact:false});
     await outOfRange.waitFor();
     await operations.getByText('Editar logística',{exact:true}).click();
@@ -105,6 +109,9 @@ async function run(){
     await operations.getByText(/Revisión 2 · agente4/).waitFor();
     console.log('ok | Logística guarda itinerario, persiste y conserva ambas revisiones');
 
+    await operations.getByRole('link',{name:'Volver a salidas'}).click();
+    await departureRow.getByText('Ficha cargada',{exact:true}).waitFor();
+    await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
     const pdf=await PDFDocument.create();
     pdf.addPage();
     const file=Buffer.from(await pdf.save());
