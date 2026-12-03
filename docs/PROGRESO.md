@@ -1862,3 +1862,12 @@ ficticios. La demo de esa versión quedó abierta en
 público de colegios, el contrato 66727 en Atención y la descarga de
 una chequera de esa misma cuenta. La comparación del panel autenticado
 publicado y las validaciones empresariales siguen pendientes.
+
+### Contrato en el comprobante de cobro
+
+El comprobante estudiantil identifica el contrato individual cuando
+existe y el grupal para registros sin número individual. Chrome verificó
+el mismo número dentro de los PDF de Caja y Mi viaje para un cobro
+ficticio. Atención también pudo descargar un comprobante de un viaje
+mixto. Se revisó un recibo renderizado con cobro en USD y equivalente
+en ARS. Pasaron 347 pruebas y las suites de Caja y alta presencial.

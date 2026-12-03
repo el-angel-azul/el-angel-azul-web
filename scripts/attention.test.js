@@ -502,6 +502,10 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
   `/api/admin/atencion/contratos/${contract}`,
   `/api/admin/caja/pasajeros/${passengerId}`
  ]) assert.equal((await request(path,null,admin)).status,200,path);
+ const {rows:[payment]}=await pool.query('select id from pagos_manuales where pasajero_id=$1 limit 1',[pax]);
+ const receipt=await request(`/api/admin/atencion/pasajeros/${pax}/pagos/${payment.id}/comprobante.pdf`,null,admin);
+ assert.equal(receipt.status,200);
+ assert.equal(receipt.headers.get('content-type'),'application/pdf');
  const afterDashboard=await (await request('/api/admin/inicio-estudiantil',null,admin)).json();
  assert.deepEqual(afterDashboard.indicadores,beforeDashboard.indicadores);
  const {rows:[enrollment]}=await pool.query('select inscripcion_codigo from contratos where id=$1',[contract]);

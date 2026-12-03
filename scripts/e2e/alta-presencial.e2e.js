@@ -158,7 +158,8 @@ async function run(){
     const receiptPath=await receipt.getAttribute('href');
     const pdf=await cashier.request.get(origin+receiptPath);
     assert.equal(pdf.status(),200);
-    assert.equal((await pdf.body()).subarray(0,5).toString(),'%PDF-');
+    const cashBytes=await pdf.body();
+    assert.equal(cashBytes.subarray(0,5).toString(),'%PDF-');
     await page.reload();
     await page.getByText('Primer cobro de alta presencial',{exact:true}).waitFor();
     const closing=desk.locator('[data-cash-action="/cerrar"]');
@@ -191,7 +192,17 @@ async function run(){
     assert.equal(portalReceiptPath.split('/').slice(-2).join('/'),receiptPath.split('/').slice(-2).join('/'));
     const portalPdf=await portal.request.get(origin+portalReceiptPath);
     assert.equal(portalPdf.status(),200);
-    assert.equal((await portalPdf.body()).subarray(0,5).toString(),'%PDF-');
+    const portalBytes=await portalPdf.body();
+    assert.equal(portalBytes.subarray(0,5).toString(),'%PDF-');
+    const {PDFDocument,decodePDFRawStream}=require('pdf-lib');
+    const contractLine=Buffer.from('Contrato individual: '+collecting.contrato_individual,'latin1').toString('hex').toUpperCase();
+    for(const bytes of [cashBytes,portalBytes]) {
+      const pdf=await PDFDocument.load(bytes);
+      const page=pdf.getPage(0);
+      const streams=page.node.Contents().asArray();
+      const content=streams.map(ref=>Buffer.from(decodePDFRawStream(pdf.context.lookup(ref)).decode()).toString()).join('');
+      assert.ok(content.includes(contractLine));
+    }
     await portal.close();
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
