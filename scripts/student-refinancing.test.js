@@ -1,0 +1,79 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-refinanciacion-local-42'});
+const db=require('../lib/db');
+const accounts=require('../lib/student-accounts');
+const ledger=require('../lib/payments-ledger');
+const {crearPoolLocal}=require('./helpers/pglite-pool');
+const {seedStudentDemo}=require('./helpers/demo-estudiantil');
+const {createAppServer}=require('../server');
+
+test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas de la cuenta vigente',async()=>{
+ const pool=await crearPoolLocal();
+ db.__test.setPool(pool);
+ const server=createAppServer();
+ try {
+  await seedStudentDemo(pool);
+  const {rows:[payment]}=await pool.query("select id,pasajero_id from pagos_manuales where monto_centavos=67500000 limit 1");
+  const id=payment.pasajero_id;
+  const before=await accounts.summary(id);
+  const original=before.cuotas[0].id;
+  const path='/api/admin/atencion/pasajeros/'+id+'/refinanciaciones';
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  let cookie;
+  async function call(path,body){
+   const r=await fetch(base+path,body?{method:'POST',headers:{Origin:base,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(body)}
+    :{headers:cookie?{Cookie:cookie}:{}});
+   return r;
+  }
+  cookie=(await call('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD})).headers.get('set-cookie').split(';')[0];
+  const requestId=randomUUID();
+  assert.equal((await call(path,{id:requestId,motivo:'La familia pide un plan actualizado'})).status,201);
+  const {oferta}=await (await call(path)).json();
+  const plan=oferta.planes.find(row=>row.cuotas===6);
+  const decision=await call(path+'/'+requestId+'/decision',{estado:'autorizada',confirmada:true,autoridad:'Dueño ficticio',
+    decision:'Autorización ficticia',planId:plan.id,huella:plan.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos});
+  assert.equal(decision.status,200,await decision.clone().text());
+  const activation=path+'/'+requestId+'/aplicar';
+  assert.equal((await call(activation,{confirmada:false})).status,400);
+  const applied=await Promise.all([0,1].map(()=>call(activation,{confirmada:true})));
+  for(const response of applied) assert.ok([200,201].includes(response.status),await response.clone().text());
+  assert.deepEqual(applied.map(r=>r.status).sort(),[200,201]);
+  const after=await accounts.summary(id);
+  assert.equal(after.cuenta.revision_cuenta,2);
+  assert.equal(after.cuenta.plan_id,plan.id);
+  assert.equal(after.pagado_centavos,'67500000');
+  assert.equal(after.saldo_centavos,'81300000');
+  assert.equal(after.sin_imputar_centavos,'0');
+  assert.equal(after.cuotas.reduce((sum,q)=>sum+BigInt(q.credito_arrastrado_centavos),0n),67500000n);
+  const {rows:previous}=await pool.query('select id,credito_arrastrado_centavos from cuotas_pasajeros where cuenta_id=$1 order by numero',[before.cuenta.id]);
+  assert.deepEqual(previous.map(q=>q.id),before.cuotas.map(q=>q.id));
+  assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos where pago_id=$1 and cuota_id=$2',[payment.id,original])).rows[0].n,1);
+  const listed=(await accounts.list()).filter(row=>row.pasajero_id===id);
+  assert.equal(listed.length,1);
+  assert.equal(listed[0].saldo_centavos,after.saldo_centavos);
+  const statement=await require('../lib/attention').contractStatement(before.cuenta.contrato_id);
+  assert.equal(statement.total,'458400000');
+  assert.equal(statement.cuentas,3);
+  const originalPayment=await ledger.receipt(payment.id);
+  await assert.rejects(ledger.annul(payment.id,{version:originalPayment._version,motivo:'Corrección ficticia'},'admin'),/refinanciación aplicada/);
+  const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-01',medio:'efectivo',
+    monto:'50',concepto:'Nuevo cobro ficticio'},'admin');
+  const quota=after.cuotas.find(row=>BigInt(row.pendiente_centavos)>0n);
+  await assert.rejects(accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:original,monto:'50'},'admin'),/cuota vigente/);
+  assert.equal((await accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:quota.id,monto:'50'},'admin')).creada,true);
+  const settled=await accounts.summary(id);
+  assert.equal(settled.saldo_centavos,'81295000');
+  assert.equal(settled.sin_imputar_centavos,'0');
+  const {solicitudes,historial}=await (await call(path)).json();
+  assert.equal(solicitudes[0].estado,'aplicada');
+  assert.equal(solicitudes[0].revision_cuenta,2);
+  assert.deepEqual(historial.map(row=>row.revision_cuenta),[1]);
+  assert.equal(historial[0].cuotas[0].acreditado_centavos,'67500000');
+ } finally {
+  if(server.listening) await new Promise(resolve=>server.close(resolve));
+  await pool.close();
+ }
+});

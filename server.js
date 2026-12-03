@@ -1635,13 +1635,17 @@ async function handleAttention(req,res,url) {
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
  }
- const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/decision)?$/i.exec(path);
+ const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/(decision|aplicar))?$/i.exec(path);
  if(refinancingPath) {
-  const [,passengerId,requestId]=refinancingPath;
+  const [,passengerId,requestId,action]=refinancingPath;
   if(req.method==='GET'&&!requestId)return json(res,200,{ok:true,...await refinancing.read(passengerId,{includeOffer:session.role==='admin'})});
   if(req.method==='POST') {
    if(requestId&&session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar la decisión.'});
    const input=await readJsonBody(req,10000);
+   if(action==='aplicar') {
+    const result=await refinancing.apply(passengerId,requestId,input,session.user);
+    return json(res,result.creada?201:200,{ok:true,...result});
+   }
    if(requestId)return json(res,200,{ok:true,solicitud:await refinancing.decide(passengerId,requestId,input,session.user)});
    const result=await refinancing.create(passengerId,input,session.user);
    return json(res,result.creada?201:200,{ok:true,...result});

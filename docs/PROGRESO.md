@@ -534,3 +534,20 @@ Suite local 326/326. En la demo 3101 se consultó en el navegador una
 propuesta ficticia autorizada. La autorización aún no aplica la
 refinanciación. Queda crear el nuevo cronograma vigente sin reemplazar
 las cuotas ni las imputaciones originales.
+
+### Aplicación de una refinanciación
+
+Administración aplica una propuesta autorizada si la cuenta conserva los
+importes revisados. La migración 0044 crea una versión vigente de la
+chequera y mantiene las versiones anteriores. Acredita el principal
+ya pagado desde las primeras cuotas del nuevo cronograma y conserva
+intactas las imputaciones de la chequera original. Los cobros usados
+como crédito no se pueden imputar otra vez ni anular directamente.
+Las consultas de Caja, portal, mora, tablero y cuenta grupal usan la
+versión vigente. Atención puede consultar la chequera anterior.
+La aplicación no reactiva una baja ni registra cobros por su cuenta.
+
+Suite local 327/327. La demo 3102 verificó en el navegador un cambio de
+dos a seis cuotas, con $675.000 acreditados y $813.000 de saldo. Queda
+permitir reemplazar una autorización que haya quedado desactualizada
+por un cobro posterior, conservando la decisión original.
