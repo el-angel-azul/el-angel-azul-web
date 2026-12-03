@@ -2522,3 +2522,12 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   en otro viaje. Administración tampoco puede cambiar ese nombre desde
   la ficha reenviada. La API devuelve 409 y el pasajero anterior mantiene
   su nombre. Pasaron los cinco recorridos con PostgreSQL temporal.
+
+### Verificación integrada de Atención, Caja y Operaciones
+
+- En `7457f78` pasaron las 352 pruebas de Node y las 21 suites de Chrome.
+  Se preparó la copia local `el-angel-azul-local-7457f78` con las
+  dependencias del lockfile y la demo ficticia de los dos sectores.
+- Se abrió en Chrome la bandeja de Atención, la lista de clientes de
+  Caja de Turismo, el padrón documental de Operaciones y Mi viaje
+  desde esa copia. Los archivos históricos oficiales siguen pendientes.
