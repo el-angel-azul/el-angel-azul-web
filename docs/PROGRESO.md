@@ -2640,3 +2640,14 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   se limitó a la estructura del archivo. Hace falta el histórico
   que incluya viajes y grupos, cuotas con vencimientos y movimientos
   de pago, y una copia autorizada del período que se quiere cotejar.
+
+### Copia de entrega reproducible
+
+- La copia `el-angel-azul-entrega-local-1757608` quedó en el espacio
+  de trabajo, creada a partir de los archivos de ese commit y
+  preparada con las dependencias locales. La portada, el panel y
+  la cuenta de prueba respondieron en el puerto 52881.
+- En la copia pasaron 351 pruebas. Las tres comprobaciones que
+  dependen de un repositorio Git se omitieron al validar la copia
+  y ya habían pasado en la rama de trabajo. La demo guarda los
+  datos ficticios en memoria y los recrea al reiniciar.
