@@ -1001,3 +1001,7 @@ Cuando el Excel indica una cuota para un cobro, el contraste verifica el número
 ### Salida asignada en la ficha de Atención
 
 Datos y tutor muestra la salida asignada, su vigencia y las fechas del contingente. Indica si todavía no se asignó salida o si falta confirmar una fecha. En Chrome se comprobó la consulta desde Atención tras dejar inactiva una salida ficticia y retirar su fecha de regreso. También pasaron los 19 tests de Atención.
+
+### Búsqueda del pasajero desde los datos del tutor
+
+Atención encuentra pasajeros por nombre, apellido, DNI o CUIL del responsable vinculado. Los documentos admiten el formato con separadores. También se incorporaron el contrato individual y el número de cliente a la búsqueda. En Chrome se comprobó que el CUIL ficticio con guiones devuelve los tres pasajeros vinculados sin duplicarlos. Pasaron los 19 tests de Atención.

@@ -70,6 +70,13 @@ async function run(){
     await page.reload();
     await profile.getByText('Inactiva',{exact:true}).waitFor();
     await profile.getByText('A confirmar',{exact:true}).waitFor();
+    await page.getByRole('link',{name:'Pasajeros',exact:true}).last().click();
+    await page.getByRole('heading',{name:'Pasajeros',exact:true}).waitFor();
+    await page.getByRole('searchbox').fill('20-12345678-6');
+    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    const family=page.getByRole('region',{name:'Tabla de pasajero'});
+    await family.getByRole('link',{name:/Demo Villa Carlos Paz, Bruno/}).waitFor();
+    assert.equal(await family.locator('tbody tr').count(),3);
     assert.deepEqual(errors,[]);
     console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');
   } finally {
