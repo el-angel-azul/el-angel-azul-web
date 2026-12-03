@@ -1142,3 +1142,11 @@ body[data-app-entry="admin"] .academic-destination-summary .admin-pasajeros-tabl
 body[data-app-entry="admin"] .academic-destination-summary .admin-pasajeros-table :is(th, td) {
   white-space: normal;
 }
+body[data-app-entry="admin"] .academic-calendar-departure time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+body[data-app-entry="admin"] .academic-calendar-departure header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -68,6 +68,11 @@
     root.querySelectorAll('[data-academic-tab]').forEach(button=>button.onclick=()=>{state.tab=button.dataset.academicTab;render(root);});
   }
 
+  function calendarDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+    return match ? `<time datetime="${match[0]}">${match[3]}/${match[2]}/${match[1]}</time>` : escape(value || "Por confirmar");
+  }
+
   const operationsRoute='#/admin/operaciones';
   function operationsLink(filters,extra={}) {
     const query=new URLSearchParams(filters);
@@ -328,8 +333,8 @@
               <header><div><h2>${escape(row.nombre)}</h2><p>${escape(row.titulo)}</p></div>
                 <span class="academic-calendar-state" data-active="${active}">${active?'Activa':'Inactiva'}</span></header>
               <dl>
-                <div><dt>Salida</dt><dd>${escape(row.fecha_salida||'Por confirmar')}</dd></div>
-                <div><dt>Regreso</dt><dd>${escape(row.fecha_regreso||'Por confirmar')}</dd></div>
+                <div><dt>Salida</dt><dd>${calendarDate(row.fecha_salida)}</dd></div>
+                <div><dt>Regreso</dt><dd>${calendarDate(row.fecha_regreso)}</dd></div>
                 <div><dt>Ocupación</dt><dd>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
                  ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
                 <div><dt>Documentación pendiente</dt><dd>${row.pendientes}</dd></div>
