@@ -34,6 +34,20 @@ que cambiar el plan futuro mantenga el total de las cuentas confirmadas.
 Los vencimientos de la demo son ficticios. La demo incluye dos suscriptores y un segundo vencimiento por cuota.
 Con `--mora`, el vencimiento ficticio de Bruno permite revisar la suspensión, la imputación y la rehabilitación por Caja. El escenario de mora ajusta una fecha para que los días vencidos se puedan probar al iniciar la demo.
 
+### Recorrido de revisión
+
+1. En **Atención → Inscripciones**, buscá a Mateo. Revisá y aprobá su ficha.
+   Abrí **Pasajeros** y comprobá el vínculo con su tutor, contrato y chequera.
+2. En **Caja**, abrí un turno y registrá un cobro ficticio en efectivo para
+   Mateo. Descargá el comprobante y volvé a su chequera para ver la imputación.
+3. En **Caja → Cerrar**, ingresá el efectivo contado y comparalo con el
+   efectivo esperado. Si anotás una diferencia, consultala en el historial.
+4. Desde **Atención → Pasajeros → Acceso a Mi viaje**, generá un enlace de
+   prueba y abrilo en un perfil separado del navegador. Consultá la chequera
+   del pasajero y descargá su comprobante.
+5. En **Operaciones**, abrí la salida de Villa Carlos Paz y revisá el control
+   de Bruno. Con `--mora`, el motivo del bloqueo remite a Caja.
+
 ## Ficha del contrato grupal en la demo
 
 En Atención → Cuenta grupal → 66727 se muestran producto, colegio, fecha de salida, fecha límite de pago, financiación, suscriptores y saldo. Administración puede editar los dos suscriptores y la fecha límite. Atención conserva acceso de consulta. La migración 0021 protege estos datos con RLS y la edición exige dos DNI distintos y la revisión vigente. La auditoría registra quién cambió el contrato y su revisión. Los suscriptores no son los tutores individuales ni representan una firma digital. Esta ficha todavía no bloquea la activación de contratos históricos incompletos.

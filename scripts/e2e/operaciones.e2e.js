@@ -48,6 +48,8 @@ async function run(){
     await operations.getByRole('row').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
     await operations.getByRole('link',{name:'Salida ficticia Villa Carlos Paz'}).click();
     const control=operations.locator('[data-departure-result]');
+    await operations.getByText('Cómo interpretar el control de salida',{exact:true}).click();
+    await operations.getByText(/la rehabilitación se hace desde ese sector/).waitFor();
     const passenger=control.getByRole('row').filter({hasText:'Lucía Demo Villa Carlos Paz'});
     await passenger.getByText('Ficha médica: Pendiente').waitFor();
     assert.doesNotMatch(await passenger.innerText(),/Saldo:|\$/);

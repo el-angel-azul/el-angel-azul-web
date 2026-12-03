@@ -166,5 +166,9 @@ async function sembrar(pool) {
     console.log(`Local listo: http://localhost:${server.address().port}`);
     console.log(accesoLibre ? "Acceso libre al administrador (solo local, con datos ficticios)." : "Acceso con la cuenta local de prueba.");
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
+    if (process.argv.includes("--nucleo")) {
+      console.log("Circuito estudiantil: buscá el contrato 66727 en Atención. Mateo está pendiente de aprobación.");
+      if (process.argv.includes("--mora")) console.log("Bruno permite probar mora, cobro y rehabilitación desde Caja.");
+    }
   });
 })();
