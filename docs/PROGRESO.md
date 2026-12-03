@@ -1594,3 +1594,8 @@ Un viaje inactivo pausa sus enlaces de adhesión. El envío vuelve a
 comprobar el estado dentro de la transacción, incluso si el formulario
 resolvió el contrato antes del cambio. Pasaron 35 pruebas de adhesión,
 Atención y envíos simultáneos con datos ficticios.
+
+Persona, inscripción y ficha se guardan en la misma transacción. Si se
+pausa el viaje después de resolver el contexto, la solicitud rechazada
+no deja una persona suelta. Pasaron 345 pruebas de Node y las 21 de
+Atención en PostgreSQL 16 temporal.

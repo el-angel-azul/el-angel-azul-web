@@ -46,4 +46,5 @@ test('un viaje inactivo pausa el enlace y rechaza el envío de un formulario ya 
  assert.equal((await request('/api/public/fichas',{...data,inscripcionCodigo:row.inscripcion_codigo},null)).status,409);
  await assert.rejects(db.insertFichaPublica(data,resolved),/cambió o está pausada/);
  assert.equal((await pool.query('select count(*)::int as n from inscripciones')).rows[0].n,1);
+ assert.equal((await pool.query('select id from personas where numero_documento=$1',['45111225'])).rows.length,0);
 });
