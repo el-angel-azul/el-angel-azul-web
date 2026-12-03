@@ -2570,3 +2570,16 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   con cobros pendientes de asociar a sus cuotas. Desde el listado se
   abre directamente la chequera. Chrome verificó el recorrido con
   PostgreSQL temporal dentro de los 12 casos de Cuentas.
+
+### Verificación integral de la versión 110ee04
+
+- `npm run check` aprobó las 353 pruebas. Chrome aprobó las 21
+  suites de navegador con datos ficticios. Alta presencial, Cuentas,
+  Ficha médica y Operaciones usaron un PostgreSQL temporal y las
+  demás suites usaron sus entornos de prueba.
+- La demo responde en [localhost:50659/admin/](http://localhost:50659/admin/)
+  con acceso local directo y datos descartables. Incluye el circuito
+  estudiantil, mora, aprobaciones incompletas y Caja de Turismo.
+- El cotejo con archivos históricos, la comparación del panel
+  autenticado en Hostinger y las reglas de negocio pendientes
+  requieren los insumos indicados en el registro de decisiones.
