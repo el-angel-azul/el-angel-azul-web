@@ -71,6 +71,10 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     input.Sheets.PAGOS.splice(1,2,['66727','45996701','10/07/2027','675000','Efectivo','confirmado','1']);
     const check=()=>contrastar(input,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'});
     const {contraste}=await check();
+    assert.deepEqual(contraste.resumen,{
+      filas_pasajeros:2,cuentas_conciliadas:1,cuentas_a_revisar:1,filas_sin_cuenta_comparable:0
+    });
+
     assert.deepEqual(contraste.resultados,[
       {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'},cobros:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
     ]);
@@ -83,7 +87,10 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     input.Sheets.CUOTAS[3][4]='10/08/2027';
     input.Sheets.PAGOS[1][6]='';
     input.Sheets.CUOTAS[1][5]='pendiente';
-    const unallocated=(await check()).contraste.resultados[0];
+    const unallocatedReport=(await check()).contraste;
+    assert.equal(unallocatedReport.resumen.cuentas_conciliadas,0);
+    assert.equal(unallocatedReport.resumen.cuentas_a_revisar,2);
+    const unallocated=unallocatedReport.resultados[0];
     assert.equal(unallocated.estado,'totales_coinciden');
     assert.deepEqual(unallocated.cobros,{estado:'distinto',diferencias:[
       {fila:2,estado:'imputacion_distinta',cuota_archivo:null,imputaciones_base:[{numero:1,monto:'67500000'}]}
@@ -121,6 +128,8 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
         {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',medio_base:'efectivo',cantidad:1}
       ]}
     });
+    input.Sheets.PASAJEROS.push(['CON-DOC-INVALIDO','no-dni','DNI','GR-1','V-1','100']);
+    assert.equal((await check()).contraste.resumen.filas_sin_cuenta_comparable,1);
     original[2]='Pasaporte';
     assert.equal((await check()).contraste.resultados[0].estado,'tipo_documento_no_contrastado');
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);

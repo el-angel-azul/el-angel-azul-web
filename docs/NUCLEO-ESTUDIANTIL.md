@@ -63,3 +63,17 @@ Con `initdb` y `pg_ctl` instalados, ejecutar
 La prueba aplica las migraciones en un clúster temporal con socket Unix privado
 y datos ficticios. Si los binarios no están en PATH, indicar su carpeta con
 `EAA_TEST_POSTGRES_BIN`.
+
+### Planilla histórica
+
+Para generar una plantilla vacía con encabezados e instrucciones, indicá la
+ruta de la instalación local de XLSX y un destino nuevo.
+
+```sh
+EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/previsualizar-historicos.js --plantilla historicos.xlsx
+```
+
+Para revisar la planilla completada, pasá el archivo sin `--plantilla`. La
+previsualización lee sus filas y devuelve observaciones por hoja y número de
+fila. La opción `--comparar-demo` coteja una planilla ficticia con una base
+local descartable.

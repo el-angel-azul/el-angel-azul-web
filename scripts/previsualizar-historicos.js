@@ -302,16 +302,56 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};
   });
-  return {...report,contraste:{moneda,tipo_documento:tipoDocumento,resultados}};
+  const conciliadas=resultados.filter(row=>row.estado==='totales_coinciden'&&!row.origen_requiere_revision&&
+    row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
+  const resumen={
+    filas_pasajeros:tables.PASAJEROS.length,
+    cuentas_conciliadas:conciliadas,
+    cuentas_a_revisar:resultados.length-conciliadas,
+    filas_sin_cuenta_comparable:tables.PASAJEROS.length-resultados.length
+  };
+  return {...report,contraste:{moneda,tipo_documento:tipoDocumento,resumen,resultados}};
+}
+
+function templateWorkbook(xlsx) {
+  const workbook=xlsx.utils.book_new();
+  const instructions=[
+    ['Preparar el Excel histórico'],
+    ['Cargá una fila por registro en las cuatro hojas. Conservá los encabezados.'],
+    ['Guardá documentos y códigos que tengan ceros iniciales como texto.'],
+    ['Ingresá importes numéricos, sin fórmulas, o texto decimal sin separador de miles.'],
+    ['Usá fechas de Excel, AAAA-MM-DD o DD/MM/AAAA.'],
+    ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
+    ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
+    ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
+    ['Estados de PAGOS: confirmado, en_revision, anulado, rechazado.'],
+    ['Ejemplo ficticio: contrato CON-1, DNI 12345678, cuota 1 por 100,01.']
+  ];
+  const guide=xlsx.utils.aoa_to_sheet(instructions);
+  guide['!cols']=[{wch:95}];
+  xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
+  for (const [name,headers] of Object.entries(schemas)) {
+    const sheet=xlsx.utils.aoa_to_sheet([headers]);
+    sheet['!cols']=headers.map(header=>({wch:Math.max(18,header.length+3)}));
+    xlsx.utils.book_append_sheet(workbook,sheet,name);
+  }
+  return workbook;
 }
 
 async function main(){
   const [file,mode,extra]=process.argv.slice(2);
+  const template=file==='--plantilla';
   const demo=mode==='--comparar-demo';
-  if(!file||extra||(mode&&!demo)||!process.env.EAA_XLSX_PATH) {
-    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo]');
+  if(!file||extra||(template?!mode:(mode&&!demo))||!process.env.EAA_XLSX_PATH) {
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo] o --plantilla destino.xlsx');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
+  if (template) {
+    if (!/\.xlsx$/i.test(mode)) throw new Error('El destino de la plantilla debe terminar en .xlsx.');
+    const buffer=xlsx.write(templateWorkbook(xlsx),{type:'buffer',bookType:'xlsx'});
+    fs.writeFileSync(mode,buffer,{flag:'wx'});
+    return;
+  }
   const workbook=xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
   if(!demo) {
     console.log(JSON.stringify(preview(workbook,xlsx),null,2));

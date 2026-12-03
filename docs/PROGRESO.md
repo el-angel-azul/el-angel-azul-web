@@ -1352,3 +1352,14 @@ La lectura usa el valor de la celda y normaliza las fechas. El ejemplo
 concilió un total de 1.000,01, un cobro de 500,01 y un saldo de 500,00.
 Los identificadores que requieran ceros iniciales deben venir como texto.
 Pasaron las cuatro pruebas de previsualización y contraste.
+
+La simulación histórica permite generar una plantilla XLSX sin sobrescribir
+una existente. La plantilla contiene instrucciones y las cuatro hojas con
+sus encabezados. Se comprobó que la herramienta vuelve a leer el archivo
+generado y reconoce todas las hojas.
+
+El contraste histórico suma cuentas conciliadas, cuentas a revisar y filas
+sin cuenta comparable. Una cuenta solo se cuenta como conciliada si coinciden
+totales, cronograma, cobros e imputaciones y no tiene observaciones de origen.
+Las cuatro pruebas locales pasaron, incluido el caso de un total coincidente
+con una imputación distinta.
