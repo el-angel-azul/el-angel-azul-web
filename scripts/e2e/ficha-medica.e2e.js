@@ -53,7 +53,7 @@ async function seed() {
   const person2 = (await pool.query("insert into personas(nombre,apellido,numero_documento) values('Mateo','Acosta de Prueba','46222333') returning id")).rows[0].id;
   const pax2 = (await pool.query("insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id) values('medica-pasajero-dos',$1,$2,$3,$4) returning id", [person2, trip, group, contract])).rows[0].id;
   await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)", [pax2, guardian]);
-  return { pax, pax2, guardian };
+  return { pax, pax2, guardian, adhesionId:adhesion.id, school, code, contract };
 }
 
 // Completa lo mínimo válido. `form` es el formulario de la ficha médica.
@@ -82,7 +82,7 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
   const adminContext = await browser.newContext(), familyContext = await browser.newContext();
   for (const context of [adminContext, familyContext]) await context.route('**/*', (route) => (new URL(route.request().url()).origin === base || (process.env.E2E_FONTS === 'online' && ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(route.request().url()).hostname))) ? route.continue() : route.abort());
   assert.equal((await adminContext.request.post(base + '/api/admin/login', { headers: { Origin: base }, data: { username: 'admin', password: process.env.EAA_ADMIN_PASSWORD } })).status(), 200);
-  const { pax, pax2, guardian } = await seed();
+  const { pax, pax2, guardian, adhesionId, school, code, contract } = await seed();
   const page = await adminContext.newPage(), client = await familyContext.newPage();
   const errors = []; for (const p of [page, client]) p.on('pageerror', (error) => errors.push(error.message));
   let link;
@@ -262,6 +262,32 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
     assert.ok(await record.locator('[name="alergias.detalle"]').inputValue());
     assert.equal(await record.getByRole('link',{name:'Abrir PDF para imprimir'}).getAttribute('href'),
       '/api/admin/pasajeros/'+pax+'/ficha-medica.pdf');
+    await pool.query(`update inscripciones set estado='cancelada' where id=(
+      select inscripcion_id from fichas_adhesion where id=$1)`,[adhesionId]);
+    await pool.query("update fichas_adhesion set estado_revision='rechazada' where id=$1",[adhesionId]);
+    const newer=await db.insertFichaPublica({...require('../helpers/ficha-ficticia')({
+      colegioId:school,documento:'45111222'
+    }),domicilioCalle:'Domicilio posterior ficticio'},await db.contextoInscripcion({codigo:code}));
+    const mapped=await db.updateFichasAdmin([{id:newer.id,estado_revision:'aprobada',pasajero_dni:'45111222'}],'admin');
+    assert.equal(mapped.updated,1,JSON.stringify(mapped.failed));
+    await pool.query("update fichas_adhesion set estado_revision='aprobada' where id=$1",[adhesionId]);
+    await pool.query(`insert into contratos_individuales(pasajero_id,ficha_id,contrato_id,correlativo,numero,creado_por)
+      values($1,$2,$3,1,'MEDICA-UI-001-01','admin')`,[pax,adhesionId,contract]);
+    const medicalPdf=require('../../lib/medical-pdf');
+    const original=medicalPdf.generarPdfFichaMedica;
+    let printedAddress;
+    medicalPdf.generarPdfFichaMedica=async input=>{
+      printedAddress=input.pasajero.domicilio;
+      return original(input);
+    };
+    try{
+      const response=await page.request.get(base+'/api/admin/pasajeros/'+pax+'/ficha-medica.pdf');
+      assert.equal(response.status(),200);
+      assert.equal((await response.body()).subarray(0,5).toString(),'%PDF-');
+      assert.equal(printedAddress,'San Martín 123 3450');
+    }finally{
+      medicalPdf.generarPdfFichaMedica=original;
+    }
   });
   assert.deepEqual(errors, []);
   console.log(`${results.filter((r) => r[0] === 'ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL === '1' ? 'PostgreSQL temporal' : 'PGlite'}.`);

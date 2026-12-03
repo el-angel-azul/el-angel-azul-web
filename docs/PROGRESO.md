@@ -2187,3 +2187,11 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   domicilio y los identificadores correctos permanecen. La suite
   comprobó también los seis módulos del acceso público de Hostinger
   en cuatro anchos. Pasaron los 76 casos del panel.
+
+### Domicilio contractual en el PDF médico
+
+- La ficha médica impresa usa la misma adhesión que el Excel cuando
+  existe contrato individual. En PostgreSQL temporal, dos adhesiones
+  ficticias de la misma persona y del mismo viaje tenían domicilios
+  distintos. La ruta imprimible eligió el domicilio del contrato,
+  generó el PDF y pasó la suite de ocho casos de Chrome.
