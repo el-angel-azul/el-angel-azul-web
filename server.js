@@ -1774,6 +1774,33 @@ function createAppServer() {
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
+      if (url.pathname==='/api/admin/estado-sistema' && req.method==='GET') {
+        if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el estado del sistema.'});
+        if (attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede consultar el estado del sistema.'});
+        let base=POSTGRES_MIGRATION_ENABLED?'sin_respuesta':'deshabilitada';
+        let conteos=null;
+        if (POSTGRES_MIGRATION_ENABLED) {
+          try {
+            const {rows:[row]}=await db.getPool().query(`select
+              (select count(*)::int from grupos) as grupos,
+              (select count(*)::int from contratos) as contratos,
+              (select count(*)::int from pasajeros) as pasajeros,
+              (select count(*)::int from inscripciones) as inscripciones,
+              (select count(*)::int from viajes where categoria='turismo') as turismo`);
+            conteos=row;
+            base='conectada';
+          } catch(error) {
+            console.error('Error al consultar estado de la base:',safeErrorForLog(error));
+          }
+        }
+        return json(res,200,{ok:true,base,conteos,
+          entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
+          sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
+          cuentas_habilitadas:Object.values(ADMIN_USERS).filter(user=>Boolean(user.password)).length,
+          correo_configurado:email.correoConfigurado(),
+          firmas_configuradas:storage.storageConfigurado()
+        });
+      }
       if (url.pathname==='/api/admin/auditoria' && req.method==='GET') {
         if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar la auditoría.'});
         if (attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede consultar la auditoría.'});

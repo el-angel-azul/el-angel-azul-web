@@ -3108,80 +3108,74 @@
       }
 
       function renderAdminConfiguracion() {
-        const passengerCount = adminPasajerosRows().length;
-        const groupCount = adminPasajerosDemo.length;
-        const contractCount = adminContratosDemo.length;
-        const fichaCount = loadFichasAdhesionDemo().length;
-        const tourismCount = adminTurismoTrips.length;
-
         document.getElementById("app").innerHTML = renderAdminShell("configuracion", `
-          <section class="admin-turismo-panel admin-overview admin-settings-overview">
+          <section class="admin-turismo-panel admin-overview admin-settings-overview" data-admin-system>
             <div class="admin-dashboard-head">
-              <div>
-                <h1>Estado del sistema</h1>
-                <span>Información operativa. Las credenciales se administran de forma privada en el servidor.</span>
+              <div><h1>Estado del sistema</h1>
                 <a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria">Consultar auditoría</a>
               </div>
-              <span class="admin-system-badge is-online">
-                <i aria-hidden="true"></i>
-                Sistema operativo
-              </span>
+              <span class="admin-system-badge" data-system-status role="status">Consultando estado…</span>
             </div>
             <div class="admin-settings-grid">
-              <article>
-                <span class="material-symbols-outlined" aria-hidden="true">database</span>
-                <small>Base de datos</small>
-                <strong>PostgreSQL</strong>
-                <p>Fuente única de datos en producción.</p>
-              </article>
-              <article>
-                <span class="material-symbols-outlined" aria-hidden="true">cloud_done</span>
-                <small>Alojamiento</small>
-                <strong>Hostinger</strong>
-                <p>Aplicación web activa y protegida.</p>
-              </article>
-              <article>
-                <span class="material-symbols-outlined" aria-hidden="true">shield_lock</span>
-                <small>Sesión</small>
-                <strong>8 horas</strong>
-                <p>Cierre automático por seguridad.</p>
-              </article>
-              <article>
-                <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
-                <small>Accesos</small>
-                <strong>1 admin + 5 agentes</strong>
-                <p>Configuración disponible solo para Admin.</p>
-              </article>
+              <article><small>Base de datos</small><strong data-system-field="base">—</strong></article>
+              <article><small>Entorno</small><strong data-system-field="entorno">—</strong></article>
+              <article><small>Duración de la sesión</small><strong data-system-field="sesion">—</strong></article>
+              <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
+              <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
+              <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
             </div>
           </section>
-
           <section class="admin-turismo-panel admin-settings-data">
             <div class="admin-pasajeros-table-head">
-              <div>
-                <h2>Datos disponibles</h2>
-                <p>Conteos cargados desde la base activa.</p>
-              </div>
+              <div><h2>Datos disponibles</h2><p>Recuento de registros de la base.</p></div>
               <button type="button" class="admin-secondary-action" data-admin-download-sheet-data>Descargar respaldo Excel</button>
             </div>
-            <div class="admin-settings-counts">
-              <span><strong>${groupCount}</strong> Grupos</span>
-              <span><strong>${contractCount}</strong> Contratos</span>
-              <span><strong>${passengerCount}</strong> Pasajeros</span>
-              <span><strong>${fichaCount}</strong> Inscripciones</span>
-              <span><strong>${tourismCount}</strong> Viajes de turismo</span>
-            </div>
-          </section>
-
-          <section class="admin-turismo-panel admin-settings-notice">
-            <span class="material-symbols-outlined" aria-hidden="true">info</span>
-            <div>
-              <h2>Importante</h2>
-              <p>Pagos permite registrar cobros manuales y consultar su historial. El precio y el cronograma de cuotas del contrato siguen pendientes. Los cambios de contraseñas y servidor no se realizan desde este panel.</p>
-            </div>
+            <div class="admin-settings-counts" data-system-counts></div>
           </section>
         `);
         bindAdminShell();
         document.querySelector("[data-admin-download-sheet-data]")?.addEventListener("click", downloadGoogleSheetDataXlsx);
+        const system=document.querySelector("[data-admin-system]");
+        const counts=document.querySelector("[data-system-counts]");
+        void loadAdminSystemStatus(system,counts);
+      }
+
+      async function loadAdminSystemStatus(system,counts) {
+        const status=system.querySelector("[data-system-status]");
+        const field=(key,value)=>{system.querySelector(`[data-system-field="${key}"]`).textContent=value;};
+        try {
+          const response=await fetch("/api/admin/estado-sistema",{cache:"no-store"});
+          if(response.status===401) {
+            if(system.isConnected) handleAdminSessionLost();
+            return;
+          }
+          if(!response.ok) throw new Error();
+          const data=await response.json();
+          if(!system.isConnected) return;
+          status.textContent=data.base==="conectada"?"Base verificada":"Base sin verificar";
+          status.classList.toggle("is-online",data.base==="conectada");
+          field("base",{conectada:"Postgres conectado",sin_respuesta:"Sin respuesta",deshabilitada:"Integración deshabilitada"}[data.base]);
+          field("entorno",data.entorno==="pruebas"?"Pruebas":"Servidor");
+          field("sesion",data.sesion_horas+" horas");
+          field("cuentas",String(data.cuentas_habilitadas));
+          field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
+          field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
+          if(!data.conteos) {
+            counts.textContent="No hay conteos verificados.";
+            return;
+          }
+          for(const [key,label] of Object.entries({grupos:"Grupos",contratos:"Contratos",pasajeros:"Pasajeros",inscripciones:"Inscripciones",turismo:"Viajes de turismo"})) {
+            const item=document.createElement("span"),count=document.createElement("strong");
+            count.textContent=String(data.conteos[key]);
+            item.append(count," "+label);
+            counts.append(item);
+          }
+        } catch (_) {
+          if(!system.isConnected) return;
+          status.setAttribute("role","alert");
+          status.textContent="No se pudo comprobar el estado.";
+          counts.textContent="No hay conteos verificados.";
+        }
       }
 
       const ADMIN_PASAJEROS_STORAGE_KEY = "angelAzulAdminPasajerosDemoV4";

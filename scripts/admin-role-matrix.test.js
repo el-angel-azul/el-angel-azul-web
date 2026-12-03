@@ -33,6 +33,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       select 'ficha_medica',$1,'guardar','familia:identificador-ficticio','{"nota":"Detalle privado ficticio"}'::jsonb
       from generate_series(1,42)`,[record]);
     assert.equal((await fetch(origin+'/api/admin/auditoria')).status,401);
+    assert.equal((await fetch(origin+'/api/admin/estado-sistema')).status,401);
     const profiles=[
       ['admin','admin'],['agente1','atencion'],['agente2','caja'],
       ['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia']
@@ -46,6 +47,14 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
       const get=path=>fetch(origin+path,{headers});
       assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      const system=await get('/api/admin/estado-sistema');
+      assert.equal(system.status,role==='admin'?200:403);
+      if(role==='admin') {
+        assert.deepEqual(await system.json(),{
+          ok:true,base:'conectada',conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0},
+          entorno:'pruebas',sesion_horas:8,cuentas_habilitadas:6,correo_configurado:false,firmas_configuradas:false
+        });
+      }
       const audit='/api/admin/auditoria?entidad=Ficha+medica&registro='+record;
       const first=await get(audit);
       assert.equal(first.status,role==='admin'?200:403);

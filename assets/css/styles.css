@@ -11106,10 +11106,10 @@
 
       .admin-system-badge {
         align-items: center;
-        background: #ebf8f0;
-        border: 1px solid #bfe3cc;
+        background: #f1f5f9;
+        border: 1px solid #d9e2ec;
         border-radius: 999px;
-        color: #17663a;
+        color: #425b70;
         display: inline-flex;
         font-size: 0.78rem;
         font-weight: 850;
@@ -11118,11 +11118,10 @@
         white-space: nowrap;
       }
 
-      .admin-system-badge i {
-        background: #25a55b;
-        border-radius: 999px;
-        height: 8px;
-        width: 8px;
+      .admin-system-badge.is-online {
+        background: #ebf8f0;
+        border-color: #bfe3cc;
+        color: #17663a;
       }
 
       .admin-settings-grid {

@@ -354,6 +354,21 @@ async function capture(page,name) {
     await checkLayout(page,width);
     await page.locator('[data-admin-pasajeros-cancel]').first().click();
   });
+  await caso('Configuración distingue una base comprobada de una consulta fallida',async()=>{
+    await page.goto(base+'/#/admin/configuracion');
+    const status=page.locator('[data-system-status]');
+    await status.filter({hasText:'Base verificada'}).waitFor();
+    const groups=page.locator('[data-system-counts] span').filter({hasText:/^\d+ Grupos$/}).locator('strong');
+    assert.ok(Number(await groups.innerText())>0);
+    await page.route('**/api/admin/estado-sistema',route=>route.abort());
+    try {
+      await page.reload();
+      await status.filter({hasText:'No se pudo comprobar el estado.'}).waitFor();
+      await page.locator('[data-system-counts]').getByText('No hay conteos verificados.').waitFor();
+    } finally {
+      await page.unroute('**/api/admin/estado-sistema');
+    }
+  });
   await caso('Configuración consulta y filtra los eventos de auditoría',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion');
     await page.getByRole('link',{name:'Consultar auditoría'}).click();

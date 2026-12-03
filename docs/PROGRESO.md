@@ -867,3 +867,16 @@ familia se identifican como Familia en esta pantalla.
 Suite local 337/337 y panel en Chrome 74/74. Verificados el acceso
 exclusivo, los filtros, dos páginas sin duplicados y la omisión del
 contenido privado.
+
+### Estado comprobable en Configuración
+
+Estado del sistema consulta Postgres y muestra los conteos de la base
+activa. Un error deja explícitamente los conteos sin verificar. La misma
+pantalla indica el entorno, la duración de sesión, la cantidad de cuentas
+habilitadas y si se detectó configuración de correo o firmas. Esos dos
+indicadores revisan configuración, sin probar los proveedores ni enviar
+mensajes. Se retiraron las afirmaciones fijas de alojamiento y cuotas
+pendientes. El diagnóstico exige acceso de Administración.
+
+Suite local 337/337 y panel en Chrome 75/75. Verificados el acceso
+exclusivo, los conteos de PGlite y el estado ante un error de red.
