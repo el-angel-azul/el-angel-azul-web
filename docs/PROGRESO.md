@@ -1536,3 +1536,9 @@ y restauración.
 
 La revisión general de `af73631` aprobó 343 pruebas con `npm run check`.
 La demo actualizada se inició en el puerto 59346 y `/admin/` respondió 200.
+
+La pantalla anterior de fichas ya no puede devolver a pendiente una
+adhesión aprobada. El servidor bloquea el cambio y conserva la cuenta.
+Pasaron 41 pruebas de Atención, el adaptador anterior, colegios y envíos
+simultáneos. La consolidación completa de la aprobación anterior sigue
+pendiente de validar con las fichas históricas.
