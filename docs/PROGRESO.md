@@ -1630,3 +1630,13 @@ La prueba de viajes mixtos también comprobó que un pasajero ficticio
 asignado a turismo individual no aparece en la búsqueda estudiantil y
 sus rutas de Atención y Caja estudiantil responden 404. Pasaron las 22
 pruebas conjuntas de Atención y Caja.
+
+### PDF de ficha médica en oficio
+
+Se integraron las dos caras preparadas en la rama de ficha médica. La
+plantilla rectificada se usa en la descarga del panel y el portal. El
+PDF mide 216 × 330 mm y agrega anexos si los datos no caben en los
+campos impresos. Se revisaron el frente y el dorso renderizados de una
+muestra ficticia. Se conserva el arte de las fotos, con pequeñas
+irregularidades del original en el dorso. Pasaron ocho pruebas de
+servidor y siete comprobaciones de la ficha médica en Chrome.
