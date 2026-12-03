@@ -7,22 +7,23 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 
 | Área | Estado | Dependencia o próxima verificación |
 |---|---|---|
-| Turismo tradicional y estudiantil | Rutas y módulos separados en parte | Verificar la separación de permisos y movimientos de Caja |
-| CRM, colegios y vendedores | Colegios y grupos operativos | Faltan cartera de vendedores, reuniones, propuestas y seguimiento comercial |
-| Productos y temporadas | Catálogo operativo y promoción existentes | Verificar versiones de producto y temporada con contratos históricos |
-| Contratos grupales, suscriptores y numeración | Datos grupales editables y contador transaccional en la demo | Consolidar aprobación anterior y contrastar correlativos de históricos |
-| Adhesión, inscripción web y presencial, pasajeros y responsables | Flujos existentes. Atención aprueba con plan, cuenta y contrato individual | Verificar todas las entradas y evitar duplicar pasajeros o contratos |
-| Precios, financiación, cuotas y chequeras | Versiones confirmadas, ambas fechas y cuotas conectadas con cobros e imputaciones | Comparar formato imprimible con chequera original y validar recargos por contrato |
-| Cobranzas y estados de cuenta | Cobros manuales, anulación, imputación, recibos y conciliación de transferencias. Estados individual y grupal | Verificar reportes agregados y conciliación por período |
-| Caja | Apertura, egresos, cobros en divisas, ventas de paquetes, ajustes posteriores al cierre, devoluciones y arqueo local. Mercado Pago y QR separados | Verificar reportes entre turnos |
-| Morosidad, refinanciaciones, bajas, devoluciones y liberados | Seguimiento de Atención y cuotas vencidas disponibles | Configurar reglas por contrato. Validar feriados, vigencia, cláusulas, liberados y autorización de cambios |
-| Portal del tutor, gestión documental | Sesiones privadas, ficha, documentos y cuenta. La cuenta incorpora ambos vencimientos | Verificar recorrido visual y agregar comprobantes cuando exista su emisión |
-| Calendario, contingentes y operaciones | Salidas, contingentes y documentación existentes | Completar vistas operativas y verificar acceso por rol |
-| Reportes y dashboard | Resúmenes de Atención y cuenta grupal | Agregar reportes de Caja conciliados y filtros operativos |
-| Usuarios, permisos, auditoría y seguridad | Roles existentes, auditoría de operaciones y sesiones privadas del portal | Revisar matriz de permisos por función y trazabilidad completa |
-| Automatizaciones | Correo preparado con configuración externa pendiente | Definir ejecución de suspensiones y alertas por contrato. Correo depende del remitente y DNS |
-| Importación histórica | Sin ejecución sobre datos reales | Requiere fuente, previsualización, reglas de deduplicación y conciliación de saldo |
-| Documentación y entrega | Auditoría, demo y este seguimiento | Ejecutar revisión integral después de cerrar los circuitos |
+| Turismo tradicional y estudiantil | Navegación diferenciada y Caja compartida con registro por unidad | Revisar el recorrido comercial completo de Turismo |
+| CRM, colegios y vendedores | Cartera por vendedor, reuniones, propuestas y conversión a contrato | Contrastar procesos con vendedores y fuentes históricas |
+| Productos y temporadas | Catálogo operativo y versión conservada en el contrato firmado | Contrastar contratos históricos |
+| Contratos, suscriptores y numeración | Firma, adendas, contrato individual y contador transaccional | Conciliar correlativos históricos antes de una importación |
+| Adhesión web y presencial | Revisión en Atención, pertenencia, aprobación y cuenta confirmada | Completar prueba integral con todas las entradas |
+| Financiación y chequeras | Versiones, ambos vencimientos, imputación y descarga privada | Validar el tratamiento del recargo y el formato histórico |
+| Cobranzas y estados de cuenta | Cobros, anulación, recibos y conciliación. Cartera por contrato | Verificar saldos al importar históricos |
+| Caja | Apertura, egresos, divisas, ventas, devoluciones, arqueo y reportes por período | Validar conciliación con extractos reales cuando se autorice |
+| Mora, refinanciaciones, bajas y liberados | Suspensión y rehabilitación, revisiones de refinanciación, baja y devolución, cupos por contrato | Validar calendarios, cláusulas y efecto financiero de liberados |
+| Portal del tutor | Viaje, varias personas vinculadas, contrato publicado, chequera, recibos, documentos y solicitudes | Revisar recorridos integrados en navegador con datos ficticios |
+| Operaciones | Calendario, contingentes, ocupación, logística y control documental | Revisión integral por perfil operativo |
+| Reportes | Comercial, cartera, cierres y salidas con datos de los registros vigentes | Comparar cifras y criterios de negocio con fuentes reales |
+| Usuarios y auditoría | Roles y sesiones separadas, trazabilidad de operaciones | Completar matriz de permisos y pruebas de regresión |
+| Automatizaciones | Avisos de mora en panel y portal. Correo preparado | Validar remitente y DNS antes de habilitar envíos |
+| Importación histórica | Padrón de colegios con herramienta local. Los históricos financieros requieren revisión | Validar fuente, identidad, correlativos y saldos |
+| Documentación y entrega | Objetivo, reglas, arquitectura y seguimiento versionados | Contrastar los criterios de aceptación al cerrar cada pendiente |
+
 
 ## Estado para retomar
 
@@ -691,3 +692,13 @@ los datos de suscriptores ni las notas internas del contrato.
 
 Suite local 332/332. Se verificaron publicación, pertenencia, descarga,
 retiro de visibilidad y conservación del producto firmado.
+
+### Verificación de recorridos en Chrome
+
+57 casos aprobados con PGlite y archivos ficticios: portal 14/14,
+documentos 11/11, cuentas 10/10, inscripción por contrato 11/11 y
+organización académica 11/11. Se probó la descarga real de chequera
+desde un viewport móvil, la consulta de solicitudes y la revisión
+de comprobantes desde Caja. El guion anterior apuntaba esa revisión
+a Pasajeros. También se corrigió la espera del caso de foto para
+verificar la respuesta de subida y evitar leer un aviso anterior.

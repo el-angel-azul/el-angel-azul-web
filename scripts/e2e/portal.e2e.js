@@ -14,6 +14,7 @@ async function seed(context){
  guardian=(await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;for(const id of pax.slice(0,2))await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)",[id,guardian]);
  const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:'2027-01-10',monto:'40'},{concepto:'Segunda cuota',vencimiento:'2027-02-10',monto:'60.01'}]}})).json()).plan;
  assert.equal((await context.request.post(base+'/api/admin/finanzas/pasajeros/'+pax[0]+'/confirmar',{headers:{Origin:base},data:{planId:plan,version:saved.version,planVersion:saved.planVersion}})).status(),201);await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values(gen_random_uuid(),$1,'2026-11-27',1234,'transferencia','Cobro ficticio','admin')",[pax[0]]);
+ await pool.query("insert into solicitudes_refinanciacion(id,pasajero_id,motivo,registrada_por) values(gen_random_uuid(),$1,'Seguimiento interno ficticio','admin')",[pax[0]]);
  const ficha=require('../helpers/ficha-ficticia')({colegioId:school,planPagoId:plan});assert.equal((await context.request.post(base+'/api/public/fichas',{headers:{Origin:base},data:ficha})).status(),201);
 }
 (async()=>{
@@ -34,6 +35,17 @@ async function seed(context){
  });
  await caso('La familia descarga su ficha de adhesión y recibe un PDF real',async()=>{
   const downloaded=client.waitForEvent('download');await client.getByRole('link',{name:'Descargar ficha de adhesión en PDF'}).click();const download=await downloaded;const file=await download.path();assert.equal(fs.readFileSync(file).subarray(0,5).toString(),'%PDF-');
+ });
+ await caso('Desde el portal móvil se descarga la chequera y se consulta el estado de una solicitud propia',async()=>{
+  await client.setViewportSize({width:390,height:844});
+  const section=client.locator('[data-portal-requests]');
+  await section.getByText('En revisión',{exact:false}).waitFor();
+  assert.doesNotMatch(await section.innerText(),/Seguimiento interno ficticio/);
+  const downloaded=client.waitForEvent('download');
+  await client.getByRole('link',{name:'Descargar chequera en PDF'}).click();
+  const download=await downloaded;
+  assert.equal(download.suggestedFilename(),'chequera.pdf');
+  assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
  });
  await caso('Cambiar de pasajero muestra su cuenta y los identificadores de otra familia no abren recursos',async()=>{
   await client.locator('[data-portal-passenger]').selectOption(pax[1]);await client.getByText('La agencia todavía no confirmó los importes y vencimientos de tu cuenta. Consultanos para revisarlos.').waitFor();assert.equal((await family.request.get(base+'/api/portal/pasajeros/'+pax[2]+'/cuenta')).status(),404);assert.equal((await family.request.get(base+'/api/google-sheets?sheet=PASAJEROS')).status(),401);await client.locator('[data-portal-passenger]').selectOption(pax[0]);await client.locator('[data-portal-balance]').waitFor();
