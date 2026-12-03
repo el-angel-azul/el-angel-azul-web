@@ -2488,3 +2488,8 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   pasajera que tenía la documentación completa.
 - Pasaron los 14 casos académicos y los tres de Operaciones en Chrome
   con PGlite y PostgreSQL temporal.
+- El padrón del control de salida también encuentra a la pasajera por
+  «Lucia» o por su DNI con puntos. El perfil de Operaciones sigue viendo
+  solo a los pasajeros de la salida y sus estados, sin mostrar el DNI
+  ni los importes. Pasaron los 14 casos de organización académica y
+  los tres recorridos de Operaciones en Chrome con PostgreSQL temporal.

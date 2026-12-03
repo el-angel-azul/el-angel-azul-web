@@ -96,10 +96,19 @@ async function run(){
       await pool.query(`update reglas_mora_contrato set calendario_hasta=$3
         where contrato_id=$1 and vigente_desde=$2`,[policy.contrato_id,policy.vigente_desde,policy.calendario_hasta]);
     }
-    await operations.getByRole('searchbox').fill('Lucía');
-    await operations.getByRole('button',{name:'Consultar'}).click();
-    await passenger.waitFor();
-    assert.equal(await control.locator('tbody tr').count(),1);
+    for (const lookup of ['Lucia','45.996.701']) {
+      await operations.getByRole('searchbox').fill(lookup);
+      const searched=page.waitForResponse(response=>{
+        const url=new URL(response.url());
+        return url.pathname.endsWith('/control')&&url.searchParams.get('q')===lookup;
+      });
+      await operations.getByRole('button',{name:'Consultar'}).click();
+      assert.equal((await searched).status(),200);
+      await suspended.waitFor({state:'hidden'});
+      await passenger.waitFor();
+      assert.equal(await control.locator('tbody tr').count(),1);
+      assert.doesNotMatch(await passenger.innerText(),/45[.]?996[.]?701|Saldo:|\$/);
+    }
     await pool.query("update pasajeros set ficha_medica_estado='cargada' where persona_id=(select id from personas where nombre='Lucía')");
     await operations.locator('[name=pendiente]').selectOption('medica');
     await operations.getByRole('button',{name:'Consultar'}).click();
