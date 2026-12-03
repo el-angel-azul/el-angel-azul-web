@@ -2240,3 +2240,10 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   cuánto sin turno cuando existen cobros confirmados fuera de Caja.
   Chrome verificó el desglose con un cobro ficticio y que desaparece
   al anularlo. Pasaron los 76 casos del panel.
+
+### Saldo vencido con regla de mora pendiente
+
+- Sin regla aplicable, la cuenta conserva el importe de las cuotas
+  vencidas y deja vacía la fecha de suspensión. Caja avisa que falta
+  configurar la regla del contrato. La prueba local distingue una
+  deuda de prueba de la fecha de suspensión aún sin calcular.

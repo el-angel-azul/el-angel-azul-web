@@ -36,7 +36,9 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       await pool.query("update pasajeros set contingente_id=$1, documentacion_estado='completa', ficha_medica_estado='cargada' where id=$2",[departure.id,passenger.id]);
       pax.push(passenger.id);
     }
-    assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'sin_regla');
+    assert.deepEqual((await accounts.summary(pax[0],'2024-06-19')).mora,{
+      estado:'sin_regla',vencido_centavos:'10000',proxima_suspension:null
+    });
     const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
     await delinquency.configure(contract.id,settings,'admin');
     await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);

@@ -160,6 +160,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. ${hasUnallocatedPayments?'Revisá e imputá los cobros registrados antes de volver a cobrar.':'Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.'}</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
+        ${data.mora?.estado==='sin_regla'&&BigInt(data.mora.vencido_centavos||0)>0n
+          ?'<p class="at-notice">Hay cuotas vencidas. Falta configurar la regla de mora del contrato para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
