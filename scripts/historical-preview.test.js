@@ -117,6 +117,18 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.deepEqual(contraste.resultados,[
       {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'},cobros:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
     ]);
+    assert.equal(contraste.estado,'requiere_revision');
+    const absentPassenger=input.Sheets.PASAJEROS.pop();
+    const absentInstallment=installments.splice(2,1)[0];
+    assert.equal((await check()).contraste.estado,'sin_diferencias');
+    input.Sheets.PAGOS.push(['SIN-CONTRATO','12345678','10/07/2027','100','Efectivo','confirmado','']);
+    const orphanReport=await check();
+    assert.equal(orphanReport.contraste.resumen.cuentas_conciliadas,1);
+    assert.equal(orphanReport.contraste.estado,'requiere_revision');
+    assert.ok(orphanReport.observaciones.some(row=>row.hoja==='PAGOS'&&row.motivo.includes('sin pasajero')));
+    input.Sheets.PAGOS.pop();
+    input.Sheets.PASAJEROS.push(absentPassenger);
+    installments.splice(2,0,absentInstallment);
     installments[3][7]='695001';
     assert.deepEqual((await check()).contraste.resultados[0].cronograma,{
       estado:'distinto',diferencias:[{fila:4,numero:'2',fecha_base:'2027-08-20',

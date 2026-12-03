@@ -2305,3 +2305,7 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
 - La exportación de pasajeros encontrada trae dos filas y carece de
   cronogramas e importes de cobros. La conciliación oficial sigue pendiente.
   Pasaron las seis pruebas del diagnóstico.
+- El contraste requiere revisión si hay observaciones en el archivo o
+  pasajeros sin coincidencia. Se probó un cobro huérfano con una cuenta
+  que coincidía en total, cuotas y pagos. El informe conservó esa
+  coincidencia individual y marcó el archivo para revisión.

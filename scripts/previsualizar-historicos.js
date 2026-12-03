@@ -348,7 +348,12 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     cuentas_a_revisar:resultados.length-conciliadas,
     filas_sin_cuenta_comparable:tables.PASAJEROS.length-resultados.length
   };
-  return {...report,contraste:{moneda,tipo_documento:tipoDocumento,resumen,resultados}};
+  let estado='sin_datos';
+  if(report.estado!=='sin_datos') {
+    const coincide=report.estado==='previsualizado'&&conciliadas===resumen.filas_pasajeros;
+    estado=coincide?'sin_diferencias':'requiere_revision';
+  }
+  return {...report,contraste:{estado,moneda,tipo_documento:tipoDocumento,resumen,resultados}};
 }
 
 function templateWorkbook(xlsx) {
