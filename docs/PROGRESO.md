@@ -1807,3 +1807,13 @@ identificador permanente del pasajero ya aplicado. Chrome verificó que
 el enlace abre sus eventos y que el filtro por entidad de Configuración
 sigue disponible. La ruta conserva el permiso administrativo comprobado
 por la matriz HTTP. Pasaron 76 comprobaciones del panel y 347 pruebas.
+
+### Cuenta e historial en Mi viaje
+
+El portal lee las cuotas, el saldo y el historial en la misma
+transacción de lectura, con el permiso del pasajero comprobado en esa
+consulta. Así, una actualización de Caja entre lecturas no puede
+mezclar dos versiones en la pantalla. La comparación HTTP confirmó
+los mismos movimientos que la consulta individual y el rechazo para
+otro pasajero. Pasaron 347 pruebas y las suites de portal y alta
+presencial en Chrome.

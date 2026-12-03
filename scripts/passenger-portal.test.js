@@ -38,9 +38,13 @@ test('el responsable ve sus dos pasajeros; no recibe DNI, domicilios ni usuarios
  assert.equal((await request('/api/admin/me',null,cookie)).status,200);assert.equal((await(await request('/api/admin/me',null,cookie)).json()).authenticated,false);
 });
 test('cada recurso comprueba pertenencia aunque se cambie el identificador',async()=>{
- for(const resource of ['cuenta','pagos','ficha.pdf'])assert.equal((await request(`/api/portal/pasajeros/${pax[2]}/${resource}`,null,cookie)).status,404);
+ for(const resource of ['cuenta','cuenta?incluir=pagos','pagos','ficha.pdf'])assert.equal((await request(`/api/portal/pasajeros/${pax[2]}/${resource}`,null,cookie)).status,404);
  const ownAccount=await request(`/api/portal/pasajeros/${pax[0]}/cuenta`,null,cookie);assert.equal(ownAccount.status,200);assert.equal((await ownAccount.json()).cuenta,null);
- const payments=(await(await request(`/api/portal/pasajeros/${pax[0]}/pagos`,null,cookie)).json()).pagos;assert.equal(payments.length,1);assert.equal(payments[0].monto_centavos,'1234');assert.equal(Object.hasOwn(payments[0],'actor_username'),false);
+ const payments=(await(await request(`/api/portal/pasajeros/${pax[0]}/pagos`,null,cookie)).json()).pagos;
+ const accountAndPayments=await request(`/api/portal/pasajeros/${pax[0]}/cuenta?incluir=pagos`,null,cookie);
+ assert.equal(accountAndPayments.status,200);
+ assert.deepEqual((await accountAndPayments.json()).pagos,payments);
+ assert.equal(payments.length,1);assert.equal(payments[0].monto_centavos,'1234');assert.equal(Object.hasOwn(payments[0],'actor_username'),false);
 });
 test('el tutor recibe el enlace vigente de su grupo y deja de verlo al pausarse',async()=>{
  const path=id=>`/api/portal/pasajeros/${id}/contrato`;

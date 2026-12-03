@@ -1499,7 +1499,7 @@ async function handlePassengerPortal(req,res,url) {
     if (receipt && req.method === "GET") return sendPaymentReceipt(req, res, await passengerPortal.receipt(identity,receipt[1],receipt[2]));
     const resource=/^\/api\/portal\/pasajeros\/([^/]+)\/(cuenta|pagos|contrato|solicitudes|ficha\.pdf|chequera\.pdf)$/.exec(url.pathname);
     if(resource && req.method==="GET") {
-      if(resource[2]==="cuenta")return json(res,200,{ok:true,...await passengerPortal.account(identity,resource[1])});
+      if(resource[2]==="cuenta")return json(res,200,{ok:true,...await passengerPortal.account(identity,resource[1],{includePayments:url.searchParams.get("incluir")==="pagos"})});
       if(resource[2]==="contrato")return json(res,200,{ok:true,...await passengerPortal.contract(identity,resource[1])});
       if(resource[2]==="solicitudes")return json(res,200,{ok:true,solicitudes:await passengerPortal.requests(identity,resource[1])});
       if(resource[2]==="chequera.pdf") {
