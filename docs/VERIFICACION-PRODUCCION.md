@@ -54,3 +54,18 @@ versión en el entorno que se vaya a publicar.
 Estas pruebas usan PostgreSQL temporal o PGlite. Para una publicación
 futura, cotejar el historial del proyecto oficial y validar sus
 políticas y datos de referencia en una copia autorizada.
+
+### Cotejo de solo lectura del 04/12/2026
+
+El conector volvió a denegar la lista de migraciones. El panel de
+Supabase sí permitió consultar el proyecto `kfjtvazbcaypzuethxav`,
+«El Ángel Azul - Pruebas», dentro de la organización El Ángel Azul.
+Database → Migrations mostró «Run your first migration». Ese historial
+vacío no permite determinar qué SQL se ejecutó manualmente.
+
+Database → Tables mostró `contingentes`, `cuentas_pasajeros`,
+`cuotas_pasajeros` y `liquidaciones_baja` en `public`. En las columnas de
+`contingentes` figuraba `fecha_regreso` y no figuraban `cerrado_at` ni
+`cerrado_por`, que requiere el cierre de la rama de desarrollo. Antes
+de publicar, hay que reconciliar el historial y el esquema efectivo con
+una copia autorizada. La consulta del panel fue de solo lectura.
