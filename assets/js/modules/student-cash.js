@@ -78,7 +78,7 @@ function pendingInstallments(data,canAllocate) {
 }
 
 function allocations(data) {
-  const credits=data.pagos.filter(row=>row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n);
+  const credits=(data.creditos??data.pagos).filter(row=>row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n);
   const dues=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
   if (!credits.length || !dues.length || data.baja || data.pasajero.estado!=='activo') return '';
   return `<form data-allocate class="admin-pasajeros-form">${paymentForm('Imputar un cobro a una cuota',`
@@ -234,7 +234,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       const previewAllocation=()=>{
         const preview=allocation.querySelector('[data-allocation-preview]');
         const quota=data.cuotas.find(row=>row.id===allocation.elements.cuotaId.value);
-        const credit=data.pagos.find(row=>row.id===allocation.elements.pagoId.value);
+        const credit=(data.creditos??data.pagos).find(row=>row.id===allocation.elements.pagoId.value);
         const amount=allocation.elements.monto.value.trim();
         const parsed=/^(\d{1,9})(?:[,.](\d{1,2}))?$/.exec(amount);
         if(!parsed||!quota||!credit){
@@ -263,7 +263,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       for (const button of client.querySelectorAll('[data-allocate-quota]')) {
         button.onclick=()=>{
           const quota=data.cuotas.find(row=>row.id===button.dataset.allocateQuota);
-          const credit=data.pagos.find(row=>row.id===allocation.elements.pagoId.value);
+          const credit=(data.creditos??data.pagos).find(row=>row.id===allocation.elements.pagoId.value);
           const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
           const amount=(due<available?due:available).toString().padStart(3,'0');
           allocation.elements.cuotaId.value=quota.id;

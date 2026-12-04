@@ -784,8 +784,28 @@ async function run() {
     await page.getByRole('button',{name:'Página anterior',exact:true}).click();
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
     console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');
+    const oldCredit=(await require('../../lib/payments-ledger').create({
+      id:require('node:crypto').randomUUID(),pasajeroId:passengerId,fecha:'2000-01-01',monto:'7.00',
+      medio:'efectivo',concepto:'Crédito antiguo fuera del historial'
+    },'admin')).pago;
+    await page.goto(origin+'/admin/#/admin/caja?'+new URLSearchParams({id:passengerId}));
+    const oldAllocation=client.locator('[data-allocate]');
+    const availablePayments=oldAllocation.getByLabel('Cobro disponible');
+    await availablePayments.locator('option').filter({hasText:'Crédito antiguo fuera del historial'}).waitFor({state:'attached'});
+    assert.equal(await client.locator('details > summary').filter({hasText:'Crédito antiguo fuera del historial'}).count(),0);
+    await availablePayments.selectOption(oldCredit.id);
+    await oldAllocation.locator('[name=cuotaId]').selectOption(futureQuota.id);
+    await oldAllocation.getByLabel('Importe en pesos').fill('2');
+    await oldAllocation.locator('[data-allocation-preview]').getByText(/Imputación parcial/).waitFor();
+    await oldAllocation.getByRole('button',{name:'Guardar'}).click();
+    await client.getByText('Cuota actualizada.',{exact:true}).waitFor();
+    const remainingCredit=availablePayments.locator('option').filter({hasText:'Crédito antiguo fuera del historial'});
+    assert.match(await remainingCredit.innerText(),/5,00/);
+    const {rows:oldAllocations}=await pool.query('select monto_centavos::text from imputaciones_pagos where pago_id=$1',[oldCredit.id]);
+    assert.deepEqual(oldAllocations,[{monto_centavos:'200'}]);
+    console.log('ok | Caja imputa parcialmente un crédito antiguo fuera de los últimos cien cobros');
     assert.deepEqual(errors,[]);
-    console.log('11/11 aprobados; solo PGlite.');
+    console.log('12/12 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
