@@ -15,7 +15,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-02 | Turismo tradicional: dashboard, destinos, disponibilidad, próximas salidas, reporte de reservas | Hecho | `tourism-overview.test.js`, `business-directory.e2e.js` |
 | B-02b | Turismo tradicional: consultas y pasajeros | Requiere migración; coordinar número con A | — |
 | B-03 | Configuración: pantallas sin función (sucursales, medios de pago, cuentas financieras, plantillas, automatizaciones, importaciones) | Pendiente; varias son compartidas con A | — |
-| B-04 | Buscador global del panel | Pendiente | — |
+| B-04 | Buscador global del panel | Hecho | `global-search.test.js`, `buscador.e2e.js` 3/3 |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -35,3 +35,8 @@ auditoría del 04/12 contra el plan maestro.
   la prueba medía ese panel (0×0 al reemplazarse). La prueba marca el panel
   anterior y espera uno nuevo; se quitó el reintento de #83, que podía validar
   el layout de la ruta equivocada.
+- 04/12: B-04. Buscador en el encabezado del panel y vista `#/admin/buscar?q=`.
+  `GET /api/admin/buscar` devuelve hasta 5 resultados por grupo (pasajeros,
+  contratos, salidas, oportunidades, reservas). Cada grupo se habilita con los
+  perfiles de su menú; el vendedor ve solo su cartera. Los enlaces abren la
+  pantalla que ya resuelve cada registro. 361/361 Node, 23/23 Chrome.

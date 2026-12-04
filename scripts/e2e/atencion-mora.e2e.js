@@ -39,8 +39,8 @@ async function run(){
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora');
     await page.getByRole('heading',{name:'Seguimiento de mora'}).waitFor();
-    await page.getByRole('searchbox').fill('Bruno');
-    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await page.locator('.admin-main').getByRole('searchbox').fill('Bruno');
+    await page.locator('.admin-main').getByRole('button',{name:'Buscar',exact:true}).click();
     const row=page.getByRole('row').filter({hasText:'Bruno'});
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     await row.getByText('1 cuota',{exact:true}).waitFor();
@@ -90,10 +90,10 @@ async function run(){
     await profile.getByText('A confirmar',{exact:true}).waitFor();
     await page.getByRole('link',{name:'Pasajeros',exact:true}).last().click();
     await page.getByRole('heading',{name:'Pasajeros',exact:true}).waitFor();
-    await page.getByRole('searchbox').fill('20-12345678-6');
+    await page.locator('.admin-main').getByRole('searchbox').fill('20-12345678-6');
     const familyQuery=page.waitForResponse(response=>response.url().includes('/atencion/pasajeros?') &&
       new URL(response.url()).searchParams.get('q')==='20-12345678-6');
-    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await page.locator('.admin-main').getByRole('button',{name:'Buscar',exact:true}).click();
     assert.equal((await familyQuery).status(),200);
     const family=page.getByRole('region',{name:'Tabla de pasajero'});
     await family.getByRole('link',{name:/Demo Villa Carlos Paz, Bruno/}).waitFor();
@@ -103,7 +103,7 @@ async function run(){
     await select.selectOption('documentacion');
     const result=page.waitForResponse(response=>response.url().includes('/atencion/pasajeros?') &&
       new URL(response.url()).searchParams.get('pendiente')==='documentacion');
-    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await page.locator('.admin-main').getByRole('button',{name:'Buscar',exact:true}).click();
     const filtered=await result;
     assert.equal(filtered.status(),200);
     assert.deepEqual((await filtered.json()).rows.map(row=>row.nombre).sort(),['Lucía','Sofía']);
@@ -115,11 +115,11 @@ async function run(){
     await page.locator('[data-chequera]').getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
     await page.locator('.at-back').getByText('Pasajeros',{exact:true}).click();
     await family.getByRole('link',{name:/Demo Villa Carlos Paz, Lucía/}).waitFor();
-    assert.equal(await page.getByRole('searchbox').inputValue(),'20-12345678-6');
+    assert.equal(await page.locator('.admin-main').getByRole('searchbox').inputValue(),'20-12345678-6');
     assert.equal(await select.inputValue(),'documentacion');
     assert.equal(await family.locator('tbody tr').count(),2);
     await select.selectOption('plan');
-    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await page.locator('.admin-main').getByRole('button',{name:'Buscar',exact:true}).click();
     await page.getByRole('heading',{name:'No encontramos resultados'}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');

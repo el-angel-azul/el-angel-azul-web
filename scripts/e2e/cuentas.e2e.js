@@ -164,7 +164,7 @@ async function seed(context){
   await page.locator('a.at-back').getByText('Pasajeros',{exact:true}).click();
   await allContracts.click();
   await allContracts.waitFor({state:'hidden'});
-  assert.equal(await page.getByRole('searchbox').inputValue(),'');
+  assert.equal(await page.locator('.admin-main').getByRole('searchbox').inputValue(),'');
   await page.getByText('0 resultados en esta página',{exact:true}).waitFor();
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;

@@ -69,3 +69,5 @@ que A expone. Mientras A publica sus servicios, B usa los existentes:
 |---|---|---|---|
 | 04/12 | B | #83: horas del panel con `hourCycle:'h23'` en 8 módulos (incluye Caja y Atención) y guarda en `frontend-regression.test.js` | Formateadores nuevos con `timeStyle` deben fijar `hourCycle` |
 | 04/12 | B | #83: suites `caja`, `bajas`, `alta-presencial` actualizadas a la interfaz actual | Al cambiar esas pantallas, actualizar la suite en el mismo PR |
+| 04/12 | B | Buscador global en el encabezado del panel: hay un segundo `searchbox` y un segundo botón «Buscar» en todas las pantallas. Se acotaron a `.admin-main` las búsquedas sin nombre de `alta-presencial`, `atencion-mora` y `cuentas` | Nuevas pruebas deben acotar `getByRole('searchbox')` y el botón «Buscar» al contenido |
+| 04/12 | B | `GET /api/admin/buscar` se atiende antes de las restricciones por rol y enlaza a Atención (`vista=pasajeros&id=`, `vista=cuenta-grupal&id=`) y Caja (`id=`) | Si A cambia esos parámetros, avisar para actualizar `lib/global-search.js` |

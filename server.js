@@ -1742,6 +1742,20 @@ async function handleAttention(req,res,url) {
  }
 }
 
+const globalSearch = require('./lib/global-search');
+
+async function handleGlobalSearch(req,res,url,session) {
+  if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para buscar.'});
+  if (req.method!=='GET') return json(res,405,{ok:false,error:'Método no permitido.'});
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'El buscador requiere la base de datos habilitada.'});
+  try {
+    return json(res,200,{ok:true,...await globalSearch.search(url.searchParams.get('q'),session)});
+  } catch (error) {
+    if (error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    throw error;
+  }
+}
+
 const businessDirectory = require('./lib/business-directory');
 
 async function handleBusinessDirectory(req,res,url,kind,session) {
@@ -1776,6 +1790,8 @@ function createAppServer() {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
       const attentionSession=currentAdminSession(req);
+      // El buscador filtra sus grupos por perfil, por eso se atiende antes de las restricciones de cada rol.
+      if (url.pathname==='/api/admin/buscar') return await handleGlobalSearch(req,res,url,attentionSession);
       if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||

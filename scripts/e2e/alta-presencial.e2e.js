@@ -43,7 +43,7 @@ async function run(){
     await unauthenticated.close();
 
     await page.goto(origin+'/admin/#/admin/atencion?vista=alta');
-    await page.getByRole('searchbox').fill('66727');
+    await page.locator('.admin-main').getByRole('searchbox').fill('66727');
     const nextPage=context.waitForEvent('page');
     await page.getByRole('link',{name:'Completar ficha'}).click();
     const formPage=await nextPage;
@@ -106,7 +106,7 @@ async function run(){
     console.log('ok | Firma, canal presencial y actor registrados, sin crear la cuenta antes de revisar');
 
     await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
-    const search=page.getByRole('searchbox');
+    const search=page.locator('.admin-main').getByRole('searchbox');
     const {rows:[partial]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,observaciones)
       select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,i.plan_pago_id,$2 from fichas_adhesion f
       join inscripciones i on i.id=f.inscripcion_id where f.id=$1 returning id`,
@@ -131,7 +131,7 @@ async function run(){
     await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
     console.log('ok | Atención identifica la aprobación incompleta y abre el pasajero existente');
     await search.fill(document);
-    await page.getByRole('button',{name:'Buscar'}).click();
+    await page.locator('.admin-main').getByRole('button',{name:'Buscar'}).click();
     await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
     await page.getByText(/Recibida.*Presencial/).waitFor();
     const review=page.locator('[data-at-review]');

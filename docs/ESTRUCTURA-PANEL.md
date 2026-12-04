@@ -66,6 +66,11 @@ En pantallas pequeñas el menú empieza plegado.
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 
+El encabezado tiene un buscador global (`#/admin/buscar?q=`). Muestra hasta
+cinco coincidencias de pasajeros, contratos, salidas, oportunidades y
+reservas, solo de los módulos que el perfil ya puede abrir, y cada resultado
+lleva a su pantalla.
+
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).
 Los pendientes son texto dentro de su categoría. Las rutas anteriores del
