@@ -1854,7 +1854,7 @@ function createAppServer() {
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
-      const directory = /^\/api\/admin\/(?:comercial\/(productos)|turismo\/(reservas|proveedores|resumen))$/.exec(url.pathname);
+      const directory = /^\/api\/admin\/(?:comercial\/(productos)|turismo\/(reservas|proveedores|resumen|consultas))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2],attentionSession);
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
       if (url.pathname==='/api/admin/estado-sistema' && req.method==='GET') {

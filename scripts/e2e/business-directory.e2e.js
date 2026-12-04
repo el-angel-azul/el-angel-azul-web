@@ -33,12 +33,13 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     const payloads=[
       ['comercial','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
       ['ventas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
+      ['ventas','Consultas','consulta',{cliente:'Clienta ficticia',telefono:'3794000001',mensaje:'Pregunta por fechas y precio de Iguazú.'},'en_curso','En curso','Clienta ficticia'],
       ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios']
     ];
     for (const [category,label,item,fields,state,stateLabel,name] of payloads) {
       if(item==='reserva') await page.locator('[data-admin-unit=tradicional]').click();
       const group=menu.locator('[data-admin-category='+category+']');
-      await group.locator('summary').click();
+      if(!await group.evaluate(node=>node.open)) await group.locator('summary').click();
       await group.getByRole('link',{name:label,exact:true}).click();
       const main=page.locator('[data-business-directory]');
       await main.getByRole('heading',{name:label,exact:true}).waitFor();

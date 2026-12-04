@@ -14,7 +14,7 @@ auditoría del 04/12 contra el plan maestro.
 |---|---|---|---|
 | B-01 | Operaciones: Transporte, Hotelería y Coordinadores con vistas reales | Hecho | `academic.test.js`, `operaciones.e2e.js` 4/4 |
 | B-02 | Turismo tradicional: dashboard, destinos, disponibilidad, próximas salidas, reporte de reservas | Hecho | `tourism-overview.test.js`, `business-directory.e2e.js` |
-| B-02b | Turismo tradicional: consultas y pasajeros | Requiere migración; coordinar número con A | — |
+| B-02b | Turismo tradicional: consultas y pasajeros | Consultas hecho (B-12); pasajeros bloqueado: depende del modelo de personas y pagos de A | — |
 | B-03 | Configuración: pantallas sin función (sucursales, medios de pago, cuentas financieras, plantillas, automatizaciones, importaciones) | Pendiente; varias son compartidas con A | — |
 | B-04 | Buscador global del panel | Hecho | `global-search.test.js`, `buscador.e2e.js` 3/3 |
 | B-06 | Reportes comerciales y operativos: exportación a Excel con fecha de corte y filtros | Hecho | `report-export.test.js`, `comercial.e2e.js`, `operaciones.e2e.js` 5/5 |
@@ -23,7 +23,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-09 | Turismo Tradicional: exportar el reporte de reservas | Hecho | `tourism-overview.test.js`, `business-directory.e2e.js` |
 | B-10 | Auditoría: resumen de cada exportación | Hecho | `report-export.test.js`, `admin-workspace.e2e.js` |
 | B-11 | Lista autorizada de cada salida (migración 0053, a confirmar con A) | Hecho en rama | `departure-list.test.js`, `operaciones.e2e.js` 6/6 |
-| B-12 | Consultas del Turismo Tradicional (migración 0054, a confirmar con A) | Pendiente | — |
+| B-12 | Consultas del Turismo Tradicional (migración 0054, a confirmar con A) | Hecho en rama | `tourism-inquiries.test.js`, `business-directory.e2e.js` |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -85,3 +85,9 @@ auditoría del 04/12 contra el plan maestro.
   cambió. No cambia estados ni concede excepciones. El cálculo de control se
   extrajo a funciones compartidas sin cambiar el resultado del padrón.
   370/370 Node, 23/23 Chrome.
+- 04/12: B-12. Consultas del tradicional. Migración 0054 `consultas_turismo`
+  (paquete opcional y solo del tradicional, al menos teléfono o correo, estados
+  nueva / en curso / convertida / descartada). Mismo recurso genérico que
+  reservas y proveedores, con versión optimista. «Consultas» del menú deja de
+  ser texto. La búsqueda del directorio ahora ignora tildes en los tres
+  recursos. 372/372 Node, 23/23 Chrome.

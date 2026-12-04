@@ -80,7 +80,7 @@ export const navigation = {
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [
       ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],
-      ['Consultas'],
+      ['Consultas', '/admin/turismo?vista=consultas', general],
       ['Reservas', '/admin/turismo?vista=reservas', general],
       ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas'],
       ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']

@@ -9373,7 +9373,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=6");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=7");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9430,8 +9430,8 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if ((path === "/admin/comercial" && directoryView === "productos") ||
-              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=1"), loadAttentionResources()]);
+              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas"].includes(directoryView))) {
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
             root.innerHTML = renderAdminShell(path === "/admin/comercial" ? "comercial" : "turismo",

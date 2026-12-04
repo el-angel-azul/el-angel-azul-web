@@ -60,8 +60,10 @@ En pantallas pequeñas el menú empieza plegado.
 
 ## Submódulos pendientes
 
-- **Tradicional.** Consultas y pasajeros: requieren un modelo propio (migración a
-  coordinar). La disponibilidad de cada paquete se edita en el catálogo.
+- **Tradicional.** Pasajeros: depende de cómo se modelen las personas y los
+  pagos del tradicional (a definir con el equipo A). Consultas ya tiene su
+  bandeja (`#/admin/turismo?vista=consultas`). La disponibilidad de cada
+  paquete se edita en el catálogo.
 - **Configuración.** Pantallas para sucursales, medios de pago, cuentas
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.

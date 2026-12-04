@@ -40,10 +40,10 @@
 **Interfaces:**
 - Produces: cada evento de `GET /api/admin/auditoria` trae `resumen: string|null`. Solo para `entidad='reporte'`: `"<reporte> · <filas> filas · corte <ISO> · filtros: k=v, …"` (o «sin filtros»). Para el resto, `null`.
 
-- [ ] Prueba Node: tras exportar, `/api/admin/auditoria?entidad=reporte` trae `resumen` con `comercial`, `6 filas` y `q=EXP-04`; un evento `sesion_admin` trae `resumen:null`.
-- [ ] Verla fallar; implementar en el `select` de `list()`; verla pasar.
-- [ ] Pantalla: columna «Detalle» con `resumen` o «—». Caso e2e: filtrar entidad `reporte` y ver el resumen.
-- [ ] `npm run check`, suite `admin-workspace`, commit.
+- [x] Prueba Node: tras exportar, `/api/admin/auditoria?entidad=reporte` trae `resumen` con `comercial`, `6 filas` y `q=EXP-04`; un evento `sesion_admin` trae `resumen:null`.
+- [x] Verla fallar; implementar en el `select` de `list()`; verla pasar.
+- [x] Pantalla: columna «Detalle» con `resumen` o «—». Caso e2e: filtrar entidad `reporte` y ver el resumen.
+- [x] `npm run check`, suite `admin-workspace`, commit.
 
 ### Task 2: Lista autorizada de la salida (migración 0053)
 
@@ -59,11 +59,11 @@
 - Rutas: `GET|POST /api/admin/academico/contingentes/:id/lista` para `admin`, `agencia`, `operaciones`; resto 403. POST pide mismo origen.
 - `vigente`: los ids activos actuales son exactamente los de la foto.
 
-- [ ] Reservar 0053 en la tabla de migraciones (B, «a confirmar con A»).
-- [ ] Pruebas Node: autorizar con pendientes sin observación → 400; con observación → 201, foto con los activos y `pendientes` correcto; dos POST concurrentes con revisión 0 → `[201,409]`; baja de un pasajero → `vigente:false`; caja → 403; update directo de la fila → error `historial`.
-- [ ] Verlas fallar; migración + lib + rutas; verlas pasar.
-- [ ] Pantalla: en el control de la salida, sección «Lista autorizada» con la última autorización (quién, cuándo, pasajeros, pendientes, observación, «Vigente»/«Desactualizada») y formulario «Autorizar lista» con casilla de confirmación. Caso e2e en `operaciones.e2e.js`.
-- [ ] `npm run check`, suite `operaciones`, commit.
+- [x] Reservar 0053 en la tabla de migraciones (B, «a confirmar con A»).
+- [x] Pruebas Node: autorizar con pendientes sin observación → 400; con observación → 201, foto con los activos y `pendientes` correcto; dos POST concurrentes con revisión 0 → `[201,409]`; baja de un pasajero → `vigente:false`; caja → 403; update directo de la fila → error `historial`.
+- [x] Verlas fallar; migración + lib + rutas; verlas pasar.
+- [x] Pantalla: en el control de la salida, sección «Lista autorizada» con la última autorización (quién, cuándo, pasajeros, pendientes, observación, «Vigente»/«Desactualizada») y formulario «Autorizar lista» con casilla de confirmación. Caso e2e en `operaciones.e2e.js`.
+- [x] `npm run check`, suite `operaciones`, commit.
 
 ### Task 3: Consultas del Turismo Tradicional (migración 0054)
 
@@ -77,7 +77,7 @@
 - Mismo patrón que `reservas_turismo` en `business-directory.js` (`list`/`save` con `kind='consultas'`, `version` optimista). Paquete opcional y solo `turismo|mixto`.
 - Menú tradicional: «Consultas» deja de ser texto y abre `#/admin/turismo?vista=consultas`.
 
-- [ ] Reservar 0054; pruebas (alta, cambio de estado con versión vieja → 409, paquete estudiantil → 400, operaciones → 403); implementar; e2e de alta y filtro por estado; commit.
+- [x] Reservar 0054; pruebas (alta, cambio de estado con versión vieja → 409, paquete estudiantil → 400, operaciones → 403); implementar; e2e de alta y filtro por estado; commit.
 
 ## Fuera de este plan (bloqueado)
 
