@@ -1369,3 +1369,18 @@ Chrome aprobó los 12 casos de Caja con PGlite, incluido ese cierre.
 PostgreSQL temporal verificó un arqueo con diferencia ausente en pesos y
 un faltante de 25 centavos en dólares. El reporte avisó que había un cierre
 incompleto y conservó el faltante válido en su moneda.
+
+### Aprobación mientras se actualiza el estado del correo
+
+La regresión en PostgreSQL temporal reprodujo un 409 al aprobar una ficha
+si se actualizaba el estado del correo después de abrirla. La versión de
+revisión ahora se calcula sobre los datos de la ficha y su inscripción,
+sin los campos de entrega ni la marca de actualización general de la
+ficha. La prueba modificó el estado de entrega entre lectura y aprobación.
+También se verificó que dos operadores con la misma versión sigan sin
+poder sobrescribir sus revisiones. Pasaron las 23 pruebas de Atención.
+
+La regresión completa en 1d77e26 aprobó 404 pruebas sin fallos ni
+omisiones, con XLSX y PostgreSQL temporal habilitados. Chrome con
+PostgreSQL temporal aprobó también los cinco casos del grupo ficticio
+hasta el cierre del viaje.
