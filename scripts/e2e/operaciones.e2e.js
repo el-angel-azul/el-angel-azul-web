@@ -249,7 +249,22 @@ async function run(){
     assert.equal(exported.find(row=>row.Salida==='Salida ficticia Villa Carlos Paz').Capacidad,2);
     assert.deepEqual(errors,[]);
     console.log('ok | El reporte operativo exporta a Excel con fecha de corte y filtros');
-    console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
+
+    await page.goto(origin+'/admin/#/admin/operaciones?salida='+departure.id);
+    const list=operations.getByRole('region',{name:'Lista autorizada'});
+    await list.getByText('Todavía no se autorizó la lista de esta salida.').waitFor();
+    await list.getByLabel(/^Observación/).fill('Pendientes revisados con Administración.');
+    await list.getByLabel(/Revisé los \d+ pasajeros/).check();
+    await list.getByRole('button',{name:'Autorizar lista'}).click();
+    await list.getByText('Vigente',{exact:true}).waitFor();
+    await list.getByText(/^Revisión 1 · autorizada por agente4 el /).waitFor();
+    const {rows:[authorized]}=await pool.query('select actor,revision,observaciones from autorizaciones_lista_contingente where contingente_id=$1',[departure.id]);
+    assert.deepEqual(authorized,{actor:'agente4',revision:1,observaciones:'Pendientes revisados con Administración.'});
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'lista autorizada sin scroll lateral');
+    assert.deepEqual(errors,[]);
+    console.log('ok | Operaciones autoriza la lista de la salida y queda registrado quién y cuándo');
+    console.log(`6/6 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

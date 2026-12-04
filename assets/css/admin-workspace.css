@@ -1214,3 +1214,13 @@ body[data-app-entry="admin"] .admin-report-export {
 body[data-app-entry="admin"] .admin-report-export p { margin: 0; }
 body[data-app-entry="admin"] .admin-report-export [role="alert"] { flex-basis: 100%; }
 body[data-app-entry="admin"] .admin-report-export [role="alert"]:empty { display: none; }
+
+/* Lista autorizada de la salida */
+body[data-app-entry="admin"] .academic-departure-list {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 16px;
+}
+body[data-app-entry="admin"] .academic-departure-list p { margin: 4px 0; }
+body[data-app-entry="admin"] .academic-departure-list form { margin-top: 12px; }

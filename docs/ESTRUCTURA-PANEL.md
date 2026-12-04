@@ -66,6 +66,11 @@ En pantallas pequeñas el menú empieza plegado.
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 
+El control de cada salida tiene la sección «Lista autorizada»: Operaciones o
+Administración autoriza la lista actual (con observación si hay pendientes) y
+queda quién, cuándo, qué pasajeros y cuántos con pendientes. Si la lista
+cambia después, se marca «Desactualizada».
+
 Reportes comerciales y Reporte operativo muestran la fecha de corte de sus
 datos y exportan a Excel todas las filas filtradas, con una primera hoja que
 deja a la vista la fecha de corte y los filtros aplicados.

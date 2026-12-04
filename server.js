@@ -1393,6 +1393,17 @@ async function handleAcademic(req,res,url) {
         return json(res,result.creada?201:200,{ok:true,...result});
       }
     }
+    const list=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/lista$/.exec(url.pathname);
+    if (list) {
+      if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a la lista de la salida."});
+      const id=safeDecode(list[1]);
+      if (req.method==="GET") return json(res,200,{ok:true,...await academic.departureList(id)});
+      if (req.method==="POST") {
+        if (!["admin","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta puede consultar la lista de la salida."});
+        const result=await academic.authorizeDepartureList(id,await readJsonBody(req,10000),session.user);
+        return json(res,result.creada?201:200,{ok:true,...result});
+      }
+    }
     const control=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/control$/.exec(url.pathname);
     if (control && req.method==="GET") {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
@@ -1833,7 +1844,7 @@ function createAppServer() {
         const allowed=['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && (url.pathname==='/api/admin/academico/salidas' ||
             /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname))) ||
-          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/logistica$/i.test(url.pathname)) ||
+          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/(?:logistica|lista)$/i.test(url.pathname)) ||
           (['GET','POST'].includes(req.method) && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}$/i.test(url.pathname)) ||
           (req.method==='GET' && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/archivo$/i.test(url.pathname));
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Operaciones.'});

@@ -5,6 +5,7 @@ Rama: `fran/panel-comercial-operaciones`. Coordinación en
 
 ## Cola de trabajo
 
+Workflow vigente: [plan de pendientes](superpowers/plans/2026-12-04-equipo-b-pendientes.md).
 Mientras la matriz de 251 funcionalidades no esté publicada, la cola sale del
 [estructura del panel](ESTRUCTURA-PANEL.md) (submódulos pendientes) y de la
 auditoría del 04/12 contra el plan maestro.
@@ -20,6 +21,9 @@ auditoría del 04/12 contra el plan maestro.
 | B-07 | Dashboard general: contratos por completar y próximas reuniones | Hecho | `student-dashboard.test.js`, `admin-workspace.e2e.js` 82/82 |
 | B-08 | Auditoría de las exportaciones de reportes | Hecho | `report-export.test.js` 3/3 |
 | B-09 | Turismo Tradicional: exportar el reporte de reservas | Hecho | `tourism-overview.test.js`, `business-directory.e2e.js` |
+| B-10 | Auditoría: resumen de cada exportación | Hecho | `report-export.test.js`, `admin-workspace.e2e.js` |
+| B-11 | Lista autorizada de cada salida (migración 0053, a confirmar con A) | Hecho en rama | `departure-list.test.js`, `operaciones.e2e.js` 6/6 |
+| B-12 | Consultas del Turismo Tradicional (migración 0054, a confirmar con A) | Pendiente | — |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -69,3 +73,15 @@ auditoría del 04/12 contra el plan maestro.
   `turismo_reservas`. La pantalla de Auditoría lista el evento pero no muestra
   su detalle (filtros, filas, corte), que queda en la base. Sin migración.
   366/366 Node, 23/23 Chrome.
+- 04/12: B-10. Configuración → Auditoría muestra en «Detalle» el resumen de
+  cada `reporte/exportar` (reporte, filas, corte, filtros). El detalle de los
+  demás eventos sigue oculto; `admin-role-matrix.test.js` lo fija.
+- 04/12: B-11. Lista autorizada (plan p. 22). Migración 0053
+  `autorizaciones_lista_contingente`, de solo agregar. `GET|POST
+  /api/admin/academico/contingentes/:id/lista`: lee admin, agencia y
+  operaciones; autorizan admin y operaciones. Guarda la foto de los pasajeros
+  activos con su control previo, la cantidad con pendientes (observación
+  obligatoria si hay), quién y cuándo. Marca «Desactualizada» si la lista
+  cambió. No cambia estados ni concede excepciones. El cálculo de control se
+  extrajo a funciones compartidas sin cambiar el resultado del padrón.
+  370/370 Node, 23/23 Chrome.

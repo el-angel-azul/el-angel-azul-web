@@ -81,7 +81,49 @@
     return query.size?operationsRoute+'?'+query:operationsRoute;
   }
 
-  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '') {
+  // Lista autorizada: quién la autorizó, con qué pendientes, y si cambió después.
+  async function renderDepartureList(section, departureId, canAuthorize, notice = '') {
+    const when = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
+    const count = (n, one, many) => n+' '+(n===1?one:many);
+    section.innerHTML = '<h2 id="departure-list-title">Lista autorizada</h2><p role="status">Consultando la lista…</p>';
+    try {
+      const data = await request('/contingentes/'+encodeURIComponent(departureId)+'/lista');
+      if (!section.isConnected) return;
+      const last = data.autorizacion;
+      const pending = data.actuales.filter(row=>row.control!=='sin_bloqueo_registrado').length;
+      section.innerHTML = `<h2 id="departure-list-title">Lista autorizada</h2>
+        ${notice?`<p role="status">${escape(notice)}</p>`:''}
+        ${last?`<p><strong>${data.vigente?'Vigente':'Desactualizada: la lista cambió después de autorizarla'}</strong></p>
+          <p>Revisión ${last.revision} · autorizada por ${escape(last.actor)} el ${escape(when(last.creada_en))} ·
+            ${count(last.pasajeros.length,'pasajero','pasajeros')} · ${count(last.pendientes,'con pendientes','con pendientes')}</p>
+          ${last.observaciones?`<p>Observación: ${escape(last.observaciones)}</p>`:''}`
+          :'<p>Todavía no se autorizó la lista de esta salida.</p>'}
+        <p>Ahora: ${count(data.actuales.length,'pasajero activo','pasajeros activos')} · ${pending} con pendientes.</p>
+        ${canAuthorize?`<form data-departure-list-form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+          <legend>Autorizar la lista actual</legend>
+          <label class="admin-payment-wide">Observación${pending?'':' · opcional'}<textarea name="observaciones" maxlength="2000" ${pending?'required minlength="3"':''}></textarea></label>
+          <label class="admin-payment-wide"><input type="checkbox" name="confirmada" required> Revisé los ${data.actuales.length} pasajeros y los pendientes.</label>
+          <div><button type="submit" class="admin-pasajeros-primary">Autorizar lista</button></div>
+        </fieldset><p role="alert"></p></form>`:''}`;
+      const form = section.querySelector('[data-departure-list-form]');
+      if (!form) return;
+      const id = crypto.randomUUID();
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const fieldset = form.querySelector('fieldset'), feedback = form.querySelector('[role=alert]');
+        fieldset.disabled = true; feedback.textContent = '';
+        try {
+          await request('/contingentes/'+encodeURIComponent(departureId)+'/lista',
+            {id,revision:last?.revision||0,confirmada:form.elements.confirmada.checked,observaciones:form.elements.observaciones.value});
+          if (section.isConnected) await renderDepartureList(section,departureId,canAuthorize,'Lista autorizada.');
+        } catch(error) { feedback.textContent = error.message; fieldset.disabled = false; }
+      };
+    } catch(error) {
+      if (section.isConnected) show(section.querySelector('p'),error);
+    }
+  }
+
+  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '', canAuthorize = false) {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -113,8 +155,10 @@
         ${label('Documentación',select('pendiente',[{id:'medica',label:'Ficha médica para revisar'},{id:'general',label:'Estado general incompleto'},{id:'previa',label:'Pendientes antes de salir'}],
           standaloneId?initialPending:state.controlPending,'Todos los estados'))}
         <button type="submit">Consultar</button>
-      </form><section data-departure-result aria-live="polite"></section>`;
+      </form>${standaloneId?'<section class="academic-departure-list" data-departure-list aria-labelledby="departure-list-title"></section>':''}
+      <section data-departure-result aria-live="polite"></section>`;
     bindTabs(root);
+    if (standaloneId) renderDepartureList(root.querySelector('[data-departure-list]'),standaloneId,canAuthorize);
     const form = root.querySelector('[data-departure-control]');
     const result = root.querySelector('[data-departure-result]');
     let ticket = 0;
@@ -328,7 +372,7 @@
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
-      renderControl(root,departure,calendarFilters,params.get('pendiente')||'');
+      renderControl(root,departure,calendarFilters,params.get('pendiente')||'',canEdit);
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});

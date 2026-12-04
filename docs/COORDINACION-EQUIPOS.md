@@ -37,6 +37,8 @@ seguridad, integración y pruebas integrales.
 | Número | Equipo | Tema | Estado |
 |---|---|---|---|
 | 0052 | A | Sin publicar (mencionada en el plan de desarrollo paralelo) | Reservada por A |
+| 0053 | B | Lista autorizada de cada salida (`autorizaciones_lista_contingente`) | Reservada por B; a confirmar con A antes de mergear |
+| 0054 | B | Consultas del Turismo Tradicional (`consultas_turismo`) | Reservada por B; a confirmar con A antes de mergear |
 
 B reserva números en esta tabla antes de crear una migración y no usa uno
 ya anotado.
