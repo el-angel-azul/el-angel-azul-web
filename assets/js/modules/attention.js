@@ -3,6 +3,8 @@
   const API='/api/admin/atencion', BASE='/admin/#/admin/atencion';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money=(v,c='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:c}).format(Number(v||0)/100);
+  const unallocatedWithdrawal = row => BigInt(row.cobrado_centavos) -
+    BigInt(row.retencion_centavos) - BigInt(row.devolucion_centavos);
   const date=v=>v?new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',...(String(v).includes('T')?{timeStyle:'short',hourCycle:'h23'}:{})}).format(new Date(String(v).length===10?v+'T12:00:00Z':v)):'Sin datos';
   const paymentMeans={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
   const label=v=>({pendiente:'Pendiente',revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',rechazada:'Rechazada',duplicada:'Duplicada',activo:'Activo',baja:'Baja',vencida:'Vencida',cancelada:'Cancelada por baja',pagada:'Pagada',confirmado:'Confirmado',anulado:'Anulado',completa:'Completa',cargada:'Cargada'}[v]||v||'Sin datos');
@@ -551,11 +553,11 @@
             ...(liquidacion?[
               [],
               ['Liquidación de baja','Solicitud','Revisión','Fecha de baja','Registró','Moneda','Cobrado al liquidar',
-                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada','Valor actualizado del viaje'],
+                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada','Valor actualizado del viaje','Cobrado sin distribuir'],
               ['Baja ejecutada',csvText(liquidacion.solicitud_id),liquidacion.revision,
                 date(liquidacion.ejecutada_en),csvText(liquidacion.ejecutada_por),csvText(snapshot.cuenta.moneda),
                 ...[liquidacion.cobrado_centavos,liquidacion.retencion_centavos,snapshot.baja.saldo_cancelado_centavos,
-                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos,liquidacion.valor_viaje_centavos].map(csvMoney)],
+                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos,liquidacion.valor_viaje_centavos,unallocatedWithdrawal(liquidacion)].map(csvMoney)],
               ...(liquidacion.devolucion_fecha?[
                 [],
                 ['Fecha de devolución','Medio','Referencia','Registró','Moneda','Importe'],
@@ -845,7 +847,7 @@
           <p>Cláusula aplicable: ${esc(previous.clausula)}</p>
           ${dl([['Valor actualizado del viaje',money(previous.valor_viaje_centavos)],['Cobrado al preparar',money(previous.cobrado_centavos)],
             ['Saldo al preparar',money(previous.saldo_centavos)],['Retención prevista',money(previous.retencion_centavos)],
-            ['Devolución prevista',money(previous.devolucion_centavos)]])}
+            ['Devolución prevista',money(previous.devolucion_centavos)],['Cobrado sin distribuir',money(unallocatedWithdrawal(previous))]])}
           ${previous.aprobada_en?`<p>Autorizó: ${esc(previous.autoridad)} · Registró: ${esc(previous.aprobada_por)} · ${date(previous.aprobada_en)}</p>${download(previous)}`:''}
           ${row.ejecucion?`<p><strong>Baja ejecutada.</strong> ${date(row.ejecucion.ejecutada_en)} · ${esc(row.ejecucion.ejecutada_por)}</p>
             ${dl([['Saldo dado de baja',money(row.ejecucion.saldo_cancelado_centavos)],
@@ -863,7 +865,7 @@
           ${stale?'<p class="at-notice">La cuenta cambió desde esta revisión. Prepará una nueva antes de usar sus importes.</p>':''}
           ${revisions.length>1?`<details><summary>Revisiones anteriores</summary><ul>
             ${revisions.slice(1).map(item=>`<li>Revisión ${item.revision} · ${date(item.preparada_en)} · ${esc(item.preparada_por)}
-              <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)}</p>
+              <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)} · Cobrado sin distribuir ${money(unallocatedWithdrawal(item))}</p>
               ${item.aprobada_en?`<p>Autorizó: ${esc(item.autoridad)} · Registró: ${esc(item.aprobada_por)} · ${date(item.aprobada_en)}</p>${download(item)}`:'<p>Borrador</p>'}</li>`).join('')}
           </ul></details>`:''}`:''}
         ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>

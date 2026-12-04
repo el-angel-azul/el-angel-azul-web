@@ -169,6 +169,8 @@ async function run(){
     const firstRevision=attention.getByRole('listitem').filter({hasText:'Cláusula ficticia para verificar la baja.'});
     await firstRevision.getByText(/Autorizó: Dueño ficticio · Registró: admin/).waitFor();
     await firstRevision.getByText(/Valor .*1[.\s]350[.\s]000,00/).waitFor();
+    await firstRevision.getByText(/Cobrado sin distribuir .*674[.\s]930,00/).waitFor();
+    await attention.getByText('Cobrado sin distribuir',{exact:true}).locator('..').getByText(/674[.\s]930,00/).waitFor();
     const pdfReady=attention.waitForEvent('download');
     const revisionLink=firstRevision.getByRole('link',{name:'Descargar liquidación aprobada · revisión 1'});
     await revisionLink.click();
@@ -196,7 +198,7 @@ async function run(){
       return fs.readFileSync(await file.path(),'utf8');
     }
     const pendingCsv=await exportStatement();
-    assert.match(pendingCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"50,00";"0,00";"1460000,25"/);
+    assert.match(pendingCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"50,00";"0,00";"1460000,25";"674930,00"/);
     assert.doesNotMatch(pendingCsv,/Fecha de devolución/);
 
     const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
@@ -235,7 +237,7 @@ async function run(){
     assert.equal(await caseHistory.getByText('Devolución pendiente de registrar',{exact:true}).count(),0);
     assert.equal((await pool.query('select count(*)::int as n from caja_devoluciones')).rows[0].n,1);
     const registeredCsv=await exportStatement();
-    assert.match(registeredCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"0,00";"50,00";"1460000,25"/);
+    assert.match(registeredCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"0,00";"50,00";"1460000,25";"674930,00"/);
     assert.match(registeredCsv,/"Efectivo";"DEV-FICTICIA-01";"agente4";"ARS";"50,00"/);
     assert.match(registeredCsv,/"Cobro ficticio cuota 1";"ARS";"675000,00";"Confirmado"/);
     const accountGrouping=await attention.context().request.get(origin+'/api/admin/atencion/contratos/'+prior.cuenta.contrato_id+'/cuenta?detalle=1');
