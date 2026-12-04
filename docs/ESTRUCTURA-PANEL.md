@@ -58,15 +58,15 @@ pantalla que administra ese registro.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
   Auditoría conserva su consulta y filtros. Importaciones abre el historial
   de lotes aplicados en una copia local con sus totales agregados.
-  Cuentas financieras consulta los importes conciliados por cuenta receptora
-  y moneda desde la fuente de Caja. Plantillas documentales permite
+  Cuentas financieras administra el catálogo bancario y permite consultar
+  los importes conciliados por cuenta y moneda desde la fuente de Caja. Plantillas documentales permite
   descargar los modelos vigentes de adhesión y ficha médica.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Configuración.** Edición de medios de pago y cuentas bancarias,
+- **Configuración.** Edición de medios de pago,
   edición de plantillas documentales, automatizaciones y aplicación de importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 

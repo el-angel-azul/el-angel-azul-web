@@ -2477,7 +2477,8 @@
                       ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["auditoria", "Auditoría"]].map(([view, label]) => {
                         const selected = params.get("vista") || "";
                         const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
-                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "auditoria"].includes(selected));
+                          (view === "cuentas-financieras" && selected === "totales-cuentas") ||
+                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "auditoria"].includes(selected));
                         const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
                         return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
                       }).join("")}
@@ -9577,9 +9578,9 @@ ${renderTutorReviewForm(tutor)}
             bindAdminShell();
             return;
           }
-          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="cuentas-financieras" && session.role==="admin") {
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && session.role==="admin") {
             const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=17");
-            if (!isCurrent() || currentHashParams().get("vista")!=="cuentas-financieras") return;
+            if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
             bindAdminShell();

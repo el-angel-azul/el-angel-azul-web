@@ -908,3 +908,9 @@ La ficha médica conserva sus dos caras en Oficio. El servidor entrega
 solo los archivos permitidos en esa ruta y requiere Administración.
 Pasaron la matriz HTTP de seis perfiles y los 86 casos del panel en
 Chrome, incluida la descarga íntegra del PDF médico.
+
+Se integró el catálogo bancario de la rama paralela con la migración
+0075. Administración puede crear, editar e inactivar cuentas. El enlace
+a totales conciliados conserva la consulta de Caja y su historial.
+Pasaron la prueba HTTP y las suites de Cuentas bancarias y Caja en
+Chrome. La migración se aplicó únicamente en entornos ficticios locales.

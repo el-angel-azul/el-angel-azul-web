@@ -85,7 +85,7 @@ function transferAccountTable(rows,caption) {
 }
 
 export async function mountFinancialAccounts(root) {
-  root.innerHTML=`<h2>Cuentas financieras</h2>
+  root.innerHTML=`<h2>Totales conciliados por cuenta</h2>
     <p>Totales históricos de transferencias confirmadas y conciliadas por cuenta receptora y moneda.</p>
     <p><a class="at-button at-secondary" href="#/admin/caja?panel=transferencias">Abrir conciliaciones en Caja</a></p>
     <div data-financial-accounts-result aria-live="polite"><p>Consultando cuentas…</p></div>`;

@@ -807,6 +807,7 @@ async function run() {
     console.log('ok | Caja imputa parcialmente un crédito antiguo fuera de los últimos cien cobros');
     const accountsPath='/admin/#/admin/configuracion?vista=cuentas-financieras';
     await adminPage.goto(origin+accountsPath);
+    await adminPage.getByRole('link',{name:'Consultar totales conciliados'}).click();
     await adminPage.getByText('Todavía no hay transferencias conciliadas.',{exact:true}).waitFor();
     const {rows:[transfer]}=await pool.query("select id from pagos_manuales where referencia='PAG-TRANSFER-101'");
     await require('../../lib/cash-register').reconcile({
