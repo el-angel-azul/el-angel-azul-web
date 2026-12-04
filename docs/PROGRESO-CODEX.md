@@ -1323,3 +1323,10 @@ grupo ficticio verificó en Chromium y PostgreSQL temporal el rechazo
 de una nueva revisión, la recuperación de la revisión anterior y el
 retorno al control de la salida. Alta presencial aprobó 5 casos y
 Operaciones aprobó 4.
+
+### Vínculos de grupos después del cierre
+
+La API rechaza agregar o quitar vínculos en salidas cerradas. El panel
+muestra los vínculos existentes como seleccionados y bloqueados. El
+circuito ficticio aprobó los 5 casos y Operaciones aprobó los 4 casos
+en Chromium y PostgreSQL temporal.

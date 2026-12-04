@@ -904,6 +904,29 @@ async function run(){
     assert.equal(await legacyPage.locator('[data-logistics]').count(),0);
     await legacyPage.getByRole('link',{name:'Control previo',exact:true}).click();
     await legacyPage.getByText(/Viaje cerrado/).waitFor();
+    const groupPath='/grupos/'+group.id;
+    const linkedGroup=(await getAcademic()).grupos.find(row=>row.id===group.id);
+    const linkChange={version:linkedGroup._version,promocionId:null};
+    await postAcademic(groupPath,{...linkChange,contingentes:[]},409);
+    const {registro:emptyDeparture}=await postAcademic('/contingentes',{
+      ...draft,id:randomUUID(),nombre:'Salida cerrada sin grupos'
+    },201);
+    await postAcademic('/contingentes/'+emptyDeparture.id+'/cierre',{confirmado:true});
+    await postAcademic(groupPath,{...linkChange,contingentes:[departure.id,emptyDeparture.id]},409);
+    const retainedGroup=(await getAcademic()).grupos.find(row=>row.id===group.id);
+    assert.deepEqual(retainedGroup.contingentes,[departure.id]);
+    assert.equal(retainedGroup._version,linkedGroup._version);
+    await legacyPage.goto(origin+'/admin/#/admin/grupos');
+    const organization=legacyPage.locator('[data-academic-admin]');
+    await organization.getByRole('button',{name:'Vincular grupos'}).click();
+    await organization.locator('select[name=registro]').selectOption(group.id);
+    const closedLink=organization.getByRole('checkbox',{name:/Cerrada/});
+    await closedLink.waitFor();
+    assert.equal(await closedLink.isChecked(),true);
+    assert.equal(await closedLink.isDisabled(),true);
+    assert.equal(await organization.getByText('Salida cerrada sin grupos',{exact:false}).count(),0);
+    await legacyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&salida='+departure.id);
+    await legacyPage.getByText(/Viaje cerrado/).waitFor();
     const portalAfter=await portal.request.get(origin+'/api/portal/me');
     assert.equal(portalAfter.status(),200);
     const completed=(await portalAfter.json()).pasajeros.find(row=>row.id===approved.pasajero_id);

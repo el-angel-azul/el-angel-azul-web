@@ -47,8 +47,8 @@
     if (type === 'grupos') {
       const group = data.grupos.find(row => row.id === id);
       const promotions = data.promociones.filter(row => row.colegio_id === group.colegio_id && row.nivel.toLowerCase() === String(group.nivel).toLowerCase() && (row.activo || row.id === value.promocionId));
-      const departures = data.contingentes.filter(row => row.viaje_id === group.viaje_id && (row.activo || value.contingentes.includes(row.id)));
-      return `<p class="academic-context">${escape(groupName(group))}</p>${label('Promoción del colegio', select('promocionId', promotions.map(row => ({ id: row.id, label: `${row.nombre} · ${row.anio_egreso}${row.activo ? '' : ' · Inactiva'}` })), value.promocionId, 'Sin promoción asignada'))}<fieldset class="academic-departures"><legend>Salidas habilitadas para este grupo</legend><p>Podés compartir una salida con otros grupos del mismo viaje. Después asigná cada pasajero.</p>${departures.length ? departures.map(row => `<label><input type="checkbox" name="contingentes" value="${escape(row.id)}" ${value.contingentes.includes(row.id) ? 'checked' : ''}>${escape(row.nombre)}${row.fecha_salida ? ' · ' + escape(row.fecha_salida) : ' · Fecha por confirmar'}${row.activo ? '' : ' · Inactiva'}</label>`).join('') : '<p>Todavía no hay salidas para este viaje. Creá una en Salidas.</p>'}</fieldset>`;
+      const departures = data.contingentes.filter(row => row.viaje_id === group.viaje_id && (row.cerrado_at ? group.contingentes.includes(row.id) : row.activo || value.contingentes.includes(row.id)));
+      return `<p class="academic-context">${escape(groupName(group))}</p>${label('Promoción del colegio', select('promocionId', promotions.map(row => ({ id: row.id, label: `${row.nombre} · ${row.anio_egreso}${row.activo ? '' : ' · Inactiva'}` })), value.promocionId, 'Sin promoción asignada'))}<fieldset class="academic-departures"><legend>Salidas habilitadas para este grupo</legend><p>Podés compartir una salida con otros grupos del mismo viaje. Después asigná cada pasajero.</p>${departures.length ? departures.map(row => `<label><input type="checkbox" name="contingentes" value="${escape(row.id)}" ${row.cerrado_at || value.contingentes.includes(row.id) ? 'checked' : ''} ${row.cerrado_at ? 'disabled' : ''}>${escape(row.nombre)}${row.fecha_salida ? ' · ' + escape(row.fecha_salida) : ' · Fecha por confirmar'}${row.cerrado_at ? ' · Cerrada' : row.activo ? '' : ' · Inactiva'}</label>`).join('') : '<p>Todavía no hay salidas para este viaje. Creá una en Salidas.</p>'}</fieldset>`;
     }
     const passenger = data.pasajeros.find(row => row.id === id);
     const group = data.grupos.find(row => row.id === passenger.grupo_id);
@@ -294,7 +294,8 @@
       const body = { ...value, ...(type === 'promociones' ? { anioEgreso: Number(value.anioEgreso) } : {}) };
       if (type === 'grupos') body.promocionId ||= null;
       if (type === 'pasajeros') body.contingenteId ||= null;
-      root.querySelectorAll('button,select,input,textarea').forEach(node => node.disabled = true);
+      const controls = root.querySelectorAll('button:enabled,select:enabled,input:enabled,textarea:enabled');
+      controls.forEach(node => node.disabled = true);
       show(form.querySelector('[data-academic-message]'), 'Guardando…');
       try {
         const result = await request('/' + type + (creating ? '' : '/' + encodeURIComponent(id)), body);
@@ -306,7 +307,7 @@
         delete state.drafts[type + ':' + saved.id];
         render(root, type === 'grupos' ? 'Vínculos del grupo guardados.' : type === 'pasajeros' ? 'Asignación del pasajero guardada.' : 'Registro guardado.');
       } catch (error) { show(form.querySelector('[data-academic-message]'), error); }
-      finally { if (root.isConnected) root.querySelectorAll('button,select,input,textarea').forEach(node => node.disabled = false); }
+      finally { controls.forEach(node => { if (node.isConnected) node.disabled = false; }); }
     };
   }
   function show(node, value) { node.textContent = value.message || value; node.setAttribute('role', value instanceof Error ? 'alert' : 'status'); }
