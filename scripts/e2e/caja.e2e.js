@@ -587,6 +587,10 @@ async function run() {
     await adminPage.goto(cashURL.href);
     await adminPage.getByRole('link',{name:'Ver ficha del pasajero'}).click();
     await adminPage.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
+    const passengerQuery=new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]);
+    assert.equal(passengerQuery.get('id'),cashQuery.get('id'));
+    await adminPage.getByRole('link',{name:'Resumen',exact:true}).click();
+    await adminPage.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
     await adminPage.getByRole('link',{name:'Datos y tutor',exact:true}).click();
     await adminPage.getByRole('link',{name:'Chequera y pagos',exact:true}).click();
     await adminPage.getByRole('link',{name:'Abrir en Caja'}).click();

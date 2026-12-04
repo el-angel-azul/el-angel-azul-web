@@ -5,7 +5,7 @@ const schoolContext=row=>[row.colegio,row.codigo_contrato].filter(Boolean).join(
 const sources={
   pasajeros:{
     title:'Pasajeros', endpoint:'/api/admin/atencion/pasajeros', key:'rows',
-    result:row=>[passengerName(row),schoolContext(row),route('/admin/atencion',{vista:'pasajeros',id:row.id})]
+    result:row=>[passengerName(row),schoolContext(row),route('/admin/atencion',{vista:'pasajeros',id:row.id,seccion:'resumen'})]
   },
   contratos:{
     title:'Contratos grupales', endpoint:'/api/admin/atencion/contratos/listado', key:'rows',

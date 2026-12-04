@@ -895,3 +895,7 @@ Administración puede descargar desde la cuenta grupal un PDF de uso interno con
 La ficha de Atención incorpora Resumen con la última adhesión, plan, saldo, salida y estados documentales. Chrome verificó el resumen al recargar, que las pestañas apuntan al mismo pasajero y que Atención conserva sus permisos. E-15 permanece parcial hasta cotejar los accesos desde los demás módulos y la ficha administrativa anterior. D-03 y D-04 requieren confirmar la serie grupal y conciliar los códigos históricos con sus originales.
 
 205 verificados, 41 parciales y 5 faltantes.
+
+### Accesos a la ficha del pasajero
+
+El buscador del panel y el acceso desde el perfil administrativo llegan a Resumen. Caja abre Chequera y pagos y, tras consultar otras pestañas, recupera la búsqueda y la página del listado original. Inscripciones abre al pasajero creado por la aprobación. Chrome verificó la identidad del pasajero y la lectura del mismo documento desde Atención. E-15 permanece parcial porque aún hay consultas en el perfil administrativo anterior que deben concentrarse en la ficha principal.

@@ -5232,7 +5232,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>DNI ${escapeHtml(passenger.dni || "Pendiente")} · ${escapeHtml(group.viaje)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</p>
               </div>
               <div class="admin-pasajeros-profile-actions">
-                ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid}))}">Abrir en Atención</a>` : ""}
+                ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid,seccion:"resumen"}))}">Abrir en Atención</a>` : ""}
                 ${passenger.pasajeroUuid ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/configuracion?${escapeHtml(new URLSearchParams({vista:"auditoria",registro:passenger.pasajeroUuid}))}">Ver auditoría</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
