@@ -548,6 +548,8 @@ async function run(){
     await family.locator("[data-portal-passenger]").selectOption(approved.pasajero_id);
     await family.getByText('Ver información del viaje',{exact:true}).click();
     await family.getByText('Viaje finalizado',{exact:true}).waitFor();
+    await page.goto(origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=datos&id='+approved.pasajero_id);
+    await page.getByText('Viaje finalizado',{exact:true}).waitFor();
     if(process.env.E2E_SCREENSHOTS) {
       const path=require('node:path');
       await legacyPage.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cierre-grupo-ficticio.png')});

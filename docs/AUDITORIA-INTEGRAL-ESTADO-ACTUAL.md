@@ -305,3 +305,15 @@ y fecha límite pactada, y que se rechazan cambios sobre el registro
 firmado. Se consultó la instantánea persistida, además de ejecutar las
 rutas de firma y alta. La matriz queda en 141 verificadas, 16 sin
 verificar, 84 parciales y 10 faltantes.
+
+### Concurrencia de aprobación, fechas y condiciones
+
+Se verificó que una aprobación con condiciones desactualizadas revierte
+los números reservados y que dos sesiones no duplican pasajero, contrato
+individual, cliente, cuenta ni evento al aprobar la misma ficha. La
+numeración automática grupal se registra como parcial porque el código
+grupal se carga explícitamente y queda pendiente validar la serie
+histórica. El contrato firmado conserva las fechas de viaje y la auditoría
+de financiación guarda ambas revisiones con sus importes exactos. Atención
+muestra el cierre como «Viaje finalizado», igual que Mi viaje. La matriz
+queda en 143 verificadas, 13 sin verificar, 85 parciales y 10 faltantes.

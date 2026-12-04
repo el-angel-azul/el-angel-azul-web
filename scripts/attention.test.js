@@ -582,3 +582,43 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
  assert.equal((await request(`/api/admin/atencion/pasajeros/${tourist.id}`,null,admin)).status,404);
  assert.equal((await request(`/api/admin/caja/pasajeros/${tourist.id}`,null,admin)).status,404);
 });
+
+test('una aprobación simultánea y un intento fallido consumen un solo correlativo',async()=>{
+ const documento='45222199';
+ const {rows:[enrollment]}=await pool.query('select inscripcion_codigo from contratos where id=$1',[contract]);
+ const submitted=await request('/api/public/fichas',{
+  ...fixture({colegioId:school,planPagoId:plan,documento}),inscripcionCodigo:enrollment.inscripcion_codigo
+ },null);
+ assert.equal(submitted.status,201,await submitted.clone().text());
+ const {rows:[form]}=await pool.query(`select f.id,i.persona_id from fichas_adhesion f
+   join inscripciones i on i.id=f.inscripcion_id where f.pasajero_numero_documento=$1`,[documento]);
+ const path='/api/admin/atencion/fichas/'+form.id+'/revision';
+ const snapshot=await get('/fichas/'+form.id);
+ const body={...approval(),version:snapshot.version};
+ const keys=['cliente','contrato:'+contract];
+ const counters=async()=>Object.fromEntries((await pool.query(
+  'select clave,siguiente::text from numeracion_estudiantil where clave=any($1::text[])',[keys]
+ )).rows.map(row=>[row.clave,row.siguiente]));
+ const assigned=async()=>(await pool.query(`select p.id,ci.numero,ce.numero::text as cliente,
+    (select count(*)::int from cuotas_pasajeros q where q.cuenta_id=ca.id) as cuotas
+   from pasajeros p
+   left join contratos_individuales ci on ci.pasajero_id=p.id
+   left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
+   left join cuentas_pasajeros_vigentes ca on ca.pasajero_id=p.id
+   where p.persona_id=$1 and p.viaje_id=$2`,[form.persona_id,trip])).rows;
+ const before=await counters();
+ const stale=await request(path,{...body,planCondicionesVersion:configured.version+1},admin);
+ assert.equal(stale.status,409);
+ assert.deepEqual(await counters(),before);
+ assert.deepEqual(await assigned(),[]);
+ const attempts=await Promise.all([request(path,body,cookie),request(path,body,admin)]);
+ assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);
+ const success=await attempts.find(r=>r.status===200).json();
+ assert.deepEqual(await assigned(),[{
+  id:success.pasajeroId,numero:'66727-'+before[keys[1]].padStart(2,'0'),cliente:before.cliente,cuotas:24
+ }]);
+ assert.deepEqual(await counters(),Object.fromEntries(keys.map(key=>[key,String(BigInt(before[key])+1n)])));
+ const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+   where entidad_id=$1 and accion='aprobada'`,[form.id]);
+ assert.equal(audit.n,1);
+});

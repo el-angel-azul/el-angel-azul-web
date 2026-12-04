@@ -88,3 +88,13 @@ mismo código, verifica la fecha de firma y conserva servicios, condiciones
 y fecha límite de pago. El intento de reemplazar servicios después de la
 firma devuelve conflicto. Se cerraron D-05, D-07, D-08, D-09 y D-11 con
 evidencia local. Fecha de viaje y numeración histórica siguen abiertas.
+
+### Correlativos, fechas firmadas y condiciones versionadas
+
+Dos operadores intentaron aprobar la misma ficha. Persistió un pasajero,
+una cuenta, un contrato individual y un evento de aprobación. Una
+aprobación con versión de plan vencida no consumió correlativos. El
+código grupal y la serie histórica siguen pendientes de conciliación
+con Excel. También se verificó la conservación de las fechas de salida
+y regreso al editar el catálogo, el historial exacto de dos condiciones
+financieras y el estado «Viaje finalizado» en Atención y en el portal.
