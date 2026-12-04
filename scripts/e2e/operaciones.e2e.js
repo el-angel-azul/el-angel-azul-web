@@ -49,8 +49,9 @@ async function run(){
     page.setDefaultTimeout(8000);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(origin+'/admin/#/admin/operaciones?estado=todas');
+    await page.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion=reporte');
     const operations=page.locator('[data-operations]');
+    await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
     await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).fill('san jose');
     await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
@@ -172,6 +173,7 @@ async function run(){
       [departure.id]
     );
     await operations.getByRole('link',{name:'Volver a salidas'}).click();
+    await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
     const departureRow=operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'});
     await departureRow.getByText('Revisar fechas',{exact:true}).waitFor();
     assert.equal(await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).inputValue(),'san jose');

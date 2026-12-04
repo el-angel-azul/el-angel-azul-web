@@ -173,3 +173,12 @@ seña en USD, pago total por QR, filtros y comprobantes de Turismo (B-14).
 La oportunidad conserva el contacto, la reunión y el cierre al recargar
 (C-11). La matriz queda en 153 verificadas, 1 sin verificar, 88 parciales
 y 9 faltantes.
+
+### Reporte operativo
+
+Chrome verificó el reporte de Operaciones con rol de Operaciones y salidas
+ficticias. El reporte agrega ocupación por destino, filtra por colegio,
+identifica documentación pendiente, conserva los filtros al volver desde
+Logística y actualiza el aviso si cambian las fechas. Los importes quedan
+reservados a los perfiles financieros. Pasaron los 3 casos de operaciones.e2e.js.
+La matriz queda en 154 verificadas, 88 parciales y 9 faltantes.
