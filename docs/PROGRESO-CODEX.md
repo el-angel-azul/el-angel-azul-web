@@ -647,3 +647,15 @@ de pago. Un par ficticio con «Mercado Pago» y «mercado_pago» queda para
 revisión y fuera del total confirmado al coincidir los demás campos.
 El contraste por cuota ya identifica una imputación distinta aunque
 coincida el total del contrato. Pasaron las 11 pruebas históricas.
+
+### Conciliación histórica con copia local
+
+El cotejo de XLS, XLSX y CSV compara contrato, pasajero, grupo, viaje,
+numeraciones opcionales, los dos vencimientos, cobros e imputaciones.
+La prueba restaura una copia ficticia y verifica que el archivo y la
+copia permanezcan intactos. En la planilla detecta numeraciones
+incompatibles y contratos asignados a varios grupos. También señala
+cuentas vigentes omitidas si el padrón se declara completo.
+Pasaron las 13 pruebas históricas sobre el commit `a4e8acb`.
+La conciliación de originales autorizados sigue pendiente en Q-01 a Q-10
+y Q-13 a Q-15.
