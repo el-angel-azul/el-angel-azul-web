@@ -12,6 +12,7 @@
 | Fechas | Falta la correspondencia entre firma, salida y fecha límite de pago |
 | Históricos | Validar los Excel, reglas de identidad, secuencias y saldos antes de reservar correlativos definitivos |
 | Comprobantes | Confirmar serie y formato operativo antes de emitir numeración definitiva |
+| Anticipo estudiantil | La primera cuota puede tener nombre, importe y vencimientos propios. Falta confirmar por contrato si se cobra un anticipo separado del plan y cuándo se descuenta del saldo. |
 | Pagos parciales y anticipados | Caja admite la imputación manual a una cuota elegida. Falta confirmar si cada plan puede restringir los abonos parciales o anticipados y quién define esas condiciones. |
 | Reapertura de Caja | Definir con el negocio quién autoriza, qué movimientos se permiten y cómo conservar el arqueo original. |
 | Roles internos | Confirmar qué usuarios corresponden a Gerencia y Administración y Contabilidad, y qué acciones puede autorizar cada perfil. En la prueba local las decisiones del dueño quedan registradas por Administración |

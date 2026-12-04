@@ -10,7 +10,8 @@ test('la chequera imprime un cupón por cuota y distingue importe pactado, aplic
     imputado_centavos:'12000',pendiente_centavos:'28000',estado:'pendiente'};
   const bytes=await generate(passenger,{
     cuenta:{plan_nombre:'Cinco cuotas',revision_cuenta:2,moneda:'ARS',total_centavos:'200000'},
-    cuotas:Array.from({length:5},(_,index)=>({...cuota,numero:index+1})),
+    cuotas:Array.from({length:5},(_,index)=>({...cuota,numero:index+1,
+      concepto:index===0?'Cuota inicial':cuota.concepto})),
     pagado_centavos:'12000',saldo_centavos:'188000'
   });
   const pdf=await PDFDocument.load(bytes);
@@ -22,6 +23,7 @@ test('la chequera imprime un cupón por cuota y distingue importe pactado, aplic
   const first=textOf(pdf.getPage(1));
   const last=textOf(pdf.getPage(2));
   assert.equal(first.filter(value=>value.startsWith('Cupón ')).length,4);
+  assert.ok(first.includes('Cupón 1 · Cuota inicial'));
   assert.equal(last.filter(value=>value.startsWith('Cupón ')).length,1);
   for(const value of ['Cupón 5 · Plan ficticio','10/06/2027 · 400,00','20/06/2027 · 450,00',
     '120,00','280,00','Individual IND-001 · Grupal GR-001 · Cinco cuotas · Versión 2 · ARS']) {

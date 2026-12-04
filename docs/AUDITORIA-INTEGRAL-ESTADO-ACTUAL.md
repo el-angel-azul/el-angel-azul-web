@@ -472,3 +472,11 @@ circuito ficticio se cotejaron las tres opciones con la firma grupal y
 se verificó que la cuenta confirmada conserva la opción elegida y su
 precio (F-04). El número de opciones sigue dependiendo del contrato.
 La matriz queda en 160 verificadas, 82 parciales y 9 faltantes.
+
+### Cuota inicial del plan
+
+El editor identifica el concepto de la primera cuota. Se verificó una
+cuota inicial de $40 y una segunda de $60,01 en la cuenta confirmada,
+además del concepto en el primer cupón PDF. El anticipo separado del
+plan sigue pendiente de definición por contrato. La matriz queda en
+161 verificadas, 81 parciales y 9 faltantes.

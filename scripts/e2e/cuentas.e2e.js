@@ -28,6 +28,7 @@ async function seed(context){
  });
  await caso('Configurar plan: los errores conservan campos y el guardado habilita la confirmación',async()=>{
   await widget.locator('.admin-account-plans summary').click();await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('100,01');for(const [i,date,monto] of [[0,`${testYear}-01-10`,'40'],[1,`${testYear}-02-10`,'60,01']]){await form.locator(`[name="vencimiento_${i}"]`).fill(date);await form.locator(`[name="monto_${i}"]`).fill(monto);}await form.locator('[name="condiciones"]').fill('Condiciones de prueba <img src=x onerror=window.__cuentaXss=1>');
+  await form.getByLabel('Concepto de la primera cuota').fill('Cuota inicial');
   const warning=form.locator('[data-plan-deadline]');
   assert.ok((await warning.innerText()).includes(`Fecha límite del contrato: 15/02/${testYear}`));
   await form.locator('[name="segundo_1"]').fill(`${testYear}-02-16`);
@@ -38,6 +39,16 @@ async function seed(context){
  });
  await caso('Confirmar genera dos cuotas exactas con saldo real y condiciones escapadas',async()=>{
   await widget.locator('[data-account-confirm]').click();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.equal(await widget.locator('.admin-account-table tbody tr').count(),2);assert.equal(await widget.locator('[data-account-result] img').count(),0);assert.equal(await page.evaluate(()=>window.__cuentaXss),undefined);
+ });
+ await caso('La cuota inicial tiene nombre e importe propios en la cuenta confirmada',async()=>{
+  const table=widget.locator('.admin-account-table');
+  const initial=table.getByRole('row').filter({hasText:'Cuota inicial'});
+  await initial.getByText(/40,00/).first().waitFor();
+  await table.getByRole('row').filter({hasText:/Cuota 2/}).getByText(/60,01/).first().waitFor();
+  const accounts=require('../../lib/student-accounts');
+  const frozen=await accounts.summary(paxId);
+  assert.equal(frozen.cuenta.cronograma[0].concepto,'Cuota inicial');
+  assert.deepEqual(frozen.cuotas.map(row=>row.monto_centavos),['4000','6001']);
  });
  await caso('Un cobro registrado desde Pagos actualiza la cuenta y queda sin imputar',async()=>{
   const form=page.locator('[data-payment-form]');await form.locator('[name="pasajeroId"]').selectOption(paxId);await form.locator('[name="monto"]').fill('50');await form.locator('[name="medio"]').selectOption('transferencia');await form.locator('[name="concepto"]').fill('Cobro ficticio de revisión');await form.locator('[type="submit"]').click();await page.getByText('Pago guardado en la base de datos.',{exact:true}).waitFor();await widget.locator('[data-account-balance]').filter({hasText:'50,01'}).waitFor();assert.match(await widget.locator('.admin-account-totals').innerText(),/Cobros sin imputar\s*\$\s*50,00/);
