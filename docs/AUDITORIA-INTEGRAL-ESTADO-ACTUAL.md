@@ -332,3 +332,10 @@ en 143 verificadas, 13 sin verificar, 86 parciales y 9 faltantes.
 ### Conciliación histórica sobre una copia local
 
 La CLI verificó con datos ficticios que una copia PGlite restaurada conserva cuotas y cobros. Un cambio de un peso en el segundo vencimiento quedó identificado en el informe JSON. Falta conciliar los originales y verificar el respaldo operativo.
+
+### Fecha de control de Liberados
+
+La API bloquea la confirmación a 61 días de la salida y la habilita
+al llegar a 60 días, con la fecha local de Córdoba. Prueba con contrato
+ficticio en `student-benefits.test.js` (M-03). La matriz de 251 requisitos
+queda en 144 verificadas, 12 sin verificar, 86 parciales y 9 faltantes.

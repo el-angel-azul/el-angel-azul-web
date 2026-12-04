@@ -38,6 +38,14 @@ test('los liberados se proyectan con la regla del contrato y se confirman a part
   assert.equal(initial.proyeccion.cantidad,1);
   await pool.query('update viajes set fecha_salida=$2::date+90 where id=$1',[contract.viaje_id,todayInCordoba()]);
   assert.equal((await call(path+'/confirmar',{huella:initial.huella,confirmada:true})).status,409);
+  await pool.query('update viajes set fecha_salida=$2::date+61 where id=$1',[contract.viaje_id,todayInCordoba()]);
+  const dayBefore=await (await call(path)).json();
+  assert.equal(dayBefore.puedeConfirmar,false);
+  assert.equal((await call(path+'/confirmar',{huella:dayBefore.huella,confirmada:true})).status,409);
+  await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,todayInCordoba()]);
+  const dayOfControl=await (await call(path)).json();
+  assert.equal(dayOfControl.proyeccion.fecha_control,todayInCordoba());
+  assert.equal(dayOfControl.puedeConfirmar,true);
   const changed=await call(path,{...rule,revision:1,cadaPasajeros:1,porcentajeGrupal:0,pagoTotal:true});
   assert.equal(changed.status,201,await changed.clone().text());
   const beforePayment=await (await call(path)).json();
