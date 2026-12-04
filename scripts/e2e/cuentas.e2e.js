@@ -234,7 +234,13 @@ async function seed(context){
   assert.ok(portfolio.includes('"85,01";"0,00";"0,00";"85,01";"60,01"'));
   assert.ok(portfolio.includes(`"${testYear}-02-01";"${testYear}-02-28"`));
 
-  await page.goto(base+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+passenger.contrato_id);
+  await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);
+  const groupLink=page.getByRole('link',{name:'Consultar cuenta grupal',exact:true});
+  await groupLink.click();
+  await page.getByRole('heading',{name:'Cuenta grupal · CUENTAS-UI-001'}).waitFor();
+  await page.getByRole('link',{name:'Volver a la cuenta individual'}).click();
+  await page.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
+  await groupLink.click();
   const group=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(group.includes('"CUENTAS-UI-001";"ARS";"1";"100,01";"15,00";"85,01";"0,00"'));
   assert.ok(group.includes('"Dos cuotas configuradas";"1";"ARS";"100,01";"15,00";"85,01";"0,00"'));

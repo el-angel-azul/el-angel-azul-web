@@ -506,3 +506,10 @@ de pago. Esto amplía la evidencia de movimientos financieros de H-03.
 El CSV interno incluye motivo y operador de cada anulación. Las pruebas
 de Chrome comprobaron los datos de una anulación ficticia y las columnas
 vacías en cobros confirmados. Pasaron Atención, Refinanciación y Bajas.
+
+### Navegación entre la cuenta individual y la grupal
+
+Atención puede abrir la cuenta del contrato desde la chequera y volver
+al pasajero desde esa cuenta grupal. Chrome y PostgreSQL temporal
+comprobaron la ida, la vuelta y la descarga del CSV del grupo.
+Pasaron los 15 casos de Cuentas.
