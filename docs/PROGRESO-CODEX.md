@@ -956,3 +956,9 @@ El detalle CSV permite cotejar cada anulación del período con su cobro origina
 ### Correcciones de caja cerrada en Cartera
 
 Chromium y PostgreSQL temporal aprobaron 20 casos de Cuentas. El nuevo escenario comprobó que la corrección de un cobro exige confirmación expresa de que no hay devolución, deja intacto el arqueo del turno y aparece una sola vez con su tipo e importe en el CSV de anulaciones.
+
+### Regresión cruzada y control de la matriz
+
+La revisión de código 49b983d aprobó 424 pruebas generales y 26 suites de Chromium con datos ficticios. El recorrido integral pasó en PostgreSQL temporal, con el reintento de cierre, la misma lista autorizada y los saldos conservados. Cuentas aprobó 20 escenarios, incluida la corrección de caja cerrada en el CSV de anulaciones. Los commits 61b52d5, 48e76b8 y 799ed76 correspondientes a las adaptaciones de Franco permanecen en la rama.
+
+La prueba de integridad agregada a continuación verifica por ID y nombre las 251 filas de la auditoría original, las 251 asignaciones de coordinación y el estado de las 133 filas del registro de tareas. La matriz vigente mantiene 210 verificadas, 36 parciales y 5 sin implementar.
