@@ -1,5 +1,5 @@
 import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=22';
-import {mountTourismCash} from './tourism-cash.js?v=28';
+import {mountTourismCash} from './tourism-cash.js?v=29';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';

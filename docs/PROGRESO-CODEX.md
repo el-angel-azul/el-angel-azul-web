@@ -318,3 +318,12 @@ es un directorio compartido; la asignación de operaciones y turnos se
 definirá cuando exista una regla de negocio. La migración 0054 quedó
 verificada en local. La matriz queda en 162 verificadas, 81 parciales
 y 8 faltantes.
+
+### Buscador del panel por unidad y perfil
+
+El botón de búsqueda consulta los módulos permitidos para la unidad
+activa y abre sus rutas existentes. Chrome verificó un pasajero, un
+proveedor, el cobro exacto de Turismo y que Ventas solo consulta
+Oportunidades y Productos. La regresión del encabezado pasó en
+escritorio y móvil. La matriz queda en 163 verificadas, 81 parciales
+y 7 faltantes.

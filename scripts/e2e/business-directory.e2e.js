@@ -101,6 +101,52 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal((await selling.request.post(branchPath,{headers:{Origin:base},data:duplicate})).status(),403);
     assert.equal(await pool.query('select 1 from pagos_manuales').then(result=>result.rows.length),0);
     console.log('ok | Producto reutilizado por Operaciones, reserva limitada a paquetes de Turismo y permisos por perfil');
+    await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+    const search=page.getByRole('dialog',{name:'Buscar en el panel'});
+    const box=search.getByRole('searchbox',{name:'Buscar registros'});
+    await box.fill('Traslados');
+    await search.getByRole('button',{name:'Buscar',exact:true}).click();
+    await search.getByRole('link',{name:'Traslados ficticios',exact:true}).click();
+    await page.getByRole('heading',{name:'Proveedores',exact:true}).waitFor();
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('q'),'Traslados');
+
+    const {randomUUID}=require('node:crypto');
+    const movement=randomUUID();
+    const shift=await require('../../lib/cash-register').open({id:randomUUID(),inicial:{ARS:'0'}},'admin');
+    await require('../../lib/payments-ledger').create({
+      id:movement,paquete:'Paquete ficticio de búsqueda',cliente:'Cliente ficticio buscable',
+      tipo:'sena',fecha:'2027-07-10',monto:'20',medio:'efectivo',cajaSesionId:shift.id
+    },'admin',true);
+    await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+    await box.fill('Cliente ficticio buscable');
+    await search.getByRole('button',{name:'Buscar',exact:true}).click();
+    await search.getByRole('link',{name:'Cliente ficticio buscable',exact:true}).click();
+    const tourismHistory=page.locator('[data-tourism-history]');
+    await tourismHistory.getByText('Movimiento: '+movement,{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-tourism-filter] [name=q]').inputValue(),'Movimiento: '+movement);
+
+    await require('../helpers/demo-estudiantil').seedStudentDemo(pool);
+    await page.locator('[data-admin-unit=estudiantil]').click();
+    await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+    await box.fill('Lucía');
+    await search.getByRole('button',{name:'Buscar',exact:true}).click();
+    await search.getByRole('link',{name:/Demo Villa Carlos Paz, Lucía/}).click();
+    await page.getByRole('heading',{name:/Demo Villa Carlos Paz, Lucía/}).waitFor();
+
+    const sellerPage=await selling.newPage();
+    await sellerPage.goto(base+'/admin/#/admin/comercial');
+    await sellerPage.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+    const sellerSearch=sellerPage.getByRole('dialog',{name:'Buscar en el panel'});
+    const queries=[];
+    sellerPage.on('request',req=>{if(req.url().includes('?q=')) queries.push(new URL(req.url()).pathname);});
+    await sellerSearch.getByRole('searchbox').fill('Córdoba');
+    await sellerSearch.getByRole('button',{name:'Buscar',exact:true}).click();
+    await sellerSearch.getByRole('link',{name:'Córdoba prueba',exact:true}).waitFor();
+    assert.deepEqual(queries.sort(),['/api/admin/comercial','/api/admin/comercial/productos']);
+    await sellerSearch.press('Escape');
+    await sellerSearch.waitFor({state:'hidden'});
+    console.log('ok | El buscador abre registros y limita las consultas a la unidad y al perfil');
+
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));

@@ -2215,6 +2215,7 @@
       function adminIconSvg(name, extraClass = "") {
         const paths = {
           space_dashboard: '<path d="M3 3h8v8H3V3Zm10 0h8v5h-8V3ZM3 13h8v8H3v-8Zm10-3h8v11h-8V10Z"/>',
+          search: '<path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.4l4.2 4.2 1.4-1.4-4.2-4.2A7.5 7.5 0 0 0 10.5 3Zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z"/>',
           reports: '<path d="M3 21V3h2v16h16v2H3Zm5-4v-5h3v5H8Zm5 0V8h3v9h-3Zm5 0V5h3v12h-3Z"/>',
           assignment: '<path d="M9 5V3h6v2h3a2 2 0 0 1 2 2v14H4V7a2 2 0 0 1 2-2h3Zm2 0h2V4h-2v1Zm-3 5h8V8H8v2Zm0 4h8v-2H8v2Zm0 4h6v-2H8v2Z"/>',
           groups: '<path d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21v-3c0-3 2.7-5 6-5s6 2 6 5v3H2Zm13.5 0v-3c0-1.4-.5-2.7-1.4-3.8.6-.2 1.2-.2 1.9-.2 3.3 0 6 1.8 6 4.5V21h-6.5Z"/>',
@@ -2441,6 +2442,7 @@
                 <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
                 ${categories.some(category => category.id === "configuracion") ? `
                   <a class="admin-secondary-action admin-shell-link" href="${adminRouteHref("/admin/configuracion")}" aria-label="Configuración" ${moduleId === "configuracion" ? 'aria-current="page"' : ""}>${adminIconSvg("settings", "admin-nav-icon")}<span>Configuración</span></a>` : ""}
+                <button type="button" data-admin-search data-unit="${unit}" aria-label="Buscar en el panel" title="Buscar en el panel">${adminIconSvg("search","admin-nav-icon")}</button>
                 <button type="button" data-admin-logout>Cerrar sesión</button>
               </div>
             </header>
@@ -2538,6 +2540,12 @@
       function bindAdminShell() {
         adminAccesibilidad();
         const content = document.querySelector(".admin-main");
+        const searchButton = document.querySelector("[data-admin-search]");
+        if (searchButton) searchButton.onclick = async () => {
+          const {openAdminSearch}=await import("./modules/admin-search.js");
+          if(searchButton.isConnected) openAdminSearch(searchButton.closest(".admin-navigation-layout"),
+            {role:adminSession?.role||"admin",unit:searchButton.dataset.unit});
+        };
         const focusContent = () => {
           if (content?.isConnected) content.focus({preventScroll: true});
         };
@@ -7352,7 +7360,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=27').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=29').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9381,7 +9389,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=40"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=41"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);

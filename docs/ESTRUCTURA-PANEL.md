@@ -22,6 +22,10 @@ En pantallas pequeñas el menú empieza plegado.
 | Tradicional | Reportes | Ventas, Reservas, Cobranzas |
 | Compartida | Configuración | Usuarios, Roles y permisos, Sucursales, Numeraciones, Medios de pago, Cuentas financieras, Reglas de negocio, Plantillas documentales, Automatizaciones, Integraciones, Importaciones, Auditoría |
 
+El encabezado incluye **Buscar en el panel**. Los resultados pertenecen a la
+unidad activa y al perfil de quien consulta. Cada resultado enlaza con la
+pantalla que administra ese registro.
+
 ## Destinos existentes
 
 - **Comercial.** La agenda, las propuestas y el informe por vendedor
