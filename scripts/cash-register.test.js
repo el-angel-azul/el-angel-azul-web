@@ -303,6 +303,12 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const partialDifference = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
     assert.equal(partialDifference.incompletos,1);
     assert.deepEqual(partialDifference.arqueos,[{moneda:'USD',cierres:1,sobrante:'0',faltante:'25'}]);
+    await pool.query(`update caja_sesiones set arqueo =
+      (arqueo #- '{diferencia,ARS}') || '{"esperado":{"ARS":"100","USD":"200"}}'
+      where id=$1`,[archived.cierres[0].id]);
+    const missingCurrency = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
+    assert.equal(missingCurrency.incompletos,1);
+    assert.deepEqual(missingCurrency.arqueos,partialDifference.arqueos);
     const allClosings = await (await call(cierres)).json();
     assert.ok(allClosings.correcciones.some(row=>row.cantidad===1&&row.centavos==='5001'));
     assert.deepEqual(first.resumen.find(row=>row.medio==='qr'),{

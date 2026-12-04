@@ -1384,3 +1384,7 @@ La regresión completa en 1d77e26 aprobó 404 pruebas sin fallos ni
 omisiones, con XLSX y PostgreSQL temporal habilitados. Chrome con
 PostgreSQL temporal aprobó también los cinco casos del grupo ficticio
 hasta el cierre del viaje.
+
+El reporte también detecta una moneda esperada que no figura en el
+desglose de diferencias. La prueba HTTP en PostgreSQL temporal verificó el
+aviso y la conservación del faltante válido en otra moneda.
