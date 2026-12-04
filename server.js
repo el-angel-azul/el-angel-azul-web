@@ -2049,8 +2049,8 @@ function createAppServer() {
   });
 }
 
-function startDelinquencyObservations(server) {
-  if (!POSTGRES_MIGRATION_ENABLED || process.env.EAA_MORA_HISTORIAL_AUTOMATICO !== "true") return;
+function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION_ENABLED}={}) {
+  if (!databaseEnabled || process.env.EAA_MORA_HISTORIAL_AUTOMATICO !== "true") return;
   let running=false;
   let stopped=false;
   const run=async()=>{
@@ -2091,6 +2091,7 @@ module.exports = {
     safePasswordEqual,
     safeErrorForLog,
     recuperarCorreosPendientes,
+    startDelinquencyObservations,
     clientIp,
     readBody,
     proxyHops

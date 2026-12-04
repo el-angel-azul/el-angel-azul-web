@@ -568,3 +568,52 @@ test("CSS y JS se revalidan con ETag y devuelven 304 si no cambiaron", async () 
   assert.equal(segunda.status, 304);
   assert.equal(segunda.raw, "");
 });
+
+
+test("el historial automático de mora respeta la configuración y evita pasadas superpuestas", async t => {
+  const {EventEmitter}=require("node:events");
+  const server=new EventEmitter();
+  const accounts=require("../lib/student-accounts");
+  const key="EAA_MORA_HISTORIAL_AUTOMATICO";
+  const saved=process.env[key];
+  t.after(()=>{
+    if(saved===undefined) delete process.env[key];
+    else process.env[key]=saved;
+  });
+  let tick,finish,stopping;
+  const token={unref(){return this;}};
+  const timer=t.mock.method(globalThis,"setInterval",(callback,ms)=>{
+    assert.equal(ms,15*60*1000);
+    tick=callback;
+    return token;
+  });
+  const clear=t.mock.method(globalThis,"clearInterval",handle=>assert.equal(handle,token));
+  const capture=t.mock.method(accounts,"observeDelinquency",({shouldStop})=>{
+    stopping=shouldStop;
+    return new Promise(resolve=>{finish=resolve;});
+  });
+  delete process.env[key];
+  __test.startDelinquencyObservations(server,{databaseEnabled:true});
+  process.env[key]="true";
+  __test.startDelinquencyObservations(server,{databaseEnabled:false});
+  assert.equal(timer.mock.callCount(),0);
+  assert.equal(capture.mock.callCount(),0);
+
+  __test.startDelinquencyObservations(server,{databaseEnabled:true});
+  assert.equal(timer.mock.callCount(),1);
+  assert.equal(capture.mock.callCount(),1);
+  await tick();
+  assert.equal(capture.mock.callCount(),1);
+  finish({errores:0});
+  await Promise.resolve();
+  const secondPass=tick();
+  assert.equal(capture.mock.callCount(),2);
+  assert.equal(stopping(),false);
+  server.emit("close");
+  assert.equal(stopping(),true);
+  assert.equal(clear.mock.callCount(),1);
+  finish({errores:0});
+  await secondPass;
+  await tick();
+  assert.equal(capture.mock.callCount(),2);
+});

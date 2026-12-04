@@ -714,4 +714,11 @@ generan cobros o avisos. Con `EAA_MORA_HISTORIAL_AUTOMATICO=true` y
 la base habilitada, el servidor realiza una pasada al iniciar y luego
 cada 15 minutos. Por defecto la captura está desactivada. PostgreSQL
 temporal verificó que la pasada es repetible, conserva el saldo y
-registra el paso a inactivo una sola vez.
+registra el paso a inactivo una sola vez. La prueba del servidor
+confirma la frecuencia, evita solapamientos y detiene el programador
+al cerrar. Los cambios ocurridos entre pasadas requieren registrarse
+también cuando se aplica la operación que los origina.
+
+La regresión detectó un índice faltante para la clave foránea compuesta
+del escrito de baja. La migración 0060 agrega ese índice y la prueba
+de cobertura de claves foráneas pasó sobre la secuencia final.
