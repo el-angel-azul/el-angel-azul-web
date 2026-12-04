@@ -1057,3 +1057,11 @@ La prueba de navegación comprueba todos los destinos visibles en ambas
 unidades para los seis perfiles. Pasaron los cuatro casos de navegación
 y las dos suites de Chromium del panel y directorio. Los PR #83 y #84
 siguen en las mismas revisiones cotejadas.
+
+### Resultados vigentes del buscador del panel
+
+Editar la consulta cancela la búsqueda anterior y limpia sus resultados.
+Chromium verificó el cambio mientras una respuesta de pasajeros estaba
+demorada. La siguiente consulta mostró su propio resultado y el enlace
+del pasajero siguió abriendo la ficha correcta. Pasó la suite del
+directorio en PostgreSQL temporal.
