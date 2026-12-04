@@ -1707,6 +1707,14 @@ async function handleAttention(req,res,url) {
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
  }
+ const financingPdf=/^\/pasajeros\/([0-9a-f-]+)\/refinanciaciones\/([0-9a-f-]+)\.pdf$/i.exec(path);
+ if(financingPdf&&req.method==='GET'){
+  const row=await refinancing.appliedRecord(financingPdf[1],financingPdf[2]);
+  const pdf=await require('./lib/refinancing-pdf').generate(row);
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="refinanciacion-v${row.revision_cuenta}.pdf"`,
+    "Cache-Control":"no-store",...securityHeaders(req)});
+  return res.end(pdf);
+ }
  const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/(decision|aplicar|reemplazar))?$/i.exec(path);
  if(refinancingPath) {
   const [,passengerId,requestId,action]=refinancingPath;

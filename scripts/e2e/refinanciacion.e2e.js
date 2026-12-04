@@ -135,6 +135,18 @@ async function run(){
     await count(toApply,0);
     await admin.getByRole('link',{name:'Refinanciación · Aplicada',exact:true}).click();
     await admin.getByRole('link',{name:'Ver chequera vigente'}).waitFor();
+    const pdfReady=admin.waitForEvent('download');
+    const financingPdf=admin.getByRole('link',{name:'Descargar constancia de refinanciación'});
+    await financingPdf.click();
+    const refinancingDownload=await pdfReady;
+    assert.equal(refinancingDownload.suggestedFilename(),'refinanciacion-v2.pdf');
+    const bytes=require('node:fs').readFileSync(await refinancingDownload.path());
+    assert.equal((await require('pdf-lib').PDFDocument.load(bytes)).getTitle(),'Constancia de refinanciación aplicada');
+    const href=await financingPdf.getAttribute('href');
+    const other=href.replace(passenger.id,require('node:crypto').randomUUID());
+    assert.equal((await admin.context().request.get(origin+other)).status(),404);
+    if(process.env.E2E_SCREENSHOTS) require('node:fs').writeFileSync(process.env.E2E_SCREENSHOTS+'/refinanciacion-v2.pdf',bytes);
+
     assert.deepEqual(errors,[]);
     console.log('ok | El cobro posterior exige renovar la autorización y ambos cobros quedan en la chequera conciliada');
   } finally {

@@ -687,6 +687,7 @@
               <td>${esc(q.concepto)}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td>
               <td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos)):'—'}</td></tr>`))}
           </details>`:''}
+        ${row.estado==='aplicada'? `<p><a class="at-button at-secondary" href="${path}/${esc(row.id)}.pdf">Descargar constancia de refinanciación</a></p>`:''}
         ${row.estado==='autorizada'&&stale(row)?'<p class="at-notice">La cuenta cambió después de la autorización. Revisá la propuesta con el dueño antes de aplicar.</p>':''}
         ${row.estado==='autorizada'&&canDecide&&!stale(row)?`<form data-apply-refinancing="${esc(row.id)}">
           <label class="at-check"><input type="checkbox" required> Confirmo aplicar el plan autorizado. Lo pagado se acredita desde las primeras cuotas de la nueva chequera.</label>

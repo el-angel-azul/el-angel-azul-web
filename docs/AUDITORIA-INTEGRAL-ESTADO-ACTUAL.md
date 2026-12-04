@@ -817,3 +817,9 @@ Caja indica si el importe termina de saldar la cuota o deja un remanente. El avi
 Atención permite descargar un PDF interno de cada revisión aprobada. El documento identifica solicitud, contrato, pasajero, cláusula, importes y responsables. Chrome con PostgreSQL temporal verificó la descarga de la revisión 1 luego de ejecutar la revisión 2 y el rechazo de un pasajero ajeno a la solicitud. PDFKit confirmó los datos de la revisión descargada. La validación de cláusulas reales y fórmulas de retención conserva su estado pendiente.
 
 193 verificados, 53 parciales y 5 faltantes.
+
+### Constancia de refinanciación aplicada
+
+Atención permite descargar un PDF interno que conserva el plan previo, el plan aplicado, los pagos reconocidos, el saldo al refinanciar, la autorización y el cronograma aprobado. Chrome verificó la descarga vinculada a la chequera versión 2 y el rechazo de un pasajero ajeno. PDFKit comprobó los dos planes, los importes y las seis cuotas del caso ficticio. También pasó la descarga de Bajas con el generador compartido.
+
+194 verificados, 52 parciales y 5 faltantes.
