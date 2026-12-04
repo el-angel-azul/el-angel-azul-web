@@ -41,6 +41,37 @@ async function seed(context){
  await caso('El enlace abre una sesión privada con dos pasajeros; el valor de acceso desaparece de la dirección',async()=>{
   await client.goto(link);await client.locator('[data-portal-passenger]').waitFor();await client.evaluate(()=>document.fonts.ready);assert.equal(await client.locator('[data-portal-passenger] option').count(),2);assert.equal(client.url().includes('acceso='),false);assert.equal(await client.evaluate(()=>document.cookie.includes('eaa_portal_session')),false);assert.match(await client.locator('[data-portal-balance]').innerText(),/87,67/);assert.match(await client.locator('[data-portal-details]').innerText(),/Cobro ficticio/);
  });
+ await caso('Caja y el portal calculan el mismo saldo al cobrar y al anular',async()=>{
+  const ledger=require('../../lib/payments-ledger');
+  const accounts=require('../../lib/student-accounts');
+  const today=require('../../lib/student-delinquency').todayInCordoba();
+  const passengerId=pax[0];
+  const endpoint=base+'/api/portal/pasajeros/'+passengerId+'/cuenta?incluir=pagos';
+  const initial=await accounts.summary(passengerId);
+  const compare=async expected=>{
+   const response=await family.request.get(endpoint);
+   assert.equal(response.status(),200);
+   const portalAccount=await response.json();
+   const internal=await accounts.summary(passengerId);
+   assert.equal(portalAccount.saldo_centavos,expected);
+   assert.equal(portalAccount.saldo_centavos,internal.saldo_centavos);
+   assert.equal(portalAccount.pagado_centavos,internal.pagado_centavos);
+   return portalAccount;
+  };
+  await compare(initial.saldo_centavos);
+  const {pago}=await ledger.create({id:require('node:crypto').randomUUID(),pasajeroId:passengerId,
+   fecha:today,monto:'1.23',medio:'efectivo',concepto:'Verificación ficticia de saldo'},'admin');
+  const after=await compare(String(BigInt(initial.saldo_centavos)-123n));
+  assert.ok(after.pagos.some(row=>row.id===pago.id&&row.estado==='confirmado'));
+  await client.reload();
+  await client.locator('[data-portal-balance]').getByText(/86,44/).waitFor();
+  await ledger.annul(pago.id,{version:pago._version,motivo:'Revertir el cobro ficticio'},'admin');
+  const restored=await compare(initial.saldo_centavos);
+  assert.ok(restored.pagos.some(row=>row.id===pago.id&&row.estado==='anulado'));
+  await client.reload();
+  await client.locator('[data-portal-balance]').getByText(/87,67/).waitFor();
+  await client.getByRole('row').filter({hasText:'Verificación ficticia de saldo'}).getByText('Anulado',{exact:true}).waitFor();
+ });
  await caso('La familia descarga su ficha de adhesión y recibe un PDF real',async()=>{
   const downloaded=client.waitForEvent('download');await client.getByRole('link',{name:'Descargar ficha de adhesión en PDF'}).click();const download=await downloaded;const file=await download.path();assert.equal(fs.readFileSync(file).subarray(0,5).toString(),'%PDF-');
  });

@@ -783,3 +783,7 @@ La agenda distingue las reuniones programadas que ya pasaron y las próximas. Ch
 El reporte permite filtrar las salidas activas y abiertas con documentación pendiente, capacidad excedida o fechas logísticas por revisar. El filtro se aplica al resumen, a la navegación y al CSV. Chrome con PostgreSQL temporal verificó la exclusión de una salida sin incidencias y el conjunto exportado por el perfil Operaciones. Se completa P-09 junto con las pruebas de Mora y Comercial.
 
 192 verificados, 54 parciales y 5 faltantes.
+
+### Estado de cuenta compartido con Mi viaje
+
+Chrome con PGlite verificó que el portal y la cuenta interna reflejan el mismo importe tras un cobro ficticio y su anulación. El saldo pasó de $87,67 a $86,44 y volvió a $87,67. El historial familiar conserva el cobro anulado. La suite del portal aprobó 21 de 21 comprobaciones. P-15 sigue parcial mientras falte definir el alcance de una posible emisión programada.
