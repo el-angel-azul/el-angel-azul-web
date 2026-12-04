@@ -373,6 +373,14 @@ async function run(){
     await select.selectOption('plan');
     await page.getByRole('button',{name:'Buscar',exact:true}).click();
     await page.getByRole('heading',{name:'No encontramos resultados'}).waitFor();
+    await page.route('**/api/admin/atencion/mora?estado=proxima&limite=5',async route=>{
+      await context.clearCookies();
+      await route.fulfill({status:401,contentType:'text/html',body:'<p>Sesión ficticia vencida</p>'});
+    },{times:1});
+    await page.goto(origin+'/admin/#/admin/atencion?vista=inicio');
+    await page.getByRole('button',{name:'Ingresar al panel'}).waitFor();
+    assert.equal(await page.getByRole('region',{name:'Suspensiones próximas'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Reintentar suspensiones próximas'}).count(),0);
     assert.deepEqual(errors,[]);
     console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');
   } finally {

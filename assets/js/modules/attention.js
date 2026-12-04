@@ -71,8 +71,12 @@
   const refinanceState={...withdrawalState,aplicada:'Aplicada',reemplazada:'Reemplazada'};
   let generation=0;
   async function request(path,body){let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}catch(_){throw Error('No recibimos confirmación. Revisá la conexión y volvé a consultar antes de repetir el cambio.');}
-    const data=await response.json();if(response.status===401)window.dispatchEvent(new Event('eaa-admin-session-lost'));
-    if(!response.ok||!data.ok)throw Object.assign(Error(data.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});return data;
+    if(response.status===401) {
+      window.dispatchEvent(new Event('eaa-admin-session-lost'));
+      throw Object.assign(Error('Tu sesión terminó. Ingresá de nuevo.'),{status:401});
+    }
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});return data;
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
@@ -123,8 +127,8 @@
               } else {
                 upcoming.replaceChildren();
               }
-            } catch {
-              if(active()&&upcoming?.isConnected) {
+            } catch(error) {
+              if(error.status!==401&&active()&&upcoming.isConnected) {
                 upcoming.innerHTML=`<p role="status">No pudimos consultar las suspensiones próximas.
                   <a href="${destination}">Abrir Seguimiento de mora</a></p>
                   <button type="button" class="at-button at-secondary" data-retry-upcoming>Reintentar suspensiones próximas</button>`;
