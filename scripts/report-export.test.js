@@ -65,3 +65,18 @@ test('el reporte operativo pagina en pantalla y exporta todas las salidas filtra
     assert.equal(response.status,400,path);
   }
 });
+
+test('cada exportación queda registrada con su autor, filtros, filas y fecha de corte; mirar el reporte no',async()=>{
+  await pool.query("delete from eventos_administrativos where entidad='reporte'");
+  await read('/api/admin/comercial/reportes?q=EXP','admin');
+  await read('/api/admin/academico/salidas?estado=todas','operaciones');
+  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='reporte'")).rows[0].n,0);
+  const commercial=await read('/api/admin/comercial/reportes?exportar=1&q=EXP-04&offset=0','admin');
+  const operations=await read('/api/admin/academico/salidas?estado=todas&q=exportable&exportar=1','operaciones');
+  const {rows}=await pool.query(`select accion,actor_username,detalle from eventos_administrativos
+    where entidad='reporte' order by id`);
+  assert.deepEqual(rows,[
+    {accion:'exportar',actor_username:'admin',detalle:{reporte:'comercial',filtros:{q:'EXP-04'},filas:6,corte:commercial.corte}},
+    {accion:'exportar',actor_username:'agente4',detalle:{reporte:'operativo',filtros:{estado:'todas',q:'exportable'},filas:25,corte:operations.corte}}
+  ]);
+});

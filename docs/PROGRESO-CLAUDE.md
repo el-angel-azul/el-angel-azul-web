@@ -18,6 +18,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-04 | Buscador global del panel | Hecho | `global-search.test.js`, `buscador.e2e.js` 3/3 |
 | B-06 | Reportes comerciales y operativos: exportación a Excel con fecha de corte y filtros | Hecho | `report-export.test.js`, `comercial.e2e.js`, `operaciones.e2e.js` 5/5 |
 | B-07 | Dashboard general: contratos por completar y próximas reuniones | Hecho | `student-dashboard.test.js`, `admin-workspace.e2e.js` 82/82 |
+| B-08 | Auditoría de las exportaciones de reportes | Hecho | `report-export.test.js` 3/3 |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -54,3 +55,10 @@ auditoría del 04/12 contra el plan maestro.
   criterio que «Contratos pendientes» del menú) y `reuniones` (las cinco
   próximas programadas, con enlace a su oportunidad). Sin migración. Los
   indicadores financieros del tablero no se tocaron. 364/364 Node, 23/23 Chrome.
+- 04/12: B-08. El plan (p. 24) pide registrar las descargas. Cada exportación
+  de Reportes comerciales y Reporte operativo deja un evento
+  `reporte/exportar` con autor, filtros, cantidad de filas y fecha de corte.
+  Consultar el reporte en pantalla no registra nada. Si el registro falla, la
+  exportación no se entrega. Sin migración. 365/365 Node, 23/23 Chrome.
+  Pendiente compartido: la exportación de Pasajeros (`app.js`) se arma en el
+  navegador y no queda registrada.
