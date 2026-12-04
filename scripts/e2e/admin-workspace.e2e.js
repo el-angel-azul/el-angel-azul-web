@@ -566,6 +566,23 @@ async function capture(page,name) {
     await checkLayout(page,width);
     await page.locator('[data-admin-pasajeros-cancel]').first().click();
   });
+  await caso('Roles muestra la navegación real y Usuarios conserva el estado de cada cuenta',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion?vista=perfiles');
+    const profiles=page.getByRole('region',{name:'Navegación por perfil'});
+    const seller=profiles.locator('details').filter({has:page.locator('summary').getByText('Vendedor',{exact:true})});
+    await seller.locator('summary').click();
+    await seller.getByText(/Turismo Estudiantil.*Comercial.*Reportes/s).waitFor();
+    assert.equal(await seller.getByText('Turismo Tradicional',{exact:true}).count(),0);
+    const cashier=profiles.locator('details').filter({has:page.locator('summary').getByText('Caja',{exact:true})});
+    await cashier.locator('summary').click();
+    await cashier.getByText('Turismo Tradicional',{exact:true}).waitFor();
+    await page.goto(base+'/admin/#/admin/configuracion?vista=usuarios');
+    await page.getByRole('row',{name:'agente5 Agencia Deshabilitada'}).waitFor();
+    assert.equal(await profiles.count(),0);
+    const login=await context.request.post(base+'/api/admin/login',{headers:{Origin:base},
+      data:{username:'agente5',password:'Prueba-cuenta-inactiva'}});
+    assert.equal(login.status(),401);
+  });
   await caso('Configuración distingue una base comprobada de una consulta fallida',async()=>{
     await page.goto(base+'/#/admin/configuracion');
     const status=page.locator('[data-system-status]');
