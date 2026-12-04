@@ -105,9 +105,23 @@ async function run() {
     assert.equal(await collection.getByRole('button').isDisabled(),true);
     assert.equal(await client.getByRole('link',{name:'Ver ficha del pasajero'}).count(),0);
 
-    await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 1000');
-    await desk.getByRole('button',{name:'Abrir Caja'}).click();
+    const opening=desk.locator('[data-cash-action="/abrir"]');
+    const openingEndpoint=origin+'/api/admin/caja/abrir';
+    const loseOpeningResponse=async route=>{
+      assert.equal((await route.fetch()).status(),200);
+      await route.abort();
+    };
+    await page.route(openingEndpoint,loseOpeningResponse,{times:1});
+    await opening.locator('[name="conteo"]').fill('ARS 1000');
+    await opening.getByRole('button',{name:'Abrir Caja'}).click();
+    await opening.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await opening.locator('[name="conteo"]').inputValue(),'ARS 1000');
+    await opening.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    const {rows:[openingCount]}=await pool.query(`select
+      (select count(*)::int from caja_sesiones) as turnos,
+      (select count(*)::int from eventos_administrativos where entidad='caja' and accion='abrir') as aperturas`);
+    assert.deepEqual(openingCount,{turnos:1,aperturas:1});
     assert.equal(await collection.getByRole('button').isEnabled(),true);
     await collection.getByLabel('Importe recibido').fill('100');
     await collection.getByLabel('Concepto').fill('Cobro presencial ficticio');
