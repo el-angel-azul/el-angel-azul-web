@@ -339,3 +339,11 @@ La API bloquea la confirmación a 61 días de la salida y la habilita
 al llegar a 60 días, con la fecha local de Córdoba. Prueba con contrato
 ficticio en `student-benefits.test.js` (M-03). La matriz de 251 requisitos
 queda en 144 verificadas, 12 sin verificar, 86 parciales y 9 faltantes.
+
+### Pasajeros fuera de plan en Liberados
+
+El panel de Liberados muestra cuántos pasajeros están suspendidos por mora o esperan rehabilitación de Caja. La cifra usa el mismo cálculo que Atención. Prueba con pagos ficticios y posterior rehabilitación en `student-delinquency.test.js`. Queda definir si esos estados afectan elegibilidad, cumplimiento grupal o asignación de cupos.
+
+En Atención también se comprobó que la cola distingue suspensión y
+rehabilitación pendiente, y retira el caso cuando Caja lo rehabilita (J-08).
+La matriz queda en 145 verificadas, 10 sin verificar, 87 parciales y 9 faltantes.

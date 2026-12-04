@@ -5,6 +5,7 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria'});
 const db = require('../lib/db');
 const delinquency = require('../lib/student-delinquency');
 const accounts = require('../lib/student-accounts');
+const benefits = require('../lib/student-benefits');
 const ledger = require('../lib/payments-ledger');
 const academic = require('../lib/academic');
 const attention = require('../lib/attention');
@@ -53,6 +54,11 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(warning.estado,'cuotas_vencidas');
     assert.equal(warning.proxima_suspension,'2024-06-19');
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
+    await benefits.configure(contract.id,{revision:0,cadaPasajeros:1,diasControl:60,porcentajeGrupal:0,
+      pagoTotal:false,puntualidad:false,sinAtrasos:false,referencia:'Regla ficticia de prueba'},'admin');
+    const benefitsSummary=await benefits.read(contract.id);
+    assert.equal(benefitsSummary.proyeccion.fuera_de_plan,2);
+    assert.equal(benefitsSummary.proyeccion.elegibles,2);
     let ruleReads=0;
     db.__test.setPool({...pool,async connect(){
       const client=await pool.connect();
@@ -101,9 +107,11 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     await allocate(pax[0],await pay(pax[0],'2024-06-20','60'),'60');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     assert.equal((await queue('99000100'))[0].estado_mora,'pendiente_rehabilitacion');
+    assert.equal((await benefits.read(contract.id)).proyeccion.fuera_de_plan,2);
     assert.equal((await queue('99000100'))[0].vencido_centavos,'0');
 
     const concurrent = await Promise.allSettled([0,1].map(()=>accounts.rehabilitate(pax[0],{motivo:'Cuotas vencidas verificadas'},'admin')));
+    assert.equal((await benefits.read(contract.id)).proyeccion.fuera_de_plan,1);
     assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
     assert.equal((await accounts.summary(pax[0])).mora.estado,'al_dia');
     assert.deepEqual(await queue('99000100'),[]);

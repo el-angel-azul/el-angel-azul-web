@@ -464,6 +464,7 @@
       ['Control previsto',calculation.fecha_control?date(calculation.fecha_control):'Salida sin fecha'],
       ['Pasajeros activos',String(calculation.activos)],['Sin cuenta confirmada',String(calculation.sin_cuenta)],
       ['Pago total',String(calculation.pagados)],['Con atrasos detectados',String(calculation.con_atrasos)],
+      ['Fuera de plan por mora',String(calculation.fuera_de_plan ?? 0)],
       ['Elegibles según la regla',String(calculation.elegibles)],['Cumplimiento grupal',calculation.cumple_grupo?'Cumple':'No cumple']
     ]);
     root.innerHTML=`<h2>Liberados</h2>
