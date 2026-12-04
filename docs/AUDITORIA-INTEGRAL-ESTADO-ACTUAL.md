@@ -374,3 +374,12 @@ cierre del viaje con cobranzas, arqueo e historial conservados. Se
 verificó la documentación del pasajero (E-06) con archivos ficticios,
 revisión, visibilidad familiar y permisos de Atención. La matriz conserva
 251 requisitos: 148 verificados, 6 sin verificar, 88 parciales y 9 faltantes.
+
+### Adhesión y financiación en Mi viaje
+
+Chrome verificó una nueva adhesión firmada desde el portal y vinculada al
+contrato correcto (O-03), y la consulta del plan confirmado con sus importes
+y segundo vencimiento (O-06). Pasaron los 20 casos de portal.e2e.js.
+Se actualizaron 27 filas rezagadas de TAREAS-AUDITORIA con la evidencia
+de la matriz, además de registrar estas dos verificaciones. La matriz
+conserva 251 requisitos: 150 verificados, 4 sin verificar, 88 parciales y 9 faltantes.

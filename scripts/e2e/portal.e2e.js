@@ -46,6 +46,12 @@ async function seed(context){
  });
  await caso('Desde el portal móvil se descarga la chequera y se consulta el estado de una solicitud propia',async()=>{
   await client.setViewportSize({width:390,height:844});
+  const financing=client.locator('[data-portal-account]');
+  await financing.getByText('Dos cuotas de prueba',{exact:true}).waitFor();
+  await financing.getByText(/100,01/).waitFor();
+  const installments=financing.getByRole('region',{name:'Cuotas y vencimientos'});
+  await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/65,00/).waitFor();
+  await installments.getByRole('row').filter({hasText:'Segunda cuota'}).getByText(/60,01/).first().waitFor();
   const section=client.locator('[data-portal-requests]');
   await section.getByText('En revisión',{exact:false}).waitFor();
   assert.doesNotMatch(await section.innerText(),/Seguimiento interno ficticio/);
