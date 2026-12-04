@@ -217,11 +217,17 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:2,errores:0});
     assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:0,errores:0});
     assert.deepEqual(await accounts.summary(pax[0]),beforeJob);
+    await pool.query(`update historial_estados_mora set datos=jsonb_set(datos,'{cuota_incumplimiento}',
+      '{"numero":2,"vencimiento":"2024-06-03"}') where pasajero_id=$1`,[pax[0]]);
+    assert.equal((await accounts.recordDelinquency(pax[0])).registrado,true);
+    assert.equal((await accounts.recordDelinquency(pax[0])).registrado,false);
+    const lastIncident=await row("select datos->'cuota_incumplimiento' as cuota from historial_estados_mora where pasajero_id=$1 order by id desc limit 1",[pax[0]]);
+    assert.deepEqual(lastIncident.cuota,beforeJob.mora.cuota_incumplimiento??null);
     await pool.query("update pasajeros set estado='pendiente' where id=$1",[pax[0]]);
     assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:1,errores:0});
     assert.deepEqual(await accounts.observeDelinquency(),{observados:1,registrados:0,errores:0});
     const {rows:observed}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id',[pax[0]]);
-    assert.deepEqual(observed.map(row=>row.estado),[beforeJob.mora.estado,'no_activo']);
+    assert.deepEqual(observed.map(row=>row.estado),[beforeJob.mora.estado,beforeJob.mora.estado,'no_activo']);
 
   } finally {
     await pool.close();
