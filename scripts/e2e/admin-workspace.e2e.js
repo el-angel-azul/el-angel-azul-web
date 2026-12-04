@@ -590,14 +590,21 @@ async function capture(page,name) {
     await page.getByText(/^\d+ Cierres de Caja$/).waitFor();
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();
 
+    const refresh=page.getByRole('button',{name:'Actualizar estado',exact:true});
     await page.route('**/api/admin/estado-sistema',route=>route.abort());
     try {
-      await page.reload();
+      await refresh.click();
       await status.filter({hasText:'No se pudo comprobar el estado.'}).waitFor();
       await page.locator('[data-system-counts]').getByText('No hay conteos verificados.').waitFor();
+      assert.equal(await contractState.innerText(),'—');
     } finally {
       await page.unroute('**/api/admin/estado-sistema');
     }
+    await refresh.click();
+    await status.filter({hasText:'Base verificada'}).waitFor();
+    assert.equal(await status.getAttribute('role'),'status');
+    assert.equal(await groups.count(),1);
+    await users.getByRole('row',{name:'admin Administrador Habilitada'}).waitFor();
   });
   await caso('Configuración consulta y filtra los eventos de auditoría',async()=>{
     const passenger=(await db.listPasajerosAdmin()).find(row=>row.dni==='45111222');

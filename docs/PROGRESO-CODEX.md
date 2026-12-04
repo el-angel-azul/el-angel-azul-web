@@ -363,3 +363,11 @@ Se verificaron A-02 y A-03. La matriz conserva 251 requisitos y queda en
   La suite de Caja cubrió seña, pago total, paquete de catálogo y descripción
   manual. Los requisitos B-11 y B-13 conservan evidencia verificable y el
   alcance de módulos independientes sigue pendiente de confirmación.
+
+### Estado del sistema en Configuración
+
+Administración puede actualizar la consulta en el panel. Si falla, la
+pantalla retira los datos de la comprobación anterior y permite reintentar.
+Chrome comprobó la recuperación de cuentas y conteos tras el fallo,
+además de los 81 casos de la suite del panel. A-09 sigue parcial mientras
+queden ajustes administrativos pendientes.

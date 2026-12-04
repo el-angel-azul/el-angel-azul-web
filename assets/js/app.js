@@ -3217,6 +3217,7 @@
             <div class="admin-dashboard-head">
               <h2>Estado del sistema</h2>
               <span class="admin-system-badge" data-system-status role="status">Consultando estado…</span>
+              <button type="button" class="admin-secondary-action" data-system-refresh>Actualizar estado</button>
             </div>
             <div class="admin-settings-grid">
               <article><small>Base de datos</small><strong data-system-field="base">—</strong></article>
@@ -3260,11 +3261,23 @@
           const card = target.closest("article");
           card?.parentElement.prepend(card);
         }
-        void loadAdminSystemStatus(system,counts,document.querySelector("[data-system-users]"));
+        const users=document.querySelector("[data-system-users]");
+        const refresh=system.querySelector("[data-system-refresh]");
+        const update=()=>loadAdminSystemStatus(system,counts,users,refresh);
+        refresh.addEventListener("click",update);
+        void update();
       }
 
-      async function loadAdminSystemStatus(system,counts,users) {
+      async function loadAdminSystemStatus(system,counts,users,refresh) {
+        if (refresh.getAttribute("aria-disabled")==="true") return;
+        refresh.setAttribute("aria-disabled","true");
         const status=system.querySelector("[data-system-status]");
+        status.setAttribute("role","status");
+        status.textContent="Consultando estado…";
+        status.classList.remove("is-online");
+        for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
+        counts.replaceChildren();
+        users.textContent="Consultando cuentas…";
         const field=(key,value)=>{system.querySelector(`[data-system-field="${key}"]`).textContent=value;};
         try {
           const response=await fetch("/api/admin/estado-sistema",{cache:"no-store"});
@@ -3307,10 +3320,13 @@
           }
         } catch (_) {
           if(!system.isConnected) return;
+          for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
           status.setAttribute("role","alert");
           status.textContent="No se pudo comprobar el estado.";
           users.textContent="No se pudieron consultar las cuentas.";
           counts.textContent="No hay conteos verificados.";
+        } finally {
+          refresh.removeAttribute("aria-disabled");
         }
       }
 
