@@ -970,3 +970,9 @@ H-03 y P-03 conservan en el CSV la moneda recibida, el importe original y la cot
 ### Comprobante de una corrección desde Caja
 
 Caja muestra un enlace al comprobante anulado junto al motivo y operador de la corrección. El enlace usa la ruta de cobros de la unidad correspondiente. Chromium y PostgreSQL temporal aprobaron los 13 casos de Caja, incluido el PDF del cobro estudiantil corregido y la conservación del arqueo original. Queda pendiente la decisión comercial de reapertura del turno.
+
+El mismo flujo quedó verificado en Turismo Tradicional. Chromium corrigió
+una seña ficticia de un turno cerrado, descargó el PDF desde Caja por la
+ruta de Turismo y confirmó que el identificador no abre un comprobante
+estudiantil. PostgreSQL temporal conservó el arqueo original. Caja aprobó
+sus 14 escenarios.

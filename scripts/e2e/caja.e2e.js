@@ -830,8 +830,31 @@ async function run() {
     await adminPage.getByText('Totales conciliados por cuenta',{exact:true}).waitFor();
     await adminContext.close();
     console.log('ok | Configuración reutiliza los totales conciliados por cuenta de Caja');
+    const tourismCorrectionHistory=await context.request.get(tourismCharge+'?q=REC-TUR-11');
+    assert.equal(tourismCorrectionHistory.status(),200);
+    const tourismPayment=(await tourismCorrectionHistory.json()).pagos.find(row=>row.id===movement);
+    assert.equal(tourismPayment.caja_cerrada,true);
+    const tourismCorrection=await context.request.post(tourismCharge+'/'+movement+'/anular',{
+      headers:{Origin:origin},data:{motivo:'Corrección ficticia de seña de Turismo',
+        version:tourismPayment._version,correccionSinDevolucion:true}
+    });
+    assert.equal(tourismCorrection.status(),200,await tourismCorrection.text());
+    await page.goto(origin+'/admin/#/admin/caja?unidad=turismo');
+    await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
+    const tourismCorrectionItem=desk.getByRole('listitem').filter({hasText:'Corrección ficticia de seña de Turismo'});
+    const tourismCorrectedReceipt=tourismCorrectionItem.getByRole('link',{name:'Descargar comprobante anulado'});
+    assert.equal(await tourismCorrectedReceipt.getAttribute('href'),tourismReceipt);
+    const tourismDownload=page.waitForEvent('download');
+    await tourismCorrectedReceipt.click();
+    const tourismPdf=await tourismDownload;
+    assert.equal(tourismPdf.suggestedFilename(),'comprobante-'+movement+'.pdf');
+    assert.equal(fs.readFileSync(await tourismPdf.path()).subarray(0,5).toString(),'%PDF-');
+    assert.equal((await context.request.get(origin+'/api/admin/pagos/'+movement+'/comprobante.pdf')).status(),404);
+    const afterTourismCorrection=await (await context.request.get(origin+'/api/admin/caja')).json();
+    assert.deepEqual(afterTourismCorrection.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
+    console.log('ok | Turismo descarga el comprobante de su corrección sin alterar el arqueo');
     assert.deepEqual(errors,[]);
-    console.log('13/13 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
+    console.log('14/14 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
