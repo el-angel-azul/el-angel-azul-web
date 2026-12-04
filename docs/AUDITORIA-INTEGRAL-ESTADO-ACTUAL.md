@@ -285,3 +285,14 @@ de la vista, con cuotas y los últimos movimientos visibles; no incluye
 DNI, nombres de pasajeros ni documentación privada. Se reutiliza el
 exportador de Caja y su regresión pasó. La matriz queda en 134 verificadas,
 21 sin verificar, 86 parciales y 10 faltantes.
+
+### Liquidaciones y devoluciones en la cuenta grupal
+
+La cuenta grupal y su CSV exponen los totales históricos de las bajas
+ejecutadas por separado de las cuentas vigentes. La prueba verifica que
+una devolución de $25 pasa de pendiente a registrada y que el saldo
+grupal conserva el mismo importe. Desde la cuenta, Atención abre la
+solicitud autorizada y ve la referencia registrada por Caja. Las fórmulas
+históricas de retención permanecen pendientes de confirmar por contrato.
+La matriz queda en 136 verificadas, 21 sin verificar, 84 parciales y 10
+faltantes.

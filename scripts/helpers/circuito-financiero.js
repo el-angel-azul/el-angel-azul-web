@@ -95,6 +95,12 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
     liquidacionId: liquidacion.id, autoridad: 'Dueño ficticio', autorizacionConfirmada: true
   });
   await call(admin, stage + '/ejecutar', execution);
+  const groupPath=front + '/contratos/' + contractId + '/cuenta';
+  const pendingRefund=await call(attention, groupPath);
+  assert.equal(pendingRefund.bajas_ejecutadas,1);
+  assert.equal(pendingRefund.saldo_cancelado_por_bajas,before.saldo_centavos);
+  assert.equal(pendingRefund.devoluciones_pendientes,'2500');
+  assert.equal(pendingRefund.devoluciones_registradas,'0');
   const after = await balance(leaving);
   assert.equal(after.saldo_centavos, '0');
   assert.equal(after.pagado_centavos, before.pagado_centavos);
@@ -118,7 +124,22 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
   assert.ok(projection.proyeccion.cantidad > 0);
   await call(admin, benefits + '/confirmar', { huella: projection.huella, confirmada: true }, 201);
   await call(admin, benefits + '/asignar', { pasajeroId: overdue, referencia: 'Asignación ficticia' }, 201);
-  const group = await call(admin, front + '/contratos/' + contractId + '/cuenta');
+  const group = await call(admin, groupPath);
+  assert.equal(group.bajas_ejecutadas,1);
+  assert.equal(group.devoluciones_pendientes,'0');
+  assert.equal(group.devoluciones_registradas,'2500');
+  assert.equal(group.saldo_cancelado_por_bajas,pendingRefund.saldo_cancelado_por_bajas);
+  assert.equal(group.pendiente,pendingRefund.pendiente);
+  const statements=await attention.newPage();
+  await statements.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+contractId);
+  const withdrawals=statements.getByRole('region',{name:'Bajas y devoluciones del contrato'});
+  await withdrawals.getByText(/25,00/).waitFor();
+  await withdrawals.getByRole('link',{name:'Consultar liquidaciones'}).click();
+  await statements.getByRole('searchbox').waitFor();
+  assert.equal(await statements.getByRole('searchbox').inputValue(),'66727');
+  await statements.getByRole('link',{name:'Abrir solicitud',exact:true}).click();
+  await statements.getByText(/Comprobante: Devolución ficticia grupo/).waitFor();
+  await statements.close();
   const { rows: active } = await pool.query(
     "select id from pasajeros where contrato_id=$1 and estado='activo'", [contractId]
   );

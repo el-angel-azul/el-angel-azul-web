@@ -71,3 +71,12 @@ Atención exporta la cuenta grupal y el detalle individual con cuotas y
 pagos recientes. Cartera exporta los resultados del filtro vigente.
 Los tres CSV preservan los centavos y se verificaron en Chrome. El
 exportador compartido se reutiliza desde Caja y su suite pasó.
+
+### Liquidaciones y devoluciones H-04 y H-11
+
+El estado grupal muestra las bajas ejecutadas, los saldos cancelados,
+las devoluciones pendientes y las registradas por Caja. Atención puede
+abrir las solicitudes autorizadas del contrato y ver su liquidación y
+referencia de devolución. El CSV grupal incluye los mismos totales.
+El circuito ficticio comprobó el cambio de pendiente a registrada sin
+duplicar el reintegro en el saldo grupal.

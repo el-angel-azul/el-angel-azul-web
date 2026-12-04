@@ -214,6 +214,12 @@
             <p data-export-message role="status"></p>
             <a class="at-button at-secondary" href="${link('pasajeros',{q:data.codigo_contrato})}">Ver pasajeros del contrato</a>
             </section>
+            ${data.bajas_ejecutadas? `<section class="at-section" aria-label="Bajas y devoluciones del contrato">
+              <h2>Bajas y devoluciones del contrato</h2>
+              ${dl([['Bajas ejecutadas',String(data.bajas_ejecutadas)],['Saldo cancelado',money(data.saldo_cancelado_por_bajas)],
+                ['Devoluciones pendientes',money(data.devoluciones_pendientes)],['Devoluciones registradas',money(data.devoluciones_registradas)]])}
+              <a class="at-button at-secondary" href="${link('bajas',{q:data.codigo_contrato,estado:'autorizada'})}">Consultar liquidaciones</a>
+            </section>`:''}
             ${contract.oportunidad_id?`<section class="at-section"><h2>Origen comercial</h2>
               ${dl([['Oportunidad',contract.oportunidad],['Vendedor',contract.vendedor],['Propuesta autorizada',contract.propuesta_id?`Versión ${contract.propuesta_revision} · ${contract.propuesta}`:'Sin propuesta vinculada']])}
               ${info.editable?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id})}">Abrir oportunidad</a>`:''}
@@ -228,8 +234,10 @@
             ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}${p.activo?deadlineNotice(p,contract.fecha_limite_pago):''}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
             </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
           bindAccountExport(content,({csvText,csvMoney})=>[
-            ['Contrato grupal','Moneda','Cuentas confirmadas','Total acordado','Cobrado','Saldo pendiente','Saldo a favor'],
-            [csvText(data.codigo_contrato),'ARS',data.cuentas,...[data.total,data.pagado,data.pendiente,data.favor].map(csvMoney)]
+            ['Contrato grupal','Moneda','Cuentas confirmadas','Total acordado','Cobrado','Saldo pendiente','Saldo a favor',
+              'Bajas ejecutadas','Saldo cancelado por bajas','Devoluciones pendientes','Devoluciones registradas'],
+            [csvText(data.codigo_contrato),'ARS',data.cuentas,...[data.total,data.pagado,data.pendiente,data.favor].map(csvMoney),
+              data.bajas_ejecutadas,...[data.saldo_cancelado_por_bajas,data.devoluciones_pendientes,data.devoluciones_registradas].map(csvMoney)]
           ],'cuenta-grupal.csv');
           const documents=content.querySelector('[data-group-documents]');
           if (documents) documents.parentElement.ontoggle=()=>{
