@@ -1,6 +1,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ADMIN_PASSWORD:require('node:crypto').randomUUID(),
   EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-operaciones-42',
   EAA_AGENTE1_PASSWORD:'Prueba-local-agencia-42'
 });
@@ -491,6 +492,21 @@ async function run(){
     await pool.query("update personas set apellido='Apellido actualizado ficticio' where id=$1",[rename.id]);
     await listPanel.getByRole('button',{name:'Actualizar lista'}).click();
     await listPanel.getByText(/Lista desactualizada/).waitFor();
+    const approvedDownload=page.waitForEvent('download');
+    await listPanel.getByRole('button',{name:'Descargar revisión autorizada en CSV'}).click();
+    const approvedFile=await approvedDownload;
+    assert.match(approvedFile.suggestedFilename(),/-rev-1\.csv$/);
+    const approvedCsv=fs.readFileSync(await approvedFile.path(),'utf8');
+    assert.match(approvedCsv,/Apellido corregido ficticio/);
+    assert.doesNotMatch(approvedCsv,/Apellido actualizado ficticio|Saldo/);
+    const {rows:[authorizedExportEvent]}=await pool.query(`select actor_username,detalle from eventos_administrativos
+      where entidad_id=$1 and entidad='reporte' and detalle->>'reporte'='lista_autorizada'`,[departure.id]);
+    assert.equal(authorizedExportEvent.actor_username,'agente4');
+    assert.deepEqual(authorizedExportEvent.detalle.filtros,{exportarRevision:'1'});
+    assert.equal(authorizedExportEvent.detalle.filas,(await (await context.request.get(listEndpoint)).json()).autorizacion.pasajeros.length);
+    assert.equal((await context.request.get(listEndpoint+'?exportarRevision=0')).status(),400);
+    assert.equal((await context.request.get(listEndpoint+'?exportarRevision=999')).status(),404);
+
 
     const agency=await browser.newContext();
     try {
@@ -516,9 +532,48 @@ async function run(){
     assert.equal(listAudit.total,1);
     console.log('ok | Operaciones autoriza la lista y Agencia consulta la revisión desactualizada');
 
+    const manager=await browser.newContext();
+    try {
+      await manager.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      const login=await manager.request.post(origin+'/api/admin/login',{headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}});
+      assert.equal(login.status(),200);
+      const adminMeta=await (await manager.request.get(origin+'/api/admin/academico')).json();
+      const group=adminMeta.grupos.find(row=>row.contingentes.includes(departure.id));
+      const post=async(path,data)=>{
+        const response=await manager.request.post(origin+'/api/admin/academico'+path,{headers:{Origin:origin},data});
+        assert.ok(response.ok(),await response.text());return response.json();
+      };
+      const {registro:past}=await post('/contingentes',{viajeId:group.viaje_id,nombre:'Salida histórica ficticia cerrada',fechaSalida:'2025-01-01',fechaRegreso:'2025-01-05',activo:true});
+      await post('/grupos/'+group.id,{version:group._version,promocionId:group.promocion_id,contingentes:[...group.contingentes,past.id]});
+      await post('/contingentes/'+past.id+'/logistica',{id:require('node:crypto').randomUUID(),revision:0,transporte:'Traslado histórico ficticio',alojamiento:'Hotel histórico ficticio',regimen:'Desayuno',coordinacion:'Coordinación ficticia',itinerario:[]});
+      await post('/contingentes/'+past.id+'/cierre',{confirmado:true});
+      await page.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion=logistica&salida='+past.id);
+      await page.getByText('Viaje finalizado. La ficha logística queda disponible para consulta.').waitFor();
+      assert.equal(await page.locator('[data-logistics]').count(),0);
+      const adminPage=await manager.newPage();await adminPage.goto(origin+'/admin/#/admin/grupos');
+      const organization=adminPage.locator('[data-academic-admin]');
+      await organization.getByRole('button',{name:'Vincular grupos',exact:true}).click();
+      await organization.locator('[name=registro]').selectOption(group.id);
+      const fixed=organization.locator('[name=contingentes][value="'+past.id+'"]');
+      assert.equal(await fixed.isChecked(),true);assert.equal(await fixed.isDisabled(),true);
+      let failSave=true;
+      await manager.route('**/api/admin/academico/grupos/'+group.id,route=>{
+        if(failSave&&route.request().method()==='POST')return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({ok:false,error:'Fallo ficticio de guardado'})});
+        return route.continue();
+      });
+      await organization.getByRole('button',{name:'Guardar vínculos del grupo',exact:true}).click();
+      await organization.getByText('Fallo ficticio de guardado',{exact:true}).waitFor();
+      assert.equal(await fixed.isDisabled(),true);assert.equal(await fixed.isChecked(),true);
+      failSave=false;
+      await organization.getByRole('button',{name:'Guardar vínculos del grupo',exact:true}).click();
+      await organization.getByText('Vínculos del grupo guardados.',{exact:true}).waitFor();
+      assert.equal(await fixed.isDisabled(),true);assert.equal(await fixed.isChecked(),true);
+      console.log('ok | Cierre conserva logística consultable y vínculos fijos incluso después de un error');
+    } finally {await manager.close();}
+
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
-    console.log(`4/4 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
+    console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

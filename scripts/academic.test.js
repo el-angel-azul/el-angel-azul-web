@@ -163,3 +163,62 @@ test('el filtro documental se aplica antes de paginar el contingente',async()=>{
  assert.ok(found.every(row=>row.apellido%3!==0 && row.motivos_control.includes('documentacion') &&
    row.saldo_centavos===null && row.vencido_centavos===null));
 });
+
+
+test('la lista autorizada incluye más de mil pasajeros activos sin ampliar la exportación',async()=>{
+ const departure=await save('contingentes',{viajeId:trips[0],nombre:'Contingente ficticio de lista completa',activo:true});
+ await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',
+  [departure.id,groups[0],trips[0]]);
+ await pool.query(`with people as (
+    insert into personas(nombre,numero_documento)
+    select 'Pasajero ficticio '||i,(47000000+i)::text from generate_series(1,1002) as i
+    returning id,numero_documento
+  ) insert into pasajeros(persona_id,viaje_id,grupo_id,contingente_id,estado)
+    select id,$1,$2,$3,case when numero_documento='47001002' then 'baja' else 'activo' end from people`,
+  [trips[0],groups[0],departure.id]);
+ const path='/api/admin/academico/contingentes/'+departure.id;
+ const firstPage=await request(path+'/control');
+ assert.equal(firstPage.status,200);
+ assert.equal((await firstPage.json()).pasajeros.length,20);
+ assert.equal((await request(path+'/control?exportar=1')).status,400);
+ const list=await request(path+'/lista');
+ assert.equal(list.status,200,await list.clone().text());
+ const {actual,huella}=await list.json();
+ assert.equal(actual.length,1001);
+ assert.equal(new Set(actual.map(person=>person.id)).size,1001);
+ assert.ok(!actual.some(person=>person.nombre==='Pasajero ficticio 1002'));
+ const result=await request(path+'/lista',{id:crypto.randomUUID(),revision:0,huella,
+  confirmada:true,observaciones:'Control de contingente ficticio.'},operations);
+ assert.equal(result.status,201,await result.clone().text());
+ assert.deepEqual((await result.json()).autorizacion.pasajeros,actual);
+});
+
+test('el cierre conserva logística y grupos; rechaza altas y bajas de vínculos cerrados',async()=>{
+ const departure=await save('contingentes',{viajeId:trips[0],nombre:'Salida ficticia histórica cerrada',fechaSalida:'2025-01-01',fechaRegreso:'2025-01-05',activo:true});
+ let group=(await meta()).grupos.find(row=>row.id===groups[1]);
+ assert.equal((await link(1,group.promocion_id,[...group.contingentes,departure.id])).status,200);
+ const path='/api/admin/academico/contingentes/'+departure.id;
+ const logistics={id:crypto.randomUUID(),revision:0,transporte:'Traslado histórico ficticio',alojamiento:'Hotel ficticio',regimen:'Desayuno',coordinacion:'Coordinación ficticia',itinerario:[]};
+ assert.equal((await request(path+'/logistica',logistics,operations)).status,201);
+ const closes=await Promise.all([request(path+'/cierre',{confirmado:true}),request(path+'/cierre',{confirmado:true})]);
+ assert.ok(closes.every(response=>response.status===200));
+ const closed=await Promise.all(closes.map(response=>response.json()));assert.equal(closed[0].cerrado_at,closed[1].cerrado_at);
+ assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='cerrar_viaje'",[departure.id])).rows[0].n,1);
+ assert.equal((await request(path+'/logistica',logistics,operations)).status,200);
+ assert.equal((await request(path+'/logistica',{...logistics,id:crypto.randomUUID(),revision:1,transporte:'Cambio posterior'},operations)).status,409);
+ const saved=(await (await request(path+'/logistica')).json());assert.ok(saved.salida.cerrado_at);
+ assert.deepEqual(saved.revisiones.map(row=>[row.revision,row.transporte]),[[1,'Traslado histórico ficticio']]);
+ group=(await meta()).grupos.find(row=>row.id===groups[1]);
+ assert.equal((await link(1,group.promocion_id,group.contingentes.filter(id=>id!==departure.id))).status,409);
+ const other=(await meta()).grupos.find(row=>row.id===groups[2]);
+ assert.equal((await link(2,other.promocion_id,[...other.contingentes,departure.id])).status,409);
+ assert.equal((await link(1,group.promocion_id,group.contingentes)).status,200);
+ assert.deepEqual((await meta()).grupos.find(row=>row.id===groups[1]).contingentes,group.contingentes);
+});
+
+test('el cierre académico no cierra contingentes de Turismo Tradicional',async()=>{
+ const {rows:[trip]}=await pool.query("insert into viajes(categoria,destino,titulo,estado) values('turismo','Destino ficticio','Producto tradicional ficticio','activo') returning id");
+ const {rows:[departure]}=await pool.query("insert into contingentes(viaje_id,nombre,fecha_salida,fecha_regreso,activo) values($1,'Salida tradicional ficticia','2025-01-01','2025-01-05',true) returning id",[trip.id]);
+ assert.equal((await request('/api/admin/academico/contingentes/'+departure.id+'/cierre',{confirmado:true})).status,404);
+ assert.deepEqual((await pool.query('select activo,cerrado_at from contingentes where id=$1',[departure.id])).rows,[{activo:true,cerrado_at:null}]);
+});

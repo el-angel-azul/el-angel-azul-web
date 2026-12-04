@@ -47,8 +47,8 @@
     if (type === 'grupos') {
       const group = data.grupos.find(row => row.id === id);
       const promotions = data.promociones.filter(row => row.colegio_id === group.colegio_id && row.nivel.toLowerCase() === String(group.nivel).toLowerCase() && (row.activo || row.id === value.promocionId));
-      const departures = data.contingentes.filter(row => row.viaje_id === group.viaje_id && (row.activo || value.contingentes.includes(row.id)));
-      return `<p class="academic-context">${escape(groupName(group))}</p>${label('Promoción del colegio', select('promocionId', promotions.map(row => ({ id: row.id, label: `${row.nombre} · ${row.anio_egreso}${row.activo ? '' : ' · Inactiva'}` })), value.promocionId, 'Sin promoción asignada'))}<fieldset class="academic-departures"><legend>Salidas habilitadas para este grupo</legend><p>Podés compartir una salida con otros grupos del mismo viaje. Después asigná cada pasajero.</p>${departures.length ? departures.map(row => `<label><input type="checkbox" name="contingentes" value="${escape(row.id)}" ${value.contingentes.includes(row.id) ? 'checked' : ''}>${escape(row.nombre)}${row.fecha_salida ? ' · ' + escape(row.fecha_salida) : ' · Fecha por confirmar'}${row.activo ? '' : ' · Inactiva'}</label>`).join('') : '<p>Todavía no hay salidas para este viaje. Creá una en Salidas.</p>'}</fieldset>`;
+      const departures = data.contingentes.filter(row => row.viaje_id === group.viaje_id && (row.cerrado_at ? group.contingentes.includes(row.id) : row.activo || value.contingentes.includes(row.id)));
+      return `<p class="academic-context">${escape(groupName(group))}</p>${label('Promoción del colegio', select('promocionId', promotions.map(row => ({ id: row.id, label: `${row.nombre} · ${row.anio_egreso}${row.activo ? '' : ' · Inactiva'}` })), value.promocionId, 'Sin promoción asignada'))}<fieldset class="academic-departures"><legend>Salidas habilitadas para este grupo</legend><p>Podés compartir una salida con otros grupos del mismo viaje. Después asigná cada pasajero.</p>${departures.length ? departures.map(row => `<label><input type="checkbox" name="contingentes" value="${escape(row.id)}" ${row.cerrado_at || value.contingentes.includes(row.id) ? 'checked' : ''} ${row.cerrado_at ? 'disabled' : ''}>${escape(row.nombre)}${row.fecha_salida ? ' · ' + escape(row.fecha_salida) : ' · Fecha por confirmar'}${row.cerrado_at ? ' · Cerrada' : row.activo ? '' : ' · Inactiva'}</label>`).join('') : '<p>Todavía no hay salidas para este viaje. Creá una en Salidas.</p>'}</fieldset>`;
     }
     const passenger = data.pasajeros.find(row => row.id === id);
     const group = data.grupos.find(row => row.id === passenger.grupo_id);
@@ -116,6 +116,7 @@
               · ${saved.pasajeros.length} pasajeros · ${saved.pendientes} con pendientes
               ${data.vigente===false?' · Lista desactualizada':''}</p>
               ${saved.observaciones?`<p>${escape(saved.observaciones)}</p>`:''}
+              <button type="button" data-export-authorized-list>Descargar revisión autorizada en CSV</button><p role="status" data-export-authorized-status></p>
               <details><summary>Ver pasajeros de la revisión autorizada</summary>${renderRows(saved.pasajeros)}</details>`
               :'<p>Todavía no se autorizó una lista.</p>'}
             ${data.salida.activo&&data.actual.length?`<h4>Lista actual</h4><p>${data.actual.length} pasajeros activos · ${pending} con pendientes</p>
@@ -128,6 +129,26 @@
               </form>`:''}`:''}
             <button type="button" data-list-refresh>Actualizar lista</button>`;
           panel.querySelector('[data-list-refresh]').onclick=()=>refresh();
+          const exportButton=panel.querySelector('[data-export-authorized-list]');
+          if(exportButton) exportButton.onclick=async()=>{
+            const status=panel.querySelector('[data-export-authorized-status]');
+            exportButton.disabled=true;
+            try {
+              const [snapshot,csv]=await Promise.all([
+                request(path+'?exportarRevision='+saved.revision),import('/assets/js/modules/financial-csv.js')
+              ]);
+              if(!exportButton.isConnected) return;
+              csv.downloadCsv(`lista-autorizada-${id}-rev-${saved.revision}.csv`,[
+                ['Salida','Revisión','Pasajero','Control de salida','Motivos'],
+                ...snapshot.autorizacion.pasajeros.map(row=>[snapshot.salida.nombre,saved.revision,
+                  [row.nombre,row.apellido].filter(Boolean).join(' '),control[row.control],
+                  row.motivos_control.map(reason=>controlReasons[reason]).filter(Boolean).join(' · ')
+                ].map(csv.csvText))
+              ]);
+              show(status,'Revisión descargada.');
+            } catch(error) { if(exportButton.isConnected) show(status,error); }
+            finally { exportButton.disabled=false; }
+          };
           const form=panel.querySelector('[data-authorize-list]');
           if(!form) return;
           let attempt;
@@ -294,7 +315,8 @@
       const body = { ...value, ...(type === 'promociones' ? { anioEgreso: Number(value.anioEgreso) } : {}) };
       if (type === 'grupos') body.promocionId ||= null;
       if (type === 'pasajeros') body.contingenteId ||= null;
-      root.querySelectorAll('button,select,input,textarea').forEach(node => node.disabled = true);
+      const controls = root.querySelectorAll('button:enabled,select:enabled,input:enabled,textarea:enabled');
+      controls.forEach(node => node.disabled = true);
       show(form.querySelector('[data-academic-message]'), 'Guardando…');
       try {
         const result = await request('/' + type + (creating ? '' : '/' + encodeURIComponent(id)), body);
@@ -306,7 +328,7 @@
         delete state.drafts[type + ':' + saved.id];
         render(root, type === 'grupos' ? 'Vínculos del grupo guardados.' : type === 'pasajeros' ? 'Asignación del pasajero guardada.' : 'Registro guardado.');
       } catch (error) { show(form.querySelector('[data-academic-message]'), error); }
-      finally { if (root.isConnected) root.querySelectorAll('button,select,input,textarea').forEach(node => node.disabled = false); }
+      finally { controls.forEach(node => { if (node.isConnected) node.disabled = false; }); }
     };
   }
   function show(node, value) { node.textContent = value.message || value; node.setAttribute('role', value instanceof Error ? 'alert' : 'status'); }
@@ -394,7 +416,8 @@
         ${fueraDeFecha?`<p class="at-notice" role="status">${fueraDeFecha===1?'Hay 1 actividad fuera de las fechas de la salida.':`Hay ${fueraDeFecha} actividades fuera de las fechas de la salida.`} Revisá el itinerario vigente.</p>`:''}
         ${reservaFueraDeFecha?'<p class="at-notice" role="status">La reserva de alojamiento quedó fuera de las fechas de la salida.</p>':''}
         ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}${vehicleCapacity}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
-        ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
+        ${salida.cerrado_at?'<p>Viaje finalizado. La ficha logística queda disponible para consulta.</p>':''}
+        ${canEdit&&!salida.cerrado_at?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
             ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" aria-label="${title}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
             ${logisticsProviders.map(([kind,title])=>{
