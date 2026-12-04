@@ -1274,3 +1274,10 @@ la prueba agotó la espera del encabezado de retiros. El informe
 declara el alcance de los encabezados y la prueba verifica el texto
 visible dentro de la tabla nombrada, además del importe exacto en CSV.
 La suite de Caja pasó localmente.
+
+La revisión `874b0e4` pasó las dos comprobaciones del PR #85 en
+GitHub Actions: [check con Node 22](https://github.com/el-angel-azul/el-angel-azul-web/actions/runs/47419354106)
+y [navegador en Linux](https://github.com/el-angel-azul/el-angel-azul-web/actions/runs/47419354108).
+También pasaron Caja, Cuentas bancarias y Alta presencial al probar
+localmente con Node 22 y Playwright 1.49.1. Alta presencial usó
+PostgreSQL temporal y cerró el viaje del mismo grupo ficticio.
