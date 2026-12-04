@@ -195,6 +195,9 @@ async function capture(page,name) {
           await profile.waitForURL('**/#/admin/comercial');
           await profile.getByRole('heading',{name:'Comercial estudiantil'}).waitFor();
           assert.equal(await profile.locator('[data-cash-desk]').count(),0);
+          await profile.goto(base+'/admin/#/admin/turismo?seccion=reservas');
+          await profile.waitForURL('**/#/admin/comercial');
+          await profile.getByRole('heading',{name:'Comercial estudiantil'}).waitFor();
         }
       } finally { await account.close(); }
     }
@@ -204,6 +207,27 @@ async function capture(page,name) {
   await auth(context);await seed(context);
   const page=await context.newPage();page.setDefaultTimeout(8000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await caso('Los catálogos aíslan cada unidad y comparten solo los productos mixtos',async()=>{
+    const {rows:trips}=await pool.query(`insert into viajes(categoria,titulo,destino,estado)
+      values ('estudiantil','Solo estudiantil ficticio','Sur','activo'),
+        ('turismo','Solo tradicional ficticio','Norte','activo'),
+        ('mixto','Producto mixto ficticio','Centro','activo')
+      returning id,categoria`);
+    try {
+      const academic=await context.request.get(base+'/api/admin/comercial/productos');
+      const traditional=await context.request.get(base+'/api/admin/turismo/reservas');
+      assert.equal(academic.status(),200);
+      assert.equal(traditional.status(),200);
+      const academicIds=new Set((await academic.json()).rows.map(row=>row.id));
+      const traditionalIds=new Set((await traditional.json()).options.map(row=>row.id));
+      for (const trip of trips) {
+        assert.equal(academicIds.has(trip.id),trip.categoria!=='turismo');
+        assert.equal(traditionalIds.has(trip.id),trip.categoria!=='estudiantil');
+      }
+    } finally {
+      await pool.query('delete from viajes where id=any($1::uuid[])',[trips.map(trip=>trip.id)]);
+    }
+  });
   await caso('Móvil: abrir Caja por teclado mueve el foco al contenido y pliega el menú',async()=>{
     await page.setViewportSize({width:390,height:844});
     await page.goto(base+'/admin/#/admin');

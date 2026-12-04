@@ -925,3 +925,9 @@ La chequera explica cómo se muestran las anulaciones. El CSV individual conserv
 El informe de cierres permite consultar solo turnos con faltantes o sobrantes de efectivo. Los totales y la exportación usan el mismo filtro. Chrome verificó la inclusión del arqueo ficticio con faltante, la exclusión del arqueo histórico sin comparación y su recuperación al quitar el filtro. Es una consulta sobre arqueos guardados. P-17 sigue pendiente de definir y verificar las automatizaciones de Caja.
 
 Inicio estudiantil muestra el total de cierres con diferencias y abre el informe con el filtro activo. El tablero y el informe usan la misma condición sobre el arqueo guardado. Es una alerta interna de consulta y no cambia los cierres ni el efectivo registrado.
+
+### Separación de las unidades de negocio
+
+A-01 verificado con seis perfiles locales. Productos Estudiantiles y las opciones de Reservas excluyen la categoría de la otra unidad y comparten los viajes mixtos. Chrome verificó que un enlace directo a Reservas devuelve a Ventas a Comercial y que Caja puede cambiar de unidad. Las API también comprobaron los permisos para Productos, Reservas y Disponibilidad.
+
+207 verificados, 39 parciales y 5 faltantes.

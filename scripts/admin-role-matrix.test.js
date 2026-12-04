@@ -78,6 +78,12 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
         const response=await get(path);
         assert.equal(response.status,allowed?200:403,role+' '+path);
       }
+      assert.equal((await get('/api/admin/comercial/productos')).status,
+        ['admin','vendedor'].includes(role)?200:403,role+' productos estudiantiles');
+      assert.equal((await get('/api/admin/turismo/reservas')).status,
+        ['admin','agencia'].includes(role)?200:403,role+' reservas tradicionales');
+      assert.equal((await get('/api/admin/turismo/disponibilidad')).status,
+        ['admin','agencia'].includes(role)?200:403,role+' disponibilidad tradicional');
       const medical='/api/admin/pasajeros/'+record+'/ficha-medica';
       const canReadMedical=role==='admin'||role==='agencia';
       for (const path of [medical,medical+'.pdf']) {
