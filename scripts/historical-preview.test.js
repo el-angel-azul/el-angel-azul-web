@@ -219,6 +219,47 @@ test('dos grafías del mismo medio se revisan como posible cobro duplicado',()=>
   assert.ok(report.observaciones.some(row=>row.hoja==='PAGOS'&&/duplicad/i.test(row.motivo)));
 });
 
+test('el reparto explícito valida cuotas, centavos y remanentes sin inferir imputaciones',()=>{
+  const input=workbook();
+  input.Sheets.CUOTAS.splice(1,1,
+    ['CON-1','12345678','1','40,00','28/02/2026','pagada'],
+    ['CON-1','12345678','2','60,01','28/03/2026','pagada']);
+  input.Sheets.PAGOS[0].push('pago_imputaciones');
+  const reparto=[{cuota_numero:'1',monto:'40,00'},{cuota_numero:'2',monto:'60,01'}];
+  const payment=['CON-1','12345678','25/02/2026','100,01','Efectivo','confirmado','',JSON.stringify(reparto)];
+  input.Sheets.PAGOS.splice(1,2,payment);
+  assert.equal(preview(input,xlsx).estado,'previsualizado');
+  const invalid=[
+    '{}','null','[null]','[[]]',
+    JSON.stringify([{cuota_numero:'1',monto:40}]),
+    JSON.stringify([{cuota_numero:'1',monto:'40,001'}]),
+    JSON.stringify([{cuota_numero:'0',monto:'1'}]),
+    JSON.stringify([{cuota_numero:'1',monto:'0'}]),
+    JSON.stringify([{cuota_numero:'1',monto:'-1'}]),
+    JSON.stringify([{cuota_numero:'1',monto:'100,02'}]),
+    JSON.stringify([{cuota_numero:'1',monto:'1',revision_anterior:'0'}]),
+    JSON.stringify([{cuota_numero:'1',monto:'1',campo_extra:'valor'}]),
+    JSON.stringify([reparto[0],reparto[0]]),
+    JSON.stringify(Array.from({length:1001},(_,index)=>({cuota_numero:String(index+1),monto:'0,01'}))),
+    'x'.repeat(100001)
+  ];
+  for(const value of invalid) {
+    payment[7]=value;
+    const report=preview(input,xlsx);
+    assert.equal(report.estado,'requiere_revision');
+    assert.ok(report.observaciones.some(row=>row.hoja==='PAGOS'&&/reparto/.test(row.motivo)));
+  }
+  payment[7]=JSON.stringify(reparto);
+  payment[6]='1';
+  assert.ok(preview(input,xlsx).observaciones.some(row=>/reparto/.test(row.motivo)));
+  payment[6]='';
+  payment[7]=JSON.stringify([{cuota_numero:'1',monto:'40,00'}]);
+  input.Sheets.CUOTAS[2][5]='pendiente';
+  assert.equal(preview(input,xlsx).estado,'previsualizado');
+  payment[7]=JSON.stringify([{cuota_numero:'3',monto:'40,00'}]);
+  assert.ok(preview(input,xlsx).observaciones.some(row=>/cuota inexistente/.test(row.motivo)));
+});
+
 test('la previsualización concilia importes exactos y excluye cobros en revisión',()=>{
   const report=preview(workbook(),xlsx);
   assert.deepEqual(report.cuentas,[{fila:2,total_centavos:'10001',cuotas_centavos:'10001',
@@ -247,6 +288,61 @@ test('duplicados, vínculos inválidos y diferencias se señalan en su hoja y fi
     ['PASAJEROS',2,/suma de cuotas/],['CUOTAS',2,/inválido/],['PAGOS',2,/duplicado/],
     ['PAGOS',4,/duplicado/],['PAGOS',5,/sin pasajero/]
   ]) assert.ok(report.observaciones.some(row=>row.hoja===hoja&&row.fila===fila&&message.test(row.motivo)));
+});
+
+test('el contraste coteja un cobro repartido, su anulación y el formato anterior de una cuota',async()=>{
+  require('./helpers/sin-secretos');
+  Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria'});
+  const db=require('../lib/db');
+  const ledger=require('../lib/payments-ledger');
+  const accounts=require('../lib/student-accounts');
+  const {randomUUID}=require('node:crypto');
+  const {contrastar}=require('./previsualizar-historicos');
+  const pool=await require('./helpers/pglite-pool').crearPoolLocal();
+  try {
+    db.__test.setPool(pool);
+    await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
+    const {rows:[pax]}=await pool.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id
+      where pe.numero_documento='45996701'`);
+    const input=workbook();
+    input.Sheets.PASAJEROS[1]=['66727','45996701','DNI','demo-vcp-grupo','demo-vcp','1350000'];
+    input.Sheets.VIAJES_GRUPOS[1]=['demo-vcp-grupo','demo-vcp','1350000'];
+    input.Sheets.CUOTAS[0].push('cuota_segundo_vencimiento','cuota_segundo_importe');
+    input.Sheets.CUOTAS.splice(1,1,
+      ['66727','45996701','1','675000','10/07/2027','pagada','20/07/2027','695000'],
+      ['66727','45996701','2','675000','10/08/2027','pendiente','20/08/2027','695000']);
+    const original=['66727','45996701','10/07/2027','675000','Efectivo','confirmado','1'];
+    input.Sheets.PAGOS.splice(1,2,original);
+    const check=()=>contrastar(input,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'});
+    assert.equal((await check()).contraste.estado,'sin_diferencias');
+    const payment=(await ledger.list()).find(row=>row.pasajero_id===pax.id);
+    await ledger.annul(payment.id,{motivo:'Anulación ficticia para comprobar reparto',version:payment._version},'admin');
+    original[5]='anulado';
+    input.Sheets.CUOTAS[1][5]='pendiente';
+    input.Sheets.PAGOS[0].push('pago_imputaciones');
+    const reparto=[{cuota_numero:'1',monto:'40,00'},{cuota_numero:'2',monto:'60,01'}];
+    const split=['66727','45996701','11/07/2027','100,01','Efectivo','confirmado','',JSON.stringify(reparto)];
+    input.Sheets.PAGOS.push(split);
+    const {pago}=await ledger.create({id:randomUUID(),pasajeroId:pax.id,fecha:'2027-07-11',monto:'100.01',
+      medio:'efectivo',concepto:'Reparto ficticio',referencia:''},'admin');
+    const {cuotas}=await accounts.summary(pax.id);
+    await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:cuotas[0].id,monto:'40'},'admin');
+    await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:cuotas[1].id,monto:'60.01'},'admin');
+    assert.equal((await check()).contraste.estado,'sin_diferencias');
+    split[7]=JSON.stringify([...reparto].reverse());
+    assert.equal((await check()).contraste.estado,'sin_diferencias');
+    split[7]=JSON.stringify([{cuota_numero:'1',monto:'39,99'},reparto[1]]);
+    const changed=await check();
+    assert.equal(changed.contraste.estado,'requiere_revision');
+    assert.equal(changed.contraste.resultados[0].cobros.diferencias[0].estado,'imputacion_distinta');
+    assert.doesNotMatch(JSON.stringify(changed),/45996701/);
+    split[7]=JSON.stringify(reparto);
+    const saved=(await ledger.list()).find(row=>row.id===pago.id);
+    await ledger.annul(pago.id,{motivo:'Anulación ficticia del reparto',version:saved._version},'admin');
+    split[5]='anulado';
+    assert.equal((await check()).contraste.estado,'sin_diferencias');
+    assert.equal((await check()).cuentas[0].cobrado_centavos,'0');
+  } finally {await pool.close();}
 });
 
 test('el contraste separa totales coincidentes, distintos y contratos ausentes en PGlite',async()=>{
@@ -470,6 +566,16 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     annulled.push('1');
     input.Sheets.CUOTAS[1][5]='pendiente';
     assert.deepEqual((await check()).contraste.resultados[0].cobros,{estado:'coincide'});
+    input.Sheets.PAGOS[0].push('pago_imputaciones');
+    const priorOriginal=[...input.Sheets.PAGOS[1]],priorAnnulled=[...annulled];
+    for(const row of [input.Sheets.PAGOS[1],annulled]) {
+      row[8]=JSON.stringify([{cuota_numero:row[6],monto:row[3],revision_anterior:row[7]}]);
+      row[6]='';row[7]='';
+    }
+    assert.deepEqual((await check()).contraste.resultados[0].cobros,{estado:'coincide'});
+    input.Sheets.PAGOS[0].pop();
+    input.Sheets.PAGOS[1].splice(0,input.Sheets.PAGOS[1].length,...priorOriginal);
+    annulled.splice(0,annulled.length,...priorAnnulled);
     annulled[7]='2';
     assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[{
       fila:3,estado:'imputacion_en_revision_anterior',cuota_archivo:'2',revision_archivo:'2',
@@ -573,6 +679,12 @@ test('archivos XLS, XLSX y CSV generan la misma conciliación y no modifican la 
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-formatos-historicos-'));
  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
  const source=workbook().Sheets;
+ source.CUOTAS.splice(1,1,
+   ['CON-1','12345678','1','50,00','28/02/2026','pendiente'],
+   ['CON-1','12345678','2','50,01','28/03/2026','pendiente']);
+ source.PAGOS[0].push('pago_imputaciones');
+ source.PAGOS[1][6]='';
+ source.PAGOS[1][7]=JSON.stringify([{cuota_numero:'1',monto:'25,00'},{cuota_numero:'2',monto:'25,01'}]);
  for(const name of ['PASAJEROS','CUOTAS','PAGOS']) {
   for(const row of source[name].slice(1)) row[1]='00123456';
  }

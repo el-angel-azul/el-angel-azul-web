@@ -16,6 +16,7 @@ const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_co
 const accreditationHeader='pago_fecha_acreditacion';
 const paymentReferenceHeader='pago_referencia';
 const previousRevisionHeader='cuota_revision_anterior';
+const allocationHeader='pago_imputaciones';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
 
 const key=(...parts)=>JSON.stringify(parts);
@@ -27,6 +28,35 @@ const cents=value=>{
   const [whole,fraction='']=value.split(/[.,]/);
   return BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
 };
+
+function sourceAllocations(row) {
+  if(!row[allocationHeader]) {
+    return row.cuota_asociada ? [{numero:row.cuota_asociada,monto:cents(row.pago_monto)?.toString(),
+      revision:row[previousRevisionHeader]||null}] : [];
+  }
+  if(row.cuota_asociada || row[previousRevisionHeader] || row[allocationHeader].length>100000) return null;
+  let entries;
+  try {entries=JSON.parse(row[allocationHeader]);} catch {return null;}
+  if(!Array.isArray(entries)||entries.length>1000) return null;
+  const allocations=[],seen=new Set();
+  let total=0n;
+  for(const entry of entries) {
+    if(!entry || typeof entry!=='object' || Array.isArray(entry) ||
+       Object.keys(entry).some(field=>!['cuota_numero','monto','revision_anterior'].includes(field))) return null;
+    const number=String(entry.cuota_numero??'');
+    const revision=entry.revision_anterior===undefined ? null : String(entry.revision_anterior);
+    const amount=typeof entry.monto==='string'?cents(entry.monto):null;
+    if(!/^[1-9]\d{0,8}$/.test(number) || (revision!==null&&!/^[1-9]\d{0,8}$/.test(revision)) ||
+       amount===null || amount<=0n || seen.has(key(revision,number))) return null;
+    seen.add(key(revision,number));
+    total+=amount;
+    allocations.push({numero:number,monto:String(amount),revision});
+  }
+  const payment=cents(row.pago_monto);
+  return payment!==null && total<=payment ? allocations : null;
+}
+
+const allocationSignature=rows=>rows.map(row=>key(row.revision??null,String(row.numero),row.monto)).sort().join('|');
 
 function sourceConversion(row) {
   if(!conversionHeaders.some(field=>row[field])) return null;
@@ -184,7 +214,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -301,7 +331,6 @@ function previewTables(tables) {
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
-    const quota=installments.get(key(passengerKey(row),row.cuota_asociada));
     if(!balance){flag(row,'Pago sin pasajero y contrato vinculados');continue;}
     if(amount===null||amount<=0n||!normalizedDate(row.pago_fecha)||!row.pago_medio||
        !['confirmado','en_revision','anulado','rechazado'].includes(row.pago_estado)){
@@ -325,12 +354,24 @@ function previewTables(tables) {
       flag(row,'La imputación anterior requiere una revisión y un número de cuota válidos');
       continue;
     }
-    if(row.cuota_asociada&&!quota&&!previousRevision) flag(row,'Pago vinculado a una cuota inexistente o ambigua');
+    const allocations=sourceAllocations(row);
+    if(allocations===null) {
+      flag(row,'El reparto del cobro requiere una lista JSON de cuotas e importes válidos, sin duplicados ni superar el pago');
+      continue;
+    }
+    for(const allocation of allocations) {
+      if(!allocation.revision && !installments.has(key(passengerKey(row),allocation.numero))) {
+        flag(row,'Pago vinculado a una cuota inexistente o ambigua');
+      }
+    }
     if(row.pago_estado!=='confirmado') continue;
     balance.confirmed+=amount;
-    if(quota&&!previousRevision) {
-      quota.assigned+=amount;
-      balance.direct+=amount;
+    for(const allocation of allocations) {
+      const quota=installments.get(key(passengerKey(row),allocation.numero));
+      if(quota&&!allocation.revision) {
+        quota.assigned+=BigInt(allocation.monto);
+        balance.direct+=BigInt(allocation.monto);
+      }
     }
   }
   for(const {row,amount,assigned} of installments.values()) {
@@ -409,7 +450,6 @@ function comparePayments(source,stored) {
     const amount=cents(row.pago_monto)?.toString();
     const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
       medio:paymentMedium(row.pago_medio)});
-    const revision=row[previousRevisionHeader];
     const reference=row[paymentReferenceHeader];
     const conversion=sourceConversion(row);
     if(reference) {
@@ -421,10 +461,10 @@ function comparePayments(source,stored) {
       if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==item.acreditacion) return false;
       if(conversion && Object.keys(conversion).some(field=>conversion[field]!==item[field])) return false;
       if(reference ? item.referencia!==reference : reservedReferences.get(id)?.has(item.referencia)) return false;
-      if(!row.cuota_asociada) return !item.imputaciones.length && !item.imputaciones_anteriores.length;
-      const [allocation,...others]=revision?item.imputaciones_anteriores:item.imputaciones;
-      return Boolean(allocation && !others.length && String(allocation.numero)===row.cuota_asociada &&
-        allocation.monto===amount && (!revision || String(allocation.revision)===revision));
+      const expected=sourceAllocations(row);
+      const actual=[...item.imputaciones.map(allocation=>({...allocation,revision:null})),
+        ...item.imputaciones_anteriores.map(allocation=>({...allocation,revision:String(allocation.revision)}))];
+      return expected!==null && allocationSignature(expected)===allocationSignature(actual);
     });
     if (index>=0) take(id,index);
     else unmatched.push({row,id});
@@ -464,7 +504,7 @@ function comparePayments(source,stored) {
       differences.push({fila:row.fila,estado:'conversion_del_cobro_distinta'});
       continue;
     }
-    if (!match.imputaciones.length && match.imputaciones_anteriores.length) {
+    if (!row[allocationHeader] && !match.imputaciones.length && match.imputaciones_anteriores.length) {
       differences.push({fila:row.fila,estado:'imputacion_en_revision_anterior',
         cuota_archivo:row.cuota_asociada||null,
         ...(row[previousRevisionHeader]?{revision_archivo:row[previousRevisionHeader]}:{}),
@@ -472,7 +512,9 @@ function comparePayments(source,stored) {
       continue;
     }
     differences.push({fila:row.fila,estado:'imputacion_distinta',
-      cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones});
+      cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones,
+      ...(row[allocationHeader]?{imputaciones_archivo:sourceAllocations(row),
+        imputaciones_anteriores_base:match.imputaciones_anteriores}:{})});
   }
   for (const rows of remaining.values()) {
     const [row]=rows;
@@ -700,6 +742,8 @@ function templateWorkbook(xlsx) {
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
     ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
+    ['PAGOS: pago_imputaciones admite una lista JSON explícita con cuota_numero, monto decimal en texto y revision_anterior opcional. Dejá cuota_asociada y cuota_revision_anterior vacías al usarla.'],
+    ['Ejemplo de reparto: [{"cuota_numero":"1","monto":"40,00"},{"cuota_numero":"2","monto":"60,01"}]. Puede quedar un remanente sin imputar. Máximo 1.000 imputaciones y 100.000 caracteres.'],
     ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
     ['PAGOS: si hubo conversión, informá moneda recibida, importe recibido y cotización. pago_monto sigue siendo el valor en pesos.'],
     ['PAGOS: pago_fecha_acreditacion permite cotejar la fecha registrada en Caja para una transferencia.'],
@@ -713,7 +757,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
