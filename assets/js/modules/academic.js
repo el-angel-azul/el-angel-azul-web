@@ -81,7 +81,7 @@
     return query.size?operationsRoute+'?'+query:operationsRoute;
   }
 
-  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '') {
+  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '', canClose = false) {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -134,7 +134,8 @@
         const query = new URLSearchParams({q:search,pendiente:pending,offset});
         const data = await request('/contingentes/'+encodeURIComponent(id)+'/control?'+query);
         if (current!==ticket || !result.isConnected) return;
-        result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.activo?'':' · Salida inactiva'}</p>
+        result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.cerrado_at?' · Viaje cerrado':data.salida.activo?'':' · Salida inactiva'}</p>
+          ${canClose && data.salida.puede_cerrar ? '<form data-close-trip><label><input type="checkbox" required> Confirmo que el viaje terminó</label><button type="submit">Cerrar viaje</button><p role="alert"></p></form>' : ''}
           ${data.pasajeros.length ? `<div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Pasajeros asignados"><table class="admin-pasajeros-table">
             <caption>Pasajeros asignados</caption><thead><tr><th>Pasajero</th><th>Finanzas</th><th>Documentación</th><th>Control de salida</th></tr></thead>
             <tbody>${data.pasajeros.map(row=>`<tr>
@@ -151,6 +152,18 @@
             </tr>`).join('')}</tbody></table></div>` : '<p>No hay pasajeros asignados que coincidan con la búsqueda.</p>'}
           ${offset ? '<button type="button" data-departure-prev>Anterior</button>' : ''}
           ${data.siguiente!==null ? '<button type="button" data-departure-next>Siguiente</button>' : ''}`;
+        const closeForm = result.querySelector('[data-close-trip]');
+        if (closeForm) closeForm.onsubmit = async event => {
+          event.preventDefault();
+          const button = closeForm.querySelector('button');
+          button.disabled = true;
+          try {
+            await request('/contingentes/'+encodeURIComponent(id)+'/cierre',{confirmado:true});
+            await load(offset);
+          } catch(error) {
+            closeForm.querySelector('[role="alert"]').textContent = error.message;
+          } finally { button.disabled = false; }
+        };
         result.querySelector('[data-departure-prev]')?.addEventListener('click',()=>load(offset-20));
         result.querySelector('[data-departure-next]')?.addEventListener('click',()=>load(data.siguiente));
       } catch (error) {
@@ -285,7 +298,7 @@
     }
   }
 
-  async function mountOperations(root,params,{canEdit=false}={}) {
+  async function mountOperations(root,params,{canEdit=false,canClose=false}={}) {
     const calendarFilters=new URLSearchParams();
     for (const key of ['q','estado','desde','hasta','offset']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
@@ -295,7 +308,7 @@
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
-      renderControl(root,departure,calendarFilters,params.get('pendiente')||'');
+      renderControl(root,departure,calendarFilters,params.get('pendiente')||'',canClose);
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
@@ -331,7 +344,7 @@
             const active=row.activo&&row.estado_viaje!=='inactivo';
             return `<li class="academic-calendar-departure">
               <header><div><h2>${escape(row.nombre)}</h2><p>${escape(row.titulo)}</p></div>
-                <span class="academic-calendar-state" data-active="${active}">${active?'Activa':'Inactiva'}</span></header>
+                <span class="academic-calendar-state" data-active="${active}">${row.cerrado_at?'Cerrada':active?'Activa':'Inactiva'}</span></header>
               <dl>
                 <div><dt>Salida</dt><dd>${calendarDate(row.fecha_salida)}</dd></div>
                 <div><dt>Regreso</dt><dd>${calendarDate(row.fecha_regreso)}</dd></div>

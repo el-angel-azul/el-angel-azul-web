@@ -1383,6 +1383,12 @@ async function handleAcademic(req,res,url) {
         return json(res,result.creada?201:200,{ok:true,...result});
       }
     }
+    const closing=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/cierre$/.exec(url.pathname);
+    if (closing && req.method==='POST') {
+      if (session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede cerrar una salida.'});
+      const result=await academic.closeDeparture(safeDecode(closing[1]),await readJsonBody(req,2000),session.user);
+      return json(res,200,{ok:true,...result});
+    }
     const control=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/control$/.exec(url.pathname);
     if (control && req.method==="GET") {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});

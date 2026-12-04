@@ -1,5 +1,6 @@
 const test=require('node:test');const assert=require('node:assert/strict');const crypto=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-cuentas-local-42'});
+const {summaryWithClient}=require('../lib/student-accounts');
 const db=require('../lib/db');const {crearPoolLocal}=require('./helpers/pglite-pool');const {createAppServer}=require('../server');
 let pool,server,base,cookie,plan;
 const planId='11111111-2222-4333-8444-555555555555';let account;
@@ -8,7 +9,7 @@ async function request(path,data,session=cookie,origin=base){path=path.replace(/
 async function write(sheet,row){const r=await request('/api/google-sheets',{sheet,rows:[row],expectedVersions:{[row.id]:null}});assert.equal((await r.json()).ok,true,sheet);}
 async function plans(){const r=await request('/api/admin/finanzas/planes');assert.equal(r.status,200);return (await r.json()).planes;}
 async function summary(id='pax-cuenta'){const r=await request('/api/admin/finanzas/pasajeros/'+id);assert.equal(r.status,200);return r.json();}
-const conditions=()=>({version:plan.version,planVersion:plan.planVersion,moneda:'ARS',total:'100.01',condiciones:'Condiciones ficticias, sin recargos ni intereses.',cuotas:[{concepto:'Inscripción de prueba',vencimiento:'2027-01-10',monto:'40.00'},{concepto:'Saldo de prueba',vencimiento:'2027-02-10',monto:'60.01'}]});
+const conditions=()=>({version:plan.version,planVersion:plan.planVersion,moneda:'ARS',total:'100.01',condiciones:'Condiciones ficticias, sin recargos ni intereses.',cuotas:[{concepto:'Inscripción de prueba',vencimiento:'2027-01-10',monto:'40.00',segundoVencimiento:'2027-01-20',recargoSegundo:'7.50'},{concepto:'Saldo de prueba',vencimiento:'2027-02-10',monto:'60.01'}]});
 const confirm=()=>({planId,version:plan.version,planVersion:plan.planVersion});
 async function payment(pax,monto){const r=await request('/api/admin/pagos',{id:crypto.randomUUID(),pasajeroId:passengerIds[pax]||pax,fecha:'2026-11-27',monto,medio:'transferencia',concepto:'Prueba local',referencia:''});assert.equal(r.status,201);return (await r.json()).pago;}
 async function allocation(pago,cuota,monto,id=crypto.randomUUID()){return request('/api/admin/finanzas/imputaciones',{id,pagoId:pago.id,cuotaId:cuota.id,monto});}
@@ -40,6 +41,23 @@ test('confirmar crea la cuenta y las cuotas exactas una sola vez, sin asignar pa
  assert.equal((await request(endpoint,confirm())).status,200);
  const data=await summary();assert.equal(data.cuotas.length,2);assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[1].monto_centavos,'6001');assert.equal((await summary('otro-pax')).cuenta,null);
  assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,1);
+});
+test('la proyección por cuota conserva los saldos originales y queda fuera de la API activa',async()=>{
+ const passengerId=passengerIds['pax-cuenta'];
+ const projected=await summaryWithClient(pool,passengerId,'2027-01-18',{
+  secondDueEffectiveOnByInstallment:new Map([[1,'2027-01-17']])
+ });
+ assert.equal(projected.saldo_centavos,'10001');
+ assert.deepEqual(projected.cuotas[0].proyeccion_segundo_vencimiento,{
+  pendiente_base_centavos:'4000',
+  recargo_proyectado_centavos:'750',
+  pendiente_proyectado_centavos:'4750'
+ });
+ assert.equal(projected.cuotas[1].proyeccion_segundo_vencimiento,undefined);
+ const current=await summary();
+ assert.equal(current.saldo_centavos,projected.saldo_centavos);
+ assert.equal(current.cuotas[0].proyeccion_segundo_vencimiento,undefined);
+ assert.equal(current.cuotas[0].segundo_importe_centavos,'4750');
 });
 test('editar el plan no cambia deudas confirmadas y la base impide reescribir su historial',async()=>{
  const result=await request('/api/admin/finanzas/planes/'+planId,{...conditions(),total:'120',cuotas:[{concepto:'A',vencimiento:'2027-03-01',monto:'60'},{concepto:'B',vencimiento:'2027-04-01',monto:'60'}]});assert.equal(result.status,200);plan=(await result.json()).plan;

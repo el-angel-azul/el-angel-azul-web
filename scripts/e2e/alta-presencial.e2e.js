@@ -2,10 +2,14 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-alta-admin-42',
+  EAA_VENTAS_USERS:'agente3',EAA_AGENTE3_PASSWORD:'Prueba-local-ventas-integral-42',
   EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-alta-42',
   EAA_CAJA_USERS:'agente2',EAA_AGENTE2_PASSWORD:'Prueba-local-alta-caja-42'
 });
 const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+const {exerciseCommercial}=require('../helpers/comercial-browser');
+const {exerciseFinance}=require('../helpers/circuito-financiero');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
@@ -20,12 +24,20 @@ async function run(){
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool);
+    const schoolId=randomUUID();
+    const school=await db.saveColegiosAdmin([{id:schoolId,nombre:'Colegio ficticio Villa Carlos Paz',provincia:'Corrientes',activo:'TRUE'}]);
+    assert.equal(school.updated,1);
+    await seedStudentDemo(pool,{schoolId,withDelinquency:true});
     await pool.query("update datos_contrato_grupal set fecha_limite_pago='2027-06-30'");
 
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    await exerciseCommercial({
+      pool,origin,browser,
+      sellerPassword:process.env.EAA_AGENTE3_PASSWORD,
+      adminPassword:process.env.EAA_ADMIN_PASSWORD
+    });
     const context=await browser.newContext({viewport:{width:390,height:844}});
     await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
     const login=await context.request.post(origin+'/api/admin/login',{
@@ -51,23 +63,30 @@ async function run(){
     await formPage.getByText(/Inscripción presencial/).waitFor();
     await formPage.getByRole('link',{name:'Completar mi ficha de adhesión'}).click();
     const form=formPage.locator('[data-ficha-adhesion-form]');
-    await form.locator('[name="planPagoId"]').first().check();
     const document='45996705';
     const data=fixture({documento:document});
-    for(const [name,value] of Object.entries(data)) {
-      if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones','planPagoId'].includes(name)||value===undefined) continue;
-      const field=form.locator(`[name="${name}"]`);
-      if(!await field.count()) continue;
-      if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
-      else await field.fill(String(value));
+    for(let step=1;step<=3;step++) {
+      await formPage.getByText(new RegExp('Paso '+step+' de 4')).waitFor();
+      for(const [name,value] of Object.entries(data)) {
+        if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones','planPagoId'].includes(name)||value===undefined) continue;
+        const field=form.locator(`[name="${name}"]:visible`);
+        if(!await field.count()) continue;
+        if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
+        else await field.fill(String(value));
+      }
+      for(const [name,value] of Object.entries({pasajeroNacimiento:'2015-03-14',responsableNacimiento:data.responsableNacimiento})) {
+        const [year,month,day]=value.split('-');
+        const group=form.locator(`[data-dob-group="${name}"]:visible`);
+        if(!await group.count()) continue;
+        await group.locator('[data-dob-day]').fill(day);
+        await group.locator('[data-dob-month]').fill(month);
+        await group.locator('[data-dob-year]').fill(year);
+      }
+      await form.getByRole('button',{name:'Continuar',exact:true}).click();
     }
-    for(const [name,value] of Object.entries({pasajeroNacimiento:'2015-03-14',responsableNacimiento:data.responsableNacimiento})) {
-      const [year,month,day]=value.split('-');
-      const group=form.locator(`[data-dob-group="${name}"]`);
-      await group.locator('[data-dob-day]').fill(day);
-      await group.locator('[data-dob-month]').fill(month);
-      await group.locator('[data-dob-year]').fill(year);
-    }
+    await formPage.getByText(/Paso 4 de 4/).waitFor();
+    assert.match(await form.locator('.ficha-wizard-summary').innerText(),new RegExp(`Revisá los datos con la familia[\\s\\S]*${document}`));
+    await form.locator('[name="planPagoId"]').first().check();
     await form.locator('[data-ficha-signature-text]').fill('María Prueba');
     await form.locator('[name="aceptaCondiciones"]').check();
     await form.locator('[type="submit"]').click();
@@ -193,7 +212,7 @@ async function run(){
     const {historial}=await (await cashier.request.get(origin+'/api/admin/caja')).json();
     assert.deepEqual(historial[0].arqueo.esperado,{ARS:'10000'});
     assert.deepEqual(historial[0].arqueo.diferencia,{ARS:'0'});
-    await cashier.close();
+
     console.log('ok | Atención confirma condiciones, crea el contrato individual y habilita el cobro en Caja');
     console.log('ok | Caja cobra a la ficha recién aprobada, emite comprobante y cierra con arqueo exacto');
     await legacyPage.goto(`${origin}/admin/#/admin/atencion?vista=pasajeros&id=${approved.pasajero_id}&seccion=acceso`);
@@ -227,7 +246,7 @@ async function run(){
       const content=streams.map(ref=>Buffer.from(decodePDFRawStream(pdf.context.lookup(ref)).decode()).toString()).join('');
       assert.ok(content.includes(contractLine));
     }
-    await portal.close();
+
     const {rows:[assignment]}=await pool.query(`select c.inscripcion_codigo,g.colegio_id
       from contratos c join grupos g on c.grupo_id=g.id where c.codigo_contrato='66727'`);
     const toCorrect={
@@ -367,6 +386,85 @@ async function run(){
     });
     assert.equal(cannotReplace.status(),409);
     console.log('ok | Administración coteja y aprueba el nombre corregido sin cambiar la ficha original');
+    const {rows:[group]}=await pool.query(`select g.id,g.viaje_id,c.id as contrato_id from grupos g
+      join contratos c on c.grupo_id=g.id where c.codigo_contrato='66727' and g.colegio_id=$1`,[schoolId]);
+    const products=await adminContext.request.get(origin+'/api/admin/comercial/productos');
+    assert.equal(products.status(),200);
+    assert.ok((await products.json()).rows.some(product=>product.id===group.viaje_id));
+    const academic='/api/admin/academico';
+    const getAcademic=async (path='')=>{
+      const response=await adminContext.request.get(origin+academic+path);
+      assert.equal(response.status(),200,await response.text());
+      return response.json();
+    };
+    const postAcademic=async (path,data,status=200)=>{
+      const response=await adminContext.request.post(origin+academic+path,{headers:{Origin:origin},data});
+      assert.equal(response.status(),status,await response.text());
+      return response.json();
+    };
+    const draft={id:randomUUID(),viajeId:group.viaje_id,nombre:'Salida ficticia del circuito integral',
+      fechaSalida:new Date(Date.now()-7*86400000).toISOString().slice(0,10),
+      fechaRegreso:new Date(Date.now()-2*86400000).toISOString().slice(0,10),activo:true,capacidad:4};
+    await exerciseFinance({pool,origin,admin:adminContext,attention:context,cashier,
+      contractId:group.contrato_id,departureDate:draft.fechaSalida});
+    await cashier.close();
+    const {registro:departure}=await postAcademic('/contingentes',draft,201);
+    const academicBefore=await getAcademic();
+    const groupBefore=academicBefore.grupos.find(row=>row.id===group.id);
+    await postAcademic('/grupos/'+group.id,{
+      version:groupBefore._version,promocionId:null,contingentes:[departure.id]
+    });
+    for(const id of [approved.pasajero_id,newFicha.pasajero_id]) {
+      const before=(await getAcademic()).pasajeros.find(row=>row.id===id);
+      await postAcademic('/pasajeros/'+id,{version:before._version,contingenteId:departure.id});
+    }
+    const controlPath='/contingentes/'+departure.id+'/control';
+    const control=await getAcademic(controlPath);
+    assert.deepEqual(control.pasajeros.map(row=>row.id).sort(),[approved.pasajero_id,newFicha.pasajero_id].sort());
+    assert.ok(control.pasajeros.every(row=>row.motivos_control.includes('ficha_medica')));
+    const closePath='/contingentes/'+departure.id+'/cierre';
+    await postAcademic(closePath,{confirmado:false},400);
+    assert.equal((await context.request.post(origin+academic+closePath,{
+      headers:{Origin:origin},data:{confirmado:true}
+    })).status(),403);
+    const future=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+    const {registro:futureDeparture}=await postAcademic('/contingentes',{
+      ...draft,id:randomUUID(),nombre:'Salida futura ficticia',fechaSalida:future,fechaRegreso:future
+    },201);
+    await postAcademic('/contingentes/'+futureDeparture.id+'/cierre',{confirmado:true},409);
+    await legacyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&salida='+departure.id);
+    await legacyPage.getByRole('checkbox',{name:'Confirmo que el viaje terminó'}).check();
+    await legacyPage.getByRole('button',{name:'Cerrar viaje',exact:true}).click();
+    await legacyPage.getByText(/Viaje cerrado/).waitFor();
+    const closed=await getAcademic(controlPath);
+    assert.equal(closed.salida.activo,false);
+    assert.ok(closed.salida.cerrado_at);
+    assert.deepEqual(await postAcademic(closePath,{confirmado:true}),{ok:true,cerrado_at:closed.salida.cerrado_at});
+    const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='cerrar_viaje'`,[departure.id]);
+    assert.equal(audit.n,1);
+    assert.deepEqual(closed.pasajeros.map(({id,saldo_centavos})=>[id,saldo_centavos]),
+      control.pasajeros.map(({id,saldo_centavos})=>[id,saldo_centavos]));
+    const passengerAfter=(await getAcademic()).pasajeros.find(row=>row.id===approved.pasajero_id);
+    await postAcademic('/pasajeros/'+approved.pasajero_id,{
+      version:passengerAfter._version,contingenteId:null
+    },409);
+    const portalAfter=await portal.request.get(origin+'/api/portal/me');
+    assert.equal(portalAfter.status(),200);
+    const completed=(await portalAfter.json()).pasajeros.find(row=>row.id===approved.pasajero_id);
+    assert.equal(completed.salida_cerrada,true);
+    assert.equal(completed.salida_inactiva,false);
+    assert.equal(completed.fecha_regreso,draft.fechaRegreso);
+    await family.reload();
+    await family.locator("[data-portal-passenger]").selectOption(approved.pasajero_id);
+    await family.getByText('Ver información del viaje',{exact:true}).click();
+    await family.getByText('Viaje finalizado',{exact:true}).waitFor();
+    if(process.env.E2E_SCREENSHOTS) {
+      const path=require('node:path');
+      await legacyPage.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cierre-grupo-ficticio.png')});
+    }
+    await portal.close();
+    console.log('ok | El mismo grupo conserva sus dos pasajeros, sus cuentas y el historial del cierre del viaje');
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
     console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);

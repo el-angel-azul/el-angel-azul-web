@@ -9375,7 +9375,7 @@ ${renderTutorReviewForm(tutor)}
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("operaciones",'<section data-operations class="admin-turismo-panel academic-admin"></section>');
             bindAdminShell();
-            await window.ElAngelAzulAcademic.mountOperations(root.querySelector("[data-operations]"),currentHashParams(),{canEdit:["admin","operaciones"].includes(session.role)});
+            await window.ElAngelAzulAcademic.mountOperations(root.querySelector("[data-operations]"),currentHashParams(),{canEdit:["admin","operaciones"].includes(session.role),canClose:session.role==="admin"});
             return;
           }
           if (path === "/admin/caja") {

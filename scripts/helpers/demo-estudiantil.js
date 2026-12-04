@@ -5,9 +5,9 @@ const attention = require('../../lib/attention');
 const ledger = require('../../lib/payments-ledger');
 const fixture = require('./ficha-ficticia');
 
-async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date()}={}) {
+async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date(), schoolId=null}={}) {
   const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
-  const school = await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
+  const school = schoolId ? {id:schoolId} : await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
   const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
     values('demo-vcp','estudiantil','Primaria','Villa Carlos Paz 2027','Villa Carlos Paz Primaria 2027',2027,'activo','2027-09-15','2027-09-20') returning id`);
   const group = await first(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division,pasajeros_esperados)
