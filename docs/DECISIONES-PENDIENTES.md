@@ -14,3 +14,14 @@
 | Comprobantes | Confirmar serie y formato operativo antes de emitir numeración definitiva |
 | Roles internos | Confirmar qué usuarios corresponden a Gerencia y Administración y Contabilidad, y qué acciones puede autorizar cada perfil. En la prueba local las decisiones del dueño quedan registradas por Administración |
 | Correo y producción | Verificar remitente y DNS. Publicación y escrituras reales requieren autorización explícita |
+
+Para habilitar el segundo importe en saldos reales hay que confirmar por
+contrato cuándo se devenga la diferencia, cómo tratar cuotas parcialmente
+cubiertas antes del corte, si se revierte al anular y cuándo corresponde
+excluirla de la rehabilitación. La simulación usa fechas ficticias
+explícitas. Para producción, se requiere [lectura de metadatos del
+proyecto oficial](VERIFICACION-PRODUCCION.md).
+
+Para el cierre operativo nuevo quedan por confirmar la delegación a
+Operaciones y las condiciones de una eventual reapertura. Cerrar un viaje
+no liquida saldos ni corrige documentación de manera automática.

@@ -2710,3 +2710,31 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Chrome verificó altas, cambios de estado, persistencia al recargar,
   vista móvil, acceso por rol, separación de unidades y el límite
   de plazas. Ventas tiene acceso de lectura a Productos.
+
+## Finalización iniciada a partir de la auditoría integral
+
+La [línea base](auditoria-inicial/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md)
+conserva el corte de las 251 funcionalidades. El [registro de 133
+tareas](TAREAS-AUDITORIA.md) conserva sus requisitos y prioridades.
+Se verificaron alta guiada, caja y arqueo, anulación y filtro de
+Operaciones por destino en Chrome con datos ficticios. La proyección
+del segundo vencimiento sigue separada del saldo exigible hasta que
+se defina el devengamiento. Consultá el [estado de la verificación
+remota](VERIFICACION-PRODUCCION.md).
+
+Seguimiento verificado: 357 pruebas Node y 22 suites de Chrome. La matriz
+queda en 128 verificadas, 25 sin verificar, 88 parciales y 10 faltantes.
+
+### Cierre de un mismo grupo ficticio
+
+La suite de alta presencial usa el colegio ficticio Villa Carlos Paz y el
+contrato 66727 para recorrer Comercial, adhesión y revisión, cuenta,
+chequera, Caja, recibo, portal y Operaciones sobre una sola base PGlite.
+Producto, contrato grupal y planes se preparan como fixtures. El flujo
+comprueba sus vínculos y no acredita su alta completa desde la interfaz.
+Al regresar, Administración puede registrar el cierre definitivo de la
+salida. Se conserva la fecha de regreso, el historial del contingente y
+los saldos. El portal muestra «Viaje finalizado».
+
+La migración 0052 se probó únicamente en local. El recargo automático
+sigue desactivado.

@@ -1,0 +1,31 @@
+# Progreso de Agustín y Codex
+
+Rama de desarrollo: `agustin/integracion-pr83-circuito`.
+Objetivo y reparto: [coordinación de equipos](COORDINACION-EQUIPOS.md).
+
+## Plan de finalización
+
+1. Consolidar el PR #83, la auditoría base y la prueba del grupo único en una revisión reproducible.
+2. Verificar el núcleo contractual y financiero hasta el cierre. Registrar evidencia por requisito y aislar las reglas que necesitan confirmación.
+3. Resolver las tareas de Codex por dependencia. Trabajar primero altas contractuales e integridad financiera, después migración histórica, permisos y casos límite.
+4. Revisar con Franco los contratos de API, las migraciones y las tareas compartidas. Unificar las pruebas sobre el mismo conjunto ficticio antes de dar por cerrados los módulos.
+5. Contrastar las mismas 251 filas, ejecutar las regresiones, revisar migraciones y documentar los bloqueos de producción.
+
+## Trabajo conservado
+
+- Integración local de los cambios compatibles del PR #83, incluidas las esperas de navegador y el reloj de 24 horas.
+- Migración 0052 y cierre operativo local. Sin despliegue ni escrituras en Supabase.
+- Prueba del mismo grupo con transferencia, baja y devolución, arqueo, refinanciación, liberado y cierre del contingente.
+- Los recargos siguen informativos. Quedan por confirmar el devengamiento y la pérdida contractual del plan.
+
+El registro registra evidencia de Codex. Los estados funcionales se mantienen en la [matriz integral](AUDITORIA-MATRIZ.md).
+
+## Evidencia de la etapa
+
+- PR #83 combinado en la rama de desarrollo. Regresión Chrome de la
+  integración: 22/22 suites aprobadas.
+- Circuito del grupo ampliado y repetido en Chrome/PGlite. Se distinguió
+  una transferencia pendiente de una acreditada, se cotejó el saldo
+  grupal con las cuentas activas y el cierre de Caja quedó en cero.
+- Pendiente siguiente: crear producto, contrato y condiciones desde sus
+  rutas vigentes en el mismo escenario. Actualmente se precargan.
