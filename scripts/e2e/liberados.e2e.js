@@ -3,6 +3,7 @@ Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
   EAA_AGENTE2_PASSWORD:'Prueba-local-agencia-42',
+  EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-liberados-caja-42',
   EAA_ADMIN_PASSWORD:'Prueba-local-liberados-42'
 });
 const assert=require('node:assert/strict');
@@ -209,6 +210,34 @@ async function run(){
     const annulledCsv=require('node:fs').readFileSync(await (await afterAnnul).path(),'utf8');
     assert.ok(annulledCsv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"0,00"`));
     assert.ok(annulledCsv.includes(`"${transferId}";"Anulado";"2027-08-03";"Acreditada antes de la anulación"`));
+    const accounts=require('../../lib/student-accounts');
+    const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
+      join personas per on per.id=p.persona_id where p.contrato_id=$1 and per.nombre='Bruno'`,[contract.id]);
+    const brunoAccount=await accounts.summary(bruno.id);
+    assert.equal(brunoAccount.mora.estado,'suspendido');
+    const {pago:latePayment}=await ledger.create({id:randomUUID(),pasajeroId:bruno.id,fecha:today,
+      monto:'248000',medio:'efectivo',concepto:'Cuota vencida ficticia',cajaSesionId:sessionId},'admin');
+    await accounts.allocate({id:randomUUID(),pagoId:latePayment.id,cuotaId:brunoAccount.cuotas[0].id,
+      monto:'248000'},'admin');
+    await attention.goto(path);
+    await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
+    await suspended.getByText(/Rehabilitación pendiente de Caja/i).waitFor();
+    const pending=await (await attentionRequest.get(historyUrl)).json();
+    const releaseUrl=origin+'/api/admin/finanzas/mora/pasajeros/'+bruno.id+'/rehabilitar';
+    const releaseOptions={headers:{Origin:origin},data:{motivo:'Caja verificó la cuota vencida ficticia'}};
+    assert.equal((await attentionRequest.post(releaseUrl,releaseOptions)).status(),403);
+    const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
+    assert.equal((await cashier.context().request.post(releaseUrl,releaseOptions)).status(),201);
+    await attention.reload();
+    await readOnly.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
+    const released=await (await attentionRequest.get(historyUrl)).json();
+    assert.equal(released.fueraDePlan.some(passenger=>passenger.id===bruno.id),false);
+    assert.deepEqual(released.fueraDePlan,pending.fueraDePlan.filter(passenger=>passenger.id!==bruno.id));
+    assert.equal(released.proyeccion.fuera_de_plan,pending.proyeccion.fuera_de_plan-1);
+    assert.equal(released.confirmacion.cantidad,1);
+    assert.equal(released.asignaciones[0].pasajero_id,passengerId);
+    console.log('ok | Pagar la cuota cambia el estado y solo Caja rehabilita; Liberados conserva el cupo confirmado');
+
     assert.deepEqual(errors,[]);
     console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
   } finally {

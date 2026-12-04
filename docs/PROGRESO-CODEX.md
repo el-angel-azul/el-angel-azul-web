@@ -928,3 +928,7 @@ El repositorio conserva 75 migraciones consecutivas y las 251 filas de auditorí
 ### Avisos de mora con datos del circuito local
 
 P-18 ahora comprueba el aviso con una adhesión ficticia aprobada y una cuota confirmada próxima a la suspensión. Chromium consulta la API real y sigue el aviso desde Inicio hasta la fila de Seguimiento. Se conserva el cronograma confirmado del pasajero del escenario de mora. La emisión programada sigue pendiente de definición.
+
+### Pago de mora, rehabilitación y Liberados
+
+M-06 verifica en Chromium y PostgreSQL temporal que el cobro de una cuota vencida mantiene al pasajero visible como pendiente de rehabilitación. Atención recibe 403 al intentar rehabilitar. Después de que Caja rehabilita, los demás casos conservan su estado y el cupo ya asignado permanece vigente. Falta confirmar las reglas comerciales de elegibilidad.
