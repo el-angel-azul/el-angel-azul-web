@@ -3231,6 +3231,7 @@
               <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
+              <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
               <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a></article>
@@ -3256,7 +3257,7 @@
         const counts=document.querySelector("[data-system-counts]");
         const view = currentHashParams().get("vista");
         const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
-          numeraciones:'[data-system-field="numeracion-clientes"]', reglas:'[data-system-field="calendario-mora"]',
+          numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-system-field="calendario-mora"]',
           integraciones:'[data-system-field="correo"]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
         const target = selector && document.querySelector(selector);
@@ -3302,7 +3303,10 @@
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
           if (data.operacion) {
-            const { contratos_activos, numeracion_clientes, contratos_numerados, contratos_con_calendario } = data.operacion;
+            const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados, contratos_con_calendario } = data.operacion;
+            field("numeracion-grupal",numeracion_grupal
+              ? numeracion_grupal.ocupado ? `Código ${numeracion_grupal.siguiente} ya en uso` : `Próximo código: ${numeracion_grupal.siguiente}`
+              : "Pendiente de configuración");
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);

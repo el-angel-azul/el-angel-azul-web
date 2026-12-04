@@ -1022,3 +1022,5 @@ El guardado bloquea el código grupal cuando ya identifica contratos individuale
 ### Numeración grupal optativa
 
 Administración puede asignar el siguiente código a un contrato sin número desde el editor. La opción usa la serie explícita `contrato_grupal` en la tabla de numeración existente. Se verificó en PostgreSQL temporal el rechazo sin serie y dos altas simultáneas con números consecutivos. Chrome mostró el código nuevo al guardar el borrador. D-03 queda verificado en local. La serie real requiere conciliación antes de habilitarse (D-04).
+
+Configuración → Numeraciones muestra el próximo código grupal y señala si ya está asignado. En el circuito ficticio, una colisión rechazó el alta y mantuvo tanto el contrato existente como el próximo número. D-04 conserva pendiente el cotejo de originales.
