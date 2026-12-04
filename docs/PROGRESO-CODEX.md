@@ -623,3 +623,11 @@ ficticios ya existentes en 0051. La prueba conservó una cuenta con
 cuotas, una nota de Atención, una salida y el arqueo de un turno
 cerrado. El egreso anterior se mantuvo clasificado como gasto y
 las tablas nuevas de Sucursales y Recordatorios tienen RLS habilitada.
+
+### Segundo vencimiento ante pago y anulación
+
+PostgreSQL temporal verificó que al imputar el principal completo
+desaparece el recargo de la simulación y que anular el cobro restaura
+la proyección original. La API operativa vuelve al saldo principal
+sin incorporar el recargo simulado. Pasaron 16 pruebas de Cuentas y
+del segundo vencimiento. Sigue pendiente la regla de contabilización.

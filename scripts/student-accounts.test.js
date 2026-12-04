@@ -66,13 +66,29 @@ test('editar el plan no cambia deudas confirmadas y la base impide reescribir su
  await assert.rejects(pool.query('delete from cuotas_pasajeros where cuenta_id=$1',[account.id]),/historial/);
 });
 test('cobros actualizan saldo; imputación manual es idempotente y no acepta otra persona ni sobreasignación',async()=>{
+ const project=async()=>summaryWithClient(pool,passengerIds['pax-cuenta'],'2027-01-21',{
+  secondDueEffectiveOnByInstallment:new Map([[1,'2027-01-21']])
+ });
+ const opening=await project();
+ assert.equal(opening.cuotas[0].proyeccion_segundo_vencimiento.pendiente_proyectado_centavos,'4750');
  const p=await payment('pax-cuenta','50');const other=await payment('otro-pax','100');let data=await summary();assert.equal(data.pagado_centavos,'5000');assert.equal(data.saldo_centavos,'5001');assert.equal(data.sin_imputar_centavos,'5000');assert.equal(data.cuotas[0].imputado_centavos,'0');
  assert.equal((await allocation(other,data.cuotas[0],'1')).status,400);
  const id=crypto.randomUUID();assert.equal((await allocation(p,data.cuotas[0],'40',id)).status,201);assert.equal((await allocation(p,data.cuotas[0],'40',id)).status,200);
+ const assigned=await project();
+ assert.equal(assigned.saldo_centavos,'5001');
+ assert.deepEqual(assigned.cuotas[0].proyeccion_segundo_vencimiento,{
+  pendiente_base_centavos:'0',recargo_proyectado_centavos:'0',pendiente_proyectado_centavos:'0'
+ });
  assert.equal((await allocation(p,data.cuotas[1],'11')).status,409);
  assert.equal((await allocation(p,data.cuotas[1],'10')).status,201);data=await summary();assert.equal(data.cuotas[0].estado,'pagada');assert.equal(data.cuotas[1].pendiente_centavos,'5001');assert.equal(data.sin_imputar_centavos,'0');
  const current=(await (await request('/api/admin/pagos')).json()).pagos.find(row=>row.id===p.id);assert.equal((await request('/api/admin/pagos/'+p.id+'/anular',{version:current._version,motivo:'Anulación de prueba'})).status,200);
  data=await summary();assert.equal(data.pagado_centavos,'0');assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[0].imputado_centavos,'0');assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos')).rows[0].n,2);
+ const reversed=await project();
+ assert.equal(reversed.saldo_centavos,opening.saldo_centavos);
+ assert.equal(reversed.cuotas[0].pendiente_centavos,'4000');
+ assert.deepEqual(reversed.cuotas[0].proyeccion_segundo_vencimiento,opening.cuotas[0].proyeccion_segundo_vencimiento);
+ assert.equal(data.cuotas[0].proyeccion_segundo_vencimiento,undefined);
+
 });
 test('un saldo a favor se distingue de deuda; concurrencia no imputa dos veces el mismo importe disponible',async()=>{
  const p=await payment('pax-cuenta','120');let data=await summary();assert.equal(data.saldo_centavos,'0');assert.equal(data.saldo_favor_centavos,'1999');
