@@ -254,6 +254,22 @@ async function seed(context){
   assert.ok(portfolio.includes(`"CUENTAS-UI-001";"'=1+1; ""ficticio"""`));
   assert.ok(portfolio.includes('"85,01";"0,00";"0,00";"85,01";"60,01"'));
   assert.ok(portfolio.includes(`"${testYear}-02-01";"${testYear}-02-28"`));
+  assert.equal(await page.getByRole('table',{name:'Anulaciones por contrato'}).count(),0);
+  const today=require('../../lib/student-delinquency').todayInCordoba();
+  await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
+   informe:'cartera',q:'CUENTAS-UI-001',desde:today,hasta:today
+  }));
+  const checkReversals=await page.request.get(base+"/api/admin/finanzas/cartera?q=CUENTAS-UI-001&desde="+today+"&hasta="+today);
+  assert.equal(checkReversals.status(),200,await checkReversals.text());
+  assert.deepEqual((await checkReversals.json()).anulaciones.map(row=>[row.cantidad,row.monto]),[[2,"11001"]]);
+  const reversals=page.getByRole('table',{name:'Anulaciones por contrato'});
+  const reversalRow=reversals.getByRole('row').filter({hasText:'CUENTAS-UI-001'});
+  await reversalRow.getByRole('cell',{name:'ARS 110,01',exact:true}).waitFor();
+  assert.deepEqual((await reversalRow.getByRole('cell').allTextContents()).slice(-3),['ARS','2','ARS 110,01']);
+  const events=await exportCsv('Exportar movimientos de cartera en CSV','movimientos-cartera-estudiantil.csv');
+  assert.ok(events.includes('"Cobros anulados";"Importe anulado"'));
+  assert.ok(events.includes('"ARS";"2";"110,01"'));
+
 
   await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);
   const groupLink=page.getByRole('link',{name:'Consultar cuenta grupal',exact:true});

@@ -799,3 +799,7 @@ La suite de Caja con conexiones independientes a PostgreSQL temporal confirmó q
 ### Hora de anulación en la cuenta individual
 
 Atención y el CSV muestran la fecha y hora de anulación en horario argentino a partir del evento de auditoría. En una cuenta histórica sin evento, la fecha queda vacía. Chrome con PostgreSQL temporal verificó el movimiento, el motivo, el operador y el momento de anulación en pantalla y en la descarga. H-03 sigue parcial por cargos, bonificaciones y ajustes.
+
+### Anulaciones por período en Cartera
+
+Cartera agrupa los cobros anulados por contrato y moneda usando el día del evento de Auditoría en Argentina. Los importes tienen una sección propia en pantalla y en el CSV de movimientos. Los registros históricos sin evento quedan fuera de ese resumen. Chrome con PostgreSQL temporal verificó dos anulaciones por ARS 110,01 y su exclusión en otro período. Pasaron 15 de 15 comprobaciones de Cuentas. H-03 y P-03 conservan su estado parcial por los restantes tipos de movimientos.

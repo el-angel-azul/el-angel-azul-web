@@ -89,8 +89,14 @@ export async function mountPortfolio(root,params) {
         ${portfolioTotals(data.filas)}
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}
+      ${data.anulaciones?.length?`<h2>Anulaciones registradas en el período</h2>
+        <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Anulaciones por contrato">
+          <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cobros anulados</th><th scope="col">Importe anulado</th></tr></thead>
+          <tbody>${data.anulaciones.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td>
+            <td>${row.cantidad}</td><td>${money(row.monto,row.moneda)}</td></tr>`).join('')}</tbody>
+        </table></div>`:''}
       <h2>Refinanciaciones, devoluciones y liberados</h2>
-      ${data.movimientos.length?'<button type="button" class="admin-secondary-action" data-export-financial-events>Exportar movimientos de cartera en CSV</button>':''}
+      ${(data.movimientos.length||data.anulaciones?.length)?'<button type="button" class="admin-secondary-action" data-export-financial-events>Exportar movimientos de cartera en CSV</button>':''}
       ${financialEvents(data.movimientos)}`;
     root.querySelector('[data-export-portfolio]')?.addEventListener('click',()=>{
       downloadCsv('cartera-estudiantil.csv',[
@@ -108,7 +114,11 @@ export async function mountPortfolio(root,params) {
           'Devoluciones registradas en el período (ARS)','Cupos confirmados','Cupos asignados'],
         ...data.movimientos.map(row=>[data.desde,data.hasta,csvText(row.codigo_contrato),csvText(row.colegio||row.titulo),
           row.temporada??'',row.pendientes??0,row.autorizadas??0,row.aplicadas??0,
-          csvMoney(row.pendiente??'0'),csvMoney(row.pagado??'0'),row.liberados??'',row.asignados??''])
+          csvMoney(row.pendiente??'0'),csvMoney(row.pagado??'0'),row.liberados??'',row.asignados??'']),
+        ...(data.anulaciones?.length?[[],
+          ['Desde','Hasta','Contrato','Colegio o producto','Moneda','Cobros anulados','Importe anulado'],
+          ...data.anulaciones.map(row=>[data.desde,data.hasta,csvText(row.codigo_contrato),csvText(row.colegio||row.titulo),
+            csvText(row.moneda),row.cantidad,csvMoney(row.monto)])]:[])
       ]);
     });
     root.querySelector('form').onsubmit=event=>{
