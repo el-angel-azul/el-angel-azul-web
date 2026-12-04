@@ -364,3 +364,13 @@ cobrado (L-08). La suspensión del segundo pasajero conserva su inscripción act
 y no genera una solicitud de baja (L-14). Chrome aprobó las suites bajas y
 atencion-mora. La matriz queda en 147 verificadas, 7 sin verificar, 88 parciales
 y 9 faltantes.
+
+### Regresión completa en Chrome y documentación del pasajero
+
+Las 22 suites pasaron sobre el mismo código local. La primera corrida
+aprobó 21 de 22. Se repitió admin-workspace con E2E_XLSX_PATH y aprobó
+sus 81 casos, incluida la exportación. El mismo grupo ficticio llegó al
+cierre del viaje con cobranzas, arqueo e historial conservados. Se
+verificó la documentación del pasajero (E-06) con archivos ficticios,
+revisión, visibilidad familiar y permisos de Atención. La matriz conserva
+251 requisitos: 148 verificados, 6 sin verificar, 88 parciales y 9 faltantes.
