@@ -297,6 +297,14 @@ test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescr
  assert.equal(clean.status,0,clean.stderr);
  assert.equal(clean.stdout,fs.readFileSync(cleanOutput,'utf8'));
  assert.equal(JSON.parse(clean.stdout).contraste.estado,'sin_diferencias');
+ const complete=spawnSync(process.execPath,[cli,file,'--comparar-copia',backup,'--contratos-completos'],{
+  encoding:'utf8',timeout:30000
+ });
+ assert.equal(complete.status,0,complete.stderr);
+ const completeness=JSON.parse(complete.stdout).contraste;
+ assert.equal(completeness.estado,'requiere_revision');
+ assert.deepEqual(completeness.cuentas_ausentes_en_origen,[{fila:2,cuentas_ausentes:2}]);
+ assert.doesNotMatch(complete.stdout,/4599670[123]/);
 
  source.CUOTAS[2][7]='695001';
  writeSource();

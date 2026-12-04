@@ -104,6 +104,11 @@ para su propietario y debe tener un nombre que todavía no exista.
 Ante un error estructural, el informe registra `entrada_invalida` con
 la ubicación disponible y el motivo. La herramienta termina con código 1
 antes de abrir la copia local.
+Si la planilla contiene el padrón completo de cada contrato incluido,
+agregá `--contratos-completos` para detectar cuentas vigentes que existen
+en la copia y no figuran en la planilla. El informe indica la primera fila
+del contrato en la hoja PASAJEROS y la cantidad ausente, sin publicar
+documentos ni identificadores de pasajeros.
 
 ```sh
 node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json

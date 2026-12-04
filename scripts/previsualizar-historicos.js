@@ -271,7 +271,28 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   return contrastTables(readTables(workbook,xlsx),client,{moneda,tipoDocumento});
 }
 
-async function contrastTables(tables,client,{moneda,tipoDocumento}) {
+async function findMissingAccounts(client,source) {
+  const {rows}=await client.query(`with origen as (
+    select * from jsonb_to_recordset($1::jsonb) as row(fila integer,codigo text,documento text,tipo text)
+  ), contratos_origen as (
+    select codigo,min(fila) as primera_fila from origen group by codigo
+  )
+  select entrada.primera_fila as fila, count(*)::int as cuentas_ausentes
+  from contratos_origen entrada
+  join contratos c on c.codigo_contrato=entrada.codigo
+  join viajes v on v.id=c.viaje_id and v.categoria='estudiantil'
+  join pasajeros p on p.contrato_id=c.id and p.estado<>'baja'
+  join personas pe on pe.id=p.persona_id
+  join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
+  where not exists (
+    select 1 from origen x where x.codigo=entrada.codigo
+      and x.tipo=pe.tipo_documento and x.documento=pe.numero_documento
+  )
+  group by entrada.primera_fila order by entrada.primera_fila`,[JSON.stringify(source)]);
+  return rows;
+}
+
+async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompletos=false}) {
   const report=previewTables(tables);
   const accepted=new Set(report.cuentas.map(row=>row.fila));
   const affected=new Set();
@@ -385,6 +406,8 @@ async function contrastTables(tables,client,{moneda,tipoDocumento}) {
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};
   });
+  const cuentasAusentes=contratosCompletos?await findMissingAccounts(client,tables.PASAJEROS.filter(row=>row.contrato_codigo)
+    .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}))):[];
   const conciliadas=resultados.filter(row=>row.estado==='totales_coinciden'&&!row.origen_requiere_revision&&
     row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
   const resumen={
@@ -395,10 +418,11 @@ async function contrastTables(tables,client,{moneda,tipoDocumento}) {
   };
   let estado='sin_datos';
   if(report.estado!=='sin_datos') {
-    const coincide=report.estado==='previsualizado'&&conciliadas===resumen.filas_pasajeros;
+    const coincide=report.estado==='previsualizado'&&conciliadas===resumen.filas_pasajeros&&cuentasAusentes.length===0;
     estado=coincide?'sin_diferencias':'requiere_revision';
   }
-  return {...report,contraste:{estado,moneda,tipo_documento:tipoDocumento,resumen,resultados}};
+  return {...report,contraste:{estado,moneda,tipo_documento:tipoDocumento,resumen,resultados,
+    ...(contratosCompletos?{cuentas_ausentes_en_origen:cuentasAusentes}:{})}};
 }
 
 function templateWorkbook(xlsx) {
@@ -438,13 +462,16 @@ async function main(){
   const args=process.argv.slice(2);
   const outputIndex=args.indexOf('--informe');
   const output=outputIndex<0?null:args.splice(outputIndex,2)[1];
+  const fullIndex=args.indexOf('--contratos-completos');
+  const contratosCompletos=fullIndex>=0;
+  if(contratosCompletos) args.splice(fullIndex,1);
   const [file,mode,backup,extra]=args;
   const template=file==='--plantilla';
   const demo=mode==='--comparar-demo';
   const copy=mode==='--comparar-copia';
   if(!file||extra||(outputIndex>=0&&(!output||output.startsWith('--')||template))||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
-      (template&&(demo||copy))||!process.env.EAA_XLSX_PATH) {
-    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx|archivo.xls|directorio_csv [--comparar-demo | --comparar-copia copia.tar.gz] [--informe resultado.json] o --plantilla destino.xlsx');
+      (template&&(demo||copy))||(contratosCompletos&&!demo&&!copy)||!process.env.EAA_XLSX_PATH) {
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx|archivo.xls|directorio_csv [--comparar-demo | --comparar-copia copia.tar.gz] [--contratos-completos] [--informe resultado.json] o --plantilla destino.xlsx');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
   if (template) {
@@ -476,7 +503,7 @@ async function main(){
   try {
     db.__test.setPool(pool);
     if (demo) await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
-    reportResult(await contrastTables(tables,pool,{moneda:'ARS',tipoDocumento:'DNI'}),output);
+    reportResult(await contrastTables(tables,pool,{moneda:'ARS',tipoDocumento:'DNI',contratosCompletos}),output);
   } finally {
     await pool.close();
   }
