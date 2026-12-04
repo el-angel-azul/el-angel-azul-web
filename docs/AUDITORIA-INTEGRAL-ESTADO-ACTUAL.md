@@ -1168,3 +1168,9 @@ filtrada desde el buscador del panel de Turismo Tradicional. Chrome
 con PostgreSQL temporal encontró la consulta «Familia Núñez ficticia»
 al buscar «Nunez» y comprobó el filtro «Iguazu» en el directorio.
 La prueba conserva la separación de unidades y los permisos de Ventas.
+
+El reporte de Reservas muestra la fecha de corte y exporta los resultados
+filtrados en CSV por paquete, destino y estado, con los totales de reservas
+y plazas. Chrome con PostgreSQL temporal verificó el archivo y su evento
+en Auditoría. El evento conserva los filtros de estado y paquete. El
+texto de búsqueda puede contener nombres o teléfonos y queda fuera.

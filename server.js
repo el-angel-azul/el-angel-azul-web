@@ -1888,7 +1888,16 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   try {
-    if (req.method==='GET') return json(res,200,{ok:true,canWrite,...await businessDirectory.list(kind,url.searchParams,session)});
+    if (req.method==='GET') {
+      const corte=new Date().toISOString();
+      const report=await businessDirectory.list(kind,url.searchParams,session);
+      const reservationReport=kind==='reservas' && url.searchParams.get('informe')==='1';
+      if (reservationReport && url.searchParams.get('exportar')==='1') {
+        await auditReportExport('turismo_reservas',url.searchParams,session,report.rows.length,
+          ['estado','paquete'],corte);
+      }
+      return json(res,200,{ok:true,canWrite,...report,...(reservationReport?{corte}:{})});
+    }
     if (req.method==='POST') {
       await businessDirectory.save(kind,await readJsonBody(req,kind==='reservas'?320000:10000),session.user);
       return json(res,200,{ok:true});

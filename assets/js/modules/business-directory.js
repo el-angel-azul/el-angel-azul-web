@@ -163,6 +163,8 @@ export async function mountBusinessDirectory(root, kind, params) {
       </form>
       ${canWrite&&kind==='reservas'&&!canCreate?'<p>Activá un paquete en el catálogo antes de crear una reserva.</p>':''}
       ${report&&rows.length?`<p>Totales del filtro: <strong>${data.totalReservas}</strong> reservas y <strong>${data.totalPlazas}</strong> plazas.</p>`:''}
+      ${report&&rows.length?`<p>Fecha de corte: ${esc(new Date(data.corte).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba'}))}</p>
+        <button type="button" class="at-button at-secondary" data-reservation-export>Exportar reservas en CSV</button>`:''}
       ${kind==='reservas'&&filters.paquete?`<p>Paquete: <strong>${esc(data.packageName||'Sin identificar')}</strong> · <a href="#/admin/turismo?vista=reservas">Ver todas las reservas</a></p>`:''}
       ${kind==='disponibilidad'&&filters.destino?`<p>Destino: <strong>${esc(filters.destino)}</strong> · <a href="#/admin/turismo?vista=disponibilidad">Ver todos los destinos</a></p>`:''}
       ${kind==='disponibilidad'?'<p><a class="at-button at-secondary" href="#/admin/turismo">Abrir catálogo de paquetes</a></p>':''}
@@ -178,6 +180,29 @@ export async function mountBusinessDirectory(root, kind, params) {
           ${canWrite?`<td>${row.categoria==='mixto'?'<span>Gestionado en Catálogo</span>':`<button type="button" class="at-button at-secondary" data-directory-edit="${esc(row.id)}" aria-label="Editar ${esc(row[config.columns[0][0]])}">Editar</button>`}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p>No encontramos registros para esta búsqueda.</p>'}
       <nav aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
       ${next!==null?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:next}))}">Siguiente</a>`:''}</nav>`;
+    const exportButton=root.querySelector('[data-reservation-export]');
+    if(exportButton) exportButton.onclick=async()=>{
+      const status=root.querySelector('[role=status]');
+      exportButton.disabled=true;
+      status.textContent='Preparando la exportación…';
+      try {
+        const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
+        const [result,{csvText,downloadCsv}]=await Promise.all([
+          request(endpoint+'?'+query),import('/assets/js/modules/financial-csv.js')
+        ]);
+        if(!exportButton.isConnected) return;
+        downloadCsv('reporte-reservas.csv',[
+          ['Corte','Paquete','Destino','Estado','Reservas','Plazas'],
+          ...result.rows.map(row=>[result.corte,csvText(row.paquete),csvText(row.destino),
+            csvText(labels[row.estado]),row.reservas,row.plazas])
+        ]);
+        status.textContent='Exportación preparada.';
+      } catch(error) {
+        if(exportButton.isConnected) status.textContent=error.message;
+      } finally {
+        exportButton.disabled=false;
+      }
+    };
     root.querySelector('[data-directory-filter]').onsubmit = event => {
       event.preventDefault();
       location.hash = href({...Object.fromEntries(new FormData(event.currentTarget)),
