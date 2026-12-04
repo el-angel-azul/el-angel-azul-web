@@ -157,3 +157,25 @@ Con `PORT=0 npm run dev -- --libre --aprobacion-parcial`, abrí Atención
 y elegí **Aprobaciones incompletas**. La ficha ficticia de Alicia tiene
 un pasajero guardado y un plan sin financiación configurada. Entrá en
 **Abrir revisión administrativa** y elegí **Completar aprobación**.
+
+
+### Cuentas del panel y catálogo bancario
+
+En Configuración, Usuarios permite crear una identidad con usuario permanente
+y uno de los perfiles existentes. La aplicación muestra el nombre determinista
+de la variable que el administrador configurará en el entorno del servidor.
+El formulario no recibe contraseñas. La identidad queda pendiente de clave
+hasta que esa variable esté disponible. Los cambios de perfil o habilitación
+revocan sesiones. La migración local 0074 conserva las cuentas anteriores y
+protege el usuario y su alta frente a modificaciones o eliminación.
+
+Cuentas financieras abre el catálogo bancario compartido. Administración
+puede crear, editar, inactivar y reactivar una cuenta, consultar por nombre,
+banco o referencia, filtrar por moneda y recorrer las páginas. La migración
+local 0075 conserva los registros con versión y auditoría de campos. El
+catálogo mantiene la conciliación textual y los valores históricos existentes.
+
+La aplicación de archivos se verificó de principio a fin en XLSX, XLS y
+carpetas CSV. Los tres formatos conservan el documento textual con ceros
+iniciales, los archivos de entrada y el respaldo. El ensayo CSV incluye
+acreditación bancaria, comillas, saltos y reparto JSON entre cuotas.

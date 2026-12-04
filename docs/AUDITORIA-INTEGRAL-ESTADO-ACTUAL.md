@@ -1572,3 +1572,44 @@ para Comercial y de Destinos para Operaciones. El servidor obtiene
 resúmenes y detalle en una misma lectura y solo carga los agregados
 de exportación cuando se solicita Excel. Chrome comprobó el contenido
 de esas hojas y que los CSV conservaron su formato.
+
+
+### Alta de identidades y catálogo de cuentas bancarias
+
+La migración 0074 incorpora identidades administrativas provisionadas, con
+usuario permanente, solicitud idempotente y nombre de variable de credencial
+generado en ASCII. El valor de la contraseña permanece en el entorno. La
+misma identidad aparece en Usuarios, Estado del sistema y los consumidores
+del perfil efectivo. El alta repetida recupera el registro actual y conserva
+las ediciones posteriores. La API y la base protegen la identidad y su
+historial. La migración se verificó desde 0073 conservando las cuentas y
+sesiones previas. A-05 queda completa y verificada en local. Los perfiles
+adicionales de Gerencia y Contabilidad siguen pendientes en A-06.
+
+El catálogo bancario tiene alta, edición, inactivación, reactivación, búsqueda,
+filtros de estado y moneda y paginación. Solo Administración accede a la API.
+Los conflictos de versión se rechazan y una falla de auditoría revierte la
+operación. Se verificó que las conciliaciones existentes conservan su cuenta
+y referencia después de renombrar o inactivar el registro del catálogo. La
+migración 0075 habilita este subsector de Configuración. A-09 conserva los
+otros ajustes pendientes.
+
+La aplicación histórica recorrió XLSX, XLS y CSV hasta la copia restaurada,
+la chequera PDF, la API autenticada de Caja, el cotejo y el reintento. La
+fixture conserva el documento con ceros iniciales. El CSV incluye BOM,
+separadores, saltos y comillas, además de una transferencia acreditada con
+cuenta y referencia de extracto explícitas. Las fuentes y el respaldo se
+conservaron byte a byte. Los originales operativos mantienen su aceptación
+pendiente.
+
+La entrega consolidada aprobó 423 pruebas generales con una omitida. Las
+22 pruebas seleccionadas de Usuarios, Perfiles, Identidades, Cuentas bancarias
+y restauración pasaron con PostgreSQL temporal. Las 26 suites completas de
+Chrome aprobaron. El mismo grupo ficticio volvió a completar el cierre del
+viaje. Se incorporaron las exportaciones locales revisadas de Franco y la
+protección del directorio CSV desde la punta 48e76b8, conservando las ediciones
+abiertas de la otra copia.
+
+La matriz conserva las 251 funcionalidades originales y registra 210
+verificadas, 36 parciales y 5 faltantes. Las migraciones 0074 y 0075 se
+aplicaron exclusivamente en las bases temporales de prueba.

@@ -51,19 +51,22 @@ pantalla que administra ese registro.
   La Caja compartida conserva el historial de cierres por unidad.
   Reservas registra cliente, contacto y plazas vinculadas al paquete.
   Proveedores mantiene el directorio de contactos y servicios.
-- **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
-  llevan a la información disponible en Estado del sistema. Las
-  asignaciones de perfiles siguen en la configuración del servidor.
+- **Configuración.** Usuarios permite crear identidades y editar nombres,
+  habilitación y perfiles existentes, con auditoría y revocación de sesiones.
+  Las contraseñas se configuran en el entorno. Cuentas financieras abre el
+  catálogo bancario, con alta, edición, inactivación, búsqueda y filtros.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
+  Numeraciones, reglas e integraciones conservan su información y enlaces.
   Auditoría conserva su consulta y filtros.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Configuración.** Pantallas para medios de pago, cuentas
-  financieras, plantillas documentales, automatizaciones e importaciones.
-  Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
+- **Configuración.** Edición de medios de pago, plantillas documentales y
+  alcance administrativo de las automatizaciones. La importación histórica
+  tiene herramientas locales de lectura, cotejo y aplicación a copias. Su
+  integración completa al panel y la aceptación de originales siguen pendientes.
 
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).
