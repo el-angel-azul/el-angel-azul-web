@@ -139,5 +139,24 @@ test('la migración preserva metadatos previos y el esquema anterior permite ing
     assert.equal(assigned.cuenta.perfil,'vendedor');
     await assert.rejects(prior.query("update admin_usuarios set perfil_asignado='admin' where username='agente2'"),{code:'23514'});
     await assert.rejects(prior.query("update admin_usuarios set perfil_asignado='caja' where username='admin'"),{code:'23514'});
+    if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') {
+      const client=await prior.connect();
+      try {
+        await client.query('begin');
+        for(const role of ['eaa_prueba_anon','eaa_prueba_authenticated']) {
+          await client.query(`create role ${role} nologin`);
+          await client.query(`grant select, update on admin_usuarios to ${role}`);
+          await client.query(`set local role ${role}`);
+          assert.deepEqual((await client.query('select username,perfil_asignado from admin_usuarios')).rows,[]);
+          const update=await client.query("update admin_usuarios set perfil_asignado='operaciones' where username='agente2'");
+          assert.equal(update.rowCount,0);
+          await client.query('reset role');
+        }
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+      assert.equal((await users.read('agente2',configured)).perfil,'vendedor');
+    }
   } finally {db.__test.setPool(pool);await prior.close();}
 });

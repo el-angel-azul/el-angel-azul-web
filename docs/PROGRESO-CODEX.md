@@ -855,3 +855,9 @@ y la versión de la cuenta administrativa ficticia. Al quitar la asignación
 en la copia, recuperó su perfil configurado en el servidor y el origen
 conservó su perfil anterior. Pasaron las dos pruebas de restauración y
 migración.
+
+La actualización 0073 conservó el aislamiento por fila de la tabla de
+usuarios. Dos roles ficticios sin privilegios de propietario, con permisos
+temporales de consulta y actualización, no vieron ni modificaron filas.
+Los roles y permisos de prueba se revirtieron al terminar la transacción.
+Pasaron las cuatro pruebas de perfiles en PostgreSQL temporal.
