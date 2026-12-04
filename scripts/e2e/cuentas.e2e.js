@@ -67,12 +67,14 @@ async function seed(context){
     principal_centavos:'10001',recargo_centavos:surcharge,pendiente_proyectado_centavos:String(10001n+BigInt(surcharge))});
   }
   assert.equal((await context.request.get(endpoint+`?fecha=${testYear}-02-30`)).status(),400);
+  assert.deepEqual(await counts(),before);
   const guest=await browser.newContext();try{assert.equal((await guest.request.get(endpoint+`?fecha=${testYear}-01-20`)).status(),401);}finally{await guest.close();}
   const cashier=await browser.newContext();try{
    assert.equal((await cashier.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD}})).status(),200);
+   const beforeDenied=await counts();
    assert.equal((await cashier.request.get(endpoint+`?fecha=${testYear}-01-20`)).status(),403);
+   assert.deepEqual(await counts(),beforeDenied);
   }finally{await cashier.close();}
-  assert.deepEqual(await counts(),before);
  });
  async function simulate(date,expected){
   await widget.getByText('Simular segundo vencimiento',{exact:true}).click();
