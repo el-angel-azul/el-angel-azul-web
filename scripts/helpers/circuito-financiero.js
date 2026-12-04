@@ -130,7 +130,14 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
     { ok: true, creada: true });
   const observed = await call(attention, benefits);
   assert.equal(observed.observaciones.length, 1);
-  assert.deepEqual(observed.observaciones[0].detalle.control, projection.proyeccion);
+  assert.deepEqual(observed.observaciones[0].detalle.control, {
+    ...projection.proyeccion,
+    estadosRevisados:projection.fueraDePlan.map(({id,estado})=>[id,estado]).sort()
+  });
+  assert.ok(observed.observaciones[0].detalle.control.estadosRevisados
+    .some(([id,estado])=>id===overdue&&estado==='suspendido'));
+  assert.equal(observed.observaciones[0].detalle.control.estadosRevisados
+    .some(([id])=>id===leaving),false);
   await call(admin, benefits + '/confirmar', { huella: projection.huella, confirmada: true }, 201);
   await call(admin, benefits + '/asignar', { pasajeroId: overdue, referencia: 'Asignación ficticia' }, 201);
   const group = await call(admin, groupPath);
