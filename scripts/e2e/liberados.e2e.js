@@ -244,6 +244,7 @@ async function run(){
     const accounts=require('../../lib/student-accounts');
     const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
       join personas per on per.id=p.persona_id where p.contrato_id=$1 and per.nombre='Bruno'`,[contract.id]);
+    const reviewBeforePayment=await (await adminRequest.get(historyUrl)).json();
     const brunoAccount=await accounts.summary(bruno.id);
     assert.equal(brunoAccount.mora.estado,'suspendido');
     const {pago:latePayment}=await ledger.create({id:randomUUID(),pasajeroId:bruno.id,fecha:today,
@@ -254,6 +255,12 @@ async function run(){
     await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
     await suspended.getByText(/Rehabilitación pendiente de Caja/i).waitFor();
     const pending=await (await attentionRequest.get(historyUrl)).json();
+    assert.deepEqual(pending.proyeccion,reviewBeforePayment.proyeccion);
+    assert.notEqual(pending.huella,reviewBeforePayment.huella);
+    assert.equal((await adminRequest.post(historyUrl+'/observar',{
+      headers:{Origin:origin},data:{huella:reviewBeforePayment.huella}
+    })).status(),409);
+    assert.equal(pending.observaciones.length,reviewBeforePayment.observaciones.length);
     const releaseUrl=origin+'/api/admin/finanzas/mora/pasajeros/'+bruno.id+'/rehabilitar';
     const releaseOptions={headers:{Origin:origin},data:{motivo:'Caja verificó la cuota vencida ficticia'}};
     assert.equal((await attentionRequest.post(releaseUrl,releaseOptions)).status(),403);
