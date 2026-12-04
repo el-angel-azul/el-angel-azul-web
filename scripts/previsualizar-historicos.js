@@ -96,7 +96,7 @@ function cellText(value) {
   return String(value??'').trim();
 }
 
-const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,...bankHeaders]);
+const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,paymentReferenceHeader,...bankHeaders]);
 
 class HistoricalInputError extends Error {
   constructor(message, location={}) {
@@ -242,7 +242,7 @@ function readRows(workbook,xlsx,name) {
       const address=xlsx.utils.encode_cell({r:index+1,c:column});
       const cell=fixedCell(sheet,xlsx,name,index+1,column,header);
       if(identifierHeaders.has(header) && cell?.t==='n') {
-        if(!Number.isSafeInteger(cell.v) || cell.v<0) {
+        if(!Number.isSafeInteger(cell.v) || cell.v<0 || cell.v>=1e15) {
           throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`,
             {hoja:name,fila:index+2,celda:address,columna:header});
         }

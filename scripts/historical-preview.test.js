@@ -700,6 +700,29 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
   }
 });
 
+test('XLS y XLSX exigen texto para referencias bancarias de más de quince dígitos',{
+ skip:!process.env.EAA_XLSX_PATH
+},()=>{
+ const lib=require(process.env.EAA_XLSX_PATH);
+ const {readTables}=require('./previsualizar-historicos');
+ for(const bookType of ['xls','xlsx']) {
+  const book=lib.utils.book_new();
+  for(const [name,rows] of Object.entries(workbook().Sheets)) {
+   if(name==='PAGOS') {
+    rows[0].push('pago_referencia');
+    rows[1].push(1234567890123456);
+   }
+   lib.utils.book_append_sheet(book,lib.utils.aoa_to_sheet(rows),name);
+  }
+  const roundTrip=()=>lib.read(lib.write(book,{type:'buffer',bookType}),{type:'buffer'});
+  assert.throws(()=>readTables(roundTrip(),lib),/PAGOS: revisá la celda H2 \(pago_referencia\).*como texto/);
+  book.Sheets.PAGOS.H2={t:'s',v:'1234567890123456'};
+  assert.equal(readTables(roundTrip(),lib).PAGOS[0].pago_referencia,'1234567890123456');
+  book.Sheets.PAGOS.H2={t:'n',v:123456789012345};
+  assert.equal(readTables(roundTrip(),lib).PAGOS[0].pago_referencia,'123456789012345');
+ }
+});
+
 test('los identificadores numéricos con máscara conservan los ceros a la izquierda',()=>{
  const input=workbook();
  input.Sheets.PASAJEROS[1][1]=123456;

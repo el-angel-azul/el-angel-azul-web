@@ -1392,3 +1392,10 @@ comprobante verificó los centavos y seis decimales de cotización.
 Pasaron las 430 pruebas de código y las suites Alta presencial y Portal.
 La prueba de mora cuenta ahora el tamaño de cada lote de cobros
 consultado por la implementación compartida.
+
+### Referencias largas en los históricos
+
+La lectura de XLS y XLSX exige texto para identificadores de más de
+quince dígitos, incluidas las referencias de pagos. Los ensayos con
+archivos ficticios conservaron las referencias textuales completas y
+las numéricas de quince dígitos.
