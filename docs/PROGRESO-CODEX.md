@@ -599,3 +599,11 @@ también el importe sin imputar. Pasaron 365 pruebas de la regresión
 general y los cinco casos del circuito de alta presencial en Chrome
 y PostgreSQL temporal. Se actualizó la evidencia de movimientos,
 conciliaciones y reportes en la matriz. Se conservan 251 requisitos.
+
+### Exportación de movimientos de cartera
+
+La cartera ofrece un CSV de refinanciaciones, devoluciones y cupos
+liberados con los filtros activos. La descarga identifica los conteos
+actuales y los movimientos del período. El circuito del mismo grupo en
+Chrome y PostgreSQL temporal comprobó una refinanciación aplicada,
+una devolución de 25 pesos y cuatro cupos confirmados con uno asignado.

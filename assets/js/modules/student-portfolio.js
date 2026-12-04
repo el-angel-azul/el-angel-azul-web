@@ -89,7 +89,9 @@ export async function mountPortfolio(root,params) {
         ${portfolioTotals(data.filas)}
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}
-      <h2>Refinanciaciones, devoluciones y liberados</h2>${financialEvents(data.movimientos)}`;
+      <h2>Refinanciaciones, devoluciones y liberados</h2>
+      ${data.movimientos.length?'<button type="button" class="admin-secondary-action" data-export-financial-events>Exportar movimientos de cartera en CSV</button>':''}
+      ${financialEvents(data.movimientos)}`;
     root.querySelector('[data-export-portfolio]')?.addEventListener('click',()=>{
       downloadCsv('cartera-estudiantil.csv',[
         ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
@@ -97,6 +99,16 @@ export async function mountPortfolio(root,params) {
         ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
           csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
           ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??''])
+      ]);
+    });
+    root.querySelector('[data-export-financial-events]')?.addEventListener('click',()=>{
+      downloadCsv('movimientos-cartera-estudiantil.csv',[
+        ['Desde','Hasta','Contrato','Colegio o producto','Temporada del viaje','Refinanciaciones pendientes',
+          'Refinanciaciones autorizadas','Refinanciaciones aplicadas en el período','Devoluciones pendientes (ARS)',
+          'Devoluciones registradas en el período (ARS)','Cupos confirmados','Cupos asignados'],
+        ...data.movimientos.map(row=>[data.desde,data.hasta,csvText(row.codigo_contrato),csvText(row.colegio||row.titulo),
+          row.temporada??'',row.pendientes??0,row.autorizadas??0,row.aplicadas??0,
+          csvMoney(row.pendiente??'0'),csvMoney(row.pagado??'0'),row.liberados??'',row.asignados??''])
       ]);
     });
     root.querySelector('form').onsubmit=event=>{

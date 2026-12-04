@@ -574,6 +574,17 @@ async function run(){
     }
     await portal.close();
     console.log('ok | El mismo grupo conserva sus dos pasajeros, sus cuentas y el historial del cierre del viaje');
+    const day=require('../../lib/student-delinquency').todayInCordoba();
+    await legacyPage.goto(origin+'/admin/#/admin/pagos?'+new URLSearchParams({
+      informe:'cartera',q:'66727',desde:day,hasta:day
+    }));
+    const reportDownload=legacyPage.waitForEvent('download');
+    await legacyPage.getByRole('button',{name:'Exportar movimientos de cartera en CSV'}).click();
+    const report=await reportDownload;
+    assert.equal(report.suggestedFilename(),'movimientos-cartera-estudiantil.csv');
+    const lines=require('node:fs').readFileSync(await report.path(),'utf8').trim().split('\r\n');
+    assert.equal(lines.length,2);
+    assert.match(lines[1],/"66727";[^\r\n]*;"0";"0";"1";"0,00";"25,00";"4";"1"$/);
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
     console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);
