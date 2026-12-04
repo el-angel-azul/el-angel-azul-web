@@ -686,6 +686,27 @@ async function capture(page,name) {
     await rows.filter({hasText:'consultar'}).getByRole('cell',{name:'—',exact:true}).last().waitFor();
     assert.doesNotMatch((await rows.allTextContents()).join(' '),/dato fuera del reporte/);
   });
+  await caso('Inicio muestra contratos por completar y enlaza solo reuniones programadas futuras',async()=>{
+    const opportunity=require('node:crypto').randomUUID();
+    await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor)
+      select $1,id,'Oportunidad del tablero','admin' from colegios order by id limit 1`,[opportunity]);
+    await pool.query(`insert into reuniones_comerciales(id,oportunidad_id,fecha_hora,lugar,estado)
+      values(gen_random_uuid(),$1,now()+interval '3 days','Reunión en la escuela','programada'),
+        (gen_random_uuid(),$1,now()+interval '1 day','Reunión cancelada de prueba','cancelada'),
+        (gen_random_uuid(),$1,now()-interval '1 day','Reunión pasada de prueba','programada')`,[opportunity]);
+    const {rows:[drafts]}=await pool.query(`select count(*)::int as total from contratos c join viajes v on v.id=c.viaje_id
+      where c.estado='borrador' and v.categoria in ('estudiantil','mixto')`);
+    await page.goto(base+'/admin/#/admin');
+    const pending=page.getByRole('link',{name:'Contratos por completar'});
+    await pending.waitFor();
+    assert.equal(await pending.getAttribute('aria-description'),String(drafts.total));
+    assert.match(await pending.getAttribute('href'),/estado=borrador/);
+    const meetings=page.getByRole('region',{name:'Próximas reuniones'});
+    await meetings.getByText('Reunión en la escuela · admin').waitFor();
+    assert.doesNotMatch(await meetings.innerText(),/cancelada de prueba|pasada de prueba/);
+    await meetings.getByRole('link',{name:/Oportunidad del tablero/}).click();
+    await page.getByRole('heading',{name:'Oportunidad del tablero'}).waitFor();
+  });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
     const p=await agent.newPage();await p.goto(base+'/#/admin/turismo');await p.locator('.admin-main').waitFor();

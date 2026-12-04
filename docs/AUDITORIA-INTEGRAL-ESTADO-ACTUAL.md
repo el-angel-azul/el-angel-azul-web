@@ -1151,3 +1151,11 @@ el total de filas de datos. Consultar la cuenta sigue siendo una lectura
 sin evento de exportación. Chrome con PostgreSQL temporal comprobó dos
 descargas antes y después de agregar una cuenta y verificó los conteos.
 También pasó la suite de Bajas.
+
+### Inicio estudiantil y agenda comercial
+
+Se adaptaron del PR #84 el indicador de contratos en borrador y las cinco
+próximas reuniones programadas. Sus enlaces reutilizan la lista de
+contratos pendientes y el detalle de la oportunidad. Chrome verificó el
+contador, el enlace comercial y la exclusión de reuniones pasadas o
+canceladas. Pasaron los 84 casos del panel.
