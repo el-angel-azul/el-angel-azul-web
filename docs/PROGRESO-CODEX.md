@@ -966,3 +966,7 @@ La prueba de integridad agregada a continuación verifica por ID y nombre las 25
 ### Moneda original en el detalle de anulaciones
 
 H-03 y P-03 conservan en el CSV la moneda recibida, el importe original y la cotización aplicada con seis decimales. Chromium con PostgreSQL temporal cotejó una corrección de caja cerrada de USD 1,01 a una cotización de 1000,500001, con ARS 1010,51 en Cartera y el arqueo original en dólares. Pasaron los 20 casos de Cuentas.
+
+### Comprobante de una corrección desde Caja
+
+Caja muestra un enlace al comprobante anulado junto al motivo y operador de la corrección. El enlace usa la ruta de cobros de la unidad correspondiente. Chromium y PostgreSQL temporal aprobaron los 13 casos de Caja, incluido el PDF del cobro estudiantil corregido y la conservación del arqueo original. Queda pendiente la decisión comercial de reapertura del turno.

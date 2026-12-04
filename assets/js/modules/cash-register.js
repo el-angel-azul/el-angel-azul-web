@@ -512,7 +512,8 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
         ${correcciones.length ? `<details><summary>Correcciones posteriores al cierre</summary><ul>
           ${correcciones.map(row=>`<li><strong>${escape(row.concepto)}${row.paquete_turismo ? ' · '+escape(row.paquete_turismo) : ''}</strong> ·
             ${escape(row.moneda)} ${amount(row.monto_centavos)} · Cierre: ${escape(date(row.cerrada_en))}<br>
-            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}</li>`).join('')}
+            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}<br>
+            <a href="${row.unidad==='turismo'?'/api/admin/caja/turismo':'/api/admin/pagos'}/${encodeURIComponent(row.pago_id)}/comprobante.pdf">Descargar comprobante anulado</a></li>`).join('')}
         </ul></details>` : ''}
         <details data-cash-history>
           <summary>Historial de cierres</summary>

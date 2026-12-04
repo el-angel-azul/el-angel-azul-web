@@ -620,6 +620,14 @@ async function run() {
     await original.locator('summary').filter({hasText:'Anulado'}).waitFor();
     await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
     await desk.getByText(/Corrección ficticia posterior al cierre.*agente4/).waitFor();
+    const correctionItem=desk.getByRole('listitem').filter({hasText:'Corrección ficticia posterior al cierre'});
+    const correctionReceipt=correctionItem.getByRole('link',{name:'Descargar comprobante anulado'});
+    const receiptPath=await correctionReceipt.getAttribute('href');
+    assert.equal(receiptPath,'/api/admin/pagos/'+studentMovement+'/comprobante.pdf');
+    const correctedPdf=await context.request.get(origin+receiptPath);
+    assert.equal(correctedPdf.status(),200);
+    assert.equal(correctedPdf.headers()['content-type'],'application/pdf');
+    assert.equal((await correctedPdf.body()).subarray(0,5).toString(),'%PDF-');
     const after=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
     assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
