@@ -83,3 +83,13 @@ test('el filtro compartido muestra lotes de cuentas y revisiones sin exponer sus
   assert.equal(malformedData.eventos[0].resumen,'Anulaciones: 0 · Autorizaciones: 2');
   assert.doesNotMatch(JSON.stringify(malformedData),new RegExp(privateValue));
 });
+
+test('el lote contractual comparte el filtro sin exponer suscriptores ni cláusulas y descarta contadores inválidos',async()=>{
+  const contract=await insert('importacion_contrato_historico_local','aplicar',{lote:'contrato-ficticio',resumen:{contratos:1,planes:3,suscriptores:2,firma_pendiente:true,fuente_documental_cotejada:false},pendiente:privateValue,snapshot:privateValue,suscriptores:privateValue});
+  const data=await(await request('?entidad=importaciones_locales&accion=aplicar')).json();
+  const event=data.eventos.find(row=>row.entidad_id===contract);assert.ok(event);
+  assert.equal(event.resumen,'Lote: contrato-ficticio · Contratos: 1 · Planes: 3 · Suscriptores: 2 · Firma pendiente · Fuente documental sin cotejar');
+  assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
+  const invalid=await insert('importacion_contrato_historico_local','aplicar',{lote:{valor:privateValue},resumen:{contratos:-1,planes:'3',suscriptores:[2],firma_pendiente:'true',fuente_documental_cotejada:privateValue},pendiente:privateValue});
+  const malformed=await(await request('?registro='+invalid)).json();assert.equal(malformed.eventos[0].resumen,null);assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
+});

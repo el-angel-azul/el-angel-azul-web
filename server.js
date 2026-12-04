@@ -1974,11 +1974,12 @@ async function handleLocalHistoricalImport(req,res,url,session,localBundleStorag
     } catch(error) {return json(res,error.statusCode||400,localImport.diagnostic(error));}
   }
   const revisions=url.pathname==='/api/admin/importaciones/local/revisiones';
-  if(req.method!=='POST'||(!revisions&&url.pathname!=='/api/admin/importaciones/local/ensayar')) return json(res,405,{ok:false,error:'Método no permitido.'});
+  const contract=url.pathname==='/api/admin/importaciones/local/contratos';
+  if(req.method!=='POST'||(!revisions&&!contract&&url.pathname!=='/api/admin/importaciones/local/ensayar')) return json(res,405,{ok:false,error:'Método no permitido.'});
   if(!localImport.capabilities(pool).disponible) return json(res,409,{ok:false,error:'El ensayo requiere una base PGlite local y una copia de prueba.'});
   try {
     const input=await readJsonBody(req,localImport.requestLimit);
-    const result=revisions?await localImport.rehearseRevisions(pool,input,localBundleStorage):await localImport.rehearse(pool,input,localBundleStorage);
+    const result=contract?await localImport.rehearseContract(pool,input,localBundleStorage):revisions?await localImport.rehearseRevisions(pool,input,localBundleStorage):await localImport.rehearse(pool,input,localBundleStorage);
     return json(res,result.ok?200:400,result);
   } catch(error) {
     return json(res,error.statusCode||400,localImport.diagnostic(error));
@@ -2122,7 +2123,7 @@ function createAppServer({localBundleStorage}={}) {
           throw error;
         }
       }
-      if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
+      if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones','/api/admin/importaciones/local/contratos'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
       if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
