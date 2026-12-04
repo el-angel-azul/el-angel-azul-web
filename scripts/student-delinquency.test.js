@@ -82,9 +82,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(ruleReads,1);
     ruleReads=0;
     const controls=await inspectDeparture();
-    db.__test.setPool(pool);
     assert.equal(controls.length,2);
     assert.equal(controls.find(row=>row.id===pax[0]).control,'bloqueado');
+    assert.equal(ruleReads,1);
+    ruleReads=0;
+    const queueForContract=await attention.delinquencyQueue(new URLSearchParams({contrato:contract.id}));
+    db.__test.setPool(pool);
+    assert.deepEqual(new Set(queueForContract.rows.map(row=>row.id)),new Set(pax));
     assert.equal(ruleReads,1);
     await attention.addNote('pasajeros',pax[0],{id:randomUUID(),texto:'Seguimiento presencial ficticio'},'admin');
     const queue=async (query='')=>(await attention.delinquencyQueue(new URLSearchParams({q:query}))).rows;

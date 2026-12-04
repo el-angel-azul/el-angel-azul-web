@@ -583,3 +583,10 @@ El contador de cuentas con cuotas vencidas abre el seguimiento del
 contrato exacto. Atención conserva ese filtro al buscar y al avanzar de
 página. Chrome y PostgreSQL temporal comprobaron el acceso desde la
 cartera, la búsqueda por pasajero y la exclusión de otro contrato.
+
+### Lectura de reglas en el seguimiento de mora
+
+El listado de Atención reutiliza el calendario para todos los pasajeros
+de un contrato dentro de la misma consulta. PostgreSQL temporal confirmó
+una única lectura de reglas al evaluar dos cuentas, con ambos casos
+presentes en el resultado.
