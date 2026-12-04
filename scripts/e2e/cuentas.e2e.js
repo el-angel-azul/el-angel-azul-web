@@ -347,10 +347,18 @@ async function seed(context){
   const events=await exportCsv('Exportar movimientos de cartera en CSV','movimientos-cartera-estudiantil.csv');
   assert.ok(events.includes('"Cobros anulados";"Importe anulado"'));
   assert.ok(events.includes('"ARS";"2";"110,01"'));
+  const reversalsCsv=await exportCsv('Exportar detalle de anulaciones en CSV','detalle-anulaciones-cartera.csv');
+  const {rows:originals}=await pool.query(`select id,fecha::text,monto_centavos::text
+    from pagos_manuales where pasajero_id=$1 and estado='anulado' order by id`,[passenger.id]);
+  assert.equal(originals.length,2);
+  for(const payment of originals) {
+   const amount=(Number(payment.monto_centavos)/100).toFixed(2).replace('.',',');
+   assert.ok(reversalsCsv.includes(`"CUENTAS-UI-001";"${payment.id}";"${payment.fecha}";"${today}";"Anulación";"ARS";"${amount}"`));
+  }
   const {rows:portfolioExports}=await pool.query(`select actor_username,detalle from eventos_administrativos
     where entidad='reporte' and accion='exportar' order by id`);
-  assert.deepEqual(portfolioExports.map(event=>event.detalle.reporte),['cartera_estudiantil','vencimientos_cartera','movimientos_cartera']);
-  for (const [index,csv] of [portfolio,forecast,events].entries()) {
+  assert.deepEqual(portfolioExports.map(event=>event.detalle.reporte),['cartera_estudiantil','vencimientos_cartera','movimientos_cartera','detalle_anulaciones_cartera']);
+  for (const [index,csv] of [portfolio,forecast,events,reversalsCsv].entries()) {
     const event=portfolioExports[index];
     const rows=csv.trim().split('\r\n\r\n').reduce((sum,section)=>sum+section.split('\r\n').length-1,0);
     assert.equal(event.actor_username,'admin');

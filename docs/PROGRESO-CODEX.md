@@ -948,3 +948,7 @@ P-03 recupera fallas de consulta con los filtros vigentes. Los enlaces con perí
 ### Reintento del cierre operativo
 
 El circuito del grupo ficticio simula perder la respuesta después de guardar el cierre. Chromium verifica que se conserva la confirmación y que el reintento recupera la misma fecha de cierre, una sola entrada de auditoría, la lista autorizada, los saldos y el estado final en Mi viaje. Pasó la suite completa con PostgreSQL temporal.
+
+### Conciliación de anulaciones desde Cartera
+
+El detalle CSV permite cotejar cada anulación del período con su cobro original mediante el identificador, las fechas, la acción, la moneda y el importe. El reporte requiere Administración y registra su exportación en Auditoría. Pasaron los 19 casos de Cuentas en Chromium y PostgreSQL temporal, incluido el cotejo de ambos cobros ficticios anulados.

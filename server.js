@@ -1628,7 +1628,7 @@ async function handleStudentAccounts(req, res, url) {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
       const corte=new Date().toISOString();
       const exporting=url.searchParams.get('exportar');
-      if (exporting!==null && !['cartera','movimientos','vencimientos'].includes(exporting)) {
+      if (exporting!==null && !['cartera','movimientos','vencimientos','anulaciones'].includes(exporting)) {
         return json(res,400,{ok:false,error:'Elegí un reporte de cartera válido.'});
       }
       const report=await studentAccounts.portfolio(url.searchParams);
@@ -1638,8 +1638,9 @@ async function handleStudentAccounts(req, res, url) {
         filters.set('hasta',report.hasta);
         const exports={
           cartera:['cartera_estudiantil',report.filas.length],
-          movimientos:['movimientos_cartera',report.movimientos.length+report.anulaciones.length],
-          vencimientos:['vencimientos_cartera',report.proyeccionMensual.length]
+          movimientos:['movimientos_cartera',report.movimientos.length+(report.anulaciones?.length||0)],
+          vencimientos:['vencimientos_cartera',report.proyeccionMensual.length],
+          anulaciones:['detalle_anulaciones_cartera',report.detalleAnulaciones?.length||0]
         };
         const [name,rows]=exports[exporting];
         await auditReportExport(name,filters,session,rows,['q','desde','hasta','colegio','temporada'],corte);
