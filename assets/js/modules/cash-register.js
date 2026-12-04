@@ -381,7 +381,7 @@ function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, correc
 function bindHistory(panel) {
   const form = panel.querySelector('form');
   const results = panel.querySelector('[data-cash-history-results]');
-  let filters = new URLSearchParams();
+  let filters = new URLSearchParams(new FormData(form));
   let searched = false;
 
   async function search(page) {
@@ -422,7 +422,7 @@ function bindHistory(panel) {
   };
 }
 
-export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '' } = {}) {
+export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', onlyDifferences = false } = {}) {
   const heading = '<h2>Caja</h2>';
   let operationId = crypto.randomUUID();
   let saving = false;
@@ -488,7 +488,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <legend>Filtrar cierres</legend>
             <label>Desde<input type="date" name="desde"></label>
             <label>Hasta<input type="date" name="hasta"></label>
-            <label><input type="checkbox" name="diferencia" value="1"> Solo cierres con diferencias</label>
+            <label><input type="checkbox" name="diferencia" value="1" ${onlyDifferences?'checked':''}> Solo cierres con diferencias</label>
             <div><button type="submit" class="admin-pasajeros-primary admin-filter-button">Buscar cierres</button></div>
           </fieldset></form>
           <div data-cash-history-results aria-live="polite"></div>

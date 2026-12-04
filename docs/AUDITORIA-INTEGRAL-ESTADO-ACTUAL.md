@@ -923,3 +923,5 @@ La chequera explica cómo se muestran las anulaciones. El CSV individual conserv
 ### Filtro de diferencias en cierres de Caja
 
 El informe de cierres permite consultar solo turnos con faltantes o sobrantes de efectivo. Los totales y la exportación usan el mismo filtro. Chrome verificó la inclusión del arqueo ficticio con faltante, la exclusión del arqueo histórico sin comparación y su recuperación al quitar el filtro. Es una consulta sobre arqueos guardados. P-17 sigue pendiente de definir y verificar las automatizaciones de Caja.
+
+Inicio estudiantil muestra el total de cierres con diferencias y abre el informe con el filtro activo. El tablero y el informe usan la misma condición sobre el arqueo guardado. Es una alerta interna de consulta y no cambia los cierres ni el efectivo registrado.

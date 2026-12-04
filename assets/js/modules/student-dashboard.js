@@ -61,6 +61,7 @@ export async function mountStudentDashboard(root,renderShell) {
         <li><a href="${attention}refinanciaciones&amp;estado=pendiente">Refinanciaciones por decidir</a><strong>${i.refinanciaciones_pendientes}</strong></li>
         <li><a href="${attention}refinanciaciones&amp;estado=autorizada">Refinanciaciones por aplicar</a><strong>${i.refinanciaciones_autorizadas}</strong></li>
         <li><a href="${attention}bajas">Solicitudes de baja pendientes</a><strong>${i.bajas_pendientes}</strong></li>
+        <li><a href="#/admin/caja?panel=cierres&amp;diferencia=1">Cierres de Caja con diferencias</a><strong>${i.cierres_con_diferencias}</strong></li>
         <li><a href="#/admin/caja?panel=devoluciones">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
       </ul></section>
       <section><h2>Próximas salidas</h2>

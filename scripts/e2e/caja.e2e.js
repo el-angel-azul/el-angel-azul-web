@@ -528,6 +528,19 @@ async function run() {
     });
     assert.equal(adminLogin.status(),200);
     const adminPage=await adminContext.newPage();
+    await adminPage.goto(origin+'/admin/#/admin');
+    const differencesLink=adminPage.getByRole('link',{name:'Cierres de Caja con diferencias',exact:true});
+    await differencesLink.locator('..').getByText('1',{exact:true}).waitFor();
+    const filteredReport=adminPage.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.pathname==='/api/admin/caja/cierres' && url.searchParams.get('diferencia')==='1';
+    });
+    await differencesLink.click();
+    assert.equal((await filteredReport).status(),200);
+    const dashboardHistory=adminPage.locator('[data-cash-history][open]');
+    assert.equal(await dashboardHistory.getByLabel('Solo cierres con diferencias').isChecked(),true);
+    await dashboardHistory.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+
     const brunoId=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
     const unauthorized=await adminContext.request.post(origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar',{
       headers:{Origin:origin},data:{motivo:'Intento ficticio con perfil administrativo'}
