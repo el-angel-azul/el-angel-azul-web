@@ -568,3 +568,16 @@ test("la agencia no ve el botón Eliminar de los viajes de Turismo del admin", (
   assert.match(appSource, /function adminCanDelete\(\)[\s\S]{0,160}=== "admin"/);
   assert.match(appSource, /adminCanDelete\(\) \? `<button type="button" data-admin-delete=/);
 });
+
+test("Las horas del panel usan reloj de 24 h en cualquier navegador", () => {
+  // Chrome 158 formatea la hora corta de es-AR como «12:07 p. m.» y Node como «12:07»:
+  // sin hourCycle fijo, el texto depende del motor y del CLDR que traiga.
+  const modules = path.join(__dirname, "..", "assets", "js", "modules");
+  const sinReloj = fs.readdirSync(modules).filter(name => name.endsWith(".js")).flatMap(name =>
+    fs.readFileSync(path.join(modules, name), "utf8").split("\n")
+      .map((line, index) => ({ name, line, index }))
+      .filter(({ line }) => line.includes("timeStyle") && !line.includes("hourCycle"))
+      .map(({ name, index }) => `${name}:${index + 1}`)
+  );
+  assert.deepEqual(sinReloj, []);
+});
