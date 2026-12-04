@@ -107,7 +107,7 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Plantillas documentales', settings + '?vista=plantillas', admin],
   ['Automatizaciones', settings + '?vista=automatizaciones', admin],
   ['Integraciones', settings + '?vista=integraciones', admin],
-  ['Importaciones', settings + '?vista=auditoria&entidad=importacion_historica_local&accion=aplicar', admin],
+  ['Importaciones', settings + '?vista=importaciones', admin],
   ['Auditoría', settings + '?vista=auditoria', admin]
 ]];
 

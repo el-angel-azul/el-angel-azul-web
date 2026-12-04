@@ -1934,6 +1934,24 @@ async function handleAttention(req,res,url) {
 const businessDirectory = require('./lib/business-directory');
 const bankAccounts = require('./lib/bank-accounts');
 
+async function handleLocalHistoricalImport(req,res,url,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar Importaciones.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede ensayar importaciones.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  const localImport=require('./lib/local-historical-import');
+  let pool;
+  try {pool=db.getPool();} catch {}
+  if(req.method==='GET'&&url.pathname==='/api/admin/importaciones/local') return json(res,200,localImport.capabilities(pool));
+  if(req.method!=='POST'||url.pathname!=='/api/admin/importaciones/local/ensayar') return json(res,405,{ok:false,error:'Método no permitido.'});
+  if(!localImport.capabilities(pool).disponible) return json(res,409,{ok:false,error:'El ensayo requiere una base PGlite local y una copia de prueba.'});
+  try {
+    const result=await localImport.rehearse(pool,await readJsonBody(req,localImport.requestLimit));
+    return json(res,result.ok?200:400,result);
+  } catch(error) {
+    return json(res,error.statusCode||400,localImport.diagnostic(error));
+  }
+}
+
 async function handleBankAccounts(req,res,url,session) {
   if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar las cuentas bancarias.'});
   if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar las cuentas bancarias.'});
@@ -2070,6 +2088,7 @@ function createAppServer() {
           throw error;
         }
       }
+      if(url.pathname==='/api/admin/importaciones/local'||url.pathname==='/api/admin/importaciones/local/ensayar') return await handleLocalHistoricalImport(req,res,url,attentionSession);
       if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);

@@ -1180,3 +1180,12 @@ body[data-app-entry="admin"] .academic-calendar-departure header > div {
 .admin-search-dialog li { padding: 8px 0; border-bottom: 1px solid #e4edf4; }
 .admin-search-dialog a { min-height: 32px; display: inline-flex; align-items: center; }
 .admin-search-dialog small { display: block; color: #445a6d; }
+
+/* Ensayo local de importaciones: usa los mismos controles del panel. */
+body[data-app-entry="admin"] [data-historical-import] form { display:grid; gap:20px; }
+body[data-app-entry="admin"] [data-historical-import] fieldset { display:grid; gap:16px; border:0; padding:0; margin:0; min-width:0; }
+body[data-app-entry="admin"] [data-historical-import] label { display:grid; gap:8px; min-width:0; }
+body[data-app-entry="admin"] [data-historical-import] input { width:100%; min-width:0; }
+body[data-app-entry="admin"] [data-historical-import] input[type="file"] { min-height:44px; padding:6px 8px; }
+body[data-app-entry="admin"] [data-historical-import] input::file-selector-button { min-height:30px; padding:4px 10px; border:0; border-radius:6px; color:var(--admin-blue,#123f6b); background:#e9f2fb; font:inherit; margin-right:8px; cursor:pointer; }
+body[data-app-entry="admin"] [data-historical-import] :is(p,li) { max-width:75ch; }

@@ -1013,4 +1013,4 @@ if(require.main===module) main().catch(error=>{
 });
 
 module.exports={preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
-  normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,previewRoster,contrastRoster,previewGroupedStatement};
+  normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,templateWorkbook,previewRoster,contrastRoster,previewGroupedStatement};

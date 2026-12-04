@@ -2474,11 +2474,11 @@
                   <div class="admin-settings-header">
                     <h1>Configuración</h1>
                     <nav class="admin-settings-tabs" aria-label="Secciones de Configuración">
-                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["auditoria", "Auditoría"]].map(([view, label]) => {
+                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["importaciones", "Importaciones"], ["auditoria", "Auditoría"]].map(([view, label]) => {
                         const selected = params.get("vista") || "";
                         const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
                           (view === "cuentas-financieras" && selected === "totales-cuentas") ||
-                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "auditoria"].includes(selected));
+                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "importaciones", "auditoria"].includes(selected));
                         const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
                         return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
                       }).join("")}
@@ -9600,6 +9600,15 @@ ${renderTutorReviewForm(tutor)}
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
             bindAdminShell();
             await mountFinancialAccounts(root.querySelector("[data-financial-accounts]"));
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="importaciones" && session.role==="admin") {
+            const {mountHistoricalImport}=await import("./modules/historical-import.js?v=1");
+            if (!isCurrent() || currentHashParams().get("vista")!=="importaciones") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section data-historical-import class="admin-turismo-panel admin-settings-data"></section>');
+            bindAdminShell();
+            await mountHistoricalImport(root.querySelector("[data-historical-import]"));
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
