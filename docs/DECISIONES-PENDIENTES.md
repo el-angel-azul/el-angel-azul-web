@@ -15,6 +15,10 @@
 | Anticipo estudiantil | La primera cuota puede tener nombre, importe y vencimientos propios. Falta confirmar por contrato si se cobra un anticipo separado del plan y cuándo se descuenta del saldo. |
 | Pagos parciales y anticipados | Caja admite la imputación manual a una cuota elegida. Falta confirmar si cada plan puede restringir los abonos parciales o anticipados y quién define esas condiciones. |
 | Reapertura de Caja | Definir con el negocio quién autoriza, qué movimientos se permiten y cómo conservar el arqueo original. |
+| Cargos | Definir conceptos de cargo, quién los autoriza, el vencimiento y si integran el cálculo de mora. |
+| Bonificaciones | Definir elegibilidad, monto o porcentaje, quién autoriza y cómo se distribuye la bonificación entre cuotas. |
+| Ajustes | Definir motivos admisibles, autorización, vigencia y reversión de ajustes al saldo. |
+| Automatización de caja | Definir qué tarea de Caja se automatiza, cuándo se ejecuta y quién recibe el resultado. El conteo y la confirmación del arqueo se realizan en Caja. |
 | Roles internos | Confirmar qué usuarios corresponden a Gerencia y Administración y Contabilidad, y qué acciones puede autorizar cada perfil. En la prueba local las decisiones del dueño quedan registradas por Administración |
 | Correo y producción | Verificar remitente y DNS. Publicación y escrituras reales requieren autorización explícita |
 
