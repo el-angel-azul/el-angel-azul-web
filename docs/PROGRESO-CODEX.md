@@ -1104,3 +1104,7 @@ del importador y 41 escenarios del panel en Chromium con datos ficticios.
 ### Anulaciones históricas sin fecha de anulación
 
 Cartera muestra estos cobros en una sección separada, filtrada por la fecha del cobro original. Quedan fuera del total de anulaciones registradas en el período. El detalle CSV conserva vacía la fecha de anulación. Chromium y PostgreSQL temporal aprobaron los 23 casos de Cuentas.
+
+### Contratos pendientes de control de Liberados
+
+El filtro del listado de contratos muestra los activos cuya fecha de control ya llegó según la regla y que siguen sin confirmación. Usa la misma fecha de salida que la ficha del contrato. Chromium con PostgreSQL temporal verificó la exclusión previa al control, la aparición cuando corresponde y la salida del listado al confirmar. El seguimiento programado permanece pendiente.

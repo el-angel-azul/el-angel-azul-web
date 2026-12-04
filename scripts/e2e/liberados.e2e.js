@@ -40,6 +40,7 @@ async function run(){
     const today=require('../../lib/student-delinquency').todayInCordoba();
     await pool.query('update viajes set fecha_salida=$2::date+90 where id=$1',[contract.viaje_id,today]);
     const path=origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+contract.id;
+    const queuePath=origin+'/admin/#/admin/atencion?vista=cuenta-grupal&seccion=liberados&pendiente=liberados';
     const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
     await admin.goto(path);
     const benefits=admin.locator('[data-group-benefits]');
@@ -52,8 +53,11 @@ async function run(){
     await benefits.getByText(/Podés confirmar los cupos desde el/).waitFor();
     assert.equal(await benefits.locator('[data-benefit-confirm]').count(),0);
 
+    await admin.goto(queuePath);
+    await admin.getByText('No hay contratos con estos filtros.',{exact:true}).waitFor();
     await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,today]);
     await admin.reload();
+    await admin.getByRole('link',{name:'66727',exact:true}).click();
     const confirmation=benefits.locator('[data-benefit-confirm]');
     await confirmation.getByRole('checkbox').check();
     await confirmation.getByRole('button').click();
@@ -64,6 +68,10 @@ async function run(){
     await assignment.getByRole('button').click();
     await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await assignment.count(),0);
+    await admin.goto(queuePath);
+    await admin.getByText('No hay contratos con estos filtros.',{exact:true}).waitFor();
+    await admin.goto(path);
+    await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
 
     const register=benefits.getByRole('button',{name:'Registrar control'});
     await register.click();

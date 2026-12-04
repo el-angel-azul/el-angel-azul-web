@@ -429,7 +429,7 @@
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
-              <label>Configuración<select name="pendiente">${options({'':'Todas',numeracion:'Sin numeración individual',mora:'Sin cobertura de mora para hoy'},filters.get('pendiente'))}</select></label>
+              <label>Configuración<select name="pendiente">${options({'':'Todas',numeracion:'Sin numeración individual',mora:'Sin cobertura de mora para hoy',liberados:'Control de liberados pendiente'},filters.get('pendiente'))}</select></label>
               <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
             ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros','Estado de cuenta'],rows):'<p>No hay contratos con estos filtros.</p>'}
             ${pager(params,data.next)}</section>`)) return;
