@@ -9,6 +9,7 @@ const db=require('../../lib/db'),documents=require('../../lib/documents'),bundle
  const pool=await require('../helpers/pglite-pool').crearPoolLocal();db.__test.setPool(pool);
  const storage=bundle.createMemoryStorage();documents.__test.setStorage(storage.forBucket('documentos'));
  const fixture=await require('../helpers/revisions-local-fixture').seedLocalRevisionsTarget(pool);
+ fixture.historia.movimientos.push({tipo:'acreditacion',clave:'acreditacion-original',pagoClave:'cobro-anterior',registradoEn:'2024-01-20T12:00:00.000Z',operadorOriginal:'Operador bancario ficticio',cuenta:'Cuenta reservada ficticia',referenciaExtracto:'Extracto reservado ficticio',fechaAcreditacion:'2024-01-19',moneda:'ARS',monto:'40',procedencia:{fuente:'Extracto ficticio',referencia:'Folio privado ficticio'}});
  const pdf=await PDFDocument.create();pdf.addPage().drawText('Documento ficticio original de revisiones');
  const bytes=Buffer.from(await pdf.save());
  const uploaded=await documents.upload('contratos',fixture.contractId,{id:randomUUID(),nombre:'Documento ficticio.pdf',mime:'application/pdf',tipo:'contrato_firmado',contenidoBase64:bytes.toString('base64')},'admin');
@@ -20,6 +21,7 @@ const db=require('../../lib/db'),documents=require('../../lib/documents'),bundle
  const liveUnchanged=async()=>{
   assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,0);
   assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
+  assert.equal((await pool.query('select count(*)::int as n from conciliaciones_transferencia')).rows[0].n,0);
   assert.equal((await pool.query('select plan_pago_id from pasajeros where id=$1',[fixture.passengerId])).rows[0].plan_pago_id,fixture.originalPlan);
   assert.deepEqual(await storage.forBucket('documentos').get(documentPath),bytes);
  };
@@ -45,7 +47,8 @@ const db=require('../../lib/db'),documents=require('../../lib/documents'),bundle
   await page.getByLabel('Identificador de lote').fill('revisiones-panel-ficticio');await setSource(source);await submit.click();
   const success=page.locator('[data-import-success]'),status=page.locator('[data-import-status]');
   await success.getByRole('button',{name:'Descargar copia del ensayo',exact:true}).waitFor();
-  assert.equal(await success.locator('dd').allTextContents().then(values=>values.join(',')),'2,4,2,1');
+  assert.equal(await success.locator('dd').allTextContents().then(values=>values.join(',')),'2,4,2,1,1');
+  assert.match(await success.innerText(),/Acreditaciones\s+1/);
   assert.deepEqual(Object.keys(payloads[0]).sort(),['historia','lote']);
   const saveCopy=async name=>{const pending=page.waitForEvent('download');await success.getByRole('button',{name:'Descargar copia del ensayo',exact:true}).click();const d=await pending;assert.match(d.suggestedFilename(),/\.eaa-local\.gz$/);const file=path.join(dir,name);await d.saveAs(file);return file;};
   const output=await saveCopy('primera.eaa-local.gz'),outputBytes=fs.readFileSync(output);
@@ -56,6 +59,7 @@ const db=require('../../lib/db'),documents=require('../../lib/documents'),bundle
    assert.equal((await restored.pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,2);
    assert.equal((await restored.pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,2);
    assert.deepEqual(await restored.storage.forBucket('documentos').get(documentPath),bytes);
+   assert.equal((await restored.pool.query('select count(*)::int as n from conciliaciones_transferencia')).rows[0].n,1);
   }finally{await restored.pool.close();}};
   await verify(output);await liveUnchanged();
   await copy.setInputFiles(output);await submit.click();

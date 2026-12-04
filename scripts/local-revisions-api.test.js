@@ -74,3 +74,21 @@ test('fuentes inválidas, límite, copia corrupta y error tardío no devuelven a
  const forbidden=await request(endpoint,{...payload(),crearPasajeros:true});assert.equal(forbidden.status,400);
  assert.deepEqual(await counts(pool),before);
 });
+
+test('la API conserva una acreditación original entre revisiones sin tocar Caja ni el origen',async()=>{
+ const before=await counts(pool),input=payload();input.lote='api-acreditacion-original';
+ input.historia.movimientos.push({tipo:'acreditacion',clave:'acreditacion-original',pagoClave:'cobro-anterior',registradoEn:'2024-01-20T12:00:00.000Z',operadorOriginal:'Operador bancario ficticio',cuenta:'Cuenta reservada ficticia',referenciaExtracto:'Extracto reservado ficticio',fechaAcreditacion:'2024-01-19',moneda:'ARS',monto:'40',procedencia:{fuente:'Extracto ficticio',referencia:'Folio privado ficticio'}});
+ const raw=JSON.stringify(input),response=await request(endpoint,input);assert.equal(response.status,200);const result=await response.json();assert.equal(result.acreditaciones,1);
+ const {paqueteBase64,...summary}=result;assert.doesNotMatch(JSON.stringify(summary),/reservad|Folio privado|Operador bancario/);
+ const restored=await bundle.restoreLocalBundle(Buffer.from(paqueteBase64,'base64'));
+ try {
+  const {rows:[credit]}=await restored.pool.query('select cuenta,referencia,monto_centavos::text as monto,fecha_acreditacion::text as fecha from conciliaciones_transferencia');
+  assert.deepEqual(credit,{cuenta:'Cuenta reservada ficticia',referencia:'Extracto reservado ficticio',monto:'4000',fecha:'2024-01-19'});
+  assert.equal((await restored.pool.query('select count(*)::int as n from caja_sesiones')).rows[0].n,0);
+  const account=await require('../lib/student-accounts').summaryWithClient(restored.pool,fixture.passengerId);assert.equal(account.saldo_centavos,'6000');
+  assert.deepEqual(restored.storage.entries()[0].bytes,pdfBytes);
+ }finally{await restored.pool.close();}
+ const retry=await request(endpoint,{...input,paqueteBase64});assert.equal(retry.status,200);assert.equal((await retry.json()).reaplicado,true);
+ const changed=structuredClone(input);changed.historia.movimientos.at(-1).monto='40.01';assert.equal((await request(endpoint,{...changed,paqueteBase64})).status,409);
+ assert.deepEqual(await counts(pool),before);assert.equal((await pool.query('select count(*)::int as n from conciliaciones_transferencia')).rows[0].n,0);assert.equal(JSON.stringify(input),raw);
+});

@@ -100,3 +100,10 @@ test('exportar lista autorizada muestra revisión y filas tipadas sin volcar otr
  const bad=await insert('reporte','exportar',{reporte:'lista_autorizada',filas:privateValue,corte:privateValue,filtros:{exportarRevision:privateValue},pasajeros:privateValue});
  const malformed=await(await request('?registro='+bad)).json();assert.equal(malformed.eventos[0].resumen,'Lista autorizada de salida');assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
 });
+
+test('numeraciones y acreditaciones muestran solo contadores tipados, sin números ni extractos privados',async()=>{
+ const id=await insert('importacion_numeracion_historica_local','aplicar',{lote:'numeraciones-ficticias',resumen:{clientes_creados:1,clientes_existentes:0,individuales_creados:1,individuales_existentes:0,series_ausentes:2},fuente:privateValue,snapshot:privateValue,numero:privateValue});
+ const all=await(await request('?entidad=importaciones_locales&accion=aplicar')).json();const event=all.eventos.find(e=>e.entidad_id===id);assert.ok(event);assert.equal(event.resumen,'Lote: numeraciones-ficticias · Clientes creados: 1 · Clientes existentes: 0 · Contratos individuales creados: 1 · Contratos individuales existentes: 0 · Series ausentes: 2');assert.doesNotMatch(JSON.stringify(all),new RegExp(privateValue));
+ const invalid=await insert('importacion_numeracion_historica_local','aplicar',{lote:{dato:privateValue},resumen:{clientes_creados:privateValue,clientes_existentes:-1,individuales_creados:1.5,individuales_existentes:['1'],series_ausentes:'2'},fuente:privateValue});const malformed=await(await request('?registro='+invalid)).json();assert.equal(malformed.eventos[0].resumen,null);assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
+ const credit=await insert('importacion_revisiones_local','aplicar',{lote:'con-acreditacion',resumen:{acreditaciones:1},procedencia:privateValue});const credited=await(await request('?registro='+credit)).json();assert.equal(credited.eventos[0].resumen,'Lote: con-acreditacion · Acreditaciones: 1');assert.doesNotMatch(JSON.stringify(credited),new RegExp(privateValue));
+});
