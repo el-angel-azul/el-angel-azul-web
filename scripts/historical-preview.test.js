@@ -31,6 +31,32 @@ test('la plantilla vacía se distingue de una previsualización con cuentas',()=
   assert.equal(preview(workbook(),xlsx).estado,'previsualizado');
 });
 
+test('la numeración histórica permite un cliente en varios contratos y detecta asignaciones incompatibles',()=>{
+  const input=workbook();
+  const [headers,first]=input.Sheets.PASAJEROS;
+  headers.push('contrato_individual','numero_cliente');
+  first.push('CON-1-01','00021');
+  const second=['CON-2','12345678','dni','GR-1','V-1','','CON-2-01','00021'];
+  input.Sheets.PASAJEROS.push(second);
+  input.Sheets.CUOTAS.push(['CON-2','12345678','1','100,01','28/02/2026','pendiente']);
+  assert.equal(preview(input,xlsx).estado,'previsualizado');
+  second[7]='00022';
+  assert.deepEqual(preview(input,xlsx).observaciones.map(row=>[row.fila,row.motivo]),[
+    [2,'Una persona tiene más de un número de cliente'],
+    [3,'Una persona tiene más de un número de cliente']
+  ]);
+  second[1]='23456789';
+  input.Sheets.CUOTAS[2][1]=second[1];
+  second[6]=first[6];
+  second[7]=first[7];
+  const report=preview(input,xlsx);
+  assert.equal(report.estado,'requiere_revision');
+  assert.deepEqual(report.observaciones.map(row=>row.fila),[2,2,3,3]);
+  assert.equal(report.observaciones.filter(row=>row.motivo.startsWith('Contrato individual')).length,2);
+  assert.equal(report.observaciones.filter(row=>row.motivo.startsWith('Número de cliente')).length,2);
+  assert.ok(!JSON.stringify(report).includes('00021'));
+});
+
 test('la previsualización detecta fórmulas y errores con su celda exacta',()=>{
   const input=workbook();
   input.Sheets.PAGOS.D2={t:'n',v:50.01,f:'A1'};

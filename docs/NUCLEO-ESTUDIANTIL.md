@@ -112,7 +112,8 @@ documentos ni identificadores de pasajeros.
 
 En PASAJEROS podés incluir las columnas opcionales `contrato_individual` y
 `numero_cliente`. Conservá la numeración original como texto. El contraste
-informa qué campo difiere, sin publicar los identificadores.
+informa qué campo difiere, sin publicar los identificadores. La vista previa
+marca asignaciones incompatibles aunque se ejecute sin una copia de la base.
 
 ```sh
 node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json

@@ -131,6 +131,26 @@ function previewTables(tables) {
 
   const groups=unique(tables.VIAJES_GRUPOS,groupKey,row=>row.viaje_codigo&&row.grupo_codigo);
   const passengers=unique(tables.PASAJEROS,passengerKey,row=>row.contrato_codigo&&/^\d{7,8}$/.test(row.pasajero_dni));
+  const numbered=[...passengers.values()];
+  function flagNumberConflicts(rows,identifier,owner,motivo) {
+    const assignments=new Map();
+    for(const row of rows) {
+      const number=identifier(row);
+      if(!assignments.has(number)) assignments.set(number,[]);
+      assignments.get(number).push(row);
+    }
+    for(const assigned of assignments.values()) {
+      if(new Set(assigned.map(owner)).size>1) {
+        for(const row of assigned) flag(row,motivo);
+      }
+    }
+  }
+  const personKey=row=>key(row.pasajero_tipo_doc.toUpperCase(),row.pasajero_dni);
+  const clients=numbered.filter(row=>row.numero_cliente);
+  flagNumberConflicts(numbered.filter(row=>row.contrato_individual),
+    row=>row.contrato_individual,passengerKey,'Contrato individual asignado a más de un pasajero');
+  flagNumberConflicts(clients,row=>row.numero_cliente,personKey,'Número de cliente asignado a más de una persona');
+  flagNumberConflicts(clients,personKey,row=>row.numero_cliente,'Una persona tiene más de un número de cliente');
   const quotas=unique(tables.CUOTAS,row=>key(passengerKey(row),row.cuota_numero),
     row=>row.contrato_codigo&&row.pasajero_dni&&/^[1-9]\d*$/.test(row.cuota_numero));
   const balances=new Map();
@@ -447,6 +467,7 @@ function templateWorkbook(xlsx) {
     ['Ingresá importes numéricos, sin fórmulas, o texto decimal sin separador de miles.'],
     ['Usá fechas de Excel, AAAA-MM-DD o DD/MM/AAAA.'],
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
+    ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
@@ -456,8 +477,9 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
+  const optionalHeaders={CUOTAS:secondHeaders,PASAJEROS:numberHeaders};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
-    const headers=name==='CUOTAS'?[...requiredHeaders,...secondHeaders]:requiredHeaders;
+    const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
     sheet['!cols']=headers.map(header=>({wch:Math.max(18,header.length+3)}));
     xlsx.utils.book_append_sheet(workbook,sheet,name);
