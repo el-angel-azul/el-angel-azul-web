@@ -236,6 +236,26 @@ async function capture(page,name) {
     } finally {resume();await page.unroute(sheet,intercept);}
   });
 
+  await caso('El tablero muestra contratos por completar y lleva a la próxima reunión comercial',async()=>{
+    const opportunity=crypto.randomUUID();
+    await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor)
+      select $1,id,'Oportunidad del tablero','admin' from colegios where nombre='Escuela Normal de Prueba con Nombre Extenso'`,[opportunity]);
+    await pool.query(`insert into reuniones_comerciales(id,oportunidad_id,fecha_hora,lugar) values($1,$2,now()+interval '3 days','Reunión en la escuela')`,
+      [crypto.randomUUID(),opportunity]);
+    const {rows:[drafts]}=await pool.query(`select count(*)::int as total from contratos c join viajes v on v.id=c.viaje_id
+      where c.estado='borrador' and v.categoria in ('estudiantil','mixto')`);
+    // El caso anterior deja la página en #/admin: recargar trae los datos recién insertados.
+    await page.goto(base+'/admin/#/admin');
+    await page.reload();
+    await page.getByRole('heading',{name:'Inicio estudiantil'}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Contratos por completar'}).getAttribute('aria-description'),String(drafts.total));
+    const meetings=page.locator('section:not(.admin-overview)').filter({has:page.getByRole('heading',{name:'Próximas reuniones'})});
+    await meetings.getByText('Reunión en la escuela · admin').waitFor();
+    await meetings.getByRole('link',{name:/Oportunidad del tablero · Escuela Normal de Prueba/}).click();
+    await page.waitForURL(url=>new URL(url).hash==='#/admin/comercial?id='+opportunity);
+    await page.getByRole('heading',{name:'Oportunidad del tablero'}).waitFor();
+  });
+
   await caso('Filtrar desde el menú conserva la sección activa y el destino',async()=>{
     const paths=[
       ['/admin/atencion?vista=pasajeros&seccion=cuenta','Buscar','cuenta','Estados de cuenta individuales'],

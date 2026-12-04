@@ -17,6 +17,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-03 | Configuración: pantallas sin función (sucursales, medios de pago, cuentas financieras, plantillas, automatizaciones, importaciones) | Pendiente; varias son compartidas con A | — |
 | B-04 | Buscador global del panel | Hecho | `global-search.test.js`, `buscador.e2e.js` 3/3 |
 | B-06 | Reportes comerciales y operativos: exportación a Excel con fecha de corte y filtros | Hecho | `report-export.test.js`, `comercial.e2e.js`, `operaciones.e2e.js` 5/5 |
+| B-07 | Dashboard general: contratos por completar y próximas reuniones | Hecho | `student-dashboard.test.js`, `admin-workspace.e2e.js` 82/82 |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -47,3 +48,9 @@ auditoría del 04/12 contra el plan maestro.
   (tope 5000 contratos y 2000 salidas; si se supera, pide acotar filtros). La
   primera hoja del archivo lista la fecha de corte y los filtros. Sin
   migración. 363/363 Node, 23/23 Chrome.
+- 04/12: B-07. El plan (p. 23) pide en el Dashboard general reuniones y
+  contratos por completar. `GET /api/admin/inicio-estudiantil` suma
+  `contratos_por_completar` (contratos estudiantiles en borrador, el mismo
+  criterio que «Contratos pendientes» del menú) y `reuniones` (las cinco
+  próximas programadas, con enlace a su oportunidad). Sin migración. Los
+  indicadores financieros del tablero no se tocaron. 364/364 Node, 23/23 Chrome.
