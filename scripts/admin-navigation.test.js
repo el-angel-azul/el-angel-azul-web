@@ -43,3 +43,20 @@ test('Administración y Agencia conservan las páginas existentes de pasajeros y
     assert.equal(categories.some(category=>category.id==='configuracion'),role==='admin');
   }
 });
+
+test('cada perfil puede abrir todos los destinos que muestra su menú',async()=>{
+  const module=await navigation;
+  const app=fs.readFileSync(path.join(__dirname,'../assets/js/app.js'),'utf8');
+  const start=app.indexOf('const adminRoleHome =');
+  const end=app.indexOf('let adminSession',start);
+  const canAccess=require('node:vm').runInNewContext(app.slice(start,end)+'adminCanAccessPath;');
+  for(const role of ['admin','agencia','atencion','caja','vendedor','operaciones']) {
+    for(const unit of module.availableUnits(role)) {
+      for(const item of linksFor(module,unit,role)) {
+        if(!item.href) continue;
+        const route=item.href.split('?')[0];
+        assert.ok(canAccess(route,role),`${role} · ${unit} · ${item.title} · ${item.href}`);
+      }
+    }
+  }
+});

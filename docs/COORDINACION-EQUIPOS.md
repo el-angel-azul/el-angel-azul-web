@@ -394,3 +394,11 @@ hilos de revisión en línea. El cotejo de las adaptaciones de ambos PR y
 las cinco suites relacionadas con #83 están registrados en la auditoría.
 
 Codex reservó 0076 para registrar el contexto de fechas de las liquidaciones de baja. La migración no reconstruye fechas para liquidaciones anteriores. Verificada únicamente en PostgreSQL temporal.
+
+El cotejo posterior confirmó las mismas puntas de los PR #83 (6d97b2d)
+y #84 (db7e98f). La rama integrada adopta la espera del panel nuevo antes
+de medir la navegación de Franco. Para las listas de salida usa su propia
+huella de identidades y condiciones, que también detecta cambios de
+documentación. Se incorporó la comprobación transversal del menú contra
+las rutas permitidas de los seis perfiles y se repitieron las suites del
+panel y del directorio, incluido el buscador.

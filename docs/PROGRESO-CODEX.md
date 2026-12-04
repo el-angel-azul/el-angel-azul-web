@@ -1050,3 +1050,10 @@ el panel de Bajas muestra ambas referencias para que Administración
 pueda revisar la cláusula y los importes. Chromium y PostgreSQL temporal
 comprobaron que el aviso aparece al reprogramar y desaparece al preparar
 una revisión con la nueva fecha.
+
+### Cotejo de Franco y menú por perfil
+
+La prueba de navegación comprueba todos los destinos visibles en ambas
+unidades para los seis perfiles. Pasaron los cuatro casos de navegación
+y las dos suites de Chromium del panel y directorio. Los PR #83 y #84
+siguen en las mismas revisiones cotejadas.
