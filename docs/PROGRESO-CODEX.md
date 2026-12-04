@@ -1360,3 +1360,11 @@ cálculo de mora compartido con Atención. Pasaron 53 pruebas de API y
 las suites Alta presencial, Atención de mora y Operaciones en Chromium
 y PostgreSQL temporal. El recorrido comprobó saldos del mismo grupo
 hasta el cierre y el acceso operativo sin importes.
+
+### Descarga de la revisión autorizada
+
+Operaciones exporta el CSV de la revisión elegida y registra operador,
+contingente, revisión y cantidad de filas. Chromium con PostgreSQL
+temporal comprobó que una revisión desactualizada conserva el apellido
+autorizado, que el archivo omite importes y que la API rechaza revisiones
+inválidas o inexistentes. Pasaron los cuatro casos de Operaciones.

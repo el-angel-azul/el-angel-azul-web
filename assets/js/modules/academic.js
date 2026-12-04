@@ -116,6 +116,7 @@
               · ${saved.pasajeros.length} pasajeros · ${saved.pendientes} con pendientes
               ${data.vigente===false?' · Lista desactualizada':''}</p>
               ${saved.observaciones?`<p>${escape(saved.observaciones)}</p>`:''}
+              <button type="button" data-export-authorized-list>Descargar revisión autorizada en CSV</button><p role="status" data-export-authorized-status></p>
               <details><summary>Ver pasajeros de la revisión autorizada</summary>${renderRows(saved.pasajeros)}</details>`
               :'<p>Todavía no se autorizó una lista.</p>'}
             ${data.salida.activo&&data.actual.length?`<h4>Lista actual</h4><p>${data.actual.length} pasajeros activos · ${pending} con pendientes</p>
@@ -128,6 +129,26 @@
               </form>`:''}`:''}
             <button type="button" data-list-refresh>Actualizar lista</button>`;
           panel.querySelector('[data-list-refresh]').onclick=()=>refresh();
+          const exportButton=panel.querySelector('[data-export-authorized-list]');
+          if(exportButton) exportButton.onclick=async()=>{
+            const status=panel.querySelector('[data-export-authorized-status]');
+            exportButton.disabled=true;
+            try {
+              const [snapshot,csv]=await Promise.all([
+                request(path+'?exportarRevision='+saved.revision),import('/assets/js/modules/financial-csv.js')
+              ]);
+              if(!exportButton.isConnected) return;
+              csv.downloadCsv(`lista-autorizada-${id}-rev-${saved.revision}.csv`,[
+                ['Salida','Revisión','Pasajero','Control de salida','Motivos'],
+                ...snapshot.autorizacion.pasajeros.map(row=>[snapshot.salida.nombre,saved.revision,
+                  [row.nombre,row.apellido].filter(Boolean).join(' '),control[row.control],
+                  row.motivos_control.map(reason=>controlReasons[reason]).filter(Boolean).join(' · ')
+                ].map(csv.csvText))
+              ]);
+              show(status,'Revisión descargada.');
+            } catch(error) { if(exportButton.isConnected) show(status,error); }
+            finally { exportButton.disabled=false; }
+          };
           const form=panel.querySelector('[data-authorize-list]');
           if(!form) return;
           let attempt;

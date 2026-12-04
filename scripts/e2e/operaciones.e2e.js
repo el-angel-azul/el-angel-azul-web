@@ -491,6 +491,21 @@ async function run(){
     await pool.query("update personas set apellido='Apellido actualizado ficticio' where id=$1",[rename.id]);
     await listPanel.getByRole('button',{name:'Actualizar lista'}).click();
     await listPanel.getByText(/Lista desactualizada/).waitFor();
+    const approvedDownload=page.waitForEvent('download');
+    await listPanel.getByRole('button',{name:'Descargar revisión autorizada en CSV'}).click();
+    const approvedFile=await approvedDownload;
+    assert.match(approvedFile.suggestedFilename(),/-rev-1\.csv$/);
+    const approvedCsv=fs.readFileSync(await approvedFile.path(),'utf8');
+    assert.match(approvedCsv,/Apellido corregido ficticio/);
+    assert.doesNotMatch(approvedCsv,/Apellido actualizado ficticio|Saldo/);
+    const {rows:[authorizedExportEvent]}=await pool.query(`select actor_username,detalle from eventos_administrativos
+      where entidad_id=$1 and entidad='reporte' and detalle->>'reporte'='lista_autorizada'`,[departure.id]);
+    assert.equal(authorizedExportEvent.actor_username,'agente4');
+    assert.deepEqual(authorizedExportEvent.detalle.filtros,{exportarRevision:'1'});
+    assert.equal(authorizedExportEvent.detalle.filas,(await (await context.request.get(listEndpoint)).json()).autorizacion.pasajeros.length);
+    assert.equal((await context.request.get(listEndpoint+'?exportarRevision=0')).status(),400);
+    assert.equal((await context.request.get(listEndpoint+'?exportarRevision=999')).status(),404);
+
 
     const agency=await browser.newContext();
     try {
