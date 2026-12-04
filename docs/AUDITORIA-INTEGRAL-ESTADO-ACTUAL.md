@@ -1004,3 +1004,7 @@ Chrome verificó que imputar el total deja la cuota sin recargo simulado y que a
 ### Diagnóstico local de padrones históricos
 
 El modo padrón puede guardar un informe JSON si falta o se duplica una columna obligatoria. La prueba con un CSV ficticio verificó el diagnóstico antes de restaurar la copia, sin divulgar los valores de entrada. Pasaron las 15 pruebas de previsualización histórica. Q-14 sigue parcial hasta verificar la carga histórica autorizada.
+
+### Reversiones en la conciliación histórica
+
+El cotejo local verifica estado e imputación de cobros confirmados y anulados. La prueba con PGlite confirmó la coincidencia de una anulación, detectó si el archivo la marcaba como confirmada o la omitía y comprobó que la reversión no incrementa lo cobrado. Pasaron las 15 pruebas históricas con archivos ficticios. La conciliación de los originales autorizados sigue pendiente.

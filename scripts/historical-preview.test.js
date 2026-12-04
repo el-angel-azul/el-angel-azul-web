@@ -197,6 +197,26 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     const passengerHeaders=input.Sheets.PASAJEROS[0];
     passengerHeaders.push('contrato_individual','numero_cliente');
     original.push('66727-01','43187');
+    const annulled=['66727','45996701','11/07/2027','35','Efectivo','anulado',''];
+    const {rows:[reversal]}=await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username)
+      select gen_random_uuid(),p.id,'2027-07-11',3500,'efectivo','Cobro ficticio por anular','admin'
+      from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701' returning id`);
+    const ledger=require('../lib/payments-ledger');
+    const reversalDetail=(await ledger.list()).find(row=>row.id===reversal.id);
+    await ledger.annul(reversal.id,{motivo:'Prueba de conciliación',version:reversalDetail._version},'admin');
+    input.Sheets.PAGOS.push(annulled);
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    annulled[5]='confirmado';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[{
+      fila:3,estado:'estado_del_cobro_distinto',estado_archivo:'confirmado',estado_base:'anulado'
+    }]);
+    annulled[5]='anulado';
+    input.Sheets.PAGOS.pop();
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[{
+      estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-11',monto_base_centavos:'3500',
+      medio_base:'efectivo',estado_base:'anulado',cantidad:1
+    }]);
+    input.Sheets.PAGOS.push(annulled);
     const numbered=await check();
     assert.equal(numbered.contraste.estado,'sin_diferencias');
     assert.deepEqual(numbered.contraste.resultados[0].numeracion,{estado:'coincide'});
@@ -260,7 +280,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.deepEqual(changedMedium.cobros,{estado:'distinto',diferencias:[
       {fila:2,estado:'cobro_sin_coincidencia_en_base'},
       {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',
-        medio_base:'efectivo',cantidad:1}
+        medio_base:'efectivo',estado_base:'confirmado',cantidad:1}
     ]});
     input.Sheets.PAGOS[1][4]='Efectivo';
     input.Sheets.PAGOS[1][3]='670000';
@@ -268,14 +288,14 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       fila:2,estado:'totales_distintos',vinculo:{estado:'coincide'},total_base_centavos:'135000000',cobrado_base_centavos:'67500000',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},
       cobros:{estado:'distinto',diferencias:[
         {fila:2,estado:'cobro_sin_coincidencia_en_base'},
-        {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',medio_base:'efectivo',cantidad:1}
+        {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',medio_base:'efectivo',estado_base:'confirmado',cantidad:1}
       ]}
     });
     input.Sheets.PASAJEROS.push(['CON-DOC-INVALIDO','no-dni','DNI','GR-1','V-1','100']);
     assert.equal((await check()).contraste.resumen.filas_sin_cuenta_comparable,1);
     original[2]='Pasaporte';
     assert.equal((await check()).contraste.resultados[0].estado,'tipo_documento_no_contrastado');
-    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);
+    assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,2);
   } finally {
     await pool.close();
   }

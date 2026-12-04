@@ -268,7 +268,7 @@ function previewTables(tables) {
     installments.set(id,{row,amount,assigned:0n});
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
-    paymentMedium(row.pago_medio),row.cuota_asociada),row=>row.contrato_codigo&&row.pasajero_dni);
+    paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado),row=>row.contrato_codigo&&row.pasajero_dni);
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
@@ -350,10 +350,10 @@ function comparePayments(source,stored) {
     const amount=cents(row.pago_monto)?.toString();
     const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
       medio:paymentMedium(row.pago_medio)});
-    const index=remaining.get(id)?.findIndex(item=>row.cuota_asociada
+    const index=remaining.get(id)?.findIndex(item=>item.estado===row.pago_estado && (row.cuota_asociada
       ? item.imputaciones.length===1 &&
         String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
-      : item.imputaciones.length===0);
+      : item.imputaciones.length===0));
     if (index>=0) take(id,index);
     else unmatched.push({row,id});
   }
@@ -362,14 +362,22 @@ function comparePayments(source,stored) {
       differences.push({fila:row.fila,estado:'cobro_sin_coincidencia_en_base'});
       continue;
     }
-    const match=take(id,0);
+    const sameStatus=remaining.get(id).findIndex(item=>item.estado===row.pago_estado);
+    const match=take(id,Math.max(sameStatus,0));
+    if(sameStatus<0) {
+      differences.push({fila:row.fila,estado:'estado_del_cobro_distinto',
+        estado_archivo:row.pago_estado,estado_base:match.estado});
+      continue;
+    }
     differences.push({fila:row.fila,estado:'imputacion_distinta',
       cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones});
   }
   for (const rows of remaining.values()) {
     const [row]=rows;
-    differences.push({estado:'cobro_sin_coincidencia_en_archivo',
-      fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,cantidad:rows.length});
+    const byStatus=new Map();
+    for(const item of rows) byStatus.set(item.estado,(byStatus.get(item.estado)||0)+1);
+    for(const [status,count] of byStatus) differences.push({estado:'cobro_sin_coincidencia_en_archivo',
+      fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,estado_base:status,cantidad:count});
   }
   return differences;
 }
@@ -435,7 +443,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
   for (const row of tables.PAGOS) {
     const id=passengerKey(row);
     if (alertsBySheet.get('PAGOS')?.has(row.fila)) invalidPayments.add(id);
-    if (row.pago_estado!=='confirmado') continue;
+    if (!['confirmado','anulado'].includes(row.pago_estado)) continue;
     if (!payments.has(id)) payments.set(id,[]);
     payments.get(id).push(row);
   }
@@ -459,8 +467,8 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
     left join lateral (
-      select sum(pm.monto_centavos) as pagado,
-        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,
+      select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
+        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,
           'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
       from pagos_manuales pm
       left join lateral (
@@ -469,7 +477,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
         from imputaciones_pagos i join cuotas_pasajeros cuota on cuota.id=i.cuota_id
         where i.pago_id=pm.id and cuota.cuenta_id=a.id
       ) imputadas on true
-      where pm.pasajero_id=p.id and pm.estado='confirmado' and pm.moneda=a.moneda
+      where pm.pasajero_id=p.id and pm.estado in ('confirmado','anulado') and pm.moneda=a.moneda
     ) cobros on true
     left join lateral (
       select jsonb_agg(jsonb_build_object('numero',q.numero,'monto',q.monto_centavos::text,'fecha',q.vencimiento::text,
