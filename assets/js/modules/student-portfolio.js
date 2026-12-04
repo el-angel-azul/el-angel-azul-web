@@ -82,7 +82,7 @@ export async function mountPortfolio(root,params) {
       ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cartera por contrato">
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
         <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
-        <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
+        <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas?`<a href="#/admin/atencion?${esc(new URLSearchParams({vista:'mora',contrato:row.id}))}">${row.con_vencidas}<span class="sr-only"> con cuotas vencidas del contrato ${esc(row.codigo_contrato)}</span></a>`:'0'}</td>
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>

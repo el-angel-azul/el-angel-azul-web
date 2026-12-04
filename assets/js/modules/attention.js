@@ -148,7 +148,8 @@
           ${pager(params,data.next,20)}`))return;
         content.querySelector('form').onsubmit=event=>{event.preventDefault();location.hash=link('bajas',Object.fromEntries(new FormData(event.currentTarget))).split('#')[1];};
       }else if(view==='mora'){
-        const query = new URLSearchParams({q:params.get('q')||'',offset:params.get('offset')||'0'});
+        const contract=params.get('contrato')||'';
+        const query = new URLSearchParams({q:params.get('q')||'',offset:params.get('offset')||'0',contrato:contract});
         const data = await request(API+'/mora?'+query);
         const states = {suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Rehabilitación pendiente de Caja',
           cuotas_vencidas:'Cuotas vencidas',sin_regla:'Vencida · sin regla de mora',calendario_incompleto:'Vencida · falta calendario'};
@@ -164,12 +165,13 @@
           <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a>
             <small><a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">Ver o anotar seguimiento</a></small></td></tr>`);
         if(!show(`<div class="at-page-head"><div><h1>Seguimiento de mora</h1><p>Consultá cuotas vencidas y casos pendientes de rehabilitación por Caja.</p></div></div>
+          ${contract?`<p class="at-notice">Contrato seleccionado${data.rows[0]?.codigo_contrato?' · '+esc(data.rows[0].codigo_contrato):''}. <a href="${link('mora',{q:query.get('q')})}">Ver todos los contratos</a></p>`:''}
           <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label><button type="submit" class="at-button admin-filter-button">Buscar</button></form>
           ${rows.length?table(['Pasajero','Estado','Saldo de cuotas vencidas','Última nota','Acciones'],rows):'<div class="at-empty"><h2>No hay casos para revisar en esta página</h2></div>'}
           ${pager(params,data.next,20)}`))return;
         content.querySelector('form').onsubmit=event=>{
           event.preventDefault();
-          location.hash=link('mora',{q:new FormData(event.currentTarget).get('q')}).split('#')[1];
+          location.hash=link('mora',{q:new FormData(event.currentTarget).get('q'),...(contract?{contrato:contract}:{})}).split('#')[1];
         };
       }else if(['fichas','pasajeros'].includes(view)&&!params.get('id')){
         const query=new URLSearchParams({q:params.get('q')||'',offset:params.get('offset')||'0',...(view==='fichas'?{estado:params.get('estado')||''}:{pendiente:params.get('pendiente')||'',contrato:params.get('contrato')||''})});

@@ -1,6 +1,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ADMIN_PASSWORD:'Prueba-local-cartera-mora-42',
   EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42'
 });
 const assert=require('node:assert/strict');
@@ -38,10 +39,30 @@ async function run(){
     page.setDefaultTimeout(8000);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    await page.goto(origin+'/admin/#/admin/atencion?vista=mora');
+    const manager=await browser.newContext();
+    await manager.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    try {
+      const adminLogin=await manager.request.post(origin+'/api/admin/login',{
+        headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}
+      });
+      assert.equal(adminLogin.status(),200);
+      const portfolio=await manager.newPage();
+      portfolio.setDefaultTimeout(8000);
+      await portfolio.goto(origin+'/admin/#/admin/pagos?informe=cartera&q=66727');
+      await portfolio.getByRole('link',{name:/con cuotas vencidas del contrato 66727/}).click();
+      await portfolio.getByText(/Contrato seleccionado · 66727/).waitFor();
+    } finally {
+      await manager.close();
+    }
+    const wrongContract=await context.request.get(origin+'/api/admin/atencion/mora?contrato='+require('node:crypto').randomUUID());
+    assert.deepEqual((await wrongContract.json()).rows,[]);
+    await page.goto(origin+'/admin/#/admin/atencion?vista=mora&contrato='+contract.contrato_id);
+    await page.getByText(/Contrato seleccionado · 66727/).waitFor();
     await page.getByRole('heading',{name:'Seguimiento de mora'}).waitFor();
     await page.getByRole('searchbox').fill('Bruno');
     await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('q')==='Bruno');
+    assert.match(page.url(),new RegExp('contrato='+contract.contrato_id));
     const row=page.getByRole('row').filter({hasText:'Bruno'});
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     await row.getByText('1 cuota',{exact:true}).waitFor();

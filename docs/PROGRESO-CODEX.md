@@ -576,3 +576,10 @@ Se separan los cobros del período, el saldo actual, las cuotas vencidas,
 el total por vencer y las cuotas próximas del período. Chrome verificó
 los importes al combinar colegio, temporada y fechas. Pasaron los 15
 casos de Cuentas.
+
+### Seguimiento de mora desde la cartera
+
+El contador de cuentas con cuotas vencidas abre el seguimiento del
+contrato exacto. Atención conserva ese filtro al buscar y al avanzar de
+página. Chrome y PostgreSQL temporal comprobaron el acceso desde la
+cartera, la búsqueda por pasajero y la exclusión de otro contrato.
