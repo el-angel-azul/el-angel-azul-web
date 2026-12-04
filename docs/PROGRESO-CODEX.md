@@ -1123,3 +1123,19 @@ del contrato firmado cuando está disponible. Dos pruebas HTTP, para
 viajes estudiantil y mixto, firmaron un contrato ficticio, cambiaron
 después el catálogo y comprobaron que Inicio, el listado y la ficha
 coinciden con la fecha firmada.
+
+### Regresión del circuito tras el control de Liberados
+
+La revisión `f7763b7` pasó el circuito de alta presencial en Chromium con
+PostgreSQL temporal. El escenario conserva el mismo grupo, sus dos
+pasajeros, las cuentas y el historial del cierre. La prueba específica
+de Liberados cubre solicitudes simultáneas y un reintento después de un
+fallo de auditoría, con una sola entrada por control registrado.
+
+Para reproducir la regresión completa, configurar `EAA_XLSX_PATH` con
+la ruta al módulo local de Excel y `E2E_XLSX_PATH` con la ruta a su
+`dist/xlsx.full.min.js`. Las pruebas históricas usan el módulo y las de
+navegador usan también el archivo que sirve como recurso local. Ejecutar
+`npm run check` y `npm run test:e2e` con Playwright disponible.
+`EAA_TEST_POSTGRES_LOCAL=1` selecciona PostgreSQL temporal en las suites
+que admiten ese modo.
