@@ -1457,3 +1457,8 @@ hoja de datos. Chrome abrió ambos archivos generados, cotejó su contenido
 filtrado y comparó la fecha de corte operativa con el evento guardado.
 Pasaron Comercial y Operaciones. Excel usa la biblioteca que ya carga el
 panel y el CSV sigue disponible si la biblioteca no responde.
+
+El reporte de Reservas de Turismo Tradicional incorporó también el Excel
+del PR #84. Chrome verificó el CSV y el XLSX con el filtro de reservas
+confirmadas, un paquete y dos plazas. El XLSX conservó el estado filtrado
+y la fecha de corte del evento de auditoría. Pasó la suite de Turismo.
