@@ -886,3 +886,11 @@ Los reportes prueban la disponibilidad de Excel antes de pedir el archivo
 al servidor. Cuando falta la biblioteca, Operaciones muestra el aviso y
 la auditoría no suma una exportación. Comercial, Operaciones y Reservas
 aprobaron sus suites de Chrome con datos ficticios y ambos formatos.
+
+Configuración → Importaciones reutiliza Auditoría con un filtro fijo al
+abrir. Los lotes aplicados por la herramienta local muestran su
+identificador y los conteos de cuentas, cuotas, cobros e imputaciones.
+Los datos personales y la huella de la fuente quedan fuera del resumen.
+Pasaron las cinco pruebas de importación local y los 86 casos del panel
+en Chrome, incluido el acceso desde el menú móvil. La aplicación del
+lote sigue en la herramienta de copia local.

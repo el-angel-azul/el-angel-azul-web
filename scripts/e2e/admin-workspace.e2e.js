@@ -703,6 +703,19 @@ async function capture(page,name) {
     await rows.filter({hasText:'exportar'}).getByRole('cell',{name:/operativo · 1 filas.*temporada=2027/}).waitFor();
     await rows.filter({hasText:'consultar'}).getByRole('cell',{name:'—',exact:true}).last().waitFor();
     assert.doesNotMatch((await rows.allTextContents()).join(' '),/dato fuera del reporte/);
+    await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
+      values('importacion_historica_local','aplicar','importacion_historica_local',$1::jsonb)`,[
+      JSON.stringify({lote:'ensayo-ficticio',huella:'valor excluido',
+        resumen:{cuentas:1,cuotas:2,cobros:3,imputaciones:4}})
+    ]);
+    const configuration=page.locator('[data-admin-category="configuracion"]');
+    const menuToggle=page.locator('[data-admin-nav-toggle]');
+    if(await menuToggle.getAttribute('aria-expanded')==='false') await menuToggle.click();
+    if(await configuration.getAttribute('open')===null) await configuration.locator('summary').click();
+    await configuration.getByRole('link',{name:'Importaciones',exact:true}).click();
+    await page.getByRole('heading',{name:'Historial de importaciones locales'}).waitFor();
+    await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4'}).waitFor();
+    assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido/);
   });
   await caso('Inicio muestra contratos por completar y enlaza solo reuniones programadas futuras',async()=>{
     const opportunity=require('node:crypto').randomUUID();

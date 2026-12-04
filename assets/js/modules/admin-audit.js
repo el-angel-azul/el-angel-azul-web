@@ -10,7 +10,8 @@ export async function mountAdminAudit(root,params) {
   for(const key of ['entidad','accion','registro','antes']) {
     if(params.get(key)) filters.set(key,params.get(key));
   }
-  root.innerHTML=`<h2>Auditoría</h2>
+  const imports=filters.get('entidad')==='importacion_historica_local';
+  root.innerHTML=`<h2>${imports?'Historial de importaciones locales':'Auditoría'}</h2>
     <form class="at-search">
       <label>Entidad<input name="entidad" maxlength="80" value="${esc(filters.get('entidad'))}" placeholder="Por ejemplo, caja"></label>
       <label>Acción<input name="accion" maxlength="80" value="${esc(filters.get('accion'))}" placeholder="Por ejemplo, cerrar"></label>

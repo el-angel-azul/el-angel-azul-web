@@ -55,14 +55,15 @@ pantalla que administra ese registro.
   llevan a la información disponible en Estado del sistema. Las
   asignaciones de perfiles siguen en la configuración del servidor.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
-  Auditoría conserva su consulta y filtros.
+  Auditoría conserva su consulta y filtros. Importaciones abre el historial
+  de lotes aplicados en una copia local con sus totales agregados.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
 - **Configuración.** Pantallas para medios de pago, cuentas
-  financieras, plantillas documentales, automatizaciones e importaciones.
+  financieras, plantillas documentales, automatizaciones y aplicación de importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 
 La definición de navegación está en
