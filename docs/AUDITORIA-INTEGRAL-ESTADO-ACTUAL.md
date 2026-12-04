@@ -1158,4 +1158,4 @@ Se adaptaron del PR #84 el indicador de contratos en borrador y las cinco
 próximas reuniones programadas. Sus enlaces reutilizan la lista de
 contratos pendientes y el detalle de la oportunidad. Chrome verificó el
 contador, el enlace comercial y la exclusión de reuniones pasadas o
-canceladas. Pasaron los 84 casos del panel.
+canceladas. Con un contrato en borrador por categoría se verificó que el contador y la lista incluyan los estudiantiles y mixtos, y excluyan Turismo Tradicional. Pasaron los 84 casos del panel.

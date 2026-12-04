@@ -696,16 +696,28 @@ async function capture(page,name) {
         (gen_random_uuid(),$1,now()-interval '1 day','Reunión pasada de prueba','programada')`,[opportunity]);
     const {rows:[drafts]}=await pool.query(`select count(*)::int as total from contratos c join viajes v on v.id=c.viaje_id
       where c.estado='borrador' and v.categoria in ('estudiantil','mixto')`);
+    await pool.query(`with trips as (
+      insert into viajes(categoria,titulo,destino,estado) values
+        ('estudiantil','Borrador estudiantil de prueba','Centro','activo'),
+        ('mixto','Borrador mixto de prueba','Centro','activo'),
+        ('turismo','Borrador tradicional de prueba','Centro','activo') returning id,categoria
+    ) insert into contratos(viaje_id,codigo_contrato,estado)
+      select id,'INICIO-'||upper(categoria),'borrador' from trips`);
     await page.goto(base+'/admin/#/admin');
     const pending=page.getByRole('link',{name:'Contratos por completar'});
     await pending.waitFor();
-    assert.equal(await pending.getAttribute('aria-description'),String(drafts.total));
+    assert.equal(await pending.getAttribute('aria-description'),String(drafts.total+2));
     assert.match(await pending.getAttribute('href'),/estado=borrador/);
     const meetings=page.getByRole('region',{name:'Próximas reuniones'});
     await meetings.getByText('Reunión en la escuela · admin').waitFor();
     assert.doesNotMatch(await meetings.innerText(),/cancelada de prueba|pasada de prueba/);
     await meetings.getByRole('link',{name:/Oportunidad del tablero/}).click();
     await page.getByRole('heading',{name:'Oportunidad del tablero'}).waitFor();
+    await page.goto(base+'/admin/#/admin');
+    await pending.click();
+    const contracts=page.getByRole('table').filter({hasText:'INICIO-ESTUDIANTIL'});
+    await contracts.getByText('INICIO-MIXTO',{exact:true}).waitFor();
+    assert.doesNotMatch(await contracts.innerText(),/INICIO-TURISMO/);
   });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
