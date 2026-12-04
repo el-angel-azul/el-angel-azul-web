@@ -847,3 +847,9 @@ Las 15 pruebas de portal en PostgreSQL temporal confirmaron que la invitación s
 El grupo ficticio permitió verificar en Chrome con PostgreSQL temporal que las familias consulten una baja registrada y una refinanciación aplicada, con fecha de registro y último cambio. La vista no expone notas, cláusulas de liquidación ni el nombre de quien autorizó. Las solicitudes se registran presencialmente en Atención. El circuito llegó al cierre del viaje y aprobó 5 de 5 comprobaciones.
 
 198 verificados, 48 parciales y 5 faltantes.
+
+### Tableros y accesos a tareas pendientes
+
+Inicio estudiantil abre la conciliación con los filtros de transferencias estudiantiles pendientes. El enlace de devoluciones dirige a esa sección de Caja y Próximas salidas conserva su vista al navegar. Chrome verificó el filtro, el cambio de estado tras conciliar y la consulta del tablero tradicional desde el selector de unidad. Las dos suites de navegador aprobaron.
+
+199 verificados, 47 parciales y 5 faltantes.

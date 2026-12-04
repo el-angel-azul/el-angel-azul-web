@@ -138,7 +138,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     if (button) button.disabled=!sessionId;
     const notice=client.querySelector('[data-session-notice]');
     if (notice) notice.textContent=sessionId?'':'Abrí Caja antes de cobrar.';
-  },{panel:params.get('panel'),transferQuery:params.get('transferencia')||''});
+  },{panel:params.get('panel'),transferQuery:params.get('transferencia')||'',
+    transferState:params.get('estado')||'',transferUnit:params.get('unidadTransferencia')||''});
   const id=params.get('id');
   if (id) {
     async function refreshAfterChange(message, savedForm) {

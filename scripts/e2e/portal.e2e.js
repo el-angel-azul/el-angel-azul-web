@@ -261,6 +261,9 @@ async function seed(context){
    await cash.goto(dashboard);
    await cash.getByRole('link',{name:'Transferencias pendientes de conciliar'}).click();
    const transfers=cash.locator('[data-cash-transfers][open]');
+   assert.equal(await transfers.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
+   assert.equal(await transfers.locator('[name=unidad]').inputValue(),'estudiantil');
+
    const transfer=transfers.getByRole('row').filter({hasText:'12,34'});
    await transfer.getByText('Conciliar transferencia',{exact:true}).click();
    const fields=transfer.locator('form');
@@ -289,6 +292,7 @@ async function seed(context){
    assert.equal(bankAudit.cantidad,1);
    const search=transfers.getByRole('searchbox');
    await search.fill('BANCO-DEMO-0001');
+   await transfers.getByLabel('Estado de la transferencia').selectOption('conciliada');
    await transfers.getByLabel('Acreditadas desde').fill(delinquency.todayInCordoba());
    await transfers.getByLabel('Acreditadas hasta').fill(delinquency.todayInCordoba());
 
