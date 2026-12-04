@@ -9,7 +9,7 @@ const {seedStudentDemo}=require('./helpers/demo-estudiantil');
 const {createAppServer}=require('../server');
 const {todayInCordoba}=require('../lib/student-delinquency');
 
-test('los liberados se proyectan con la regla del contrato y se confirman a partir de la fecha de control',async()=>{
+for (const category of ['estudiantil','mixto']) test(`los liberados se proyectan y confirman con la regla del contrato en viajes ${category}`,async()=>{
  const pool=await crearPoolLocal();
  db.__test.setPool(pool);
  const server=createAppServer();
@@ -28,6 +28,12 @@ test('los liberados se proyectan con la regla del contrato y se confirman a part
   cookie=(await call('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD})).headers.get('set-cookie').split(';')[0];
   assert.equal((await (await call(path)).json()).regla,null);
   const rule={revision:0,cadaPasajeros:2,diasControl:60,porcentajeGrupal:100,pagoTotal:false,puntualidad:false,sinAtrasos:false,referencia:'Cláusula ficticia del contrato'};
+  await pool.query("update viajes set categoria='turismo' where id=$1",[contract.viaje_id]);
+  assert.equal((await call(path)).status,404);
+  assert.equal((await call(path,rule)).status,404);
+  await pool.query("update viajes set categoria=$2 where id=$1",[contract.viaje_id,category]);
+  assert.equal((await (await call(path)).json()).regla,null);
+
   assert.equal((await call(path,{...rule,cadaPasajeros:0})).status,400);
   const saved=await call(path,rule);
   assert.equal(saved.status,201,await saved.clone().text());
