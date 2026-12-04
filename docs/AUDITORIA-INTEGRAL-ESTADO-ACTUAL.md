@@ -1090,3 +1090,13 @@ El contrato firmado, el padrón y la cuenta grupal tienen propósitos distintos.
 ### Validación de la temporada en la serie grupal
 
 La migración local 0071 permite vincular la serie a la temporada del viaje. Con temporada configurada, el siguiente número debe terminar con los dos dígitos del año y el incremento debe conservar ese sufijo. Configuración muestra la temporada. El circuito ficticio comprobó que una serie de 2026 rechaza un alta para un viaje de 2027 sin consumir el número y que una serie de 2027 conserva su sufijo en altas concurrentes. Las configuraciones anteriores conservan su comportamiento hasta que se les asigne una temporada.
+
+### Regresión de chequera, morosidad y cierre en Chrome
+
+El mismo grupo ficticio completó el recorrido en PostgreSQL temporal hasta
+el cierre del viaje, con transferencia conciliada, baja, devolución y arqueo.
+La suite de Cuentas aprobó 18 comprobaciones, incluidas la simulación del
+segundo vencimiento y la anulación de un cobro. En Atención y Mora se retiró
+la respuesta simulada apenas terminó la comprobación del aviso, antes de
+navegar al nuevo filtro. La suite pasó al repetirla con PostgreSQL temporal.
+Se mantienen los estados de los 251 requisitos.

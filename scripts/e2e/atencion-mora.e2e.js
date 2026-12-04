@@ -86,6 +86,7 @@ async function run(){
     await page.route(queueEndpoint,soon);
     await page.reload();
     await row.getByText('Suspensión prevista mañana',{exact:true}).waitFor();
+    await page.unroute(queueEndpoint,soon);
     await page.route('**/api/admin/atencion/mora?estado=proxima',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,json:{ok:true,rows:[{
@@ -100,7 +101,6 @@ async function run(){
     await page.waitForURL(/vista=mora&estado=proxima/);
     await page.unroute('**/api/admin/atencion/mora?estado=proxima');
     await page.goto(queueUrl);
-    await page.unroute(queueEndpoint,soon);
     await page.reload();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     const debtCell=row.getByRole('cell').filter({hasText:'Primer vencimiento:'});
