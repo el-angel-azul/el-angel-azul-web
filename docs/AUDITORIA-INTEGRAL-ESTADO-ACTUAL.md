@@ -1052,3 +1052,7 @@ El CSV de Atención incluye el estado de conciliación y la fecha de acreditaci�
 ### Acreditación de transferencias en el cotejo histórico
 
 Si la planilla informa la fecha de acreditación, el cotejo la compara con Caja. La prueba verificó una transferencia todavía pendiente, la coincidencia al conciliarla, una fecha distinta y la conservación de la acreditación después de anular el cobro. Pasaron las 15 pruebas con datos ficticios.
+
+### Prioridad de seguimiento de mora
+
+Atención puede filtrar la cola por suspensiones previstas dentro de tres días corridos, suspensiones vigentes y rehabilitación pendiente. El filtro usa la fecha calculada con los días hábiles y feriados del contrato. Chrome con PostgreSQL temporal verificó la navegación y la prueba de mora comprobó que el caso deja el filtro de suspensión próxima cuando vence el plazo. P-18 conserva pendiente el alcance de avisos programados.

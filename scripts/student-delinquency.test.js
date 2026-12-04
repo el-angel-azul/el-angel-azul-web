@@ -70,6 +70,10 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const warning=(await accounts.summary(pax[0],'2024-06-18')).mora;
     assert.equal(warning.estado,'cuotas_vencidas');
     assert.equal(warning.proxima_suspension,'2024-06-19');
+    const upcoming=new URLSearchParams({contrato:contract.id,estado:'proxima'});
+    const beforeSuspension=await attention.delinquencyQueue(upcoming,{today:'2024-06-18'});
+    assert.equal(beforeSuspension.rows.find(row=>row.id===pax[0]).proxima_suspension,'2024-06-19');
+    assert.equal((await attention.delinquencyQueue(upcoming,{today:'2024-06-19'})).rows.some(row=>row.id===pax[0]),false);
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
     await benefits.configure(contract.id,{revision:0,cadaPasajeros:1,diasControl:60,porcentajeGrupal:0,
       pagoTotal:false,puntualidad:false,sinAtrasos:false,referencia:'Regla ficticia de prueba'},'admin');

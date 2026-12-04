@@ -66,6 +66,14 @@ async function run(){
     const row=page.getByRole('row').filter({hasText:'Bruno'});
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     await row.getByText('1 cuota',{exact:true}).waitFor();
+    const states=page.getByRole('navigation',{name:'Estado de mora'});
+    await states.getByRole('link',{name:'Suspendidos'}).click();
+    await page.waitForURL(/estado=suspendido/);
+    await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
+    await states.getByRole('link',{name:'Suspensión en los próximos 3 días'}).click();
+    await page.getByText('No hay casos para revisar en esta página',{exact:true}).waitFor();
+    await states.getByRole('link',{name:'Todos',exact:true}).click();
+    await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     const queueEndpoint='**/api/admin/atencion/mora?*';
     const soon=async route=>{
       const response=await route.fetch();
