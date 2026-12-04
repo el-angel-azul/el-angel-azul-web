@@ -117,6 +117,34 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
     const {rows:payments}=await pool.query('select monto_centavos::text,estado,caja_sesion_id from pagos_manuales order by fecha');
     assert.deepEqual(payments,[{monto_centavos:'1000',estado:'anulado',caja_sesion_id:null},
       {monto_centavos:'10001',estado:'confirmado',caja_sesion_id:null}]);
+    require('../lib/db').__test.setPool(pool);
+    const detail=await require('../lib/cash-register').studentDetail(source.passengerId);
+    assert.equal(detail.saldo_centavos,'0');
+    assert.equal(detail.sin_imputar_centavos,'0');
+    assert.deepEqual(detail.creditos,[]);
+    assert.deepEqual(detail.pagos.map(row=>[row.estado,row.monto_centavos]),[['confirmado','10001'],['anulado','1000']]);
+    const password=require('node:crypto').randomUUID();
+    process.env.EAA_ADMIN_PASSWORD=password;
+    process.env.EAA_POSTGRES_MIGRATION_ENABLED='true';
+    const server=require('../server').createAppServer();
+    await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+    try {
+      const origin='http://127.0.0.1:'+server.address().port;
+      const endpoint=origin+'/api/admin/caja/pasajeros/'+source.passengerId;
+      assert.equal((await fetch(endpoint)).status,401);
+      const login=await fetch(origin+'/api/admin/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+        body:JSON.stringify({username:'admin',password})});
+      assert.equal(login.status,200);
+      const cookie=login.headers.get('set-cookie').split(';')[0];
+      const response=await fetch(endpoint,{headers:{Cookie:cookie}});
+      assert.equal(response.status,200);
+      const body=await response.json();
+      assert.equal(body.saldo_centavos,'0');
+      assert.equal(body.sin_imputar_centavos,'0');
+      assert.deepEqual(body.creditos,[]);
+      assert.deepEqual(body.pagos.map(row=>[row.estado,row.monto_centavos]),[['confirmado','10001'],['anulado','1000']]);
+    } finally {await new Promise(resolve=>server.close(resolve));}
+
     counts=(await pool.query(`select (select count(*)::int from cuentas_pasajeros) as cuentas,
       (select count(*)::int from pagos_manuales) as cobros,(select count(*)::int from imputaciones_pagos) as imputaciones`)).rows[0];
   } finally {await pool.close();}
@@ -144,15 +172,21 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
   assert.equal(interrupted.status,1);
   assert.equal(fs.existsSync(failedPublish),false);
   assert.equal(fs.existsSync(missingReport),false);
+  const interruptedReport=JSON.parse(interrupted.stdout);
+  assert.equal(interruptedReport.informe_guardado,false);
+  assert.ok(interruptedReport.motivo);
+  assert.match(interruptedReport.error_informe,/No se pudo guardar/);
+  assert.equal(interrupted.stdout.includes(directory),false);
   assert.deepEqual(fs.readFileSync(source.backup),backup);
   const collision=execute(source.source,source.backup,output,report);
   assert.equal(collision.status,1);
+  assert.equal(JSON.parse(collision.stdout).informe_guardado,false);
   assert.deepEqual(fs.readFileSync(output),published);
   assert.deepEqual(fs.readFileSync(report),publishedReport);
   assert.equal(fs.readdirSync(directory).some(name=>name.startsWith('.eaa-historico-')),false);
 });
 
-test('una referencia incompatible termina sin publicar una copia ni un informe de éxito',{
+test('el rechazo del segundo pasajero guarda el diagnóstico y conserva el respaldo anterior al lote',{
   skip:!process.env.EAA_XLSX_PATH
 },async t=>{
   const xlsx=require(process.env.EAA_XLSX_PATH);
@@ -160,9 +194,11 @@ test('una referencia incompatible termina sin publicar una copia ni un informe d
   t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
   const source=await fixture(directory,xlsx);
   const originalBackup=fs.readFileSync(source.backup);
-  source.tables.PASAJEROS[1][1]='99007099';
-  for(const row of source.tables.CUOTAS.slice(1)) row[1]='99007099';
-  for(const row of source.tables.PAGOS.slice(1)) row[1]='99007099';
+  source.tables.PASAJEROS.push(source.tables.PASAJEROS[1].map((value,index)=>index===1?'99007099':value));
+  for(const name of ['CUOTAS','PAGOS']) {
+    const copies=source.tables[name].slice(1).map(row=>row.map((value,index)=>index===1?'99007099':value));
+    source.tables[name].push(...copies);
+  }
   source.write();
   const output=path.join(directory,'rechazada.tar.gz'),report=path.join(directory,'rechazada.json');
   const rejected=execute(source.source,source.backup,output,report);
@@ -170,6 +206,107 @@ test('una referencia incompatible termina sin publicar una copia ni un informe d
   assert.equal(JSON.parse(rejected.stdout).ok,false);
   assert.doesNotMatch(rejected.stdout,/99007099|Nombre ficticio|Ensayo reservado/);
   assert.equal(fs.existsSync(output),false);
-  assert.equal(fs.existsSync(report),false);
+  assert.equal(JSON.parse(rejected.stdout).informe_guardado,true);
+  assert.equal(fs.readFileSync(report,'utf8'),rejected.stdout);
+  assert.equal(fs.statSync(report).mode&0o777,0o600);
+  const failedReport=path.join(directory,'directorio-ausente','rechazada.json');
+  const unpublished=execute(source.source,source.backup,path.join(directory,'no-publicada.tar.gz'),failedReport);
+  const publicationFailure=JSON.parse(unpublished.stdout);
+  assert.equal(unpublished.status,1);
+  assert.equal(publicationFailure.motivo,JSON.parse(rejected.stdout).motivo);
+  assert.equal(publicationFailure.informe_guardado,false);
+  assert.ok(publicationFailure.error_informe);
+  assert.equal(fs.existsSync(failedReport),false);
+  assert.equal(fs.existsSync(path.join(directory,'no-publicada.tar.gz')),false);
   assert.deepEqual(fs.readFileSync(source.backup),originalBackup);
+  assert.equal(fs.readdirSync(directory).some(name=>name.startsWith('.eaa-historico-')),false);
+});
+
+
+test('los errores de plantilla y de copia se guardan sin publicar datos de la fuente',{
+  skip:!process.env.EAA_XLSX_PATH
+},async t=>{
+  const xlsx=require(process.env.EAA_XLSX_PATH);
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-historico-errores-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  const source=await fixture(directory,xlsx);
+  const originalBackup=fs.readFileSync(source.backup);
+  const privateValue='Texto ficticio reservado banco-cuenta-777';
+  source.tables.PAGOS[2][7]='[{malJSON:'+privateValue+'}]';
+  source.write();
+  const originalSource=fs.readFileSync(source.source);
+  const output=path.join(directory,'plantilla-rechazada.tar.gz'),report=path.join(directory,'plantilla-rechazada.json');
+  const invalid=execute(source.source,source.backup,output,report);
+  assert.equal(invalid.status,1);
+  const diagnostic=JSON.parse(invalid.stdout);
+  assert.equal(diagnostic.estado,'requiere_revision');
+  assert.equal(diagnostic.informe_guardado,true);
+  assert.ok(diagnostic.observaciones.some(row=>row.hoja==='PAGOS'&&/reparto/.test(row.motivo)));
+  assert.equal(invalid.stdout,fs.readFileSync(report,'utf8'));
+  assert.equal(fs.existsSync(output),false);
+  assert.doesNotMatch(invalid.stdout,/Texto ficticio reservado|banco-cuenta-777|99007001/);
+  assert.equal(invalid.stdout.includes(directory),false);
+  assert.deepEqual(fs.readFileSync(source.source),originalSource);
+  assert.deepEqual(fs.readFileSync(source.backup),originalBackup);
+
+  source.tables.PAGOS[2][7]=JSON.stringify([{cuota_numero:'1',monto:'40'},{cuota_numero:'2',monto:'60,01'}]);
+  source.write();
+  const validSource=fs.readFileSync(source.source);
+  const corrupt=path.join(directory,'copia-invalida.tar.gz');
+  const invalidBytes=Buffer.from([0,1,2,3]);
+  fs.writeFileSync(corrupt,invalidBytes);
+  const corruptOutput=path.join(directory,'copia-rechazada.tar.gz'),corruptReport=path.join(directory,'copia-rechazada.json');
+  const rejected=execute(source.source,corrupt,corruptOutput,corruptReport);
+  assert.equal(rejected.status,1);
+  assert.equal(JSON.parse(rejected.stdout).informe_guardado,true);
+  assert.equal(rejected.stdout,fs.readFileSync(corruptReport,'utf8'));
+  assert.equal(fs.existsSync(corruptOutput),false);
+  assert.equal(rejected.stdout.includes(directory),false);
+  assert.doesNotMatch(rejected.stdout,/99007001|Nombre ficticio|Ensayo reservado/);
+  assert.deepEqual(fs.readFileSync(source.source),validSource);
+  assert.deepEqual(fs.readFileSync(corrupt),invalidBytes);
+});
+
+test('un destino previo conserva sus bytes mientras el informe nuevo guarda el rechazo',{
+  skip:!process.env.EAA_XLSX_PATH
+},t=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-historico-colision-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  const source=path.join(directory,'fuente-ausente.xlsx'),backup=path.join(directory,'respaldo-ausente.tar.gz');
+  const output=path.join(directory,'previo.tar.gz'),report=path.join(directory,'rechazo.json');
+  const previous=Buffer.from('Contenido ficticio anterior');
+  fs.writeFileSync(output,previous);
+  const result=execute(source,backup,output,report);
+  assert.equal(result.status,1);
+  assert.match(JSON.parse(result.stdout).motivo,/destino ya existe/);
+  assert.equal(JSON.parse(result.stdout).informe_guardado,true);
+  assert.equal(fs.readFileSync(report,'utf8'),result.stdout);
+  assert.deepEqual(fs.readFileSync(output),previous);
+  const freshOutput=path.join(directory,'copia-nueva.tar.gz');
+  const previousReport=execute(source,backup,freshOutput,report);
+  assert.equal(previousReport.status,1);
+  assert.equal(JSON.parse(previousReport.stdout).informe_guardado,false);
+  assert.equal(fs.existsSync(freshOutput),false);
+  assert.equal(fs.readFileSync(report,'utf8'),result.stdout);
+  const repeated=execute(source,backup,output,report);
+  const diagnostic=JSON.parse(repeated.stdout);
+  assert.equal(repeated.status,1);
+  assert.match(diagnostic.motivo,/destino ya existe/);
+  assert.equal(diagnostic.informe_guardado,false);
+  assert.ok(diagnostic.error_informe);
+  assert.equal(fs.readFileSync(report,'utf8'),result.stdout);
+  assert.deepEqual(fs.readFileSync(output),previous);
+  const same=execute(source,backup,path.join(directory,'ausente.tar.gz'),source);
+  assert.equal(same.status,1);
+  assert.equal(JSON.parse(same.stdout).informe_guardado,false);
+  assert.equal(fs.existsSync(source),false);
+  const ambiguousReport=path.join(directory,'argumentos.json');
+  const ambiguous=spawnSync(process.execPath,[path.join(__dirname,'aplicar-historicos-local.js'),source,
+    '--copia',backup,'--lote','ensayo','--salida',freshOutput,'--informe',ambiguousReport,'--desconocido','valor'],{
+    encoding:'utf8',timeout:30000
+  });
+  assert.equal(ambiguous.status,1);
+  assert.equal(JSON.parse(ambiguous.stdout).ok,false);
+  assert.equal(fs.existsSync(ambiguousReport),false);
+  assert.equal(fs.readdirSync(directory).some(name=>name.startsWith('.eaa-historico-')),false);
 });
