@@ -843,3 +843,9 @@ Refinanciación usaban PGlite aunque se indicara el entorno de PostgreSQL.
 Los dos guiones ahora admiten la misma opción que Cuentas. La repetición
 aprobó 12 casos de Caja y el caso de Refinanciación en Chrome y
 PostgreSQL temporal. Se conservó el modo PGlite por defecto.
+
+La regresión de 6a78db6 aprobó 413 pruebas sin fallos ni omisiones, con
+los formatos históricos y el PostgreSQL temporal habilitados. La
+automatización de Caja sigue a la espera de elegir entre el resumen
+diario para Administración y un aviso interno por turno sin cerrar, o
+definir otra tarea. El arqueo permanece a cargo del cajero.
