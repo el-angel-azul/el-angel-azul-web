@@ -2049,14 +2049,36 @@ function createAppServer() {
   });
 }
 
+function startDelinquencyObservations(server) {
+  if (!POSTGRES_MIGRATION_ENABLED || process.env.EAA_MORA_HISTORIAL_AUTOMATICO !== "true") return;
+  let running=false;
+  let stopped=false;
+  const run=async()=>{
+    if(running||stopped) return;
+    running=true;
+    try {
+      const result=await studentAccounts.observeDelinquency({shouldStop:()=>stopped});
+      if(result.errores) console.error("Observaciones de mora pendientes de reintento",result.errores);
+    } catch(error) {
+      console.error("Error al registrar observaciones de mora",safeErrorForLog(error));
+    } finally {
+      running=false;
+    }
+  };
+  const timer=setInterval(run,15*60*1000).unref();
+  server.once("close",()=>{stopped=true;clearInterval(timer);});
+  void run();
+}
+
 // Algunos hosts cargan el Entry file mediante un wrapper en vez de ejecutar
 // `node server.js` directamente. En producción se debe escuchar siempre;
 // solo se evita el auto-listen cuando la suite importa el módulo con
 // NODE_ENV=test para levantar un puerto efímero controlado.
 if (process.env.NODE_ENV !== "test" || require.main === module) {
-  createAppServer().listen(PORT, "0.0.0.0", () => {
+  const server=createAppServer().listen(PORT, "0.0.0.0", () => {
     console.log(`El Ángel Azul server listening on ${PORT}`);
     setImmediate(recuperarCorreosPendientes);
+    startDelinquencyObservations(server);
   });
 }
 

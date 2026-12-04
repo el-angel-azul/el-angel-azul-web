@@ -710,4 +710,8 @@ La ruta autenticada de Administración
 calculado y la fecha de observación. Atención consulta ese historial en
 la chequera. Dos observaciones simultáneas del mismo estado guardan
 una sola fila. Los estados observados no cambian el cálculo de mora ni
-generan cobros o avisos. Queda pendiente la ejecución programada.
+generan cobros o avisos. Con `EAA_MORA_HISTORIAL_AUTOMATICO=true` y
+la base habilitada, el servidor realiza una pasada al iniciar y luego
+cada 15 minutos. Por defecto la captura está desactivada. PostgreSQL
+temporal verificó que la pasada es repetible, conserva el saldo y
+registra el paso a inactivo una sola vez.
