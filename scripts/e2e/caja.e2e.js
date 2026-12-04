@@ -444,7 +444,7 @@ async function run() {
 
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       values(gen_random_uuid(),'2001-08-03 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-03 15:00Z',
-        'cajero-historico','{"ingresos":null,"devoluciones":null,"contado":null,"diferencia":null}')`);
+        'cajero-historico','{"ingresos":{},"devoluciones":"sin registro","contado":null,"diferencia":{"ARS":"sin registro"}}')`);
     const onlyDifferences=cashHistory.getByLabel('Solo cierres con diferencias');
     await onlyDifferences.check();
     const differenceReport=await searchClosings(todayInCordoba);

@@ -266,8 +266,9 @@ function cashCurrencies(initial, expected, closing) {
   return [...new Set([...Object.keys(initial || {}), ...Object.keys(expected || {}), ...Object.keys(closing?.contado || {}), ...Object.keys(closing?.diferencia || {})])];
 }
 
-const recordedAmount = value => value == null ? 'Sin registro' : amount(value);
-const recordedCsv = value => value == null ? '' : csvMoney(value);
+const recordedCents = value => /^-?[0-9]+$/.test(String(value));
+const recordedAmount = value => recordedCents(value) ? amount(value) : 'Sin registro';
+const recordedCsv = value => recordedCents(value) ? csvMoney(value) : '';
 
 function cashCountTable(initial, expected, closing) {
   const codes = cashCurrencies(initial, expected, closing);
@@ -292,7 +293,7 @@ function expenseList(rows) {
 const unitNames={turismo:'Turismo tradicional',estudiantil:'Estudiantil',sin_desglose:'Cierre sin desglose'};
 
 function incomeByUnit(rows,title='Ingresos por unidad') {
-  if (!rows?.length) return '';
+  if (!Array.isArray(rows) || !rows.length) return '';
   return `<details><summary>${escape(title)}</summary>
     <ul>${rows.map(row=>`<li>${escape(unitNames[row.unidad] || row.unidad)} ·
       ${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>
@@ -301,7 +302,7 @@ function incomeByUnit(rows,title='Ingresos por unidad') {
 
 function closedSession(session,index) {
   const arqueo = session.arqueo || {};
-  const income = (arqueo.ingresos || []).map(row=>`
+  const income = (Array.isArray(arqueo.ingresos) ? arqueo.ingresos : []).map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
   return `<details data-cash-closed>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
@@ -310,10 +311,10 @@ function closedSession(session,index) {
     <button type="button" class="admin-pasajeros-secondary" data-cash-shift-export="${index}">Descargar arqueo del turno en CSV</button>
     ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
 
-    <h4>Ingresos</h4>${arqueo.ingresos == null ? '<p>Sin registro de ingresos.</p>' : `<ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>`}
+    <h4>Ingresos</h4>${!Array.isArray(arqueo.ingresos) ? '<p>Sin registro de ingresos.</p>' : `<ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>`}
     ${incomeByUnit(arqueo.ingresosPorUnidad)}
-    <h4>Egresos</h4>${arqueo.egresos == null ? '<p>Sin registro de egresos.</p>' : expenseList(arqueo.egresos)}
-    <h4>Devoluciones</h4>${arqueo.devoluciones == null ? '<p>Sin registro de devoluciones.</p>' : refundList(arqueo.devoluciones)}
+    <h4>Egresos</h4>${!Array.isArray(arqueo.egresos) ? '<p>Sin registro de egresos.</p>' : expenseList(arqueo.egresos)}
+    <h4>Devoluciones</h4>${!Array.isArray(arqueo.devoluciones) ? '<p>Sin registro de devoluciones.</p>' : refundList(arqueo.devoluciones)}
   </details>`;
 }
 

@@ -1358,3 +1358,10 @@ Pagos, Administración puede abrir la cuenta y simular antes o en la
 segunda fecha. Se cotejó el resultado con la cuota saldada y después de
 anular el cobro. La suite verificó además los CSV de cartera y estados
 individual y grupal, y el cronograma a 320, 390 y 1440 píxeles.
+
+### Arqueos históricos incompletos
+
+El resumen de Caja tolera campos históricos con formato incompatible.
+La pantalla y el CSV conservan el turno y muestran la ausencia de datos,
+sin convertirla en cero. La prueba HTTP pasó con PostgreSQL temporal y
+Chrome aprobó los 12 casos de Caja con PGlite, incluido ese cierre.
