@@ -11,7 +11,7 @@ Los documentos del origen que mencionan producción son antecedentes por cotejar
 no evidencia nueva de este trabajo. El cambio sin commit existente en
 `docs/DECISIONES-PENDIENTES.md` del origen permanece intacto y fuera del delta.
 
-## Inventario completo: código y pruebas adaptados (27 archivos)
+## Inventario completo: código y pruebas adaptados (28 archivos)
 
 Cada ruta de la columna izquierda conserva su ubicación en la rama receptora.
 Los hashes corresponden a commits locales de integración, no al origen.
@@ -31,6 +31,7 @@ Los hashes corresponden a commits locales de integración, no al origen.
 | `lib/installment-booklet.js` | Parche adaptado: formato monetario exacto de la chequera. | `53ec62b` |
 | `lib/payment-receipt.js` | Parche adaptado: formato monetario exacto del comprobante. | `53ec62b` |
 | `lib/student-accounts.js` | Parche adaptado: simulación grupal de segundo vencimiento y precarga por cuenta. Solo proyección, sin activar recargos. | `3364132` |
+| `scripts/auditoria-integridad.test.js` | Idea fuente adaptada a `docs/PENDIENTES-Y-PRERREQUISITOS.md`: cobertura exacta de los 41 pendientes, estados, tareas técnicas y prerrequisitos contra la matriz receptora; no utiliza la lista desactualizada del origen. | `472dfef` |
 | `scripts/academic.test.js` | Pruebas portadas: cierre e historial autorizado; preserva pruebas receptoras. | `a1021cd` |
 | `scripts/e2e/admin-workspace.e2e.js` | Pruebas portadas: acceso a reglas y exportaciones autorizadas. | `b69288d` |
 | `scripts/e2e/alta-presencial.e2e.js` | Pruebas portadas: contratos y logística del mismo grupo conservados al cerrar. | `0076a24` |
@@ -64,13 +65,12 @@ documental y el estado al corte; no afirma que la reconciliación pendiente est�
 | `docs/TAREAS-AUDITORIA.md` | Reconciliar por tarea con evidencia propia; no cerrar pendientes por mera presencia de un parche. |
 | `docs/VERIFICACION-PRODUCCION.md` | Conservar como protocolo y registro pendiente de verificación autorizada. Ninguna prueba local valida hosting, DNS ni datos reales. |
 
-## Dependencias pendientes de integración (4 archivos)
+## Dependencias pendientes de integración (3 archivos)
 
 | Archivo del delta | Estado y motivo |
 |---|---|
 | `.github/workflows/check.yml` | No aplicado: adaptación CI PostgreSQL/XLSX pendiente de revisión específica; las pruebas temporales locales no acreditan una ejecución de GitHub Actions. |
 | `.github/workflows/e2e.yml` | No aplicado: mismo alcance CI pendiente. No se cambiaron permisos ni configuración remota. |
-| `scripts/auditoria-integridad.test.js` | Prueba documental del origen todavía no portada: requiere reconciliar la cobertura de decisiones con los pendientes receptores actuales, sin sustituir la matriz. |
 | `scripts/restauracion-local.test.js` | Ampliación del cotejo SQL todavía en curso por Históricos junto al inventario 0052–0077. Conservar las pruebas receptoras existentes hasta integrar y verificar el nuevo inventario. |
 
 ## Evidencia y límites del corte
@@ -83,6 +83,7 @@ documental y el estado al corte; no afirma que la reconciliación pendiente est�
 - Comprobación receptora en `dbbff4f`: `student-delinquency.test.js` y
   `cash-register.test.js`, PostgreSQL temporal, 3/3, sin fallos ni omisiones.
   Registro: `/private/tmp/eaa-dbbff4f-finanzas-postgres.log`.
+- Guarda documental adaptada en `472dfef`: 2/2 aprobadas.
 - La corrida consolidada de etapa 13 sigue en curso al emitir este inventario;
   sus conteos finales deben registrarse al terminar, sin inferirlos de las suites parciales.
 - No hay validación de producción, activación de recargos automáticos,
@@ -90,4 +91,5 @@ documental y el estado al corte; no afirma que la reconciliación pendiente est�
 
 Trazabilidad de la adaptación receptora de esta etapa:
 `3364132`, `ff70d5f`, `53ec62b`, `012b186`, `dbbff4f`, `a1021cd`,
-`f5d9d98`, `0d8eaf3`, `b5805a6`, `21727a2`, `0076a24`, `b69288d`.
+`f5d9d98`, `0d8eaf3`, `b5805a6`, `21727a2`, `0076a24`, `b69288d`,
+`472dfef` (guarda documental posterior al corte base).
