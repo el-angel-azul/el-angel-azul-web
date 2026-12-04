@@ -1507,3 +1507,68 @@ Los 251 requisitos originales conservan su orden y sus estados. La matriz
 mantiene 209 verificados, 37 parciales y 5 faltantes. La provisión de nuevas
 identidades, los perfiles adicionales y la aceptación de los originales
 conservan sus dependencias documentadas.
+
+### Asignación local de perfiles
+
+Se integró la migración 0073 en la rama de desarrollo. Administración
+puede asignar perfiles existentes, consultar su origen y restaurar la
+asignación del servidor. El cambio exige una sesión nueva y deja los
+perfiles anterior y nuevo en Auditoría. Pasaron 12 pruebas HTTP y nueve
+casos de Chrome. También se probó la actualización de una copia con
+cuentas anteriores. Queda confirmar las asignaciones reales de Gerencia
+y Contabilidad y sus atribuciones.
+
+La regresión completa de 1e83705 aprobó 413 pruebas sin fallos ni
+omisiones. Incluyó la actualización de una base temporal desde 0051
+hasta 0073, el perfil anterior en cuentas existentes, la revocación de
+sesiones y las importaciones históricas. La demo local se verificó con
+HTTP 200 en http://localhost:64888/admin/ y datos ficticios.
+
+### Regresión de las suites del PR #83
+
+Se cotejaron las puntas locales conocidas de los PR #83 y #84. El
+formato horario y los ajustes de Panel, Caja, Operaciones y Ficha de
+Franco se incorporaron en 61b52d5. El guion de alta conserva el asistente
+y el recorrido ampliado del grupo. La lista autorizada del PR #84 se
+adaptó con la migración 0072 y una huella que comprueba identidad y estado
+de control, además de pertenencia al contingente.
+
+En 6844b5a, Chrome aprobó Alta presencial (5), Caja (12), Operaciones
+(4) y Ficha (58). El primer intento de Panel aprobó 85 de 86 casos y
+quedó pendiente Excel porque faltaba indicar la biblioteca local.
+Al repetir con la biblioteca indicada, aprobó los 86 casos.
+
+### Regresión completa de navegador
+
+Chrome aprobó las 24 suites de navegador en e4ded79 con datos ficticios,
+PGlite y la biblioteca local de Excel. Se verificó el circuito integral,
+los controles de Caja y Operaciones, los permisos, la documentación y
+el portal familiar, además de los cambios de perfiles.
+
+PostgreSQL temporal verificó que la suspensión por mora conserva el
+contingente, el contrato, el plan y el precio pactado. Tras pagar las
+cuotas vencidas y rehabilitar en Caja, el pasajero recupera el estado al
+día con la misma cuenta. Pasaron dos pruebas de mora y la suite de
+Atención en Chrome. La pérdida contractual de precio o reserva queda
+pendiente de sus reglas específicas.
+
+### Excel en reportes de Comercial y Operaciones
+
+Se incorporó el exportador XLSX del PR #84 al circuito vigente de
+reportes. Conserva el CSV y usa el mismo conjunto filtrado y auditado.
+El archivo Excel contiene la hoja Filtros con la fecha de corte y una
+hoja de datos. Chrome abrió ambos archivos generados, cotejó su contenido
+filtrado y comparó la fecha de corte operativa con el evento guardado.
+Pasaron Comercial y Operaciones. Excel usa la biblioteca que ya carga el
+panel y el CSV sigue disponible si la biblioteca no responde.
+
+El reporte de Reservas de Turismo Tradicional incorporó también el Excel
+del PR #84. Chrome verificó el CSV y el XLSX con el filtro de reservas
+confirmadas, un paquete y dos plazas. El XLSX conservó el estado filtrado
+y la fecha de corte del evento de auditoría. Pasó la suite de Turismo.
+
+La revisión del PR #84 recuperó las hojas de Conversión y Temporadas
+para Comercial y de Destinos para Operaciones. El servidor obtiene
+resúmenes y detalle en una misma lectura y solo carga los agregados
+de exportación cuando se solicita Excel. Chrome comprobó el contenido
+de esas hojas y que los CSV conservaron su formato.

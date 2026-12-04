@@ -151,6 +151,25 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   assert.match(csv,/"66727";"[^"]+";"agente3";"2027"/);
   assert.match(csv,/"Villa Carlos Paz 2027"/);
   assert.equal(csv.split('\r\n').length,2);
+  if(process.env.EAA_XLSX_PATH && process.env.E2E_XLSX_PATH) {
+    const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    await seller.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript'}));
+    await seller.addScriptTag({url:library});
+    const ready=seller.waitForEvent('download');
+    await seller.getByRole('button',{name:'Exportar contratos a Excel',exact:true}).click();
+    const workbook=require(process.env.EAA_XLSX_PATH);
+    const book=workbook.readFile(await (await ready).path());
+    assert.deepEqual(book.SheetNames,['Filtros','Conversión','Temporadas','Contratos']);
+    const filters=workbook.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
+    assert.ok(filters.some(([key,value])=>key==='colegio'&&value===selectedSchool));
+    const rows=workbook.utils.sheet_to_json(book.Sheets.Contratos,{header:1});
+    assert.equal(rows.length,2);
+    assert.equal(rows[1][0],'66727');
+    const conversion=workbook.utils.sheet_to_json(book.Sheets['Conversión'],{header:1});
+    assert.ok(conversion.some(row=>row[0]==='agente3'&&row[3]>=1));
+    const seasons=workbook.utils.sheet_to_json(book.Sheets.Temporadas,{header:1});
+    assert.ok(seasons.some(row=>String(row[0])==='2027'&&row[1]===1));
+  }
   assert.match(seller.url(),/colegio=/);
   await admin.goto(origin+'/admin/#/admin/comercial');
   await admin.getByRole('link',{name:'Contactos de colegios'}).click();

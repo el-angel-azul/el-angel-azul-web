@@ -26,10 +26,24 @@ function argumentsFor(argv) {
     output:flags.get('--salida'),report:flags.get('--informe')};
 }
 
+function insideSourceDirectory(source,destination) {
+  try {
+    if(!fs.statSync(source).isDirectory()) return false;
+    const root=fs.realpathSync(source);
+    const parent=fs.realpathSync(path.dirname(destination));
+    const relative=path.relative(root,parent);
+    return relative===''||(!path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep));
+  } catch(error) {
+    if(error.code==='ENOENT') return false;
+    throw error;
+  }
+}
+
 function outputPaths({source,backup,output,report}) {
   const destinations=[output,report].filter(Boolean).map(file=>path.resolve(file));
   const inputs=[source,backup].map(file=>path.resolve(file));
-  if(new Set(destinations).size!==destinations.length||destinations.some(file=>inputs.includes(file))) {
+  if(new Set(destinations).size!==destinations.length||
+    destinations.some(file=>inputs.includes(file)||insideSourceDirectory(source,file))) {
     throw localError('Elegí destinos nuevos y distintos del archivo y del respaldo de origen.');
   }
   for(const destination of destinations) {
@@ -98,11 +112,12 @@ function persistFailure(result,options) {
   if(!options?.report) return result;
   const failed={...result,informe_guardado:false};
   const destination=path.resolve(options.report);
-  if([options.source,options.backup,options.output].some(file=>path.resolve(file)===destination)) {
-    return {...failed,error_informe:'El informe necesita un destino distinto del archivo, respaldo y copia de salida.'};
-  }
   const saved={...result,informe_guardado:true};
   try {
+    if([options.source,options.backup,options.output].some(file=>path.resolve(file)===destination)||
+      insideSourceDirectory(options.source,destination)) {
+      return {...failed,error_informe:'El informe necesita un destino distinto del archivo, respaldo y copia de salida.'};
+    }
     publishFiles([{destination,contents:JSON.stringify(saved,null,2)+'\n'}]);
     return saved;
   } catch {

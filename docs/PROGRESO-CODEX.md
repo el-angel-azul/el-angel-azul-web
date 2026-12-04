@@ -899,3 +899,80 @@ Los 251 requisitos originales conservan su orden y sus estados. La matriz
 mantiene 209 verificados, 37 parciales y 5 faltantes. La provisión de nuevas
 identidades, los perfiles adicionales y la aceptación de los originales
 conservan sus dependencias documentadas.
+
+### Copia local de revisión de la rama integrada
+
+Se fijó la copia `el-angel-azul-integrado` en a7d40f3 dentro del espacio de
+trabajo. La rama de desarrollo sigue separada. La instalación sin red
+detectó una dependencia ausente en la caché y la copia reutiliza las
+dependencias instaladas de la misma versión del archivo de bloqueo.
+El panel de prueba usa `PORT=0 npm run dev -- --libre --mora`, un puerto
+local y una base en memoria con pasajeros ficticios. La copia incluye
+perfiles, migraciones hasta 0073, arqueos históricos y los cambios del
+PR #83 cotejados en la auditoría.
+
+### Consulta documental del contingente
+
+El control previo agrupa los documentos una sola vez por pasajero antes
+de evaluar los requisitos. Conserva la consulta financiera compartida y
+las restricciones de privacidad del listado. Pasaron 14 pruebas de la
+API y cuatro casos de Operaciones en Chrome con PostgreSQL temporal.
+
+En PostgreSQL temporal se comparó e2e0fb9 con su padre sobre la misma
+base ficticia de 903 pasajeros y 3.600 documentos agregados. Diez
+mediciones por versión, alternando el orden tras un calentamiento, dieron
+medianas de 32,3 ms antes y 8,5 ms después. Las respuestas coincidieron
+íntegramente. La medición abarca la función de listado, sin red HTTP ni
+renderizado del navegador. Solo la cuenta de la demo tenía financiación.
+
+Chrome en la copia local a7d40f3, a 1440 × 900 y con la sesión ya abierta,
+midió siete cambios de ruta por sector después de una vuelta inicial.
+Medianas hasta el encabezado visible: Caja 4 ms, Seguimiento de mora
+27 ms y Reporte operativo 26 ms. Máximos: 7, 28 y 28 ms. Se observaron
+33 respuestas de API sin errores y ningún error de JavaScript. La
+medición cubre la transición del panel, no la carga completa de cada
+tabla ni la latencia de Hostinger.
+
+En una segunda corrida de Chrome con la misma demo, cada cambio esperó
+una respuesta 200 de su API y la aparición del formulario de apertura,
+la tabla o estado vacío de Mora, o la lista de salidas. Las medianas de
+siete cambios por sector fueron 10,4 ms para Caja, 12,5 ms para Mora y
+11,7 ms para Operaciones. Los máximos fueron 27,3, 14,5 y 13,9 ms. Son
+corridas independientes sobre una base en memoria con pocos registros.
+
+### Regresión financiera en PostgreSQL temporal
+
+Cuentas, Bajas y Liberados pasaron con PostgreSQL temporal. Caja y
+Refinanciación usaban PGlite aunque se indicara el entorno de PostgreSQL.
+Los dos guiones ahora admiten la misma opción que Cuentas. La repetición
+aprobó 12 casos de Caja y el caso de Refinanciación en Chrome y
+PostgreSQL temporal. Se conservó el modo PGlite por defecto.
+
+La regresión de 6a78db6 aprobó 413 pruebas sin fallos ni omisiones, con
+los formatos históricos y el PostgreSQL temporal habilitados. La
+automatización de Caja sigue a la espera de elegir entre el resumen
+diario para Administración y un aviso interno por turno sin cerrar, o
+definir otra tarea. El arqueo permanece a cargo del cajero.
+
+La restauración con PostgreSQL temporal preservó la asignación de perfil
+y la versión de la cuenta administrativa ficticia. Al quitar la asignación
+en la copia, recuperó su perfil configurado en el servidor y el origen
+conservó su perfil anterior. Pasaron las dos pruebas de restauración y
+migración.
+
+La actualización 0073 conservó el aislamiento por fila de la tabla de
+usuarios. Dos roles ficticios sin privilegios de propietario, con permisos
+temporales de consulta y actualización, no vieron ni modificaron filas.
+Los roles y permisos de prueba se revirtieron al terminar la transacción.
+Pasaron las cuatro pruebas de perfiles en PostgreSQL temporal.
+
+La API también invalida una sesión previa cuando el perfil cambia por una
+escritura persistida fuera de su propio controlador HTTP. Tras ingresar
+con una sesión nueva, el usuario ficticio de Caja pasó a Comercial y
+recibió 403 al intentar abrir Caja. Pasaron las cinco pruebas de perfiles
+en PostgreSQL temporal.
+
+El importador local rechaza el respaldo de salida y el informe dentro de
+la carpeta CSV de origen, incluso si el destino usa un enlace a esa
+carpeta. La prueba verificó que la carpeta quedó intacta. Pasaron las
+cinco pruebas de aplicación y restauración local.

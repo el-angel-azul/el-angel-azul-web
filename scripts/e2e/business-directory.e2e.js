@@ -145,6 +145,27 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal(exportEvent.detalle.filas,1);
     assert.ok(content.includes(exportEvent.detalle.corte));
     assert.match(content,/estado=confirmada/);
+    if(process.env.EAA_XLSX_PATH && process.env.E2E_XLSX_PATH) {
+      const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      await page.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript'}));
+      await page.addScriptTag({url:library});
+      const workbookReady=page.waitForEvent('download');
+      await report.getByRole('button',{name:'Exportar reservas a Excel',exact:true}).click();
+      const workbook=require(process.env.EAA_XLSX_PATH);
+      const book=workbook.readFile(await (await workbookReady).path());
+      assert.deepEqual(book.SheetNames,['Filtros','Reservas']);
+      const filters=workbook.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
+      assert.ok(filters.some(([key,value])=>key==='estado'&&value==='confirmada'));
+      const rows=workbook.utils.sheet_to_json(book.Sheets.Reservas,{header:1});
+      assert.deepEqual(rows.slice(1),[['Paquete ficticio Iguazú','Iguazú','Confirmada',1,2]]);
+      const {rows:[event]}=await pool.query(`select detalle from eventos_administrativos
+        where entidad='reporte' and accion='exportar' order by id desc limit 1`);
+      assert.equal(event.detalle.reporte,'turismo_reservas');
+      assert.equal(event.detalle.filas,1);
+      assert.deepEqual(filters[1],['Fecha de corte',new Date(event.detalle.corte).toLocaleString('es-AR',{
+        timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
+      })]);
+    }
     await report.getByLabel('Estado').selectOption('cancelada');
     await report.getByRole('button',{name:'Filtrar'}).click();
     await report.getByText('No encontramos registros para esta búsqueda.').waitFor();

@@ -75,6 +75,8 @@ test('asignar Vendedor revoca Caja y conecta el perfil efectivo con las oportuni
   const {rows:[event]}=await pool.query("select detalle from eventos_administrativos where entidad='admin_usuario' order by id desc limit 1");
   assert.deepEqual(event.detalle,{usuario:'agente2',campos:['perfil'],activo:true,
     perfil_anterior:'caja',perfil_nuevo:'vendedor',origen_perfil:'panel'});
+  const audit=await (await request('/api/admin/auditoria')).json();
+  assert.ok(audit.eventos.some(event=>event.resumen==='agente2 · Perfil: caja → vendedor'));
 
   assert.equal((await save(current,{activo:false})).status,200);
   assert.equal((await request('/api/admin/comercial',undefined,seller.cookie)).status,401);
@@ -107,6 +109,26 @@ test('omitir perfil conserva la asignación y quitarla recupera el rol del entor
   assert.equal((await (await request('/api/admin/comercial')).json()).vendedores.includes('agente2'),false);
 });
 
+test('un cambio de perfil persistido fuera del servidor de la sesión invalida su acceso',async()=>{
+  const original=await account('agente2');
+  const cashier=await login('agente2');
+  assert.equal((await request('/api/admin/caja',undefined,cashier.cookie)).status,200);
+  const configured={usuario:'agente2',nombre:original.nombre,perfil:'caja',configurada:true};
+  const changed=await users.save('agente2',{
+    nombre:original.nombre,activo:true,perfil:'vendedor',version:original.version
+  },configured,'admin');
+  try {
+    assert.equal((await request('/api/admin/caja',undefined,cashier.cookie)).status,401);
+    const seller=await login('agente2');
+    assert.equal((await request('/api/admin/comercial',undefined,seller.cookie)).status,200);
+    assert.equal((await request('/api/admin/caja',undefined,seller.cookie)).status,403);
+  } finally {
+    await users.save('agente2',{
+      nombre:original.nombre,activo:true,perfil:null,version:changed.cuenta.version
+    },configured,'admin');
+  }
+});
+
 test('la migración preserva metadatos previos y el esquema anterior permite ingresar con el perfil del servidor',async()=>{
   const prior=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
     ? await require('./helpers/postgres-local').crearPostgresLocal({hasta:72}) : await require('./helpers/pglite-pool').crearPoolLocal();
@@ -137,5 +159,24 @@ test('la migración preserva metadatos previos y el esquema anterior permite ing
     assert.equal(assigned.cuenta.perfil,'vendedor');
     await assert.rejects(prior.query("update admin_usuarios set perfil_asignado='admin' where username='agente2'"),{code:'23514'});
     await assert.rejects(prior.query("update admin_usuarios set perfil_asignado='caja' where username='admin'"),{code:'23514'});
+    if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') {
+      const client=await prior.connect();
+      try {
+        await client.query('begin');
+        for(const role of ['eaa_prueba_anon','eaa_prueba_authenticated']) {
+          await client.query(`create role ${role} nologin`);
+          await client.query(`grant select, update on admin_usuarios to ${role}`);
+          await client.query(`set local role ${role}`);
+          assert.deepEqual((await client.query('select username,perfil_asignado from admin_usuarios')).rows,[]);
+          const update=await client.query("update admin_usuarios set perfil_asignado='operaciones' where username='agente2'");
+          assert.equal(update.rowCount,0);
+          await client.query('reset role');
+        }
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+      assert.equal((await users.read('agente2',configured)).perfil,'vendedor');
+    }
   } finally {db.__test.setPool(pool);await prior.close();}
 });
