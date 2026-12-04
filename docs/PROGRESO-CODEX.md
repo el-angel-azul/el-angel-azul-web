@@ -806,3 +806,10 @@ El panel de prueba usa `PORT=0 npm run dev -- --libre --mora`, un puerto
 local y una base en memoria con pasajeros ficticios. La copia incluye
 perfiles, migraciones hasta 0073, arqueos históricos y los cambios del
 PR #83 cotejados en la auditoría.
+
+### Consulta documental del contingente
+
+El control previo agrupa los documentos una sola vez por pasajero antes
+de evaluar los requisitos. Conserva la consulta financiera compartida y
+las restricciones de privacidad del listado. Pasaron 14 pruebas de la
+API y cuatro casos de Operaciones en Chrome con PostgreSQL temporal.
