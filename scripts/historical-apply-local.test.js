@@ -197,7 +197,13 @@ for(const format of ['xlsx','xls','csv']) test('la CLI aplica '+format.toUpperCa
       assert.deepEqual(events.map(event=>event.resumen),[
         `Lote: ensayo-ficticio-01 · Cuentas: 1 · Cuotas: 2 · Cobros: 2 · Imputaciones: 3 · Acreditaciones históricas: ${source.bank ? 1 : 0} · Cobros anulados: 1`
       ]);
-      assert.doesNotMatch(JSON.stringify(events),/99007001|huella|Ensayo reservado/);
+      const auditBody=JSON.stringify(events);
+      for (const privateValue of [source.document,'Nombre ficticio','Ensayo reservado','huella']) {
+        assert.ok(!auditBody.includes(privateValue),'La auditoría no debe incluir datos identificatorios ni huellas.');
+      }
+      if (source.bank) {
+        assert.doesNotMatch(auditBody,/Cuenta ficticia|Extracto ficticio|Comprobante ficticio/);
+      }
     } finally {await new Promise(resolve=>server.close(resolve));}
 
     counts=(await pool.query(`select (select count(*)::int from cuentas_pasajeros) as cuentas,
