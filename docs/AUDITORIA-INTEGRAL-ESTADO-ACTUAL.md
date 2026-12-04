@@ -1228,3 +1228,23 @@ los contingentes y sus datos. La tabla protege el acceso por fila,
 rechaza revisiones duplicadas y exige observación si hay pendientes.
 Las revisiones guardadas son inmutables. La ruta y el control del panel
 todavía están pendientes de integración.
+
+
+### Integración verificada de créditos y repartos históricos
+
+La columna opcional `pago_imputaciones` de PAGOS permite cotejar el reparto
+explícito de un cobro entre varias cuotas. Sus elementos indican cuota_numero,
+monto decimal como texto y revision_anterior opcional. Al usarla quedan
+vacías cuota_asociada y cuota_revision_anterior. Se admite remanente y se
+rechazan cuotas repetidas dentro de la misma revisión, montos superiores
+al cobro y JSON inválido. La plantilla incluye el formato y sus límites.
+Las 21 pruebas históricas verificaron reparto, orden, revisión anterior,
+anulación y una diferencia de un centavo, con compatibilidad de la fuente
+anterior. La aplicación integral de archivos históricos continúa pendiente.
+
+La copia fija c6c7a4f aprobó 383 pruebas generales, con una omitida de
+migraciones que requiere PostgreSQL temporal. Caja y el recorrido del grupo
+ficticio hasta el cierre aprobaron en Chrome desde esa copia. La nueva demo
+está en http://localhost:54583/admin/#/admin/caja, con acceso libre local y
+datos ficticios en memoria. Chrome verificó la pantalla sin errores JavaScript.
+Los estados de la matriz se conservan. No se agregaron migraciones en esta etapa.
