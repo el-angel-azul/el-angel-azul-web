@@ -1335,3 +1335,30 @@ PostgreSQL temporal.
 Se ajustó la prueba de Pagos para hacer una sola navegación al simular
 la base indisponible y para tolerar peticiones que Chromium ya resolvió
 durante una recarga. Pasaron los 86 casos del panel en la corrida posterior.
+
+
+### Verificación consolidada de la etapa paralela
+
+Se reunieron los avances simultáneos de la rama de desarrollo con Usuarios
+y la aplicación histórica local. Los cruces de documentación se resolvieron
+conservando la evidencia de ambos lados. La provisión de nuevas identidades
+y la asignación de perfiles continúan pendientes, por lo que A-05 y A-06
+conservan estado parcial.
+
+El aplicador y el cotejo admiten ahora el calendario anterior con segundo
+vencimiento y sin campo de recargo, interpretándolo como cero, igual que la
+cuenta vigente. El ensayo verifica importación, chequera y reintento. Las
+33 pruebas históricas pasaron.
+
+La versión consolidada aprobó 402 pruebas generales, con una omitida por
+necesitar PostgreSQL temporal. Las nueve pruebas de Usuarios y restauración
+pasaron en PostgreSQL temporal. Se verificaron las 23 suites de Chrome antes
+de reunir los cambios simultáneos y se repitieron Panel, Cuentas y Mora
+sobre la versión consolidada, con 3 de 3 suites aprobadas. Usuarios abre
+con seis cuentas y sin errores JavaScript en la nueva demo local.
+
+Demo de esta etapa, con datos ficticios en memoria y acceso local directo:
+http://localhost:59133/admin/#/admin/configuracion?vista=usuarios
+
+La rama de entrega local es agustin/paralelo-etapa2. La matriz mantiene los
+251 requisitos originales, con 209 verificados, 37 parciales y 5 faltantes.

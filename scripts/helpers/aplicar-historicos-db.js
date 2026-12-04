@@ -113,7 +113,7 @@ async function planFor(client,passenger,row,tables) {
     const secondAmount=quota.cuota_segundo_importe?cents(quota.cuota_segundo_importe):null;
     if(!term||amount!==BigInt(term.monto_centavos)||normalizedDate(quota.cuota_vencimiento)!==term.vencimiento||
       secondDate!==(term.segundo_vencimiento??null)||
-      secondAmount!==(term.segundo_vencimiento?BigInt(term.monto_centavos)+BigInt(term.recargo_segundo_centavos):null)) {
+      secondAmount!==(term.segundo_vencimiento?BigInt(term.monto_centavos)+BigInt(term.recargo_segundo_centavos??0):null)) {
       throw rejection('El calendario y los segundos importes deben coincidir con las condiciones del plan asignado.',quota);
     }
   }

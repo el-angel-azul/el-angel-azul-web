@@ -171,3 +171,21 @@ test('rechaza pools ajenos a la copia local y una huella que no corresponde a la
     assert.equal((await counts(pool)).cuentas,0);
   } finally {await pool.close();}
 });
+
+
+test('conserva el segundo vencimiento de un plan anterior sin recargo declarado',async()=>{
+  const {pool,plan,passenger}=await fixture();
+  try {
+    await pool.query(`update condiciones_planes set cronograma=jsonb_set(cronograma,
+      '{0,segundo_vencimiento}','"2027-01-20"'::jsonb) where plan_id=$1`,[plan.id]);
+    const tables=source();
+    tables.CUOTAS[0].cuota_segundo_vencimiento='2027-01-20';
+    tables.CUOTAS[0].cuota_segundo_importe='40';
+    assert.equal((await apply(pool,tables)).cuentas,1);
+    const summary=await require('../lib/student-accounts').summaryWithClient(pool,passenger.id);
+    assert.equal(summary.cuotas[0].segundo_vencimiento,'2027-01-20');
+    assert.equal(summary.cuotas[0].recargo_segundo_centavos,'0');
+    assert.equal(summary.cuotas[0].segundo_importe_centavos,'4000');
+    assert.equal((await apply(pool,tables)).reaplicado,true);
+  } finally {await pool.close();}
+});

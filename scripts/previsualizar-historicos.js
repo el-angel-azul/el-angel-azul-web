@@ -643,7 +643,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
         'credito_arrastrado',q.credito_arrastrado_centavos::text,
         'segundo_vencimiento',termino.datos->>'segundo_vencimiento',
         'segundo_importe',case when termino.datos->>'segundo_vencimiento' is not null
-          then (q.monto_centavos+(termino.datos->>'recargo_segundo_centavos')::bigint)::text end)
+          then (q.monto_centavos+coalesce((termino.datos->>'recargo_segundo_centavos')::bigint,0))::text end)
         order by q.numero) as cuotas
       from cuotas_pasajeros q
       left join lateral (
