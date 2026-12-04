@@ -131,7 +131,15 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/transferencias?desde=2027-07-12&hasta=2027-07-11')).status,400);
 
     const searchedTransfers=(await (await call(root+'/transferencias?q=mov-ficticio-002')).json()).transferencias;
-    assert.deepEqual(searchedTransfers.map(row=>[row.id,row.estado]),[[anonymous.id,'anulado']]);
+    assert.deepEqual(searchedTransfers.map(row=>[row.id,row.estado,row.referencia]),
+      [[anonymous.id,'anulado','MOV-FICTICIO-002']]);
+    const annulledBank={...bank,pagoId:anonymous.id,monto:'30',referencia:'MOV-FICTICIO-002'};
+    assert.equal((await call(root+'/conciliar',annulledBank)).status,200);
+    const afterRetry=await (await call(root+'/transferencias?q=MOV-FICTICIO-002')).json();
+    assert.deepEqual(afterRetry.resumen,[]);
+    assert.equal(afterRetry.transferencias[0].estado,'anulado');
+    assert.equal((await pool.query(`select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='conciliar_transferencia'`,[anonymous.id])).rows[0].n,1);
     assert.equal((await call(root+'/transferencias?q='+'x'.repeat(121))).status,400);
 
     assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='conciliar_transferencia'",[transferId])).rows[0].n,1);

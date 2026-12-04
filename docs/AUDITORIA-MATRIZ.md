@@ -180,7 +180,7 @@ La evidencia enlaza las áreas del código y las suites que las cubren. La verif
 | Reapertura autorizada | NO IMPLEMENTADA | — | — | — | Sin circuito identificado | Sin prueba específica acreditada | c3b40e2 · inspección del área | Definir con el negocio quién autoriza, qué movimientos se permiten y cómo conservar el arqueo original. |
 | Historial | COMPLETA Y VERIFICADA | /admin/caja | lib/cash-register.js | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | Comprobación local | caja; cash-register.test.js | c3b40e2 · referencias del área | Verificar con la configuración de producción cuando aplique |
 | Reportes diarios | COMPLETA Y VERIFICADA | /admin/caja | lib/cash-register.js | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | Comprobación local | caja.e2e.js; cash-register.test.js | Día de Córdoba, exclusión de otros días, totales por unidad y moneda, diferencias y correcciones posteriores en CSV | Verificar en producción cuando corresponda |
-| Conciliaciones | PARCIAL | /admin/caja | lib/cash-register.js | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | Circuito parcial | caja; cash-register.test.js | c3b40e2 · referencias del área | Completar el alcance y comprobar el circuito completo |
+| Conciliaciones | COMPLETA Y VERIFICADA | /admin/caja | lib/cash-register.js | 0025–0026 · conciliaciones_transferencia, documentos | Comprobación local | cash-register.test.js; portal.e2e.js | Reintentos, unicidad de referencia, anulación con historial, filtros, CSV y comprobante familiar | Verificar en producción cuando corresponda |
 
 ## J. Morosidad
 

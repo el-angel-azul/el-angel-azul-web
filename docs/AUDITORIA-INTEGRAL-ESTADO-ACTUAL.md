@@ -409,3 +409,13 @@ días, el arqueo por moneda y el CSV con ingresos por unidad y correcciones
 posteriores. Pasaron los 9 casos de Caja (I-15). Para I-13 queda pendiente
 confirmar la autorización y el tratamiento de los movimientos posteriores
 al cierre. La matriz queda en 155 verificadas, 87 parciales y 9 faltantes.
+
+### Conciliación manual de transferencias
+
+Caja verifica importe y moneda, evita duplicar una referencia bancaria y
+registra una sola auditoría ante reintentos. La anulación conserva la
+referencia en el historial y retira el importe del resumen confirmado,
+incluso tras reintentar la conciliación. Pasaron Caja en PostgreSQL temporal
+y PGlite, y los 20 casos de Mi viaje en Chrome, incluido el comprobante
+familiar y el CSV de conciliaciones (I-16). La matriz queda en
+156 verificadas, 86 parciales y 9 faltantes.
