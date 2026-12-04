@@ -138,6 +138,12 @@ async function run(){
     assert.match(registeredCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"0,00";"50,00"/);
     assert.match(registeredCsv,/"Efectivo";"DEV-FICTICIA-01";"agente4";"ARS";"50,00"/);
     assert.match(registeredCsv,/"Cobro ficticio cuota 1";"ARS";"675000,00";"Confirmado"/);
+    const accountGrouping=await attention.context().request.get(origin+'/api/admin/atencion/contratos/'+prior.cuenta.contrato_id+'/cuenta?detalle=1');
+    assert.equal(accountGrouping.status(),200);
+    const group=await accountGrouping.json();
+    assert.equal(group.cuentas_detalle.length,group.cuentas);
+    assert.ok(group.cuentas_detalle.every(row=>row.id!==prior.cuenta.id));
+    assert.equal(group.devoluciones_registradas,'5000');
     await statement.close();
 
     await admin.goto(origin+'/admin/#/admin');

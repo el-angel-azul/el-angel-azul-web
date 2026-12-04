@@ -237,6 +237,20 @@ async function seed(context){
   await page.goto(base+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+passenger.contrato_id);
   const group=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(group.includes('"CUENTAS-UI-001";"ARS";"1";"100,01";"15,00";"85,01";"0,00"'));
+  assert.ok(group.includes('"Dos cuotas configuradas";"1";"ARS";"100,01";"15,00";"85,01";"0,00"'));
+  const accounts=require('../../lib/student-accounts');
+  const {rows:[person]}=await pool.query("insert into personas(nombre,numero_documento) values('Pasajero ficticio de detalle','45399998') returning id");
+  const {rows:[other]}=await pool.query(`insert into pasajeros(persona_id,contrato_id,grupo_id,viaje_id,plan_pago_id,estado)
+    select $1,contrato_id,grupo_id,viaje_id,plan_pago_id,'activo' from pasajeros where id=$2 returning id`,[person.id,passenger.id]);
+  const plan=(await accounts.plans()).find(row=>row.id===planId);
+  await accounts.confirm(other.id,{planId,version:plan.version,planVersion:plan.planVersion},'admin');
+  await require('../../lib/payments-ledger').create({id:require('node:crypto').randomUUID(),
+    pasajeroId:other.id,fecha:`${testYear}-01-25`,medio:'efectivo',monto:'125',concepto:'Saldo a favor ficticio'},'admin');
+  const updatedGroup=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
+  assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
+  assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00"'));
+  assert.doesNotMatch(updatedGroup,/45399998|Pasajero ficticio de detalle/);
+
   await pool.query(`insert into pagos_manuales
     (id,pasajero_id,fecha,monto_centavos,medio,concepto,referencia,estado,actor_username,anulado_por,motivo_anulacion)
     select gen_random_uuid(),$1,make_date($2,1,25),100,'efectivo','Registro ficticio '||n,

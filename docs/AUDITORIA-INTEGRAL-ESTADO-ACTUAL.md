@@ -508,3 +508,12 @@ como crédito. En cada cuota distingue lo arrastrado de una imputación
 directa, conservando el importe total aplicado. Chrome verificó dos cobros
 ficticios, la revisión 2 y el saldo del nuevo plan. La matriz conserva
 161 verificadas, 81 parciales y 9 faltantes.
+
+### Detalle de cuentas en el CSV grupal
+
+El CSV incluye el resumen del contrato y un renglón por cuenta confirmada
+vigente. Comparten una lectura de la base y los mismos criterios de suma.
+Se verificó que el saldo a favor de un pasajero no compensa la deuda de
+otro y que una baja queda fuera del detalle vigente mientras su devolución
+permanece en el resumen. La auditoría conserva 161 verificadas, 81 parciales
+y 9 faltantes.
