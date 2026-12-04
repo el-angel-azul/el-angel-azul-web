@@ -9,6 +9,8 @@ create table consultas_turismo (
   updated_at timestamptz not null default now()
 );
 create index consultas_turismo_estado_fecha_idx on consultas_turismo (estado,updated_at desc);
+create index consultas_turismo_paquete_idx on consultas_turismo (paquete_id);
+
 create trigger trg_consultas_turismo_updated_at before update on consultas_turismo
   for each row execute function set_updated_at();
 alter table consultas_turismo enable row level security;
