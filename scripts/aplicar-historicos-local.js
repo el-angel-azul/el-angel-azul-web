@@ -94,23 +94,41 @@ async function runLocalImport(options,xlsx) {
   return result;
 }
 
-async function main(argv=process.argv.slice(2)) {
+function persistFailure(result,options) {
+  if(!options?.report) return result;
+  const failed={...result,informe_guardado:false};
+  const destination=path.resolve(options.report);
+  if([options.source,options.backup,options.output].some(file=>path.resolve(file)===destination)) {
+    return {...failed,error_informe:'El informe necesita un destino distinto del archivo, respaldo y copia de salida.'};
+  }
+  const saved={...result,informe_guardado:true};
   try {
-    const options=argumentsFor(argv);
+    publishFiles([{destination,contents:JSON.stringify(saved,null,2)+'\n'}]);
+    return saved;
+  } catch {
+    return {...failed,error_informe:'No se pudo guardar el informe. Elegí un archivo nuevo dentro de un directorio disponible.'};
+  }
+}
+
+async function main(argv=process.argv.slice(2)) {
+  let options,result;
+  try {
+    options=argumentsFor(argv);
     if(!process.env.EAA_XLSX_PATH) throw new Error(usage);
-    const result=await runLocalImport(options,require(process.env.EAA_XLSX_PATH));
-    process.stdout.write(JSON.stringify(result,null,2)+'\n');
-    if(!result.ok) process.exitCode=1;
+    result=await runLocalImport(options,require(process.env.EAA_XLSX_PATH));
   } catch(error) {
     const inputIssue=error.observation;
     const known=error.code==='EAA_HISTORICAL_IMPORT';
     const message=known?error.message:inputIssue?'Revisá las celdas indicadas del archivo histórico.':
       error.message===usage?usage:'No se pudo completar la aplicación local. Revisá el archivo, el respaldo y los destinos nuevos.';
-    const result={ok:false,estado:'error',motivo:message,
+    result={ok:false,estado:'error',motivo:message,
       ...(inputIssue?{observaciones:[inputIssue]}:known&&error.observaciones?{observaciones:error.observaciones}:{})};
-    process.stdout.write(JSON.stringify(result,null,2)+'\n');
+  }
+  if(!result.ok) {
+    result=persistFailure(result,options);
     process.exitCode=1;
   }
+  process.stdout.write(JSON.stringify(result,null,2)+'\n');
 }
 
 if(require.main===module) main();
