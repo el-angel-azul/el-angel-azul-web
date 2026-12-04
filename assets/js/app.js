@@ -3338,7 +3338,7 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (!settingsView || settingsView==="usuarios") {
-            const userManagement=await import("./modules/admin-users.js?v=2");
+            const userManagement=await import("./modules/admin-users.js?v=3");
             if(!system.isConnected) return;
             await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
           }
