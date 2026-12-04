@@ -355,3 +355,12 @@ cubierto por cada rehabilitación de Caja. La prueba simula dos
 rehabilitaciones tras anular y reponer un cobro y verifica el historial
 individual. Queda pendiente registrar las transiciones automáticas (J-12).
 La matriz queda en 145 verificadas, 9 sin verificar, 88 parciales y 9 faltantes.
+
+### Baja voluntaria, cobros anteriores y suspensión por mora
+
+Con dos pasajeros ficticios del mismo grupo se verificó que la baja voluntaria
+conserva el pago y su imputación y que la decisión deja constancia del importe
+cobrado (L-08). La suspensión del segundo pasajero conserva su inscripción activa
+y no genera una solicitud de baja (L-14). Chrome aprobó las suites bajas y
+atencion-mora. La matriz queda en 147 verificadas, 7 sin verificar, 88 parciales
+y 9 faltantes.

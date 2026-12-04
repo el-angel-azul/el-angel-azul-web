@@ -17,7 +17,7 @@ async function run(){
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool);
+    await seedStudentDemo(pool,{withDelinquency:true});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -34,6 +34,11 @@ async function run(){
     }
 
     const {rows:[passenger]}=await pool.query("select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.nombre='Lucía'");
+    const {rows:[suspended]}=await pool.query("select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.nombre='Bruno'");
+    const accounts=require('../../lib/student-accounts');
+    const prior=await accounts.summary(passenger.id);
+    assert.equal(prior.pagado_centavos,'67500000');
+    assert.equal((await accounts.summary(suspended.id)).mora.estado,'suspendido');
     const path=origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=bajas&id='+passenger.id;
     const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
     await attention.goto(path);
@@ -51,6 +56,7 @@ async function run(){
     await decision.getByLabel('Motivo de la decisión').fill('Autoriza revisar los importes de la baja de prueba.');
     await decision.getByRole('checkbox').check();
     await decision.getByRole('button',{name:'Guardar decisión'}).click();
+    await admin.getByText(/Pagado al decidir:.*675[.\s]000/).waitFor();
     await admin.getByText('Liquidación de baja',{exact:true}).click();
     const draft=admin.locator('[data-withdrawal-draft]');
     await draft.locator('[name=clausula]').fill('Cláusula ficticia para verificar la baja.');
@@ -66,6 +72,17 @@ async function run(){
     await execution.getByRole('checkbox').check();
     await execution.getByRole('button').click();
     await admin.getByRole('status').filter({hasText:'Baja ejecutada.'}).waitFor();
+
+    const after=await accounts.summary(passenger.id);
+    assert.equal(after.pagado_centavos,prior.pagado_centavos);
+    assert.equal(after.cuotas[0].imputado_centavos,prior.cuotas[0].imputado_centavos);
+    assert.equal(after.cuotas[0].estado,'pagada');
+    assert.equal(after.mora.estado,'no_activo');
+    assert.equal((await accounts.summary(suspended.id)).mora.estado,'suspendido');
+    const {rows:[suspension]}=await pool.query(`select estado,
+      (select count(*)::int from solicitudes_baja where pasajero_id=$1) as bajas
+      from pasajeros where id=$1`,[suspended.id]);
+    assert.deepEqual(suspension,{estado:'activo',bajas:0});
 
     await admin.getByText('Devolución pendiente de registrar',{exact:true}).waitFor();
     const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
