@@ -702,3 +702,12 @@ solicitud escrita anterior con su autor, motivo y estado. Chrome
 comprobó que una descarga con otro pasajero devuelve 404 y que el
 vínculo al original queda protegido por el historial de la base.
 Pasaron Bajas y el circuito de Alta presencial hasta el cierre.
+
+### Historial de estados observados de mora
+
+La ruta autenticada de Administración
+`POST /api/admin/finanzas/mora/pasajeros/:id/observar` guarda el estado
+calculado y la fecha de observación. Atención consulta ese historial en
+la chequera. Dos observaciones simultáneas del mismo estado guardan
+una sola fila. Los estados observados no cambian el cálculo de mora ni
+generan cobros o avisos. Queda pendiente la ejecución programada.

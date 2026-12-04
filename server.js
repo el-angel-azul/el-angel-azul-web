@@ -1553,6 +1553,12 @@ async function handleStudentAccounts(req, res, url) {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo el administrador puede configurar la mora."});
       return json(res,201,{ok:true,regla:await studentDelinquency.configure(rule[1],body,session.user)});
     }
+    const observe = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([a-f0-9-]{36})\/observar$/i.exec(url.pathname);
+    if (observe && req.method === "POST") {
+      if (session.role!=="admin") return json(res,403,{ok:false,error:"Solo Administración puede registrar observaciones de mora."});
+      const result=await studentAccounts.recordDelinquency(observe[1]);
+      return json(res,result.registrado?201:200,{ok:true,...result});
+    }
     const release = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([^/]+)\/rehabilitar$/.exec(url.pathname);
     if (release && req.method === "POST") {
       if (session.role!=="caja") return json(res,403,{ok:false,error:"Solo el perfil Caja puede rehabilitar viajes."});
