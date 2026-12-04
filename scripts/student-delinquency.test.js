@@ -253,15 +253,15 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     // Los cobros después del vencimiento y dentro de la gracia siguen siendo
     // candidatos de la consulta, pero no deben ocupar filas de la bandeja.
-    let overdueId;
-    for(let index=0;index<22;index++) {
+    const overdueIds=[];
+    for(let index=0;index<23;index++) {
       const person=await row(`insert into personas(nombre,apellido,numero_documento)
         values('Prueba paginación',$1,$2) returning id`,[index<21?'Coincidente':null,String(99000200+index)]);
       const passenger=await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
         values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
       await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
       if(index<21) await allocate(passenger.id,await pay(passenger.id,'2024-06-04'));
-      else overdueId=passenger.id;
+      else overdueIds.push(passenger.id);
     }
     const batches=[];
     let paymentBatches=0;
@@ -275,12 +275,20 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     }});
     try {
       const page=await attention.delinquencyQueue(new URLSearchParams({q:'Prueba paginación'}),{today:'2024-06-20'});
-      assert.deepEqual(page.rows.map(row=>row.id),[overdueId]);
+      assert.deepEqual(page.rows.map(row=>row.id),overdueIds.sort());
       assert.equal(page.next,null);
       assert.equal(Object.hasOwn(page.rows[0],'cuenta'),false);
-      assert.deepEqual(batches,[20,2]);
+      assert.deepEqual(batches,[20,3]);
       assert.equal(paymentBatches,2);
     } finally {db.__test.setPool(pool);}
+    const limited=new URLSearchParams({q:'Prueba paginación',limite:'1'});
+    const firstPage=await attention.delinquencyQueue(limited,{today:'2024-06-20'});
+    assert.deepEqual(firstPage.rows.map(row=>row.id),[overdueIds[0]]);
+    assert.equal(firstPage.next,1);
+    limited.set('offset',String(firstPage.next));
+    const lastPage=await attention.delinquencyQueue(limited,{today:'2024-06-20'});
+    assert.deepEqual(lastPage.rows.map(row=>row.id),[overdueIds[1]]);
+    assert.equal(lastPage.next,null);
 
   } finally {
     await pool.close();

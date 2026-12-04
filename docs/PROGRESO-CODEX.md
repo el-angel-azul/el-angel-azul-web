@@ -1242,3 +1242,9 @@ el cálculo de estado de cuenta. La prueba de 22 candidatos verificó
 dos consultas de cuotas y dos de totales de pagos. El estado y los
 datos visibles de la bandeja se conservaron. Pasaron Atención/Mora,
 Cuentas y Alta presencial en Chromium con PostgreSQL temporal.
+
+Inicio de Atención solicita cinco suspensiones próximas usando el
+mismo filtro de la bandeja de Mora. La bandeja completa conserva sus
+páginas de veinte. Las pruebas verificaron límites y pasos de página
+sin saltar casos, y el acceso desde Inicio en Chromium con PostgreSQL
+temporal.

@@ -103,11 +103,11 @@
           const upcoming=content.querySelector('[data-at-upcoming-suspensions]');
           const destination=link('mora',{estado:'proxima'});
           try {
-            const {rows}=await request(API+'/mora?estado=proxima');
+            const {rows}=await request(API+'/mora?estado=proxima&limite=5');
             if(active()&&upcoming?.isConnected&&rows.length) {
               upcoming.innerHTML=`<section class="at-section" aria-label="Suspensiones próximas">
                 <h2>Suspensiones próximas</h2>
-                <ul>${rows.slice(0,5).map(row=>`<li>
+                <ul>${rows.map(row=>`<li>
                   <a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
                   · ${date(row.proxima_suspension)}</li>`).join('')}</ul>
                 <a href="${destination}">Ver suspensiones previstas en los próximos 3 días</a>
