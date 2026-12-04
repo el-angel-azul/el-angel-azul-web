@@ -745,3 +745,7 @@ La regresión detectó una expectativa desactualizada en la cuenta grupal del es
 Para reproducir la prueba de exportación en Chrome, `E2E_XLSX_PATH` debe apuntar al archivo `dist/xlsx.full.min.js` de la biblioteca local. Para las pruebas de importación, `EAA_XLSX_PATH` apunta al módulo de Node.
 
 La corrida de Chrome aprobó 20 suites. El panel se repitió con la biblioteca de exportación y aprobó sus 83 casos. En Refinanciación la prueba todavía esperaba que la marca de crédito arrastrado fuera la última columna del CSV. Se actualizó para comprobar también el importe vigente de cada cobro arrastrado y aprobó al repetirla. Las 22 suites cuentan con una ejecución aprobada en esta etapa, incluidas Caja y la del mismo grupo ficticio hasta el cierre del viaje.
+
+### Regresión después de numeración, cotejo y avisos de Atención
+
+Aprobaron 373 pruebas generales con PostgreSQL temporal y la biblioteca local de Excel. La corrida de Chrome aprobó 21 suites y encontró una lectura durante el redibujado del reporte de Operaciones. La prueba ahora espera la fila filtrada y lee sus tres celdas juntas. Operaciones aprobó al repetirse en PostgreSQL temporal, por lo que las 22 suites tienen una ejecución aprobada en esta etapa. La restauración ampliada también aprobó por separado. Los 209 requisitos verificados, 37 parciales y 5 faltantes siguen registrados en la matriz.

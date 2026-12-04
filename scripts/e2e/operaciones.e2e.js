@@ -66,8 +66,9 @@ async function run(){
     await operations.getByRole('heading',{name:'Salida ficticia Villa Carlos Paz',exact:true}).waitFor();
     await operations.getByRole('heading',{name:'Otra salida de prueba'}).waitFor({state:'hidden'});
     const byDestination=operations.getByRole('table',{name:'Pasajeros activos por destino en todas las salidas filtradas'});
-    await byDestination.waitFor();
-    assert.deepEqual(await byDestination.getByRole('row').filter({hasText:'Villa Carlos Paz'}).getByRole('cell').allTextContents(),
+    const destinationRow=byDestination.getByRole('row').filter({hasText:'Villa Carlos Paz'});
+    await destinationRow.getByRole('cell',{name:'3',exact:true}).waitFor();
+    assert.deepEqual(await destinationRow.evaluate(row=>Array.from(row.cells,cell=>cell.textContent)),
       ['Villa Carlos Paz 2027','1','3']);
     if(process.env.E2E_SCREENSHOTS) {
       await page.setViewportSize({width:1440,height:960});
