@@ -433,7 +433,7 @@ async function findMissingAccounts(client,source) {
   select entrada.primera_fila as fila, count(*)::int as cuentas_ausentes
   from contratos_origen entrada
   join contratos c on c.codigo_contrato=entrada.codigo
-  join viajes v on v.id=c.viaje_id and v.categoria='estudiantil'
+  join viajes v on v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
   join pasajeros p on p.contrato_id=c.id and p.estado<>'baja'
   join personas pe on pe.id=p.persona_id
   join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
@@ -492,7 +492,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
       coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos
     from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
     left join contratos c on c.codigo_contrato=entrada.codigo and exists(
-      select 1 from viajes v where v.id=c.viaje_id and v.categoria='estudiantil'
+      select 1 from viajes v where v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
     )
     left join personas pe on pe.tipo_documento=$2 and pe.numero_documento=entrada.documento
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id

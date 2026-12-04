@@ -416,7 +416,7 @@ test('archivos XLS, XLSX y CSV generan la misma conciliación y no modifican la 
  assert.throws(()=>readHistoricalInput(directory,lib),/CUOTAS\.csv.*UTF-8/);
 });
 
-test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescribir archivos',{
+test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia restaurada',{
  skip:!process.env.EAA_XLSX_PATH
 },async t=>{
  const fs=require('node:fs');
@@ -434,6 +434,7 @@ test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescr
  try {
   db.__test.setPool(pool);
   await seedStudentDemo(pool);
+  await pool.query("update viajes set categoria='mixto' where legacy_id='demo-vcp'");
   fs.writeFileSync(backup,Buffer.from(await (await pool.copiaLocal()).arrayBuffer()));
  } finally {
   await pool.close();
