@@ -349,9 +349,11 @@ async function run() {
     assert.match(expenseMovement,/^Movimiento: [a-f0-9-]{36}$/i);
     const closing=desk.locator('[data-cash-action="/cerrar"]');
     await closing.locator('[name="conteo"]').fill('ARS 1069');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*Falta contar USD/).waitFor();
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await closing.getByRole('alert').getByText('Contá el efectivo en todas las monedas de la caja.').waitFor();
     await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();
     await closing.getByLabel('Observación del cierre (opcional)').fill('= Faltante ficticio de un peso al contar.');
     const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
     const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});

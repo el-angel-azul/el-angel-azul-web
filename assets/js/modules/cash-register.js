@@ -515,6 +515,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <legend>Arqueo y cierre</legend>
             <p class="admin-payment-wide">Contá el efectivo físico e ingresá el total por moneda, incluso si es cero. El cierre guarda la diferencia.</p>
             <label class="admin-payment-wide">Efectivo contado, un importe por renglón<textarea name="conteo" rows="3" required placeholder="${escape(Object.keys(actual.esperado).map(code=>code+' 0').join('\n'))}"></textarea></label>
+            <p class="admin-payment-wide" data-cash-count-preview role="status"></p>
             <label class="admin-payment-wide">Observación del cierre (opcional)<textarea name="observacion" maxlength="500" rows="2"></textarea></label>
             <div><button type="submit" class="admin-pasajeros-primary">Confirmar cierre</button></div>
           </fieldset><p role="alert"></p></form>` : `<form data-cash-action="/abrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
@@ -569,6 +570,29 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       if (panel==='devoluciones') (root.querySelector('[data-cash-refunds]')||root.querySelector('h2')).scrollIntoView({block:'nearest'});
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
+        if (form.dataset.cashAction==='/cerrar') {
+          const preview=form.querySelector('[data-cash-count-preview]');
+          form.elements.conteo.addEventListener('input',()=>{
+            preview.textContent='';
+            if (!form.elements.conteo.value.trim()) return;
+            try {
+              const entries=Object.entries(counts(form));
+              if (entries.some(([,value])=>!/^\d{1,9}(?:\.\d{1,2})?$/.test(value))) return;
+              const missing=Object.keys(actual.esperado).filter(code=>!entries.some(([currency])=>currency===code));
+              const differences=entries.map(([code,value])=>{
+                const [whole,decimal='']=value.split('.');
+                const counted=BigInt(whole)*100n+BigInt(decimal.padEnd(2,'0'));
+                const diff=counted-BigInt(actual.esperado[code]??0);
+                if (diff===0n) return code+' sin diferencia';
+                return code+' '+(diff<0n?'faltante ':'sobrante ')+amount(diff<0n?-diff:diff);
+              });
+              preview.textContent='Comparación preliminar: '+differences.join(' · ')+
+                (missing.length?' · Falta contar '+missing.join(', '):'')+'.';
+            } catch {
+              // Un renglón incompleto se puede corregir sin interrumpir el conteo.
+            }
+          });
+        }
         form.onsubmit = async event => {
           event.preventDefault();
           if (saving) return;

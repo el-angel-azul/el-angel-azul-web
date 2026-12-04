@@ -1191,3 +1191,9 @@ campo contiene cero. Un cierre nuevo registra esperado cero para una
 moneda encontrada recién al contar y conserva el sobrante. Se verificó
 el histórico en Chromium y PostgreSQL temporal y el cierre nuevo por API
 en un escenario con un cobro simultáneo.
+
+Caja muestra una comparación preliminar al ingresar el conteo manual.
+Chromium con PostgreSQL temporal verificó el faltante de ARS, el aviso
+de USD sin contar y el resultado sin diferencia de USD una vez ingresado
+el conteo. El servidor sigue recalculando contra los movimientos
+registrados cuando el cajero confirma el cierre.
