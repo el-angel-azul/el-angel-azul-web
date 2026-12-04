@@ -19,8 +19,9 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDelinquency:true,withDeparture:true});
-    const {rows:[contract]}=await pool.query(`select p.contrato_id from pasajeros p
-      join personas pe on pe.id=p.persona_id where pe.nombre='Bruno'`);
+    const {rows:[contract]}=await pool.query(`select p.contrato_id, g.colegio_id, c.inscripcion_codigo from pasajeros p
+      join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
+      join grupos g on g.id=c.grupo_id where pe.nombre='Bruno'`);
     await require('../../lib/contract-information').save(contract.contrato_id,{
       revision:0,requisitos:['autorizacion'],avisos:[]
     },'admin');
@@ -74,32 +75,50 @@ async function run(){
     await page.getByText('No hay casos para revisar en esta página',{exact:true}).waitFor();
     await states.getByRole('link',{name:'Todos',exact:true}).click();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
-    const queueEndpoint='**/api/admin/atencion/mora?*';
-    const soon=async route=>{
-      const response=await route.fetch();
-      const data=await response.json();
-      data.hoy='2027-06-10';
-      data.rows=data.rows.map(item=>({...item,estado_mora:'cuotas_vencidas',
-        proxima_suspension:'2027-06-11',ultimo_incumplimiento:null}));
-      await route.fulfill({response,json:data});
-    };
-    await page.route(queueEndpoint,soon);
-    await page.reload();
-    await row.getByText('Suspensión prevista mañana',{exact:true}).waitFor();
-    await page.unroute(queueEndpoint,soon);
-    await page.route('**/api/admin/atencion/mora?estado=proxima',async route=>{
-      const response=await route.fetch();
-      await route.fulfill({response,json:{ok:true,rows:[{
-        id:contract.contrato_id,nombre:'Pasajero de prueba',apellido:'Aviso ficticio',proxima_suspension:'2027-06-11'
-      }]}});
-    });
+    const delinquency=require('../../lib/student-delinquency');
+    const todayForAlert=delinquency.todayInCordoba();
+    const dayAt=offset=>new Date(Date.parse(todayForAlert)+offset*86_400_000).toISOString().slice(0,10);
+    const policies=await delinquency.rules(contract.contrato_id);
+    const nextDue=Array.from({length:25},(_,index)=>dayAt(-index-1))
+      .find(day=>{
+        const threshold=delinquency.startsSuspension(day,policies[0],policies);
+        return threshold>todayForAlert&&threshold<=dayAt(3);
+      });
+    assert.ok(nextDue,'La cuota ficticia debe poder generar un aviso dentro de tres días');
+    {
+      const alertAccounts=require('../../lib/student-accounts');
+      const attention=require('../../lib/attention');
+      const plan=(await alertAccounts.plans()).find(item=>item.contrato_id===contract.contrato_id&&item.cuotas===6);
+      const updated=await alertAccounts.configure(plan.id,{
+        version:plan.version,planVersion:plan.planVersion,total:plan.total_centavos,moneda:'ARS',
+        cuotas:plan.cronograma.map((quota,index)=>({
+          concepto:quota.concepto,monto:quota.monto_centavos,vencimiento:index===0?nextDue:quota.vencimiento
+        }))
+      },'admin');
+      const fixture=require('../helpers/ficha-ficticia');
+      const data=fixture({colegioId:contract.colegio_id,planPagoId:updated.id,documento:'45996755'});
+      const publicContext=await db.contextoInscripcion({codigo:contract.inscripcion_codigo});
+      const form=await db.insertFichaPublica({
+        ...data,pasajeroNombre:'Pasajero de prueba',pasajeroApellido:'Aviso ficticio',
+        responsableNumeroDocumento:'22345678',responsableCuilCuit:'20223456785',
+        responsableEmail:'aviso-mora@example.com',
+        pasajeroNacimiento:'2015-03-14',nivel:'Primaria',destino:'Villa Carlos Paz',grado:'6°',
+        inscripcionCodigo:contract.inscripcion_codigo
+      },publicContext);
+      const detail=await attention.ficha(form.id);
+      await attention.review(form.id,{
+        estado:'aprobada',familiaConfirmo:true,version:detail.version,
+        planVersion:updated.planVersion,planCondicionesVersion:updated.version
+      },'admin');
+    }
     const queueUrl=page.url();
     await page.goto(origin+'/admin/#/admin/atencion?vista=inicio');
     const upcomingAlerts=page.getByRole('region',{name:'Suspensiones próximas'});
     await upcomingAlerts.getByRole('link',{name:'Aviso ficticio, Pasajero de prueba'}).waitFor();
     await upcomingAlerts.getByRole('link',{name:'Ver suspensiones previstas en los próximos 3 días'}).click();
     await page.waitForURL(/vista=mora&estado=proxima/);
-    await page.unroute('**/api/admin/atencion/mora?estado=proxima');
+    await page.getByRole('row').filter({hasText:'Aviso ficticio'})
+      .getByText(/Suspensión prevista (mañana|en [23] días)/).waitFor();
     await page.goto(queueUrl);
     await page.reload();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
