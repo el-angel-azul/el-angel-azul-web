@@ -164,3 +164,12 @@ y segundo vencimiento (O-06). Pasaron los 20 casos de portal.e2e.js.
 Se actualizaron 27 filas rezagadas de TAREAS-AUDITORIA con la evidencia
 de la matriz, además de registrar estas dos verificaciones. La matriz
 conserva 251 requisitos: 150 verificados, 4 sin verificar, 88 parciales y 9 faltantes.
+
+### Fechas y cobros de Turismo e historial comercial
+
+Chrome verificó que las fechas del paquete aparecen en el detalle público
+y que el filtro incluye la fecha exacta de salida (B-08). Caja verificó
+seña en USD, pago total por QR, filtros y comprobantes de Turismo (B-14).
+La oportunidad conserva el contacto, la reunión y el cierre al recargar
+(C-11). La matriz queda en 153 verificadas, 1 sin verificar, 88 parciales
+y 9 faltantes.

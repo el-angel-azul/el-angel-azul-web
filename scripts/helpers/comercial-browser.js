@@ -85,6 +85,13 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   const proposalId = new URLSearchParams(new URL(proposalUrl).hash.split('?')[1]).get('propuesta');
   const { rows: [stored] } = await pool.query('select estado, propuesta_cierre_id from oportunidades_estudiantiles');
   assert.deepEqual(stored, { estado: 'ganada', propuesta_cierre_id: proposalId });
+  await seller.reload();
+  await seller.getByText('Primer contacto ficticio con el colegio.',{exact:true}).waitFor();
+  await seller.getByText('Cierre ficticio con contrato grupal.',{exact:true}).waitFor();
+  const history=(await pool.query(`select tipo,actor from actividades_comerciales
+    where oportunidad_id=(select id from oportunidades_estudiantiles) order by creado_en,id`)).rows;
+  assert.equal(history.at(-1).tipo,'ganada');
+  assert.ok(history.some(row=>row.tipo==='reunion'&&row.actor==='agente3'));
   await seller.goto(origin + '/admin/#/admin/comercial?vista=reportes');
   await seller.getByRole('link', { name: '66727' }).waitFor();
   assert.deepEqual(errors, []);
