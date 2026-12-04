@@ -872,3 +872,8 @@ El importador local rechaza el respaldo de salida y el informe dentro de
 la carpeta CSV de origen, incluso si el destino usa un enlace a esa
 carpeta. La prueba verificó que la carpeta quedó intacta. Pasaron las
 cinco pruebas de aplicación y restauración local.
+
+El Excel de Reservas suma reservas y plazas por destino y estado usando
+las filas filtradas producidas por el servidor. Chrome y PostgreSQL
+temporal verificaron la hoja Destinos junto al detalle, el CSV y la
+fecha de corte registrada en Auditoría.

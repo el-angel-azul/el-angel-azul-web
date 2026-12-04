@@ -187,6 +187,7 @@ export async function mountBusinessDirectory(root, kind, params) {
       status.textContent='Preparando la exportación…';
       try {
         const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
+        if(exportButton.dataset.reservationExport==='xlsx') query.set('resumen','1');
         const [result,{csvText,csvFilters,downloadCsv}]=await Promise.all([
           request(endpoint+'?'+query),import('/assets/js/modules/financial-csv.js')
         ]);
@@ -197,7 +198,11 @@ export async function mountBusinessDirectory(root, kind, params) {
           const {downloadReport}=await import('./report-export.js');
           if(!exportButton.isConnected) return;
           downloadReport('reporte_reservas',{titulo:'Reporte de reservas',corte:result.corte,
-            filtros:Object.entries(result.filtros||{})},[{nombre:'Reservas',columnas:columns,filas:rows}]);
+            filtros:Object.entries(result.filtros||{})},[
+            {nombre:'Reservas',columnas:columns,filas:rows},
+            {nombre:'Destinos',columnas:['Destino','Estado','Reservas','Plazas'],
+              filas:result.destinos.map(row=>[row.destino,labels[row.estado],row.reservas,row.plazas])}
+          ]);
         } else downloadCsv('reporte-reservas.csv',[
           ['Corte',...columns,'Filtros aplicados'],
           ...rows.map(row=>[result.corte,...row,csvFilters(result.filtros)].map(csvText))
