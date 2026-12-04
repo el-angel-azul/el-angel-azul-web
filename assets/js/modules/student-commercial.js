@@ -106,7 +106,7 @@ async function showReport(params,show,content) {
       <label>Colegio<select name="colegio" aria-label="Colegio exacto">${options([['','Todos'],...colegios.map(row=>[row.id,row.nombre])],filters.get('colegio'))}</select></label>
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
       <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
-    <p>La conversión se calcula sobre oportunidades cerradas. El filtro de temporada se aplica a los contratos ganados.</p>
+    <p>La conversión se calcula sobre oportunidades cerradas. El filtro de temporada se aplica a los contratos ganados y usa el año firmado cuando está registrado.</p>
     ${reportTable('Conversión por vendedor',['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
       vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
         closed?(row.ganadas/closed).toLocaleString('es-AR',{style:'percent',maximumFractionDigits:1}):'—'];}))}

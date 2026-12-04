@@ -135,6 +135,24 @@ async function run(){
       'select datos,servicios,condiciones,fecha_firma::text from condiciones_contratos_firmados where contrato_id=$1',[created.contrato_id]
     );
     assert.equal(signedSnapshot.datos.viaje_id,productId);
+    assert.equal(String(signedSnapshot.datos.temporada),'2027');
+    const commercialReport=await setup.newPage();
+    try {
+      // Simulate a catalog correction after signing without changing the contract.
+      await pool.query('update viajes set anio=2028 where id=$1',[productId]);
+      await commercialReport.goto(origin+'/admin/#/admin/comercial?vista=reportes&temporada=2028');
+      await commercialReport.getByRole('heading',{name:'Reportes comerciales'}).waitFor();
+      assert.equal(await commercialReport.getByRole('link',{name:'66727',exact:true}).count(),0);
+      await commercialReport.locator('[name=temporada]').fill('2027');
+      await commercialReport.getByRole('button',{name:'Filtrar',exact:true}).click();
+      await commercialReport.getByRole('link',{name:'66727',exact:true}).waitFor();
+      const seasons=commercialReport.getByRole('region',{name:'Contratos ganados por temporada'});
+      await seasons.getByRole('row',{name:/2027 1 1/}).waitFor();
+    } finally {
+      await pool.query('update viajes set anio=2027 where id=$1',[productId]);
+      await commercialReport.close();
+    }
+    console.log('ok | Comercial conserva la temporada firmada al corregir el catálogo');
     assert.equal(signedSnapshot.fecha_firma,signature.fechaFirma);
     assert.equal(signedSnapshot.condiciones,signature.condiciones);
     assert.equal(signedSnapshot.servicios,signature.servicios);

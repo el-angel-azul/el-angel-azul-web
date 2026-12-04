@@ -865,3 +865,9 @@ La migración local 0069 vincula referentes al colegio del padrón. Se adoptó e
 Chrome verificó C-04 desde Comercial con una oportunidad ficticia. Administración la creó y reasignó, Ventas pudo abrirla según su nueva cartera y la opción de reasignar quedó reservada a Administración. El filtro de Vendedores conservó su ruta y el reporte mostró una oportunidad abierta y una ganada para la misma cuenta.
 
 201 verificados, 45 parciales y 5 faltantes.
+
+### Temporada comercial del contrato
+
+Chrome con PGlite verificó C-10. Los reportes y el CSV toman el año del catálogo antes de la firma. Después de firmar, una corrección del catálogo de 2027 a 2028 mantuvo el contrato en los resultados y totales de 2027. La simulación restauró el dato del catálogo y el mismo grupo completó el cierre del viaje.
+
+202 verificados, 44 parciales y 5 faltantes.
