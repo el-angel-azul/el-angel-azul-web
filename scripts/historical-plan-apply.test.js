@@ -219,3 +219,21 @@ for(const format of ['xlsx','xls','csv'])test('CLI '+format.toUpperCase()+' cons
     assert.deepEqual((await restored.query('select activo from planes_pago order by activo')).rows,[{activo:false},{activo:true}]);
   } finally {await restored.close();}
 });
+
+test('plan actual UUID en mayúsculas se compara canónicamente sin cambiar fuente ni huella',async()=>{
+ const pool=await crearPoolLocal();try{
+  const {normalized,metadata,passenger}=await source(pool);
+  metadata.plan_actual_id=metadata.plan_actual_id.toUpperCase();normalized.PASAJEROS[0].plan_historico=JSON.stringify(metadata,null,2);
+  assert.equal(sourceHistoricalPlan(normalized.PASAJEROS[0]).plan_actual_id,metadata.plan_actual_id);
+  const raw=JSON.stringify(normalized),fingerprint=createHash('sha256').update(raw).digest('hex');
+  const before=await original(pool,passenger.plan_pago_id);
+  const invalid=structuredClone(normalized);invalid.PASAJEROS[0].plan_historico=JSON.stringify({...metadata,plan_actual_id:[metadata.plan_actual_id]});
+  const empty=await counts(pool);await assert.rejects(apply(pool,invalid),error=>error.code==='EAA_HISTORICAL_IMPORT');assert.deepEqual(await counts(pool),empty);
+  assert.equal((await apply(pool,normalized)).reaplicado,false);assert.equal(JSON.stringify(normalized),raw);
+  assert.deepEqual(await original(pool,passenger.plan_pago_id),before);
+  const event=(await pool.query("select detalle from eventos_administrativos where entidad='importacion_historica_local'")).rows[0].detalle;assert.equal(event.huella,fingerprint);
+  const baseline=await counts(pool);assert.equal((await apply(pool,normalized)).reaplicado,true);assert.deepEqual(await counts(pool),baseline);assert.equal(JSON.stringify(normalized),raw);
+  const changed=structuredClone(normalized);changed.PASAJEROS[0].plan_historico=JSON.stringify({...metadata,plan_actual_id:metadata.plan_actual_id.toLowerCase()},null,2);
+  if(JSON.stringify(changed)!==raw)await assert.rejects(apply(pool,changed),/otra fuente/);
+ }finally{await pool.close();}
+});

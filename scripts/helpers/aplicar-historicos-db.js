@@ -124,7 +124,7 @@ async function prepareHistoricalPlan(client,row,tables,lote,{soloLectura=false}=
     return null;
   }
   const passenger=await resolvePassenger(client,row);
-  if(passenger.plan_pago_id!==metadata.plan_actual_id) {
+  if(typeof metadata.plan_actual_id!=='string'||passenger.plan_pago_id!==metadata.plan_actual_id.toLowerCase()) {
     throw rejection('El plan asignado difiere del plan actual informado en la fuente histórica.',row);
   }
   if(!(await client.query('select id from planes_pago where id=$1 and contrato_id=$2',
