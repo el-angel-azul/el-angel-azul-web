@@ -159,11 +159,26 @@ async function run(){
     await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
     const adminRequest=admin.context().request;
     const latest=await (await adminRequest.get(historyUrl)).json();
-    const duplicateResponses=await Promise.all(Array.from({length:2},()=>adminRequest.post(historyUrl+'/observar',{
+    const duplicateResponses=await Promise.all([adminRequest,adminRequest].map(request=>request.post(historyUrl+'/observar',{
       headers:{Origin:origin},data:{huella:latest.huella}
     })));
     assert.deepEqual(duplicateResponses.map(response=>response.status()).sort(),[200,201]);
     assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,3);
+    await pool.query(`create function rechazar_control_liberados_ficticio() returns trigger language plpgsql as $$
+      begin if new.accion='observar_liberados' then raise exception 'Fallo ficticio de auditoría'; end if; return new; end $$`);
+    await pool.query(`create trigger rechazar_control_liberados_ficticio before insert on eventos_administrativos
+      for each row execute function rechazar_control_liberados_ficticio()`);
+    await pool.query('update viajes set fecha_salida=$2::date+61 where id=$1',[contract.viaje_id,today]);
+    const revised=await (await adminRequest.get(historyUrl)).json();
+    const input={headers:{Origin:origin},data:{huella:revised.huella}};
+    try {
+      assert.equal((await adminRequest.post(historyUrl+'/observar',input)).status(),500);
+      assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,3);
+    } finally {
+      await pool.query('drop trigger rechazar_control_liberados_ficticio on eventos_administrativos');
+    }
+    assert.equal((await adminRequest.post(historyUrl+'/observar',input)).status(),201);
+    assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,4);
     await readOnly.getByRole('link',{name:/Ver estado de cuenta de Lucía/}).click();
     await attention.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
     await attention.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
