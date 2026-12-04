@@ -1,0 +1,104 @@
+require('./helpers/sin-secretos');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-ficticio'});
+const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+const {crearPoolLocal}=require('./helpers/pglite-pool');
+const {validateHistoricalRevisions,applyHistoricalRevisions}=require('./helpers/historical-revisions');
+const db=require('../lib/db'),accounts=require('../lib/student-accounts'),ledger=require('../lib/payments-ledger'),cash=require('../lib/cash-register');
+async function fixture(pool){
+ const first=async(sql,params)=>(await pool.query(sql,params)).rows[0];
+ const school=await first("insert into colegios(nombre) values('Colegio ficticio revisiones') returning id");
+ const trip=await first("insert into viajes(categoria,destino,titulo) values('estudiantil','Prueba','Viaje ficticio histórico') returning id");
+ const group=await first("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5','A') returning id",[trip.id,school.id]);
+ const contract=await first("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'HIST-REV','activo') returning id",[trip.id,group.id]);
+ const plan=await first("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Catálogo ficticio conservado',2) returning id",[contract.id]);
+ db.__test.setPool(pool);
+ const entry=(await accounts.plans()).find(p=>p.id===plan.id);
+ await accounts.configure(plan.id,{version:entry.version,planVersion:entry.planVersion,moneda:'ARS',total:'100',condiciones:'Condiciones actuales ficticias',cuotas:[{concepto:'A',vencimiento:'2027-01-01',monto:'50'},{concepto:'B',vencimiento:'2027-02-01',monto:'50'}]},'admin');
+ const person=await first("insert into personas(nombre,numero_documento) values('Persona ficticia','00990112') returning id");
+ const passenger=await first("insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado) values($1,$2,$3,$4,$5,'activo') returning id",[person.id,trip.id,group.id,contract.id,plan.id]);
+ const source={formato:1,pasajero:{contratoCodigo:'HIST-REV',dni:'00990112',grupoId:group.id,viajeId:trip.id,planAsignadoId:plan.id},procedencia:{fuente:'Archivo ficticio original',referencia:'Prueba documental explícita'},revisiones:[
+  {clave:'cuenta-primera',numero:1,creadaEn:'2024-01-01T10:00:00.000Z',plan:{nombre:'Plan histórico primero',version:3,moneda:'ARS',total:'100',condiciones:'Condiciones originales ficticias',cuotas:[{numero:1,concepto:'Primera',vencimiento:'2024-02-10',monto:'40'},{numero:2,concepto:'Saldo',vencimiento:'2024-03-10',monto:'60',segundoVencimiento:'2024-03-20',recargoSegundo:'0'}]},autorizacion:null},
+  {clave:'cuenta-segunda',numero:2,creadaEn:'2024-02-02T10:00:00.000Z',plan:{nombre:'Plan histórico autorizado',version:7,moneda:'ARS',total:'120',condiciones:'Condiciones autorizadas explícitas',cuotas:[{numero:1,concepto:'Anticipo revisado',vencimiento:'2024-04-10',monto:'50'},{numero:2,concepto:'Saldo revisado',vencimiento:'2024-05-10',monto:'70'}]},autorizacion:{clave:'autorizacion-segunda',motivo:'Pedido ficticio original',solicitadaEn:'2024-01-30T10:00:00.000Z',solicitadaPor:'Atención histórica',autoridad:'Dueño histórico explícito',decision:'Autorización ficticia documentada',decididaEn:'2024-02-01T10:00:00.000Z',decididaPor:'Administración histórica',aplicadaPor:'Operador histórico',fuente:'Documento ficticio autorización',referencia:'AUT-FICTICIA-1',pagosArrastrados:['pago-vigente'],creditoPorCuota:[{numero:1,monto:'25'},{numero:2,monto:'15'}],totalCobrado:'40',saldoAnterior:'60',nuevoSaldo:'80'}}
+ ],movimientos:[
+  {tipo:'cobro',clave:'pago-anulado',registradoEn:'2024-01-02T10:00:00.000Z',operadorOriginal:'Caja histórica',fecha:'2024-01-02',monto:'10',medio:'efectivo',concepto:'Cobro original anulado',referencia:'REF-ANULADO',acreditacion:null},
+  {tipo:'imputacion',clave:'imputacion-anulada',registradoEn:'2024-01-02T11:00:00.000Z',operadorOriginal:'Caja histórica',pagoClave:'pago-anulado',revision:1,cuotaNumero:2,monto:'10'},
+  {tipo:'anulacion',clave:'anulacion-original',registradoEn:'2024-01-03T10:00:00.000Z',operadorOriginal:'Caja histórica',pagoClave:'pago-anulado',motivo:'Corrección ficticia original'},
+  {tipo:'cobro',clave:'pago-vigente',registradoEn:'2024-01-04T10:00:00.000Z',operadorOriginal:'Caja histórica',fecha:'2024-01-04',monto:'40',medio:'transferencia',concepto:'Cobro previo confirmado',referencia:'REF-PREVIO',acreditacion:'pendiente'},
+  {tipo:'imputacion',clave:'imputacion-primera',registradoEn:'2024-02-01T11:00:00.000Z',operadorOriginal:'Caja histórica',pagoClave:'pago-vigente',revision:1,cuotaNumero:1,monto:'30'},
+  {tipo:'cobro',clave:'pago-posterior',registradoEn:'2024-03-01T10:00:00.000Z',operadorOriginal:'Caja histórica',fecha:'2024-03-01',monto:'20',medio:'efectivo',concepto:'Cobro posterior confirmado',referencia:'REF-POSTERIOR',acreditacion:null},
+  {tipo:'imputacion',clave:'imputacion-segunda',registradoEn:'2024-03-01T11:00:00.000Z',operadorOriginal:'Caja histórica',pagoClave:'pago-posterior',revision:2,cuotaNumero:2,monto:'15'}
+ ]};
+ return {source,passengerId:passenger.id,originalPlan:plan.id};
+}
+async function run(pool,source,lote='revisiones-ficticias') {
+ const client=await pool.connect();try {await client.query('BEGIN');const result=await applyHistoricalRevisions(client,source,{lote});await client.query('COMMIT');return result;}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+}
+async function snapshot(pool){return (await pool.query(`select jsonb_build_object('cuentas',(select count(*) from cuentas_pasajeros),'cuotas',(select count(*) from cuotas_pasajeros),'pagos',(select count(*) from pagos_manuales),'arrastres',(select count(*) from pagos_arrastrados_refinanciacion),'solicitudes',(select count(*) from solicitudes_refinanciacion),'planes',(select count(*) from planes_pago),'eventos',(select count(*) from eventos_administrativos),'asignados',(select jsonb_agg(plan_pago_id order by id) from pasajeros)) as datos`)).rows[0].datos;}
+
+test('reconstruye dos revisiones cronológicas, conserva importes, autorizaciones, origen y catálogo; Caja queda usable',async()=>{
+ const pool=await crearPoolLocal();try{
+  const {source,passengerId,originalPlan}=await fixture(pool);
+  const original=(await pool.query('select to_jsonb(p) as plan,to_jsonb(c) as condiciones from planes_pago p join condiciones_planes c on c.plan_id=p.id where p.id=$1',[originalPlan])).rows;
+  const result=await run(pool,source);assert.deepEqual(result,{revisiones:2,cuotas:4,cobros:3,imputaciones:3,anulaciones:1,autorizaciones:1,reaplicado:false});
+  assert.deepEqual((await pool.query('select to_jsonb(p) as plan,to_jsonb(c) as condiciones from planes_pago p join condiciones_planes c on c.plan_id=p.id where p.id=$1',[originalPlan])).rows,original);
+  const detail=await accounts.summary(passengerId);assert.equal(detail.cuenta.revision_cuenta,2);assert.equal(detail.cuenta.total_centavos,'12000');assert.equal(detail.pagado_centavos,'6000');assert.equal(detail.saldo_centavos,'6000');assert.equal(detail.sin_imputar_centavos,'500');
+  assert.deepEqual(detail.cuotas.map(q=>[String(q.credito_arrastrado_centavos),q.imputado_centavos]),[['2500','2500'],['1500','3000']]);
+  assert.deepEqual((await pool.query('select revision_cuenta,created_at::text as creada from cuentas_pasajeros order by revision_cuenta')).rows.map(r=>r.creada.slice(0,10)),['2024-01-01','2024-02-02']);
+  const requests=(await pool.query('select estado,autoridad,registrada_por,decidida_por,propuesta from solicitudes_refinanciacion')).rows;
+  assert.equal(requests[0].estado,'aplicada');assert.equal(requests[0].autoridad,'Dueño histórico explícito');assert.equal(requests[0].registrada_por,'importacion_revisiones_local');assert.equal(requests[0].propuesta.pagado_centavos,'4000');
+  assert.deepEqual((await pool.query('select activo from planes_pago where id<>$1',[originalPlan])).rows,[{activo:false},{activo:false}]);
+  assert.equal((await pool.query('select count(*)::int as n from caja_sesiones')).rows[0].n,0);
+  assert.equal((await pool.query('select count(*)::int as n from conciliaciones_transferencia')).rows[0].n,0);
+  const history=await require('../lib/student-refinancing').read(passengerId);assert.equal(history.historial.length,1);assert.equal(history.historial[0].cuotas[0].acreditado_centavos,'3000');
+  assert.ok((await require('../lib/installment-booklet').generate({nombre:'Persona ficticia'},detail)).length>500);
+  const events=(await pool.query("select detalle from eventos_administrativos where accion='autorizada'")).rows;assert.equal(events[0].detalle.operadorOriginal,'Administración histórica');
+  const before=await snapshot(pool);assert.equal((await run(pool,source)).reaplicado,true);assert.deepEqual(await snapshot(pool),before);
+  const copied=await crearPoolLocal({copia:await pool.copiaLocal()});try{assert.equal((await run(copied,source)).reaplicado,true);assert.deepEqual(await snapshot(copied),before);}finally{await copied.close();}
+  const priceHistory=await accounts.priceHistory(detail.cuenta.plan_id);assert.equal(priceHistory[0].version,7);assert.equal(priceHistory[0].total_centavos,'12000');
+  const shift=await cash.open({id:randomUUID(),inicial:{ARS:'0'}},'admin');
+  const payment=await ledger.create({id:randomUUID(),pasajeroId:passengerId,fecha:'2026-12-04',monto:'10',medio:'efectivo',concepto:'Cobro ficticio posterior',cajaSesionId:shift.id},'admin',false,true);
+  await accounts.allocate({id:randomUUID(),pagoId:payment.pago.id,cuotaId:detail.cuotas[0].id,monto:'10'},'admin');
+  assert.equal((await accounts.summary(passengerId)).saldo_centavos,'5000');
+  await ledger.annul(payment.pago.id,{motivo:'Anulación ficticia posterior',version:payment.pago._version},'admin');assert.equal((await accounts.summary(passengerId)).saldo_centavos,'6000');
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('fuente y cada revisión, cobro, autorización y evento original se cotejan al reintentar',async()=>{
+ const pool=await crearPoolLocal();try{
+  const {source}=await fixture(pool);await run(pool,source);const baseline=await snapshot(pool);
+  const changed=structuredClone(source);changed.revisiones[0].plan.nombre='Nombre distinto';await assert.rejects(run(pool,changed),/fuente o la historia/);
+  for(const kind of ['cuentas','cuotas','cobros','imputaciones','solicitudes','arrastres','eventos','planes']) {
+   const altered={async query(sql,args){const result=await pool.query(sql,args);if(sql.includes('as detalle')&&sql.includes("'vinculo'")){const rows=structuredClone(result.rows);rows[0].detalle[kind]=[];return {...result,rows};}return result;}};
+   await pool.query('BEGIN');try{await assert.rejects(applyHistoricalRevisions(altered,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);}finally{await pool.query('ROLLBACK');}
+   assert.deepEqual(await snapshot(pool),baseline);
+  }
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('fallo financiero tardío revierte el SAVEPOINT entero y no aborta la transacción del integrador',async()=>{
+ const pool=await crearPoolLocal();try{
+  const {source}=await fixture(pool);const baseline=await snapshot(pool);
+  const lateReversal=structuredClone(source);lateReversal.movimientos.push({tipo:'anulacion',clave:'anulacion-arrastrado',registradoEn:'2024-03-02T10:00:00.000Z',operadorOriginal:'Caja histórica',pagoClave:'pago-vigente',motivo:'Anulación ficticia incompatible'});
+  await assert.rejects(run(pool,lateReversal),/se revirtió/);assert.deepEqual(await snapshot(pool),baseline);
+  source.movimientos.at(-1).monto='100';
+  const client=await pool.connect();try{
+   await client.query('BEGIN');await client.query('create temporary table marca_integrador(id integer)');await client.query('insert into marca_integrador values(1)');
+   await assert.rejects(applyHistoricalRevisions(client,source,{lote:'revisiones-ficticias'}),/se revirtió/);
+   assert.equal((await client.query('select count(*)::int as n from marca_integrador')).rows[0].n,1);
+   assert.deepEqual(await snapshot(client),baseline);await client.query('COMMIT');
+  }finally{client.release();}
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('rechaza historia ajena, carry incoherente, falta de autorización, fechas ambiguas y campos desconocidos',async()=>{
+ const pool=await crearPoolLocal();try{
+  const {source,passengerId}=await fixture(pool);const baseline=await snapshot(pool);
+  for(const mutate of [s=>s.extra=true,s=>s.revisiones[1].autorizacion.autoridad='',s=>s.revisiones[1].autorizacion=null,s=>s.movimientos[0].estado='anulado',s=>s.movimientos[0].registradoEn='2024-01-02',s=>s.movimientos[0].acreditacion='acreditada',s=>s.revisiones[1].autorizacion.creditoPorCuota[0].monto='24',s=>s.revisiones[1].autorizacion.pagosArrastrados=[],s=>s.movimientos.at(-1).revision=1]) {
+   const changed=structuredClone(source);mutate(changed);await assert.rejects(run(pool,changed),e=>e.code==='EAA_HISTORICAL_REVISIONS');assert.deepEqual(await snapshot(pool),baseline);
+  }
+  const client=await pool.connect();try{await assert.rejects(applyHistoricalRevisions(client,source,{lote:'sin-transaccion'}),/SAVEPOINT/);}finally{client.release();}
+  await ledger.create({id:randomUUID(),pasajeroId:passengerId,fecha:'2024-01-01',monto:'1',medio:'efectivo',concepto:'Historia ajena ficticia'},'admin');
+  await assert.rejects(run(pool,source),/historia ajena/);
+  assert.ok(validateHistoricalRevisions(source).events.length>0);
+ }finally{db.__test.setPool(null);await pool.close();}
+});
