@@ -722,3 +722,12 @@ también cuando se aplica la operación que los origina.
 La regresión detectó un índice faltante para la clave foránea compuesta
 del escrito de baja. La migración 0060 agrega ese índice y la prueba
 de cobertura de claves foráneas pasó sobre la secuencia final.
+
+### Proveedores de la ficha logística
+
+Operaciones reutiliza el catálogo de proveedores para vincular
+transporte y alojamiento. Cada revisión conserva el ID y el nombre
+registrado del proveedor. Chrome con PostgreSQL temporal verificó
+que cambiar o desactivar el proveedor conserva la revisión previa
+y permite seguir editando una salida que ya lo tenía asignado.
+Migración 0062 probada en local.

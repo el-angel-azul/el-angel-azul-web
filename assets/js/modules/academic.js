@@ -6,7 +6,7 @@
   const title = { promociones: 'Promociones', contingentes: 'Salidas', grupos: 'Vincular grupos', pasajeros: 'Asignar pasajeros', control: 'Control previo a la salida' };
   const option = (id, name, selected) => `<option value="${escape(id)}" ${id === selected ? 'selected' : ''}>${escape(name)}</option>`;
   const label = (text, content) => `<label>${text}${content}</label>`;
-  const select = (name, rows, selected, empty = 'Elegí una opción') => `<select name="${name}">${option('', empty, selected)}${rows.map(row => option(row.id, row.label, selected)).join('')}</select>`;
+  const select = (name, rows, selected, empty = 'Elegí una opción', ariaLabel = '') => `<select name="${name}"${ariaLabel ? ` aria-label="${escape(ariaLabel)}"` : ''}>${option('', empty, selected)}${rows.map(row => option(row.id, row.label, selected)).join('')}</select>`;
   const input = (name, value, attrs = '') => `<input name="${name}" value="${escape(value)}" ${attrs}>`;
   async function request(path = '', body) {
     let response;
@@ -247,6 +247,7 @@
     try { state.data = await request(); render(root); }
     catch (error) { if (root.isConnected) { root.innerHTML = `<h2>Promociones y salidas</h2><p role="alert">${escape(error.message)}</p><button type="button" data-academic-retry>Volver a consultar</button>`; root.querySelector('button').onclick = () => mount(root); } }
   }
+  const logisticsProviders=[['transporte','Proveedor de transporte'],['alojamiento','Proveedor de alojamiento']];
   const logisticsFields=[['transporte','Transporte'],['alojamiento','Alojamiento'],['coordinacion','Coordinación']];
   function itineraryRow(item={}) {
     return `<fieldset data-itinerary-row class="academic-fields"><legend>Actividad</legend>
@@ -257,7 +258,8 @@
   }
 
   function readLogistics(revision) {
-    return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>`).join('')}
+    return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>
+      ${revision['proveedor_'+key+'_nombre']?`<p>Proveedor · ${escape(revision['proveedor_'+key+'_nombre'])}</p>`:''}`).join('')}
       <h3>Itinerario</h3>${revision.itinerario.length?`<ol>${revision.itinerario.map(row=>
         `<li>${calendarDate(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
   }
@@ -268,7 +270,7 @@
     const control=operationsLink(calendarFilters,{salida:departure});
     root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
     try {
-      const {salida,revisiones,fueraDeFecha}=await request(endpoint);
+      const {salida,revisiones,fueraDeFecha,proveedores=[]}=await request(endpoint);
       if (!root.isConnected) return;
       const latest=revisiones[0];
       root.innerHTML=`<nav class="academic-tabs" aria-label="Vista de la salida">
@@ -281,6 +283,11 @@
         ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
             ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" aria-label="${title}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
+            ${logisticsProviders.map(([kind,title])=>{
+              const key='proveedor_'+kind+'_id',selected=latest?.[key]||'';
+              return label(title,select(key,proveedores.filter(row=>row.estado==='activo'||row.id===selected)
+                .map(row=>({id:row.id,label:row.nombre+' · '+row.servicio+(row.estado==='inactivo'?' · Inactivo':'')})),selected,'Sin proveedor vinculado',title));
+            }).join('')}
             <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
             <div data-itinerary class="academic-actions">${(latest?.itinerario||[]).map(itineraryRow).join('')}</div>
             <div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar logística</button></div>
@@ -309,6 +316,10 @@
         const fieldset=form.querySelector('fieldset'), feedback=form.querySelector('[role=alert]');
         const payload={id:operation,revision:latest?.revision||0,
           ...Object.fromEntries(logisticsFields.map(([key])=>[key,form.elements[key].value])),
+          ...Object.fromEntries(logisticsProviders.map(([kind])=>{
+            const key='proveedor_'+kind+'_id';
+            return [key,form.elements[key].value];
+          })),
           itinerario:[...itinerary.children].map(item=>Object.fromEntries(
             [...item.querySelectorAll('input')].map(field=>[field.name,field.value])))};
         fieldset.disabled=true;

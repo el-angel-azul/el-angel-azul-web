@@ -154,10 +154,18 @@ async function run(){
 
     console.log('ok | Operaciones consulta la ocupación y documentación sin ver importes');
 
+    const carrierId=randomUUID(),hotelId=randomUUID(),inactiveProviderId=randomUUID();
+    await pool.query(`insert into proveedores_turismo(id,nombre,servicio,estado) values
+      ($1,'Empresa ficticia de transporte','Traslado','activo'),($2,'Hotel ficticio del catálogo','Alojamiento','activo'),
+      ($3,'Proveedor inactivo ficticio','Traslado','inactivo')`,[carrierId,hotelId,inactiveProviderId]);
     await operations.getByRole('link',{name:'Ficha logística'}).click();
     const form=operations.locator('[data-logistics]');
     await form.getByLabel('Transporte',{exact:true}).fill('Ómnibus ficticio');
     await form.getByLabel('Alojamiento',{exact:true}).fill('Hotel de prueba');
+    const transportProvider=form.getByLabel('Proveedor de transporte',{exact:true});
+    await transportProvider.selectOption(carrierId);
+    await form.getByLabel('Proveedor de alojamiento',{exact:true}).selectOption(hotelId);
+    assert.equal(await transportProvider.locator('option').filter({hasText:'Proveedor inactivo ficticio'}).count(),0);
     await form.getByLabel('Coordinación',{exact:true}).fill('Coordinadora ficticia de la salida');
     await form.getByRole('button',{name:'Agregar actividad'}).click();
     const activity=form.locator('[data-itinerary-row]').first();
@@ -175,6 +183,9 @@ async function run(){
     await operations.getByText('Encuentro ficticio',{exact:false}).waitFor();
     const liveLogistics=operations.getByRole('region',{name:'Logística vigente'});
     await liveLogistics.getByText('Hotel de prueba',{exact:true}).waitFor();
+    await liveLogistics.getByText('Proveedor · Empresa ficticia de transporte',{exact:true}).waitFor();
+    await liveLogistics.getByText('Proveedor · Hotel ficticio del catálogo',{exact:true}).waitFor();
+    await pool.query("update proveedores_turismo set nombre='Empresa de transporte renombrada',estado='inactivo' where id=$1",[carrierId]);
     await liveLogistics.getByText('Coordinadora ficticia de la salida',{exact:true}).waitFor();
     const rowsAtDeparture=liveLogistics.getByRole('listitem');
     const displayDate=departure.fecha_salida.split('-').reverse().join('/');
@@ -187,6 +198,13 @@ async function run(){
     await operations.getByRole('heading',{name:'Revisión 2'}).waitFor();
     await operations.getByText(/Revisión 1 · agente4/).click();
     await operations.getByText('Ómnibus ficticio',{exact:true}).waitFor();
+    await operations.getByText('Proveedor · Empresa ficticia de transporte',{exact:true}).waitFor();
+    await liveLogistics.getByText('Proveedor · Empresa de transporte renombrada',{exact:true}).waitFor();
+    const {rows:providerRevisions}=await pool.query(`select proveedor_transporte_id,proveedor_alojamiento_id,
+      proveedor_transporte_nombre from logistica_contingentes where contingente_id=$1 order by revision`,[departure.id]);
+    assert.deepEqual(providerRevisions.map(row=>[row.proveedor_transporte_id,row.proveedor_alojamiento_id,row.proveedor_transporte_nombre]),[
+      [carrierId,hotelId,'Empresa ficticia de transporte'],[carrierId,hotelId,'Empresa de transporte renombrada']
+    ]);
     const {rows:[rescheduled]}=await pool.query(
       'update contingentes set fecha_salida=fecha_salida+1,fecha_regreso=fecha_regreso+1 where id=$1 returning fecha_salida::text',
       [departure.id]
