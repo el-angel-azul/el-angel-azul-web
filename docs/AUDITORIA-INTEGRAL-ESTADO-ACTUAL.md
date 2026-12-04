@@ -919,3 +919,7 @@ E-15 verificado para los pasajeros vinculados. Administración consulta datos, t
 ### Importe vigente de los cobros en el estado de cuenta
 
 La chequera explica cómo se muestran las anulaciones. El CSV individual conserva el importe original, el motivo y el operador, y agrega el importe vigente del cobro. El caso ficticio exporta $50,00 de importe original y $0,00 vigentes para un cobro anulado, y $15,00 vigentes para el cobro confirmado. H-03 sigue parcial por los cargos, bonificaciones y ajustes pendientes.
+
+### Filtro de diferencias en cierres de Caja
+
+El informe de cierres permite consultar solo turnos con faltantes o sobrantes de efectivo. Los totales y la exportación usan el mismo filtro. Chrome verificó la inclusión del arqueo ficticio con faltante, la exclusión del arqueo histórico sin comparación y su recuperación al quitar el filtro. Es una consulta sobre arqueos guardados. P-17 sigue pendiente de definir y verificar las automatizaciones de Caja.

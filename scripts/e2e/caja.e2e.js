@@ -423,6 +423,19 @@ async function run() {
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       values(gen_random_uuid(),'2001-08-03 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-03 15:00Z',
         'cajero-historico','{"ingresos":null,"devoluciones":null,"contado":null,"diferencia":null}')`);
+    const onlyDifferences=cashHistory.getByLabel('Solo cierres con diferencias');
+    await onlyDifferences.check();
+    const differenceReport=await searchClosings(todayInCordoba);
+    assert.equal(differenceReport.cierres.length,1);
+    assert.equal(differenceReport.cierres[0].arqueo.diferencia.ARS,'-100');
+    const filteredDownload=page.waitForEvent('download');
+    await cashHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
+    assert.match(fs.readFileSync(await (await filteredDownload).path(),'utf8'),/Filtro: solo cierres con diferencias/);
+    const filteredLegacy=await searchClosings('2001-08-03');
+    assert.equal(filteredLegacy.cierres.length,0);
+    assert.equal(filteredLegacy.incompletos,0);
+    await cashHistory.getByText('No hay cierres con diferencias para estas fechas.',{exact:true}).waitFor();
+    await onlyDifferences.uncheck();
     const legacy=await searchClosings('2001-08-03');
     assert.equal(legacy.cierres.length,1);
     assert.equal(legacy.incompletos,1);

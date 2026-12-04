@@ -362,6 +362,7 @@ function exportShift(session) {
 function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections, incompletos) {
   const range=[query.get('desde')||'',query.get('hasta')||''];
   const rows=[
+    ...(query.get('diferencia') ? [['Filtro: solo cierres con diferencias','','','','']] : []),
     ...(incompletos ? [['Cierres con datos incompletos','','',incompletos,'']] : []),
     ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['De los cuales, retiros',row.retiros ?? 0],['Devoluciones',row.devoluciones]]
       .map(([type,value])=>[type,csvCurrency(row.moneda),means[row.medio]||'Otro','',csvMoney(value)])),
@@ -392,7 +393,7 @@ function bindHistory(panel) {
       query.set('pagina',page);
       const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones,incompletos} = await request('/cierres?'+query);
       const hasSummary=resumen.length||arqueos.length||correcciones.length||incompletos;
-      results.innerHTML = `${incompletos ? `<p>Totales calculados con los datos disponibles. Cierres con datos incompletos: ${incompletos}.</p>` : ''}${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      results.innerHTML = `${incompletos ? `<p>Totales calculados con los datos disponibles. Cierres con datos incompletos: ${incompletos}.</p>` : ''}${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || (query.get('diferencia')?'<p>No hay cierres con diferencias para estas fechas.</p>':'<p>No hay cierres para estas fechas.</p>')}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
@@ -484,9 +485,10 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
         <details data-cash-history>
           <summary>Historial de cierres</summary>
           <form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
-            <legend>Filtrar por fecha de cierre</legend>
+            <legend>Filtrar cierres</legend>
             <label>Desde<input type="date" name="desde"></label>
             <label>Hasta<input type="date" name="hasta"></label>
+            <label><input type="checkbox" name="diferencia" value="1"> Solo cierres con diferencias</label>
             <div><button type="submit" class="admin-pasajeros-primary admin-filter-button">Buscar cierres</button></div>
           </fieldset></form>
           <div data-cash-history-results aria-live="polite"></div>
