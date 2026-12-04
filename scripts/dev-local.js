@@ -277,7 +277,7 @@ async function sembrar(pool) {
     if (process.argv.includes("--aprobacion-parcial")) {
       console.log("Atención: abrí Aprobaciones incompletas y buscá a Alicia para completar la ficha.");
     }
-    console.log(restored?'Paquete local restaurado con sus documentos compatibles. Sin sembrar ni migrar; sin servicios reales.':"Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
+    console.log(restored?'Paquete local restaurado con sus documentos y firmas compatibles. Sin sembrar ni migrar; sin servicios reales.':"Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
     if (process.argv.includes("--cartera") && [null, "admin"].includes(perfil)) {
       console.log("Pagos → Cartera: buscá LOCAL-001 para probar un cobro ficticio de $25 pendiente de acreditar e imputar.");
     }
