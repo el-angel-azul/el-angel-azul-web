@@ -40,13 +40,19 @@ En pantallas pequeñas el menú empieza plegado.
   revisa su cuenta. Para liberados se elige el contrato existente.
 - **Operaciones.** Calendario, próximas salidas, contingentes,
   control e informe usan el listado operativo y las fichas de cada
-  salida. La logística por contingente sigue disponible.
+  salida. Transporte, Hotelería y Coordinadores muestran el dato
+  vigente de la ficha logística de cada salida y filtran las que no
+  lo tienen cargado. La logística se sigue editando por contingente.
 - **Tradicional.** El selector abre el catálogo existente o Cobranzas
   cuando se entra como Caja. Los accesos de clientes, ventas y reportes
   muestran el registro presencial, sus cobros y los importes por paquete.
   La Caja compartida conserva el historial de cierres por unidad.
   Reservas registra cliente, contacto y plazas vinculadas al paquete.
   Proveedores mantiene el directorio de contactos y servicios.
+  Dashboard general, Destinos, Disponibilidad, Próximas salidas y el
+  reporte de Reservas leen `/api/admin/turismo/resumen`, que deriva
+  todo de los paquetes activos y sus reservas: las pendientes no ocupan
+  cupo y un paquete sin cupo cargado no muestra plazas libres.
 - **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
   llevan a la información disponible en Estado del sistema. Las
   asignaciones de perfiles siguen en la configuración del servidor.
@@ -54,13 +60,27 @@ En pantallas pequeñas el menú empieza plegado.
 
 ## Submódulos pendientes
 
-- **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
-  se registran por salida.
-- **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
-  consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
+- **Tradicional.** Pasajeros: depende de cómo se modelen las personas y los
+  pagos del tradicional (a definir con el equipo A). Consultas ya tiene su
+  bandeja (`#/admin/turismo?vista=consultas`). La disponibilidad de cada
+  paquete se edita en el catálogo.
 - **Configuración.** Pantallas para sucursales, medios de pago, cuentas
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
+
+El control de cada salida tiene la sección «Lista autorizada»: Operaciones o
+Administración autoriza la lista actual (con observación si hay pendientes) y
+queda quién, cuándo, qué pasajeros y cuántos con pendientes. Si la lista
+cambia después, se marca «Desactualizada».
+
+Reportes comerciales y Reporte operativo muestran la fecha de corte de sus
+datos y exportan a Excel todas las filas filtradas, con una primera hoja que
+deja a la vista la fecha de corte y los filtros aplicados.
+
+El encabezado tiene un buscador global (`#/admin/buscar?q=`). Muestra hasta
+cinco coincidencias de pasajeros, contratos, salidas, oportunidades y
+reservas, solo de los módulos que el perfil ya puede abrir, y cada resultado
+lleva a su pantalla.
 
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).

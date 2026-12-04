@@ -60,9 +60,9 @@ export const navigation = {
       ['Calendario de viajes', calendar, operations],
       ['Próximas salidas', calendar + '?estado=proximas', operations],
       ['Contingentes', calendar + '?estado=todas', operations],
-      ['Transporte'],
-      ['Hotelería'],
-      ['Coordinadores'],
+      ['Transporte', calendar + '?seccion=transporte', operations],
+      ['Hotelería', calendar + '?seccion=hoteleria', operations],
+      ['Coordinadores', calendar + '?seccion=coordinadores', operations],
       ['Control previo al viaje', calendar + '?seccion=control', operations]
     ]],
     ['reportes', 'Reportes', 'reports', [
@@ -72,25 +72,25 @@ export const navigation = {
     ]]
   ],
   tradicional: [
-    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general']]],
+    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general', '/admin/turismo?vista=resumen', general]]],
     ['paquetes', 'Paquetes turísticos', 'flight', [
       ['Catálogo de paquetes', '/admin/turismo', general],
-      ['Destinos'],
-      ['Disponibilidad']
+      ['Destinos', '/admin/turismo?vista=destinos', general],
+      ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [
       ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],
-      ['Consultas'],
+      ['Consultas', '/admin/turismo?vista=consultas', general],
       ['Reservas', '/admin/turismo?vista=reservas', general],
       ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas'],
       ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
-      ['Próximas salidas'], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
+      ['Próximas salidas', '/admin/turismo?vista=salidas', general], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
     ]],
     ['reportes', 'Reportes', 'reports', [
       ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],
-      ['Reservas'],
+      ['Reservas', '/admin/turismo?vista=informe-reservas', general],
       ['Cobranzas', '/admin/caja?unidad=turismo&panel=cierres', cash]
     ]]
   ]
@@ -111,10 +111,14 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Auditoría', settings + '?vista=auditoria', admin]
 ]];
 
+const alternateHome = {atencion: '/admin/atencion', caja: '/admin/caja'};
+
 export function visibleCategories(unit, role) {
   return [...navigation[unit], ...(role === 'admin' ? [configuration] : [])].flatMap(([id, label, icon, items]) => {
     const links = items.flatMap(([title, href, roles, alternate]) => {
-      if (href && alternate && (role === 'atencion' || role === 'caja')) return [{title, href: alternate}];
+      // El destino alternativo es para el perfil cuyo módulo es ese destino: Caja no abre
+      // Atención ni Atención abre Caja, así que mostrárselo al otro sería un enlace muerto.
+      if (href && alternate && alternate.split('?')[0] === alternateHome[role]) return [{title, href: alternate}];
       if (href && roles.includes(role)) return [{title, href, alternate}];
       return !href && (role === 'admin' || role === 'agencia') ? [{title}] : [];
     });

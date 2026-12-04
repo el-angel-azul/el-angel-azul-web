@@ -129,6 +129,24 @@ test('logística guarda revisiones del contingente, con itinerario validado y ac
  await assert.rejects(pool.query("update logistica_contingentes set transporte='editado' where id=$1",[input.id]),/historial/);
 });
 
+test('el calendario muestra transporte, hotelería y coordinación vigentes y filtra lo que falta',async()=>{
+ const base='/api/admin/academico/salidas?estado=todas';
+ const read=async query=>{const r=await request(base+query,null,operations);assert.equal(r.status,200,await r.clone().text());return r.json();};
+ const all=await read('');
+ const loaded=all.salidas.find(row=>row.id===departures[1].id);
+ assert.equal(loaded.transporte,'Micro ficticio');
+ assert.equal(loaded.coordinacion,'Coordinación de prueba');
+ assert.ok(['Alojamiento alternativo','Otro alojamiento'].includes(loaded.alojamiento),'toma la última revisión');
+ const empty=all.salidas.find(row=>row.id===departures[0].id);
+ assert.deepEqual([empty.transporte,empty.alojamiento,empty.coordinacion],['','','']);
+ for (const field of ['transporte','alojamiento','coordinacion']) {
+  const missing=await read('&sin='+field);
+  assert.ok(missing.salidas.some(row=>row.id===departures[0].id),field);
+  assert.ok(!missing.salidas.some(row=>row.id===departures[1].id),field);
+ }
+ assert.equal((await request(base+'&sin=precio',null,operations)).status,400);
+});
+
 test('el filtro documental se aplica antes de paginar el contingente',async()=>{
  const tripId=trips[0],groupId=groups[0],departureId=departures[1].id;
  await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',[departureId,groupId,tripId]);

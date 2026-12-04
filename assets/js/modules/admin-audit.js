@@ -37,9 +37,9 @@ export async function mountAdminAudit(root,params) {
     if(data.siguiente)next.set('antes',data.siguiente);
     result.innerHTML=`${data.eventos.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
       <caption>Eventos registrados</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th>
-      <th scope="col">Entidad</th><th scope="col">Acción</th><th scope="col">Identificador</th></tr></thead>
+      <th scope="col">Entidad</th><th scope="col">Acción</th><th scope="col">Identificador</th><th scope="col">Detalle</th></tr></thead>
       <tbody>${data.eventos.map(row=>`<tr><td>${date.format(new Date(row.created_at))}</td><td>${esc(row.usuario)}</td>
-        <td>${esc(label(row.entidad))}</td><td>${esc(label(row.accion))}</td><td>${esc(row.entidad_id||'—')}</td></tr>`).join('')}</tbody>
+        <td>${esc(label(row.entidad))}</td><td>${esc(label(row.accion))}</td><td>${esc(row.entidad_id||'—')}</td><td>${esc(row.resumen||'—')}</td></tr>`).join('')}</tbody>
       </table></div>`:'<p>No hay eventos con estos filtros.</p>'}
       ${filters.has('antes')?`<a class="at-button at-secondary" href="${esc(route+'?'+start)}">Volver al inicio</a>`:''}
       ${data.siguiente?`<a class="at-button at-secondary" href="${esc(route+'?'+next)}">Ver eventos anteriores</a>`:''}`;

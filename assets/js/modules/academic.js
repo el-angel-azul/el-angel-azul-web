@@ -81,7 +81,49 @@
     return query.size?operationsRoute+'?'+query:operationsRoute;
   }
 
-  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '') {
+  // Lista autorizada: quién la autorizó, con qué pendientes, y si cambió después.
+  async function renderDepartureList(section, departureId, canAuthorize, notice = '') {
+    const when = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
+    const count = (n, one, many) => n+' '+(n===1?one:many);
+    section.innerHTML = '<h2 id="departure-list-title">Lista autorizada</h2><p role="status">Consultando la lista…</p>';
+    try {
+      const data = await request('/contingentes/'+encodeURIComponent(departureId)+'/lista');
+      if (!section.isConnected) return;
+      const last = data.autorizacion;
+      const pending = data.actuales.filter(row=>row.control!=='sin_bloqueo_registrado').length;
+      section.innerHTML = `<h2 id="departure-list-title">Lista autorizada</h2>
+        ${notice?`<p role="status">${escape(notice)}</p>`:''}
+        ${last?`<p><strong>${data.vigente?'Vigente':'Desactualizada: la lista cambió después de autorizarla'}</strong></p>
+          <p>Revisión ${last.revision} · autorizada por ${escape(last.actor)} el ${escape(when(last.creada_en))} ·
+            ${count(last.pasajeros.length,'pasajero','pasajeros')} · ${count(last.pendientes,'con pendientes','con pendientes')}</p>
+          ${last.observaciones?`<p>Observación: ${escape(last.observaciones)}</p>`:''}`
+          :'<p>Todavía no se autorizó la lista de esta salida.</p>'}
+        <p>Ahora: ${count(data.actuales.length,'pasajero activo','pasajeros activos')} · ${pending} con pendientes.</p>
+        ${canAuthorize?`<form data-departure-list-form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+          <legend>Autorizar la lista actual</legend>
+          <label class="admin-payment-wide">Observación${pending?'':' · opcional'}<textarea name="observaciones" maxlength="2000" ${pending?'required minlength="3"':''}></textarea></label>
+          <label class="admin-payment-wide"><input type="checkbox" name="confirmada" required> Revisé los ${data.actuales.length} pasajeros y los pendientes.</label>
+          <div><button type="submit" class="admin-pasajeros-primary">Autorizar lista</button></div>
+        </fieldset><p role="alert"></p></form>`:''}`;
+      const form = section.querySelector('[data-departure-list-form]');
+      if (!form) return;
+      const id = crypto.randomUUID();
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const fieldset = form.querySelector('fieldset'), feedback = form.querySelector('[role=alert]');
+        fieldset.disabled = true; feedback.textContent = '';
+        try {
+          await request('/contingentes/'+encodeURIComponent(departureId)+'/lista',
+            {id,revision:last?.revision||0,confirmada:form.elements.confirmada.checked,observaciones:form.elements.observaciones.value});
+          if (section.isConnected) await renderDepartureList(section,departureId,canAuthorize,'Lista autorizada.');
+        } catch(error) { feedback.textContent = error.message; fieldset.disabled = false; }
+      };
+    } catch(error) {
+      if (section.isConnected) show(section.querySelector('p'),error);
+    }
+  }
+
+  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '', canAuthorize = false) {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -113,8 +155,10 @@
         ${label('Documentación',select('pendiente',[{id:'medica',label:'Ficha médica para revisar'},{id:'general',label:'Estado general incompleto'},{id:'previa',label:'Pendientes antes de salir'}],
           standaloneId?initialPending:state.controlPending,'Todos los estados'))}
         <button type="submit">Consultar</button>
-      </form><section data-departure-result aria-live="polite"></section>`;
+      </form>${standaloneId?'<section class="academic-departure-list" data-departure-list aria-labelledby="departure-list-title"></section>':''}
+      <section data-departure-result aria-live="polite"></section>`;
     bindTabs(root);
+    if (standaloneId) renderDepartureList(root.querySelector('[data-departure-list]'),standaloneId,canAuthorize);
     const form = root.querySelector('[data-departure-control]');
     const result = root.querySelector('[data-departure-result]');
     let ticket = 0;
@@ -285,40 +329,79 @@
     }
   }
 
+  // Reporte operativo: exporta todas las salidas filtradas, no solo la página visible.
+  async function bindOperationsExport(root,filters,corte,logisticsStatus) {
+    const {cutoffText,downloadReport,tooLarge}=await import('./report-export.js?v=1');
+    if (!root.isConnected) return;
+    root.querySelector('[data-report-cutoff]').textContent=cutoffText(corte);
+    const button=root.querySelector('[data-report-export]'),message=button.nextElementSibling;
+    const modes={proximas:'Próximas',todas:'Todas',inactivas:'Inactivas'};
+    const day=value=>value?value.split('-').reverse().join('/'):'Sin fecha';
+    button.onclick=async()=>{
+      button.disabled=true;
+      message.textContent='';
+      try {
+        const query=new URLSearchParams(filters);
+        query.set('offset','0');query.set('exportar','1');
+        const data=await request('/salidas?'+query);
+        if (data.siguiente!==null) throw new Error(tooLarge);
+        downloadReport('reporte_operativo',{titulo:'Reporte operativo',corte:data.corte,filtros:[
+          ['Búsqueda',filters.get('q')||'Sin búsqueda'],['Estado',modes[filters.get('estado')]],
+          ['Salida desde',filters.get('desde')?day(filters.get('desde')):'Sin límite'],['Salida hasta',filters.get('hasta')?day(filters.get('hasta')):'Sin límite']]},[
+          {nombre:'Salidas',columnas:['Salida','Viaje','Destino','Fecha de salida','Fecha de regreso','Estado','Pasajeros activos','Capacidad',
+            'Documentación pendiente','Logística','Transporte','Alojamiento','Coordinación'],
+            filas:data.salidas.map(row=>[row.nombre,row.titulo,row.destino,day(row.fecha_salida),day(row.fecha_regreso),
+              row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva',row.activos,row.capacidad??'Sin definir',row.pendientes,
+              logisticsStatus[row.logistica],row.transporte,row.alojamiento,row.coordinacion])},
+          {nombre:'Destinos',columnas:['Destino','Salidas','Pasajeros activos'],filas:data.destinos.map(row=>[row.destino,row.salidas,row.activos])}]);
+      } catch(error) { message.textContent=error.message; }
+      finally { button.disabled=false; }
+    };
+  }
+
   async function mountOperations(root,params,{canEdit=false}={}) {
     const calendarFilters=new URLSearchParams();
-    for (const key of ['q','estado','desde','hasta','offset']) {
+    for (const key of ['q','estado','desde','hasta','offset','sin']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
     const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
-    if (['control','reporte'].includes(section)) calendarFilters.set('seccion',section);
+    if (['control','reporte','transporte','hoteleria','coordinadores'].includes(section)) calendarFilters.set('seccion',section);
+    // Vistas transversales de logística: el dato vigente de cada salida y las que todavía no lo tienen.
+    const [logisticsField,logisticsTitle]={transporte:['transporte','Transporte'],hoteleria:['alojamiento','Hotelería'],
+      coordinadores:['coordinacion','Coordinadores']}[section]||[];
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
-      renderControl(root,departure,calendarFilters,params.get('pendiente')||'');
+      renderControl(root,departure,calendarFilters,params.get('pendiente')||'',canEdit);
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
+    if (!logisticsField) calendarFilters.delete('sin');
     for (const [key,value] of calendarFilters) if (key!=='seccion') filters.set(key,value);
+    if (!filters.get('sin')) filters.delete('sin');
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
-      const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
+      const {corte,salidas,siguiente,destinos}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
+      const report=section==='reporte';
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
-      const sectionTitle=section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
-        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas';
+      const sectionTitle=logisticsTitle||(section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
+        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas');
       root.innerHTML=`<h1>${sectionTitle}</h1>
         <form class="academic-toolbar academic-calendar-toolbar">
           ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
+          ${logisticsField?`<label class="academic-calendar-missing"><input type="checkbox" name="sin" value="${logisticsField}" ${filters.get('sin')===logisticsField?'checked':''}> Solo salidas sin ${logisticsTitle.toLowerCase()} cargado</label>`:''}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
             ${['q','desde','hasta'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
+        ${report?`<div class="admin-report-export"><p data-report-cutoff></p>
+          <button type="button" class="admin-secondary-action" data-report-export>Exportar a Excel</button><p role="alert"></p></div>`:''}
         ${destinos.length?`<div class="admin-pasajeros-table-wrap academic-destination-summary"><table class="admin-pasajeros-table">
           <caption>Pasajeros activos por destino en todas las salidas filtradas</caption>
           <thead><tr><th scope="col">Destino</th><th scope="col">Salidas</th><th scope="col">Pasajeros</th></tr></thead>
@@ -339,6 +422,7 @@
                  ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
                 <div><dt>Documentación pendiente</dt><dd>${row.pendientes}</dd></div>
                 <div><dt>Logística</dt><dd>${escape(logisticsStatus[row.logistica])}</dd></div>
+                ${logisticsField?`<div><dt>${logisticsTitle}</dt><dd>${escape(row[logisticsField]||'Sin cargar')}</dd></div>`:''}
               </dl>
               <div class="academic-calendar-actions">
                 <a class="admin-action-primary" href="${escape(url)}">Ver salida</a>
@@ -356,6 +440,7 @@
         if (!params.has('estado') && nextFilters.get('estado')==='proximas') nextFilters.delete('estado');
         location.hash=operationsLink(nextFilters,calendarFilters.has('seccion')?{seccion:section}:{});
       };
+      if (report) bindOperationsExport(root,filters,corte,logisticsStatus);
     } catch(error) {
       if(root.isConnected) show(root.querySelector('p'),error);
     }

@@ -76,6 +76,7 @@
           path === "/admin/pasajeros" ||
           path === "/admin/contratos" ||
           path === "/admin/pagos" ||
+          path === "/admin/buscar" ||
           path === "/admin/configuracion";
       }
 
@@ -2241,6 +2242,8 @@
       };
 
       function adminCanAccessPath(path, role) {
+        // El buscador global filtra sus resultados por perfil en el servidor.
+        if (path === "/admin/buscar") return true;
         if (Object.hasOwn(adminRoleHome, role)) return path === adminRoleHome[role];
         if (role === "admin") return true;
         return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
@@ -2436,6 +2439,11 @@
               <nav class="admin-unit-nav" aria-label="Cambiar unidad de negocio">
                 ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" data-admin-unit="${value}" ${value === unit ? 'aria-current="true"' : ""}>${value === "estudiantil" ? "Estudiantil" : "Turismo tradicional"}</a>`).join("")}
               </nav>
+              <form class="admin-global-search" role="search" aria-label="Buscar en el panel" data-admin-global-search>
+                  <label><span>Buscar en el panel</span><input type="search" name="q" minlength="2" maxlength="100" required
+                    value="${escapeHtml(path === "/admin/buscar" ? params.get("q") || "" : "")}" placeholder="Pasajero, DNI, contrato, salida o reserva"></label>
+                  <button type="submit" class="admin-filter-button">Buscar</button>
+                </form>
               <div class="admin-shell-session">
                 ${adminIconSvg("account_circle", "admin-session-icon")}
                 <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
@@ -2537,6 +2545,11 @@
 
       function bindAdminShell() {
         adminAccesibilidad();
+        document.querySelector("[data-admin-global-search]")?.addEventListener("submit", event => {
+          event.preventDefault();
+          const q = new FormData(event.currentTarget).get("q").trim();
+          location.hash = "#/admin/buscar?" + new URLSearchParams({q});
+        });
         const content = document.querySelector(".admin-main");
         const focusContent = () => {
           if (content?.isConnected) content.focus({preventScroll: true});
@@ -9360,7 +9373,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=4");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=8");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9369,6 +9382,15 @@ ${renderTutorReviewForm(tutor)}
           }
           if (!adminCanAccessPath(path, session.role)) {
             location.replace(adminRouteHref(adminRoleHome[session.role] || "/admin"));
+            return;
+          }
+          if (path === "/admin/buscar") {
+            const [{mountGlobalSearch}] = await Promise.all([import("./modules/global-search.js?v=1"), loadAttentionResources()]);
+            if (!isCurrent()) return;
+            const root = document.getElementById("app");
+            root.innerHTML = renderAdminShell("buscar", '<section class="admin-turismo-panel attention" data-global-search-results></section>');
+            bindAdminShell();
+            await mountGlobalSearch(root.querySelector("[data-global-search-results]"), currentHashParams().get("q") || "");
             return;
           }
           if (path === "/admin/operaciones") {
@@ -9397,9 +9419,19 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           const directoryView = currentHashParams().get("vista");
+          if (["/admin/turismo","/admin-turismo"].includes(path) &&
+              ["resumen","destinos","disponibilidad","salidas","informe-reservas"].includes(directoryView)) {
+            const [{mountTourismOverview}] = await Promise.all([import("./modules/tourism-overview.js?v=3"), loadAttentionResources()]);
+            if (!isCurrent()) return;
+            const root = document.getElementById("app");
+            root.innerHTML = renderAdminShell("turismo", '<section class="admin-turismo-panel attention" data-tourism-overview></section>');
+            bindAdminShell();
+            await mountTourismOverview(root.querySelector("[data-tourism-overview]"),directoryView);
+            return;
+          }
           if ((path === "/admin/comercial" && directoryView === "productos") ||
-              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=1"), loadAttentionResources()]);
+              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas"].includes(directoryView))) {
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
             root.innerHTML = renderAdminShell(path === "/admin/comercial" ? "comercial" : "turismo",
@@ -9411,7 +9443,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=9"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=10"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
@@ -9439,7 +9471,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=10");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=11");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9458,7 +9490,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
-            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=1");
+            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=2");
             if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel admin-settings-data"></section>');

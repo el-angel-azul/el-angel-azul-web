@@ -1363,6 +1363,13 @@ async function handleAdminPayments(req, res, url) {
   }
 }
 
+// El plan pide registrar las descargas: cada exportación de un reporte deja autor, filtros, filas y fecha de corte.
+async function logReportExport(reporte,params,session,filas,corte) {
+  const filtros=Object.fromEntries([...params].filter(([key,value])=>value!==''&&!['exportar','offset'].includes(key)));
+  await db.getPool().query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle) values('reporte','exportar',$1,$2)`,
+    [session.user,{reporte,filtros,filas,corte}]);
+}
+
 async function handleAcademic(req,res,url) {
   const session=currentAdminSession(req);
   if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para administrar promociones y salidas."});
@@ -1370,8 +1377,11 @@ async function handleAcademic(req,res,url) {
   if(req.method==="POST" && requireSameOrigin(req,res))return;
   try {
     if(url.pathname==="/api/admin/academico" && req.method==="GET")return json(res,200,{ok:true,...await academic.metadata()});
-    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET")
-      return json(res,200,{ok:true,...await academic.departureDirectory(url.searchParams)});
+    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET") {
+      const result=await academic.departureDirectory(url.searchParams);
+      if (url.searchParams.get('exportar')) await logReportExport('operativo',url.searchParams,session,result.salidas.length,result.corte);
+      return json(res,200,{ok:true,...result});
+    }
     const logistics=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/logistica$/.exec(url.pathname);
     if (logistics) {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a logística."});
@@ -1380,6 +1390,17 @@ async function handleAcademic(req,res,url) {
       if (req.method==="POST") {
         if (!["admin","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta puede consultar la logística de la salida."});
         const result=await academic.saveLogistics(id,await readJsonBody(req,80000),session.user);
+        return json(res,result.creada?201:200,{ok:true,...result});
+      }
+    }
+    const list=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/lista$/.exec(url.pathname);
+    if (list) {
+      if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a la lista de la salida."});
+      const id=safeDecode(list[1]);
+      if (req.method==="GET") return json(res,200,{ok:true,...await academic.departureList(id)});
+      if (req.method==="POST") {
+        if (!["admin","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta puede consultar la lista de la salida."});
+        const result=await academic.authorizeDepartureList(id,await readJsonBody(req,10000),session.user);
         return json(res,result.creada?201:200,{ok:true,...result});
       }
     }
@@ -1600,8 +1621,11 @@ async function handleCommercial(req,res,url) {
       const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
       return json(res,result.creada?201:200,{ok:true,...result});
     }
-    if (req.method==='GET' && url.pathname===base+'/reportes')
-      return json(res,200,{ok:true,...await commercial.report(url.searchParams,session),filtroVendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && url.pathname===base+'/reportes') {
+      const result=await commercial.report(url.searchParams,session);
+      if (url.searchParams.get('exportar')) await logReportExport('comercial',url.searchParams,session,result.contratos.length,result.corte);
+      return json(res,200,{ok:true,...result,filtroVendedores:session.role==='admin'?sellers:[]});
+    }
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)
@@ -1742,6 +1766,20 @@ async function handleAttention(req,res,url) {
  }
 }
 
+const globalSearch = require('./lib/global-search');
+
+async function handleGlobalSearch(req,res,url,session) {
+  if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para buscar.'});
+  if (req.method!=='GET') return json(res,405,{ok:false,error:'Método no permitido.'});
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'El buscador requiere la base de datos habilitada.'});
+  try {
+    return json(res,200,{ok:true,...await globalSearch.search(url.searchParams.get('q'),session)});
+  } catch (error) {
+    if (error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    throw error;
+  }
+}
+
 const businessDirectory = require('./lib/business-directory');
 
 async function handleBusinessDirectory(req,res,url,kind,session) {
@@ -1752,6 +1790,14 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   try {
+    if (kind==='resumen') {
+      if (req.method!=='GET') return json(res,405,{ok:false,error:'Método no permitido.'});
+      const exporting=url.searchParams.get('exportar')||'';
+      if (!['','1'].includes(exporting)) return json(res,400,{ok:false,error:'Revisá la exportación del reporte.'});
+      const result=await businessDirectory.overview();
+      if (exporting) await logReportExport('turismo_reservas',new URLSearchParams(),session,result.paquetes.length,result.corte);
+      return json(res,200,{ok:true,...result});
+    }
     if (req.method==='GET') return json(res,200,{ok:true,canWrite,...await businessDirectory.list(kind,url.searchParams)});
     if (req.method==='POST') {
       await businessDirectory.save(kind,await readJsonBody(req,10000),session.user);
@@ -1775,6 +1821,8 @@ function createAppServer() {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
       const attentionSession=currentAdminSession(req);
+      // El buscador filtra sus grupos por perfil, por eso se atiende antes de las restricciones de cada rol.
+      if (url.pathname==='/api/admin/buscar') return await handleGlobalSearch(req,res,url,attentionSession);
       if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
@@ -1796,7 +1844,7 @@ function createAppServer() {
         const allowed=['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && (url.pathname==='/api/admin/academico/salidas' ||
             /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname))) ||
-          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/logistica$/i.test(url.pathname)) ||
+          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/(?:logistica|lista)$/i.test(url.pathname)) ||
           (['GET','POST'].includes(req.method) && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}$/i.test(url.pathname)) ||
           (req.method==='GET' && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/archivo$/i.test(url.pathname));
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Operaciones.'});
@@ -1806,7 +1854,7 @@ function createAppServer() {
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
-      const directory = /^\/api\/admin\/(?:comercial\/(productos)|turismo\/(reservas|proveedores))$/.exec(url.pathname);
+      const directory = /^\/api\/admin\/(?:comercial\/(productos)|turismo\/(reservas|proveedores|resumen|consultas))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2],attentionSession);
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
       if (url.pathname==='/api/admin/estado-sistema' && req.method==='GET') {

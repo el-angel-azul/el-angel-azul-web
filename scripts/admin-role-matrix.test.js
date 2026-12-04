@@ -65,7 +65,8 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
         const {eventos,siguiente}=await first.json();
         assert.equal(eventos.length,40);
         assert.equal(eventos[0].usuario,'Familia');
-        assert.deepEqual(Object.keys(eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','usuario']);
+        assert.deepEqual(Object.keys(eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','resumen','usuario']);
+        assert.ok(eventos.every(row=>row.resumen===null),'solo las exportaciones muestran resumen');
         const next=await (await get(audit+'&antes='+siguiente)).json();
         assert.equal(next.eventos.length,2);
         assert.equal(new Set([...eventos,...next.eventos].map(event=>event.id)).size,42);

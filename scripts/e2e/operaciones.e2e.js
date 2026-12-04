@@ -202,7 +202,69 @@ async function run(){
     assert.equal(stored.visible_familia,false);
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
-    console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
+
+    const {rows:[latest]}=await pool.query(`select transporte,alojamiento,coordinacion from logistica_contingentes
+      where contingente_id=$1 order by revision desc limit 1`,[departure.id]);
+    for (const [section,title,field,menu] of [['transporte','Transporte','transporte','Transporte'],
+      ['hoteleria','Hotelería','alojamiento','Hotelería'],['coordinadores','Coordinadores','coordinacion','Coordinadores']]) {
+      assert.equal(await page.locator(`.admin-sidebar a[href="#/admin/operaciones?seccion=${section}"]`).count(),1,menu+' en el menú');
+      await page.goto(origin+`/admin/#/admin/operaciones?seccion=${section}&estado=todas`);
+      await operations.getByRole('heading',{name:title,level:1}).waitFor();
+      const card=operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'});
+      const value=card.locator(`dt:text-is("${title}") + dd`);
+      assert.equal(await value.innerText(),latest[field]||'Sin cargar');
+      const other=operations.locator('.academic-calendar-departure').filter({hasText:'Otra salida de prueba'});
+      assert.equal(await other.locator(`dt:text-is("${title}") + dd`).innerText(),'Sin cargar');
+      await operations.getByLabel(`Solo salidas sin ${title.toLowerCase()} cargado`).check();
+      await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
+      await card.waitFor({state:latest[field]?'hidden':'visible'});
+      await other.waitFor();
+      assert.match(page.url(),new RegExp(`sin=${field}`));
+      assert.match(page.url(),new RegExp(`seccion=${section}`));
+    }
+    assert.deepEqual(errors,[]);
+    console.log('ok | Transporte, Hotelería y Coordinadores muestran el dato vigente y filtran lo que falta');
+
+    assert.ok(process.env.E2E_XLSX_PATH,'Indicá la copia local verificada de la biblioteca existente con E2E_XLSX_PATH');
+    const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    await context.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
+    await page.goto(origin+'/admin/#/admin/operaciones?seccion=reporte&estado=todas&q=salida');
+    await page.reload();
+    await operations.getByRole('heading',{name:'Reporte operativo',level:1}).waitFor();
+    await operations.getByText(/^Datos al \d/).waitFor();
+    const download=page.waitForEvent('download');
+    await operations.getByRole('button',{name:'Exportar a Excel'}).click();
+    const exportFile=await download;
+    assert.match(exportFile.suggestedFilename(),/^EAA_reporte_operativo_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const xlsx=require(process.env.E2E_XLSX_PATH);
+    const book=xlsx.read(fs.readFileSync(await exportFile.path()),{type:'buffer'});
+    assert.deepEqual(book.SheetNames,['Filtros','Salidas','Destinos']);
+    const sheetFilters=xlsx.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
+    assert.deepEqual(sheetFilters[0],['Reporte','Reporte operativo']);
+    assert.equal(sheetFilters[1][0],'Fecha de corte');
+    assert.match(sheetFilters[1][1],/^\d{1,2}\/\d{1,2}\/\d{2,4},? \d{2}:\d{2}$/);
+    assert.deepEqual(sheetFilters.slice(2),[['Búsqueda','salida'],['Estado','Todas'],['Salida desde','Sin límite'],['Salida hasta','Sin límite']]);
+    const exported=xlsx.utils.sheet_to_json(book.Sheets.Salidas);
+    assert.deepEqual(exported.map(row=>row.Salida).sort(),['Otra salida de prueba','Salida ficticia Villa Carlos Paz']);
+    assert.equal(exported.find(row=>row.Salida==='Salida ficticia Villa Carlos Paz').Capacidad,2);
+    assert.deepEqual(errors,[]);
+    console.log('ok | El reporte operativo exporta a Excel con fecha de corte y filtros');
+
+    await page.goto(origin+'/admin/#/admin/operaciones?salida='+departure.id);
+    const list=operations.getByRole('region',{name:'Lista autorizada'});
+    await list.getByText('Todavía no se autorizó la lista de esta salida.').waitFor();
+    await list.getByLabel(/^Observación/).fill('Pendientes revisados con Administración.');
+    await list.getByLabel(/Revisé los \d+ pasajeros/).check();
+    await list.getByRole('button',{name:'Autorizar lista'}).click();
+    await list.getByText('Vigente',{exact:true}).waitFor();
+    await list.getByText(/^Revisión 1 · autorizada por agente4 el /).waitFor();
+    const {rows:[authorized]}=await pool.query('select actor,revision,observaciones from autorizaciones_lista_contingente where contingente_id=$1',[departure.id]);
+    assert.deepEqual(authorized,{actor:'agente4',revision:1,observaciones:'Pendientes revisados con Administración.'});
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'lista autorizada sin scroll lateral');
+    assert.deepEqual(errors,[]);
+    console.log('ok | Operaciones autoriza la lista de la salida y queda registrado quién y cuándo');
+    console.log(`6/6 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

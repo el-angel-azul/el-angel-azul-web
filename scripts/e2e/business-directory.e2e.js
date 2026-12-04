@@ -33,12 +33,13 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     const payloads=[
       ['comercial','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
       ['ventas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
+      ['ventas','Consultas','consulta',{cliente:'Clienta ficticia',telefono:'3794000001',mensaje:'Pregunta por fechas y precio de Iguazú.'},'en_curso','En curso','Clienta ficticia'],
       ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios']
     ];
     for (const [category,label,item,fields,state,stateLabel,name] of payloads) {
       if(item==='reserva') await page.locator('[data-admin-unit=tradicional]').click();
       const group=menu.locator('[data-admin-category='+category+']');
-      await group.locator('summary').click();
+      if(!await group.evaluate(node=>node.open)) await group.locator('summary').click();
       await group.getByRole('link',{name:label,exact:true}).click();
       const main=page.locator('[data-business-directory]');
       await main.getByRole('heading',{name:label,exact:true}).waitFor();
@@ -82,6 +83,60 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal((await selling.request.get(directory)).status(),403);
     assert.equal(await pool.query('select 1 from pagos_manuales').then(result=>result.rows.length),0);
     console.log('ok | Producto reutilizado por Operaciones, reserva limitada a paquetes de Turismo y permisos por perfil');
+
+    // Iguazú: cupo 2, una reserva confirmada de 2 plazas y una pendiente de 2.
+    await page.goto(base+'/admin/#/admin/turismo');
+    await page.locator('[data-admin-unit=tradicional][aria-current]').waitFor();
+    const views=[
+      ['inicio','Dashboard general',async main=>{
+        const card=label=>main.locator('article').filter({hasText:label}).locator('strong');
+        assert.equal(await card('Paquetes activos').innerText(),'1');
+        assert.equal(await card('Reservas pendientes').innerText(),'1');
+        assert.equal(await card('Plazas confirmadas').innerText(),'2');
+      }],
+      ['paquetes','Destinos',async main=>assert.deepEqual(
+        await main.getByRole('row').filter({hasText:'Iguazú'}).getByRole('cell').allTextContents(),['Iguazú','1','2','2'])],
+      ['paquetes','Disponibilidad',async main=>assert.deepEqual(
+        await main.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'}).getByRole('cell').allTextContents(),
+        ['Paquete ficticio Iguazú','Iguazú','Disponible','2','2','2','0'])],
+      ['operaciones','Próximas salidas',async main=>main.getByText('No hay paquetes activos con salida próxima.').waitFor()],
+      ['reportes','Reservas',async main=>assert.deepEqual(
+        await main.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'}).getByRole('cell').allTextContents(),
+        ['Paquete ficticio Iguazú','Iguazú','2','2'])]
+    ];
+    for (const [category,label,check] of views) {
+      const group=menu.locator('[data-admin-category='+category+']');
+      if(!await group.evaluate(node=>node.open)) await group.locator('summary').click();
+      await group.getByRole('link',{name:label,exact:true}).click();
+      const main=page.locator('[data-tourism-overview]');
+      await main.getByRole('heading',{level:1,name:label,exact:true}).waitFor();
+      await main.locator('[role=status]').waitFor({state:'detached'});
+      await check(main);
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' sin scroll lateral');
+      await page.setViewportSize({width:1440,height:900});
+    }
+    console.log('ok | Dashboard, destinos, disponibilidad, próximas salidas y reporte de reservas del tradicional');
+
+    assert.ok(process.env.E2E_XLSX_PATH,'Indicá la copia local verificada de la biblioteca existente con E2E_XLSX_PATH');
+    const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    await context.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
+    await page.reload();
+    const report=page.locator('[data-tourism-overview]');
+    await report.getByText(/^Datos al \d/).waitFor();
+    const download=page.waitForEvent('download');
+    await report.getByRole('button',{name:'Exportar a Excel'}).click();
+    const exportFile=await download;
+    assert.match(exportFile.suggestedFilename(),/^EAA_reservas_turismo_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const xlsx=require(process.env.E2E_XLSX_PATH);
+    const book=xlsx.read(require('node:fs').readFileSync(await exportFile.path()),{type:'buffer'});
+    assert.deepEqual(book.SheetNames,['Filtros','Paquetes','Destinos']);
+    assert.equal(xlsx.utils.sheet_to_json(book.Sheets.Filtros,{header:1})[1][0],'Fecha de corte');
+    const [row]=xlsx.utils.sheet_to_json(book.Sheets.Paquetes);
+    assert.deepEqual([row.Paquete,row.Cupo,row.Confirmadas,row.Pendientes,row.Libres],['Paquete ficticio Iguazú',2,2,2,0]);
+    const {rows:[logged]}=await pool.query("select actor_username,detalle->>'reporte' as reporte from eventos_administrativos where entidad='reporte'");
+    assert.deepEqual(logged,{actor_username:'admin',reporte:'turismo_reservas'});
+    console.log('ok | El reporte de reservas del tradicional exporta a Excel y queda registrado');
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));

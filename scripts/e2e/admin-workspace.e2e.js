@@ -47,14 +47,8 @@ async function seed(context) {
   assert.equal(r.status(),201,await r.text());
 }
 async function checkLayout(page, width) {
-  // Algunas rutas (Pasajeros) vuelven a dibujar el shell al recibir datos: si el nodo medido
-  // quedó desconectado mide 0×0, así que se vuelve a resolver hasta medir uno conectado.
-  let data;
-  for(const limit=Date.now()+5000;;) {
-    data=await measureLayout(page);
-    if(data.connected||Date.now()>limit) break;
-  }
-  assert.ok(data.connected,'El panel se siguió redibujando durante 5 s');
+  const data=await measureLayout(page);
+  assert.ok(data.connected,'Se midió un panel que ya fue reemplazado');
   assert.ok(data.scroll<=data.viewport+1,JSON.stringify(data));
   assert.deepEqual(data.small,[],'Botones de menos de 44px');
   assert.deepEqual(data.cut,[],'Texto cortado dentro del botón');
@@ -242,6 +236,26 @@ async function capture(page,name) {
     } finally {resume();await page.unroute(sheet,intercept);}
   });
 
+  await caso('El tablero muestra contratos por completar y lleva a la próxima reunión comercial',async()=>{
+    const opportunity=crypto.randomUUID();
+    await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor)
+      select $1,id,'Oportunidad del tablero','admin' from colegios where nombre='Escuela Normal de Prueba con Nombre Extenso'`,[opportunity]);
+    await pool.query(`insert into reuniones_comerciales(id,oportunidad_id,fecha_hora,lugar) values($1,$2,now()+interval '3 days','Reunión en la escuela')`,
+      [crypto.randomUUID(),opportunity]);
+    const {rows:[drafts]}=await pool.query(`select count(*)::int as total from contratos c join viajes v on v.id=c.viaje_id
+      where c.estado='borrador' and v.categoria in ('estudiantil','mixto')`);
+    // El caso anterior deja la página en #/admin: recargar trae los datos recién insertados.
+    await page.goto(base+'/admin/#/admin');
+    await page.reload();
+    await page.getByRole('heading',{name:'Inicio estudiantil'}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Contratos por completar'}).getAttribute('aria-description'),String(drafts.total));
+    const meetings=page.locator('section:not(.admin-overview)').filter({has:page.getByRole('heading',{name:'Próximas reuniones'})});
+    await meetings.getByText('Reunión en la escuela · admin').waitFor();
+    await meetings.getByRole('link',{name:/Oportunidad del tablero · Escuela Normal de Prueba/}).click();
+    await page.waitForURL(url=>new URL(url).hash==='#/admin/comercial?id='+opportunity);
+    await page.getByRole('heading',{name:'Oportunidad del tablero'}).waitFor();
+  });
+
   await caso('Filtrar desde el menú conserva la sección activa y el destino',async()=>{
     const paths=[
       ['/admin/atencion?vista=pasajeros&seccion=cuenta','Buscar','cuenta','Estados de cuenta individuales'],
@@ -266,8 +280,11 @@ async function capture(page,name) {
   for(const width of widths) {
     await page.setViewportSize({width,height:960});
     for(const route of routes) await caso(`${width}px: ${route||'resumen'}`,async()=>{
+      // Al cambiar solo el hash, el panel de la ruta anterior sigue en pantalla hasta que la nueva
+      // carga sus datos: se marca y se espera el panel nuevo para no medir el anterior.
+      await page.evaluate(()=>document.querySelector('.admin-layout')?.setAttribute('data-ruta-anterior',''));
       await page.goto(base+'/#/admin'+(route?'/'+route:''));
-      await page.locator('.admin-main').waitFor();
+      await page.locator('.admin-layout:not([data-ruta-anterior]) .admin-main').waitFor();
       if(route==='colegios') await page.locator('.admin-colegios-table tbody tr').first().waitFor();
       await checkLayout(page,width);
       if(width<=900){
@@ -616,6 +633,13 @@ async function capture(page,name) {
     const rows=page.getByRole('table',{name:'Eventos registrados'}).locator('tbody tr');
     await rows.first().getByRole('cell',{name:'colegios',exact:true}).waitFor();
     assert.ok((await rows.allTextContents()).every(text=>text.includes('colegios')));
+    assert.ok((await rows.locator('td:last-child').allTextContents()).every(text=>text==='—'),'otros eventos no muestran detalle');
+
+    await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle) values('reporte','exportar','admin',$1)`,
+      [{reporte:'operativo',filtros:{estado:'todas'},filas:3,corte:'2026-12-04T11:00:00.000Z'}]);
+    await page.getByLabel('Entidad',{exact:true}).fill('reporte');
+    await page.getByRole('button',{name:'Buscar cambios'}).click();
+    await rows.first().getByRole('cell',{name:'operativo · 3 filas · corte 2026-12-04T11:00:00.000Z · filtros: estado=todas',exact:true}).waitFor();
   });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
