@@ -2260,6 +2260,15 @@
           for(const key of keys) if(key?.startsWith(ADMIN_REENVIO_PREFIX) && (!keepPrefix||!key.startsWith(keepPrefix))) sessionStorage.removeItem(key);
         } catch (_) { /* La sesión conserva su limpieza aunque el almacenamiento esté bloqueado. */ }
       }
+      function clearAdminNoteAttempts(keepUser="") {
+        window.ElAngelAzulAttention?.clearNoteAttempts(keepUser);
+        // Atención se carga a demanda: limpiar también después de recargar Inicio.
+        const prefix="eaa-attention-note:",keepPrefix=keepUser?prefix+keepUser+":":null;
+        try {
+          const keys=Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index));
+          for(const key of keys) if(key?.startsWith(prefix)&&(!keepPrefix||!key.startsWith(keepPrefix))) sessionStorage.removeItem(key);
+        } catch (_) { /* Sin storage alcanza con limpiar el módulo, si estaba cargado. */ }
+      }
       function adminReenvioKey(fichaId) {
         return ADMIN_REENVIO_PREFIX+(adminSession?.user||"")+":"+fichaId;
       }
@@ -2430,6 +2439,7 @@
               return;
             }
             clearAdminReenvios(payload.user);
+            clearAdminNoteAttempts(payload.user);
             adminSession = payload;
             adminSessionChecked = true;
             adminLoginNotice = "";
@@ -2678,6 +2688,7 @@
             // Si falla el logout remoto, se limpia igual la sesión visual.
           }
           clearAdminReenvios();
+          clearAdminNoteAttempts();
           window.ElAngelAzulPersistence.clearPrivateCollections();
           window.ElAngelAzulAccounts?.clear();
           window.ElAngelAzulAttention?.clear();
@@ -9633,7 +9644,7 @@ ${renderTutorReviewForm(tutor)}
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
-              }, { canManagePassenger: session.role === "admin" });
+              }, { canManagePassenger: session.role === "admin", actor: session.user });
             } catch (error) {
               if (!isCurrent()) return;
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;

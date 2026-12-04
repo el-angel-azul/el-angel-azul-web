@@ -64,6 +64,40 @@
   }
   const withdrawalState = {pendiente:'Pendiente de decisión',autorizada:'Autorizada por el dueño',rechazada:'Rechazada'};
   const refinanceState={...withdrawalState,aplicada:'Aplicada',reemplazada:'Reemplazada'};
+  const NOTE_ATTEMPT_PREFIX='eaa-attention-note:';
+  const noteAttempts=new Map();
+  const validNoteId=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+  function clearNoteAttempts(keepUser='') {
+    const keepPrefix=keepUser?NOTE_ATTEMPT_PREFIX+keepUser+':':null;
+    for(const key of noteAttempts.keys()) if(!keepPrefix||!key.startsWith(keepPrefix)) noteAttempts.delete(key);
+    try {
+      const keys=Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index));
+      for(const key of keys) if(key?.startsWith(NOTE_ATTEMPT_PREFIX)&&(!keepPrefix||!key.startsWith(keepPrefix))) sessionStorage.removeItem(key);
+    } catch { /* Sin storage se conserva el intento durante esta página. */ }
+  }
+  function noteAttemptKey(actor,kind,id) {
+    return /^[a-z][a-z0-9_]{2,31}$/.test(actor||'')&&['fichas','pasajeros'].includes(kind)&&validNoteId(id)
+      ? NOTE_ATTEMPT_PREFIX+actor+':'+kind+':'+id : null;
+  }
+  function readNoteAttempt(key) {
+    if(!key) return null;
+    if(noteAttempts.has(key)) return noteAttempts.get(key);
+    try {
+      const id=sessionStorage.getItem(key);
+      if(validNoteId(id)) {noteAttempts.set(key,id);return id;}
+    } catch { /* El formulario sigue disponible. */ }
+    return null;
+  }
+  function writeNoteAttempt(key,id) {
+    if(!key) return;
+    noteAttempts.set(key,id);
+    try {sessionStorage.setItem(key,id);} catch { /* El UUID sigue en memoria. */ }
+  }
+  function removeNoteAttempt(key,id) {
+    if(!key||readNoteAttempt(key)!==id) return;
+    noteAttempts.delete(key);
+    try {sessionStorage.removeItem(key);} catch { /* El servidor conserva el resultado. */ }
+  }
   let generation=0;
   async function request(path,body){let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}catch(_){throw Error('No recibimos confirmación. Revisá la conexión y volvé a consultar antes de repetir el cambio.');}
     const data=await response.json();if(response.status===401)window.dispatchEvent(new Event('eaa-admin-session-lost'));
@@ -71,7 +105,7 @@
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
-  async function mount(root,renderShell,{canManagePassenger=false,reviewDraft=null}={}){const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
+  async function mount(root,renderShell,{canManagePassenger=false,reviewDraft=null,actor=''}={}){if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
     const listParams=Object.fromEntries(['q','estado','pendiente','contrato','offset','seccion']
       .filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
@@ -499,7 +533,7 @@
             }
           };
         }
-        await notes(content.querySelector('[data-at-notes]'),'fichas',id,active);
+        await notes(content.querySelector('[data-at-notes]'),'fichas',id,active,actor);
       }else if(view==='pasajeros'&&params.get('id')){
         const id=params.get('id'),tab=params.get('seccion')||'datos';
         const paymentOffset=tab==='cuenta'?params.get('pagosOffset')||'0':'0';
@@ -637,7 +671,7 @@
         if(tab==='acceso'&&canManagePassenger){
           await window.ElAngelAzulPortalAdmin.mount(content.querySelector('[data-at-portal-access]'),id);
         }
-        if(tab==='seguimiento')await notes(content.querySelector('[data-at-notes]'),'pasajeros',id,active);
+        if(tab==='seguimiento')await notes(content.querySelector('[data-at-notes]'),'pasajeros',id,active,actor);
         if(tab==='bajas')await withdrawals(content.querySelector('[data-at-withdrawals]'),p,account,canManagePassenger,active);
         if(tab==='refinanciaciones')await refinancing(content.querySelector('[data-at-refinancing]'),p,account,canManagePassenger,active);
 
@@ -646,7 +680,7 @@
         if(!show(`<div class="at-page-head"><div><h1>Nueva ficha de adhesión</h1><p>Elegí el contrato del alumno para completar la ficha con la familia.</p></div></div><p class="at-notice">La ficha abre en otra pestaña. Completá los datos y la firma de la familia; después volvé a Inscripciones para revisar y aprobar. No se duplican pasajeros ni se registran cobros al enviarla.</p><label class="at-contract-search">Buscar colegio, curso o contrato<input type="search" data-at-contract-filter placeholder="Escribí el colegio o el número de contrato"></label><div data-at-contracts>${data.rows.length?data.rows.map(c=>`<article class="at-contract" data-at-contract-text="${esc([c.colegio,c.curso,c.division,c.codigo_contrato,c.destino].join(' ').toLocaleLowerCase('es'))}"><div><h2>${esc(c.colegio)}</h2><p>${esc(c.curso)} ${esc(c.division)} · ${esc(c.destino)} · ${esc(c.codigo_contrato)}</p></div><a class="at-button at-secondary" target="_blank" rel="noopener" href="/#/inscripcion?contrato=${esc(c.codigo)}&amp;modalidad=presencial">Completar ficha ${icon('arrow')}</a></article>`).join(''):'<div class="at-empty"><h2>No hay contratos con inscripción abierta</h2><p>Pedí al administrador que habilite el contrato del grupo. No se crean grupos ni contratos desde Atención.</p></div>'}</div><p data-at-contract-empty hidden>No encontramos un contrato con esa búsqueda.</p><p class="at-small">Se muestran hasta 200 contratos con inscripción abierta.</p>`))return;
         content.querySelector('[data-at-contract-filter]').oninput=e=>{let shown=0;content.querySelectorAll('[data-at-contract-text]').forEach(row=>{row.hidden=!row.dataset.atContractText.includes(e.target.value.trim().toLocaleLowerCase('es'));if(!row.hidden)shown++;});content.querySelector('[data-at-contract-empty]').hidden=shown!==0;};
       }else{show(`<h1>No encontramos esta sección</h1><a class="at-button" href="${BASE}">Volver a Atención</a>`);}
-    }catch(error){show(`<div class="at-empty"><h1>No pudimos abrir Atención</h1><p role="alert">${esc(error.message)}</p><button class="at-button" data-at-retry>Volver a consultar</button></div>`);content.querySelector('[data-at-retry]')?.addEventListener('click',()=>mount(root,renderShell,{canManagePassenger}));}
+    }catch(error){show(`<div class="at-empty"><h1>No pudimos abrir Atención</h1><p role="alert">${esc(error.message)}</p><button class="at-button" data-at-retry>Volver a consultar</button></div>`);content.querySelector('[data-at-retry]')?.addEventListener('click',()=>mount(root,renderShell,{canManagePassenger,actor}));}
   }
   async function benefits(root,endpoint,editable,active,feedback='') {
     const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella,asignaciones=[],candidatos=[],observaciones=[],fueraDePlan=[]}=await request(endpoint+'/liberados');
@@ -1132,15 +1166,64 @@
     catch(error){if(active()){root.innerHTML='<p role="alert"></p><button type="button" class="at-button">Volver a consultar</button>';root.querySelector('p').textContent=error.message;root.querySelector('button').onclick=()=>withdrawals(root,passenger,account,canDecide,active);}}
   }
 
-  async function notes(root,kind,id,active){
+  async function notes(root,kind,id,active,actor){
     if(!root||!active())return;root.innerHTML='<p role="status">Consultando el seguimiento…</p>';
     try{let offset=0;const data=await request(`${API}/${kind}/${id}/notas`);if(!active())return;
       const row=n=>`<article class="at-note" data-note-id="${esc(n.id)}"><p>${esc(n.texto)}</p><footer><strong>${esc(n.actor_username)}</strong> · ${date(n.created_at)} · Presencial</footer></article>`;
       root.innerHTML=`<form class="at-note-form"><label>Nueva nota de atención presencial<textarea name="texto" rows="3" required maxlength="4000" placeholder="Qué conversaron y cuál es el próximo paso"></textarea></label><label>Recordar el (opcional)<input name="recordarEl" type="date"></label><button class="at-button" type="submit">Guardar nota</button><p data-at-note-status role="status"></p></form><div data-at-history>${data.rows.length?data.rows.map(row).join(''):'<p data-at-no-notes>Todavía no hay notas de atención.</p>'}</div><button class="at-button at-secondary" data-at-more ${data.next===null?'hidden':''}>Ver notas anteriores</button>${data.fichas?.length?`<h3>Seguimiento de la inscripción</h3><p>Las conversaciones previas a la aprobación se conservan en la ficha original.</p>${data.fichas.map(f=>`<a class="at-button at-secondary" href="${link('fichas',{id:f})}">Abrir ficha de adhesión ${icon('arrow')}</a>`).join('')}`:''}`;
-      let noteId=crypto.randomUUID();const form=root.querySelector('form'),notice=root.querySelector('[data-at-note-status]');
-      form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;notice.textContent='Guardando nota…';try{const saved=await request(`${API}/${kind}/${id}/notas`,{id:noteId,texto:form.elements.texto.value,recordarEl:form.elements.recordarEl.value});if(!active())return;root.querySelector('[data-at-no-notes]')?.remove();if(!root.querySelector(`[data-note-id="${noteId}"]`)){const element=document.createElement('div');element.dataset.noteId=noteId;element.innerHTML=row(saved.nota);root.querySelector('[data-at-history]').prepend(element);}form.reset();noteId=crypto.randomUUID();notice.textContent='Nota guardada. El historial quedó actualizado.';notice.setAttribute('role','status');form.elements.texto.focus();}catch(error){if(active()){notice.textContent=error.message;notice.setAttribute('role','alert');}}finally{if(active())button.disabled=false;}};
+      const key=noteAttemptKey(actor,kind,id);
+      let noteId=readNoteAttempt(key);
+      const form=root.querySelector('form'),notice=root.querySelector('[data-at-note-status]');
+      const button=form.querySelector('button');
+      const discard=document.createElement('button');
+      discard.type='button';discard.className='at-button at-secondary';discard.textContent='Preparar otra nota';discard.dataset.noteDiscard='';
+      form.append(discard);
+      let saving=false,blocked=false;
+      function updateAttempt() {
+        button.textContent=noteId?'Reintentar guardado':'Guardar nota';
+        button.disabled=saving||blocked;
+        discard.hidden=!noteId;discard.disabled=saving;
+      }
+      if(noteId) notice.textContent='Hay un guardado sin confirmar. Reintentá con la misma nota y fecha de recordatorio para recuperar el resultado. Prepará otra nota solo si querés iniciar un registro distinto.';
+      discard.onclick=()=>{
+        if(saving||!noteId||!confirm('La nota anterior puede estar guardada. ¿Querés descartar ese intento y preparar una nota distinta?')) return;
+        removeNoteAttempt(key,noteId);noteId=null;blocked=false;
+        notice.textContent='Se preparó otra nota. Revisá el texto y el recordatorio y pulsá Guardar nota para registrarla.';
+        notice.setAttribute('role','status');updateAttempt();form.elements.texto.focus();
+      };
+      updateAttempt();
+      form.onsubmit=async e=>{
+        e.preventDefault();if(saving||blocked) return;
+        noteId??=crypto.randomUUID();writeNoteAttempt(key,noteId);
+        const operation=noteId;
+        const input={id:operation,texto:form.elements.texto.value,recordarEl:form.elements.recordarEl.value};
+        saving=true;updateAttempt();form.elements.texto.disabled=true;form.elements.recordarEl.disabled=true;
+        notice.textContent='Guardando nota…';
+        try {
+          const saved=await request(`${API}/${kind}/${id}/notas`,input);
+          removeNoteAttempt(key,operation);
+          if(!active()) return;
+          root.querySelector('[data-at-no-notes]')?.remove();
+          if(!root.querySelector(`[data-note-id="${operation}"]`)) {
+            root.querySelector('[data-at-history]').insertAdjacentHTML('afterbegin',row(saved.nota));
+          }
+          form.reset();noteId=null;
+          notice.textContent=saved.creada?'Nota guardada. El historial quedó actualizado.':'Se recuperó la nota ya guardada. No se duplicó el recordatorio.';
+          notice.setAttribute('role','status');
+        } catch(error) {
+          if(active()) {
+            blocked=error.status===409;
+            notice.textContent=!error.status?'No se pudo confirmar el guardado. Reintentá para recuperar la misma nota.':error.message;
+            if(blocked) notice.textContent+=' Para registrar contenido distinto, prepará otra nota explícitamente.';
+            notice.setAttribute('role','alert');
+          }
+        } finally {
+          saving=false;
+          if(active()) {form.elements.texto.disabled=false;form.elements.recordarEl.disabled=false;updateAttempt();if(!noteId)form.elements.texto.focus();}
+        }
+      };
       const more=root.querySelector('[data-at-more]');offset=data.next;more.onclick=async()=>{more.disabled=true;try{const next=await request(`${API}/${kind}/${id}/notas?offset=${offset}`);if(!active())return;root.querySelector('[data-at-history]').insertAdjacentHTML('beforeend',next.rows.filter(n=>!root.querySelector(`[data-note-id="${n.id}"]`)).map(row).join(''));offset=next.next;more.hidden=offset===null;}catch(error){if(active()){notice.textContent=error.message;notice.setAttribute('role','alert');}}finally{if(active())more.disabled=false;}};
-    }catch(error){if(active())root.innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="at-button at-secondary" data-at-notes-retry>Volver a consultar seguimiento</button>`;root.querySelector('[data-at-notes-retry]')?.addEventListener('click',()=>notes(root,kind,id,active));}
+    }catch(error){if(active())root.innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="at-button at-secondary" data-at-notes-retry>Volver a consultar seguimiento</button>`;root.querySelector('[data-at-notes-retry]')?.addEventListener('click',()=>notes(root,kind,id,active,actor));}
   }
-  window.ElAngelAzulAttention={mount,clear:()=>{generation++;}};
+  window.ElAngelAzulAttention={mount,clearNoteAttempts,clear:()=>{generation++;}};
 })();
