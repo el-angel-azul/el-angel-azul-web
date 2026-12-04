@@ -6,7 +6,7 @@ const route='#/admin/caja';
 const label={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(cents,code='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:code}).format(Number(cents)/100);
-const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
+const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
 const link=params=>route+'?'+new URLSearchParams(params);
 const paymentForm=(title,body,{label="Guardar",danger=false}={})=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}

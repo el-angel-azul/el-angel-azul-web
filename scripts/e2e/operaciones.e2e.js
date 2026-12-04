@@ -5,6 +5,7 @@ Object.assign(process.env,{
 });
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const path=require('node:path');
 const {PDFDocument}=require('pdf-lib');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
@@ -54,15 +55,21 @@ async function run(){
     await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).fill('san jose');
     await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
     await operations.getByRole('heading',{name:'Salida ficticia Villa Carlos Paz',exact:true}).waitFor();
-    await operations.getByRole('link',{name:'Otra salida de prueba'}).waitFor({state:'hidden'});
+    await operations.getByRole('heading',{name:'Otra salida de prueba'}).waitFor({state:'hidden'});
     const byDestination=operations.getByRole('table',{name:'Pasajeros activos por destino en todas las salidas filtradas'});
     await byDestination.waitFor();
     assert.deepEqual(await byDestination.getByRole('row').filter({hasText:'Villa Carlos Paz'}).getByRole('cell').allTextContents(),
       ['Villa Carlos Paz 2027','1','3']);
+    if(process.env.E2E_SCREENSHOTS) {
+      await page.setViewportSize({width:1440,height:960});
+      await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'operaciones-destinos.png')});
+      await page.setViewportSize({width:390,height:844});
+    }
     assert.match(await operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'}).innerText(),/3 activos · 2 plazas/);
     await operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'}).getByText('Sin ficha',{exact:true}).waitFor();
     const pendingLink=operations.getByRole('link',{name:'Ver documentación pendiente de Salida ficticia Villa Carlos Paz'});
-    assert.equal(await pendingLink.innerText(),'2');
+    await operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'}).locator('dt:text-is("Documentación pendiente") + dd').waitFor();
+    assert.equal(await operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'}).locator('dt:text-is("Documentación pendiente") + dd').innerText(),'2');
     await pendingLink.click();
     const pendingSelect=operations.locator('select[name=pendiente]');
     assert.equal(await pendingSelect.inputValue(),'previa');
@@ -169,7 +176,7 @@ async function run(){
     await departureRow.getByText('Revisar fechas',{exact:true}).waitFor();
     assert.equal(await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).inputValue(),'san jose');
     assert.equal(await operations.locator('select[name=estado]').inputValue(),'todas');
-    assert.equal(await operations.getByRole('link',{name:'Otra salida de prueba'}).count(),0);
+    assert.equal(await operations.getByRole('heading',{name:'Otra salida de prueba'}).count(),0);
     await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
     const outOfRange=operations.getByText('Hay 1 actividad fuera de las fechas de la salida.',{exact:false});
     await outOfRange.waitFor();

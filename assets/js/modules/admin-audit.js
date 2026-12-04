@@ -2,7 +2,7 @@ const route='#/admin/configuracion';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label=value=>String(value).replaceAll('_',' ');
 const date=new Intl.DateTimeFormat('es-AR',{
-  timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'
+  timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
 });
 
 export async function mountAdminAudit(root,params) {

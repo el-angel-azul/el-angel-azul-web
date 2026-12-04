@@ -64,7 +64,7 @@ let base, server, browser;
 async function abrirPax(page, extra) {
   await page.goto(base + PAX_URL(extra));
   await page.waitForSelector("[data-ficha-adhesion-form]");
-  await page.waitForFunction(() => document.querySelector("[data-ficha-contrato]").textContent !== "buscando…");
+  await page.locator("[data-ficha-contrato]:not(:text-is(\"buscando…\"))").waitFor();
 }
 async function completarPax(page, over = {}) {
   await llenar(page, { ...PAX, ...over });
@@ -338,7 +338,7 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
   });
   await caso("Contexto manipulado (hash inválido) → vuelve a /inscripcion", async () => {
     const page = await nuevaPagina(); await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&grado=9%C2%B0`);
-    await page.waitForFunction(() => location.hash === "#/inscripcion", null, { timeout: 5000 });
+    await page.waitForURL(url => new URL(url).hash === "#/inscripcion", { timeout: 5000 });
   });
 
   // ---- Tutor ----

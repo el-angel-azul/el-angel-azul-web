@@ -3,7 +3,7 @@
   const API='/api/admin/atencion', BASE='/admin/#/admin/atencion';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money=(v,c='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:c}).format(Number(v||0)/100);
-  const date=v=>v?new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',...(String(v).includes('T')?{timeStyle:'short'}:{})}).format(new Date(String(v).length===10?v+'T12:00:00Z':v)):'Sin datos';
+  const date=v=>v?new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',...(String(v).includes('T')?{timeStyle:'short',hourCycle:'h23'}:{})}).format(new Date(String(v).length===10?v+'T12:00:00Z':v)):'Sin datos';
   const paymentMeans={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
   const label=v=>({pendiente:'Pendiente',revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',rechazada:'Rechazada',duplicada:'Duplicada',activo:'Activo',baja:'Baja',vencida:'Vencida',cancelada:'Cancelada por baja',pagada:'Pagada',confirmado:'Confirmado',anulado:'Anulado',completa:'Completa',cargada:'Cargada'}[v]||v||'Sin datos');
   const badge=v=>`<span class="at-badge at-${esc(['observada','vencida','rechazada','aprobada','pagada','anulado'].includes(v)?v:'neutral')}">${esc(label(v))}</span>`;

@@ -6,7 +6,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 }[char]));
 const paymentMeans={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',
   mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
-const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
+const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
 const meansOptions=Object.entries(paymentMeans).map(([code,label])=>`<option value="${code}">${label}</option>`).join('');
 const amount = value => {
   const cents=BigInt(value);
