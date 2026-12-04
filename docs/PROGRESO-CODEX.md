@@ -529,3 +529,11 @@ en un clúster descartable. En ambos entornos recuperó chequera, recibos,
 cierre, conciliación, ficha médica y recordatorios pendientes y realizados.
 Completar un recordatorio en la copia conservó su estado en el origen.
 Q-15 sigue parcial hasta verificar el respaldo operativo.
+
+### Cuentas con cobros sin imputar por contrato
+
+El aviso del estado grupal abre los pasajeros con cobros sin imputar del
+contrato seleccionado. El enlace general también usa el identificador
+del contrato como filtro. Chrome comprobó que aparece la cuenta con un
+cobro pendiente de asignar, que la cuenta ya imputada queda fuera y que
+el resultado abre su chequera. Pasaron los 15 casos de Cuentas.

@@ -258,6 +258,14 @@ async function seed(context){
   assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
   assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00";"125,00"'));
   assert.doesNotMatch(updatedGroup,/45399998|Pasajero ficticio de detalle/);
+  await page.getByRole('link',{name:'Ver pasajeros con cobros sin imputar',exact:true}).click();
+  await page.getByText('Contrato seleccionado').waitFor();
+  assert.equal(await page.locator('select[name=pendiente]').inputValue(),'imputacion');
+  const pendingRow=page.getByRole('row').filter({hasText:'Pasajero ficticio de detalle'});
+  await pendingRow.waitFor();
+  assert.equal(await page.getByRole('row').filter({hasText:'González de Prueba'}).count(),0);
+  await pendingRow.getByRole('link',{name:/Abrir/}).click();
+  await page.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
 
   await pool.query(`insert into pagos_manuales
     (id,pasajero_id,fecha,monto_centavos,medio,concepto,referencia,estado,actor_username,anulado_por,motivo_anulacion)
