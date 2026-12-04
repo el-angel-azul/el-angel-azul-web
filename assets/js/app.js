@@ -9425,7 +9425,7 @@ ${renderTutorReviewForm(tutor)}
           const directoryView = currentHashParams().get("vista");
           if ((path === "/admin/comercial" && directoryView === "productos") ||
               (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
-              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas"].includes(directoryView))) {
+              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad"].includes(directoryView))) {
             const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");

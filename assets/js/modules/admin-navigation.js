@@ -76,7 +76,7 @@ export const navigation = {
     ['paquetes', 'Paquetes turísticos', 'flight', [
       ['Catálogo de paquetes', '/admin/turismo', general],
       ['Destinos'],
-      ['Disponibilidad']
+      ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [
       ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],

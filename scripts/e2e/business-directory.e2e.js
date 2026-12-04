@@ -148,12 +148,33 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.match((await overCapacity.json()).error,/plazas suficientes/);
     assert.equal((await context.request.post(directory,{headers:{Origin:base},
       data:{...reservation,paquete_id:pack.id}})).status(),200);
+    const packages=menu.locator('[data-admin-category=paquetes]');
+    await packages.locator('summary').click();
+    await packages.getByRole('link',{name:'Disponibilidad',exact:true}).click();
+    const availability=page.locator('[data-business-directory]');
+    await availability.getByRole('heading',{name:'Disponibilidad',exact:true}).waitFor();
+    const availabilityRow=availability.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'});
+    await availabilityRow.getByText('Sin cupo',{exact:true}).waitFor();
+    assert.deepEqual(await availabilityRow.getByRole('cell').allTextContents(),
+      ['Paquete ficticio Iguazú','Iguazú','2','2','2','0','Sin cupo']);
+    const confirmed=(await (await context.request.get(directory+'?estado=confirmada')).json()).rows[0];
+    assert.equal((await context.request.post(directory,{headers:{Origin:base},
+      data:{...confirmed,estado:'cancelada'}})).status(),200);
+    await page.reload();
+    await availabilityRow.getByText('Disponible',{exact:true}).waitFor();
+    assert.deepEqual(await availabilityRow.getByRole('cell').allTextContents(),
+      ['Paquete ficticio Iguazú','Iguazú','2','0','2','2','Disponible']);
+    assert.equal(await availability.getByText('Córdoba prueba',{exact:true}).count(),0);
+    const availabilityEndpoint=base+'/api/admin/turismo/disponibilidad';
+    assert.equal((await context.request.post(availabilityEndpoint,{headers:{Origin:base},data:{}})).status(),403);
+    console.log('ok | Disponibilidad distingue plazas pendientes y libera cupo después de cancelar');
     const selling=await browser.newContext();
     await login(selling,'agente1',process.env.EAA_AGENTE1_PASSWORD);
     assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);
     assert.equal((await selling.request.post(base+'/api/admin/comercial/productos',{headers:{Origin:base},data:{}})).status(),403);
     assert.equal((await selling.request.get(directory)).status(),403);
     assert.equal((await selling.request.get(inquiriesEndpoint)).status(),403);
+    assert.equal((await selling.request.get(availabilityEndpoint)).status(),403);
     assert.equal((await selling.request.get(branchPath)).status(),403);
     assert.equal((await selling.request.post(branchPath,{headers:{Origin:base},data:duplicate})).status(),403);
     assert.equal(await pool.query('select 1 from pagos_manuales').then(result=>result.rows.length),0);

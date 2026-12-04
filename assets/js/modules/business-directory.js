@@ -2,10 +2,18 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 const labels = {
+  a_confirmar:'A confirmar', disponible:'Disponible', sin_cupo:'Sin cupo', fuera_catalogo:'Fuera de catálogo',
   activo:'Activo', inactivo:'Inactivo', borrador:'Borrador', revision:'En revisión',
   pendiente:'Pendiente', confirmada:'Confirmada', cancelada:'Cancelada', respondida:'Respondida', cerrada:'Cerrada'
 };
 const modules = {
+  disponibilidad: {
+    title:'Disponibilidad', path:'/admin/turismo',
+    intro:'Consultá cupos configurados, plazas reservadas y plazas restantes. Los cupos se editan en el catálogo.',
+    columns:[['titulo','Paquete'],['destino','Destino'],['cupos','Cupos configurados'],
+      ['confirmadas','Plazas confirmadas'],['pendientes','Plazas pendientes'],['disponibles','Plazas restantes']],
+    states:['a_confirmar','disponible','sin_cupo','fuera_catalogo']
+  },
   productos: {
     title:'Productos estudiantiles', item:'producto', path:'/admin/comercial',
     intro:'Consultá y administrá los viajes que usan los contratos y contingentes estudiantiles.',
@@ -111,6 +119,7 @@ export async function mountBusinessDirectory(root, kind, params) {
       </form>
       ${canWrite&&kind==='reservas'&&!canCreate?'<p>Activá un paquete en el catálogo antes de crear una reserva.</p>':''}
       ${report&&rows.length?`<p>Totales del filtro: <strong>${data.totalReservas}</strong> reservas y <strong>${data.totalPlazas}</strong> plazas.</p>`:''}
+      ${kind==='disponibilidad'?'<p><a class="at-button at-secondary" href="#/admin/turismo">Abrir catálogo de paquetes</a></p>':''}
       <div data-directory-editor></div>
       ${rows.length?`<div class="at-table-scroll" tabindex="0" role="region" aria-label="${config.title}">
         <table><thead><tr>${config.columns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th scope="col">Estado</th>${canWrite?'<th scope="col">Acciones</th>':''}</tr></thead>

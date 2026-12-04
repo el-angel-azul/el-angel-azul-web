@@ -719,3 +719,9 @@ La migración 0067 incorpora el registro y seguimiento de consultas recibidas. C
 Reportes → Reservas agrupa reservas y plazas por paquete y estado desde la fuente vigente. Chrome con PostgreSQL temporal verificó el acceso desde el menú, los totales y el filtro sin coincidencias. La verificación amplía la evidencia de Reservas dentro de los 251 requisitos existentes.
 
 La regresión detectó que faltaba indexar la clave foránea del paquete en Consultas. Se incorporó el índice a la migración local 0067. La segunda ejecución de `npm test` dejó 365 pruebas aprobadas, 4 omitidas y 0 fallos.
+
+### Disponibilidad de Turismo Tradicional
+
+La vista del panel consulta cupos del catálogo y plazas de Reservas. Chrome con PostgreSQL temporal verificó el acceso desde el menú, el rechazo de una confirmación que excedía el cupo y la liberación de las plazas al cancelar. Las solicitudes pendientes se muestran por separado. La edición de cupos sigue en el catálogo.
+
+183 verificados, 63 parciales y 5 faltantes.

@@ -91,7 +91,7 @@ Fuente: `assets/js/modules/admin-navigation.js`. Las rutas indicadas se navegan 
 |---|---|---|---|
 | Catálogo de paquetes | /admin/turismo | admin, agencia | — |
 | Destinos | Pendiente | — | — |
-| Disponibilidad | Pendiente | — | — |
+| Disponibilidad | /admin/turismo?vista=disponibilidad | admin, agencia | — |
 
 ### Ventas y reservas
 
