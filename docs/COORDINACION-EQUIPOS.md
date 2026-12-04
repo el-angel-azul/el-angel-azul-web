@@ -377,3 +377,12 @@ insuficientes para reconstruir una revisión anterior se rechazan.
 
 La integración revisa los aportes por archivo. Las ediciones simultáneas
 que estén presentes en la rama principal de desarrollo se preservan.
+
+### Integración de la segunda etapa
+
+La rama integrada incorporó las correcciones de navegación por perfil y
+los créditos de Caja de más de cien movimientos. También incorporó los
+diagnósticos y el cotejo de extractos en copias históricas locales. El
+cambio de asignación reversible de perfiles usa la migración 0073.
+Los ensayos de PostgreSQL temporal y Chrome se registran en la auditoría.
+Gerencia y Contabilidad conservan pendientes sus atribuciones reales.
