@@ -236,10 +236,26 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
     const beforeJob=await accounts.summary(pax[0]);
-    const observations=await Promise.all(Array.from({length:process.env.EAA_TEST_POSTGRES_LOCAL==='1'?2:1},
-      ()=>accounts.observeDelinquency()));
+    const postgres=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
+    if(postgres) {
+      await pool.query(`create function rechazar_observacion_mora_ficticia() returns trigger language plpgsql as $$
+        begin
+          if new.pasajero_id::text=tg_argv[0] then raise exception 'Fallo ficticio de historial'; end if;
+          return new;
+        end $$`);
+      await pool.query(`create trigger rechazar_observacion_mora_ficticia before insert on historial_estados_mora
+        for each row execute function rechazar_observacion_mora_ficticia('${pax[0]}')`);
+      try {
+        assert.deepEqual(await accounts.observeDelinquency(),{observados:1,registrados:1,errores:1});
+        const {rows:partial}=await pool.query('select pasajero_id from historial_estados_mora');
+        assert.deepEqual(partial,[{pasajero_id:pax[1]}]);
+      } finally {
+        await pool.query('drop trigger rechazar_observacion_mora_ficticia on historial_estados_mora');
+      }
+    }
+    const observations=await Promise.all(Array.from({length:postgres?2:1},()=>accounts.observeDelinquency()));
     assert.ok(observations.every(result=>result.observados===2&&result.errores===0));
-    assert.equal(observations.reduce((total,result)=>total+result.registrados,0),2);
+    assert.equal(observations.reduce((total,result)=>total+result.registrados,0),postgres?1:2);
     const {rows:registered}=await pool.query(`select pasajero_id,count(*)::int as total
       from historial_estados_mora group by pasajero_id order by pasajero_id`);
     assert.deepEqual(registered,pax.slice().sort().map(pasajero_id=>({pasajero_id,total:1})));
