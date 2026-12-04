@@ -158,6 +158,10 @@ async function run(){
     const notice=chequera.locator('.at-notice').filter({hasText:'Saldo de cuotas vencidas'});
     await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     assert.match(await notice.innerText(),/248[.\s]000/);
+    const {mora}=await require('../../lib/student-accounts').summary(id);
+    const localized=iso=>new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date(iso+'T12:00:00Z'));
+    await chequera.getByText(`Último incumplimiento el ${localized(mora.ultimo_incumplimiento)}. Cuota ${mora.cuota_incumplimiento.numero} con vencimiento el ${localized(mora.cuota_incumplimiento.vencimiento)}.`,
+      {exact:true}).waitFor();
     await pool.query(`insert into rehabilitaciones_viaje(pasajero_id,hasta_incumplimiento,actor,motivo)
       select p.id,'2024-06-19','caja1','Rehabilitación ficticia anterior'
       from pasajeros p join personas x on x.id=p.persona_id where x.nombre='Bruno'`);

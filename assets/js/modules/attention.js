@@ -39,8 +39,10 @@
   function accountDelinquency(account) {
     if (account.baja) return '';
     const mora=account.mora;
+    const trigger=mora?.cuota_incumplimiento;
+    const suspension=trigger ? `<p>Último incumplimiento el ${date(mora.ultimo_incumplimiento)}. Cuota ${esc(trigger.numero)} con vencimiento el ${date(trigger.vencimiento)}.</p>` : '';
     if (mora?.estado==='pendiente_rehabilitacion') {
-      return '<p class="at-notice">Cuotas vencidas pagadas. Falta la rehabilitación de Caja.</p>';
+      return '<p class="at-notice">Cuotas vencidas pagadas. Falta la rehabilitación de Caja.</p>'+suspension;
     }
     const overdue=account.cuotas.filter(q=>q.estado==='vencida');
     if (!overdue.length) return '';
@@ -53,7 +55,7 @@
     const message=messages[mora?.estado];
     const next=mora?.proxima_suspension;
     return `<p class="at-notice">${message?`<strong>${message}</strong> `:''}Saldo de cuotas vencidas: <strong>${money(total,account.cuenta.moneda)}</strong>.
-      ${next?`Suspensión prevista el ${date(next)} si la cuota sigue impaga.`:''}</p>`;
+      ${next?`Suspensión prevista el ${date(next)} si la cuota sigue impaga.`:''}</p>${suspension}`;
   }
   const withdrawalState = {pendiente:'Pendiente de decisión',autorizada:'Autorizada por el dueño',rechazada:'Rechazada'};
   const refinanceState={...withdrawalState,aplicada:'Aplicada',reemplazada:'Reemplazada'};
