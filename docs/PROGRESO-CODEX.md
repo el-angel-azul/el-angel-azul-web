@@ -1209,3 +1209,11 @@ en curso antes del primer intento de cierre. Chromium verificó el
 reemplazo del formulario, la recuperación de ambos campos y el nuevo
 cálculo preliminar. La suite de alta presencial también completó de
 nuevo el viaje del mismo grupo ficticio en PostgreSQL temporal.
+
+### Revisión de la integración con Franco
+
+GitHub sigue mostrando el PR #83 abierto en `6d97b2d` y el PR #84 en
+borrador en `db7e98f`, basado en la rama del #83. Son las revisiones
+cuyos cambios compatibles se adaptaron en desarrollo. La comparación
+se hizo en lectura y la prueba de alta presencial conserva el recorrido
+del mismo grupo ficticio.
