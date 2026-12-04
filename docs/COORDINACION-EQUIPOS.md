@@ -8,7 +8,7 @@
 |---|---|
 | Referencia de producción | main en `c3b40e2` al consultar GitHub |
 | Agustín y Codex | `agustin/integracion-pr83-circuito`, ya activa y con la migración 0052 y el circuito local |
-| Franco y Claude Code | `fran/e2e-suites-rotas` para el PR #83. `fran/panel-comercial-operaciones` es el nombre propuesto para nuevas tareas de su área |
+| Franco y Claude Code | `fran/e2e-suites-rotas` para el PR #83. `fran/panel-comercial-operaciones` contiene el PR #84 en borrador |
 
 Los cambios compatibles del #83 se incorporan en desarrollo. Los cuatro archivos de prueba superpuestos se reconcilian con ambas versiones y con el recorrido local. Abrir PR revisables por etapa. El responsable de cada archivo compartido coordina una ventana de edición antes de modificar su contrato. Cada equipo edita su registro de progreso. Los cambios en la auditoría se consolidan al revisar la integración.
 
@@ -30,6 +30,23 @@ Los cambios compatibles del #83 se incorporan en desarrollo. Los cuatro archivos
 - Cuenta y cobranzas: `GET /api/admin/finanzas/pasajeros/:id` devuelve cuenta, cuotas, pagos imputados, saldo y mora. Los clientes formatean los centavos, sin recalcular el saldo ni devengar el segundo importe.
 - Habilitación: `GET /api/admin/academico/contingentes/:id/control` entrega estado y motivos. Operaciones recibe los estados sin importes. El portal consulta sus rutas por sesión y pertenencia.
 - Liberados y documentación: usar las rutas de Atención y las rutas de documentos autorizadas. Las proporciones son por contrato. El portal debe usar los permisos y el acceso privado existentes.
+
+### Revisión del PR #84
+
+El borrador [#84](https://github.com/el-angel-azul/el-angel-azul-web/pull/84)
+se revisó en `bd4c8e3` y apunta a la rama del #83. La numeración de sus dos
+migraciones coincide con migraciones de desarrollo de finalidad distinta.
+Se necesita reconciliar el orden antes de incorporar esos archivos.
+
+- La propuesta 0053 guarda una lista autorizada y su revisión. El cierre
+  local 0052 registra el cierre del contingente. Hay que comprobar juntos
+  ambos flujos y el control previo del grupo ficticio. El 0053 local es para Caja.
+- La propuesta 0054 incorpora Consultas. Desarrollo ya usa 0067 para esa
+  bandeja y sus estados. Su buscador y tablero deben adaptarse al contrato
+  vigente de Consultas. El 0054 local es para Sucursales.
+- La auditoría de exportaciones es un cambio separado de las migraciones.
+  Hay que cotejar sus puntos de registro con las exportaciones de Comercial
+  y Operaciones de desarrollo y verificar autor, filtros y fecha de corte.
 
 ### Migraciones y bloqueos
 
