@@ -394,7 +394,8 @@
         ${fueraDeFecha?`<p class="at-notice" role="status">${fueraDeFecha===1?'Hay 1 actividad fuera de las fechas de la salida.':`Hay ${fueraDeFecha} actividades fuera de las fechas de la salida.`} Revisá el itinerario vigente.</p>`:''}
         ${reservaFueraDeFecha?'<p class="at-notice" role="status">La reserva de alojamiento quedó fuera de las fechas de la salida.</p>':''}
         ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}${vehicleCapacity}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
-        ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
+        ${salida.cerrado_at?'<p>Viaje finalizado. La ficha logística queda disponible para consulta.</p>':''}
+        ${canEdit&&!salida.cerrado_at?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
             ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" aria-label="${title}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
             ${logisticsProviders.map(([kind,title])=>{

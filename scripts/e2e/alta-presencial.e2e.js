@@ -820,6 +820,10 @@ async function run(){
     assert.equal((await postAcademic(listPath,approval)).creada,false);
     assert.equal((await getAcademic(listPath)).vigente,true);
     assert.ok(firstApproval.autorizacion.pasajeros.every(row=>!Object.hasOwn(row,'saldo_centavos')));
+    const logisticsPath='/contingentes/'+departure.id+'/logistica';
+    const logisticsRevision={id:randomUUID(),revision:0,transporte:'Traslado ficticio',
+      alojamiento:'',coordinacion:'',itinerario:[]};
+    assert.equal((await postAcademic(logisticsPath,logisticsRevision,201)).creada,true);
     const closePath='/contingentes/'+departure.id+'/cierre';
     await postAcademic(closePath,{confirmado:false},400);
     assert.equal((await context.request.post(origin+academic+closePath,{
@@ -889,6 +893,17 @@ async function run(){
     await postAcademic('/pasajeros/'+approved.pasajero_id,{
       version:passengerAfter._version,contingenteId:null
     },409);
+    assert.equal((await postAcademic(logisticsPath,logisticsRevision)).creada,false);
+    await postAcademic(logisticsPath,{...logisticsRevision,id:randomUUID(),revision:1,
+      transporte:'Cambio posterior al cierre'},409);
+    const preservedLogistics=await getAcademic(logisticsPath);
+    assert.deepEqual(preservedLogistics.revisiones.map(({revision,transporte})=>[revision,transporte]),
+      [[1,'Traslado ficticio']]);
+    await legacyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion=logistica&salida='+departure.id);
+    await legacyPage.getByText('Viaje finalizado. La ficha logística queda disponible para consulta.').waitFor();
+    assert.equal(await legacyPage.locator('[data-logistics]').count(),0);
+    await legacyPage.getByRole('link',{name:'Control previo',exact:true}).click();
+    await legacyPage.getByText(/Viaje cerrado/).waitFor();
     const portalAfter=await portal.request.get(origin+'/api/portal/me');
     assert.equal(portalAfter.status(),200);
     const completed=(await portalAfter.json()).pasajeros.find(row=>row.id===approved.pasajero_id);

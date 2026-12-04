@@ -1315,3 +1315,11 @@ y conservó los conteos de cuotas, cobros, imputaciones y eventos.
 Reglas de negocio abre el editor existente de mora por contrato.
 La suite del panel aprobó 87 escenarios en Chromium y PGlite con Excel disponible.
 A-09 conserva el estado parcial para los ajustes administrativos pendientes.
+
+### Ficha logística después del cierre
+
+El cierre conserva la ficha logística en modo de consulta. El mismo
+grupo ficticio verificó en Chromium y PostgreSQL temporal el rechazo
+de una nueva revisión, la recuperación de la revisión anterior y el
+retorno al control de la salida. Alta presencial aprobó 5 casos y
+Operaciones aprobó 4.
