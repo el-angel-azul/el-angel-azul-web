@@ -75,6 +75,8 @@ test('asignar Vendedor revoca Caja y conecta el perfil efectivo con las oportuni
   const {rows:[event]}=await pool.query("select detalle from eventos_administrativos where entidad='admin_usuario' order by id desc limit 1");
   assert.deepEqual(event.detalle,{usuario:'agente2',campos:['perfil'],activo:true,
     perfil_anterior:'caja',perfil_nuevo:'vendedor',origen_perfil:'panel'});
+  const audit=await (await request('/api/admin/auditoria')).json();
+  assert.ok(audit.eventos.some(event=>event.resumen==='agente2 · Perfil: caja → vendedor'));
 
   assert.equal((await save(current,{activo:false})).status,200);
   assert.equal((await request('/api/admin/comercial',undefined,seller.cookie)).status,401);

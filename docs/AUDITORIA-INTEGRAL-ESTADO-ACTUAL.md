@@ -1403,3 +1403,13 @@ La comparación de referencias sigue el criterio de Caja. Pasaron 37
 pruebas locales, incluidas la duplicación de extracto con reversión del
 lote, la transferencia anulada y la restauración de la copia. Los
 extractos y respaldos operativos autorizados siguen pendientes.
+
+### Asignación local de perfiles
+
+Se integró la migración 0073 en la rama de desarrollo. Administración
+puede asignar perfiles existentes, consultar su origen y restaurar la
+asignación del servidor. El cambio exige una sesión nueva y deja los
+perfiles anterior y nuevo en Auditoría. Pasaron 12 pruebas HTTP y nueve
+casos de Chrome. También se probó la actualización de una copia con
+cuentas anteriores. Queda confirmar las asignaciones reales de Gerencia
+y Contabilidad y sus atribuciones.
