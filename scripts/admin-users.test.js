@@ -42,7 +42,7 @@ test('solo Administración consulta y edita las seis cuentas sin publicar creden
   assert.equal(data.cuentas.find(row=>row.usuario==='agente4').configurada,false);
   assert.equal(data.cuentas.find(row=>row.usuario==='agente1').version,null);
   assert.equal(data.cuentas.find(row=>row.usuario==='agente1').nombre,'Agente 1');
-  for(const row of data.cuentas) assert.deepEqual(Object.keys(row).sort(),['usuario','nombre','perfil','perfil_servidor','perfil_asignado','origen_perfil','configurada','activo','version'].sort());
+  for(const row of data.cuentas) assert.deepEqual(Object.keys(row).sort(),['usuario','nombre','perfil','perfil_servidor','perfil_asignado','origen_perfil','configurada','provisionada','credencial_env','activo','version'].sort());
   for(const username of ['agente1','agente2','agente3']) {
     const cookie=await login(username);
     assert.equal((await request('/api/admin/usuarios',undefined,cookie)).status,403);
