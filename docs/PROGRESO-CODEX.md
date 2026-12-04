@@ -521,3 +521,11 @@ cuotas. El CSV incluye el importe grupal y por cuenta vigente. Un ejemplo
 de 125 pesos sin imputar y 5 pesos a favor comprobó que los indicadores
 representan conceptos distintos y que la deuda grupal conserva su importe.
 Pasaron Cuentas, Refinanciación y Bajas en Chrome.
+
+### Restauración en PostgreSQL temporal
+
+La prueba de respaldo corre tanto con PGlite como con pg_dump y pg_restore
+en un clúster descartable. En ambos entornos recuperó chequera, recibos,
+cierre, conciliación, ficha médica y recordatorios pendientes y realizados.
+Completar un recordatorio en la copia conservó su estado en el origen.
+Q-15 sigue parcial hasta verificar el respaldo operativo.

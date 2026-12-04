@@ -10,10 +10,13 @@ const portal=require('../lib/passenger-portal');
 const ledger=require('../lib/payments-ledger');
 const cash=require('../lib/cash-register');
 const medical=require('../lib/medical-record');
+const attention=require('../lib/attention');
+const {todayInCordoba}=require('../lib/student-delinquency');
 const {generate}=require('../lib/payment-receipt');
 
 test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica',async()=>{
-  const origen=await crearPoolLocal();
+  const native=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
+  const origen=native?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
   let restaurado;
   try {
     db.__test.setPool(origen);
@@ -57,11 +60,22 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
         condiciones:['asma'],vacunaAntitetanica:'no_sabe',autorizaciones:{atencionUrgencia:true}
       }
     },{admin:'admin'});
-    const copia=await origen.copiaLocal();
-
-    restaurado=await crearPoolLocal({copia});
+    const pendingNote={id:randomUUID(),texto:'Seguimiento ficticio pendiente',recordarEl:todayInCordoba()};
+    const completedNote={...pendingNote,id:randomUUID(),texto:'Seguimiento ficticio realizado'};
+    for(const note of [pendingNote,completedNote]) {
+      await attention.addNote('pasajeros',pasajeroId,note,'admin');
+    }
+    await attention.completeReminder(completedNote.id,'admin');
+    restaurado=native?origen.restoreCopy():await crearPoolLocal({copia:await origen.copiaLocal()});
     db.__test.setPool(restaurado);
     assert.deepEqual(await accounts.summary(pasajeroId,'2027-07-10'),cuenta);
+    const pending=await attention.reminders(new URLSearchParams());
+    const completed=await attention.reminders(new URLSearchParams({estado:'realizados'}));
+    assert.equal(pending.rows.find(row=>row.nota_id===pendingNote.id).texto,pendingNote.texto);
+    assert.equal(completed.rows.find(row=>row.nota_id===completedNote.id).completado_por,'admin');
+    await attention.completeReminder(pendingNote.id,'admin');
+    assert.equal((await origen.query('select completado_en from atencion_recordatorios where nota_id=$1',
+      [pendingNote.id])).rows[0].completado_en,null);
     const estado=await cash.status();
     assert.equal(estado.actual,null);
     assert.deepEqual(estado.historial[0].arqueo,cierre.arqueo);
@@ -95,7 +109,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     ]);
 
   } finally {
-    await restaurado?.close();
+    if(!native) await restaurado?.close();
     await origen.close();
   }
 });

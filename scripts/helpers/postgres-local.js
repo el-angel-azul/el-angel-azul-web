@@ -11,9 +11,10 @@ async function crearPostgresLocal() {
   const pg=command=>process.env.EAA_TEST_POSTGRES_BIN?join(process.env.EAA_TEST_POSTGRES_BIN,command):command;
   const run=(command,args)=>execFileSync(pg(command),args,{stdio:['ignore','pipe','pipe'],timeout:30000});
   let started=false,pool;
+  const restoredPools=[];
   async function close() {
     try {
-      await pool?.end();
+      await Promise.all([pool?.end(),...restoredPools.map(restored=>restored.end())]);
     } finally {
       if (started) run('pg_ctl',['-D',data,'-m','fast','-w','stop']);
       rmSync(workspace,{recursive:true,force:true});
@@ -33,7 +34,18 @@ async function crearPostgresLocal() {
     for (const name of readdirSync(migrations).filter(file=>file.endsWith('.sql')).sort()) {
       await pool.query(readFileSync(join(migrations,name),'utf8'));
     }
-    return {query:pool.query.bind(pool),connect:pool.connect.bind(pool),on:pool.on.bind(pool),close};
+    function restoreCopy() {
+      const database='eaa_restored_'+(restoredPools.length+1);
+      const file=join(workspace,database+'.dump');
+      const endpoint=['-h',workspace,'-p','5432','-U','eaa_test'];
+      run('pg_dump',[...endpoint,'--format=custom','--file',file,'postgres']);
+      run('createdb',[...endpoint,'--template=template0',database]);
+      run('pg_restore',[...endpoint,'--exit-on-error','--dbname',database,file]);
+      const restored=new Pool({host:workspace,port:5432,user:'eaa_test',database,max:8});
+      restoredPools.push(restored);
+      return restored;
+    }
+    return {query:pool.query.bind(pool),connect:pool.connect.bind(pool),on:pool.on.bind(pool),close,restoreCopy};
   } catch (error) {
     await close();
     throw error;
