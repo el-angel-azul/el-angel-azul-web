@@ -235,3 +235,12 @@ fechas, importes pactados, importe aplicado, saldo y contrato. Usa los
 datos de la misma cuenta en Atención y Mi viaje. Se comprobó la descarga
 con roles autorizados, la paginación y los importes con datos ficticios
 (F-17). La matriz queda en 158 verificadas, 84 parciales y 9 faltantes.
+
+### Historial de precios del plan
+
+Administración puede consultar el precio, la versión, la fecha y el autor
+en Planes, cuotas y saldos. La consulta reutiliza los eventos existentes,
+conserva el borrador ante un error y no modifica las cuentas confirmadas.
+En Chrome y PostgreSQL temporal se probaron dos versiones, el reintento,
+el acceso sin sesión y el rechazo del perfil Caja (F-02). La matriz queda
+en 159 verificadas, 83 parciales y 9 faltantes.

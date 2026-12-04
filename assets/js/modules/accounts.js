@@ -39,7 +39,27 @@
       memory.drafts.set(plan.id,draft);
       editor.innerHTML=`<form data-account-conditions><fieldset><div class="admin-account-form-grid"><label>Precio acordado (ARS)<input name="total" inputmode="decimal" value="${escape(draft.total)}" required></label><p>${plan.cuotas} cuotas. Ingresá cada importe y fecha según el acuerdo.</p></div>
         <div class="admin-account-schedule">${draft.cuotas.map((row,index)=>`<div class="admin-account-schedule-row"><label>Concepto ${index+1}<input name="concepto_${index}" value="${escape(row.concepto)}" maxlength="200" required></label><label>Primer vencimiento ${index+1}<input type="date" name="vencimiento_${index}" value="${escape(row.vencimiento)}" required></label><label>Importe ${index+1} (ARS)<input name="monto_${index}" inputmode="decimal" value="${escape(row.monto)}" required></label><label>Segundo vencimiento ${index+1} (opcional)<input type="date" name="segundo_${index}" value="${escape(row.segundoVencimiento)}"></label><label>Recargo del segundo vencimiento ${index+1} (ARS)<input name="recargo_${index}" inputmode="decimal" value="${escape(row.recargoSegundo)}"></label></div>`).join('')}</div>
-        <p data-plan-deadline role="status" hidden></p><label>Condiciones acordadas<textarea name="condiciones" maxlength="10000" rows="3">${escape(draft.condiciones)}</textarea></label><p>La suma debe coincidir con el precio. El segundo vencimiento es opcional. Su recargo pactado se muestra aparte del saldo registrado.</p><div class="admin-payment-actions"><button type="submit" class="admin-pasajeros-primary">Guardar condiciones del plan</button><button type="button" data-account-plan-reload>Descartar edición y recargar</button></div></fieldset><p data-account-condition-message></p></form>`;
+        <p data-plan-deadline role="status" hidden></p><label>Condiciones acordadas<textarea name="condiciones" maxlength="10000" rows="3">${escape(draft.condiciones)}</textarea></label><p>La suma debe coincidir con el precio. El segundo vencimiento es opcional. Su recargo pactado se muestra aparte del saldo registrado.</p><div class="admin-payment-actions"><button type="submit" class="admin-pasajeros-primary">Guardar condiciones del plan</button><button type="button" data-account-plan-reload>Descartar edición y recargar</button></div></fieldset><p data-account-condition-message></p></form>
+        <details data-account-history><summary>Historial de precios del plan</summary><div data-price-history></div></details>`;
+      const history=editor.querySelector('[data-account-history]');
+      const historyPanel=history.querySelector('[data-price-history]');
+      const loadHistory=async()=>{
+        historyPanel.innerHTML='<p role="status">Consultando historial…</p>';
+        try {
+          const {historial}=await request('/api/admin/finanzas/planes/'+encodeURIComponent(plan.id)+'/historial');
+          if(!historyPanel.isConnected) return;
+          const formatDate=new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'short',hourCycle:'h23',timeZone:'America/Argentina/Cordoba'});
+          historyPanel.innerHTML=historial.length?`<ul>${historial.map(row=>`<li>Versión ${escape(row.version)}
+            · ${money(row.total_centavos)} · ${escape(row.actor)} · ${escape(formatDate.format(new Date(row.fecha)))}</li>`).join('')}</ul>`
+            :'<p>Este plan todavía no tiene precios registrados.</p>';
+        } catch(error) {
+          if(!historyPanel.isConnected) return;
+          historyPanel.innerHTML='<p></p><button type="button">Reintentar historial</button>';
+          notice(historyPanel.querySelector('p'),error);
+          historyPanel.querySelector('button').onclick=loadHistory;
+        }
+      };
+      history.ontoggle=()=>{if(history.open&&!historyPanel.hasChildNodes()) void loadHistory();};
       const form=editor.querySelector('form');const message=editor.querySelector('[data-account-condition-message]');
       const remember=()=>{const data=new FormData(form);draft.total=data.get('total');draft.condiciones=data.get('condiciones');draft.cuotas=draft.cuotas.map((_,index)=>({concepto:data.get(`concepto_${index}`),vencimiento:data.get(`vencimiento_${index}`),monto:data.get(`monto_${index}`),segundoVencimiento:data.get(`segundo_${index}`),recargoSegundo:data.get(`recargo_${index}`)}));};
       const deadlineNotice=form.querySelector('[data-plan-deadline]');

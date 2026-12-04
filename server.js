@@ -1554,6 +1554,11 @@ async function handleStudentAccounts(req, res, url) {
       if (session.role!=="caja") return json(res,403,{ok:false,error:"Solo el perfil Caja puede rehabilitar viajes."});
       return json(res,201,{ok:true,rehabilitacion:await studentAccounts.rehabilitate(safeDecode(release[1]),body,session.user)});
     }
+    const history = /^\/api\/admin\/finanzas\/planes\/([^/]+)\/historial$/.exec(url.pathname);
+    if (history && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el historial de precios."});
+      return json(res,200,{ok:true,historial:await studentAccounts.priceHistory(safeDecode(history[1]))});
+    }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});

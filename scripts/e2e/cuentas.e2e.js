@@ -1,6 +1,6 @@
 // Condiciones, cuotas, saldo y cobros: navegador y base local, sin servicios reales.
 require('../helpers/sin-secretos');
-Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-cuentas-local-42'});
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-cuentas-local-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-cuentas-caja-local-42'});
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');const {crearPoolLocal}=require('../helpers/pglite-pool');const db=require('../../lib/db');const {createAppServer}=require('../../server');
 let pool,server,browser,base,paxId;const results=[];const planId='11111111-2222-4333-8444-555555555555';
@@ -52,6 +52,35 @@ async function seed(context){
  });
  await caso('Editar el plan conserva el calendario y el precio de la cuenta ya confirmada',async()=>{
   await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('120');await form.locator('[name="monto_0"]').fill('60');await form.locator('[name="monto_1"]').fill('60');await form.locator('[type="submit"]').click();await widget.locator('[data-account-condition-message]').filter({hasText:'Condiciones guardadas'}).waitFor();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.match(await widget.locator('.admin-account-table tbody tr').first().innerText(),/40,00/);
+ });
+ await caso('El historial de precios recupera las dos versiones sin borrar el borrador',async()=>{
+  const history=widget.locator('[data-account-history]');
+  const form=widget.locator('[data-account-conditions]');
+  await form.locator('[name=total]').fill('135,00');
+  const path=base+'/api/admin/finanzas/planes/'+planId+'/historial';
+  await page.route(path,route=>route.fulfill({status:503,json:{error:'Historial temporalmente no disponible'}}),{times:1});
+  await history.locator('summary').click();
+  await history.getByRole('alert').getByText('Historial temporalmente no disponible').waitFor();
+  const retried=page.waitForResponse(response=>response.url()===path);
+  await history.getByRole('button',{name:'Reintentar historial'}).click();
+  const response=await retried;
+  assert.equal(response.status(),200,await response.text());
+  assert.deepEqual((await response.json()).historial.map(row=>[row.version,row.total_centavos]),
+    [[2,'12000'],[1,'10001']]);
+  await history.getByRole('listitem').nth(1).waitFor();
+  const entries=await history.getByRole('listitem').allTextContents();
+  assert.equal(entries.length,2);
+  assert.match(entries[0],/Versión 2\s*·\s*\$\s*120,00.*admin/s);
+  assert.match(entries[1],/Versión 1\s*·\s*\$\s*100,01.*admin/s);
+  assert.equal(await form.locator('[name=total]').inputValue(),'135,00');
+  const guest=await browser.newContext();
+  try {
+    assert.equal((await guest.request.get(path)).status(),401);
+    const login=await guest.request.post(base+'/api/admin/login',{headers:{Origin:base},
+      data:{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD}});
+    assert.equal(login.status(),200);
+    assert.equal((await guest.request.get(path)).status(),403);
+  } finally { await guest.close(); }
  });
  await caso('Mora permite revisar los feriados guardados en el calendario del contrato',async()=>{
   const panel=widget.locator('[data-mora-config]');
