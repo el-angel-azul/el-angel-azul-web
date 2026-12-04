@@ -1302,3 +1302,9 @@ PostgreSQL temporal.
 Se ajustó la prueba de Pagos para hacer una sola navegación al simular
 la base indisponible y para tolerar peticiones que Chromium ya resolvió
 durante una recarga. Pasaron los 86 casos del panel en la corrida posterior.
+
+En Auditoría, Administración puede consultar la cuenta, el operador y
+si se actualizó el nombre o cambió la habilitación. Chrome verificó la
+deshabilitación y la reactivación, sin mostrar el nombre editado en el
+resumen de auditoría. La asignación de perfiles conserva el origen
+acordado en la configuración del servidor.

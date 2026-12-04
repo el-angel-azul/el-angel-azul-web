@@ -58,6 +58,13 @@ const {createAppServer}=require('../../server');
     assert.equal(me.authenticated,true);
     assert.equal(me.label,'Atención ficticia <segura>');
     console.log('ok | La cuenta reactivada requiere ingresar de nuevo y conserva su perfil');
+    await page.goto(origin+'/admin/#/admin/configuracion?vista=auditoria&entidad=admin_usuario');
+    const audit=page.getByRole('table',{name:'Eventos registrados'});
+    await audit.getByText('agente1 · Nombre actualizado · Deshabilitada',{exact:true}).waitFor();
+    await audit.getByText('agente1 · Habilitada',{exact:true}).waitFor();
+    assert.doesNotMatch(await audit.innerText(),/Atención ficticia <segura>/);
+    await page.goto(origin+'/admin/#/admin/configuracion?vista=usuarios');
+
 
     await page.getByRole('button',{name:'Editar cuenta agente2',exact:true}).click();
     await form.getByRole('textbox',{name:'Nombre',exact:true}).fill('Borrador conservado');
