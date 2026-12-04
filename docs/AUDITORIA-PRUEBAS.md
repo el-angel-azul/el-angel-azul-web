@@ -124,3 +124,25 @@ Las dos aprobaciones generaron números de cliente distintos y
 contratos individuales con el prefijo del contrato grupal 66727.
 Atención devolvió los mismos identificadores antes y después del
 cierre del viaje. Pasó en Chromium con Node 22 y PostgreSQL temporal.
+
+## Cobertura vigente de los 38 pasos
+
+La siguiente evidencia corresponde al contrato ficticio 66727. Se
+mantiene el detalle de la línea base en esta misma página. El caso
+integrado combina acciones en Chromium y solicitudes autenticadas.
+Una preparación de datos explícita establece la serie ficticia,
+el calendario de mora y el escenario histórico para los casos límite.
+
+| Pasos iniciales | Evidencia del recorrido vigente |
+|---|---|
+| 1–5 · Colegio, reunión, vendedor, producto y propuesta | El alta crea colegio y producto por API. Comercial registra la reunión y la propuesta desde la cuenta de Ventas, comprueba la reasignación y conserva el enlace de la propuesta al contrato. [Tramo Comercial](../scripts/helpers/comercial-browser.js). |
+| 6–11 · Financiación, contrato, suscriptores, numeración, firma y apertura de adhesiones | Se configuran tres planes y dos suscriptores. La serie ficticia emite el contrato 66727 y se prueban colisiones y altas concurrentes. El PDF firmado conserva producto, planes y suscriptores. La prueba pausa y vuelve a habilitar el enlace. [Preparación y firma](../scripts/e2e/alta-presencial.e2e.js). |
+| 12–19 · Adhesiones, aprobación, identificadores, cuotas y chequeras | Atención aprueba la ficha presencial y la ficha en línea del mismo grupo. Comprueba números distintos, planes de dos y seis cuotas, corrección de identidad y las dos descargas de chequera. [Alta y aprobación](../scripts/e2e/alta-presencial.e2e.js). |
+| 20–26 · Caja, cobro, transferencia, recibos y cuentas | Caja abre, cobra e imputa un anticipo. La transferencia queda pendiente hasta verificar el extracto y su confirmación admite reintento. El portal descarga el recibo de ese cobro. El saldo grupal coincide con las cuentas activas. [Tramo financiero](../scripts/helpers/circuito-financiero.js). |
+| 27–29 · Segundo vencimiento, mora y pérdida del plan | Se comprueba la diferencia entre el segundo importe informado y la cuota adeudada. El grupo incluye un pasajero suspendido. La pérdida contractual del plan y el devengamiento del recargo siguen pendientes de definición. [Tramo financiero](../scripts/helpers/circuito-financiero.js), [decisiones](DECISIONES-PENDIENTES.md). |
+| 30–34 · Refinanciación, baja, liberados, cierre de Caja y arqueo | La refinanciación conserva los pagos, la baja deja una devolución trazable, se asigna un liberado y el turno cierra con diferencia cero. [Tramo financiero](../scripts/helpers/circuito-financiero.js). |
+| 35–38 · Contingente, pasajeros, control y cierre del viaje | Se crea el contingente, se vinculan los dos pasajeros aprobados, se emite el control previo y se comprueba la autorización de la lista, el cierre idempotente y la indicación «Viaje finalizado» en el portal. [Control y cierre](../scripts/e2e/alta-presencial.e2e.js). |
+
+Las verificaciones de migración sobre datos ficticios y la conciliación
+con respaldos autorizados tienen criterios propios en el
+[registro de tareas](TAREAS-AUDITORIA.md).
