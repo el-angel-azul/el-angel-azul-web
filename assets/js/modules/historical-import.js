@@ -87,9 +87,11 @@ export async function mountHistoricalImport(root) {
         <label>Copia PGlite opcional<input name="copia" type="file" accept=".gz,.tar.gz"></label>
       </div><p>Podés elegir un Excel o los cuatro CSV de la plantilla. Cada archivo admite hasta 8 MiB y la copia hasta 16 MiB.</p>
       <p>Si dejás la copia vacía, se toma una instantánea de la demo local. Para reintentar, elegí la copia descargada y conservá el lote y la planilla.</p>
-      <p>El contrato, grupo, viaje y plan deben existir. El total y calendario deben coincidir con la planilla.</p>
+      <p>El contrato, grupo y viaje deben existir. Por defecto, el plan asignado y su calendario deben coincidir con la planilla.</p>
       <label class="admin-import-optin"><input name="crearPasajeros" type="checkbox"><span>Crear pasajeros faltantes solo en la copia del ensayo</span></label>
       <p>Dejalo desmarcado para exigir pasajeros existentes. Para crear uno, completá nombre, estado activo, plan_id y pasajero_numeracion = sin_numeracion en la plantilla. El apellido se conserva tal como lo informás. No se generan números comerciales ni se modifican identidades existentes.</p>
+      <label class="admin-import-optin"><input name="crearPlanesHistoricos" type="checkbox"><span>Crear planes históricos separados solo en la copia del ensayo</span></label>
+      <p>Solo para pasajeros existentes sin historial financiero. Completá plan_historico con nombre, versión, moneda ARS, condiciones, fuente, referencia y plan_actual_id; informá total_personalizado y el concepto de cada cuota. Se conserva el plan anterior. El plan histórico queda fuera de la oferta comercial. Las altas de pasajeros y de planes se ensayan por separado.</p>
       <div class="admin-payment-actions"><button type="submit" class="admin-primary-action">Ensayar en una copia</button></div>
     </fieldset></form><p data-import-status role="status"></p><div data-import-results></div><section data-import-success hidden></section>`;
   const status=root.querySelector('[data-import-status]'),results=root.querySelector('[data-import-results]');
@@ -103,6 +105,9 @@ export async function mountHistoricalImport(root) {
     } catch(error) {status.textContent=error.message;}
   };
   const form=root.querySelector('[data-import-form]');
+  for(const [selected,other] of [['crearPasajeros','crearPlanesHistoricos'],['crearPlanesHistoricos','crearPasajeros']]) {
+    form.elements[selected].addEventListener('change',()=>{if(form.elements[selected].checked) form.elements[other].checked=false;});
+  }
   let running=false;
   form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -111,11 +116,12 @@ export async function mountHistoricalImport(root) {
     const fieldset=form.querySelector('fieldset');
     const files=[...form.elements.planilla.files],backup=form.elements.copia.files[0],lote=form.elements.lote.value;
     const crearPasajeros=form.elements.crearPasajeros.checked;
+    const crearPlanesHistoricos=form.elements.crearPlanesHistoricos.checked;
     fieldset.disabled=true;
     try {
       const hojas=await readSheets(files,config.limites);
       if(backup&&backup.size>config.limites.copia) throw new Error('La copia supera los 16 MiB permitidos.');
-      const payload={lote,hojas,...(crearPasajeros?{crearPasajeros:true}:{}),...(backup?{copiaBase64:base64(new Uint8Array(await backup.arrayBuffer()))}:{})};
+      const payload={lote,hojas,...(crearPasajeros?{crearPasajeros:true}:{}),...(crearPlanesHistoricos?{crearPlanesHistoricos:true}:{}),...(backup?{copiaBase64:base64(new Uint8Array(await backup.arrayBuffer()))}:{})};
       status.textContent='Ensayando la aplicación y conciliando los resultados…';
       const response=await fetch('/api/admin/importaciones/local/ensayar',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const data=await response.json();
@@ -134,6 +140,7 @@ export async function mountHistoricalImport(root) {
           ${data.reaplicado?'<p>El mismo lote ya estaba aplicado. Se confirmó la conciliación de esa copia.</p>':''}
           <dl class="admin-account-totals"><div><dt>Cuentas</dt><dd>${Number(data.cuentas)||0}</dd></div><div><dt>Cuotas</dt><dd>${Number(data.cuotas)||0}</dd></div><div><dt>Cobros</dt><dd>${Number(data.cobros)||0}</dd></div></dl>
           ${crearPasajeros?`<p>Altas del lote en la copia — Personas creadas: ${Number(data.personas_creadas)||0} · Pasajeros vinculados: ${Number(data.vinculos_creados)||0}. La base abierta sigue intacta.</p>`:''}
+          ${crearPlanesHistoricos?`<p>Planes históricos creados en la copia: ${Number(data.planes_historicos_creados)||0}. Los planes anteriores y la base abierta siguen intactos.</p>`:''}
           <div class="admin-payment-actions"><button type="button" class="admin-primary-action" data-import-copy>Descargar copia del ensayo</button></div>`;
         success.querySelector('[data-import-copy]').onclick=()=>download(new Blob([Uint8Array.from(atob(copiaBase64),char=>char.charCodeAt(0))],{type:'application/gzip'}),'ensayo-historico.tar.gz');
         diagnosticDownload(success.querySelector('.admin-payment-actions'),'Descargar diagnóstico JSON');

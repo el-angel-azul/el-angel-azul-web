@@ -184,3 +184,43 @@ test('el alta histórica exige opt-in booleano y crea identidades solo en la cop
   assert.equal((await pool.query('select count(*)::int as n from personas')).rows[0].n,before);
   assert.equal((await pool.query("select count(*)::int as n from personas where numero_documento='00990071'")).rows[0].n,0);
 });
+
+test('el plan histórico explícito se crea inactivo en otra copia sin cambiar el plan anterior ni la oferta',async()=>{
+  const tables=structuredClone(fixture.tables);
+  const {rows:[target]}=await pool.query('select plan_pago_id from pasajeros where id=$1',[fixture.passengerId]);
+  const planBefore=(await pool.query('select * from planes_pago where id=$1',[target.plan_pago_id])).rows;
+  const termsBefore=(await pool.query('select * from condiciones_planes where plan_id=$1',[target.plan_pago_id])).rows;
+  const metadata={nombre:'Plan histórico ficticio de HTTP',version:7,moneda:'ARS',condiciones:'Condiciones reservadas del ensayo HTTP',
+    fuente:'Documento privado ficticio HTTP',referencia:'Referencia privada HTTP',plan_actual_id:target.plan_pago_id};
+  tables.PASAJEROS[0].push('plan_historico');tables.PASAJEROS[1][5]='200,03';tables.PASAJEROS[1].push(JSON.stringify(metadata));
+  tables.VIAJES_GRUPOS[1][2]='200,03';tables.CUOTAS[0].push('cuota_concepto');
+  tables.CUOTAS[1][3]='80';tables.CUOTAS[1][7]='80,25';tables.CUOTAS[1].push('Anticipo histórico informado');
+  tables.CUOTAS[2][3]='120,03';tables.CUOTAS[2].push('Saldo histórico informado');
+  tables.PAGOS[2][3]='200,03';tables.PAGOS[2][7]=JSON.stringify([{cuota_numero:'1',monto:'80'},{cuota_numero:'2',monto:'120,03'}]);
+  const hojas=Object.fromEntries(Object.entries(tables).map(([name,rows])=>[name,Object.fromEntries(rows.flatMap((row,r)=>
+    row.map((value,c)=>[String.fromCharCode(65+c)+(r+1),{t:'s',v:value}])))]));
+  const body={lote:'plan-historico-http',hojas};
+  for(const invalid of ['true',1,null,{}]) assert.equal((await request('/api/admin/importaciones/local/ensayar',{...body,crearPlanesHistoricos:invalid})).status,400);
+  assert.equal((await(await request('/api/admin/importaciones/local/ensayar',body)).json()).ok,false);
+  assert.equal((await request('/api/admin/importaciones/local/ensayar',{...body,crearPlanesHistoricos:true,crearPasajeros:true})).status,400);
+  assert.equal((await request('/api/admin/importaciones/local/ensayar',{...body,crearPlanesHistoricos:true},agent)).status,403);
+  assert.equal((await request('/api/admin/importaciones/local/ensayar',{...body,crearPlanesHistoricos:true},admin,'https://ajeno.example')).status,403);
+  const response=await request('/api/admin/importaciones/local/ensayar',{...body,crearPlanesHistoricos:true});
+  const result=await response.json();assert.equal(response.status,200);assert.equal(result.ok,true);
+  assert.equal(result.planes_historicos_creados,1);
+  const {copiaBase64,...summary}=result;
+  assert.doesNotMatch(JSON.stringify(summary),/Condiciones reservadas|Documento privado|Referencia privada|plan_historico/);
+  const clone=await crearPoolLocal({copia:new Blob([Buffer.from(copiaBase64,'base64')])});
+  try {
+    const {rows:[account]}=await clone.query('select plan_id,plan_nombre,plan_version,total_centavos::text from cuentas_pasajeros where pasajero_id=$1',[fixture.passengerId]);
+    assert.notEqual(account.plan_id,target.plan_pago_id);assert.equal(account.plan_version,7);assert.equal(account.total_centavos,'20003');
+    assert.equal((await clone.query('select activo from planes_pago where id=$1',[account.plan_id])).rows[0].activo,false);
+    assert.deepEqual((await clone.query('select * from planes_pago where id=$1',[target.plan_pago_id])).rows,planBefore);
+    assert.deepEqual((await clone.query('select * from condiciones_planes where plan_id=$1',[target.plan_pago_id])).rows,termsBefore);
+  } finally {await clone.close();}
+  const retry=await request('/api/admin/importaciones/local/ensayar',{...body,crearPlanesHistoricos:true,copiaBase64});
+  assert.equal((await retry.json()).reaplicado,true);
+  assert.deepEqual((await pool.query('select * from planes_pago where id=$1',[target.plan_pago_id])).rows,planBefore);
+  assert.equal((await pool.query('select plan_pago_id from pasajeros where id=$1',[fixture.passengerId])).rows[0].plan_pago_id,target.plan_pago_id);
+  assert.deepEqual(await readCounts(),{cuentas:0,cobros:0,imputaciones:0});
+});

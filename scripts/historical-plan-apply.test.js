@@ -41,6 +41,37 @@ const counts=async pool=>(await pool.query(`select (select count(*)::int from pl
   (select count(*)::int from cuotas_pasajeros) as cuotas,(select count(*)::int from pagos_manuales) as pagos,
   (select count(*)::int from eventos_administrativos) as eventos`)).rows[0];
 
+test('la deuda histórica permite cobrar, imputar y anular en Caja sin reactivar el plan ni alterar cobros importados',async()=>{
+  const pool=await crearPoolLocal();
+  const db=require('../lib/db');
+  try {
+    const {normalized,passenger}=await source(pool);
+    normalized.CUOTAS[1].cuota_estado='pendiente';
+    normalized.PAGOS[1].pago_monto='80';
+    normalized.PAGOS[1].pago_imputaciones=JSON.stringify([{cuota_numero:'1',monto:'80'}]);
+    await apply(pool,normalized);
+    const accounts=require('../lib/student-accounts'),cash=require('../lib/cash-register'),ledger=require('../lib/payments-ledger');
+    const before=await accounts.summaryWithClient(pool,passenger.id,'2027-06-03');
+    assert.equal(before.saldo_centavos,'12003');assert.equal(before.pagado_centavos,'8000');
+    const imported=(await pool.query('select * from pagos_manuales order by id')).rows;
+    db.__test.setPool(pool);
+    const sessionId=randomUUID(),paymentId=randomUUID();
+    await cash.open({id:sessionId,inicial:{ARS:'0'}},'caja');
+    const payment={id:paymentId,pasajeroId:passenger.id,cajaSesionId:sessionId,fecha:'2027-06-03',monto:'120.03',
+      medio:'efectivo',concepto:'Saldo ficticio posterior a la importación'};
+    await ledger.create(payment,'caja',false,true);
+    await accounts.allocate({id:randomUUID(),pagoId:paymentId,cuotaId:before.cuotas[1].id,monto:'120.03'},'caja');
+    assert.equal((await cash.studentDetail(passenger.id)).saldo_centavos,'0');
+    const savedPayment=(await ledger.list()).find(row=>row.id===paymentId);
+    await ledger.annul(paymentId,{motivo:'Anulación ficticia del cobro posterior',version:savedPayment._version},'caja');
+    assert.equal((await cash.studentDetail(passenger.id)).saldo_centavos,'12003');
+    assert.deepEqual((await pool.query('select * from pagos_manuales where id<>$1 order by id',[paymentId])).rows,imported);
+    assert.equal((await pool.query('select activo from planes_pago where id=$1',[before.cuenta.plan_id])).rows[0].activo,false);
+    const closing=await cash.close({sesionId:sessionId,contado:{ARS:'0'}},'caja');
+    assert.deepEqual(closing.arqueo.diferencia,{ARS:'0'});
+  } finally {db.__test.setPool(null);await pool.close();}
+});
+
 test('plan explícito separado queda inactivo y conserva el original; cuenta, chequera, Caja y precios concilian',async()=>{
   const pool=await crearPoolLocal();
   try {

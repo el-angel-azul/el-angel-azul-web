@@ -117,11 +117,13 @@ const {createAppServer}=require('../../server');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
       const submit=await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).boundingBox();
       assert.ok(submit.x>=0&&submit.x+submit.width<=width+1);
-      const optInLayout=await page.locator('.admin-import-optin').evaluate(label=>{
+      for(const optIn of await page.locator('.admin-import-optin').all()) {
+      const optInLayout=await optIn.evaluate(label=>{
         const input=label.querySelector('input').getBoundingClientRect(),text=label.querySelector('span').getBoundingClientRect();
         return {sameLine:Math.abs(input.y-text.y)<=4,separated:text.x>input.right,inside:text.right<=innerWidth+1};
       });
       assert.deepEqual(optInLayout,{sameLine:true,separated:true,inside:true});
+      }
       await page.screenshot({path:'/private/tmp/eaa-importaciones-panel-'+width+'.png',fullPage:true});
     }
     const previousDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia del ensayo'}).click();
@@ -192,6 +194,50 @@ const {createAppServer}=require('../../server');
     await page.reload();await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
     assert.equal(await optIn.isChecked(),false);
     console.log('ok | El opt-in crea el pasajero histórico en la copia conciliada y se desactiva al reabrir');
+
+    const planTables=structuredClone(fixture.tables);
+    const metadata={nombre:'Plan histórico ficticio del panel',version:7,moneda:'ARS',condiciones:'Condiciones privadas de prueba',
+      fuente:'Documento reservado ficticio',referencia:'Referencia privada del panel',plan_actual_id:target.plan_pago_id};
+    planTables.PASAJEROS[0].push('plan_historico');planTables.PASAJEROS[1][5]='200,03';planTables.PASAJEROS[1].push(JSON.stringify(metadata,null,2));
+    planTables.VIAJES_GRUPOS[1][2]='200,03';planTables.CUOTAS[0].push('cuota_concepto');
+    planTables.CUOTAS[1][3]='80';planTables.CUOTAS[1][7]='80,25';planTables.CUOTAS[1].push('Anticipo histórico informado');
+    planTables.CUOTAS[2][3]='120,03';planTables.CUOTAS[2].push('Saldo histórico informado');
+    planTables.PAGOS[2][3]='200,03';planTables.PAGOS[2][7]=JSON.stringify([{cuota_numero:'1',monto:'80'},{cuota_numero:'2',monto:'120,03'}]);
+    const planBook=xlsx.utils.book_new();
+    for(const [name,rows] of Object.entries(planTables)) xlsx.utils.book_append_sheet(planBook,xlsx.utils.aoa_to_sheet(rows),name);
+    const planFile=path.join(directory,'plan-historico.xlsx');fs.writeFileSync(planFile,xlsx.write(planBook,{type:'buffer',bookType:'xlsx'}));
+    const planBytes=fs.readFileSync(planFile);
+    const planFlag=page.getByRole('checkbox',{name:'Crear planes históricos separados solo en la copia del ensayo'});
+    assert.equal(await planFlag.isChecked(),false);
+    await optIn.check();await planFlag.check();assert.equal(await optIn.isChecked(),false);
+    await optIn.check();assert.equal(await planFlag.isChecked(),false);await planFlag.check();
+    await page.getByLabel('Planilla histórica').setInputFiles(planFile);
+    await page.getByLabel('Identificador de lote').fill('plan-historico-panel');
+    const planResponse=page.waitForResponse(response=>response.url().endsWith('/api/admin/importaciones/local/ensayar'));
+    await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).click();
+    const planResult=await(await planResponse).json();assert.equal(planResult.ok,true);assert.equal(planResult.planes_historicos_creados,1);
+    const {copiaBase64:planSnapshot,...planDiagnostic}=planResult;
+    assert.doesNotMatch(JSON.stringify(planDiagnostic),/Condiciones privadas|Documento reservado|Referencia privada/);
+    await page.getByText('Planes históricos creados en la copia: 1. Los planes anteriores y la base abierta siguen intactos.',{exact:true}).waitFor();
+    const planDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia del ensayo'}).click();
+    const planCopy=path.join(directory,'plan-panel.tar.gz');await(await planDownload).saveAs(planCopy);
+    const planClone=await crearPoolLocal({copia:new Blob([fs.readFileSync(planCopy)])});
+    try {
+      const summary=await require('../../lib/student-accounts').summaryWithClient(planClone,fixture.passengerId,'2027-06-03');
+      assert.equal(summary.cuenta.total_centavos,'20003');assert.equal(summary.cuenta.plan_version,7);assert.equal(summary.saldo_centavos,'0');
+      assert.equal(summary.cuotas[0].segundo_importe_centavos,'8025');
+      assert.equal((await planClone.query('select activo from planes_pago where id=$1',[summary.cuenta.plan_id])).rows[0].activo,false);
+      assert.equal((await planClone.query('select total_centavos::text from condiciones_planes where plan_id=$1',[target.plan_pago_id])).rows[0].total_centavos,'10001');
+    } finally {await planClone.close();}
+    assert.equal((await pool.query('select plan_pago_id from pasajeros where id=$1',[fixture.passengerId])).rows[0].plan_pago_id,target.plan_pago_id);
+    assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,0);
+    assert.deepEqual(fs.readFileSync(planFile),planBytes);
+    await page.getByLabel('Copia PGlite opcional').setInputFiles(planCopy);
+    await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).click();
+    await page.getByText('El mismo lote ya estaba aplicado. Se confirmó la conciliación de esa copia.').waitFor();
+    await page.reload();await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
+    assert.equal(await planFlag.isChecked(),false);assert.equal(await optIn.isChecked(),false);
+    console.log('ok | El plan histórico separado concilia, queda inactivo y conserva la oferta original y el replay');
 
     db.__test.setPool({query:pool.query,connect:pool.connect,on(){}});
     await page.reload();await page.getByText(/El ensayo requiere una base PGlite local/).waitFor();
