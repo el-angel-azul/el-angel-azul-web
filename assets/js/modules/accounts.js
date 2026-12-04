@@ -230,27 +230,36 @@
             if (form.isConnected) notice(form.querySelector('[data-mora-message]'),error);
           } finally { fieldset.disabled = false; }
         });
-        result.querySelector('[data-second-due-simulation]')?.addEventListener('submit',async event=>{
-          event.preventDefault();
-          const form=event.currentTarget;
+        const simulation=result.querySelector('[data-second-due-simulation]');
+        if (simulation) {
           const output=result.querySelector('[data-second-due-results]');
-          const button=form.querySelector('button');
-          if (button.disabled) return;
-          button.disabled=true;
-          output.textContent='Calculando simulación…';
-          try {
-            const simulatedDate=form.elements.fecha.value;
-            const query=new URLSearchParams({fecha:simulatedDate});
-            const {cuotas}=await request('/api/admin/finanzas/pasajeros/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
-            if (!form.isConnected) return;
-            output.innerHTML=`<p>Fecha evaluada: ${escape(simulatedDate.split('-').reverse().join('/'))}</p>
-              <ul>${cuotas.map(row=>`<li>Cuota ${row.numero} · Segundo vencimiento: ${escape(row.segundo_vencimiento.split('-').reverse().join('/'))}
-              · Pendiente vigente ${money(row.pendiente_base_centavos)}
-              · Recargo simulado ${money(row.recargo_proyectado_centavos)} · Pendiente simulado ${money(row.pendiente_proyectado_centavos)}</li>`).join('')}</ul>`;
-          } catch (error) {
-            if (form.isConnected) notice(output,error);
-          } finally {button.disabled=false;}
-        });
+          const button=simulation.querySelector('button');
+          const date=simulation.elements.fecha;
+          let revision=0;
+          date.addEventListener('input',()=>{
+            revision++;
+            output.replaceChildren();
+          });
+          simulation.addEventListener('submit',async event=>{
+            event.preventDefault();
+            if (button.disabled) return;
+            const currentRevision=++revision;
+            const simulatedDate=date.value;
+            button.disabled=true;
+            output.textContent='Calculando simulación…';
+            try {
+              const query=new URLSearchParams({fecha:simulatedDate});
+              const {cuotas}=await request('/api/admin/finanzas/pasajeros/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
+              if (!simulation.isConnected || currentRevision!==revision) return;
+              output.innerHTML=`<p>Fecha evaluada: ${escape(simulatedDate.split('-').reverse().join('/'))}</p>
+                <ul>${cuotas.map(row=>`<li>Cuota ${row.numero} · Segundo vencimiento: ${escape(row.segundo_vencimiento.split('-').reverse().join('/'))}
+                · Pendiente vigente ${money(row.pendiente_base_centavos)}
+                · Recargo simulado ${money(row.recargo_proyectado_centavos)} · Pendiente simulado ${money(row.pendiente_proyectado_centavos)}</li>`).join('')}</ul>`;
+            } catch (error) {
+              if (simulation.isConnected && currentRevision===revision) notice(output,error);
+            } finally {button.disabled=false;}
+          });
+        }
         result.querySelector('[data-account-refresh]').onclick=renderAccount;
         result.querySelector('[data-account-allocation]')?.addEventListener('submit',async event=>{
           event.preventDefault();const form=event.currentTarget;const fieldset=form.querySelector('fieldset');if(fieldset.disabled)return;const message=form.querySelector('[data-account-allocation-message]');

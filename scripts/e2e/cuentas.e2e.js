@@ -71,6 +71,24 @@ async function seed(context){
   await form.getByRole('button',{name:'Simular',exact:true}).click();
   await output.getByText(/Recargo simulado .*0,00.*Pendiente simulado .*40,00/s).waitFor();
   await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-20`);
+  assert.equal(await output.innerText(),'');
+  const endpoint='**/api/admin/finanzas/pasajeros/*/simular-segundo-vencimiento?*';
+  let finishRequest;
+  const delayed=new Promise(resolve=>{finishRequest=resolve;});
+  await page.route(endpoint,async route=>{
+   await delayed;
+   await route.continue();
+  },{times:1});
+  await form.getByRole('button',{name:'Simular',exact:true}).click();
+  try {
+   await output.getByText('Calculando simulación…',{exact:true}).waitFor();
+   await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-21`);
+  } finally {
+   finishRequest();
+  }
+  await form.locator('button:enabled').waitFor();
+  assert.equal(await output.innerText(),'');
+  await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-20`);
   await form.getByRole('button',{name:'Simular',exact:true}).click();
   await output.getByText(/Recargo simulado .*0,20.*Pendiente simulado .*40,20/s).waitFor();
   await widget.locator('[data-account-balance]').getByText(/100,01/).waitFor();

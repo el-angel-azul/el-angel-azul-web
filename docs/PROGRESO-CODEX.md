@@ -992,3 +992,10 @@ incluidas la restauración y la actualización desde 0051 hasta 0075.
 ### Corte de vencimiento compartido
 
 La prueba HTTP con PostgreSQL temporal fijó tres fechas ficticias y cotejó Chequera, Mora y Cartera. La cuota vence al día siguiente de su primera fecha. El segundo importe pactado sigue visible y en esa fecha el saldo permanece igual. Pasaron las 15 pruebas de Cuentas. El devengamiento automático sigue pendiente de una regla contractual aprobada.
+
+### Simulación de segundo vencimiento al cambiar la fecha
+
+Cambiar la fecha limpia el resultado anterior e invalida cualquier respuesta
+que siga en camino. Chromium verificó con una respuesta demorada que el
+panel solo muestra el cálculo de la fecha enviada de nuevo y conserva el
+saldo vigente. Pasaron los 20 escenarios de Cuentas con PostgreSQL temporal.
