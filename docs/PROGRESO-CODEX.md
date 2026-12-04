@@ -465,3 +465,13 @@ Atención puede abrir la chequera y los pagos de un pasajero desde su
 asignación en Liberados. Chrome comprobó el vínculo al cobro original
 y que la asignación conserva un único movimiento registrado. M-11
 sigue parcial hasta definir el tratamiento financiero del beneficio.
+
+### Conciliación de la auditoría y regresión general
+
+Se cotejaron los 251 requisitos de la matriz y del reparto de equipos
+con las filas correspondientes del registro de tareas. El selector de
+unidad y la navegación independiente ya figuraban como verificados en
+la matriz y ahora coinciden con el reparto. Se incorporó evidencia de
+Liberados y de los recordatorios de Atención. La revisión conserva 169
+verificados, 76 parciales y 6 faltantes. La regresión general local
+aprobó 365 pruebas con PostgreSQL temporal.
