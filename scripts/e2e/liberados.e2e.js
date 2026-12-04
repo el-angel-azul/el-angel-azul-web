@@ -244,6 +244,8 @@ async function run(){
     const accounts=require('../../lib/student-accounts');
     const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
       join personas per on per.id=p.persona_id where p.contrato_id=$1 and per.nombre='Bruno'`,[contract.id]);
+    await admin.reload();
+    await register.waitFor();
     const reviewBeforePayment=await (await adminRequest.get(historyUrl)).json();
     const brunoAccount=await accounts.summary(bruno.id);
     assert.equal(brunoAccount.mora.estado,'suspendido');
@@ -261,6 +263,14 @@ async function run(){
       headers:{Origin:origin},data:{huella:reviewBeforePayment.huella}
     })).status(),409);
     assert.equal(pending.observaciones.length,reviewBeforePayment.observaciones.length);
+    await register.click();
+    const refresh=benefits.getByRole('status').filter({hasText:'Se actualizaron los datos.'});
+    await refresh.waitFor();
+    assert.equal(await refresh.evaluate(element=>element===document.activeElement),true);
+    await benefits.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
+    await benefits.getByText(/Rehabilitación pendiente de Caja/i).waitFor();
+    const afterRefresh=await (await adminRequest.get(historyUrl)).json();
+    assert.equal(afterRefresh.observaciones.length,reviewBeforePayment.observaciones.length);
     const releaseUrl=origin+'/api/admin/finanzas/mora/pasajeros/'+bruno.id+'/rehabilitar';
     const releaseOptions={headers:{Origin:origin},data:{motivo:'Caja verificó la cuota vencida ficticia'}};
     assert.equal((await attentionRequest.post(releaseUrl,releaseOptions)).status(),403);

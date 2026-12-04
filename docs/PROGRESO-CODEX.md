@@ -1154,3 +1154,11 @@ En `ac09f83`, la regresión de Node aprobó **427 de 427 pruebas**
 sin omisiones, con Excel local y el caso de migraciones sobre PostgreSQL
 temporal habilitados. Incluye las tres entradas de importación, el
 cotejo de la chequera y la auditoría, y el reintento sobre el mismo lote.
+
+### Actualización de un control de Liberados desactualizado
+
+Si otro operador cobra una cuota y el pasajero pasa a rehabilitación
+pendiente, el panel actualiza Liberados al intentar registrar el control,
+enfoca el aviso y pide revisar los datos. Chromium con PostgreSQL
+temporal verificó el nuevo estado y comprobó que el intento anterior
+no agregó una entrada al historial ni modificó el cupo confirmado.

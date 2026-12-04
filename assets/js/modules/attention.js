@@ -669,7 +669,7 @@
       ['cumple_grupo','cumplimiento grupal']
     ].filter(([key])=>Object.hasOwn(f.control,key)&&p[key]!==f.control[key]).map(([,title])=>title):[];
     root.innerHTML=`<h2>Liberados</h2>
-      ${feedback?`<p role="status">${esc(feedback)}</p>`:''}
+      ${feedback?`<p role="status" data-benefit-feedback tabindex="-1">${esc(feedback)}</p>`:''}
       ${editable&&p?`<form data-benefit-observe>
         <button type="submit" class="at-button">Registrar control</button><p role="alert"></p>
       </form>`:''}
@@ -747,7 +747,20 @@
           puntualidad:fields.has('puntualidad'),sinAtrasos:fields.has('sinAtrasos'),referencia:fields.get('referencia')
         });
         if(active()) await benefits(root,endpoint,editable,active);
-      } catch(error) { message.textContent=error.message; }
+      } catch(error) {
+        const reviewing=form.matches('[data-benefit-observe], [data-benefit-confirm]');
+        if (error.status===409&&reviewing&&active()) {
+          try {
+            await benefits(root,endpoint,editable,active,'El control cambió. Se actualizaron los datos. Revisalos antes de continuar.');
+            if(active()) root.querySelector('[data-benefit-feedback]')?.focus();
+            return;
+          } catch {
+            message.textContent='El control cambió y no pudimos actualizarlo. Volvé a abrir Liberados.';
+            return;
+          }
+        }
+        message.textContent=error.message;
+      }
       finally { button.disabled=false; }
     };
   }
