@@ -1,0 +1,69 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+  EAA_ADMIN_PASSWORD:'Prueba-audit-admin-42',EAA_AGENTE1_PASSWORD:'Prueba-audit-agencia-42'});
+const db=require('../lib/db');
+const {createAppServer}=require('../server');
+let pool,server,origin,admin,agency;
+const privateValue='contenido-privado-que-no-debe-salir';
+async function insert(entity,action,detail) {
+  const id=randomUUID();
+  await pool.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
+    values($1,$2,$3,'admin',$4::jsonb)`,[entity,id,action,JSON.stringify(detail)]);
+  return id;
+}
+const request=(query='',cookie=admin)=>fetch(origin+'/api/admin/auditoria'+query,{headers:cookie?{Cookie:cookie}:{}});
+test.before(async()=>{
+  pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'?await require('./helpers/postgres-local').crearPostgresLocal():await require('./helpers/pglite-pool').crearPoolLocal();
+  db.__test.setPool(pool);server=createAppServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  origin='http://127.0.0.1:'+server.address().port;
+  for(const username of ['admin','agente1']) {
+    const r=await fetch(origin+'/api/admin/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+      body:JSON.stringify({username,password:process.env['EAA_'+username.toUpperCase()+'_PASSWORD']})});
+    assert.equal(r.status,200);if(username==='admin')admin=r.headers.get('set-cookie').split(';')[0];else agency=r.headers.get('set-cookie').split(';')[0];
+  }
+});
+test.after(async()=>{if(server)await new Promise(resolve=>server.close(resolve));await pool?.close();});
+
+test('la API muestra solo los detalles permitidos de alta, reenvíos y resultados anteriores',async()=>{
+  const ficha=randomUUID();
+  const cases=[['admin_usuario','provisionar',{usuario:'cajera_nueva',perfil:'caja',activo:true},'cajera_nueva · Perfil: caja · Habilitada'],
+    ...['solicitar','fallo','enviado'].map(action=>['reenvio_ficha',action,{ficha_id:ficha,intentos:2},'Ficha: '+ficha+' · Intentos: 2']),
+    ['ficha_adhesion','resultado_automatico_anterior',{estado:'enviado'},'Estado automático: enviado']];
+  for(const [entity,action,detail,expected] of cases) {
+    const id=await insert(entity,action,{...detail,password:privateValue,email:privateValue,contenido:privateValue,error:privateValue});
+    const r=await request('?registro='+id);assert.equal(r.status,200);const data=await r.json();
+    assert.equal(data.eventos[0].resumen,expected);
+    const wire=JSON.stringify(data);assert.ok(!wire.includes(privateValue));assert.ok(!wire.includes('detalle_resumen'));
+    assert.deepEqual(Object.keys(data.eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','resumen','usuario']);
+  }
+});
+test('tipos malformados, campos desconocidos y acciones ajenas no se convierten en resúmenes',async()=>{
+  for(const [entity,action,detail] of [
+    ['admin_usuario','provisionar',{usuario:{valor:privateValue},perfil:['caja'],activo:'true'}],
+    ['admin_usuario','provisionar',{usuario:'<script>'+privateValue,perfil:'admin',activo:null}],
+    ['reenvio_ficha','fallo',{ficha_id:{valor:privateValue},intentos:'2',error:privateValue}],
+    ['reenvio_ficha','solicitar',{ficha_id:[],intentos:-1}],
+    ['reenvio_ficha','enviado',{intentos:1.5}],
+    ['ficha_adhesion','resultado_automatico_anterior',{estado:{valor:privateValue}}],
+    ['ficha_adhesion','resultado_automatico_anterior',{estado:privateValue}],
+    ['admin_usuario','accion_desconocida',{usuario:privateValue}],
+    ['reenvio_ficha','fallo',[privateValue]],['admin_usuario','provisionar',privateValue]
+  ]) {
+    const id=await insert(entity,action,detail);const data=await (await request('?registro='+id)).json();
+    assert.equal(data.eventos[0].resumen,null);assert.ok(!JSON.stringify(data).includes(privateValue));
+  }
+});
+test('la lectura conserva límites de acceso y validación de filtros',async()=>{
+  assert.equal((await request('',null)).status,401);
+  assert.equal((await request('',agency)).status,403);
+  assert.equal((await request('?registro=incorrecto')).status,400);
+});
+
+test('los resúmenes anteriores conservan su contrato y omiten campos desconocidos',async()=>{
+  const id=await insert('admin_usuario','editar',{usuario:'cuenta_ficticia',campos:['nombre','activo'],activo:false,contenido:privateValue});
+  const data=await (await request('?registro='+id)).json();
+  assert.equal(data.eventos[0].resumen,'cuenta_ficticia · Nombre actualizado · Deshabilitada');
+  assert.ok(!JSON.stringify(data).includes(privateValue));
+});
