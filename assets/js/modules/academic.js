@@ -257,9 +257,17 @@
       <div><button type="button" data-remove-itinerary>Quitar actividad</button></div></fieldset>`;
   }
 
+  function vehicleRow(item={}) {
+    return `<fieldset data-vehicle-row class="academic-fields"><legend>Vehículo</legend>
+      ${label('Identificación del vehículo',input('identificacion',item.identificacion,'required maxlength="80"'))}
+      ${label('Plazas del vehículo',input('plazas',item.plazas,'type="number" min="1" max="500" required'))}
+      <div><button type="button" data-remove-vehicle>Quitar vehículo</button></div></fieldset>`;
+  }
+
   function readLogistics(revision) {
     return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>
       ${revision['proveedor_'+key+'_nombre']?`<p>Proveedor · ${escape(revision['proveedor_'+key+'_nombre'])}</p>`:''}`).join('')}
+      <h3>Vehículos</h3>${revision.vehiculos?.length ? `<ul>${revision.vehiculos.map(row=>`<li>${escape(row.identificacion)} · ${escape(row.plazas)} plazas</li>`).join('')}</ul>` : '<p>Sin vehículos registrados.</p>'}
       <h3>Itinerario</h3>${revision.itinerario.length?`<ol>${revision.itinerario.map(row=>
         `<li>${calendarDate(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
   }
@@ -270,16 +278,20 @@
     const control=operationsLink(calendarFilters,{salida:departure});
     root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
     try {
-      const {salida,revisiones,fueraDeFecha,proveedores=[]}=await request(endpoint);
+      const {salida,revisiones,fueraDeFecha,proveedores=[],ocupacion}=await request(endpoint);
       if (!root.isConnected) return;
       const latest=revisiones[0];
+      const capacity=latest?.vehiculos?.reduce((sum,row)=>sum+row.plazas,0)||0;
+      const active=ocupacion?.activos??0;
+      const vehicleCapacity=capacity ? `<p>${capacity} plazas registradas para ${active} pasajeros activos.${capacity<active?' Revisá los lugares de transporte.':''}</p>` : '';
+
       root.innerHTML=`<nav class="academic-tabs" aria-label="Vista de la salida">
         <a href="${escape(calendar)}">Volver a salidas</a><a href="${escape(control)}">Control previo</a></nav>
         <h1>Ficha logística</h1><p>${escape(salida.titulo)} · ${escape(salida.nombre)}
           · ${calendarDate(salida.fecha_salida)}${salida.fecha_regreso?' al '+calendarDate(salida.fecha_regreso):''}</p>
         <p role="status">${escape(message)}</p>
         ${fueraDeFecha?`<p class="at-notice" role="status">${fueraDeFecha===1?'Hay 1 actividad fuera de las fechas de la salida.':`Hay ${fueraDeFecha} actividades fuera de las fechas de la salida.`} Revisá el itinerario vigente.</p>`:''}
-        ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
+        ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}${vehicleCapacity}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
         ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
             ${logisticsFields.map(([key,title])=>label(title,`<textarea name="${key}" aria-label="${title}" rows="3" maxlength="2000">${escape(latest?.[key])}</textarea>`)).join('')}
@@ -288,6 +300,8 @@
               return label(title,select(key,proveedores.filter(row=>row.estado==='activo'||row.id===selected)
                 .map(row=>({id:row.id,label:row.nombre+' · '+row.servicio+(row.estado==='inactivo'?' · Inactivo':'')})),selected,'Sin proveedor vinculado',title));
             }).join('')}
+            <div class="academic-actions"><button type="button" data-add-vehicle>Agregar vehículo</button></div>
+            <div data-vehicles class="academic-actions">${(latest?.vehiculos||[]).map(vehicleRow).join('')}</div>
             <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
             <div data-itinerary class="academic-actions">${(latest?.itinerario||[]).map(itineraryRow).join('')}</div>
             <div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar logística</button></div>
@@ -301,6 +315,13 @@
       const form=root.querySelector('[data-logistics]');
       if (!form) return;
       const operation=crypto.randomUUID();
+      const vehicles=form.querySelector('[data-vehicles]');
+      form.querySelector('[data-add-vehicle]').onclick=()=>{
+        if(vehicles.children.length>=50){form.querySelector('[role=alert]').textContent='Se admiten hasta 50 vehículos.';return;}
+        vehicles.insertAdjacentHTML('beforeend',vehicleRow());
+        vehicles.lastElementChild.querySelector('input').focus();
+      };
+      vehicles.onclick=event=>event.target.closest('[data-remove-vehicle]')?.closest('[data-vehicle-row]').remove();
       const itinerary=form.querySelector('[data-itinerary]');
       form.querySelector('[data-add-itinerary]').onclick=()=>{
         if (itinerary.children.length>=50) { form.querySelector('[role=alert]').textContent='El itinerario admite hasta 50 actividades.'; return; }
@@ -320,6 +341,8 @@
             const key='proveedor_'+kind+'_id';
             return [key,form.elements[key].value];
           })),
+          vehiculos:[...vehicles.children].map(item=>({identificacion:item.querySelector('[name=identificacion]').value,
+            plazas:item.querySelector('[name=plazas]').valueAsNumber})),
           itinerario:[...itinerary.children].map(item=>Object.fromEntries(
             [...item.querySelectorAll('input')].map(field=>[field.name,field.value])))};
         fieldset.disabled=true;

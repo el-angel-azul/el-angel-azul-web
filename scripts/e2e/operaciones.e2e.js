@@ -166,6 +166,17 @@ async function run(){
     await transportProvider.selectOption(carrierId);
     await form.getByLabel('Proveedor de alojamiento',{exact:true}).selectOption(hotelId);
     assert.equal(await transportProvider.locator('option').filter({hasText:'Proveedor inactivo ficticio'}).count(),0);
+    await form.getByRole('button',{name:'Agregar vehículo'}).click();
+    const vehicle=form.locator('[data-vehicle-row]').first();
+    await vehicle.getByLabel('Identificación del vehículo').fill('Unidad 37 ficticia');
+    await vehicle.getByLabel('Plazas del vehículo').fill('2');
+    await form.getByRole('button',{name:'Agregar vehículo'}).click();
+    const duplicateVehicle=form.locator('[data-vehicle-row]').last();
+    await duplicateVehicle.getByLabel('Identificación del vehículo').fill('unidad 37 ficticia');
+    await duplicateVehicle.getByLabel('Plazas del vehículo').fill('1');
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await form.getByRole('alert').getByText(/identificación única/).waitFor();
+    await duplicateVehicle.getByRole('button',{name:'Quitar vehículo'}).click();
     await form.getByLabel('Coordinación',{exact:true}).fill('Coordinadora ficticia de la salida');
     await form.getByRole('button',{name:'Agregar actividad'}).click();
     const activity=form.locator('[data-itinerary-row]').first();
@@ -187,17 +198,22 @@ async function run(){
     await liveLogistics.getByText('Proveedor · Hotel ficticio del catálogo',{exact:true}).waitFor();
     await pool.query("update proveedores_turismo set nombre='Empresa de transporte renombrada',estado='inactivo' where id=$1",[carrierId]);
     await liveLogistics.getByText('Coordinadora ficticia de la salida',{exact:true}).waitFor();
-    const rowsAtDeparture=liveLogistics.getByRole('listitem');
+    await liveLogistics.getByText(/2 plazas registradas para 3 pasajeros activos.*Revisá/).waitFor();
+    const rowsAtDeparture=liveLogistics.locator('ol > li');
     const displayDate=departure.fecha_salida.split('-').reverse().join('/');
     assert.deepEqual(await rowsAtDeparture.allTextContents(),[
       displayDate+' · 06:45 · Control de equipaje ficticio',displayDate+' · 07:30 · Encuentro ficticio'
     ]);
     await operations.getByText('Editar logística',{exact:true}).click();
     await form.getByRole('textbox',{name:'Transporte',exact:true}).fill('Segundo vehículo ficticio');
+    await vehicle.getByLabel('Plazas del vehículo').fill('4');
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 2'}).waitFor();
     await operations.getByText(/Revisión 1 · agente4/).click();
     await operations.getByText('Ómnibus ficticio',{exact:true}).waitFor();
+    await liveLogistics.getByText('4 plazas registradas para 3 pasajeros activos.',{exact:true}).waitFor();
+    await liveLogistics.getByText('Unidad 37 ficticia · 4 plazas',{exact:true}).waitFor();
+    await operations.getByText('Unidad 37 ficticia · 2 plazas',{exact:true}).waitFor();
     await operations.getByText('Proveedor · Empresa ficticia de transporte',{exact:true}).waitFor();
     await liveLogistics.getByText('Proveedor · Empresa de transporte renombrada',{exact:true}).waitFor();
     const {rows:providerRevisions}=await pool.query(`select proveedor_transporte_id,proveedor_alojamiento_id,

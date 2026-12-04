@@ -673,3 +673,12 @@ listado excluye importes financieros. La exportación admite hasta 1.000
 resultados filtrados y pide acotar la búsqueda si se supera ese límite.
 N-12 queda verificado. La matriz registra 177 verificados, 68 parciales
 y 6 faltantes.
+
+### Transporte del contingente
+
+Operaciones puede registrar los vehículos y sus plazas en cada revisión
+de la ficha logística. El panel compara el total con los pasajeros
+activos. Chrome y PostgreSQL temporal verificaron el rechazo de un
+vehículo repetido, el aviso de plazas insuficientes y la conservación
+del valor anterior cuando se edita la capacidad. N-07 queda verificado
+en local. La matriz registra 178 verificados, 67 parciales y 6 faltantes.
