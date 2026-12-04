@@ -420,7 +420,7 @@
           <section class="at-section"><h2>Fichas de adhesión vinculadas</h2>
           ${data.fichas.length?table(['Recibida','Canal','Estado','Acciones'],data.fichas.map(f=>`<tr><td>${date(f.created_at)}</td><td>${esc(({admin_manual:'Presencial',web:'Online',whatsapp:'WhatsApp',campana:'Campaña',referido:'Referido'})[f.origen]||f.origen)}</td><td>${badge(f.estado_revision)}</td><td><a href="${link('fichas',{id:f.id})}">Abrir ficha de adhesión</a></td></tr>`)):'<p>Este pasajero todavía no tiene una ficha de adhesión vinculada.</p>'}</section>`:tab==='cuenta'?`<section class="at-section" data-chequera>${benefitsHistory}${accountHTML}</section><section class="at-section"><h2>Pagos registrados por Caja</h2>${canManagePassenger?`<a class="at-button at-secondary" href="#/admin/caja?${esc(new URLSearchParams(cashParams))}">Abrir en Caja</a>`:''}<p>Consulta de los últimos ${data.pagosLimite} registros, incluidas las anulaciones.</p>${data.pagos.length?table(['Fecha','Medio','Concepto','Importe','Estado','Comprobante'],data.pagos.map(pay=>`<tr><td>${date(pay.fecha)}</td><td>${esc(paymentMeans[pay.medio]||pay.medio)}</td><td>${esc(pay.concepto)}<small>${esc(pay.referencia)}</small></td><td>${money(pay.monto_centavos,pay.moneda)}${pay.moneda_recibida? `<small>Recibido: ${money(pay.recibido_centavos,pay.moneda_recibida)}</small>`:''}</td><td>${badge(pay.estado)}${pay.estado==='confirmado'&&pay.medio==='transferencia'? `<small>${pay.acreditacion?'Acreditación verificada el '+esc(date(pay.acreditacion)):'Acreditación pendiente de verificar'}</small>`:''}</td><td><a href="${API}/pasajeros/${encodeURIComponent(id)}/pagos/${encodeURIComponent(pay.id)}/comprobante.pdf">Descargar PDF<span class="sr-only"> del cobro del ${date(pay.fecha)}</span></a></td></tr>`)):'<p>No hay pagos registrados para este pasajero.</p>'}</section>`:tab==='documentos'?`<section class="at-section" data-at-document-requirements></section>${canManagePassenger?'<section class="at-section" data-at-documents></section>':''}`:tab==='medica'?`<section class="at-section">${canManagePassenger?'<div data-at-medical-record></div>':`<h2>Ficha médica</h2><p>Estado: ${badge(p.ficha_medica_estado)}</p><p>Los datos de salud se consultan con un perfil autorizado.</p>`}</section>` :tab==='acceso'&&canManagePassenger?`<section class="at-section portal-admin-access" data-at-portal-access></section>`:tab==='bajas'?`<section class="at-section" data-at-withdrawals></section>`:tab==='refinanciaciones'?'<section class="at-section" data-at-refinancing></section>':`<section class="at-section"><h2>Seguimiento con la familia</h2><p>Registrá lo conversado en persona. Cada nota conserva su fecha y quién la escribió.</p><div data-at-notes></div></section>`}`))return;
         bindAccountExport(content,async ({csvText,csvMoney})=>{
-          const {cuenta:snapshot,pagos,contrato_grupal,contrato_individual}=await request(API+'/pasajeros/'+encodeURIComponent(id)+'/cuenta-exportacion');
+          const {cuenta:snapshot,pagos,liquidacion,contrato_grupal,contrato_individual}=await request(API+'/pasajeros/'+encodeURIComponent(id)+'/cuenta-exportacion');
           return [
             ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar'],
             [csvText(contrato_grupal),csvText(contrato_individual),csvText(snapshot.cuenta.plan_nombre),csvText(snapshot.cuenta.moneda),
@@ -434,7 +434,23 @@
             [],
             ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento'],
             ...pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
-              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id)])
+              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id)]),
+            ...(liquidacion?[
+              [],
+              ['Liquidación de baja','Solicitud','Revisión','Fecha de baja','Registró','Moneda','Cobrado al liquidar',
+                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada'],
+              ['Baja ejecutada',csvText(liquidacion.solicitud_id),liquidacion.revision,
+                date(liquidacion.ejecutada_en),csvText(liquidacion.ejecutada_por),csvText(snapshot.cuenta.moneda),
+                ...[liquidacion.cobrado_centavos,liquidacion.retencion_centavos,snapshot.baja.saldo_cancelado_centavos,
+                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos].map(csvMoney)],
+              ...(liquidacion.devolucion_fecha?[
+                [],
+                ['Fecha de devolución','Medio','Referencia','Registró','Moneda','Importe'],
+                [date(liquidacion.devolucion_fecha),csvText(paymentMeans[liquidacion.devolucion_medio]),
+                  csvText(liquidacion.devolucion_referencia),csvText(liquidacion.devolucion_actor),
+                  csvText(snapshot.cuenta.moneda),csvMoney(snapshot.baja.devolucion_registrada_centavos)]
+              ]:[])
+            ]:[])
           ];
         },'cuenta-individual.csv');
         content.querySelector('[data-chequera-print]')?.addEventListener('click',()=>window.print());

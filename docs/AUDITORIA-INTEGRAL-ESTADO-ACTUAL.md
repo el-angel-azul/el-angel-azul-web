@@ -490,3 +490,13 @@ temporal verificó un pasajero con 101 movimientos adicionales y comprobó
 que se conservan el saldo y los movimientos más antiguos. H-03 queda
 parcial por los cargos, ajustes y bonificaciones aún pendientes. La matriz
 conserva 161 verificadas, 81 parciales y 9 faltantes.
+
+### Liquidaciones y devoluciones en el CSV individual
+
+La exportación incluye la revisión de la baja ejecutada, el saldo
+cancelado, la retención y el estado de la devolución. Si Caja ya la
+registró, se incluye su importe, fecha, medio, referencia y usuario.
+Chrome verificó ambos estados con el mismo pasajero ficticio y el
+cobro original conservado. H-03 sigue parcial por los demás cargos,
+bonificaciones y ajustes. La matriz conserva 161 verificadas, 81 parciales
+y 9 faltantes.

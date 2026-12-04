@@ -5,6 +5,7 @@ Object.assign(process.env,{
   EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42',EAA_ADMIN_PASSWORD:'Prueba-local-bajas-42'
 });
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
@@ -85,6 +86,19 @@ async function run(){
     assert.deepEqual(suspension,{estado:'activo',bajas:0});
 
     await admin.getByText('Devolución pendiente de registrar',{exact:true}).waitFor();
+    const statement=await attention.context().newPage();
+    await statement.goto(path.replace('seccion=bajas','seccion=cuenta'));
+    async function exportStatement() {
+      const ready=statement.waitForEvent('download');
+      await statement.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+      const file=await ready;
+      assert.equal(file.suggestedFilename(),'cuenta-individual.csv');
+      return fs.readFileSync(await file.path(),'utf8');
+    }
+    const pendingCsv=await exportStatement();
+    assert.match(pendingCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"50,00";"0,00"/);
+    assert.doesNotMatch(pendingCsv,/Fecha de devolución/);
+
     const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
     await cashier.goto(origin+'/admin/#/admin/caja');
     const desk=cashier.locator('[data-cash-desk]');
@@ -120,6 +134,12 @@ async function run(){
     await caseHistory.getByText(/Comprobante: DEV-FICTICIA-01 · Registró: agente4/).waitFor();
     assert.equal(await caseHistory.getByText('Devolución pendiente de registrar',{exact:true}).count(),0);
     assert.equal((await pool.query('select count(*)::int as n from caja_devoluciones')).rows[0].n,1);
+    const registeredCsv=await exportStatement();
+    assert.match(registeredCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"0,00";"50,00"/);
+    assert.match(registeredCsv,/"Efectivo";"DEV-FICTICIA-01";"agente4";"ARS";"50,00"/);
+    assert.match(registeredCsv,/"Cobro ficticio cuota 1";"ARS";"675000,00";"Confirmado"/);
+    await statement.close();
+
     await admin.goto(origin+'/admin/#/admin');
     await admin.getByRole('link',{name:'Baja · Baja ejecutada',exact:true}).click();
     await admin.getByText('Devolución registrada',{exact:true}).waitFor();
