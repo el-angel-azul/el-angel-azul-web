@@ -422,19 +422,20 @@
         bindAccountExport(content,async ({csvText,csvMoney})=>{
           const {cuenta:snapshot,pagos,liquidacion,contrato_grupal,contrato_individual}=await request(API+'/pasajeros/'+encodeURIComponent(id)+'/cuenta-exportacion');
           return [
-            ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar'],
+            ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar','Versión de cuenta'],
             [csvText(contrato_grupal),csvText(contrato_individual),csvText(snapshot.cuenta.plan_nombre),csvText(snapshot.cuenta.moneda),
               ...[snapshot.cuenta.total_centavos,snapshot.pagado_centavos,snapshot.saldo_centavos,
-                snapshot.saldo_favor_centavos,snapshot.sin_imputar_centavos].map(csvMoney)],
+                snapshot.saldo_favor_centavos,snapshot.sin_imputar_centavos].map(csvMoney),snapshot.cuenta.revision_cuenta],
             [],
-            ['Cuota','Concepto','Primer vencimiento','Importe','Segundo vencimiento','Segundo importe informado','Imputado','Pendiente','Estado'],
+            ['Cuota','Concepto','Primer vencimiento','Importe','Segundo vencimiento','Segundo importe informado','Imputado','Pendiente','Estado','Crédito de pagos anteriores','Imputación directa'],
             ...snapshot.cuotas.map(q=>[q.numero,csvText(q.concepto),q.vencimiento,csvMoney(q.monto_centavos),
               q.segundo_vencimiento,q.segundo_vencimiento?csvMoney(q.segundo_importe_centavos):'',
-              csvMoney(q.imputado_centavos),csvMoney(q.pendiente_centavos),label(q.estado)]),
+              csvMoney(q.imputado_centavos),csvMoney(q.pendiente_centavos),label(q.estado),
+              csvMoney(q.credito_arrastrado_centavos),csvMoney(BigInt(q.imputado_centavos)-BigInt(q.credito_arrastrado_centavos||0))]),
             [],
-            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento'],
+            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento','Aplicado como crédito de refinanciación'],
             ...pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
-              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id)]),
+              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id),pay.arrastrado?'Sí':'']),
             ...(liquidacion?[
               [],
               ['Liquidación de baja','Solicitud','Revisión','Fecha de baja','Registró','Moneda','Cobrado al liquidar',

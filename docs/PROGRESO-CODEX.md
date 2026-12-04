@@ -281,3 +281,11 @@ Chrome verificó ambos estados con el mismo pasajero ficticio y el
 cobro original conservado. H-03 sigue parcial por los demás cargos,
 bonificaciones y ajustes. La matriz conserva 161 verificadas, 81 parciales
 y 9 faltantes.
+
+### Créditos de refinanciación en el CSV individual
+
+El archivo identifica la versión de la cuenta y los cobros que se aplicaron
+como crédito. En cada cuota distingue lo arrastrado de una imputación
+directa, conservando el importe total aplicado. Chrome verificó dos cobros
+ficticios, la revisión 2 y el saldo del nuevo plan. La matriz conserva
+161 verificadas, 81 parciales y 9 faltantes.

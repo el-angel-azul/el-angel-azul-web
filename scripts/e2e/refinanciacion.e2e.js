@@ -5,6 +5,7 @@ Object.assign(process.env,{
   EAA_ADMIN_PASSWORD:'Prueba-local-refinanciacion-42'
 });
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
@@ -107,6 +108,19 @@ async function run(){
     await current.getByText('Refinanciada · versión 2').waitFor();
     assert.equal(await current.locator('tbody tr').count(),6);
     assert.match(await current.innerText(),/812[.\s]980/);
+    const ready=attention.waitForEvent('download');
+    await current.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+    const download=await ready;
+    assert.equal(download.suggestedFilename(),'cuenta-individual.csv');
+    const csv=fs.readFileSync(await download.path(),'utf8');
+    assert.match(csv,/"675020,00";"812980,00";"0,00";"0,00";"2"/);
+    assert.match(csv,/"Crédito de pagos anteriores";"Imputación directa"/);
+    assert.match(csv,/"248000,00";"0,00";"Pagada";"248000,00";"0,00"/);
+    const carried=csv.split('\r\n').filter(line=>line.endsWith(';"Sí"'));
+    assert.equal(carried.length,2);
+    assert.ok(carried.some(line=>line.includes('Cobro ficticio cuota 1')));
+    assert.ok(carried.some(line=>line.includes('Cobro ficticio durante la autorización')));
+
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,2);
     await admin.goto(start);
     await count(toDecide,0);
