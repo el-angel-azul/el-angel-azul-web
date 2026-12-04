@@ -2109,14 +2109,19 @@ function createAppServer() {
           }
         }
         const configured=configuredAdminUsers();
-        const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
-        const cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
-          origen_perfil:account.origen_perfil || 'servidor',
-          habilitada:account.configurada && account.activo!==false}));
+        let cuentas=null;
+        try {
+          const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
+          cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
+            origen_perfil:account.origen_perfil || 'servidor',
+            habilitada:account.configurada && account.activo!==false}));
+        } catch(error) {
+          console.error('Error al consultar cuentas del sistema:',safeErrorForLog(error));
+        }
         return json(res,200,{ok:true,base,conteos,cuentas,operacion,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
-          cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
+          cuentas_habilitadas:cuentas?.filter(user=>user.habilitada).length ?? null,
           correo_configurado:email.correoConfigurado(),
           firmas_configuradas:storage.storageConfigurado(),
           medios_pago:paymentsLedger.MEDIOS,

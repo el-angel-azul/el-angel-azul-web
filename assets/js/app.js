@@ -3305,7 +3305,7 @@
           field("base",{conectada:"Postgres conectado",sin_respuesta:"Sin respuesta",deshabilitada:"Integración deshabilitada"}[data.base]);
           field("entorno",data.entorno==="pruebas"?"Pruebas":"Servidor");
           field("sesion",data.sesion_horas+" horas");
-          field("cuentas",String(data.cuentas_habilitadas));
+          field("cuentas",data.cuentas_habilitadas===null?"Sin verificar":String(data.cuentas_habilitadas));
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
           const observations=data.automatizaciones;
           field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
@@ -3332,13 +3332,14 @@
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
-          users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
+          else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
               <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
-          if (!settingsView || settingsView==="usuarios") {
+          if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
             const userManagement=await import("./modules/admin-users.js?v=3");
             if(!system.isConnected) return;
             await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
@@ -3371,6 +3372,7 @@
           if(!system.isConnected) return;
           for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
           status.setAttribute("role","alert");
+          status.classList.remove("is-online");
           status.textContent="No se pudo comprobar el estado.";
           users.textContent="No se pudieron consultar las cuentas.";
           counts.textContent="No hay conteos verificados.";

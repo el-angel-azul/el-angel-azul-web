@@ -659,6 +659,27 @@ async function capture(page,name) {
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();
 
     const refresh=page.getByRole('button',{name:'Actualizar estado',exact:true});
+    const query=pool.query;
+    pool.query=function(sql,...args){
+      if(typeof sql==='string'&&sql.includes('where u.username=any($1::text[])')) {
+        return Promise.reject(new Error('Catálogo de cuentas indisponible en esta prueba'));
+      }
+      return query.call(this,sql,...args);
+    };
+    try {
+      await refresh.click();
+      await users.getByText('No se pudieron consultar las cuentas.',{exact:true}).waitFor();
+      await page.locator('[data-system-field="cuentas"]').getByText('Sin verificar',{exact:true}).waitFor();
+      assert.equal(await status.innerText(),'Base verificada');
+      assert.ok(Number(await groups.innerText())>0);
+      assert.equal(await numberState.innerText(),'Configurada');
+    } finally {
+      pool.query=query;
+    }
+    await refresh.click();
+    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})})
+      .getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
+
     await page.route('**/api/admin/estado-sistema',route=>route.abort());
     try {
       await refresh.click();

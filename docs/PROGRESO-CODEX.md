@@ -932,3 +932,7 @@ P-18 ahora comprueba el aviso con una adhesión ficticia aprobada y una cuota co
 ### Pago de mora, rehabilitación y Liberados
 
 M-06 verifica en Chromium y PostgreSQL temporal que el cobro de una cuota vencida mantiene al pasajero visible como pendiente de rehabilitación. Atención recibe 403 al intentar rehabilitar. Después de que Caja rehabilita, los demás casos conservan su estado y el cupo ya asignado permanece vigente. Falta confirmar las reglas comerciales de elegibilidad.
+
+### Diagnóstico de Configuración ante una falla parcial
+
+A-09 conserva la verificación de la base, los conteos y las reglas cuando falla la consulta de cuentas. El panel indica que las cuentas están sin verificar y retoma la consulta al actualizar. Pasaron los 86 escenarios de la suite del panel en Chromium y las 20 pruebas de cuentas, perfiles y permisos en PostgreSQL temporal.
