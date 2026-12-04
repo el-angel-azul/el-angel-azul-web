@@ -2,6 +2,24 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const inventorySql=readFileSync(join(__dirname,'../docs/COTEJO-ESQUEMA-0052-0077.sql'),'utf8');
+async function inventory(pool) {
+  const client=await pool.connect();
+  try {
+    await client.query('begin read only');
+    const {rows}=await client.query(inventorySql);
+    await client.query('commit');
+    return rows;
+  } catch(error) {await client.query('rollback');throw error;}
+  finally {client.release();}
+}
+function assertComplete(rows) {
+  assert.equal(new Set(rows.map(row=>row.version)).size,26);
+  assert.equal(rows.length,91);
+  assert.deepEqual(rows.filter(row=>!row.presente),[]);
+}
 const {crearPoolLocal}=require('./helpers/pglite-pool');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
 const db=require('../lib/db');
@@ -136,11 +154,14 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
-test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',{
-  skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
-},async()=>{
-  const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
+test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',async()=>{
+  const native=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
+  const pool=native?await require('./helpers/postgres-local').crearPostgresLocal({hasta:51}):await crearPoolLocal({hasta:51});
+  let restored;
   try {
+    const before=await inventory(pool);
+    assert.equal(new Set(before.map(row=>row.version)).size,26);
+    assert.deepEqual(before.filter(row=>row.presente),[]);
     db.__test.setPool(pool);
     await seedStudentDemo(pool,{withDeparture:true});
     const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
@@ -175,6 +196,8 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
     await pool.migrate();
+    const upgradedInventory=await inventory(pool);
+    assertComplete(upgradedInventory);
     const {rows:[migratedLiquidation]}=await pool.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id]);
     assert.deepEqual(migratedLiquidation,{
       ...oldLiquidation,salida_al_preparar:null,dias_hasta_salida_al_preparar:null
@@ -229,7 +252,41 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       {relname:'consultas_turismo',relrowsecurity:true},
       {relname:'contactos_colegios',relrowsecurity:true},{relname:'sucursales',relrowsecurity:true}
     ]);
+    // Inventario de solo lectura: una presencia con definición diferente tampoco pasa.
+    const tampering=[
+      ["alter table sucursales disable trigger trg_sucursales_updated_at",'trigger','sucursales.trg_sucursales_updated_at'],
+      ["update pg_catalog.pg_index set indisvalid=false where indexrelid='public.reenvios_ficha_por_ficha'::regclass",'índice','reenvios_ficha_por_ficha'],
+      [["alter table liquidaciones_baja drop constraint liquidacion_baja_fecha_salida_completa",
+        "alter table liquidaciones_baja add constraint liquidacion_baja_fecha_salida_completa check ((salida_al_preparar is null)=(dias_hasta_salida_al_preparar is null)) not valid"],'restricción','liquidaciones_baja.liquidacion_baja_fecha_salida_completa'],
+      [["alter table numeracion_estudiantil drop constraint numeracion_paso_grupal_check",
+        "alter table numeracion_estudiantil add constraint numeracion_paso_grupal_check check (paso>0)"],'restricción','numeracion_estudiantil.numeracion_paso_grupal_check'],
+      ["alter table reenvios_ficha alter column actor type varchar(100)",'columna','reenvios_ficha.actor'],
+      ["create or replace function proteger_identidad_administrativa() returns trigger language plpgsql as $$ begin return new; end $$",'función','proteger_identidad_administrativa()']
+    ];
+    for(const [sql,tipo,objeto] of tampering) {
+      const client=await pool.connect();
+      try {
+        await client.query('begin');
+        for(const statement of Array.isArray(sql)?sql:[sql]) await client.query(statement);
+        const {rows}=await client.query(inventorySql);
+        assert.equal(rows.find(row=>row.tipo===tipo&&row.objeto===objeto)?.presente,false,`${tipo}: ${objeto}`);
+      } finally {await client.query('rollback');client.release();}
+      assert.deepEqual(await inventory(pool),upgradedInventory);
+    }
+    restored=native?pool.restoreCopy():await crearPoolLocal({copia:await pool.copiaLocal()});
+    assert.equal(restored.migrate,undefined,'restaurar no migra la copia automáticamente');
+    const restoredInventory=await inventory(restored);
+    assert.deepEqual(restoredInventory,upgradedInventory);
+    assertComplete(await inventory(restored));
+    db.__test.setPool(restored);
+    assert.deepEqual(await accounts.summary(id),oldAccount);
+    assert.deepEqual((await restored.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id])).rows,[migratedLiquidation]);
+    assert.deepEqual((await restored.query('select arqueo from caja_sesiones where id=$1',[shift])).rows,[oldShift]);
+    assert.deepEqual((await restored.query('select tipo,monto_centavos::text from caja_egresos where id=$1',[expense])).rows,[oldExpense]);
+    assert.equal((await restored.query('select * from autorizaciones_lista_contingente where id=$1',[listId])).rows.length,1);
+    assert.deepEqual(await inventory(pool),upgradedInventory,'restaurar no altera el original');
   } finally {
+    if(!native) await restored?.close();
     await pool.close();
   }
 });
