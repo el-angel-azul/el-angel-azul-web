@@ -24,6 +24,18 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
       id:randomUUID(),pasajeroId,fecha:'2027-07-10',monto:'50',medio:'efectivo',
       concepto:'Cobro ficticio de restauración',cajaSesionId:turno.id
     },'admin');
+    const {pago:transferencia}=await ledger.create({
+      id:randomUUID(),pasajeroId,fecha:'2027-07-10',monto:'25',medio:'transferencia',
+      concepto:'Transferencia ficticia de restauración',cajaSesionId:turno.id
+    },'admin');
+    const datosBancarios={
+      pagoId:transferencia.id,cuenta:'BANCO-FICTICIO',referencia:'RESTAURACION-001',
+      moneda:'ARS',monto:'25',fechaAcreditacion:'2027-07-10'
+    };
+    await cash.reconcile(datosBancarios,'admin');
+    const conciliaciones=await cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
+    assert.equal(conciliaciones.transferencias.length,1);
+    assert.equal(conciliaciones.resumen[0].centavos,'2500');
     const cierre=await cash.close({sesionId:turno.id,contado:{ARS:'149'}},'admin');
     const cuenta=await accounts.summary(pasajeroId,'2027-07-10');
     const {destinatarios}=await portal.targets(pasajeroId);
@@ -57,6 +69,14 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     const movimiento=await ledger.receipt(pago.id);
     assert.equal(movimiento.caja_sesion_id,turno.id);
     assert.equal(Buffer.from(await generate(movimiento)).subarray(0,5).toString(),'%PDF-');
+    const movimientosRestaurados=()=>cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
+    assert.deepEqual(await movimientosRestaurados(),conciliaciones);
+    assert.equal((await cash.reconcile(datosBancarios,'admin')).pago_id,transferencia.id);
+    assert.deepEqual(await movimientosRestaurados(),conciliaciones);
+    const {rows:[eventosTransferencia]}=await restaurado.query(`
+      select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='conciliar_transferencia'`,[transferencia.id]);
+    assert.equal(eventosTransferencia.n,1);
     const identidad=await portal.session(sesion);
     assert.equal(identidad.responsable_id,tutor.id);
     await portal.owns(identidad,pasajeroId);
