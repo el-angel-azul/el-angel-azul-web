@@ -109,6 +109,26 @@ test('omitir perfil conserva la asignación y quitarla recupera el rol del entor
   assert.equal((await (await request('/api/admin/comercial')).json()).vendedores.includes('agente2'),false);
 });
 
+test('un cambio de perfil persistido fuera del servidor de la sesión invalida su acceso',async()=>{
+  const original=await account('agente2');
+  const cashier=await login('agente2');
+  assert.equal((await request('/api/admin/caja',undefined,cashier.cookie)).status,200);
+  const configured={usuario:'agente2',nombre:original.nombre,perfil:'caja',configurada:true};
+  const changed=await users.save('agente2',{
+    nombre:original.nombre,activo:true,perfil:'vendedor',version:original.version
+  },configured,'admin');
+  try {
+    assert.equal((await request('/api/admin/caja',undefined,cashier.cookie)).status,401);
+    const seller=await login('agente2');
+    assert.equal((await request('/api/admin/comercial',undefined,seller.cookie)).status,200);
+    assert.equal((await request('/api/admin/caja',undefined,seller.cookie)).status,403);
+  } finally {
+    await users.save('agente2',{
+      nombre:original.nombre,activo:true,perfil:null,version:changed.cuenta.version
+    },configured,'admin');
+  }
+});
+
 test('la migración preserva metadatos previos y el esquema anterior permite ingresar con el perfil del servidor',async()=>{
   const prior=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
     ? await require('./helpers/postgres-local').crearPostgresLocal({hasta:72}) : await require('./helpers/pglite-pool').crearPoolLocal();

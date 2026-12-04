@@ -861,3 +861,9 @@ usuarios. Dos roles ficticios sin privilegios de propietario, con permisos
 temporales de consulta y actualización, no vieron ni modificaron filas.
 Los roles y permisos de prueba se revirtieron al terminar la transacción.
 Pasaron las cuatro pruebas de perfiles en PostgreSQL temporal.
+
+La API también invalida una sesión previa cuando el perfil cambia por una
+escritura persistida fuera de su propio controlador HTTP. Tras ingresar
+con una sesión nueva, el usuario ficticio de Caja pasó a Comercial y
+recibió 403 al intentar abrir Caja. Pasaron las cinco pruebas de perfiles
+en PostgreSQL temporal.
