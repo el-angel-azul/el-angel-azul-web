@@ -713,6 +713,8 @@ async function capture(page,name) {
     if(await menuToggle.getAttribute('aria-expanded')==='false') await menuToggle.click();
     if(await configuration.getAttribute('open')===null) await configuration.locator('summary').click();
     await configuration.getByRole('link',{name:'Importaciones',exact:true}).click();
+    await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
+    await page.getByRole('link',{name:'Ver lotes aplicados',exact:true}).click();
     await page.getByRole('heading',{name:'Historial de importaciones locales'}).waitFor();
     await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4'}).waitFor();
     assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido/);
