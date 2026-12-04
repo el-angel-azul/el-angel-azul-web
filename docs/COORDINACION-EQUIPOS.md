@@ -435,7 +435,7 @@ las cinco suites relacionadas con #83 están registrados en la auditoría.
 La cuarta etapa integró el alta de identidades (0074), el catálogo bancario (0075) y la prueba integral de los tres formatos históricos. A-05 quedó verificada en local. Las cuentas del dueño, las fuentes originales y la definición de los perfiles adicionales conservan sus pasos de configuración y aceptación.
 
 
-### Quinta etapa local paralela en curso
+### Quinta etapa local paralela integrada
 
 Base de código 1064dfb. La documentación consolidada quedó en d823a12.
 La demo de entrega usa una copia fija y no recibe cambios en caliente.
@@ -444,7 +444,7 @@ La demo de entrega usa una copia fija y no recibe cambios en caliente.
 |---|---|---|
 | Históricos | agustin/importaciones-panel-local | API y UI de ensayo histórico local, adaptador de copia y pruebas; enlaces mínimos en server.js, app.js y admin-navigation.js |
 | Administración | agustin/reenvio-idempotente | Reenvío manual de ficha con intento estable, módulo de correo, migración 0076 y pruebas; endpoint específico y handler de reenvío |
-| Finanzas | Copia propia desde 1064dfb | Reproducción de concurrencia de Liberados frente a cobros; lib/student-benefits.js y pruebas específicas |
+| Finanzas | agustin/liberados-concurrencia | Reproducción de concurrencia de Liberados frente a cobros; lib/student-benefits.js y pruebas específicas |
 | Coordinación | agustin/paralelo-etapa2 | Documentación, integración revisada y demo congelada |
 
 Cada aporte se integra después de revisar su diff y sus pruebas. No se
@@ -462,3 +462,16 @@ Criterios de la quinta etapa:
   después se corrige si la evidencia lo confirma, sin definir otra regla.
 - Los cierres se acreditan con pruebas específicas, regresión consolidada,
   navegación Chrome y actualización de las 251 filas originales.
+
+La quinta etapa reunió importaciones a898b87, reenvío ca5060a, Liberados
+75c1df5 y supervisión de mora 3ea21f9. La integración revisó los puntos
+compartidos de servidor, rutas y menú. Conserva los cambios de 6c30983
+sin alterar su copia de origen. La única migración nueva es 0076 y solo
+se ensayó con bases ficticias. La regresión conjunta se registra en la
+auditoría vigente antes de congelar una nueva demo.
+
+La regresión consolidada de 89e803d aprobó 439 casos generales, 37 de
+PostgreSQL temporal y 29 suites Chrome. Las omisiones del modo general
+están cubiertas por PostgreSQL. La demo fija de esta etapa está en
+http://localhost:50568/admin/. Se conservan los 251 requisitos y sus
+pendientes de reglas y aceptación de fuentes originales.

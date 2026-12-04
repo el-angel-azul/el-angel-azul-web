@@ -9,12 +9,12 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-El código consolidado hasta 1064dfb pasó 423 pruebas generales, 22 pruebas
-separadas de PostgreSQL temporal y 26 suites de Chrome. Las migraciones
-0001–0075 se ensayaron únicamente con datos ficticios. La demo congelada
-`d823a12` está en http://localhost:57161/admin/. La etapa siguiente se
-implementa y prueba en worktrees separados; aún no se declara entregada.
-No se modificaron producción ni datos reales en estas etapas locales.
+El código consolidado 89e803d pasó 439 pruebas generales, 37 pruebas
+separadas de PostgreSQL temporal y 29 suites de Chrome. Los ocho casos
+omitidos por el modo general se ejecutaron en la tanda PostgreSQL. Las
+migraciones 0001–0076 se ensayaron únicamente con datos ficticios. La demo
+congelada está en http://localhost:50568/admin/. No se modificaron
+producción ni datos reales en estas etapas locales.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -1642,3 +1642,79 @@ abiertas de la otra copia.
 La matriz conserva las 251 funcionalidades originales y registra 210
 verificadas, 36 parciales y 5 faltantes. Las migraciones 0074 y 0075 se
 aplicaron exclusivamente en las bases temporales de prueba.
+
+
+### Quinta etapa paralela: importaciones y consistencia de los reintentos
+
+Se integraron los aportes a898b87 (ensayo de importaciones), 75c1df5
+(concurrencia de Liberados), ca5060a (reenvío manual) y 3ea21f9
+(supervisión de mora) en la rama local de entrega. También se conservó la
+punta 6c30983 de la otra copia, incluidos reportes, plantillas, consultas de
+cuentas conciliadas y la prueba de avisos de mora. Los conflictos se
+resolvieron en la rama de entrega, sin modificar los worktrees de origen.
+
+Configuración → Importaciones recibe un XLS/XLSX o cuatro CSV y ensaya en
+otra instancia PGlite. Una instantánea de la demo espera el commit o
+rollback de las operaciones en curso. Solo Administración accede; un pool
+PostgreSQL sin copiaLocal rechaza el ensayo. Se reutilizan la plantilla,
+el lector y el aplicador previos. Los originales no se modifican. Se
+verificaron fechas de Excel de 1900 y 1904 con seriales explícitos y zona
+Asia/Tokyo, evitando desplazamientos de día en el transporte. Una falla
+posterior conserva la copia descargable del último lote conciliado.
+
+La revisión de Liberados reprodujo tres carreras reales con cobro,
+anulación e imputación. Observe y confirm bloquean primero los pasajeros
+ordenados y después el contrato; assign conserva el mismo orden. Una
+adhesión nueva entre ambas lecturas exige reconsultar con 409. Las siete
+pruebas de PostgreSQL temporal cubren además refinanciación, primera
+asignación concurrente y reintentos sin duplicar confirmaciones o eventos.
+Las reglas comerciales del beneficio permanecen pendientes.
+
+La migración 0076 registra intentos manuales de correo sin almacenar el
+cuerpo, el PDF ni credenciales. Una clave estable de proveedor, la huella
+del sobre y una reserva confirmada permiten recuperar una respuesta
+perdida o un commit fallido dentro de 23 horas. Si cambia el contenido o
+vence la ventana se requiere una decisión explícita para otro intento.
+El nonce opaco sobrevive a la sesión vencida del mismo usuario y se borra
+al cerrar sesión explícitamente o ingresar con otra cuenta. Un resultado
+automático anterior queda en Auditoría sin tapar el último manual. La
+compatibilidad sin 0076 se probó. Todo correo de prueba usó un transporte
+simulado; no se activaron envíos reales.
+
+Configuración también consulta el estado y resumen real del observador de
+mora de esa instancia, con fechas de Córdoba, contadores y errores seguros.
+El diagnóstico se reinicia con el servidor y lo aclara en pantalla. No se
+alteraron el intervalo, el flag, la rehabilitación ni los recargos.
+
+La aceptación de originales y las reglas del dueño conservan sus estados
+pendientes. Esta etapa no acredita migraciones, correo ni datos de
+producción.
+
+
+#### Evidencia consolidada de la quinta etapa
+
+Código verificado: 89e803d, integrado en agustin/paralelo-etapa2.
+
+- `npm run check`: 447 casos, 439 aprobados, 8 omitidos en el modo general,
+  cero fallos. Los ocho casos condicionados a PostgreSQL se ejecutaron en
+  la tanda separada.
+- PostgreSQL temporal: 37/37, incluyendo restauración/migraciones,
+  identidades, perfiles, bancos, las siete carreras de Liberados y los ocho
+  escenarios de reenvío. Sin omisiones ni fallos.
+- `npm run test:e2e`: 29/29 suites Chrome, incluido el mismo grupo ficticio
+  desde Colegio hasta cierre del viaje, PDF y portal.
+- Demo fija: http://localhost:50568/admin/, copia
+  `/private/tmp/eaa-demo-entrega-etapa5` desde 89e803d. Usuarios, bancos,
+  Importaciones y Plantillas abren sin errores de página. Importaciones
+  también se revisó en 390 px sin desbordamiento.
+
+Logs reproducibles de esta sesión: /private/tmp/eaa-etapa5-check.log,
+/private/tmp/eaa-etapa5-postgres.log y /private/tmp/eaa-etapa5-chrome.log.
+Las capturas están en /private/tmp/eaa-etapa5-demo-importaciones-1440.png
+y /private/tmp/eaa-etapa5-demo-importaciones-390.png.
+
+La matriz mantiene 251 requisitos: 210 verificados en local, 36 parciales y
+5 sin implementar. Se conserva su orden y denominación originales. Las
+migraciones 0001–0076 son consecutivas y solo se ensayaron en bases
+ficticias. No hay autorización implícita para publicar esta entrega ni
+para aplicar reglas o escrituras en datos reales.

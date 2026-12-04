@@ -70,3 +70,20 @@
 | Liberados | Se proyectan por contrato. La confirmación exige la revisión vigente y la asignación queda registrada. [Verificación de reglas y asignación](../scripts/student-benefits.test.js) | Confirmar umbrales y efecto financiero por contrato |
 | Documentación y control previo al viaje | Los requisitos publicados se comparan con la documentación del pasajero. El padrón operativo refleja pendientes y el estado del pasajero. [Información contractual](../scripts/contract-information.test.js) y [control previo](../scripts/e2e/operaciones.e2e.js) | Validar requisitos y formatos con el equipo operativo |
 | Reportes | Los informes comerciales, financieros y operativos consultan los registros guardados y aplican filtros de acceso. [Comercial y contratos](../scripts/attention.test.js), [Caja](../scripts/cash-register.test.js) y [Operaciones](../scripts/e2e/operaciones.e2e.js) | Conciliar contra los registros históricos y reportes de la agencia |
+
+
+## Quinta etapa paralela local
+
+La entrega de código 89e803d conserva los criterios anteriores y el mismo
+grupo ficticio hasta su cierre. Regresión general: 439 aprobadas; ocho
+casos condicionados cubiertos por el ensayo separado de PostgreSQL
+temporal, que aprobó 37/37. Chrome: 29/29 suites. Incluye Importaciones
+en copia local con recuperación del último resultado, Liberados frente
+a operaciones concurrentes, reenvío manual tras respuesta perdida y
+sesión vencida, y diagnóstico del observador de mora. El correo se simuló.
+
+La demo http://localhost:50568/admin/ usa una copia fija y datos ficticios.
+No acredita reglas comerciales sin confirmar, históricos oficiales, DNS,
+servicios externos ni preparación aceptada para producción. La evidencia
+y los bloqueos siguen en AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md y
+DECISIONES-PENDIENTES.md.
