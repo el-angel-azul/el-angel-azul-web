@@ -82,6 +82,40 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal((await selling.request.get(directory)).status(),403);
     assert.equal(await pool.query('select 1 from pagos_manuales').then(result=>result.rows.length),0);
     console.log('ok | Producto reutilizado por Operaciones, reserva limitada a paquetes de Turismo y permisos por perfil');
+
+    // Iguazú: cupo 2, una reserva confirmada de 2 plazas y una pendiente de 2.
+    await page.goto(base+'/admin/#/admin/turismo');
+    await page.locator('[data-admin-unit=tradicional][aria-current]').waitFor();
+    const views=[
+      ['inicio','Dashboard general',async main=>{
+        const card=label=>main.locator('article').filter({hasText:label}).locator('strong');
+        assert.equal(await card('Paquetes activos').innerText(),'1');
+        assert.equal(await card('Reservas pendientes').innerText(),'1');
+        assert.equal(await card('Plazas confirmadas').innerText(),'2');
+      }],
+      ['paquetes','Destinos',async main=>assert.deepEqual(
+        await main.getByRole('row').filter({hasText:'Iguazú'}).getByRole('cell').allTextContents(),['Iguazú','1','2','2'])],
+      ['paquetes','Disponibilidad',async main=>assert.deepEqual(
+        await main.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'}).getByRole('cell').allTextContents(),
+        ['Paquete ficticio Iguazú','Iguazú','Disponible','2','2','2','0'])],
+      ['operaciones','Próximas salidas',async main=>main.getByText('No hay paquetes activos con salida próxima.').waitFor()],
+      ['reportes','Reservas',async main=>assert.deepEqual(
+        await main.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'}).getByRole('cell').allTextContents(),
+        ['Paquete ficticio Iguazú','Iguazú','2','2'])]
+    ];
+    for (const [category,label,check] of views) {
+      const group=menu.locator('[data-admin-category='+category+']');
+      if(!await group.evaluate(node=>node.open)) await group.locator('summary').click();
+      await group.getByRole('link',{name:label,exact:true}).click();
+      const main=page.locator('[data-tourism-overview]');
+      await main.getByRole('heading',{level:1,name:label,exact:true}).waitFor();
+      await main.locator('[role=status]').waitFor({state:'detached'});
+      await check(main);
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' sin scroll lateral');
+      await page.setViewportSize({width:1440,height:900});
+    }
+    console.log('ok | Dashboard, destinos, disponibilidad, próximas salidas y reporte de reservas del tradicional');
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));

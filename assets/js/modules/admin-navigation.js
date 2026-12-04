@@ -72,11 +72,11 @@ export const navigation = {
     ]]
   ],
   tradicional: [
-    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general']]],
+    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general', '/admin/turismo?vista=resumen', general]]],
     ['paquetes', 'Paquetes turísticos', 'flight', [
       ['Catálogo de paquetes', '/admin/turismo', general],
-      ['Destinos'],
-      ['Disponibilidad']
+      ['Destinos', '/admin/turismo?vista=destinos', general],
+      ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [
       ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],
@@ -86,11 +86,11 @@ export const navigation = {
       ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
-      ['Próximas salidas'], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
+      ['Próximas salidas', '/admin/turismo?vista=salidas', general], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
     ]],
     ['reportes', 'Reportes', 'reports', [
       ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],
-      ['Reservas'],
+      ['Reservas', '/admin/turismo?vista=informe-reservas', general],
       ['Cobranzas', '/admin/caja?unidad=turismo&panel=cierres', cash]
     ]]
   ]

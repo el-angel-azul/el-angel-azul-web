@@ -9360,7 +9360,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=5");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=6");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9397,6 +9397,16 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           const directoryView = currentHashParams().get("vista");
+          if (["/admin/turismo","/admin-turismo"].includes(path) &&
+              ["resumen","destinos","disponibilidad","salidas","informe-reservas"].includes(directoryView)) {
+            const [{mountTourismOverview}] = await Promise.all([import("./modules/tourism-overview.js?v=1"), loadAttentionResources()]);
+            if (!isCurrent()) return;
+            const root = document.getElementById("app");
+            root.innerHTML = renderAdminShell("turismo", '<section class="admin-turismo-panel attention" data-tourism-overview></section>');
+            bindAdminShell();
+            await mountTourismOverview(root.querySelector("[data-tourism-overview]"),directoryView);
+            return;
+          }
           if ((path === "/admin/comercial" && directoryView === "productos") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores"].includes(directoryView))) {
             const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=1"), loadAttentionResources()]);

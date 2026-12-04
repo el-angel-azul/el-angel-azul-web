@@ -12,7 +12,8 @@ auditoría del 04/12 contra el plan maestro.
 | Id provisorio | Tarea | Estado | Evidencia |
 |---|---|---|---|
 | B-01 | Operaciones: Transporte, Hotelería y Coordinadores con vistas reales | Hecho | `academic.test.js`, `operaciones.e2e.js` 4/4 |
-| B-02 | Turismo tradicional: dashboard, destinos, disponibilidad, consultas, próximas salidas, pasajeros, reporte de reservas | Pendiente | — |
+| B-02 | Turismo tradicional: dashboard, destinos, disponibilidad, próximas salidas, reporte de reservas | Hecho | `tourism-overview.test.js`, `business-directory.e2e.js` |
+| B-02b | Turismo tradicional: consultas y pasajeros | Requiere migración; coordinar número con A | — |
 | B-03 | Configuración: pantallas sin función (sucursales, medios de pago, cuentas financieras, plantillas, automatizaciones, importaciones) | Pendiente; varias son compartidas con A | — |
 | B-04 | Buscador global del panel | Pendiente | — |
 | B-05 | Ancho de Pasajeros a 1920 px: doble render del shell al cargar | Pendiente | — |
@@ -24,3 +25,8 @@ auditoría del 04/12 contra el plan maestro.
   alojamiento y coordinación de la última revisión logística y acepta
   `sin=transporte|alojamiento|coordinacion`. Sin migración. Menú con las tres
   rutas. 356/356 Node; `admin-workspace`, `operaciones` y `academico` en Chrome.
+- 04/12: B-02. `GET /api/admin/turismo/resumen` (admin y agencia) deriva
+  paquetes activos, disponibilidad, destinos y totales de `viajes`,
+  `viajes_turismo_detalle` y `reservas_turismo`. Sin migración. Nuevo módulo
+  `tourism-overview.js` y cinco opciones del menú tradicional. 357/357 Node,
+  22/22 suites de Chrome.

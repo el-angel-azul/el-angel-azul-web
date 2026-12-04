@@ -49,6 +49,10 @@ En pantallas pequeñas el menú empieza plegado.
   La Caja compartida conserva el historial de cierres por unidad.
   Reservas registra cliente, contacto y plazas vinculadas al paquete.
   Proveedores mantiene el directorio de contactos y servicios.
+  Dashboard general, Destinos, Disponibilidad, Próximas salidas y el
+  reporte de Reservas leen `/api/admin/turismo/resumen`, que deriva
+  todo de los paquetes activos y sus reservas: las pendientes no ocupan
+  cupo y un paquete sin cupo cargado no muestra plazas libres.
 - **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
   llevan a la información disponible en Estado del sistema. Las
   asignaciones de perfiles siguen en la configuración del servidor.
@@ -56,8 +60,8 @@ En pantallas pequeñas el menú empieza plegado.
 
 ## Submódulos pendientes
 
-- **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
-  consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
+- **Tradicional.** Consultas y pasajeros: requieren un modelo propio (migración a
+  coordinar). La disponibilidad de cada paquete se edita en el catálogo.
 - **Configuración.** Pantallas para sucursales, medios de pago, cuentas
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
