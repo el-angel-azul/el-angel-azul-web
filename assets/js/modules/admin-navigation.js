@@ -99,7 +99,7 @@ export const navigation = {
 export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Usuarios', settings + '?vista=usuarios', admin],
   ['Roles y permisos', settings + '?vista=perfiles', admin],
-  ['Sucursales'],
+  ['Sucursales', settings + '?vista=sucursales', admin],
   ['Numeraciones', settings + '?vista=numeraciones', admin],
   ['Medios de pago'],
   ['Cuentas financieras'],

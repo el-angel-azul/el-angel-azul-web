@@ -33,6 +33,8 @@ Los cambios compatibles del #83 se incorporan en desarrollo. Los cuatro archivos
 
 ### Migraciones y bloqueos
 
+- `0054_sucursales.sql` agrega el directorio de Configuración. Verificada en PostgreSQL temporal local.
+
 - `0053_tipo_egreso_caja.sql` agrega los tipos gasto y retiro al registro de egresos. Verificada solo en bases locales.
 
 - `0052_cierre_contingentes.sql` reservada para el cierre de Operaciones. Agrega fecha y autor del cierre a `public.contingentes` y una restricción de consistencia. Depende del esquema hasta 0051. Verificada en PGlite. Sigue pendiente en producción. Franco es responsable del flujo operativo y Codex coordina la secuencia de migración.
@@ -69,7 +71,7 @@ Los identificadores se basan en la sección y posición de la matriz integral. L
 | A-05 | Arquitectura general | Usuarios | Codex | PARCIAL | P1 | 0001 · admin_usuarios, eventos_administrativos | admin-navigation.js; /admin/configuracion · server.js; lib/admin-audit.js | Usuarios comprobada con datos ficticios y roles correspondientes | admin-role-matrix |
 | A-06 | Arquitectura general | Roles | Codex | PARCIAL | P1 | 0001 · admin_usuarios, eventos_administrativos | admin-navigation.js; /admin/configuracion · server.js; lib/admin-audit.js | Roles comprobada con datos ficticios y roles correspondientes | admin-role-matrix |
 | A-07 | Arquitectura general | Permisos | Codex | COMPLETA Y VERIFICADA | P1 | 0001 · admin_usuarios, eventos_administrativos | admin-navigation.js; /admin/configuracion · server.js; lib/admin-audit.js | Comprobar permisos con datos ficticios y permisos del flujo | admin-role-matrix |
-| A-08 | Arquitectura general | Sucursales | Codex | NO IMPLEMENTADA | P1 | Alcance y permisos del módulo | Módulo por implementar | Sucursales comprobada con datos ficticios y roles correspondientes | Prueba funcional del criterio pendiente |
+| A-08 | Arquitectura general | Sucursales | Codex | COMPLETA Y VERIFICADA | P1 | 0054 · sucursales | /admin/configuracion?vista=sucursales · lib/business-directory.js | Sucursales comprobada con datos ficticios y roles correspondientes | business-directory.e2e.js con PostgreSQL temporal · Alta, edición, inactivación, búsqueda, permisos de Administración y auditoría. Conflictos y duplicados verificados. |
 | A-09 | Arquitectura general | Configuración general | Codex | PARCIAL | P1 | 0001 · admin_usuarios, eventos_administrativos | admin-navigation.js; /admin/configuracion · server.js; lib/admin-audit.js | Configuración general comprobada con datos ficticios y roles correspondientes | admin-role-matrix |
 | A-10 | Arquitectura general | Auditoría | Codex | COMPLETA Y VERIFICADA | P1 | 0001 · admin_usuarios, eventos_administrativos | admin-navigation.js; /admin/configuracion · server.js; lib/admin-audit.js | Auditoría comprobada con datos ficticios y roles correspondientes | admin-workspace.e2e.js · consulta, filtro y enlace desde ficha |
 | A-11 | Arquitectura general | Buscador global | Claude Code | NO IMPLEMENTADA | P1 | Alcance y permisos del módulo | Módulo por implementar | Buscador global comprobada con datos ficticios y roles correspondientes | Prueba funcional del criterio pendiente |

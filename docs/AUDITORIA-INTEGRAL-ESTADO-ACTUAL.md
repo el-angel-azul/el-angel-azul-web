@@ -526,3 +526,14 @@ de Caja cuando existe. El detalle y el resumen comparten los criterios
 de suma y una lectura consistente de la base. La prueba usa una baja y
 una devolución ficticias. La matriz conserva 161 verificadas, 81 parciales
 y 9 faltantes.
+
+### Directorio de sucursales
+
+Configuración incorpora Sucursales para Administración. El directorio
+permite alta, edición, búsqueda e inactivación y registra la autoría. La
+prueba de navegador comprobó persistencia, filtros, permisos, conflictos
+de edición y duplicados en PostgreSQL temporal. El alta de sucursales
+es un directorio compartido; la asignación de operaciones y turnos se
+definirá cuando exista una regla de negocio. La migración 0054 quedó
+verificada en local. La matriz queda en 162 verificadas, 81 parciales
+y 8 faltantes.

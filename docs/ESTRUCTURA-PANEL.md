@@ -50,6 +50,7 @@ En pantallas pequeñas el menú empieza plegado.
 - **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
   llevan a la información disponible en Estado del sistema. Las
   asignaciones de perfiles siguen en la configuración del servidor.
+  Sucursales permite cargar, editar e inactivar domicilios y contactos.
   Auditoría conserva su consulta y filtros.
 
 ## Submódulos pendientes
@@ -58,7 +59,7 @@ En pantallas pequeñas el menú empieza plegado.
   se registran por salida.
 - **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
   consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
-- **Configuración.** Pantallas para sucursales, medios de pago, cuentas
+- **Configuración.** Pantallas para medios de pago, cuentas
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 

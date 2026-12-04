@@ -12,7 +12,8 @@ const {createAppServer}=require('../../server');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 
 (async()=>{
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -33,7 +34,8 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     const payloads=[
       ['comercial','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
       ['ventas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
-      ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios']
+      ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios'],
+      ['configuracion','Sucursales','sucursal',{nombre:'Sucursal ficticia',localidad:'Corrientes',domicilio:'Calle de prueba 120',email:'sucursal@example.com'},'inactivo','Inactivo','Sucursal ficticia']
     ];
     for (const [category,label,item,fields,state,stateLabel,name] of payloads) {
       if(item==='reserva') await page.locator('[data-admin-unit=tradicional]').click();
@@ -60,6 +62,21 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       await page.setViewportSize({width:1440,height:900});
       console.log('ok | '+label+' accesible desde el menú, permite alta y edición, y conserva los datos al recargar');
     }
+    const branchPath=base+'/api/admin/configuracion/sucursales';
+    const {rows:[branch]}=await (await context.request.get(branchPath+'?q=Corrientes&estado=inactivo')).json();
+    assert.equal(branch.domicilio,'Calle de prueba 120');
+    const writeBranch=body=>context.request.post(branchPath,{headers:{Origin:base},data:body});
+    assert.equal((await writeBranch({...branch,domicilio:'Nueva dirección ficticia'})).status(),200);
+    assert.equal((await writeBranch({...branch,domicilio:'Una edición desactualizada'})).status(),409);
+    const duplicate={...branch,id:require('node:crypto').randomUUID(),nombre:branch.nombre.toUpperCase()};
+    delete duplicate.version;
+    assert.equal((await writeBranch(duplicate)).status(),409);
+    assert.equal((await writeBranch({...duplicate,nombre:'Otra sede',email:'invalido'})).status(),400);
+    const {rows:[updatedBranch]}=await (await context.request.get(branchPath)).json();
+    assert.equal(updatedBranch.domicilio,'Nueva dirección ficticia');
+    const {rows:[branchAudit]}=await pool.query(
+      "select count(*)::int as n from eventos_administrativos where entidad='sucursales' and entidad_id=$1",[branch.id]);
+    assert.equal(branchAudit.n,3);
     const products=await context.request.get(base+'/api/admin/comercial/productos');
     assert.equal(products.status(),200);
     const [product]=(await products.json()).rows;
@@ -80,6 +97,8 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);
     assert.equal((await selling.request.post(base+'/api/admin/comercial/productos',{headers:{Origin:base},data:{}})).status(),403);
     assert.equal((await selling.request.get(directory)).status(),403);
+    assert.equal((await selling.request.get(branchPath)).status(),403);
+    assert.equal((await selling.request.post(branchPath,{headers:{Origin:base},data:duplicate})).status(),403);
     assert.equal(await pool.query('select 1 from pagos_manuales').then(result=>result.rows.length),0);
     console.log('ok | Producto reutilizado por Operaciones, reserva limitada a paquetes de Turismo y permisos por perfil');
   } finally {

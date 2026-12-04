@@ -22,6 +22,14 @@ const modules = {
     columns:[['cliente','Cliente'],['paquete','Paquete'],['telefono','Teléfono'],['plazas','Plazas']],
     states:['pendiente','confirmada','cancelada']
   },
+  sucursales: {
+    title:'Sucursales', item:'sucursal', path:'/admin/configuracion',
+    intro:'Administrá los domicilios y contactos de las sucursales de la agencia.',
+    fields:[['nombre','Nombre',150,true],['localidad','Localidad',100,true],['domicilio','Domicilio',200,true],
+      ['telefono','Teléfono','tel'],['email','Correo','email']],
+    columns:[['nombre','Sucursal'],['localidad','Localidad'],['domicilio','Domicilio'],['telefono','Teléfono'],['email','Correo']],
+    states:['activo','inactivo']
+  },
   proveedores: {
     title:'Proveedores', item:'proveedor', path:'/admin/turismo',
     intro:'Mantené los contactos y servicios de los proveedores de Turismo Tradicional.',

@@ -9360,7 +9360,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=4");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=5");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9398,11 +9398,12 @@ ${renderTutorReviewForm(tutor)}
           }
           const directoryView = currentHashParams().get("vista");
           if ((path === "/admin/comercial" && directoryView === "productos") ||
+              (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=1"), loadAttentionResources()]);
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
-            root.innerHTML = renderAdminShell(path === "/admin/comercial" ? "comercial" : "turismo",
+            root.innerHTML = renderAdminShell(path.split("/").at(-1).replace("admin-turismo","turismo"),
               '<section class="admin-turismo-panel attention" data-business-directory></section>');
             bindAdminShell();
             await mountBusinessDirectory(root.querySelector("[data-business-directory]"),directoryView,currentHashParams());
