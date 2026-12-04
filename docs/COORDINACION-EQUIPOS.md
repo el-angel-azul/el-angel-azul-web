@@ -65,6 +65,11 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
   (`3dafe7f`), su resumen en Auditoría (`be13c49`) y el CSV de Reservas
   (`9f87608`). Las verificaciones por módulo constan en la
   [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
+- La comprobación de acceso a resultados de `e24c833` se ejercita en
+  `business-directory.e2e.js` sobre la navegación integrada. Ventas abre el
+  resultado de Productos estudiantiles con el filtro vigente. La comparación
+  de listas usa la huella de identidad y estado de control, por lo que también
+  detecta cambios sin altas o bajas de pasajeros.
 
 ### Migraciones y bloqueos
 
