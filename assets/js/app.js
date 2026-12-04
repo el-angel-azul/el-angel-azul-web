@@ -8897,7 +8897,7 @@ ${renderTutorReviewForm(tutor)}
               planesOpciones.innerHTML = planes.map((plan) => `
                 <label>
                   <input type="radio" name="planPagoId" value="${escapeHtml(plan.id)}">
-                  <span><strong>${escapeHtml(plan.nombre)}</strong> · ${escapeHtml(String(plan.cuotas))} ${Number(plan.cuotas) === 1 ? "cuota" : "cuotas"}${plan.descripcion ? `<small>${escapeHtml(plan.descripcion)}</small>` : ""}</span>
+                  <span><strong>${escapeHtml(plan.nombre)}</strong> · ${escapeHtml(String(plan.cuotas))} ${Number(plan.cuotas) === 1 ? "cuota" : "cuotas"}${plan.total_centavos != null ? `<small>Total del plan: ${escapeHtml(formatAdminMoney(Number(plan.total_centavos) / 100))}</small>` : ""}${plan.descripcion ? `<small>${escapeHtml(plan.descripcion)}</small>` : ""}</span>
                 </label>
               `).join("");
               planesCargados = true;

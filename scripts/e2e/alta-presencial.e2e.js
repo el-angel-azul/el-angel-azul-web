@@ -171,7 +171,19 @@ async function run(){
     }
     await formPage.getByText(/Paso 4 de 4/).waitFor();
     assert.match(await form.locator('.ficha-wizard-summary').innerText(),new RegExp(`Revisá los datos con la familia[\\s\\S]*${document}`));
-    await form.locator('[name="planPagoId"]').first().check();
+    const enabledPlans=form.locator('[name="planPagoId"]');
+    assert.equal(await enabledPlans.count(),3);
+    const signedPlans=new Map(signedSnapshot.datos.financiaciones.map(row=>[row.id,row]));
+    for (const option of await enabledPlans.all()) {
+      const plan=signedPlans.get(await option.inputValue());
+      assert.ok(plan);
+      const price=new Intl.NumberFormat('es-AR',{style:'currency',currency:plan.moneda})
+        .format(Number(plan.total_centavos)/100);
+      const optionText=await option.locator('..').innerText();
+      assert.ok(optionText.includes(price),optionText);
+    }
+    const chosenPlanId=await enabledPlans.first().inputValue();
+    await enabledPlans.first().check();
     await form.locator('[data-ficha-signature-text]').fill('María Prueba');
     await form.locator('[name="aceptaCondiciones"]').check();
     await form.locator('[type="submit"]').click();
@@ -249,6 +261,9 @@ async function run(){
       join inscripciones i on i.id=f.inscripcion_id join cuentas_pasajeros_vigentes a using(pasajero_id)
       where f.id=$1 and f.estado_revision='aprobada'`,[submitted.id]);
     assert.equal(approved.plan_id,submitted.plan_pago_id);
+    assert.equal(approved.plan_id,chosenPlanId);
+    const chosenAccount=await require('../../lib/student-accounts').summary(approved.pasajero_id);
+    assert.equal(chosenAccount.cuenta.total_centavos,signedPlans.get(chosenPlanId).total_centavos);
     const booklet=page.getByRole('link',{name:'Descargar chequera en PDF'});
     const bookletPath=await booklet.getAttribute('href');
     const downloadBooklet=page.waitForEvent('download');

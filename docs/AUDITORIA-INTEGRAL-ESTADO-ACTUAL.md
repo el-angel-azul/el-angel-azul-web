@@ -463,3 +463,12 @@ conserva el borrador ante un error y no modifica las cuentas confirmadas.
 En Chrome y PostgreSQL temporal se probaron dos versiones, el reintento,
 el acceso sin sesión y el rechazo del perfil Caja (F-02). La matriz queda
 en 159 verificadas, 83 parciales y 9 faltantes.
+
+### Elección de financiación en la ficha de adhesión
+
+La ficha muestra el importe total configurado junto a cada plan activo
+del contrato, sin inventar importes en planes sin condiciones. En el
+circuito ficticio se cotejaron las tres opciones con la firma grupal y
+se verificó que la cuenta confirmada conserva la opción elegida y su
+precio (F-04). El número de opciones sigue dependiendo del contrato.
+La matriz queda en 160 verificadas, 82 parciales y 9 faltantes.
