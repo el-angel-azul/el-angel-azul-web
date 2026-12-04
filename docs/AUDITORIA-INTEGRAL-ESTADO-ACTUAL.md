@@ -1286,3 +1286,15 @@ del lote y concilia antes de confirmar la transacción. Las pruebas
 ficticias cubrieron repartos entre cuotas, cobros anulados, solicitudes
 concurrentes y reversión completa ante un error de datos o de auditoría.
 Pasaron 29 pruebas de históricos en esa etapa. El comando de aplicación en copia local quedó integrado luego y verificó que se pueda restaurar el respaldo generado, leer la chequera y repetir el lote sin cambios en el origen. Pasaron 32 pruebas conjuntas. Queda verificar la importación con un respaldo autorizado y datos operativos.
+
+### Gestión local de cuentas existentes
+
+Administración puede editar el nombre y habilitar o deshabilitar cuentas
+existentes. La modificación queda auditada y revoca la sesión afectada.
+La cuenta principal conserva su acceso administrativo. Los perfiles y
+las credenciales se gestionan en la configuración del servidor.
+Chrome verificó los cinco casos de Usuarios y el circuito integral. Una
+primera ejecución de Panel se interrumpió por «Route is already handled!»
+en Playwright. Al repetirla por separado aprobó los 86 casos. La
+regresión general aprobó 401 pruebas con una omitida por requerir
+PostgreSQL temporal.
