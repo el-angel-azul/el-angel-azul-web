@@ -905,3 +905,5 @@ El padrón administrativo ofrece «Ver ficha» para abrir Resumen y «Gestión a
 La pestaña «Datos y tutor» ya reúne los datos personales y de contacto, el grupo y las observaciones internas. Chrome cotejó el documento y la fecha de nacimiento ingresados en la adhesión y el correo y CUIL del tutor. Se reutilizaron los registros de personas, responsables, grupos y viajes, sin crear una segunda fuente de datos.
 
 Para Administración, la consulta de pagos de pasajeros estudiantiles con registro vinculado ahora abre «Chequera y pagos» de la ficha principal. Chrome comprobó el saldo, el cobro y el retorno al editor, además del saldo que ve el tutor en Mi viaje. Los perfiles sin acceso a Atención conservan su consulta anterior. E-15 sigue parcial por la duplicación en otras pestañas del perfil administrativo.
+
+Documentación y Acceso a Mi viaje de Administración abren sus pestañas en la ficha principal. Se mantiene la consulta anterior para perfiles sin acceso a Atención y queda pendiente llevar la ficha médica a la misma entrada administrativa con su actualización de estado.

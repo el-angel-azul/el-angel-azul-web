@@ -166,8 +166,8 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
   });
 
   await caso('Familia: ve la ficha en Mi viaje con los datos de la agencia y la corrige', async () => {
-    await page.locator('[data-pax-tab="acceso"]').click();
-    const widget = page.locator('[data-portal-access-admin]');
+    await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();
+    const widget = page.locator('[data-at-portal-access]');
     await widget.locator('[name="destinatario"]').selectOption('0'); await widget.locator('[name="verificado"]').check(); await widget.locator('[type="submit"]').click();
     await widget.locator('[data-portal-link]').waitFor(); link = await widget.locator('[data-portal-link]').inputValue();
     await client.goto(link);
@@ -196,7 +196,7 @@ async function completar(form, { alergia = 'Alergia ficticia al maní' } = {}) {
   await caso('Celular: la ficha entra en 390 y 320 px sin scroll lateral', async () => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.reload(); await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click(); await page.locator('[data-pax-tab="medica"]').click();
+      await page.goto(base+'/admin/#/admin/pasajeros'); await page.reload(); await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click(); await page.locator('[data-pax-tab="medica"]').click();
       await page.locator('.medical-form').waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.querySelector('[data-admin-pasajeros-profile]').scrollWidth <= document.querySelector('[data-admin-pasajeros-profile]').clientWidth), true, 'desborde a ' + width + ' px');
     }

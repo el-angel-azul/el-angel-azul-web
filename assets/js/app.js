@@ -5195,12 +5195,11 @@ ${renderTutorReviewForm(tutor)}
                 <p>${escapeHtml(passenger.observaciones || "Sin observaciones internas.")}</p>
               </article>
 `;
-        const paymentsHref = adminCanDelete() && passenger.pasajeroUuid
-          ? adminRouteHref("/admin/atencion?" + new URLSearchParams({
-            vista: "pasajeros", id: passenger.pasajeroUuid, seccion: "cuenta", origen: "padron"
-          }))
-          : "";
-        const pagosHtml = paymentsHref ? "" : `
+        const centralProfile = adminCanDelete() && passenger.pasajeroUuid;
+        const centralSection = (seccion) => adminRouteHref("/admin/atencion?" + new URLSearchParams({
+          vista: "pasajeros", id: passenger.pasajeroUuid, seccion, origen: "padron"
+        }));
+        const pagosHtml = centralProfile ? "" : `
               <article>
                 <span>Pagos</span>
                 <strong>${escapeHtml(payment.estadoPago)}</strong>
@@ -5226,10 +5225,9 @@ ${renderTutorReviewForm(tutor)}
 `;
         const tabs = [
           { id: "datos", label: "Datos" },
-          ...(!paymentsHref ? [{ id: "pagos", label: "Pagos" }] : []),
-          { id: "documentos", label: "Documentos" },
+          ...(!centralProfile ? [{ id: "pagos", label: "Pagos" }, { id: "documentos", label: "Documentos" }] : []),
           { id: "medica", label: "Ficha médica" },
-          ...(adminCanDelete() ? [{ id: "acceso", label: "Acceso" }] : [])
+          ...(adminCanDelete() && !centralProfile ? [{ id: "acceso", label: "Acceso" }] : [])
         ];
         if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
         const panel = (id, inner) => `<div class="admin-pasajeros-profile-grid" role="tabpanel" data-pax-panel="${id}" ${adminPasajerosTab === id ? "" : "hidden"}>${inner}</div>`;
@@ -5243,8 +5241,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>DNI ${escapeHtml(passenger.dni || "Pendiente")} · ${escapeHtml(group.viaje)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</p>
               </div>
               <div class="admin-pasajeros-profile-actions">
-                ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid,seccion:"resumen"}))}">Abrir en Atención</a>` : ""}
-                ${paymentsHref ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(paymentsHref)}">Consultar chequera y pagos</a>` : ""}
+                ${centralProfile ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection("resumen"))}">Abrir en Atención</a>` : ""}
                 ${passenger.pasajeroUuid ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/configuracion?${escapeHtml(new URLSearchParams({vista:"auditoria",registro:passenger.pasajeroUuid}))}">Ver auditoría</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
@@ -5264,11 +5261,16 @@ ${renderTutorReviewForm(tutor)}
             </div>
             </div>
 
+            ${centralProfile ? `<nav class="admin-fichas-tabs admin-pasajeros-tabs" aria-label="Consultar en Atención">
+              ${[["cuenta", "Consultar chequera y pagos"], ["documentos", "Documentación"], ["acceso", "Acceso a Mi viaje"]].map(([key, label]) =>
+                `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection(key))}">${label}</a>`
+              ).join("")}
+            </nav>` : ""}
             ${panel("datos", datosHtml)}
-            ${!paymentsHref ? panel("pagos", pagosHtml) : ""}
-            ${panel("documentos", documentosHtml)}
+            ${!centralProfile ? panel("pagos", pagosHtml) : ""}
+            ${!centralProfile ? panel("documentos", documentosHtml) : ""}
             ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`)}
-            ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}
+            ${adminCanDelete() && !centralProfile ? panel("acceso", accesoHtml) : ""}
           </section>
         `;
       }
