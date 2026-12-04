@@ -7,6 +7,7 @@ const labels = {
   pendiente:'Pendiente', confirmada:'Confirmada', cancelada:'Cancelada', respondida:'Respondida', cerrada:'Cerrada'
 };
 const modules = {
+  inicio: {title:'Turismo Tradicional',path:'/admin/turismo',intro:'Resumen de la operación turística.'},
   salidas: {
     title:'Próximas salidas', path:'/admin/turismo',
     intro:'Consultá las próximas fechas del catálogo y las plazas de cada salida.',
@@ -126,6 +127,22 @@ export async function mountBusinessDirectory(root, kind, params) {
       return;
     }
     if (!root.isConnected) return;
+    if(kind==='inicio'){
+      const links=[
+        ['paquetes','Paquetes activos',''],
+        ['consultas','Consultas pendientes','?vista=consultas&estado=pendiente'],
+        ['reservas','Reservas pendientes','?vista=reservas&estado=pendiente'],
+        ['salidas','Próximas salidas','?vista=salidas']
+      ];
+      root.innerHTML=heading+`<div class="at-queues">${links.map(([key,label,url])=>
+        `<a class="at-queue" href="#/admin/turismo${esc(url)}"><span>${label}</span>
+          <span class="at-queue-end"><strong>${esc(data.summary[key])}</strong><span aria-hidden="true">→</span></span></a>`).join('')}</div>
+        <nav class="at-actions" aria-label="Accesos de Turismo Tradicional">
+          <a class="at-button at-secondary" href="#/admin/turismo?vista=disponibilidad">Disponibilidad</a>
+          <a class="at-button at-secondary" href="#/admin/turismo?vista=reservas&amp;informe=1">Reporte de reservas</a>
+        </nav>`;
+      return;
+    }
     const {rows, next, options, canWrite} = data;
     const canCreate = canWrite && (kind!=='reservas' || options.length>0);
     root.innerHTML = heading+`

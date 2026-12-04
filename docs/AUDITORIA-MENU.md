@@ -83,7 +83,7 @@ Fuente: `assets/js/modules/admin-navigation.js`. Las rutas indicadas se navegan 
 
 | Entrada | Ruta preferida | Roles declarados | Alternativa |
 |---|---|---|---|
-| Dashboard general | Pendiente | — | — |
+| Dashboard general | /admin/turismo?vista=inicio | admin, agencia | — |
 
 ### Paquetes turísticos
 

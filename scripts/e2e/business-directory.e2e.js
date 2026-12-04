@@ -37,6 +37,10 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await menu.locator('[data-admin-category=comercial] summary').waitFor();
     assert.equal(await menu.locator('[data-admin-category=paquetes]').count(),0);
     await traditionalUnit.click();
+    await page.getByRole('heading',{name:'Turismo Tradicional',exact:true}).waitFor();
+    await page.getByRole('link',{name:/Paquetes activos 1/}).waitFor();
+    await page.getByRole('link',{name:/Consultas pendientes 0/}).waitFor();
+
     await menu.locator('[data-admin-category=paquetes] summary').waitFor();
     assert.equal(await menu.locator('[data-admin-category=comercial]').count(),0);
     await page.reload();
@@ -229,6 +233,15 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal(await manifest.getByText('Ana Pasajera Ficticia',{exact:true}).count(),0);
     assert.equal(await manifest.getByRole('row').filter({hasText:'Elena Pasajera Ficticia'}).getByText('Prueba',{exact:true}).count(),1);
     console.log('ok | El listado nominal distingue pasajero y titular y excluye reservas canceladas');
+    await page.goto(base+'/admin/#/admin/turismo?vista=inicio');
+    const upcoming=page.getByRole('link',{name:/Próximas salidas 2/});
+    await upcoming.waitFor();
+    await page.getByRole('link',{name:/Reservas pendientes 0/}).click();
+    await page.getByRole('heading',{name:'Reservas',exact:true}).waitFor();
+    const state=page.locator('[data-directory-filter] select[name=estado]');
+    assert.equal(await state.inputValue(),'pendiente');
+    console.log('ok | Inicio de Turismo muestra datos vigentes y abre las reservas pendientes');
+
     const selling=await browser.newContext();
     await login(selling,'agente1',process.env.EAA_AGENTE1_PASSWORD);
     assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);

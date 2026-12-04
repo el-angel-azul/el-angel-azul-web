@@ -2424,7 +2424,7 @@
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
         const unitPath = value => value === "estudiantil" ? role === "caja" ? "/admin/caja" : "/admin"
-          : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo";
+          : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo?vista=inicio";
         const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
@@ -9425,7 +9425,7 @@ ${renderTutorReviewForm(tutor)}
           const directoryView = currentHashParams().get("vista");
           if ((path === "/admin/comercial" && directoryView === "productos") ||
               (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
-              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros"].includes(directoryView))) {
+              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros","inicio"].includes(directoryView))) {
             const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");

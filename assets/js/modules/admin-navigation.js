@@ -72,7 +72,7 @@ export const navigation = {
     ]]
   ],
   tradicional: [
-    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general']]],
+    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general', '/admin/turismo?vista=inicio', general]]],
     ['paquetes', 'Paquetes turísticos', 'flight', [
       ['Catálogo de paquetes', '/admin/turismo', general],
       ['Destinos', '/admin/turismo?vista=destinos', general],

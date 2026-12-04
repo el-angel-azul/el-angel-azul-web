@@ -741,3 +741,7 @@ Chrome con PostgreSQL temporal verificó el orden por fecha, la exclusión de vi
 La migración local 0068 permite registrar nombres desde Reservas y limita las asignaciones a las plazas reservadas. Los registros anteriores conservan sus plazas con la lista nominal vacía. Chrome con PostgreSQL temporal verificó la distinción entre titular y pasajero, el rechazo al superar plazas y la exclusión de reservas canceladas. Operaciones de Turismo Tradicional queda verificada junto con Próximas salidas y Proveedores.
 
 185 verificados, 61 parciales y 5 faltantes.
+
+### Inicio de Turismo Tradicional
+
+El selector de unidad abre el tablero de Turismo con paquetes activos, consultas y reservas pendientes y próximas salidas. Cada contador abre su pantalla de origen. Chrome con PostgreSQL temporal verificó los conteos, la persistencia de la unidad y el filtro de reservas pendientes. Es una mejora de navegación dentro del alcance existente.

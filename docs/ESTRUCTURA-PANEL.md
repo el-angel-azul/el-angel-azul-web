@@ -61,7 +61,6 @@ pantalla que administra ese registro.
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Tradicional.** Dashboard general. La disponibilidad de cada paquete se edita en el catálogo.
 - **Configuración.** Pantallas para medios de pago, cuentas
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
