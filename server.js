@@ -1367,14 +1367,14 @@ async function handleAdminPayments(req, res, url) {
   }
 }
 
-async function auditReportExport(reporte,params,session,filas,keys,corte) {
+async function auditReportExport(reporte,params,session,filas,keys,corte,recordId=null) {
   const filtros=Object.fromEntries(keys.flatMap(key=>{
     const value=params.get(key);
     return value?[[key,value]]:[];
   }));
-  await db.getPool().query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
-    values('reporte','exportar',$1,$2::jsonb)`,
-    [session.user,JSON.stringify({reporte,filtros,filas,corte})]);
+  await db.getPool().query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle,entidad_id)
+    values('reporte','exportar',$1,$2::jsonb,$3)`,
+    [session.user,JSON.stringify({reporte,filtros,filas,corte}),recordId]);
 }
 
 async function handleAcademic(req,res,url) {
@@ -1414,8 +1414,14 @@ async function handleAcademic(req,res,url) {
     if (control && req.method==="GET") {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
       const exportList=url.searchParams.get("exportar")==="1";
-      return json(res,200,{ok:true,...await academic.departureControl(control[1],url.searchParams,
-        {showAmounts:!exportList&&session.role!=="operaciones",exportList})});
+      const corte=new Date().toISOString();
+      const report=await academic.departureControl(control[1],url.searchParams,
+        {showAmounts:!exportList&&session.role!=="operaciones",exportList});
+      if (exportList) {
+        await auditReportExport('listado_operativo',url.searchParams,session,report.pasajeros.length,
+          ['pendiente'],corte,control[1]);
+      }
+      return json(res,200,{ok:true,...report});
     }
 
     if(req.method!=="POST")return json(res,405,{ok:false,error:"Método no permitido"});

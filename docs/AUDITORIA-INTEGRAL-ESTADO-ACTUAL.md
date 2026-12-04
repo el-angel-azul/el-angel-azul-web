@@ -1132,3 +1132,10 @@ Auditoría muestra el resumen de las exportaciones en Configuración. El
 panel verifica reporte, corte y filtros. La prueba de perfiles confirmó
 que los demás eventos conservan su detalle fuera de la respuesta de la API.
 Pasaron los 83 casos del panel en Chrome y la matriz de permisos HTTP.
+
+El listado nominal de control de salida también deja un evento al
+entregar el CSV. Guarda el identificador de la salida, el operador, el
+filtro de pendientes, la cantidad de filas y el corte. Se omite el texto
+de búsqueda porque puede contener nombres de pasajeros. Chrome y
+PostgreSQL temporal verificaron que consultar el listado o usar un
+filtro inválido no registra una exportación.

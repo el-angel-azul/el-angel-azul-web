@@ -86,11 +86,22 @@ async function run(){
     await operations.getByRole('row').filter({hasText:'Bruno Demo Villa Carlos Paz'}).waitFor();
     assert.equal(await operations.getByRole('table',{name:'Pasajeros asignados'}).locator('tbody tr').count(),2);
     assert.equal(await operations.getByRole('row').filter({hasText:'Sofía Demo Villa Carlos Paz'}).count(),0);
+    const invalidExport=await context.request.get(origin+
+      '/api/admin/academico/contingentes/'+departure.id+'/control?pendiente=invalido&exportar=1');
+    assert.equal(invalidExport.status(),400);
     const filteredDownload=page.waitForEvent('download');
     await operations.getByRole('button',{name:'Descargar listado operativo en CSV'}).click();
     const filteredCsv=fs.readFileSync(await (await filteredDownload).path(),'utf8');
     assert.match(filteredCsv,/Bruno Demo Villa Carlos Paz/);
     assert.doesNotMatch(filteredCsv,/Sofía Demo Villa Carlos Paz|Saldo|248000/);
+    const {rows:rosterEvents}=await pool.query(`select actor_username,entidad_id,detalle
+      from eventos_administrativos where entidad='reporte' and accion='exportar'`);
+    assert.equal(rosterEvents.length,1);
+    assert.equal(rosterEvents[0].actor_username,'agente4');
+    assert.equal(rosterEvents[0].entidad_id,departure.id);
+    const {corte,...audit}=rosterEvents[0].detalle;
+    assert.deepEqual(audit,{reporte:'listado_operativo',filas:2,filtros:{pendiente:'previa'}});
+    assert.ok(Number.isFinite(Date.parse(corte)));
     await pendingSelect.selectOption('');
     await operations.getByRole('button',{name:'Consultar',exact:true}).click();
     const control=operations.locator('[data-departure-result]');
