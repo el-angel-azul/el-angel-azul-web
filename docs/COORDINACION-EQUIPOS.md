@@ -386,3 +386,9 @@ diagnósticos y el cotejo de extractos en copias históricas locales. El
 cambio de asignación reversible de perfiles usa la migración 0073.
 Los ensayos de PostgreSQL temporal y Chrome se registran en la auditoría.
 Gerencia y Contabilidad conservan pendientes sus atribuciones reales.
+
+La consulta de GitHub confirmó que el PR #83 sigue abierto en 6d97b2d y
+apunta a main. El PR #84 sigue en borrador en db7e98f y apunta a la rama
+del #83. Ambas puntas coinciden con las revisadas localmente y no tienen
+hilos de revisión en línea. El cotejo de las adaptaciones de ambos PR y
+las cinco suites relacionadas con #83 están registrados en la auditoría.
