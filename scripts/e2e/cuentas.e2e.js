@@ -532,10 +532,22 @@ async function seed(context){
   await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
   await transfers.getByRole('row').filter({hasText:'ARS 17,25'}).waitFor();
   assert.equal(await transfers.getByRole('table',{name:/Transferencias pendientes primero/}).locator('tbody tr').count(),1);
-  await page.goto(portfolioUrl);
-  await require('../../lib/cash-register').reconcile({pagoId:pago.id,cuenta:'Banco ficticio',
-   referencia:'EXTRACTO-FICTICIO-CARTERA',moneda:'ARS',monto:'17.25',fechaAcreditacion:date},'admin');
-  await page.reload();
+  const reconciliation=transfers.locator(`[data-verify-payment="${pago.id}"]`);
+  await transfers.getByText('Conciliar transferencia',{exact:true}).click();
+  await reconciliation.getByLabel('Cuenta receptora').fill('Banco ficticio');
+  await reconciliation.getByLabel('Referencia bancaria').fill('EXTRACTO-FICTICIO-CARTERA');
+  await reconciliation.getByLabel('Fecha de acreditación').fill(date);
+  await reconciliation.getByLabel('Moneda del extracto').fill('ARS');
+  await reconciliation.getByLabel('Importe del extracto').fill('17,25');
+  await reconciliation.getByRole('button',{name:'Guardar conciliación'}).click();
+  await transfers.getByRole('status').getByText('Transferencia conciliada.',{exact:true}).waitFor();
+  await transfers.getByText('No hay transferencias con esa búsqueda.',{exact:true}).waitFor();
+  await transfers.getByRole('link',{name:'Volver a Cartera',exact:true}).click();
+  await page.waitForURL(url=>{
+   const original=new URLSearchParams(new URL(portfolioUrl).hash.split('?')[1]);
+   const current=new URLSearchParams(url.hash.split('?')[1]);
+   return ['informe','q','desde','hasta'].every(key=>current.get(key)===original.get(key));
+  });
   const table=page.getByRole('table',{name:'Cartera por contrato'});
   await table.getByRole('row').filter({hasText:'CUENTAS-UI-001'}).getByText('ARS 17,25',{exact:true}).waitFor();
   assert.equal(await pending.count(),0);

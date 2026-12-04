@@ -72,6 +72,11 @@ export async function mountPortfolio(root,params) {
       ...(filters.has('temporada')?{temporada:filters.get('temporada')}:{})
     });
     const school=filters.get('colegio');
+    const returnFilters=new URLSearchParams(filters);
+    returnFilters.set('informe','cartera');
+    returnFilters.set('desde',data.desde);
+    returnFilters.set('hasta',data.hasta);
+    const returnPortfolio=route+'?'+returnFilters;
     root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1>
       ${school?`<p>Colegio seleccionado${data.filas[0]?.colegio?' · '+esc(data.filas[0].colegio):''}. <a href="${esc(schoolLink())}">Ver todos los colegios</a></p>`:''}
       <form class="academic-toolbar">
@@ -91,7 +96,7 @@ export async function mountPortfolio(root,params) {
         <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas?`<a href="#/admin/atencion?${esc(new URLSearchParams({vista:'mora',contrato:row.id}))}">${row.con_vencidas}<span class="sr-only"> con cuotas vencidas del contrato ${esc(row.codigo_contrato)}</span></a>`:'0'}</td>
           <td>${money(row.cobrado,row.moneda)}
           ${BigInt(row.pendiente_acreditar||0)>0n? `<small><a href="#/admin/caja?${esc(new URLSearchParams({panel:'transferencias',estado:'pendiente',
-            unidadTransferencia:'estudiantil',contratoTransferencia:row.id,cobradoDesde:data.desde,cobradoHasta:data.hasta}))}">Transferencias por acreditar: ${money(row.pendiente_acreditar,row.moneda)}</a></small>`:''}</td><td>${money(row.saldo,row.moneda)}
+            unidadTransferencia:'estudiantil',contratoTransferencia:row.id,cobradoDesde:data.desde,cobradoHasta:data.hasta,volverCartera:returnPortfolio}))}">Transferencias por acreditar: ${money(row.pendiente_acreditar,row.moneda)}</a></small>`:''}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
         ${portfolioTotals(data.filas)}

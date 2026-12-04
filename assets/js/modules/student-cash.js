@@ -141,7 +141,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   },{panel:params.get('panel'),transferQuery:params.get('transferencia')||'',
     transferState:params.get('estado')||'',transferUnit:params.get('unidadTransferencia')||'',
     transferContract:params.get('contratoTransferencia')||'',receivedFrom:params.get('cobradoDesde')||'',
-    receivedUntil:params.get('cobradoHasta')||'',onlyDifferences:params.get('diferencia')==='1'});
+    receivedUntil:params.get('cobradoHasta')||'',returnPortfolio:params.get('volverCartera')||'',
+    onlyDifferences:params.get('diferencia')==='1'});
   const id=params.get('id');
   if (id) {
     async function refreshAfterChange(message, savedForm) {
