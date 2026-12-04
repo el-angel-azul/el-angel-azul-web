@@ -104,7 +104,7 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Medios de pago', settings + '?vista=medios-pago', admin],
   ['Cuentas financieras', settings + '?vista=cuentas-financieras', admin],
   ['Reglas de negocio', settings + '?vista=reglas', admin],
-  ['Plantillas documentales'],
+  ['Plantillas documentales', settings + '?vista=plantillas', admin],
   ['Automatizaciones', settings + '?vista=automatizaciones', admin],
   ['Integraciones', settings + '?vista=integraciones', admin],
   ['Importaciones', settings + '?vista=auditoria&entidad=importacion_historica_local&accion=aplicar', admin],

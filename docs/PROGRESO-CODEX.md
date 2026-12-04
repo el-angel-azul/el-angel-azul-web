@@ -901,3 +901,10 @@ La consulta agregada no incluye movimientos individuales. Pasaron la
 prueba HTTP y 13 casos de Chrome con PostgreSQL temporal, incluido el
 estado vacío y el acceso a Conciliaciones. El alta y la configuración de
 cuentas bancarias siguen pendientes.
+
+Configuración → Plantillas documentales ofrece los PDF en blanco de
+adhesión y ficha médica. Se inspeccionaron las tres páginas originales.
+La ficha médica conserva sus dos caras en Oficio. El servidor entrega
+solo los archivos permitidos en esa ruta y requiere Administración.
+Pasaron la matriz HTTP de seis perfiles y los 86 casos del panel en
+Chrome, incluida la descarga íntegra del PDF médico.

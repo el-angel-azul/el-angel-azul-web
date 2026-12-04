@@ -716,6 +716,15 @@ async function capture(page,name) {
     await page.getByRole('heading',{name:'Historial de importaciones locales'}).waitFor();
     await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4'}).waitFor();
     assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido/);
+    if(await menuToggle.getAttribute('aria-expanded')==='false') await menuToggle.click();
+    if(await configuration.getAttribute('open')===null) await configuration.locator('summary').click();
+    await configuration.getByRole('link',{name:'Plantillas documentales',exact:true}).click();
+    await page.getByRole('heading',{name:'Plantillas documentales',exact:true}).waitFor();
+    const reference=page.waitForEvent('download');
+    await page.getByRole('link',{name:/Descargar plantilla de ficha médica/}).click();
+    const file=await reference;
+    assert.equal(file.suggestedFilename(),'plantilla-ficha-medica-oficio.pdf');
+    assert.deepEqual(fs.readFileSync(await file.path()),fs.readFileSync(path.join(__dirname,'../../lib/templates/ficha-medica-oficio.pdf')));
   });
   await caso('Inicio muestra contratos por completar y enlaza solo reuniones programadas futuras',async()=>{
     const opportunity=require('node:crypto').randomUUID();

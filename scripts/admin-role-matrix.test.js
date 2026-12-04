@@ -36,6 +36,8 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       from generate_series(1,42)`,[record]);
     assert.equal((await fetch(origin+'/api/admin/auditoria')).status,401);
     assert.equal((await fetch(origin+'/api/admin/estado-sistema')).status,401);
+    const template='/api/admin/configuracion/plantillas/medica.pdf';
+    assert.equal((await fetch(origin+template)).status,401);
     const simulation='/api/admin/finanzas/pasajeros/'+record+'/simular-segundo-vencimiento?fecha=2027-01-20';
     assert.equal((await fetch(origin+simulation)).status,401);
     const profiles=[
@@ -54,6 +56,14 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       assert.equal((await get(simulation)).status,role==='admin'?404:403,role+' simulación');
       const system=await get('/api/admin/estado-sistema');
       assert.equal(system.status,role==='admin'?200:403);
+      const templateResponse=await get(template);
+      assert.equal(templateResponse.status,role==='admin'?200:403);
+      if(role==='admin') {
+        assert.equal(templateResponse.headers.get('content-type'),'application/pdf');
+        assert.equal(templateResponse.headers.get('cache-control'),'no-store, private');
+        assert.equal(Buffer.from(await templateResponse.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+        assert.equal((await get('/api/admin/configuracion/plantillas/ajena.pdf')).status,404);
+      }
       if(role==='admin') {
         assert.deepEqual(await system.json(),{
           ok:true,base:'conectada',cuentas:profiles.map(([usuario,perfil])=>({usuario,perfil,origen_perfil:'servidor',habilitada:true})),conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0,cobros:0,cierres:0},

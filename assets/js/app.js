@@ -9555,6 +9555,19 @@ ${renderTutorReviewForm(tutor)}
             await mountPortfolio(root.querySelector("[data-portfolio]"),currentHashParams());
             return;
           }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="plantillas" && session.role==="admin") {
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",`<section class="admin-turismo-panel admin-settings-data">
+              <h2>Plantillas documentales</h2>
+              <p>Descargá los modelos en blanco que usa el sistema.</p>
+              <ul>
+                <li><a href="/api/admin/configuracion/plantillas/adhesion.pdf">Descargar plantilla de adhesión en PDF</a></li>
+                <li><a href="/api/admin/configuracion/plantillas/medica.pdf">Descargar plantilla de ficha médica en PDF · Oficio</a></li>
+              </ul>
+            </section>`);
+            bindAdminShell();
+            return;
+          }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="cuentas-financieras" && session.role==="admin") {
             const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=17");
             if (!isCurrent() || currentHashParams().get("vista")!=="cuentas-financieras") return;
