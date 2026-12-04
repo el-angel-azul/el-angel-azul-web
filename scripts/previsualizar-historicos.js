@@ -597,6 +597,17 @@ function reportResult(result,file) {
   process.stdout.write(json);
 }
 
+function diagnoseInput(read,output) {
+  try {
+    return read();
+  } catch (error) {
+    if(output && error instanceof HistoricalInputError) {
+      reportResult({estado:'entrada_invalida',observaciones:[error.observation]},output);
+    }
+    throw error;
+  }
+}
+
 async function main(){
   const args=process.argv.slice(2);
   const outputIndex=args.indexOf('--informe');
@@ -612,17 +623,18 @@ async function main(){
       throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js listado.csv --padron numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
-    let text;
-    try {text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(file));}
-    catch {throw new HistoricalInputError('El padrón debe ser un archivo CSV legible codificado como UTF-8.');}
-    const delimiter=text.split(/\r?\n/,1)[0].includes(';')?';':',';
-    const workbook=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
-    const sheet=workbook.Sheets[workbook.SheetNames[0]];
-    const rows=sheet?xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true}):[];
-    if (!extra) reportResult(previewRoster(rows,backup),output);
+    const {rows,preview}=diagnoseInput(()=>{
+      let text;
+      try {text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(file));}
+      catch {throw new HistoricalInputError('El padrón debe ser un archivo CSV legible codificado como UTF-8.');}
+      const delimiter=text.split(/\r?\n/,1)[0].includes(';')?';':',';
+      const workbook=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
+      const sheet=workbook.Sheets[workbook.SheetNames[0]];
+      const rows=sheet?xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true}):[];
+      return {rows,preview:previewRoster(rows,backup)};
+    },output);
+    if (!extra || preview.estado==='sin_datos') reportResult(preview,output);
     else {
-      const preview=previewRoster(rows,backup);
-      if(preview.estado==='sin_datos') {reportResult(preview,output);return;}
       require('./helpers/sin-secretos');
       const copia=new Blob([fs.readFileSync(args[4])]);
       const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
@@ -645,15 +657,7 @@ async function main(){
     fs.writeFileSync(mode,buffer,{flag:'wx'});
     return;
   }
-  let tables;
-  try {
-    tables=readTables(readHistoricalInput(file,xlsx),xlsx);
-  } catch (error) {
-    if(output && error instanceof HistoricalInputError) {
-      reportResult({estado:'entrada_invalida',observaciones:[error.observation]},output);
-    }
-    throw error;
-  }
+  const tables=diagnoseInput(()=>readTables(readHistoricalInput(file,xlsx),xlsx),output);
   if(!demo&&!copy) {
     reportResult(previewTables(tables),output);
     return;

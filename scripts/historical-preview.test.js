@@ -458,6 +458,35 @@ test('la CLI guarda el error de una celda sin abrir la copia ni publicar valores
 });
 
 
+test('la CLI guarda un diagnóstico de padrón inválido antes de restaurar la copia',{
+ skip:!process.env.EAA_XLSX_PATH
+},t=>{
+ const fs=require('node:fs');
+ const path=require('node:path');
+ const {spawnSync}=require('node:child_process');
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'eaa-padron-invalido-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'padron.csv');
+ const output=path.join(dir,'informe.json');
+ const cli=path.join(__dirname,'previsualizar-historicos.js');
+ const source='Contrato;Pasajero|Tipo Doc.\n60927-01;DNI\n';
+ fs.writeFileSync(file,source);
+ const run=()=>spawnSync(process.execPath,[cli,file,'--padron','60927','--comparar-copia',
+  path.join(dir,'copia-ausente.tar.gz'),'--informe',output],{encoding:'utf8',timeout:30000});
+ const result=run();
+ assert.equal(result.status,1);
+ assert.match(result.stderr,/Falta una columna/);
+ const saved=fs.readFileSync(output,'utf8');
+ assert.equal(result.stdout,saved);
+ assert.deepEqual(JSON.parse(saved),{estado:'entrada_invalida',observaciones:[{
+  fila:1,columna:'Pasajero|Documento',motivo:'Falta una columna del padrón o está duplicada.'
+ }]});
+ assert.doesNotMatch(saved,/60927-01/);
+ assert.equal(run().status,1);
+ assert.equal(fs.readFileSync(output,'utf8'),saved);
+ assert.equal(fs.readFileSync(file,'utf8'),source);
+});
+
 test('previsualiza el padrón por contrato y conserva solo los números de fila en el informe',()=>{
   const rows=[
     ['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento','Pasajero|Apellido y Nombre'],

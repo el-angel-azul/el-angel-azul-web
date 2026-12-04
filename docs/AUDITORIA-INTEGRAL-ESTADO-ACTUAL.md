@@ -1000,3 +1000,7 @@ La cuenta grupal indica qué datos del cálculo cambiaron, aunque la cantidad de
 ### Segundo vencimiento después de un cobro y su anulación
 
 Chrome verificó que imputar el total deja la cuota sin recargo simulado y que anular el mismo cobro vuelve a mostrar la diferencia proyectada sin registrarla en la cuenta. El simulador muestra la fecha evaluada y la de segundo vencimiento. La suite de Cuentas aprobó 18 casos con PGlite.
+
+### Diagnóstico local de padrones históricos
+
+El modo padrón puede guardar un informe JSON si falta o se duplica una columna obligatoria. La prueba con un CSV ficticio verificó el diagnóstico antes de restaurar la copia, sin divulgar los valores de entrada. Pasaron las 15 pruebas de previsualización histórica. Q-14 sigue parcial hasta verificar la carga histórica autorizada.
