@@ -114,7 +114,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
-test('0052 a 0056 conservan datos que ya existían en 0051',{
+test('0052 a 0057 conservan datos que ya existían en 0051',{
   skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
 },async()=>{
   const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
@@ -142,8 +142,14 @@ test('0052 a 0056 conservan datos que ya existían en 0051',{
     await pool.query(`insert into autorizaciones_propuestas_comerciales(propuesta_id,autorizada_por)
       values($1,'admin')`,[quoteId]);
 
+    const oldRequestId=randomUUID();
+    const {rows:[oldRequest]}=await pool.query(`insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por)
+      values($1,$2,'escrito','Solicitud escrita ficticia previa','admin') returning *`,[oldRequestId,id]);
+
     await pool.migrate();
     assert.deepEqual(await accounts.summary(id),oldAccount);
+    const {rows:[migratedRequest]}=await pool.query('select * from solicitudes_baja where id=$1',[oldRequestId]);
+    assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null});
     const commercial=require('../lib/student-commercial');
     const seller={user:'agente3',role:'ventas'};
     const [legacyQuote]=await commercial.proposals(opportunityId,seller);

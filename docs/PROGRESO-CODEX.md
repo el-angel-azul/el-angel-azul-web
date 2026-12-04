@@ -696,3 +696,9 @@ La regresión general del commit `29b9bbc` pasó 369 pruebas sin omisiones,
 con los clústeres PostgreSQL temporales habilitados. La prueba de Alta
 presencial en Chrome verificó además que Atención puede consultar el
 importe registrado al firmar el contrato grupal del mismo escenario.
+
+La actualización de 0051 a 0057 en PostgreSQL temporal conservó una
+solicitud escrita anterior con su autor, motivo y estado. Chrome
+comprobó que una descarga con otro pasajero devuelve 404 y que el
+vínculo al original queda protegido por el historial de la base.
+Pasaron Bajas y el circuito de Alta presencial hasta el cierre.

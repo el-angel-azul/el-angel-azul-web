@@ -80,6 +80,13 @@ async function run(){
     const download=await attention.request.get(origin+await originalLink.getAttribute('href'));
     assert.equal(download.status(),200);
     assert.deepEqual(await download.body(),writtenPdf);
+    const linkedPath=await originalLink.getAttribute('href');
+    assert.equal((await attention.request.get(origin+linkedPath.replace(passenger.id,suspended.id))).status(),404);
+    assert.equal((await attention.request.get(origin+'/api/admin/documentos/'+other.documento.id+'/archivo')).status(),403);
+    const {rows:[request]}=await pool.query('select id,escrito_documento_id from solicitudes_baja where pasajero_id=$1',[passenger.id]);
+    assert.equal(request.escrito_documento_id,original.id);
+    await assert.rejects(pool.query('update solicitudes_baja set escrito_documento_id=null where id=$1',[request.id]),
+      {code:'23514'});
     const sharing=await admin.request.post(origin+'/api/admin/documentos/'+original.id+'/revisar',{
       headers:{Origin:origin},data:{version:original._version,estado:'aprobado',visibleFamilia:true,observaciones:''}
     });
