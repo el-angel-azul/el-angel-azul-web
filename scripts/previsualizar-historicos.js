@@ -1,5 +1,7 @@
-// Diagnóstico local del formato histórico de pasajeros. Solo lee el Excel.
+// Diagnóstico local de archivos históricos. Lee Excel o un directorio CSV.
 const fs=require('node:fs');
+const path=require('node:path');
+const {TextDecoder}=require('node:util');
 
 const schemas={
   PASAJEROS:['contrato_codigo','pasajero_dni','pasajero_tipo_doc','grupo_codigo','viaje_codigo','total_personalizado'],
@@ -31,6 +33,31 @@ function cellText(value) {
   return String(value??'').trim();
 }
 
+const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo']);
+
+function readHistoricalInput(file,xlsx) {
+  if(!fs.statSync(file).isDirectory()) {
+    if(!['.xlsx','.xls'].includes(path.extname(file).toLowerCase())) {
+      throw new Error('Elegí un archivo XLSX o XLS, o un directorio con los cuatro CSV.');
+    }
+    return xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
+  }
+  const Sheets={};
+  for(const name of Object.keys(schemas)) {
+    const csvFile=path.join(file,name+'.csv');
+    if(!fs.existsSync(csvFile)) throw new Error(`Falta ${name}.csv en el directorio histórico.`);
+    const bytes=fs.readFileSync(csvFile);
+    let text;
+    try { text=new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+    catch (_) { throw new Error(`${name}.csv debe estar codificado como UTF-8.`); }
+    const header=text.split(/\r?\n/,1)[0];
+    const delimiter=header.includes(';')?';':',';
+    const parsed=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
+    Sheets[name]=parsed.Sheets[parsed.SheetNames[0]];
+  }
+  return {Sheets};
+}
+
 function readRows(workbook,xlsx,name) {
   const sheet=workbook.Sheets[name];
   if(!sheet) throw new Error(`Falta la hoja ${name}.`);
@@ -49,6 +76,12 @@ function readRows(workbook,xlsx,name) {
       const cell=sheet[address];
       if (cell?.f || cell?.F || cell?.t==='e') {
         throw new Error(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`);
+      }
+      if(identifierHeaders.has(header) && cell?.t==='n') {
+        if(!Number.isSafeInteger(cell.v) || cell.v<0) {
+          throw new Error(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`);
+        }
+        if(/^0\d+$/.test(cell.w||'') && Number(cell.w)===cell.v) values[column]=cell.w;
       }
     }
     if(!values.some(value=>String(value).trim())) return [];
@@ -390,7 +423,7 @@ async function main(){
   const copy=mode==='--comparar-copia';
   if(!file||extra||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
       (template&&(demo||copy))||!process.env.EAA_XLSX_PATH) {
-    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo | --comparar-copia copia.tar.gz] o --plantilla destino.xlsx');
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx|archivo.xls|directorio_csv [--comparar-demo | --comparar-copia copia.tar.gz] o --plantilla destino.xlsx');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
   if (template) {
@@ -399,7 +432,7 @@ async function main(){
     fs.writeFileSync(mode,buffer,{flag:'wx'});
     return;
   }
-  const workbook=xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
+  const workbook=readHistoricalInput(file,xlsx);
   if(!demo&&!copy) {
     console.log(JSON.stringify(preview(workbook,xlsx),null,2));
     return;
@@ -425,4 +458,4 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar};
+module.exports={preview,contrastar,readHistoricalInput};

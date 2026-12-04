@@ -194,3 +194,59 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     await pool.close();
   }
 });
+
+test('los identificadores numéricos con máscara conservan los ceros a la izquierda',()=>{
+ const input=workbook();
+ input.Sheets.PASAJEROS[1][1]=123456;
+ input.Sheets.PASAJEROS.B2={t:'n',v:123456,w:'00123456'};
+ input.Sheets.CUOTAS[1][1]='00123456';
+ input.Sheets.PAGOS[1][1]='00123456';
+ input.Sheets.PAGOS[2][1]='00123456';
+ const result=preview(input,xlsx);
+ assert.deepEqual(result.observaciones,[]);
+ assert.equal(result.cuentas[0].saldo_centavos,'5000');
+ assert.doesNotMatch(JSON.stringify(result),/00123456/);
+ input.Sheets.PASAJEROS.B2={t:'n',v:Number.MAX_SAFE_INTEGER+1};
+ assert.throws(()=>preview(input,xlsx),/B2.*como texto/);
+});
+
+test('archivos XLS, XLSX y CSV generan la misma conciliación y no modifican la fuente',{
+ skip:!process.env.EAA_XLSX_PATH
+},t=>{
+ const fs=require('node:fs');
+ const os=require('node:os');
+ const path=require('node:path');
+ const lib=require(process.env.EAA_XLSX_PATH);
+ const {readHistoricalInput}=require('./previsualizar-historicos');
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-formatos-historicos-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const source=workbook().Sheets;
+ for(const name of ['PASAJEROS','CUOTAS','PAGOS']) {
+  for(const row of source[name].slice(1)) row[1]='00123456';
+ }
+ const excel=lib.utils.book_new();
+ for(const [name,rows] of Object.entries(source)) {
+  const sheet=lib.utils.aoa_to_sheet(rows);
+  if(name==='PASAJEROS') sheet.B2={t:'n',v:123456,z:'00000000'};
+  lib.utils.book_append_sheet(excel,sheet,name);
+ }
+ const expected=preview({Sheets:source},xlsx);
+ for(const [extension,bookType] of [['xlsx','xlsx'],['xls','biff8']]) {
+  const file=path.join(directory,'grupo.'+extension);
+  const bytes=lib.write(excel,{type:'buffer',bookType});
+  fs.writeFileSync(file,bytes);
+  assert.deepEqual(preview(readHistoricalInput(file,lib),lib),expected);
+  assert.ok(fs.readFileSync(file).equals(bytes));
+ }
+ for(const [name,rows] of Object.entries(source)) {
+  const file=path.join(directory,name+'.csv');
+  const delimiter=name==='PAGOS'?',':';';
+  const csv=rows.map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(delimiter)).join('\r\n');
+  fs.writeFileSync(file,'\uFEFF'+csv);
+ }
+ assert.deepEqual(preview(readHistoricalInput(directory,lib),lib),expected);
+ fs.unlinkSync(path.join(directory,'CUOTAS.csv'));
+ assert.throws(()=>readHistoricalInput(directory,lib),/Falta CUOTAS\.csv/);
+ fs.writeFileSync(path.join(directory,'CUOTAS.csv'),Buffer.from([0xff,0x00]));
+ assert.throws(()=>readHistoricalInput(directory,lib),/CUOTAS\.csv.*UTF-8/);
+});

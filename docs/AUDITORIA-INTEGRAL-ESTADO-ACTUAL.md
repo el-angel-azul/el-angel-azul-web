@@ -317,3 +317,14 @@ histórica. El contrato firmado conserva las fechas de viaje y la auditoría
 de financiación guarda ambas revisiones con sus importes exactos. Atención
 muestra el cierre como «Viaje finalizado», igual que Mi viaje. La matriz
 queda en 143 verificadas, 13 sin verificar, 85 parciales y 10 faltantes.
+
+### Entradas para la conciliación histórica
+
+El diagnóstico local admite XLS, XLSX y un directorio con los cuatro CSV
+de la plantilla. Las pruebas con archivos ficticios en los tres formatos
+probaron equivalencia de resultados, preservación de ceros a la izquierda
+y conservación de los archivos originales. La prueba aislada de contraste
+en PGlite sigue verificando coincidencias y diferencias en cuentas, cuotas
+y pagos. La carga histórica queda parcial. Se requieren los archivos
+originales y la reconciliación de las identidades y series. La matriz queda
+en 143 verificadas, 13 sin verificar, 86 parciales y 9 faltantes.

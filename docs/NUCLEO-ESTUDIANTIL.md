@@ -87,8 +87,11 @@ ruta de la instalación local de XLSX y un destino nuevo.
 EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/previsualizar-historicos.js --plantilla historicos.xlsx
 ```
 
-Para revisar la planilla completada, pasá el archivo sin `--plantilla`. La
-previsualización lee sus filas y devuelve observaciones por hoja y número de
+Para revisar los datos completados, pasá el archivo `.xlsx` o `.xls` sin
+`--plantilla`. También podés indicar un directorio con `PASAJEROS.csv`,
+`VIAJES_GRUPOS.csv`, `CUOTAS.csv` y `PAGOS.csv`, con los encabezados de la
+plantilla. Los CSV usan UTF-8 y separador coma o punto y coma. La vista
+previa conserva los ceros iniciales y devuelve observaciones por hoja y
 fila. La opción `--comparar-demo` coteja una planilla ficticia con una base
 local descartable.
 

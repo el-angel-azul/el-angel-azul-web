@@ -98,3 +98,13 @@ código grupal y la serie histórica siguen pendientes de conciliación
 con Excel. También se verificó la conservación de las fechas de salida
 y regreso al editar el catálogo, el historial exacto de dos condiciones
 financieras y el estado «Viaje finalizado» en Atención y en el portal.
+
+### Diagnóstico de archivos históricos XLS, XLSX y CSV
+
+El lector procesa los tres formatos con las cuatro tablas vigentes.
+Probado con archivos binarios XLS y XLSX y un directorio de CSV
+generados con datos ficticios. Conserva ceros iniciales, compara
+centavos, detecta faltantes y rechaza CSV con codificación inválida.
+Los tres formatos producen el mismo informe. No se cargaron datos
+históricos. Queda contrastar originales y definir identidades antes de
+una importación.
