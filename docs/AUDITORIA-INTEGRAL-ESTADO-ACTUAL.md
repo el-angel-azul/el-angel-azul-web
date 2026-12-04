@@ -9,16 +9,17 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La entrega local vigente a4da788 permite descargar y restaurar paquetes con
-DB y documentos compatibles, sin sembrar ni migrar la copia. La CLI de
-revisiones JSON reconstruye historia explícita en archivos nuevos; todavía
-no tiene entrada de revisiones en el panel. Los originales y PDF se conservan.
-General: 503 aprobadas, 10 condicionales a PostgreSQL. Nueva tanda PG: 6/6;
-Chrome:34 suites y las dos afectadas repetidas tras los ajustes finales.
-El mismo grupo completó el cierre del viaje. La undécima etapa detalla el
-alcance, los rechazos y las pruebas. Migraciones 0001–0077 sin cambios.
-Demo: http://localhost:58951/admin/. Sin producción, datos reales, recargos
-ni correos. El importador contractual siguiente sigue en una rama aislada.
+La entrega local vigente 212459f agrega la entrada desde el panel de revisiones
+financieras y contratos históricos explícitos en JSON, siempre sobre copias
+nuevas. Conserva los paquetes DB/documentos, las cuotas, el PDF y los reintentos
+sin duplicados. Un contrato importado queda con inscripción cerrada y su
+fuente documental sin cotejar; no se inventa una firma.
+General: 518 aprobadas, 11 condicionales a PostgreSQL. Nueva tanda PG: 12/12;
+Chrome: 35/36 suites iniciales y las cuatro afectadas aprobadas tras corregir el título del historial.
+Migraciones 0001–0077 sin cambios. Demo: http://localhost:65445/admin/.
+Sin producción, datos reales, recargos ni correos. Las copias anteriores
+siguen intactas. La adaptación de cambios posteriores de la otra rama se
+realiza por agentes en worktrees separadas; todavía no está en esta demo.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -2098,3 +2099,68 @@ No hay nuevas migraciones: 0001–0077. Se conservan 251 requisitos,
 otra rama el contrato tipado, suscriptores y planes, con el recorrido completo
 de firma documental y nueva adhesión; ese trabajo no está en esta demo.
 No se modificó producción ni se enviaron correos o mensajes externos.
+
+
+### Duodécima etapa: revisiones y contratos desde el panel local
+
+Entrega de código 212459f, congelada en /private/tmp/eaa-demo-entrega-etapa12-final.
+Demo http://localhost:65445/admin/, acceso local libre con datos ficticios.
+Las demos anteriores 58951/63719 y todas las ramas fuente se conservan.
+
+- Importaciones ofrece Cuentas (Excel/CSV), Revisiones (JSON) y Contrato
+  histórico (JSON). Cada ensayo clona la base o paquete elegido, exige el
+  esquema actual y objetos completos, aplica en una transacción y devuelve
+  otro archivo. Nunca reemplaza el pool vivo ni los archivos de origen.
+- Las revisiones conservan dos cuentas, cuotas, arrastre explícito de 25+15,
+  saldo de 60 y cobro sin imputar de 5 en el caso ficticio. El mismo lote
+  reintentado coteja la fuente y toda la historia, sin duplicar registros.
+- Contratos exige producto y grupo coherentes, dos suscriptores y planes
+  explícitos. El caso ficticio incluye 6/12/24 cuotas, condiciones y procedencia.
+  No inicializa numeraciones, no abre inscripción ni genera firma/PDF falsos.
+  La firma se registra después por Documentación y el flujo habitual, aun
+  si sus condiciones verificadas difieren de las pendientes del JSON.
+- La cadena contractual probada conserva contrato/planes → paquete A → PDF
+  aprobado y firma normal → paquete B → pasajero histórico/cuenta/cobro →
+  paquete C, con cuenta y chequera consultables y PDF idéntico. El replay
+  conserva una reprogramación posterior del producto y la firma normal;
+  no afirma que la fuente documental original haya sido cotejada.
+- Límites de fuente 8 MiB, copia 16 MiB y cuerpo 28 MiB, UTF-8 estricto,
+  conflictos y fallos tardíos no publican artefactos parciales. La pantalla
+  mantiene la última descarga exitosa; salir mientras lee el archivo no
+  envía una petición tardía. Solo Administración y origen del panel.
+- Auditoría reutiliza su página y el alias importaciones_locales para los
+  tres tipos; devuelve lote/contadores/estados tipados, sin suscriptores,
+  cláusulas, fuente, autorización, hash ni manifiesto privados.
+- Se corrigieron comparaciones sensibles a mayúsculas en UUID de plan actual
+  y plan asignado. La fuente, hash y procedencia originales no se normalizan;
+  un cambio real de fuente después de aplicar el lote sigue rechazado.
+
+Evidencia de esta etapa:
+- General final: 529 casos, 518 aprobados, 11 omitidos condicionales, cero fallos.
+  /private/tmp/eaa-etapa12-check-final.log.
+- PostgreSQL temporal: 12/12, cero omitidos. Revisiones y contratos con
+  conexiones independientes, bloqueos advisory reales, lote/código en
+  competencia y rollback tardío/exterior. Los nueve condicionales previos
+  conservan evidencia anterior; no se afirma que se repitieron aquí.
+  /private/tmp/eaa-etapa12-postgres.log.
+- API nueva y auditoría: 11/11 antes de ampliar el caso de tipos contractuales;
+  Auditoría ampliada: 6/6. Estas pruebas también están en la general final.
+  /private/tmp/eaa-etapa12-api-contratos-final.log y eaa-etapa12-audit.log.
+- Chrome afectado antes de integrar contratos: revisiones, bundle e importaciones
+  3/3 suites. Administración probó además contratos+revisiones+importaciones,
+  17 escenarios. Batería completa integrada: 35/36 suites; falló el título
+  del historial al usar el alias compartido de lotes. Corregido en212459f,
+  las cuatro afectadas pasaron (admin-workspace86/86,admin-audit-detail,
+  contratos-local,revisiones-local). Las otras35 incluyen el grupo único
+  hasta el cierre del viaje. Logs eaa-etapa12-chrome-final.log y
+  eaa-etapa12-chrome-corregido.log en/private/tmp.
+- Revisión visual a 1440 y 390 píxeles sin desbordamiento. Capturas:
+  /private/tmp/eaa-etapa12-importaciones-1440.png y -390.png.
+
+Se mantienen 251 requisitos: 210 verificados, 36 parciales y cinco faltantes.
+Q05/Q08/Q09 siguen parciales por originales, aceptación y alcance histórico
+faltante; no se cierran por superar un ensayo ficticio. Las reglas comerciales
+pendientes no se activaron. No hay nuevas migraciones, push, merge a main,
+despliegue, datos reales ni correos. La fuente consultada 83acc17 incorpora
+49 commits posteriores a 1190160 y conserva un archivo documental sin commit;
+se adapta por bloques en otras worktrees, sin pisar la fuente ni esta entrega.

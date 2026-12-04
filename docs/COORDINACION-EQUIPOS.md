@@ -636,3 +636,23 @@ verificación de montaje activo y detección de paquete por contenido. Las
 dos suites afectadas pasaron; ajustes guardados en a4da788. Históricos
 continúa en otra rama con el importador contractual tipado y su circuito
 completo de firma y adhesión; todavía no está integrado.
+
+
+### Duodécima etapa y siguiente adaptación aislada
+
+Raíz integró contratos ddafaf6 como6817a1c; API de revisiones3a9fc04,
+fixture65aa756 comoc967e27 y testAPIe70c988. Administración aportó UI265365f
+comod5b386f. Finanzas corrigió UUID883c9f6 comocd69e0b yQ078eb593f como886c833.
+Fixturecontractualfdfe120→9192209; raízAPI8836165; HistóricoPG0079967→62c0117;
+AdministraciónUI628d474→8e5c4e1. No hay archivos compartidos editados en paralelo.
+La demo65445 está congelada, sin modificar demos anteriores.
+
+Fuente posterior consultada83acc17:49commits desde1190160,40archivos y docs
+DECISIONES-PENDIENTES sincommit conservado. No se copian archivos enteros ni
+docs de estado ni numeración de migraciones. Próximas ramas parten8e5c4e1:
+Finanzas reserva student-accounts/group-contract/accounts y endpoints
+financieros; Administración attention,format-money,booklet/receipt y pruebas;
+Históricos academic y su UI/pruebas, más delta del lector histórico. Raíz
+coordina docs, app.js y ensamblaje. Los endpoints académicos se entregan como
+commit separado; cambios de cada agente se revisan antes de integrarse.
+Sin producción, secretos, nuevas dependencias, correos ni activación de recargos.

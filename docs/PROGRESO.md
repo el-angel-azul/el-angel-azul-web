@@ -2754,3 +2754,5 @@ Novena etapa: altas históricas explícitas sin numeración solo en copias y not
 Décima etapa: planes históricos separados en copias y notas con UUID recuperable verificados. General 470 aprobadas, 9 condicionales. Chrome 33 suites y cuatro afectadas repetidas tras la corrección final; Notas también pasó seis escenarios en PostgreSQL temporal. Documentos y cadena de revisiones siguen aislados; no están en la demo.
 
 Undécima etapa: paquete DB y documentos restaurable, guarda de esquema y CLI JSON de revisiones verificados. General 503 aprobadas, 10 condicionales; nueva tanda PG 6/6; Chrome 34/34 y 2 afectadas repetidas tras ajustes. Importador contractual siguiente aislado; sin producción.
+
+Duodécima etapa: revisiones y contratos históricos JSON disponibles desde el panel sobre copias nuevas. Cadena contractual/PDF/firma habitual/adhesión/cuenta conservada. General 518 aprobadas y 11 condicionales; PostgreSQL temporal 12/12. Demo 65445. Se conservan los 251 requisitos y 41 pendientes. Adaptaciones posteriores de la otra copia en worktrees aisladas; sin producción.
