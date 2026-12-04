@@ -434,6 +434,12 @@ async function run(){
     assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
     assert.ok(reportCsv.includes(exportEvent.detalle.corte));
     assert.ok(reportCsv.includes('colegio='+secondSchool.id+' · temporada='+season));
+    const exportCount=async()=>(await pool.query(`select count(*)::int as n from eventos_administrativos
+      where entidad='reporte' and accion='exportar'`)).rows[0].n;
+    const beforeUnavailable=await exportCount();
+    await operations.getByRole('button',{name:'Exportar salidas a Excel',exact:true}).click();
+    await operations.getByText(/No se pudo cargar la herramienta de Excel/).waitFor();
+    assert.equal(await exportCount(),beforeUnavailable);
     if(process.env.EAA_XLSX_PATH && process.env.E2E_XLSX_PATH) {
       const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
       await page.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript'}));

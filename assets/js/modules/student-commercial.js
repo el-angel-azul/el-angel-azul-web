@@ -128,16 +128,19 @@ async function showReport(params,show,content) {
     try {
       const query=new URLSearchParams(filters);
       query.set('exportar','1');
-      if(exportButton.dataset.commercialExport==='xlsx') query.set('resumen','1');
+      const excel=exportButton.dataset.commercialExport==='xlsx'?await import('./report-export.js'):null;
+      if(!exportButton.isConnected) return;
+      if(excel) {
+        excel.requireReportExcel();
+        query.set('resumen','1');
+      }
       const [result,csv]=await Promise.all([request('/reportes?'+query),import('/assets/js/modules/financial-csv.js')]);
       if(!exportButton.isConnected) return;
       const columns=['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino'];
       const rows=result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada,
         row.pasajeros_esperados,row.inscriptos,row.destino]);
-      if(exportButton.dataset.commercialExport==='xlsx') {
-        const {downloadReport}=await import('./report-export.js');
-        if(!exportButton.isConnected) return;
-        downloadReport('contratos_comerciales',{titulo:'Contratos comerciales',corte:result.corte,
+      if(excel) {
+        excel.downloadReport('contratos_comerciales',{titulo:'Contratos comerciales',corte:result.corte,
           filtros:Object.entries(result.filtros||{})},[
           {nombre:'Conversión',columnas:['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
             filas:result.vendedores.map(row=>{

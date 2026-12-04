@@ -573,7 +573,12 @@
         try {
           const query=new URLSearchParams(filters);
           query.set('exportar','1');
-          if(exportButton.dataset.exportDepartures==='xlsx') query.set('resumen','1');
+          const excel=exportButton.dataset.exportDepartures==='xlsx'?await import('./report-export.js'):null;
+          if(!exportButton.isConnected) return;
+          if(excel) {
+            excel.requireReportExcel();
+            query.set('resumen','1');
+          }
           const [result,csv]=await Promise.all([request('/salidas?'+query),import('/assets/js/modules/financial-csv.js')]);
           if(!exportButton.isConnected) return;
           const columns=['Salida','Viaje','Destino','Colegio filtrado','Temporada','Fecha de salida','Fecha de regreso',
@@ -581,10 +586,8 @@
           const rows=result.salidas.map(row=>[row.nombre,row.titulo,row.destino,result.colegio,row.temporada,
             row.fecha_salida,row.fecha_regreso,row.activos,row.pendientes,logisticsStatus[row.logistica],
             row.cerrado_at?'Cerrada':row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva']);
-          if(exportButton.dataset.exportDepartures==='xlsx') {
-            const {downloadReport}=await import('./report-export.js');
-            if(!exportButton.isConnected) return;
-            downloadReport('reporte_operativo',{titulo:'Reporte operativo',corte:result.corte,
+          if(excel) {
+            excel.downloadReport('reporte_operativo',{titulo:'Reporte operativo',corte:result.corte,
               filtros:Object.entries(result.filtros||{})},[
               {nombre:'Salidas',columnas:columns,filas:rows},
               {nombre:'Destinos',columnas:['Destino','Salidas','Pasajeros activos'],

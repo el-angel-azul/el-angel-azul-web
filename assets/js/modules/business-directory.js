@@ -187,17 +187,20 @@ export async function mountBusinessDirectory(root, kind, params) {
       status.textContent='Preparando la exportación…';
       try {
         const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
-        if(exportButton.dataset.reservationExport==='xlsx') query.set('resumen','1');
+        const excel=exportButton.dataset.reservationExport==='xlsx'?await import('./report-export.js'):null;
+        if(!exportButton.isConnected) return;
+        if(excel) {
+          excel.requireReportExcel();
+          query.set('resumen','1');
+        }
         const [result,{csvText,csvFilters,downloadCsv}]=await Promise.all([
           request(endpoint+'?'+query),import('/assets/js/modules/financial-csv.js')
         ]);
         if(!exportButton.isConnected) return;
         const columns=['Paquete','Destino','Estado','Reservas','Plazas'];
         const rows=result.rows.map(row=>[row.paquete,row.destino,labels[row.estado],row.reservas,row.plazas]);
-        if(exportButton.dataset.reservationExport==='xlsx') {
-          const {downloadReport}=await import('./report-export.js');
-          if(!exportButton.isConnected) return;
-          downloadReport('reporte_reservas',{titulo:'Reporte de reservas',corte:result.corte,
+        if(excel) {
+          excel.downloadReport('reporte_reservas',{titulo:'Reporte de reservas',corte:result.corte,
             filtros:Object.entries(result.filtros||{})},[
             {nombre:'Reservas',columnas:columns,filas:rows},
             {nombre:'Destinos',columnas:['Destino','Estado','Reservas','Plazas'],

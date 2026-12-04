@@ -881,3 +881,8 @@ fecha de corte registrada en Auditoría.
 Los reportes de Comercial y Operaciones muestran la fecha de corte del
 servidor en hora de Córdoba, también cuando el filtro no devuelve filas.
 Pasaron ambas suites de Chrome con las exportaciones CSV y Excel.
+
+Los reportes prueban la disponibilidad de Excel antes de pedir el archivo
+al servidor. Cuando falta la biblioteca, Operaciones muestra el aviso y
+la auditoría no suma una exportación. Comercial, Operaciones y Reservas
+aprobaron sus suites de Chrome con datos ficticios y ambos formatos.
