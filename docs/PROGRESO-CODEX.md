@@ -486,3 +486,10 @@ devolución, Liberados y el recibo en Mi viaje. Las adaptaciones del
 PR #83 permanecen en el commit local `61b52d5` y sus escenarios
 continúan pasando. La matriz conserva 169 verificados, 76 parciales
 y 6 faltantes.
+
+### Historial paginado de pagos individuales
+
+Atención puede consultar pagos más antiguos desde la chequera. Chrome
+verificó el paso al segundo tramo y el regreso con 101 movimientos
+ficticios. El CSV conserva su consulta completa. Amplía la evidencia de
+H-03, que sigue parcial hasta completar los demás movimientos financieros.

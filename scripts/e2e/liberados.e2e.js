@@ -87,6 +87,17 @@ async function run(){
     await attention.getByRole('row').filter({hasText:'Cobro ficticio cuota 1'}).waitFor();
     await attention.getByText(/Liberado · cupo 1 del contrato 66727/).waitFor();
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);
+    await pool.query(`insert into pagos_manuales
+      (id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username)
+      select gen_random_uuid(),pasajero_id,'2027-08-01',1,'efectivo','Movimiento de paginación '||n,'admin'
+      from pagos_manuales cross join generate_series(1,100) n where concepto='Cobro ficticio cuota 1'`);
+    await attention.reload();
+    await attention.getByRole('link',{name:'Pagos anteriores',exact:true}).click();
+    await attention.getByRole('row').filter({hasText:'Cobro ficticio cuota 1'}).waitFor();
+    assert.equal(await attention.getByRole('link',{name:'Pagos anteriores',exact:true}).count(),0);
+    await attention.getByRole('link',{name:'Pagos más recientes',exact:true}).click();
+    await attention.getByRole('row').filter({hasText:'Movimiento de paginación 100'}).waitFor();
+    assert.equal(await attention.getByRole('row').filter({hasText:'Cobro ficticio cuota 1'}).count(),0);
     assert.deepEqual(errors,[]);
     console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
   } finally {

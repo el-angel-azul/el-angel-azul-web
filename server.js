@@ -1737,7 +1737,7 @@ async function handleAttention(req,res,url) {
  const match=/^\/(fichas|pasajeros)\/([0-9a-f-]+)(?:\/(notas|revision))?$/.exec(path);
  if(!match)return json(res,404,{ok:false,error:"No encontramos esa opción de Atención."});
  const [,kind,id,action]=match;
- if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await (kind==='fichas'?attention.ficha(id):attention.passenger(id))});
+ if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await (kind==='fichas'?attention.ficha(id):attention.passenger(id,url.searchParams))});
  if(req.method==='GET'&&action==='notas')return json(res,200,{ok:true,...await attention.notes(kind,id,url.searchParams)});
  if(req.method==='POST') {
   const body=await readJsonBody(req,20000);
