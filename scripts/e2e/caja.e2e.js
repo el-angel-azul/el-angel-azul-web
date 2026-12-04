@@ -357,7 +357,7 @@ async function run() {
     await closing.getByLabel('Observación del cierre (opcional)').fill('= Faltante ficticio de un peso al contar.');
     const previousForm=await closing.elementHandle();
     await desk.getByRole('button',{name:'Actualizar Caja',exact:true}).click();
-    await page.waitForFunction(form=>!form.isConnected,previousForm);
+    await previousForm.waitForElementState('hidden');
     assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
     assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),'= Faltante ficticio de un peso al contar.');
     await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();

@@ -1615,3 +1615,25 @@ La demo fija e0edb22 está en http://localhost:54025/admin/ y conserva las
 anteriores. No se agregaron migraciones: secuencia 0001–0077. Se mantienen
 251 requisitos, 210 verificados, 36 parciales y cinco sin implementar.
 Sin producción, datos reales, recargos automáticos ni publicación.
+
+
+### Evidencia de origen: portabilidad de pruebas
+
+La revisión `ee306c1` aprobó en secuencia 427 pruebas de Node y 26
+suites de Chromium, incluida la prueba del mismo grupo hasta el cierre.
+Se publicó la rama de desarrollo y se abrió el [PR #85 en borrador](https://github.com/el-angel-azul/el-angel-azul-web/pull/85)
+para revisar esa revisión. GitHub confirmó que está abierto y sin
+integrar. La copia local de demostración sigue en `c76876d`.
+
+La revisión del PR #85 arrancó también desde el entorno local, con
+el perfil Administración y datos ficticios. La comprobación de código
+de GitHub aprobó en Node 22 para el SHA `ee306c1`. La verificación
+de navegador en GitHub sigue su propia ejecución.
+
+El primer navegador de GitHub falló en dos suites. Las capturas de
+Cuentas bancarias usaban una ruta de macOS. Ahora se guardan solo si
+se configura `E2E_SCREENSHOTS`, como otras suites. En Caja, la espera
+tras actualizar el formulario usa el estado del elemento y evita
+evaluar código incompatible con la política de contenido. Pasaron
+ambas suites localmente con la misma configuración de datos en
+memoria que usa GitHub.
