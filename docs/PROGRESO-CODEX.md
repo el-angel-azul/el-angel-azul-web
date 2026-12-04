@@ -1420,3 +1420,9 @@ y deja explícito que vencido requiere fecha de corte e imputaciones
 a esa fecha. Cuando las cifras coinciden, informa contraste parcial.
 Pasaron las 25 pruebas de históricos, incluido el cotejo de una
 planilla ficticia coincidente contra su copia restaurada.
+
+La revisión `2f2bb1e` aprobó 433 pruebas con PostgreSQL temporal
+y Excel local, sin omisiones. El ensayo desde 0051 volvió a verificar
+que las cuotas y el arqueo previos se conservan, que las liquidaciones
+antiguas no adquieren fechas inventadas y que una lista autorizada
+no admite edición ni borrado.
