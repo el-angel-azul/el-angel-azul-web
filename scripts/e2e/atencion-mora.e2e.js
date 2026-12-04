@@ -186,6 +186,7 @@ async function run(){
     const checks=await Promise.all([observe(),observe()]);
     assert.equal(checks.filter(check=>check.registrado).length,1);
     assert.ok(checks.every(check=>check.estado==='suspendido'));
+    process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
 
     const {pago}=await ledger.create({
       id:require('node:crypto').randomUUID(),pasajeroId:id,fecha:today,monto:'248000',
@@ -196,7 +197,7 @@ async function run(){
     },'admin');
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora&q=Bruno');
     assert.equal((await accounts.summary(id)).mora.estado,'pendiente_rehabilitacion');
-    assert.deepEqual(await observe(),{ok:true,registrado:true,estado:'pendiente_rehabilitacion'});
+    assert.deepEqual(await observe(),{ok:true,registrado:false,estado:'pendiente_rehabilitacion'});
     await row.getByRole('cell',{name:/Rehabilitación pendiente de Caja/}).waitFor();
     await row.getByText('Cuotas vencidas saldadas',{exact:true}).waitFor();
     assert.equal(await row.getByText(/Segundo vencimiento pactado/).count(),0);
@@ -208,7 +209,7 @@ async function run(){
       cuota_incumplimiento_vencimiento:mora.cuota_incumplimiento.vencimiento
     });
     assert.equal((await accounts.summary(id)).mora.estado,'al_dia');
-    assert.deepEqual(await observe(),{ok:true,registrado:true,estado:'al_dia'});
+    assert.deepEqual(await observe(),{ok:true,registrado:false,estado:'al_dia'});
     const {rows:transitions}=await pool.query('select estado,datos from historial_estados_mora where pasajero_id=$1 order by id',[id]);
     assert.deepEqual(transitions.map(row=>row.estado),['suspendido','pendiente_rehabilitacion','al_dia']);
     assert.deepEqual(transitions[0].datos.cuota_incumplimiento,mora.cuota_incumplimiento);
