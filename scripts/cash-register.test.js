@@ -213,9 +213,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     }
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       select gen_random_uuid(),timestamp with time zone '2027-08-02 02:00Z','ficticio','{}',
-        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then $1::jsonb-'ingresosPorUnidad'
+        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then ($1::jsonb-'ingresosPorUnidad') #- '{egresos,0,tipo}'
           when n=2 then jsonb_set($1::jsonb,'{ingresosPorUnidad}','[]')
           when n=3 then jsonb_set($1::jsonb,'{ingresosPorUnidad}','null')
+          when n=4 then jsonb_set($1::jsonb,'{egresos,0,tipo}',to_jsonb('retiro'::text))
           else $1::jsonb end
       from generate_series(1,22) n`,
       [JSON.stringify(history[0].arqueo)]);
@@ -251,10 +252,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const allClosings = await (await call(cierres)).json();
     assert.ok(allClosings.correcciones.some(row=>row.cantidad===1&&row.centavos==='5001'));
     assert.deepEqual(first.resumen.find(row=>row.medio==='qr'),{
-      moneda:'ARS',medio:'qr',ingresos:String(3321*22),egresos:'0',devoluciones:'0'
+      moneda:'ARS',medio:'qr',ingresos:String(3321*22),egresos:'0',retiros:'0',devoluciones:'0'
     });
     assert.deepEqual(first.resumen.find(row=>row.moneda==='USD'),{
-      moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),devoluciones:'0'
+      moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),retiros:'555',devoluciones:'0'
     });
     assert.ok([...first.cierres,...second.cierres].some(row=>!Object.hasOwn(row.arqueo,'ingresosPorUnidad')));
 

@@ -378,6 +378,10 @@ async function run() {
     const currentDay=await searchClosings(todayInCordoba);
     assert.equal(currentDay.cierres.length,1);
     assert.deepEqual(currentDay.cierres[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
+    const expensesARS=currentDay.resumen.find(row=>row.moneda==='ARS'&&row.medio==='efectivo');
+    assert.equal(expensesARS.egresos,'3000');
+    assert.equal(expensesARS.retiros,'3000');
+    await desk.getByRole('columnheader',{name:'De los cuales, retiros'}).waitFor();
     const exportPromise=page.waitForEvent('download');
     await desk.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
     const exported=await exportPromise;
@@ -387,6 +391,7 @@ async function run() {
     assert.match(summaryCsv,/"Desglose de ingresos";"USD";"Efectivo";"";"10,00";"Turismo tradicional"/);
     assert.match(summaryCsv,/"Desglose de ingresos";"ARS";"Efectivo";"";"100,00";"Estudiantil"/);
     assert.ok(summaryCsv.includes(`"${todayInCordoba}";"${todayInCordoba}";"Ingresos"`));
+    assert.match(summaryCsv,/"De los cuales, retiros";"ARS";"Efectivo";"";"30,00"/);
     assert.match(summaryCsv,/"Faltantes de efectivo";"ARS";"Efectivo";"1";"1,00"/);
     assert.doesNotMatch(summaryCsv,/Entrega ficticia de efectivo|REC-FICTICIO-011/);
 

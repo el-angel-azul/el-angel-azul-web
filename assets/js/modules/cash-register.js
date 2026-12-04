@@ -296,9 +296,9 @@ function closedSummary(rows) {
   if (!rows.length) return '';
   return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
     <caption>Totales de los cierres del período</caption>
-    <thead><tr><th>Moneda</th><th>Medio</th><th>Ingresos</th><th>Egresos</th><th>Devoluciones</th></tr></thead>
+    <thead><tr><th>Moneda</th><th>Medio</th><th>Ingresos</th><th>Egresos</th><th>De los cuales, retiros</th><th>Devoluciones</th></tr></thead>
     <tbody>${rows.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${escape(means[row.medio] || row.medio)}</td>
-      <td>${amount(row.ingresos)}</td><td>${amount(row.egresos)}</td><td>${amount(row.devoluciones)}</td></tr>`).join('')}</tbody>
+      <td>${amount(row.ingresos)}</td><td>${amount(row.egresos)}</td><td>${amount(row.retiros ?? 0)}</td><td>${amount(row.devoluciones)}</td></tr>`).join('')}</tbody>
   </table></div>`;
 }
 
@@ -336,7 +336,7 @@ function exportShift(session) {
 function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections) {
   const range=[query.get('desde')||'',query.get('hasta')||''];
   const rows=[
-    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['Devoluciones',row.devoluciones]]
+    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['De los cuales, retiros',row.retiros ?? 0],['Devoluciones',row.devoluciones]]
       .map(([type,value])=>[type,csvCurrency(row.moneda),means[row.medio]||'Otro','',csvMoney(value)])),
     ...ingresosPorUnidad.map(row=>['Desglose de ingresos',csvCurrency(row.moneda),
       means[row.medio]||'Otro','',csvMoney(row.centavos),unitNames[row.unidad]||'Cierre sin desglose']),

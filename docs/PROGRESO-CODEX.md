@@ -210,3 +210,11 @@ egresos existentes y conserva la lectura de arqueos anteriores. La prueba
 verifica que un reintento no duplica el retiro y que el tipo no puede
 cambiarse usando el mismo identificador. La matriz queda en 157 verificadas,
 85 parciales y 9 faltantes.
+
+### Desglose de retiros en el reporte de Caja
+
+El reporte diario y su CSV muestran los retiros por moneda como subtotal
+de los egresos. PostgreSQL temporal verificó un período con arqueos
+antiguos, gastos y retiros, incluido el mismo total en distintas páginas.
+Chrome aprobó los nueve casos de Caja y verificó el retiro exportado.
+La matriz conserva 157 verificadas, 85 parciales y 9 faltantes.
