@@ -56,5 +56,8 @@ liquidaciones, por lo que 0077 debe estar aplicada antes de servir esa
 versión en el entorno que se vaya a publicar.
 
 Estas pruebas usan PostgreSQL temporal o PGlite. Para una publicación
-futura, cotejar el historial del proyecto oficial y validar sus
-políticas y datos de referencia en una copia autorizada.
+futura, cotejar el nombre y el efecto de la versión 0076 en el historial
+autorizado: esta integración la reserva para reenvíos. Un entorno que ya
+haya registrado otra migración con ese número requiere un plan de
+reconciliación antes de aplicar esta secuencia; no se renombra su historial
+aplicado. Validar también políticas y datos en una copia autorizada.

@@ -528,3 +528,10 @@ Las revisiones de Administración, Finanzas e Históricos fueron de lectura;
 la coordinación resuelve los hunks compartidos y ejecuta las pruebas sobre
 la unión. La verificación incluye actualizar una copia desde 0076 hasta
 0077 conservando un reenvío existente y una liquidación anterior sin fechas.
+
+La unión se guardó en 0b966f1. Pasaron 453 pruebas generales, 83 de la tanda
+PostgreSQL, 32 suites Chrome y cinco suites financieras repetidas con
+PostgreSQL. La secuencia local es 0001–0077 sin prefijos repetidos; 0076
+sigue siendo reenvíos y 0077 es el snapshot de fechas de baja. La demo fija
+está en http://localhost:50409/admin/. No se modificó el origen ac09f83 ni
+se publicó ningún cambio.

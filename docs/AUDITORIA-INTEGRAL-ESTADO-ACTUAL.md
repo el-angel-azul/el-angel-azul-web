@@ -9,12 +9,14 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La aplicación b5a81e7 aprobó 32 suites de Chrome. La rama consolidada con
-el arreglo del helper de pruebas 79fd809 aprobó 448 pruebas generales y
-43 pruebas en PostgreSQL temporal. Los nueve casos omitidos por el modo
-general se ejecutaron en la tanda PostgreSQL. Las migraciones 0001–0076
-se ensayaron únicamente con datos ficticios. La demo congelada está en
-http://localhost:57304/admin/. No se modificaron producción ni datos reales.
+La integración 0b966f1 conserva los avances de la copia ac09f83 y aprobó
+453 pruebas generales, 83 en la tanda PostgreSQL temporal y 32 suites de
+Chrome. Cinco suites financieras se repitieron también con PostgreSQL.
+Los nueve casos omitidos por el modo general se ejecutaron en esa tanda.
+La secuencia 0001–0077 se ensayó solo con datos ficticios. La migración
+0076 de reenvíos se conserva y las fechas de bajas de la copia de origen
+se integran como 0077. Demo: http://localhost:50409/admin/. No se modificó
+producción ni datos reales.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -1792,3 +1794,65 @@ Se conservan los 251 requisitos: 210 verificados, 36 parciales y cinco sin
 implementar. Los 41 pendientes y los insumos para continuar están en
 PENDIENTES-Y-PRERREQUISITOS.md. No se autorizaron ni efectuaron despliegues,
 pushes, escrituras de producción o activación de recargos en esta etapa.
+
+
+### Séptima etapa: unión de los avances locales hasta ac09f83
+
+Se integró la punta ac09f83 de la otra copia sin modificar su rama ni sus
+archivos. El resultado de aplicación está en 0b966f1. Se conservan los
+aportes anteriores de Franco, la prueba del mismo grupo y las correcciones
+posteriores de identidades, reenvío, fechas Excel y grupos incompletos.
+
+La unión incorpora:
+
+- Cartera: próximos vencimientos y detalle de anulaciones exportables,
+  moneda/cotización originales y separación de anulaciones sin fecha.
+  El acceso a transferencias conserva contrato, período y filtros al volver.
+- Caja: las consultas anteriores no pisan una búsqueda nueva. Las
+  correcciones conservan moneda recibida y comprobante sin alterar el arqueo.
+- Bajas: cada revisión conserva su salida programada y los días de referencia
+  en la misma inserción; el PDF usa ese snapshot. Una reprogramación se
+  advierte y no modifica revisiones anteriores. No se aplica una fórmula
+  comercial nueva.
+- Liberados: alertas de controles pendientes y fecha contractual compartida
+  entre proyección, cola y cuenta grupal. Se conservó protectedProjectionTarget
+  y el orden de bloqueos de raíz, sin reemplazarlos por la versión anterior.
+- Configuración: una falla del catálogo de cuentas mantiene los diagnósticos
+  y conteos disponibles. Las acciones por perfil siguen consultables.
+  Un solo supervisor de mora conserva tanto la ejecución actual como el
+  último resultado terminado; una ejecución interrumpida no lo borra.
+- Auditoría: el lote histórico informa acreditaciones y anulaciones agregadas,
+  conservando la proyección tipada de identidades y reenvíos sin contenido.
+- Pruebas: PGlite permite actualización incremental de una copia nueva para
+  contrastar esquemas anteriores; una copia restaurada sigue sin modificarse
+  automáticamente. Se incorpora el control de integridad de los 251 requisitos.
+
+La copia de origen tenía una migración 0076 de fechas de liquidación. La raíz
+ya tenía 0076 de reenvíos. Se conservaron ambas, renumerando la primera como
+0077_fecha_salida_liquidacion_baja.sql solo en la integración. La prueba de
+0076→0077 conserva un reenvío previo y una liquidación anterior con ambas
+fechas nuevas vacías. No hay reconstrucción retroactiva ni escritura real.
+
+#### Evidencia de la integración
+
+- `npm run check`: 462 casos, 453 aprobados y nueve omitidos por requerir
+  PostgreSQL. Cero fallos.
+- Tanda PostgreSQL temporal: 83/83, incluyendo los nueve casos omitidos,
+  concurrencia financiera y las migraciones de ambas ramas. Sin omisiones.
+- Chrome con PGlite: 32/32 suites. Incluye el mismo colegio, grupo y contrato
+  ficticios hasta cierre del viaje.
+- Cinco de esas suites además se repitieron con PostgreSQL temporal:
+  Bajas, Liberados, alta presencial, Cuentas y Caja. 5/5 aprobadas. Se
+  corroboraron PDF y contexto de fechas, reintentos y conciliación.
+- Demo fija: http://localhost:50409/admin/, copia
+  `/private/tmp/eaa-demo-entrega-etapa7` desde 0b966f1. Atención y Configuración
+  se comprobaron sin errores de página ni escrituras nuevas.
+
+Logs: /private/tmp/eaa-etapa7-check.log, /private/tmp/eaa-etapa7-postgres.log,
+/private/tmp/eaa-etapa7-chrome.log y /private/tmp/eaa-etapa7-chrome-postgres.log.
+La captura de Atención está en /private/tmp/eaa-etapa7-demo-atencion-1440.png.
+
+La secuencia es 0001–0077, única y consecutiva. La matriz mantiene 251
+requisitos: 210 verificados, 36 parciales y cinco sin implementar. Los
+pendientes comerciales y de fuentes se mantienen explícitos. La entrega
+no acredita producción ni activa recargos, correo o reglas reales.

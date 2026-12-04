@@ -106,3 +106,19 @@ posteriormente al ensayo Chrome.
 Demo: http://localhost:57304/admin/. Los 41 pendientes no se cierran con
 estos resultados. Su alcance e insumos faltantes están en
 [PENDIENTES-Y-PRERREQUISITOS.md](PENDIENTES-Y-PRERREQUISITOS.md).
+
+
+## Séptima etapa de integración
+
+0b966f1 conserva la punta local ac09f83 y las correcciones de raíz. Se
+contrastó 0076→0077 sin perder reenvíos ni rellenar fechas de liquidaciones
+anteriores. Pasaron 453 pruebas generales y 83 de la tanda PostgreSQL
+(incluidos nueve omitidos en el modo general). Chrome aprobó 32 suites y
+se repitieron Bajas, Liberados, alta presencial, Cuentas y Caja sobre
+PostgreSQL temporal: 5/5. El mismo grupo ficticio conserva cuentas,
+comprobantes, devoluciones, Liberados y el cierre del viaje.
+
+La demo fija es http://localhost:50409/admin/. La aplicación no requiere
+activar recargos para recorrer esos casos. Los estados de los 251 requisitos
+se mantienen y la publicación o carga de datos reales sigue fuera de esta
+etapa autorizada.

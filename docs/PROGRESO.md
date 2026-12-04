@@ -2,7 +2,7 @@
 
 Entrega consolidada en `agustin/paralelo-etapa2`, que conserva los cambios integrados de `agustin/integracion-pr83-circuito` y `agustin/nucleo-estudiantil`. Se usan PGlite y PostgreSQL temporal con datos ficticios.
 
-La auditoría de 251 requisitos registra 210 verificados en local, 36 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome. Las migraciones 0001–0076 se verificaron solo en bases ficticias locales; la actualización y restauración se ensayaron sin datos reales. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
+La auditoría de 251 requisitos registra 210 verificados en local, 36 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome. Las migraciones 0001–0077 se verificaron solo en bases ficticias locales; la actualización y restauración se ensayaron sin datos reales. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
 Prerrequisitos por requisito: [41 pendientes conservados](PENDIENTES-Y-PRERREQUISITOS.md).
 
 Fuentes: [auditoría del prompt maestro](superpowers/plans/2026-12-02-auditoria-prompt-maestro.md)
@@ -35,17 +35,19 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
   financiación configurada, con guardados separados de pasajero y ficha.
   Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
   sin plan, con asignación incompleta o con aprobación parcial.
-- Aplicación congelada en `b5a81e7`, copia
-  `/private/tmp/eaa-demo-entrega-etapa6`. Demo: http://localhost:57304/admin/,
-  acceso libre y datos ficticios. Configuración muestra las acciones
-  verificadas de cada perfil y Auditoría detalla altas y reenvíos sin datos
-  privados. El lector CLI conserva fechas civiles de Excel y los grupos
-  incompletos mantienen sus datos vacíos.
-- Regresión final: 448 pruebas generales aprobadas; nueve condicionadas a
-  PostgreSQL cubiertas en la tanda separada de 43/43. Chrome: 32/32 suites
-  con el mismo grupo hasta el cierre. Se corrigió el apagado prematuro del
-  clúster de pruebas (79fd809), sin modificar la aplicación probada en Chrome.
-  Los originales de otros worktrees y las demos anteriores se conservan.
+- Integración congelada en `0b966f1`, copia
+  `/private/tmp/eaa-demo-entrega-etapa7`. Demo: http://localhost:50409/admin/,
+  acceso libre y datos ficticios. Conserva la punta ac09f83 de la otra copia
+  y las correcciones posteriores de raíz. Las fechas de cada liquidación
+  quedan preservadas y las consultas conservan sus filtros y origen.
+- Regresión: 453 pruebas generales aprobadas; nueve condicionadas a
+  PostgreSQL cubiertas en la tanda de 83/83. Chrome: 32/32 suites con el
+  mismo grupo hasta el cierre; Bajas, Liberados, alta presencial, Cuentas
+  y Caja también pasaron con PostgreSQL temporal (5/5).
+- La colisión de migraciones se resolvió solo en la integración:
+  0076 conserva reenvíos y 0077 agrega fechas históricas de liquidación.
+  Se probó actualizar de una a otra sin alterar los registros anteriores.
+  Las copias de origen y demos anteriores permanecen intactas.
 
 - Verificado con casos ficticios: aprobación web y presencial, cuenta y
   chequera, comprobantes, Caja con arqueo, acceso del tutor y control de

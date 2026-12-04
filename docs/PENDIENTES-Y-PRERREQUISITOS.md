@@ -1,6 +1,6 @@
 # Pendientes y prerrequisitos de la auditoría
 
-Corte local: aplicación b5a81e7 y helper de pruebas 79fd809, sexta etapa verificada.
+Corte local: integración 0b966f1, séptima etapa verificada.
 Este mapa conserva los 41 pendientes (36 parciales y cinco sin implementar)
 de la matriz original de 251 requisitos. No la reemplaza ni declara que
 lo pendiente sea únicamente configuración: identifica también circuitos
@@ -30,7 +30,7 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | J-03 | Recargos | PARCIAL | Simulación por fecha y rehabilitación sin recargo. | Definir efecto contable, pagos previos y reversión por contrato. |
 | J-09 | Pérdida del precio congelado | NO IMPLEMENTADA | La suspensión operativa impide viajar y conserva el precio. | Definir la cláusula de pérdida del precio congelado y el tratamiento de lo pagado; no hay implementación de ese cambio. |
 | J-10 | Pérdida de reserva | NO IMPLEMENTADA | La suspensión y rehabilitación no cancelan una reserva contractual. | Definir cuándo se pierde la reserva y si puede recuperarse; falta modelar ese efecto separado. |
-| L-04 | Control de condiciones contractuales | PARCIAL | Solicitud, revisión, autorización y ejecución vuelven a comprobar saldo. | Obtener condiciones generales faltantes y definir cláusulas aplicables a la baja. |
+| L-04 | Control de condiciones contractuales | PARCIAL | Solicitud, revisión, autorización y ejecución vuelven a comprobar saldo. Cada liquidación conserva su fecha de salida y días de referencia, sin reconstruir las antiguas. | Obtener condiciones generales faltantes y definir cláusulas aplicables a la baja. |
 | L-07 | Retenciones | PARCIAL | Liquidación permite documentar importes expresamente autorizados, sin fórmula universal. | Confirmar retenciones por contrato, corte y exigibilidad de seña. |
 | L-09 | Cálculo de devolución según reglas confirmadas | PARCIAL | Devolución autorizada se registra en Caja y conserva trazabilidad. | Definir fórmula contractual y validar datos/documentos del expediente antes de calcular importes reales. |
 | M-06 | Control de pasajeros fuera de plan | PARCIAL | Mora y elegibilidad del grupo se consultan; confirmación estable frente a cobros concurrentes. | Definir el efecto de estar fuera de plan en el beneficio y qué contratos usan cada regla. |
