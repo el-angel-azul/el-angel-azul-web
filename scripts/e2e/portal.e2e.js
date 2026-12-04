@@ -65,12 +65,31 @@ async function seed(context){
   assert.ok(after.pagos.some(row=>row.id===pago.id&&row.estado==='confirmado'));
   await client.reload();
   await client.locator('[data-portal-balance]').getByText(/86,44/).waitFor();
+  const paymentRow=client.getByRole('row').filter({hasText:'Verificación ficticia de saldo'});
+  const receiptLink=paymentRow.getByRole('link',{name:'Descargar PDF'});
+  const receiptPath=await receiptLink.getAttribute('href');
+  const receipt=async expectedTitle=>{
+   const pending=client.waitForEvent('download');
+   await receiptLink.click();
+   const file=await pending;
+   assert.equal(file.suggestedFilename(),'comprobante-'+pago.id+'.pdf');
+   const bytes=fs.readFileSync(await file.path());
+   const pdf=await require('pdf-lib').PDFDocument.load(bytes);
+   assert.equal(pdf.getTitle(),expectedTitle);
+   assert.ok(pdf.getPageCount()>0);
+  };
+  await receipt('Comprobante de cobro confirmado');
+  assert.equal((await family.request.get(base+receiptPath.replace(passengerId,pax[1]))).status(),404);
+  assert.equal((await admin.request.get(base+receiptPath)).status(),401);
+
   await ledger.annul(pago.id,{version:pago._version,motivo:'Revertir el cobro ficticio'},'admin');
   const restored=await compare(initial.saldo_centavos);
   assert.ok(restored.pagos.some(row=>row.id===pago.id&&row.estado==='anulado'));
   await client.reload();
   await client.locator('[data-portal-balance]').getByText(/87,67/).waitFor();
   await client.getByRole('row').filter({hasText:'Verificación ficticia de saldo'}).getByText('Anulado',{exact:true}).waitFor();
+  await receipt('Comprobante de cobro anulado');
+  assert.match((await family.request.get(base+receiptPath)).headers()['cache-control'],/no-store/);
  });
  await caso('La familia descarga su ficha de adhesión y recibe un PDF real',async()=>{
   const downloaded=client.waitForEvent('download');await client.getByRole('link',{name:'Descargar ficha de adhesión en PDF'}).click();const download=await downloaded;const file=await download.path();assert.equal(fs.readFileSync(file).subarray(0,5).toString(),'%PDF-');

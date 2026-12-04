@@ -823,3 +823,9 @@ Atención permite descargar un PDF interno de cada revisión aprobada. El docume
 Atención permite descargar un PDF interno que conserva el plan previo, el plan aplicado, los pagos reconocidos, el saldo al refinanciar, la autorización y el cronograma aprobado. Chrome verificó la descarga vinculada a la chequera versión 2 y el rechazo de un pasajero ajeno. PDFKit comprobó los dos planes, los importes y las seis cuotas del caso ficticio. También pasó la descarga de Bajas con el generador compartido.
 
 194 verificados, 52 parciales y 5 faltantes.
+
+### Recibos del portal del tutor
+
+Chrome verificó la descarga del mismo movimiento como confirmado y como anulado. La ruta rechaza la combinación con otro pasajero, requiere sesión del portal y devuelve el PDF con una política que evita su almacenamiento en caché. La suite del portal aprobó 21 de 21 comprobaciones.
+
+195 verificados, 51 parciales y 5 faltantes.
