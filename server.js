@@ -1928,6 +1928,26 @@ async function handleAttention(req,res,url) {
 }
 
 const businessDirectory = require('./lib/business-directory');
+const bankAccounts = require('./lib/bank-accounts');
+
+async function handleBankAccounts(req,res,url,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar las cuentas bancarias.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar las cuentas bancarias.'});
+  if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Las cuentas bancarias requieren la base de datos habilitada.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  try {
+    if(req.method==='GET') return json(res,200,{ok:true,...await bankAccounts.list(url.searchParams)});
+    if(req.method==='POST') {
+      const result=await bankAccounts.save(await readJsonBody(req,10000),session.user);
+      return json(res,result.creada?201:200,{ok:true,...result});
+    }
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch(error) {
+    if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if(error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración de cuentas bancarias.'});
+    throw error;
+  }
+}
 
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
@@ -2036,6 +2056,7 @@ function createAppServer() {
         }
         return json(res,405,{ok:false,error:'Método no permitido.'});
       }
+      if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);

@@ -2474,10 +2474,10 @@
                   <div class="admin-settings-header">
                     <h1>Configuración</h1>
                     <nav class="admin-settings-tabs" aria-label="Secciones de Configuración">
-                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["auditoria", "Auditoría"]].map(([view, label]) => {
+                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["auditoria", "Auditoría"]].map(([view, label]) => {
                         const selected = params.get("vista") || "";
                         const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
-                          (!view && !["usuarios", "perfiles", "auditoria"].includes(selected));
+                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "auditoria"].includes(selected));
                         const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
                         return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
                       }).join("")}
@@ -9494,6 +9494,15 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           const directoryView = currentHashParams().get("vista");
+          if(path==="/admin/configuracion"&&directoryView==="cuentas-financieras"&&session.role==="admin") {
+            const [{mountBankAccounts}]=await Promise.all([import("./modules/bank-accounts.js?v=1"),loadAttentionResources()]);
+            if(!isCurrent()) return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section class="admin-turismo-panel attention" data-bank-accounts></section>');
+            bindAdminShell();
+            await mountBankAccounts(root.querySelector('[data-bank-accounts]'),currentHashParams());
+            return;
+          }
           if ((path === "/admin/comercial" && ["productos","contactos"].includes(directoryView)) ||
               (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros","inicio"].includes(directoryView))) {
