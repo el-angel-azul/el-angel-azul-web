@@ -93,3 +93,10 @@ test('el lote contractual comparte el filtro sin exponer suscriptores ni cláusu
   const invalid=await insert('importacion_contrato_historico_local','aplicar',{lote:{valor:privateValue},resumen:{contratos:-1,planes:'3',suscriptores:[2],firma_pendiente:'true',fuente_documental_cotejada:privateValue},pendiente:privateValue});
   const malformed=await(await request('?registro='+invalid)).json();assert.equal(malformed.eventos[0].resumen,null);assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
 });
+
+test('exportar lista autorizada muestra revisión y filas tipadas sin volcar otros filtros',async()=>{
+ const id=await insert('reporte','exportar',{reporte:'lista_autorizada',filas:1001,corte:'2026-12-04T12:00:00.000Z',filtros:{exportarRevision:'2',privado:privateValue},pasajeros:privateValue});
+ const data=await(await request('?registro='+id)).json();assert.equal(data.eventos[0].resumen,'Lista autorizada de salida · Revisión 2 · 1001 filas · Corte: 2026-12-04T12:00:00.000Z');assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
+ const bad=await insert('reporte','exportar',{reporte:'lista_autorizada',filas:privateValue,corte:privateValue,filtros:{exportarRevision:privateValue},pasajeros:privateValue});
+ const malformed=await(await request('?registro='+bad)).json();assert.equal(malformed.eventos[0].resumen,'Lista autorizada de salida');assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
+});
