@@ -15,6 +15,7 @@ const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
 const key=(...parts)=>JSON.stringify(parts);
 const passengerKey=row=>key(row.contrato_codigo,row.pasajero_dni);
 const groupKey=row=>key(row.viaje_codigo,row.grupo_codigo);
+const paymentMedium=value=>value.toLowerCase().replace(/\s+/g,'_');
 const cents=value=>{
   if(!/^\d{1,13}([.,]\d{1,2})?$/.test(value)) return null;
   const [whole,fraction='']=value.split(/[.,]/);
@@ -158,7 +159,7 @@ function previewTables(tables) {
     installments.set(id,{row,amount,assigned:0n});
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
-    row.pago_medio.toLowerCase(),row.cuota_asociada),row=>row.contrato_codigo&&row.pasajero_dni);
+    paymentMedium(row.pago_medio),row.cuota_asociada),row=>row.contrato_codigo&&row.pasajero_dni);
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
@@ -239,7 +240,7 @@ function comparePayments(source,stored) {
   for (const row of source) {
     const amount=cents(row.pago_monto)?.toString();
     const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
-      medio:row.pago_medio.toLowerCase().replace(/\s+/g,'_')});
+      medio:paymentMedium(row.pago_medio)});
     const index=remaining.get(id)?.findIndex(item=>row.cuota_asociada
       ? item.imputaciones.length===1 &&
         String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount

@@ -639,3 +639,11 @@ próximos tres días calendario, según la fecha de Córdoba del servidor.
 La fecha de suspensión proviene de la regla de días hábiles del contrato.
 Chrome verificó el aviso para el día siguiente. Pasaron las suites de
 Atención y Bajas. Quedan pendientes los avisos automáticos fuera del panel.
+
+### Duplicados por escritura del medio de cobro
+
+La previsualización y el contraste normalizan del mismo modo el medio
+de pago. Un par ficticio con «Mercado Pago» y «mercado_pago» queda para
+revisión y fuera del total confirmado al coincidir los demás campos.
+El contraste por cuota ya identifica una imputación distinta aunque
+coincida el total del contrato. Pasaron las 11 pruebas históricas.

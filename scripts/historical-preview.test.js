@@ -52,6 +52,17 @@ test('la previsualización detecta fórmulas y errores con su celda exacta',()=>
   assert.throws(()=>preview(input,xlsx),/CUOTAS: revisá la celda H2 \(cuota_segundo_importe\)/);
 });
 
+test('dos grafías del mismo medio se revisan como posible cobro duplicado',()=>{
+  const input=workbook();
+  const row=input.Sheets.PAGOS[1];
+  row[4]='Mercado Pago';
+  input.Sheets.PAGOS.push(row.map((value,index)=>index===4?'mercado_pago':value));
+  const report=preview(input,xlsx);
+  assert.equal(report.estado,'requiere_revision');
+  assert.equal(report.cuentas[0].cobrado_centavos,'0');
+  assert.ok(report.observaciones.some(row=>row.hoja==='PAGOS'&&/duplicad/i.test(row.motivo)));
+});
+
 test('la previsualización concilia importes exactos y excluye cobros en revisión',()=>{
   const report=preview(workbook(),xlsx);
   assert.deepEqual(report.cuentas,[{fila:2,total_centavos:'10001',cuotas_centavos:'10001',
