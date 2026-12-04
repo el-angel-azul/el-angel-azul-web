@@ -1108,3 +1108,12 @@ Cartera muestra estos cobros en una sección separada, filtrada por la fecha del
 ### Contratos pendientes de control de Liberados
 
 El filtro del listado de contratos muestra los activos cuya fecha de control ya llegó según la regla y que siguen sin confirmación. Usa la misma fecha de salida que la ficha del contrato. Chromium con PostgreSQL temporal verificó la exclusión previa al control, la aparición cuando corresponde y la salida del listado al confirmar. El seguimiento programado permanece pendiente.
+
+### Aviso de Liberados en Inicio de Atención
+
+Inicio calcula los controles pendientes con la misma condición que el
+listado de contratos y abre ese filtro. Chromium verificó que un
+contrato aparece el día en que le corresponde el control y que el
+contador desaparece al confirmar. Pasaron Liberados y Atención/Mora
+en PostgreSQL temporal. La periodicidad de las notificaciones fuera
+del panel sigue pendiente.

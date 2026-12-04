@@ -55,8 +55,13 @@ async function run(){
 
     await admin.goto(queuePath);
     await admin.getByText('No hay contratos con estos filtros.',{exact:true}).waitFor();
-    await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,today]);
-    await admin.reload();
+    await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
+    const attentionHome=origin+'/admin/#/admin/atencion?vista=inicio';
+    await admin.goto(attentionHome);
+    const dueCheck=admin.getByRole('link',{name:/Controles de liberados pendientes/});
+    await dueCheck.getByText('1',{exact:true}).waitFor();
+    await dueCheck.click();
+    await admin.getByRole('heading',{name:'Liberados por contrato',exact:true}).waitFor();
     await admin.getByRole('link',{name:'66727',exact:true}).click();
     const confirmation=benefits.locator('[data-benefit-confirm]');
     await confirmation.getByRole('checkbox').check();
@@ -70,6 +75,9 @@ async function run(){
     assert.equal(await assignment.count(),0);
     await admin.goto(queuePath);
     await admin.getByText('No hay contratos con estos filtros.',{exact:true}).waitFor();
+    await admin.goto(attentionHome);
+    await admin.getByRole('heading',{name:'Solicitudes',exact:true}).waitFor();
+    assert.equal(await dueCheck.count(),0);
     await admin.goto(path);
     await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
 
@@ -116,7 +124,7 @@ async function run(){
     await admin.reload();
     await benefits.getByText('Liberados proyectados:',{exact:false}).waitFor();
     assert.equal(await benefits.getByText(/Revisá el cambio antes de realizar nuevas asignaciones/).count(),0);
-    await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,today]);
+    await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
     await admin.reload();
     await benefits.getByText('Liberados proyectados:',{exact:false}).waitFor();
     assert.equal(await inputs.count(),0);
