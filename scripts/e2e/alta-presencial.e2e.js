@@ -178,9 +178,20 @@ async function run(){
     await post('/api/admin/documentos/'+addendum.id+'/revisar',{
       version:addendum._version,estado:'aprobado',visibleFamilia:false,observaciones:''
     });
-    await post('/api/admin/atencion/contratos/'+created.contrato_id+'/adendas',{
+    const addendaPath='/api/admin/atencion/contratos/'+created.contrato_id+'/adendas';
+    const addendumFields={
       documentoId:addendum.id,fechaFirma:'2026-01-02',confirmada:true,resumen:'Cambio ficticio de horario'
-    },201);
+    };
+    assert.equal((await post(addendaPath,addendumFields,201)).numero,1);
+    assert.equal((await post(addendaPath,addendumFields)).numero,1);
+    await post(addendaPath,{...addendumFields,resumen:'Cambio de resumen posterior'},409);
+    const {rows:contractEvents}=await pool.query(`select accion,actor_username
+      from eventos_administrativos where entidad_id=$1 and accion in
+      ('registrar_condiciones_firmadas','registrar_adenda_firmada') order by accion`,[created.contrato_id]);
+    assert.deepEqual(contractEvents,[
+      {accion:'registrar_adenda_firmada',actor_username:'admin'},
+      {accion:'registrar_condiciones_firmadas',actor_username:'admin'}
+    ]);
 
     const enabled=await post(enrollmentPath,{version:paused.contrato._version,abierta:true});
     assert.equal(enabled.contrato.enlace_habilitado,true);
@@ -207,6 +218,14 @@ async function run(){
     const quotedPrice=page.getByText('Precio de la propuesta al registrar la firma',{exact:true}).locator('..');
     await quotedPrice.getByText(new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(1488000.25),
       {exact:true}).waitFor();
+    await page.getByText(/Registrado por admin el/).waitFor();
+    const historyEntry=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Adenda 1 ·/})});
+    await historyEntry.locator('summary').click();
+    await historyEntry.getByText(addendumFields.resumen,{exact:true}).waitFor();
+    await historyEntry.getByText(/Registrada por admin el/).waitFor();
+    assert.equal(await page.locator('summary').filter({hasText:/^Adenda [0-9]+ ·/}).count(),1);
+    assert.equal(await page.getByRole('link',{name:'Descargar PDF de la adenda'}).count(),0);
+    console.log('ok | Atención consulta el contrato original y una sola adenda con el operador y fecha registrados');
     await page.goto(origin+'/admin/#/admin/atencion?vista=alta');
     await page.getByRole('searchbox').fill('66727');
     const nextPage=context.waitForEvent('page');

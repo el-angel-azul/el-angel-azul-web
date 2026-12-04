@@ -215,7 +215,7 @@
           const [data, info]=await Promise.all([request(endpoint+'/cuenta'),request(endpoint)]);
           const contract=info.contract;
           const signed=info.firmado;
-          const signedBody=signed?`<p>Firmado el ${date(signed.fecha_firma)}. Registrado por ${esc(signed.registrado_por)}.</p>
+          const signedBody=signed?`<p>Firmado el ${date(signed.fecha_firma)}. Registrado por ${esc(signed.registrado_por)} el ${date(signed.registrado_en)}.</p>
             ${dl([['Colegio acordado',signed.datos.colegio],['Producto acordado',signed.datos.producto],['Temporada',signed.datos.temporada],['Vendedor',signed.datos.vendedor],
               ...(signed.datos.precio_propuesta_centavos ? [['Precio de la propuesta al registrar la firma',money(signed.datos.precio_propuesta_centavos)]] : []),
               ['Salida acordada',date(signed.datos.fecha_salida)],['Regreso acordado',date(signed.datos.fecha_regreso)],
@@ -244,7 +244,7 @@
             </fieldset><p role="alert"></p></form>`:'<p>Todavía no se registraron las condiciones firmadas.</p>';
           const addenda=signed?`<section class="at-section"><h2>Adendas firmadas</h2>
             ${info.adendas.map(entry=>`<details><summary>Adenda ${entry.numero} · ${date(entry.fecha_firma)}</summary>
-              <p class="at-commercial-text">${esc(entry.resumen)}</p><p>Registrada por ${esc(entry.registrado_por)}</p>
+              <p class="at-commercial-text">${esc(entry.resumen)}</p><p>Registrada por ${esc(entry.registrado_por)} el ${date(entry.registrado_en)}.</p>
               ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(entry.documento_id)}/archivo">Descargar PDF de la adenda</a>`:''}</details>`).join('')||'<p>Todavía no hay adendas registradas.</p>'}
             ${info.editable?`<details><summary>Registrar adenda</summary><form data-signed-addendum><fieldset class="admin-payment-fields">
               <label>PDF de adenda aprobado<select name="documentoId" required data-approved-addenda><option value="">Elegí el PDF</option>

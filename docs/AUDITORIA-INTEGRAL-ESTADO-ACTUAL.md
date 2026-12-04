@@ -877,3 +877,9 @@ Chrome con PGlite verificó C-10. Los reportes y el CSV toman el año del catál
 El reporte de contratos ganados muestra el destino, permite combinarlo con el colegio y la temporada y agrega el dato al CSV. C-09 se verificó en Chrome y PGlite con una búsqueda que excluye el grupo, otra que lo encuentra y una corrección del catálogo que conserva el destino firmado.
 
 203 verificados, 43 parciales y 5 faltantes.
+
+### Historial del contrato grupal
+
+La cuenta grupal muestra cuándo se registraron el contrato original y las adendas, y quién lo hizo. Para D-16, Chrome verificó la consulta desde Atención con el mismo grupo ficticio. La API conservó una sola adenda al repetir el registro, rechazó una modificación posterior y guardó un evento para la firma y otro para la adenda. El circuito completó el cierre del viaje.
+
+204 verificados, 42 parciales y 5 faltantes.
