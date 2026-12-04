@@ -53,6 +53,9 @@ async function run(){
     await page.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion=reporte');
     const operations=page.locator('[data-operations]');
     await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
+    const cutoff=operations.locator('time[data-report-cutoff]');
+    await cutoff.waitFor();
+    assert.ok(Number.isFinite(Date.parse(await cutoff.getAttribute('datetime'))));
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
     await operations.getByRole('heading',{name:'Otra salida de prueba',exact:true}).waitFor();
     const alertFilter=operations.getByRole('checkbox',{name:'Solo salidas con alertas'});

@@ -96,7 +96,7 @@ function reportTable(title,headings,rows) {
 async function showReport(params,show,content) {
   const filters=new URLSearchParams({vista:'reportes',q:params.get('q')||'',vendedor:params.get('vendedor')||'',
     temporada:params.get('temporada')||'',destino:params.get('destino')||'',colegio:params.get('colegio')||'',offset:params.get('offset')||'0'});
-  const {vendedores,temporadas,contratos,next,filtroVendedores,colegios=[]}=await request('/reportes?'+filters);
+  const {corte,vendedores,temporadas,contratos,next,filtroVendedores,colegios=[]}=await request('/reportes?'+filters);
   const offset=Number(filters.get('offset'));
   const reportSection=params.get('seccion')==='vendedores'?{seccion:'vendedores'}:{};
   const page=nextOffset=>escape(link({...Object.fromEntries(filters),...reportSection,offset:nextOffset}));
@@ -107,6 +107,7 @@ async function showReport(params,show,content) {
       <label>Destino del contrato<input type="search" name="destino" maxlength="160" value="${escape(filters.get('destino'))}"></label>
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
       <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
+    ${corte?`<p>Fecha de corte: <time data-report-cutoff datetime="${escape(corte)}">${escape(date(corte))}</time></p>`:''}
     <p>La conversión se calcula sobre oportunidades cerradas. Los filtros de destino y temporada se aplican a los contratos ganados. Si el contrato está firmado, se usan los datos de la firma.</p>
     ${reportTable('Conversión por vendedor',['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
       vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,

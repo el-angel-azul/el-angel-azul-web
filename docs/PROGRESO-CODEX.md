@@ -877,3 +877,7 @@ El Excel de Reservas suma reservas y plazas por destino y estado usando
 las filas filtradas producidas por el servidor. Chrome y PostgreSQL
 temporal verificaron la hoja Destinos junto al detalle, el CSV y la
 fecha de corte registrada en Auditoría.
+
+Los reportes de Comercial y Operaciones muestran la fecha de corte del
+servidor en hora de Córdoba, también cuando el filtro no devuelve filas.
+Pasaron ambas suites de Chrome con las exportaciones CSV y Excel.
