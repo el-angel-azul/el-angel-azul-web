@@ -61,7 +61,10 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       await main.getByRole('button',{name:'Crear '+item,exact:true}).click();
       const form=main.locator('[data-directory-form]');
       for (const [key,value] of Object.entries(fields)) await form.locator('[name='+key+']').fill(value);
-      if(item==='reserva') await form.locator('[name=paquete_id]').selectOption(pack.id);
+      if(item==='reserva'){
+        await form.locator('[name=paquete_id]').selectOption(pack.id);
+        await form.locator('[name=pasajeros]').fill('Ana Pasajera Ficticia\nLuis Pasajero Ficticio');
+      }
       await form.getByRole('button',{name:'Guardar',exact:true}).click();
       await main.getByText('Cambios guardados.',{exact:true}).waitFor();
       const row=main.getByRole('row').filter({hasText:name});
@@ -158,6 +161,11 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.deepEqual(await availabilityRow.getByRole('cell').allTextContents(),
       ['Paquete ficticio Iguazú','Iguazú','2','2','2','0','Sin cupo']);
     const confirmed=(await (await context.request.get(directory+'?estado=confirmada')).json()).rows[0];
+    const rosterUrl=base+'/api/admin/turismo/pasajeros';
+    const roster=await (await context.request.get(rosterUrl)).json();
+    assert.deepEqual(roster.rows.map(row=>row.nombre),['Ana Pasajera Ficticia','Luis Pasajero Ficticio']);
+    assert.equal((await context.request.post(directory,{headers:{Origin:base},data:{...confirmed,plazas:1}})).status(),400);
+
     assert.equal((await context.request.post(directory,{headers:{Origin:base},
       data:{...confirmed,estado:'cancelada'}})).status(),200);
     await page.reload();
@@ -210,6 +218,17 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal(await departures.locator('form[data-directory-form] select[name=paquete_id]').inputValue(),pack.id);
     await departures.getByRole('button',{name:'Cancelar',exact:true}).click();
     console.log('ok | Próximas salidas ordena el catálogo turístico y abre las reservas del paquete');
+    assert.deepEqual((await (await context.request.get(rosterUrl)).json()).rows,[]);
+    assert.equal((await context.request.post(directory,{headers:{Origin:base},data:{...reservation,paquete_id:pack.id,
+      version:(await (await context.request.get(directory+'?estado=pendiente')).json()).rows[0].version,
+      estado:'confirmada',pasajeros:['Elena Pasajera Ficticia']}})).status(),200);
+    await travelOperations.getByRole('link',{name:'Pasajeros',exact:true}).click();
+    const manifest=page.locator('[data-business-directory]');
+    await manifest.getByRole('heading',{name:'Pasajeros',exact:true}).waitFor();
+    await manifest.getByText('Elena Pasajera Ficticia',{exact:true}).waitFor();
+    assert.equal(await manifest.getByText('Ana Pasajera Ficticia',{exact:true}).count(),0);
+    assert.equal(await manifest.getByRole('row').filter({hasText:'Elena Pasajera Ficticia'}).getByText('Prueba',{exact:true}).count(),1);
+    console.log('ok | El listado nominal distingue pasajero y titular y excluye reservas canceladas');
     const selling=await browser.newContext();
     await login(selling,'agente1',process.env.EAA_AGENTE1_PASSWORD);
     assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);

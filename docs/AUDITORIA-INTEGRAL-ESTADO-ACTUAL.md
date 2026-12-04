@@ -735,3 +735,9 @@ La vista agrupa los paquetes turísticos existentes por destino y distingue los 
 ### Próximas salidas de Turismo Tradicional
 
 Chrome con PostgreSQL temporal verificó el orden por fecha, la exclusión de viajes pasados y estudiantiles y el acceso a Reservas con el paquete preseleccionado. Esta vista amplía la cobertura de B-15. El listado nominal de pasajeros sigue pendiente.
+
+### Pasajeros de Turismo Tradicional
+
+La migración local 0068 permite registrar nombres desde Reservas y limita las asignaciones a las plazas reservadas. Los registros anteriores conservan sus plazas con la lista nominal vacía. Chrome con PostgreSQL temporal verificó la distinción entre titular y pasajero, el rechazo al superar plazas y la exclusión de reservas canceladas. Operaciones de Turismo Tradicional queda verificada junto con Próximas salidas y Proveedores.
+
+185 verificados, 61 parciales y 5 faltantes.

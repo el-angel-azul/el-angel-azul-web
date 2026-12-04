@@ -108,7 +108,7 @@ Fuente: `assets/js/modules/admin-navigation.js`. Las rutas indicadas se navegan 
 | Entrada | Ruta preferida | Roles declarados | Alternativa |
 |---|---|---|---|
 | Próximas salidas | /admin/turismo?vista=salidas | admin, agencia | — |
-| Pasajeros | Pendiente | — | — |
+| Pasajeros | /admin/turismo?vista=pasajeros | admin, agencia | — |
 | Proveedores | /admin/turismo?vista=proveedores | admin, agencia | — |
 
 ### Reportes

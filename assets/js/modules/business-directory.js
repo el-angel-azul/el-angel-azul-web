@@ -14,6 +14,12 @@ const modules = {
       ['confirmadas','Plazas confirmadas'],['disponibles','Plazas restantes']],
     states:['a_confirmar','disponible','sin_cupo']
   },
+  pasajeros: {
+    title:'Pasajeros', path:'/admin/turismo',
+    intro:'Consultá los pasajeros identificados en las reservas confirmadas. Cargá los nombres desde Reservas.',
+    columns:[['nombre','Pasajero'],['paquete','Paquete'],['salida','Salida'],['cliente','Titular de la reserva']],
+    states:[]
+  },
   destinos: {
     title:'Destinos', path:'/admin/turismo',
     intro:'Consultá los destinos y abrí la disponibilidad de sus paquetes.',
@@ -135,6 +141,7 @@ export async function mountBusinessDirectory(root, kind, params) {
       ${kind==='reservas'&&filters.paquete?`<p>Paquete: <strong>${esc(data.packageName||'Sin identificar')}</strong> · <a href="#/admin/turismo?vista=reservas">Ver todas las reservas</a></p>`:''}
       ${kind==='disponibilidad'&&filters.destino?`<p>Destino: <strong>${esc(filters.destino)}</strong> · <a href="#/admin/turismo?vista=disponibilidad">Ver todos los destinos</a></p>`:''}
       ${kind==='disponibilidad'?'<p><a class="at-button at-secondary" href="#/admin/turismo">Abrir catálogo de paquetes</a></p>':''}
+      ${kind==='pasajeros'?'<p><a class="at-button at-secondary" href="#/admin/turismo?vista=reservas">Abrir Reservas</a></p>':''}
       <div data-directory-editor></div>
       ${rows.length?`<div class="at-table-scroll" tabindex="0" role="region" aria-label="${config.title}">
         <table><thead><tr>${config.columns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}${config.states.length?'<th scope="col">Estado</th>':''}${canWrite?'<th scope="col">Acciones</th>':''}</tr></thead>
@@ -157,6 +164,8 @@ export async function mountBusinessDirectory(root, kind, params) {
       editor.innerHTML = `<form class="admin-pasajeros-form" data-directory-form>
         <fieldset class="admin-payment-fields"><legend>${row?'Editar':'Crear'} ${config.item}</legend>
         ${config.fields.map(def=>field(def,row ?? (kind==='reservas'&&filters.paquete?{paquete_id:filters.paquete,paquete:data.packageName}:null),options)).join('')}
+        ${kind==='reservas'?`<label>Pasajeros (un nombre completo por línea)
+          <textarea name="pasajeros" rows="4">${esc(row?.pasajeros?.join('\n')||'')}</textarea></label>`:''}
         <label>Estado<select name="estado">${config.states.map(state=>option(state,labels[state],row?.estado || config.states[0])).join('')}</select></label>
         <div><button class="at-button" type="submit">Guardar</button>
         <button class="at-button at-secondary" type="button" data-directory-cancel>Cancelar</button></div>
@@ -169,6 +178,7 @@ export async function mountBusinessDirectory(root, kind, params) {
         event.preventDefault();
         if (fields.disabled) return;
         const body={...Object.fromEntries(new FormData(form)),id,...(row?{version:row.version}:{})};
+        if(kind==='reservas') body.pasajeros=body.pasajeros.split(/\r?\n/).map(name=>name.trim()).filter(Boolean);
         fields.disabled=true;
         form.querySelector('[role=alert]').textContent='';
         try {
