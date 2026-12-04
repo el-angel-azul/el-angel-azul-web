@@ -795,3 +795,36 @@ ficticio hasta el cierre aprobaron en Chrome desde esa copia. La nueva demo
 está en http://localhost:54583/admin/#/admin/caja, con acceso libre local y
 datos ficticios en memoria. Chrome verificó la pantalla sin errores JavaScript.
 Los estados de la matriz se conservan. No se agregaron migraciones en esta etapa.
+
+
+### Gestión de cuentas e importación aplicada en copia local
+
+Usuarios permite administrar el nombre y la habilitación de las seis cuentas
+configuradas, con versión, auditoría y revocación de sesiones. La reactivación
+requiere un nuevo ingreso y Admin permanece habilitado. El cambio de nombre
+de la propia cuenta también cierra su sesión. Las credenciales y los perfiles
+efectivos conservan su configuración del servidor. PGlite, PostgreSQL temporal
+y Chrome verificaron el recorrido y sus límites por perfil. A-05 queda
+verificado en local. A-06 conserva pendiente la definición de los perfiles
+adicionales y la administración de sus asignaciones.
+
+El nuevo scripts/aplicar-historicos-local.js aplica una plantilla sobre una
+copia PGlite y publica otra copia, con cotejo antes del commit, transacción de
+lote, reintento idempotente, huella de la fuente y publicación exclusiva de
+archivos. El ensayo ficticio verificó cuentas, cuotas, cobros confirmados y
+anulados, imputaciones repartidas, chequera PDF y conciliación posterior.
+Los fallos tardíos revierten todo el lote. Un fallo de publicación retira las
+salidas nuevas. Los archivos originales se conservaron byte a byte.
+
+La aplicación exige pasajeros, contratos y planes activos ya existentes,
+coincidencia exacta del calendario y total, DNI y ARS. La fuente no contiene
+información para reconstruir revisiones anteriores. La restricción vigente
+de pagos en divisas exige una sesión de Caja y la tabla de cobros admite
+solo confirmado y anulado. Esos casos se rechazan. El informe JSON se
+publica en éxito y los errores se informan por stdout. Las tareas Q conservan
+su alcance pendiente de históricos completos y aceptación de los originales.
+
+Los 251 requisitos originales se conservan. El corte posterior a Usuarios
+registra 210 verificados, 36 parciales y 5 faltantes. La verificación general
+de la integración aprobó 401 pruebas con una omitida. Las nueve pruebas de
+Usuarios y restauración en PostgreSQL temporal pasaron por separado.
