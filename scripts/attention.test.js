@@ -625,3 +625,25 @@ test('una aprobación simultánea y un intento fallido consumen un solo correlat
    where entidad_id=$1 and accion='aprobada'`,[form.id]);
  assert.equal(audit.n,1);
 });
+
+
+test('Comercial vincula contratos estudiantiles de viajes mixtos y excluye turismo tradicional',async()=>{
+ const root='/api/admin/comercial',id=randomUUID();
+ const created=[];
+ for(const category of ['mixto','turismo']) {
+  const {rows:[journey]}=await pool.query("insert into viajes(categoria,destino,titulo) values($1,'Prueba mixta','Recorrido ficticio') returning id",[category]);
+  const {rows:[cohort]}=await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5','M') returning id",[journey.id,school]);
+  const {rows:[agreement]}=await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,$3,'activo') returning id",[journey.id,cohort.id,'MIXTO-'+randomUUID()]);
+  created.push(agreement.id);
+ }
+ assert.equal((await request(root,{id,colegioId:school,titulo:'Oportunidad mixta ficticia',detalle:'Contacto de prueba'},seller)).status,201);
+ const path=root+'/'+id;
+ const {oportunidad}=await (await request(path,null,seller)).json();
+ assert.ok(oportunidad.contratos_disponibles.some(row=>row.id===created[0]));
+ assert.ok(!oportunidad.contratos_disponibles.some(row=>row.id===created[1]));
+ const won={id:randomUUID(),version:1,tipo:'ganada',detalle:'Aceptación presencial ficticia',contratoId:created[1]};
+ assert.equal((await request(path,won,seller)).status,409);
+ const linked=await request(path,{...won,contratoId:created[0]},seller);
+ assert.equal(linked.status,201,await linked.clone().text());
+ assert.equal((await (await request(path,null,seller)).json()).oportunidad.estado,'ganada');
+});

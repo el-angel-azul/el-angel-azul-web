@@ -12,6 +12,22 @@
 
 Los cambios compatibles del #83 se incorporan en desarrollo. Los cuatro archivos de prueba superpuestos se reconcilian con ambas versiones y con el recorrido local. Abrir PR revisables por etapa. El responsable de cada archivo compartido coordina una ventana de edición antes de modificar su contrato. Cada equipo edita su registro de progreso. Los cambios en la auditoría se consolidan al revisar la integración.
 
+## Ejecución local paralela del 04/12
+
+El administrador autorizó agentes en paralelo y avances locales. Cada agente
+trabaja desde el commit común `aa041e5` en su propia rama y worktree.
+
+| Agente | Rama | Archivos reservados |
+|---|---|---|
+| Finanzas | `agustin/paralelo-finanzas` | `lib/student-accounts.js`, `lib/student-benefits.js`, `lib/payments-ledger.js` y pruebas específicas |
+| Administración | `agustin/paralelo-admin` | Navegación, configuración y auditoría administrativa, con revisión previa de archivos adicionales |
+| Históricos | `agustin/paralelo-historicos` | `scripts/previsualizar-historicos.js` y `scripts/historical-preview.test.js` |
+| Integración | `agustin/integracion-pr83-circuito` | Consolidación de documentación, revisión de commits y pruebas cruzadas |
+
+Los agentes comunican los archivos adicionales antes de editarlos. La
+integración revisa cada diff y sus pruebas antes de incorporar el commit.
+Las decisiones comerciales abiertas conservan su estado pendiente.
+
 ## Archivos compartidos y contratos
 
 | Superficie | Responsable principal | Dependencia o compatibilidad |
