@@ -1117,3 +1117,9 @@ contrato aparece el día en que le corresponde el control y que el
 contador desaparece al confirmar. Pasaron Liberados y Atención/Mora
 en PostgreSQL temporal. La periodicidad de las notificaciones fuera
 del panel sigue pendiente.
+
+El listado filtrado por control de Liberados muestra la fecha de salida
+del contrato firmado cuando está disponible. Dos pruebas HTTP, para
+viajes estudiantil y mixto, firmaron un contrato ficticio, cambiaron
+después el catálogo y comprobaron que Inicio, el listado y la ficha
+coinciden con la fecha firmada.

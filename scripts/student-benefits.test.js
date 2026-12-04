@@ -52,6 +52,25 @@ for (const category of ['estudiantil','mixto']) test(`los liberados se proyectan
   const dayOfControl=await (await call(path)).json();
   assert.equal(dayOfControl.proyeccion.fecha_control,todayInCordoba());
   assert.equal(dayOfControl.puedeConfirmar,true);
+  const documentId=randomUUID();
+  await pool.query(`insert into documentos
+    (id,entidad_tipo,entidad_id,contrato_id,tipo_documento,storage_path,estado,nombre_original,
+      mime_type,tamano_bytes,sha256,uploaded_actor)
+    values($1,'contrato',$2,$2,'contrato_firmado',$3,'aprobado','Contrato ficticio.pdf',
+      'application/pdf',10,$4,'admin')`,
+  [documentId,contract.id,`privados/${contract.id}/${documentId}.pdf`,'a'.repeat(64)]);
+  await require('../lib/group-contract').recordSigned(contract.id,{documentoId:documentId,
+    fechaFirma:todayInCordoba(),confirmada:true,revision:1,condiciones:'Condiciones ficticias',
+    servicios:'Servicios ficticios'},'admin');
+  const {rows:[signed]}=await pool.query("select datos->>'fecha_salida' as departure from condiciones_contratos_firmados where contrato_id=$1",[contract.id]);
+  await pool.query('update viajes set fecha_salida=$2::date+90 where id=$1',[contract.viaje_id,todayInCordoba()]);
+  const due=await (await call('/api/admin/atencion/contratos/listado?pendiente=liberados')).json();
+  assert.deepEqual(due.rows.map(row=>[row.id,row.fecha_salida]),[[contract.id,signed.departure]]);
+  const inbox=await (await call('/api/admin/atencion/inicio')).json();
+  assert.equal(inbox.controles_liberados_pendientes,1);
+  const unchanged=await (await call(path)).json();
+  assert.equal(unchanged.proyeccion.fecha_control,dayOfControl.proyeccion.fecha_control);
+  assert.equal(unchanged.puedeConfirmar,true);
   const changed=await call(path,{...rule,revision:1,cadaPasajeros:1,porcentajeGrupal:0,pagoTotal:true});
   assert.equal(changed.status,201,await changed.clone().text());
   const beforePayment=await (await call(path)).json();
@@ -68,6 +87,7 @@ for (const category of ['estudiantil','mixto']) test(`los liberados se proyectan
   assert.deepEqual(confirmations.map(r=>r.status).sort(),[200,201]);
   const result=await (await call(path)).json();
   assert.equal(result.candidatos.length,3);
+  assert.equal((await (await call('/api/admin/atencion/inicio')).json()).controles_liberados_pendientes,0);
   const assignment={pasajeroId:pax.pasajero_id,referencia:'Asignación ficticia documentada'};
   assert.equal((await call(path+'/asignar',{...assignment,pasajeroId:randomUUID()})).status,409);
   const claims=await Promise.all([0,1].map(()=>call(path+'/asignar',assignment)));
