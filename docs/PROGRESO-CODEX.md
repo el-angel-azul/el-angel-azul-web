@@ -1337,3 +1337,7 @@ El cierre usa la misma selección de salidas estudiantiles y mixtas que
 Operaciones. Con PostgreSQL temporal, dos solicitudes simultáneas
 devolvieron el mismo cierre y dejaron un solo evento de auditoría. Una
 salida tradicional recibió 404 y conservó su estado activo.
+
+La revisión `5bfef56` aprobó las 428 pruebas de código con PostgreSQL
+temporal y Excel local, sin fallos ni omisiones. La matriz y el registro
+de tareas conservan la evidencia de segunda fecha y cierre.

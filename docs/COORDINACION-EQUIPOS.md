@@ -74,7 +74,7 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 - `0053_tipo_egreso_caja.sql` agrega los tipos gasto y retiro al registro de egresos. Verificada solo en bases locales.
 
-- `0052_cierre_contingentes.sql` reservada para el cierre de Operaciones. Agrega fecha y autor del cierre a `public.contingentes` y una restricción de consistencia. Depende del esquema hasta 0051. Verificada en PGlite. Sigue pendiente en producción. Franco es responsable del flujo operativo y Codex coordina la secuencia de migración.
+- `0052_cierre_contingentes.sql` reservada para el cierre de Operaciones. Agrega fecha y autor del cierre a `public.contingentes` y una restricción de consistencia. Depende del esquema hasta 0051. Verificada en PGlite y PostgreSQL temporal en el recorrido con dos pasajeros. Su estado en producción queda pendiente de cotejo autorizado. Franco es responsable del flujo operativo y Codex coordina la secuencia de migración.
 - Parámetros de recargo, pérdida contractual del plan, retenciones históricas y política de reapertura se confirman con el negocio. Mantener recargos y cancelaciones automáticas desactivados sobre cuentas reales.
 - Los originales históricos y la lectura de metadatos de Supabase oficial siguen pendientes. No se modifica la base real ni se despliega en este trabajo.
 
