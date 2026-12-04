@@ -494,9 +494,9 @@
               csvMoney(q.imputado_centavos),csvMoney(q.pendiente_centavos),label(q.estado),
               csvMoney(q.credito_arrastrado_centavos),csvMoney(BigInt(q.imputado_centavos)-BigInt(q.credito_arrastrado_centavos||0))]),
             [],
-            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento','Aplicado como crédito de refinanciación'],
+            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento','Motivo de anulación','Anulado por','Aplicado como crédito de refinanciación'],
             ...pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
-              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id),pay.arrastrado?'Sí':'']),
+              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id),csvText(pay.motivo_anulacion),csvText(pay.anulado_por),pay.arrastrado?'Sí':'']),
             ...(liquidacion?[
               [],
               ['Liquidación de baja','Solicitud','Revisión','Fecha de baja','Registró','Moneda','Cobrado al liquidar',

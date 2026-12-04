@@ -500,3 +500,9 @@ La chequera muestra el motivo y el operador cuando Caja anula un cobro.
 Las suites locales de Atención y portal pasaron. La prueba confirma que
 la consulta compartida con las familias conserva únicamente los campos
 de pago. Esto amplía la evidencia de movimientos financieros de H-03.
+
+### Anulaciones en el CSV de la cuenta individual
+
+El CSV interno incluye motivo y operador de cada anulación. Las pruebas
+de Chrome comprobaron los datos de una anulación ficticia y las columnas
+vacías en cobros confirmados. Pasaron Atención, Refinanciación y Bajas.

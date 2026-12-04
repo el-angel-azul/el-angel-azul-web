@@ -125,6 +125,7 @@ async function run(){
     assert.match(csv,/"248000,00";"0,00";"Pagada";"248000,00";"0,00"/);
     const carried=csv.split('\r\n').filter(line=>line.endsWith(';"Sí"'));
     assert.equal(carried.length,2);
+    assert.ok(carried.every(line=>line.endsWith(';"";"";"Sí"')));
     assert.ok(carried.some(line=>line.includes('Cobro ficticio cuota 1')));
     assert.ok(carried.some(line=>line.includes('Cobro ficticio durante la autorización')));
 

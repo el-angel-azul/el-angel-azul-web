@@ -150,6 +150,11 @@ async function run(){
     await page.goto(accountPath);
     const annulled=page.getByRole('row').filter({hasText:'Pago ficticio de cuota vencida'});
     await annulled.getByText('Anulación de pago ficticio · admin',{exact:true}).waitFor();
+    const download=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+    const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');
+    assert.match(csv,/"Motivo de anulación";"Anulado por"/);
+    assert.match(csv,/"Pago ficticio de cuota vencida";[^\r\n]*"Anulado";[^\r\n]*"Anulación de pago ficticio";"admin"/);
     const familyPayments=await ledger.passengerHistory(pool,id);
     assert.ok(familyPayments.every(row=>!Object.hasOwn(row,'motivo_anulacion')&&!Object.hasOwn(row,'anulado_por')));
     await pool.query('delete from reglas_mora_contrato');
