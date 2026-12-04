@@ -328,3 +328,7 @@ en PGlite sigue verificando coincidencias y diferencias en cuentas, cuotas
 y pagos. La carga histórica queda parcial. Se requieren los archivos
 originales y la reconciliación de las identidades y series. La matriz queda
 en 143 verificadas, 13 sin verificar, 86 parciales y 9 faltantes.
+
+### Conciliación histórica sobre una copia local
+
+La CLI verificó con datos ficticios que una copia PGlite restaurada conserva cuotas y cobros. Un cambio de un peso en el segundo vencimiento quedó identificado en el informe JSON. Falta conciliar los originales y verificar el respaldo operativo.

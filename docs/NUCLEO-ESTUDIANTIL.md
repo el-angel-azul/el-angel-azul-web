@@ -97,7 +97,14 @@ local descartable.
 
 Con `--comparar-copia copia.tar.gz` se puede cotejar contra una copia
 local generada por PGlite mediante `dumpDataDir()`. La herramienta carga
-la copia en memoria y conserva los archivos de entrada.
+la copia en memoria y conserva los archivos de entrada. Agregá
+`--informe resultado.json` para guardar el mismo diagnóstico que se muestra
+en la terminal. El archivo se crea con permisos de lectura y escritura solo
+para su propietario y debe tener un nombre que todavía no exista.
+
+```sh
+node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json
+```
 
 ### Practicar la recuperación de una aprobación incompleta
 

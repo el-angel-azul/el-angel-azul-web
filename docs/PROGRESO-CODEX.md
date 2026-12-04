@@ -108,3 +108,7 @@ centavos, detecta faltantes y rechaza CSV con codificación inválida.
 Los tres formatos producen el mismo informe. No se cargaron datos
 históricos. Queda contrastar originales y definir identidades antes de
 una importación.
+
+### Conciliación histórica sobre una copia local
+
+La CLI verificó con datos ficticios que una copia PGlite restaurada conserva cuotas y cobros. Un cambio de un peso en el segundo vencimiento quedó identificado en el informe JSON. Falta conciliar los originales y verificar el respaldo operativo.

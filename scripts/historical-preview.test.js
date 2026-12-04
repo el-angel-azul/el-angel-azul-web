@@ -250,3 +250,67 @@ test('archivos XLS, XLSX y CSV generan la misma conciliación y no modifican la 
  fs.writeFileSync(path.join(directory,'CUOTAS.csv'),Buffer.from([0xff,0x00]));
  assert.throws(()=>readHistoricalInput(directory,lib),/CUOTAS\.csv.*UTF-8/);
 });
+
+test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescribir archivos',{
+ skip:!process.env.EAA_XLSX_PATH
+},async t=>{
+ const fs=require('node:fs');
+ const os=require('node:os');
+ const path=require('node:path');
+ const {spawnSync}=require('node:child_process');
+ const db=require('../lib/db');
+ const {crearPoolLocal}=require('./helpers/pglite-pool');
+ const {seedStudentDemo}=require('./helpers/demo-estudiantil');
+ const lib=require(process.env.EAA_XLSX_PATH);
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-conciliacion-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const pool=await crearPoolLocal();
+ const backup=path.join(directory,'ficticio.tar.gz');
+ try {
+  db.__test.setPool(pool);
+  await seedStudentDemo(pool);
+  fs.writeFileSync(backup,Buffer.from(await (await pool.copiaLocal()).arrayBuffer()));
+ } finally {
+  await pool.close();
+ }
+ const source=workbook().Sheets;
+ source.PASAJEROS[1]=['66727','45996701','DNI','GR-1','V-1','1350000'];
+ source.CUOTAS[0].push('cuota_segundo_vencimiento','cuota_segundo_importe');
+ source.CUOTAS[1]=['66727','45996701','1','675000','10/07/2027','pagada','20/07/2027','695000'];
+ source.CUOTAS[2]=['66727','45996701','2','675000','10/08/2027','pendiente','20/08/2027','695000'];
+ source.PAGOS.splice(1,2,['66727','45996701','10/07/2027','675000','Efectivo','confirmado','1']);
+
+ const file=path.join(directory,'historico.xls');
+ function writeSource(){
+  const book=lib.utils.book_new();
+  for(const [name,rows] of Object.entries(source)) lib.utils.book_append_sheet(book,lib.utils.aoa_to_sheet(rows),name);
+  fs.writeFileSync(file,lib.write(book,{type:'buffer',bookType:'biff8'}));
+ }
+ const cli=path.join(__dirname,'previsualizar-historicos.js');
+ const run=output=>spawnSync(process.execPath,[cli,file,'--comparar-copia',backup,'--informe',output],{
+  encoding:'utf8',timeout:30000
+ });
+ const originalBackup=fs.readFileSync(backup);
+ writeSource();
+ const cleanOutput=path.join(directory,'sin-diferencias.json');
+ const clean=run(cleanOutput);
+ assert.equal(clean.status,0,clean.stderr);
+ assert.equal(clean.stdout,fs.readFileSync(cleanOutput,'utf8'));
+ assert.equal(JSON.parse(clean.stdout).contraste.estado,'sin_diferencias');
+
+ source.CUOTAS[2][7]='695001';
+ writeSource();
+ const changedInput=fs.readFileSync(file);
+ const output=path.join(directory,'diferencias.json');
+ const changed=run(output);
+ assert.equal(changed.status,0,changed.stderr);
+ const audit=fs.readFileSync(output,'utf8');
+ assert.equal(changed.stdout,audit);
+ assert.equal(JSON.parse(audit).contraste.estado,'requiere_revision');
+ assert.match(audit,/segundo_vencimiento_distinto/);
+ assert.doesNotMatch(audit,/45996701/);
+ assert.equal(run(output).status,1);
+ assert.equal(fs.readFileSync(output,'utf8'),audit);
+ assert.ok(fs.readFileSync(backup).equals(originalBackup));
+ assert.ok(fs.readFileSync(file).equals(changedInput));
+});

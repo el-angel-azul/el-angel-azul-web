@@ -416,14 +416,23 @@ function templateWorkbook(xlsx) {
   return workbook;
 }
 
+function reportResult(result,file) {
+  const json=JSON.stringify(result,null,2)+'\n';
+  if(file) fs.writeFileSync(file,json,{flag:'wx',mode:0o600});
+  process.stdout.write(json);
+}
+
 async function main(){
-  const [file,mode,backup,extra]=process.argv.slice(2);
+  const args=process.argv.slice(2);
+  const outputIndex=args.indexOf('--informe');
+  const output=outputIndex<0?null:args.splice(outputIndex,2)[1];
+  const [file,mode,backup,extra]=args;
   const template=file==='--plantilla';
   const demo=mode==='--comparar-demo';
   const copy=mode==='--comparar-copia';
-  if(!file||extra||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
+  if(!file||extra||(outputIndex>=0&&(!output||output.startsWith('--')||template))||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
       (template&&(demo||copy))||!process.env.EAA_XLSX_PATH) {
-    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx|archivo.xls|directorio_csv [--comparar-demo | --comparar-copia copia.tar.gz] o --plantilla destino.xlsx');
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx|archivo.xls|directorio_csv [--comparar-demo | --comparar-copia copia.tar.gz] [--informe resultado.json] o --plantilla destino.xlsx');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
   if (template) {
@@ -434,7 +443,7 @@ async function main(){
   }
   const workbook=readHistoricalInput(file,xlsx);
   if(!demo&&!copy) {
-    console.log(JSON.stringify(preview(workbook,xlsx),null,2));
+    reportResult(preview(workbook,xlsx),output);
     return;
   }
   // El contraste abre una instancia aislada de PGlite en memoria.
@@ -447,7 +456,7 @@ async function main(){
   try {
     db.__test.setPool(pool);
     if (demo) await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
-    console.log(JSON.stringify(await contrastar(workbook,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'}),null,2));
+    reportResult(await contrastar(workbook,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'}),output);
   } finally {
     await pool.close();
   }
