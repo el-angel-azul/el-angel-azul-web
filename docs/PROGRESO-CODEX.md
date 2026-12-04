@@ -731,3 +731,7 @@ registrado del proveedor. Chrome con PostgreSQL temporal verificó
 que cambiar o desactivar el proveedor conserva la revisión previa
 y permite seguir editando una salida que ya lo tenía asignado.
 Migración 0062 probada en local.
+
+### Nueva verificación del circuito integral
+
+El mismo grupo ficticio conserva el control de Liberados, la confirmación y el cupo asignado después del cierre. Chrome y PostgreSQL temporal verificaron el recorrido integral con esa comprobación adicional. La suite de Caja aprobó sus 11 escenarios en PGlite. La suite general con PostgreSQL temporal registró 369 pruebas aprobadas y 3 omitidas. La auditoría mantiene 208 requisitos verificados de 251.

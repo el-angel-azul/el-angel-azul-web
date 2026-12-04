@@ -771,6 +771,12 @@ async function run(){
     assert.equal(audit.n,1);
     assert.deepEqual(closed.pasajeros.map(({id,saldo_centavos})=>[id,saldo_centavos]),
       control.pasajeros.map(({id,saldo_centavos})=>[id,saldo_centavos]));
+    const benefitsAfter=await context.request.get(origin+'/api/admin/atencion/contratos/'+group.contrato_id+'/liberados');
+    assert.equal(benefitsAfter.status(),200);
+    const {observaciones,asignaciones,confirmacion}=await benefitsAfter.json();
+    assert.equal(observaciones.length,1);
+    assert.equal(observaciones[0].detalle.control.cantidad,confirmacion.cantidad);
+    assert.ok(asignaciones.some(assignment=>assignment.pasajero_id===overdue));
     const passengerAfter=(await getAcademic()).pasajeros.find(row=>row.id===approved.pasajero_id);
     await postAcademic('/pasajeros/'+approved.pasajero_id,{
       version:passengerAfter._version,contingenteId:null
