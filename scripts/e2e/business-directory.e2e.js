@@ -31,6 +31,20 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     page.setDefaultTimeout(8000);
     await page.goto(base+'/admin/#/admin');
     const menu=page.locator('.admin-business-sidebar');
+    const studentUnit=page.locator('[data-admin-unit=estudiantil]');
+    const traditionalUnit=page.locator('[data-admin-unit=tradicional]');
+    await page.locator('[data-admin-unit=estudiantil][aria-current=true]').waitFor();
+    await menu.locator('[data-admin-category=comercial] summary').waitFor();
+    assert.equal(await menu.locator('[data-admin-category=paquetes]').count(),0);
+    await traditionalUnit.click();
+    await menu.locator('[data-admin-category=paquetes] summary').waitFor();
+    assert.equal(await menu.locator('[data-admin-category=comercial]').count(),0);
+    await page.reload();
+    await page.locator('[data-admin-unit=tradicional][aria-current=true]').waitFor();
+    await menu.locator('[data-admin-category=configuracion] summary').waitFor();
+    await studentUnit.click();
+    await menu.locator('[data-admin-category=comercial] summary').waitFor();
+    console.log('ok | Cambio de unidad desde el encabezado, persistencia y menús independientes');
     const payloads=[
       ['comercial','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
       ['ventas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
@@ -135,6 +149,9 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
 
     const sellerPage=await selling.newPage();
     await sellerPage.goto(base+'/admin/#/admin/comercial');
+    await sellerPage.getByRole('heading',{name:/Comercial/}).first().waitFor();
+    assert.equal(await sellerPage.locator('[data-admin-unit=tradicional]').count(),0);
+    assert.equal(await sellerPage.locator('[data-admin-category=configuracion]').count(),0);
     await sellerPage.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
     const sellerSearch=sellerPage.getByRole('dialog',{name:'Buscar en el panel'});
     const queries=[];

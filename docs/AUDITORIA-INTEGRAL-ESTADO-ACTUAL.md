@@ -556,3 +556,12 @@ reintentos conservan una sola nota y un solo recordatorio, y que al
 completarlo desaparece de pendientes sin perder la nota. El seguimiento
 sigue siendo presencial. Migración 0055 verificada en local. La matriz
 queda en 164 verificadas, 81 parciales y 6 faltantes.
+
+
+### Selector y navegación por unidad
+
+Chrome y PostgreSQL temporal verificaron el cambio desde el encabezado,
+la persistencia tras recargar y las rutas de ambas unidades. El vendedor
+solo vio su navegación estudiantil y las API mantuvieron sus permisos.
+Se verificaron A-02 y A-03. La matriz conserva 251 requisitos y queda en
+166 verificados en local, 79 parciales y 6 faltantes.

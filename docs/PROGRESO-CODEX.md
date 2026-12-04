@@ -345,3 +345,12 @@ queda en 164 verificadas, 81 parciales y 6 faltantes.
 - PostgreSQL temporal comprobó una sola consulta de cuotas para dos cuentas,
   una sola lectura de reglas y los mismos conteos antes y después de la
   rehabilitación. La regresión general aprobó 364 pruebas.
+
+
+### Selector y navegación por unidad
+
+Chrome y PostgreSQL temporal verificaron el cambio desde el encabezado,
+la persistencia tras recargar y las rutas de ambas unidades. El vendedor
+solo vio su navegación estudiantil y las API mantuvieron sus permisos.
+Se verificaron A-02 y A-03. La matriz conserva 251 requisitos y queda en
+166 verificados en local, 79 parciales y 6 faltantes.
