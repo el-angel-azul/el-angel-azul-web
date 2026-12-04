@@ -939,3 +939,7 @@ Configuración muestra en Roles y permisos las categorías disponibles por perfi
 ### Reintentos independientes en Caja
 
 La apertura y cada egreso conservan identificadores independientes. El identificador de un egreso se reutiliza al reintentar en el mismo turno y se renueva al confirmar. Chrome simuló la pérdida de respuesta al registrar un retiro y al cerrar, comprobó que los formularios conservaron sus datos y verificó un solo retiro y un solo evento de cierre en la base ficticia. P-19 sigue parcial para las demás automatizaciones.
+
+### Recordatorios vencidos en Inicio estudiantil
+
+Inicio y Atención enlazan los recordatorios de hoy y vencidos a la agenda filtrada. Chrome comprobó que una tarea futura queda fuera de la alerta y se puede abrir en Pendientes. Marcar el recordatorio realizado lo retira del contador y conserva su historial. P-18 sigue parcial para las notificaciones programadas.

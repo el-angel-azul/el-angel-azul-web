@@ -57,6 +57,7 @@ export async function mountStudentDashboard(root,renderShell) {
           <span>${escape(title)}</span><strong>${escape(value)}</strong>
         </a></article>`).join('')}</div>
       <section><h2>Alertas administrativas</h2><ul class="admin-todo">
+        <li><a href="${attention}recordatorios&amp;plazo=hoy">Recordatorios de Atención para hoy</a><strong>${i.recordatorios_hoy}</strong></li>
         <li><a href="#/admin/caja?panel=comprobantes">Comprobantes de transferencia por revisar</a><strong>${i.comprobantes_pendientes}</strong></li>
         <li><a href="${attention}refinanciaciones&amp;estado=pendiente">Refinanciaciones por decidir</a><strong>${i.refinanciaciones_pendientes}</strong></li>
         <li><a href="${attention}refinanciaciones&amp;estado=autorizada">Refinanciaciones por aplicar</a><strong>${i.refinanciaciones_autorizadas}</strong></li>

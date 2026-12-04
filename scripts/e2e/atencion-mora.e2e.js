@@ -118,6 +118,26 @@ async function run(){
     const repeat=body=>context.request.post(notePath,{headers:{Origin:origin},data:body});
     assert.equal((await repeat(noteInput)).status(),200);
     assert.equal((await repeat({...noteInput,recordarEl:''})).status(),409);
+    const futureNote='Seguimiento futuro ficticio';
+    const futureId=require('node:crypto').randomUUID();
+    assert.equal((await repeat({...noteInput,id:futureId,texto:futureNote,recordarEl:'2099-01-05'})).status(),201);
+    const administrator=await browser.newContext();
+    await administrator.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    try {
+      const adminLogin=await administrator.request.post(origin+'/api/admin/login',{
+        headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}
+      });
+      assert.equal(adminLogin.status(),200);
+      const start=await administrator.newPage();
+      await start.goto(origin+'/admin/#/admin');
+      const alert=start.getByRole('link',{name:'Recordatorios de Atención para hoy',exact:true});
+      await alert.locator('..').getByText('1',{exact:true}).waitFor();
+      await alert.click();
+      await start.getByText(note,{exact:true}).waitFor();
+      assert.equal(await start.getByText(futureNote,{exact:true}).count(),0);
+    } finally {
+      await administrator.close();
+    }
     const profilePath=page.url();
     await page.goto(origin+'/admin/#/admin/atencion');
     const due=page.getByRole('link',{name:/Recordatorios para hoy/});
@@ -125,6 +145,7 @@ async function run(){
     await due.click();
     const pending=page.getByRole('row').filter({hasText:note});
     await pending.getByText('Hoy',{exact:true}).waitFor();
+    assert.equal(await page.getByText(futureNote,{exact:true}).count(),0);
     const noteLink=pending.getByRole('link',{name:/Bruno/});
     assert.ok((await noteLink.getAttribute('href')).includes('seccion=seguimiento'));
     await pending.getByRole('button',{name:'Marcar realizado'}).click();
@@ -139,6 +160,8 @@ async function run(){
     assert.equal(reminder.completado_por,'agente1');
     const overview=await (await context.request.get(origin+'/api/admin/atencion/inicio')).json();
     assert.equal(overview.recordatorios_hoy,0);
+    await page.getByRole('link',{name:'Pendientes',exact:true}).click();
+    await page.getByText(futureNote,{exact:true}).waitFor();
     await page.getByRole('link',{name:'Realizados',exact:true}).click();
     const completed=page.getByRole('row').filter({hasText:note});
     await completed.getByRole('link',{name:/Bruno/}).waitFor();
