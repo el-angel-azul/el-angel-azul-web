@@ -799,6 +799,16 @@ async function run(){
     }
     await portal.close();
     console.log('ok | El mismo grupo conserva sus dos pasajeros, sus cuentas y el historial del cierre del viaje');
+    const storedContract=(await db.listContratosAdmin()).find(row=>row.id==='demo-vcp-contrato');
+    const protectedCode=await db.saveContratosAdmin([{...storedContract,codigo_contrato:'66728'}],[],'admin');
+    assert.equal(protectedCode.updated,0);
+    assert.match(protectedCode.failed[0].error,/contratos individuales emitidos/);
+    const unchanged=(await db.listContratosAdmin()).find(row=>row.id===storedContract.id);
+    assert.equal(unchanged.codigo_contrato,'66727');
+    const notes=await db.saveContratosAdmin([{...unchanged,observaciones:'Nota de prueba posterior a la emisión.'}],[],'admin');
+    assert.deepEqual(notes.failed,[]);
+    assert.equal(notes.updated,1);
+
     const day=require('../../lib/student-delinquency').todayInCordoba();
     await legacyPage.goto(origin+'/admin/#/admin/pagos?'+new URLSearchParams({
       informe:'cartera',q:'66727',desde:day,hasta:day

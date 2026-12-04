@@ -1014,3 +1014,7 @@ Tras refinanciar una cuenta ficticia, el cotejo distinguió las imputaciones de 
 ### Conciliación de créditos arrastrados
 
 La plantilla histórica acepta el crédito arrastrado por cuota. El cotejo de una refinanciación ficticia verificó coincidencia de cuotas, cobros y total con los créditos informados. También detectó un crédito omitido y un exceso sobre lo cobrado. Los créditos se aplican a la cuota informada y el saldo total cuenta cada cobro confirmado una sola vez. Pasaron las 15 pruebas históricas.
+
+### Conservación del código grupal tras emitir contratos
+
+El guardado bloquea el código grupal cuando ya identifica contratos individuales. El circuito del grupo ficticio verificó el rechazo del cambio y el guardado de una observación con el código original. La lectura con bloqueo y la escritura se hacen en la misma transacción que valida el grupo. D-03 sigue parcial para la numeración grupal automática.
