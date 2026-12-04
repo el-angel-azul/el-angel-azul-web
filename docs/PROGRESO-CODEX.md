@@ -988,3 +988,7 @@ migración tanto en PostgreSQL temporal como en PGlite. Eliminamos de la
 prueba de PGlite la simulación que borraba una columna de un esquema
 actualizado. Pasaron 12 pruebas en PGlite y 14 en PostgreSQL temporal,
 incluidas la restauración y la actualización desde 0051 hasta 0075.
+
+### Corte de vencimiento compartido
+
+La prueba HTTP con PostgreSQL temporal fijó tres fechas ficticias y cotejó Chequera, Mora y Cartera. La cuota vence al día siguiente de su primera fecha. El segundo importe pactado sigue visible y en esa fecha el saldo permanece igual. Pasaron las 15 pruebas de Cuentas. El devengamiento automático sigue pendiente de una regla contractual aprobada.
