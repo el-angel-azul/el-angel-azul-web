@@ -813,3 +813,10 @@ El control previo agrupa los documentos una sola vez por pasajero antes
 de evaluar los requisitos. Conserva la consulta financiera compartida y
 las restricciones de privacidad del listado. Pasaron 14 pruebas de la
 API y cuatro casos de Operaciones en Chrome con PostgreSQL temporal.
+
+En PostgreSQL temporal se comparó e2e0fb9 con su padre sobre la misma
+base ficticia de 903 pasajeros y 3.600 documentos agregados. Diez
+mediciones por versión, alternando el orden tras un calentamiento, dieron
+medianas de 32,3 ms antes y 8,5 ms después. Las respuestas coincidieron
+íntegramente. La medición abarca la función de listado, sin red HTTP ni
+renderizado del navegador. Solo la cuenta de la demo tenía financiación.
