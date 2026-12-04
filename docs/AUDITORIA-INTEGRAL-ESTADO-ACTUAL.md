@@ -767,3 +767,9 @@ Comercial combina el filtro exacto de colegio con la temporada de los contratos 
 El CSV de salidas respeta colegio, temporada, fechas y estado. Incluye cantidades agregadas, sin nombres de pasajeros ni importes, y abarca las páginas del filtro hasta 10.000 salidas. Chrome con PostgreSQL temporal verificó el contenido descargado y la independencia respecto de la página visible. Se agrega a las exportaciones ya verificadas de Comercial, Cartera, Caja y listados operativos.
 
 190 verificados, 56 parciales y 5 faltantes.
+
+### Alertas de mora persistentes
+
+Atención muestra la última observación de cada caso activo aunque corresponda a una jornada anterior. Chrome con PostgreSQL temporal verificó la alerta, su vínculo a la chequera, la rehabilitación y la reaparición tras anular un cobro. Las 40 pruebas de mora y servidor comprobaron calendario hábil, observaciones sin duplicados y el ciclo automático configurable. La cobertura general de alertas y deduplicación sigue parcial.
+
+191 verificados, 55 parciales y 5 faltantes.

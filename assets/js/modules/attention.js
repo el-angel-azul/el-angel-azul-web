@@ -82,12 +82,13 @@
     try{
       if(view==='inicio'){
         const d=await request(API+'/inicio');
-        const alerts=d.alertas_mora?.length?`<section class="at-section" aria-label="Alertas de mora de hoy">
-          <h2>Alertas de mora de hoy</h2>
+        const alerts=d.alertas_mora?.length?`<section class="at-section" aria-label="Alertas de mora activas">
+          <h2>Alertas de mora activas</h2>
           <ul>${d.alertas_mora.map(row=>`<li>
             <a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
             · ${row.estado==='suspendido'?'Suspendido por mora':'Rehabilitación pendiente de Caja'}
             ${row.ultimo_incumplimiento?`· Incumplimiento del ${date(row.ultimo_incumplimiento)}`:''}
+            ${row.observado_el?`· Estado registrado el ${date(row.observado_el)}`:''}
           </li>`).join('')}</ul>
           <a href="${link('mora')}">Ver todos los casos de mora</a>
         </section>`:'';

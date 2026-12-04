@@ -231,9 +231,14 @@ async function run(){
     const {rows:afterAnnulment}=await pool.query(
       'select estado from historial_estados_mora where pasajero_id=$1 order by id',[id]);
     assert.deepEqual(afterAnnulment.map(row=>row.estado),['suspendido','pendiente_rehabilitacion','al_dia','suspendido']);
+    await pool.query('update historial_estados_mora set observado_el=$2::date-1 where pasajero_id=$1',[id,today]);
+    const {alertas_mora:olderAlerts}=await (await context.request.get(origin+'/api/admin/atencion/inicio')).json();
+    const olderAlert=olderAlerts.find(alert=>alert.id===id);
+    assert.equal(olderAlert.estado,'suspendido');
+    assert.ok(olderAlert.observado_el<today);
     const alertsPage=await context.newPage();
     await alertsPage.goto(origin+'/admin/#/admin/atencion?vista=inicio');
-    const alerts=alertsPage.getByRole('region',{name:'Alertas de mora de hoy'});
+    const alerts=alertsPage.getByRole('region',{name:'Alertas de mora activas'});
     const renewedAlert=alerts.getByRole('listitem').filter({hasText:'Bruno'});
     await renewedAlert.getByText(/Suspendido por mora/).waitFor();
     assert.equal(await renewedAlert.count(),1);
