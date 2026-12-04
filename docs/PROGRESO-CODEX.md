@@ -1412,3 +1412,11 @@ El informe distingue contrato ausente, ambiguo y encontrado sin
 pasajeros. Los dos primeros casos quedan para revisión sin contar
 coincidencias ni exponer documentos. Pasaron 25 pruebas, incluida la
 comparación de un padrón ficticio contra una copia local restaurada.
+
+### Alcance del cotejo del estado de cuenta grupal
+
+El informe enumera contratado, pagado y deuda como campos cotejados,
+y deja explícito que vencido requiere fecha de corte e imputaciones
+a esa fecha. Cuando las cifras coinciden, informa contraste parcial.
+Pasaron las 25 pruebas de históricos, incluido el cotejo de una
+planilla ficticia coincidente contra su copia restaurada.

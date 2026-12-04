@@ -893,6 +893,9 @@ async function contrastGroupedStatement({entries,report},contract,pool) {
   const missing=new Set(entries.map(row=>row.code));
   match.omitidos_en_planilla=statement.cuentas_detalle.filter(row=>!missing.has(row.contrato_individual)).length;
   const observations=[...report.observaciones];
+  const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
+  const alcance={campos_cotejados:fields.map(([source])=>source),campos_sin_cotejar:['vencido'],
+    motivo:'El vencido depende de la fecha de corte de la planilla y del historial de imputaciones a esa fecha.'};
   for(const {fila,code,amounts} of entries) {
     const account=accounts.get(code);
     if(!account) {
@@ -900,15 +903,14 @@ async function contrastGroupedStatement({entries,report},contract,pool) {
       observations.push({fila,motivo:'La cuenta vigente no está en la copia.'});
       continue;
     }
-    const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
     const differences=fields.filter(([source,target])=>String(amounts[source])!==account[target]).map(([source])=>source);
     if(differences.length) {
       match.observados++;
       observations.push({fila,motivo:'Los importes difieren de la cuenta vigente en la copia.',campos:differences});
     } else match.coincidentes++;
   }
-  return {...report,estado:observations.length||match.omitidos_en_planilla?'requiere_revision':'contrastado',
-    observaciones:observations,contraste:match};
+  return {...report,estado:observations.length||match.omitidos_en_planilla?'requiere_revision':'contraste_parcial',
+    observaciones:observations,contraste:match,alcance};
 }
 
 function reportResult(result,file) {

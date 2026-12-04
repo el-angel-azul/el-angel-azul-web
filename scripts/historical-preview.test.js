@@ -822,10 +822,13 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
  const pool=await crearPoolLocal();
  const backup=path.join(directory,'ficticio.tar.gz');
+ let cleanAccounts;
  try {
   db.__test.setPool(pool);
   await seedStudentDemo(pool);
   await pool.query("update viajes set categoria='mixto' where legacy_id='demo-vcp'");
+  const {rows:[contract]}=await pool.query("select id from contratos where codigo_contrato='66727'");
+  cleanAccounts=(await require('../lib/attention').contractStatement(contract.id,{includeAccounts:true,pool})).cuentas_detalle;
   fs.writeFileSync(backup,Buffer.from(await (await pool.copiaLocal()).arrayBuffer()));
  } finally {
   await pool.close();
@@ -875,11 +878,29 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
  assert.equal(groupRun.status,1,groupRun.stderr);
  const groupReport=JSON.parse(groupRun.stdout);
  assert.deepEqual(groupReport.contraste,{contrato:'encontrado',coincidentes:1,observados:2,omitidos_en_planilla:1});
+ assert.deepEqual(groupReport.alcance.campos_cotejados,['contratado','pagado','deuda']);
+ assert.deepEqual(groupReport.alcance.campos_sin_cotejar,['vencido']);
  assert.deepEqual(groupReport.observaciones.map(({fila,campos})=>[fila,campos]),[
   [4,['contratado','pagado','deuda']],[5,undefined]
  ]);
  assert.doesNotMatch(groupRun.stdout,/Persona ficticia reservada|66727-0[12]|66727-99/);
  assert.deepEqual(fs.readFileSync(groupFile),originalGroup);
+ const cleanGroupBook=lib.utils.book_new();
+ lib.utils.book_append_sheet(cleanGroupBook,lib.utils.aoa_to_sheet([
+  ['Contrato|Numero','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],[],
+  ...cleanAccounts.map(row=>[row.contrato_individual,...[row.total,row.pagado,row.pendiente].map(cents=>Number(cents)/100),0])
+ ]),'Cuenta');
+ const cleanGroupFile=path.join(directory,'estado-grupal-coincidente.xlsx');
+ lib.writeFile(cleanGroupBook,cleanGroupFile);
+ const cleanGroupRun=spawnSync(process.execPath,[cli,cleanGroupFile,'--estado-grupal','66727','--comparar-copia',backup],{
+  encoding:'utf8',timeout:30000
+ });
+ assert.equal(cleanGroupRun.status,0,cleanGroupRun.stderr);
+ const cleanGroupReport=JSON.parse(cleanGroupRun.stdout);
+ assert.equal(cleanGroupReport.estado,'contraste_parcial');
+ assert.equal(cleanGroupReport.contraste.coincidentes,cleanAccounts.length);
+ assert.deepEqual(cleanGroupReport.alcance.campos_sin_cotejar,['vencido']);
+
 
  writeSource();
  const cleanOutput=path.join(directory,'sin-diferencias.json');
