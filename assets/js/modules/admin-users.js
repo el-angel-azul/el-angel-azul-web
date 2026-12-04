@@ -64,7 +64,7 @@ export async function mount(root,{onSessionLost}={}) {
       <p>Al guardar cambios se cierran las sesiones de esta cuenta.</p>
       <fieldset><label>Nombre<input name="nombre" value="${escape(editing.nombre)}" required minlength="2" maxlength="120" autocomplete="off"></label>
       ${editing.usuario!=='admin'?`<label>Perfil<select name="perfil">
-        ${!editing.provisionada?`<option value="" ${editing.perfil_asignado===null?'selected':''}>Servidor (${escape(roles[editing.perfil_servidor]||editing.perfil_servidor)})</option>`:''}
+        ${!editing.provisionada?`<option value="" ${editing.perfil_asignado===null?'selected':''}>Usar perfil del servidor (${escape(roles[editing.perfil_servidor]||editing.perfil_servidor)})</option>`:''}
         ${Object.entries(roles).filter(([value])=>value!=='admin').map(([value,label])=>`<option value="${value}" ${editing.perfil_asignado===value?'selected':''}>${escape(label)}</option>`).join('')}
       </select></label>`:''}
       <label><input name="activo" type="checkbox" ${editing.activo?'checked':''} ${editing.usuario==='admin'?'disabled':''}> Cuenta habilitada</label>

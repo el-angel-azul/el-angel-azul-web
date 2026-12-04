@@ -1592,6 +1592,16 @@ resúmenes y detalle en una misma lectura y solo carga los agregados
 de exportación cuando se solicita Excel. Chrome comprobó el contenido
 de esas hojas y que los CSV conservaron su formato.
 
+La regresión general de 9b19dab aprobó 414 pruebas sin fallos ni
+omisiones. Chrome con PostgreSQL temporal aprobó los cinco casos del
+grupo ficticio hasta el cierre. La demo actualizada con Excel y los
+resúmenes de reportes abre en http://localhost:54382/admin/ con datos
+ficticios.
+
+### Alta de cuentas administrativas
+
+A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.
+
 
 ### Alta de identidades y catálogo de cuentas bancarias
 

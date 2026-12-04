@@ -29,6 +29,7 @@ export async function mountBankAccounts(root,params) {
     if(!root.isConnected) return;
     root.innerHTML=`<h1>Cuentas financieras</h1>
       <p>Administrá las cuentas bancarias de la agencia y su moneda.</p>
+      <p><a class="at-button at-secondary" href="#/admin/configuracion?vista=totales-cuentas">Consultar totales conciliados</a></p>
       <form class="admin-pasajeros-form" data-bank-filter><fieldset class="admin-payment-fields"><legend>Buscar cuentas</legend>
         <label>Nombre, banco o referencia<input name="q" type="search" maxlength="100" value="${esc(filters.q)}"></label>
         <label>Moneda<input name="moneda" maxlength="3" pattern="[A-Za-z]{3}" value="${esc(filters.moneda)}" placeholder="ARS"></label>

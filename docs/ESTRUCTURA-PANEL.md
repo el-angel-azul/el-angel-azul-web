@@ -57,16 +57,21 @@ pantalla que administra ese registro.
   catálogo bancario, con alta, edición, inactivación, búsqueda y filtros.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
   Numeraciones, reglas e integraciones conservan su información y enlaces.
-  Auditoría conserva su consulta y filtros.
+  Auditoría conserva su consulta y filtros. Importaciones abre el historial
+  de lotes aplicados en una copia local con sus totales agregados.
+  Cuentas financieras también consulta los importes conciliados por cuenta
+  y moneda desde Caja. Plantillas documentales permite descargar los
+  modelos vigentes de adhesión y ficha médica.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Configuración.** Edición de medios de pago, plantillas documentales y
-  alcance administrativo de las automatizaciones. La importación histórica
-  tiene herramientas locales de lectura, cotejo y aplicación a copias. Su
-  integración completa al panel y la aceptación de originales siguen pendientes.
+- **Configuración.** Edición de medios de pago, edición de plantillas
+  documentales y alcance administrativo de las automatizaciones. La
+  importación histórica tiene herramientas locales de lectura, cotejo y
+  aplicación a copias. Su integración completa al panel y la aceptación
+  de originales siguen pendientes.
 
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).

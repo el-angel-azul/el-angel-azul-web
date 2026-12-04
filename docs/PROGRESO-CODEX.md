@@ -977,6 +977,62 @@ la carpeta CSV de origen, incluso si el destino usa un enlace a esa
 carpeta. La prueba verificó que la carpeta quedó intacta. Pasaron las
 cinco pruebas de aplicación y restauración local.
 
+El Excel de Reservas suma reservas y plazas por destino y estado usando
+las filas filtradas producidas por el servidor. Chrome y PostgreSQL
+temporal verificaron la hoja Destinos junto al detalle, el CSV y la
+fecha de corte registrada en Auditoría.
+
+Los reportes de Comercial y Operaciones muestran la fecha de corte del
+servidor en hora de Córdoba, también cuando el filtro no devuelve filas.
+Pasaron ambas suites de Chrome con las exportaciones CSV y Excel.
+
+Los reportes prueban la disponibilidad de Excel antes de pedir el archivo
+al servidor. Cuando falta la biblioteca, Operaciones muestra el aviso y
+la auditoría no suma una exportación. Comercial, Operaciones y Reservas
+aprobaron sus suites de Chrome con datos ficticios y ambos formatos.
+
+Configuración → Importaciones reutiliza Auditoría con un filtro fijo al
+abrir. Los lotes aplicados por la herramienta local muestran su
+identificador y los conteos de cuentas, cuotas, cobros e imputaciones.
+Los datos personales y la huella de la fuente quedan fuera del resumen.
+Pasaron las cinco pruebas de importación local y los 86 casos del panel
+en Chrome, incluido el acceso desde el menú móvil. La aplicación del
+lote sigue en la herramienta de copia local.
+
+Configuración → Cuentas financieras consulta los totales de transferencias
+conciliadas por cuenta y moneda. Reutiliza la tabla y el cálculo de Caja.
+La consulta agregada no incluye movimientos individuales. Pasaron la
+prueba HTTP y 13 casos de Chrome con PostgreSQL temporal, incluido el
+estado vacío y el acceso a Conciliaciones. El alta y la configuración de
+cuentas bancarias siguen pendientes.
+
+Configuración → Plantillas documentales ofrece los PDF en blanco de
+adhesión y ficha médica. Se inspeccionaron las tres páginas originales.
+La ficha médica conserva sus dos caras en Oficio. El servidor entrega
+solo los archivos permitidos en esa ruta y requiere Administración.
+Pasaron la matriz HTTP de seis perfiles y los 86 casos del panel en
+Chrome, incluida la descarga íntegra del PDF médico.
+
+Se integró el catálogo bancario de la rama paralela con la migración
+0075. Administración puede crear, editar e inactivar cuentas. El enlace
+a totales conciliados conserva la consulta de Caja y su historial.
+Pasaron la prueba HTTP y las suites de Cuentas bancarias y Caja en
+Chrome. La migración se aplicó únicamente en entornos ficticios locales.
+
+### Alta de cuentas administrativas
+
+A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.
+
+### Regresión del panel y del recorrido estudiantil
+
+La rama de desarrollo aprobó 424 pruebas sin omisiones y 26 de 26 suites de Chromium. La suite de alta presencial recorrió el mismo grupo ficticio desde Comercial hasta el cierre del viaje con PostgreSQL temporal. Verificó transferencia conciliada, refinanciación, baja, devolución, arqueo y Liberados. La CLI verificó carga histórica en XLS, XLSX y CSV con restauración de chequera e idempotencia.
+
+El repositorio conserva 75 migraciones consecutivas y las 251 filas de auditoría. Hay 210 verificadas, 36 parciales y 5 faltantes. Permanecen pendientes las reglas y los originales documentados en DECISIONES-PENDIENTES.md. El segundo vencimiento sigue disponible en simulación. La activación contable de recargos requiere aprobación de la regla contractual.
+
+### Avisos de mora con datos del circuito local
+
+P-18 ahora comprueba el aviso con una adhesión ficticia aprobada y una cuota confirmada próxima a la suspensión. Chromium consulta la API real y sigue el aviso desde Inicio hasta la fila de Seguimiento. Se conserva el cronograma confirmado del pasajero del escenario de mora. La emisión programada sigue pendiente de definición.
+
 
 ### Alta de identidades y catálogo de cuentas bancarias
 

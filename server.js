@@ -1495,6 +1495,11 @@ function sendPrivateDocument(res,file) {
   res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
 }
 
+const documentTemplates = new Map([
+  ["adhesion", ["assets/pdf/ficha-adhesion-template.pdf", "plantilla-ficha-adhesion.pdf"]],
+  ["medica", ["lib/templates/ficha-medica-oficio.pdf", "plantilla-ficha-medica-oficio.pdf"]]
+]);
+
 async function handleDocuments(req,res,url) {
   if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"Los documentos privados requieren la base habilitada."});
   const adminRoute=url.pathname.startsWith("/api/admin/");
@@ -2027,6 +2032,16 @@ function createAppServer() {
         const allowed=url.pathname==='/api/admin/comercial' || url.pathname.startsWith('/api/admin/comercial/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
+      }
+      const template=/^\/api\/admin\/configuracion\/plantillas\/([a-z]+)\.pdf$/.exec(url.pathname);
+      if(template && req.method==="GET") {
+        if(!attentionSession) return json(res,401,{ok:false,error:"Iniciá sesión para consultar las plantillas."});
+        if(attentionSession.role!=="admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar las plantillas."});
+        const file=documentTemplates.get(template[1]);
+        if(!file) return json(res,404,{ok:false,error:"No encontramos esa plantilla."});
+        const [relative,nombre]=file;
+        const bytes=await fs.promises.readFile(path.join(__dirname,relative));
+        return sendPrivateDocument(res,{bytes,nombre,mime:"application/pdf"});
       }
       const userAccount=/^\/api\/admin\/usuarios(?:\/([a-z][a-z0-9_]{2,31}))?$/.exec(url.pathname);
       if(userAccount) {

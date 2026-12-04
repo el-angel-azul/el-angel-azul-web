@@ -153,11 +153,13 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       await report.getByRole('button',{name:'Exportar reservas a Excel',exact:true}).click();
       const workbook=require(process.env.EAA_XLSX_PATH);
       const book=workbook.readFile(await (await workbookReady).path());
-      assert.deepEqual(book.SheetNames,['Filtros','Reservas']);
+      assert.deepEqual(book.SheetNames,['Filtros','Reservas','Destinos']);
       const filters=workbook.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
       assert.ok(filters.some(([key,value])=>key==='estado'&&value==='confirmada'));
       const rows=workbook.utils.sheet_to_json(book.Sheets.Reservas,{header:1});
       assert.deepEqual(rows.slice(1),[['Paquete ficticio Iguazú','Iguazú','Confirmada',1,2]]);
+      const destinations=workbook.utils.sheet_to_json(book.Sheets.Destinos,{header:1});
+      assert.deepEqual(destinations.slice(1),[['Iguazú','Confirmada',1,2]]);
       const {rows:[event]}=await pool.query(`select detalle from eventos_administrativos
         where entidad='reporte' and accion='exportar' order by id desc limit 1`);
       assert.equal(event.detalle.reporte,'turismo_reservas');

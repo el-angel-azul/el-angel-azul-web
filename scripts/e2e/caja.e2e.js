@@ -765,7 +765,6 @@ async function run() {
     assert.equal(afterAnnul.saldo_centavos,beforeExtra.saldo_centavos);
     assert.equal(afterAnnul.sin_imputar_centavos,beforeExtra.sin_imputar_centavos);
     assert.equal(afterAnnul.cuotas.find(row=>row.id===futureQuota.id).pendiente_centavos,futureQuota.pendiente_centavos);
-    await adminContext.close();
     console.log('ok | Anular el excedente restaura la misma deuda en Caja y Atención y conserva el cobro');
     await pool.query(`insert into pagos_manuales
       (id,pasajero_id,fecha,monto_centavos,medio,concepto,referencia,actor_username)
@@ -806,8 +805,25 @@ async function run() {
     const {rows:oldAllocations}=await pool.query('select monto_centavos::text from imputaciones_pagos where pago_id=$1',[oldCredit.id]);
     assert.deepEqual(oldAllocations,[{monto_centavos:'200'}]);
     console.log('ok | Caja imputa parcialmente un crédito antiguo fuera de los últimos cien cobros');
+    const accountsPath='/admin/#/admin/configuracion?vista=cuentas-financieras';
+    await adminPage.goto(origin+accountsPath);
+    await adminPage.getByRole('link',{name:'Consultar totales conciliados'}).click();
+    await adminPage.getByText('Todavía no hay transferencias conciliadas.',{exact:true}).waitFor();
+    const {rows:[transfer]}=await pool.query("select id from pagos_manuales where referencia='PAG-TRANSFER-101'");
+    await require('../../lib/cash-register').reconcile({
+      pagoId:transfer.id,cuenta:'Cuenta ficticia de Caja',referencia:'PRUEBA-CUENTAS-101',
+      moneda:'ARS',monto:'1',fechaAcreditacion:'2027-04-13'
+    },'admin');
+    await adminPage.reload();
+    const accountsTable=adminPage.getByRole('table',{name:'Transferencias conciliadas por cuenta'});
+    await accountsTable.getByText('Cuenta ficticia de Caja',{exact:true}).waitFor();
+    assert.deepEqual(await accountsTable.locator('tbody td').allTextContents(),['Cuenta ficticia de Caja','ARS','1','1,00']);
+    await adminPage.getByRole('link',{name:'Abrir conciliaciones en Caja'}).click();
+    await adminPage.getByText('Totales conciliados por cuenta',{exact:true}).waitFor();
+    await adminContext.close();
+    console.log('ok | Configuración reutiliza los totales conciliados por cuenta de Caja');
     assert.deepEqual(errors,[]);
-    console.log('12/12 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
+    console.log('13/13 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

@@ -2477,7 +2477,8 @@
                       ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["auditoria", "Auditoría"]].map(([view, label]) => {
                         const selected = params.get("vista") || "";
                         const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
-                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "auditoria"].includes(selected));
+                          (view === "cuentas-financieras" && selected === "totales-cuentas") ||
+                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "auditoria"].includes(selected));
                         const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
                         return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
                       }).join("")}
@@ -7279,7 +7280,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=16').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=17').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -9577,6 +9578,28 @@ ${renderTutorReviewForm(tutor)}
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
             bindAdminShell();
             await mountPortfolio(root.querySelector("[data-portfolio]"),currentHashParams());
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="plantillas" && session.role==="admin") {
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",`<section class="admin-turismo-panel admin-settings-data">
+              <h2>Plantillas documentales</h2>
+              <p>Descargá los modelos en blanco que usa el sistema.</p>
+              <ul>
+                <li><a href="/api/admin/configuracion/plantillas/adhesion.pdf">Descargar plantilla de adhesión en PDF</a></li>
+                <li><a href="/api/admin/configuracion/plantillas/medica.pdf">Descargar plantilla de ficha médica en PDF · Oficio</a></li>
+              </ul>
+            </section>`);
+            bindAdminShell();
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && session.role==="admin") {
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=17");
+            if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
+            bindAdminShell();
+            await mountFinancialAccounts(root.querySelector("[data-financial-accounts]"));
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {

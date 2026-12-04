@@ -144,6 +144,9 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await seller.getByRole('button',{name:'Filtrar',exact:true}).click();
   const listedContract=seller.getByRole('row').filter({has:seller.getByRole('link',{name:'66727'})});
   await listedContract.getByText('Villa Carlos Paz 2027',{exact:true}).waitFor();
+  const cutoff=seller.locator('time[data-report-cutoff]');
+  await cutoff.waitFor();
+  assert.ok(Number.isFinite(Date.parse(await cutoff.getAttribute('datetime'))));
   const downloadReady=seller.waitForEvent('download');
   await seller.getByRole('button',{name:'Exportar contratos filtrados',exact:true}).click();
   const download=await downloadReady;

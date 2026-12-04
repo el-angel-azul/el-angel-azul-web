@@ -189,6 +189,15 @@ for(const format of ['xlsx','xls','csv']) test('la CLI aplica '+format.toUpperCa
       assert.equal(body.sin_imputar_centavos,'0');
       assert.deepEqual(body.creditos,[]);
       assert.deepEqual(body.pagos.map(row=>[row.estado,row.monto_centavos]),[['confirmado','10001'],['anulado','1000']]);
+      const auditEndpoint=origin+'/api/admin/auditoria?entidad=importacion_historica_local&accion=aplicar';
+      assert.equal((await fetch(auditEndpoint)).status,401);
+      const audit=await fetch(auditEndpoint,{headers:{Cookie:cookie}});
+      assert.equal(audit.status,200);
+      const events=(await audit.json()).eventos;
+      assert.deepEqual(events.map(event=>event.resumen),[
+        'Lote: ensayo-ficticio-01 · Cuentas: 1 · Cuotas: 2 · Cobros: 2 · Imputaciones: 3'
+      ]);
+      assert.doesNotMatch(JSON.stringify(events),/99007001|huella|Ensayo reservado/);
     } finally {await new Promise(resolve=>server.close(resolve));}
 
     counts=(await pool.query(`select (select count(*)::int from cuentas_pasajeros) as cuentas,
