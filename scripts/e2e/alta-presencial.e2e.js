@@ -563,6 +563,7 @@ async function run(){
     const draft={id:randomUUID(),viajeId:group.viaje_id,nombre:'Salida ficticia del circuito integral',
       fechaSalida:new Date(Date.now()-7*86400000).toISOString().slice(0,10),
       fechaRegreso:new Date(Date.now()-2*86400000).toISOString().slice(0,10),activo:true,capacidad:4};
+    process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
     await exerciseFinance({pool,origin,admin:adminContext,attention:context,cashier,
       contractId:group.contrato_id,departureDate:draft.fechaSalida});
     await cashier.close();

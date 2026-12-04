@@ -74,6 +74,8 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
   await call(admin, apply, { confirmada: true });
   const refinanced = await balance(overdue);
   assert.equal(refinanced.cuenta.revision_cuenta, 2);
+  const {rows:refinanceHistory}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id desc limit 2',[overdue]);
+  assert.deepEqual(refinanceHistory.map(row=>row.estado),[refinanced.mora.estado,'suspendido']);
   assert.equal(refinanced.pagado_centavos, '10000');
   assert.equal(refinanced.cuotas.length, 12);
 
@@ -103,6 +105,8 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
   assert.equal(pendingRefund.devoluciones_registradas,'0');
   const after = await balance(leaving);
   assert.equal(after.saldo_centavos, '0');
+  const {rows:withdrawalHistory}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id desc limit 2',[leaving]);
+  assert.deepEqual(withdrawalHistory.map(row=>row.estado),['no_activo',before.mora.estado]);
   assert.equal(after.pagado_centavos, before.pagado_centavos);
   await call(cashier, cash + '/devoluciones', {
     sesionId: sessionId, solicitudId: withdrawalId, medio: 'efectivo', monto: '25',
