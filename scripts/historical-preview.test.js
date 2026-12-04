@@ -333,6 +333,28 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     }]);
     annulled[7]='0';
     assert.ok((await check()).observaciones.some(row=>row.hoja==='PAGOS'&&row.fila===3&&/revisión/.test(row.motivo)));
+    annulled[7]='1';
+    const revisedAccount=await accounts.summary(reversal.pasajero_id);
+    const wholePesos=value=>String(Number(value)/100);
+    original[5]=wholePesos(revisedAccount.cuenta.total_centavos);
+    installments.splice(1,installments.length-1,absentInstallment,...revisedAccount.cuotas.map(row=>[
+      '66727','45996701',String(row.numero),wholePesos(row.monto_centavos),row.vencimiento,
+      row.estado==='pagada'?'pagada':'pendiente',row.segundo_vencimiento||'',
+      row.segundo_vencimiento?wholePesos(row.segundo_importe_centavos):''
+    ]));
+    installments.slice(2).forEach(row=>{row[5]='pendiente';});
+    assert.ok((await check()).contraste.resultados[0].cronograma.diferencias.some(row=>row.estado==='credito_arrastrado_no_informado'));
+    installments[0].push('cuota_credito_arrastrado');
+    for(const [index,row] of revisedAccount.cuotas.entries()) {
+      installments[index+2][5]=row.estado==='pagada'?'pagada':'pendiente';
+      installments[index+2].push(wholePesos(row.credito_arrastrado_centavos));
+    }
+    const reconciled=(await check()).contraste.resultados[0];
+    assert.deepEqual(reconciled.cronograma,{estado:'coincide'});
+    assert.deepEqual(reconciled.cobros,{estado:'coincide'});
+    assert.equal(reconciled.estado,'totales_coinciden');
+    installments.at(-1)[8]='1';
+    assert.ok((await check()).observaciones.some(row=>row.hoja==='PASAJEROS'&&/superan los cobros/.test(row.motivo)));
   } finally {
     await pool.close();
   }

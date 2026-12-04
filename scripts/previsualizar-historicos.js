@@ -11,6 +11,7 @@ const schemas={
 };
 
 const numberHeaders=['contrato_individual','numero_cliente'];
+const carriedCreditHeader='cuota_credito_arrastrado';
 const previousRevisionHeader='cuota_revision_anterior';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
 
@@ -159,7 +160,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader]:[])
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader]:name==='CUOTAS'?[carriedCreditHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -248,7 +249,7 @@ function previewTables(tables) {
     if(!group) flag(row,'Viaje y grupo sin vínculo inequívoco');
     const contractTotal=cents(row.total_personalizado||group?.total_viaje||'');
     if(contractTotal===null||contractTotal<=0n) flag(row,'Total del pasajero o del grupo inválido');
-    balances.set(id,{row,contractTotal,scheduled:0n,confirmed:0n});
+    balances.set(id,{row,contractTotal,scheduled:0n,confirmed:0n,carried:0n,direct:0n});
   }
   const installments=new Map();
   for(const [id,row] of quotas) {
@@ -266,8 +267,14 @@ function previewTables(tables) {
         flag(row,'Segundo vencimiento o importe inválido');
       }
     }
+    const carried=row[carriedCreditHeader]?cents(row[carriedCreditHeader]):0n;
+    if(carried===null||carried>amount) {
+      flag(row,'El crédito arrastrado debe estar entre cero y el importe de la cuota');
+      continue;
+    }
     balance.scheduled+=amount;
-    installments.set(id,{row,amount,assigned:0n});
+    balance.carried+=carried;
+    installments.set(id,{row,amount,assigned:carried});
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
     paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado,row[previousRevisionHeader]||''),row=>row.contrato_codigo&&row.pasajero_dni);
@@ -288,15 +295,19 @@ function previewTables(tables) {
     if(row.cuota_asociada&&!quota&&!previousRevision) flag(row,'Pago vinculado a una cuota inexistente o ambigua');
     if(row.pago_estado!=='confirmado') continue;
     balance.confirmed+=amount;
-    if(quota&&!previousRevision) quota.assigned+=amount;
+    if(quota&&!previousRevision) {
+      quota.assigned+=amount;
+      balance.direct+=amount;
+    }
   }
   for(const {row,amount,assigned} of installments.values()) {
     if(assigned>amount) flag(row,'Los cobros confirmados exceden la cuota');
     if((assigned>=amount)!==(row.cuota_estado==='pagada')) flag(row,'El estado de cuota difiere de los cobros confirmados vinculados');
   }
   const accounts=[];
-  for(const {row,contractTotal,scheduled,confirmed} of balances.values()) {
+  for(const {row,contractTotal,scheduled,confirmed,carried,direct} of balances.values()) {
     if(contractTotal!==null&&scheduled!==contractTotal) flag(row,'La suma de cuotas difiere del total histórico');
+    if(carried+direct>confirmed) flag(row,'Las imputaciones y créditos arrastrados superan los cobros confirmados');
     if(contractTotal!==null&&confirmed>contractTotal) flag(row,'Los cobros superan el total histórico');
     accounts.push({fila:row.fila,total_centavos:contractTotal?.toString()??null,cuotas_centavos:String(scheduled),
       cobrado_centavos:String(confirmed),saldo_centavos:contractTotal===null?null:String(contractTotal-confirmed)});
@@ -319,6 +330,12 @@ function compareSchedule(source,stored) {
       continue;
     }
     storedByNumber.delete(row.cuota_numero);
+    const credit=cents(row[carriedCreditHeader])??0n;
+    if(credit!==BigInt(base.credito_arrastrado)) {
+      differences.push({fila:row.fila,numero:row.cuota_numero,
+        credito_base_centavos:base.credito_arrastrado,
+        estado:Object.hasOwn(row,carriedCreditHeader)?'credito_arrastrado_distinto':'credito_arrastrado_no_informado'});
+    }
     const secondInfo={fila:row.fila,numero:row.cuota_numero,
       fecha_base:base.segundo_vencimiento,importe_base_centavos:base.segundo_importe};
     if(!Object.hasOwn(row,'cuota_segundo_vencimiento')) {
@@ -503,6 +520,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     ) cobros on true
     left join lateral (
       select jsonb_agg(jsonb_build_object('numero',q.numero,'monto',q.monto_centavos::text,'fecha',q.vencimiento::text,
+        'credito_arrastrado',q.credito_arrastrado_centavos::text,
         'segundo_vencimiento',termino.datos->>'segundo_vencimiento',
         'segundo_importe',case when termino.datos->>'segundo_vencimiento' is not null
           then (q.monto_centavos+(termino.datos->>'recargo_segundo_centavos')::bigint)::text end)
@@ -606,13 +624,14 @@ function templateWorkbook(xlsx) {
     ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
+    ['CUOTAS: cuota_credito_arrastrado identifica cobros de revisiones anteriores que ya cubren esta cuota.'],
     ['Estados de PAGOS: confirmado, en_revision, anulado, rechazado.'],
     ['Ejemplo ficticio: contrato CON-1, DNI 12345678, cuota 1 por 100,01.']
   ];
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:secondHeaders,PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
