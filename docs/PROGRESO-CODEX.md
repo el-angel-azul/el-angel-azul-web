@@ -1236,3 +1236,9 @@ dentro de cada consulta, evitando desplazamientos crecientes en SQL.
 La prueba de Mora incluye nombres repetidos y un pasajero sin apellido
 después del primer bloque. La navegación pública de la API conserva
 los números de página.
+
+Atención carga cuotas e importes cobrados por bloque, reutilizando
+el cálculo de estado de cuenta. La prueba de 22 candidatos verificó
+dos consultas de cuotas y dos de totales de pagos. El estado y los
+datos visibles de la bandeja se conservaron. Pasaron Atención/Mora,
+Cuentas y Alta presencial en Chromium con PostgreSQL temporal.

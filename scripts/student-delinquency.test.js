@@ -263,9 +263,24 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       if(index<21) await allocate(passenger.id,await pay(passenger.id,'2024-06-04'));
       else overdueId=passenger.id;
     }
-    const page=await attention.delinquencyQueue(new URLSearchParams({q:'Prueba paginación'}),{today:'2024-06-20'});
-    assert.deepEqual(page.rows.map(row=>row.id),[overdueId]);
-    assert.equal(page.next,null);
+    const batches=[];
+    let paymentBatches=0;
+    db.__test.setPool({...pool,async connect(){
+      const client=await pool.connect();
+      return {...client,query(sql,params){
+        if(sql.includes('where q.cuenta_id=any')) batches.push(params[0].length);
+        if(sql.includes('group by pm.pasajero_id')) paymentBatches++;
+        return client.query(sql,params);
+      }};
+    }});
+    try {
+      const page=await attention.delinquencyQueue(new URLSearchParams({q:'Prueba paginación'}),{today:'2024-06-20'});
+      assert.deepEqual(page.rows.map(row=>row.id),[overdueId]);
+      assert.equal(page.next,null);
+      assert.equal(Object.hasOwn(page.rows[0],'cuenta'),false);
+      assert.deepEqual(batches,[20,2]);
+      assert.equal(paymentBatches,2);
+    } finally {db.__test.setPool(pool);}
 
   } finally {
     await pool.close();
