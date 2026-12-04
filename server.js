@@ -1391,7 +1391,7 @@ async function handleAcademic(req,res,url) {
         await auditReportExport('operativo',url.searchParams,session,report.salidas.length,
           ['q','estado','desde','hasta','colegio','temporada','alertas'],corte);
       }
-      return json(res,200,{ok:true,...report});
+      return json(res,200,{ok:true,...report,corte});
     }
     const logistics=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/logistica$/.exec(url.pathname);
     if (logistics) {
@@ -1689,7 +1689,7 @@ async function handleCommercial(req,res,url) {
         await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
           ['vendedor','colegio','temporada','destino','q'],corte);
       }
-      return json(res,200,{ok:true,...report,filtroVendedores:session.role==='admin'?sellers:[]});
+      return json(res,200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
     }
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});

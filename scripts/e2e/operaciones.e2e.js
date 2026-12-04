@@ -417,6 +417,7 @@ async function run(){
     await operations.getByRole('button',{name:'Exportar salidas filtradas',exact:true}).click();
     const reportCsv=fs.readFileSync(await (await downloadReport).path(),'utf8');
     assert.equal(reportCsv.split('\r\n').length,2);
+    assert.match(reportCsv,/Fecha de corte/);
     assert.ok(reportCsv.includes('"Otro colegio ficticio";"'+season+'"'));
     assert.match(reportCsv,/"1";"1";"Ficha cargada";"Activa"/);
     assert.doesNotMatch(reportCsv,/Otra salida de prueba|Lucía|Bruno/);
@@ -428,6 +429,7 @@ async function run(){
     assert.equal(exportEvent.detalle.filtros.colegio,secondSchool.id);
     assert.equal(exportEvent.detalle.filtros.temporada,season);
     assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
+    assert.ok(reportCsv.includes(exportEvent.detalle.corte));
     const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
     assert.equal(fullReport.status(),200);
     assert.ok((await fullReport.json()).salidas.some(row=>row.nombre==='Otra salida de prueba'));

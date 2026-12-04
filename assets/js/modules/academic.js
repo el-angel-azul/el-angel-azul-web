@@ -576,10 +576,10 @@
           if(!exportButton.isConnected) return;
           csv.downloadCsv('reporte-operativo.csv',[
             ['Salida','Viaje','Destino','Colegio filtrado','Temporada','Fecha de salida','Fecha de regreso',
-              'Pasajeros activos','Documentación pendiente','Logística','Estado'],
+              'Pasajeros activos','Documentación pendiente','Logística','Estado','Fecha de corte'],
             ...result.salidas.map(row=>[row.nombre,row.titulo,row.destino,result.colegio,row.temporada,
               row.fecha_salida,row.fecha_regreso,row.activos,row.pendientes,logisticsStatus[row.logistica],
-              row.cerrado_at?'Cerrada':row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'].map(csv.csvText))
+              row.cerrado_at?'Cerrada':row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva',result.corte].map(csv.csvText))
           ]);
           feedback.textContent='Exportación preparada.';
         } catch(error){show(feedback,error);}

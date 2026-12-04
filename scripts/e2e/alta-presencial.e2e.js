@@ -173,7 +173,8 @@ async function run(){
       await seasons.getByRole('row',{name:/2027 1 1/}).waitFor();
       const download=commercialReport.waitForEvent('download');
       await commercialReport.getByRole('button',{name:'Exportar contratos filtrados'}).click();
-      await download;
+      const reportCsv=require('node:fs').readFileSync(await (await download).path(),'utf8');
+      assert.match(reportCsv,/Fecha de corte/);
       const {rows:[exportEvent]}=await pool.query(`select actor_username,detalle from eventos_administrativos
         where entidad='reporte' and accion='exportar' order by id desc limit 1`);
       assert.equal(exportEvent.actor_username,'admin');
@@ -182,6 +183,7 @@ async function run(){
       assert.equal(exportEvent.detalle.filtros.temporada,'2027');
       assert.equal(exportEvent.detalle.filtros.destino,'Villa Carlos Paz');
       assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
+      assert.ok(reportCsv.includes(exportEvent.detalle.corte));
     } finally {
       await pool.query('update viajes set anio=2027,destino=$2 where id=$1',[productId,signedSnapshot.datos.destino]);
       await commercialReport.close();

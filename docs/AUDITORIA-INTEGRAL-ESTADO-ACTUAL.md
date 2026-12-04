@@ -1258,3 +1258,10 @@ y Agencia puede consultar la revisión con edición bloqueada por la API.
 Cambiar el apellido de un pasajero después de consultar impide guardar
 esa revisión anterior. Un cambio después de autorizar marca la lista
 guardada como desactualizada y conserva un solo evento de autorización.
+
+Los CSV de Comercial y Operaciones incluyen la misma fecha de corte que
+el evento de exportación. Chrome con PostgreSQL temporal cotejó ambos
+archivos con sus eventos y repitió el cierre del grupo ficticio. La
+regresión general aprobó 383 pruebas. La prueba de actualización,
+omitida en esa corrida, ya pasó por separado con PostgreSQL temporal
+hasta 0072.
