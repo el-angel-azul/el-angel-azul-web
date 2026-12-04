@@ -47,7 +47,7 @@ export function bindForeignAmount(form, normalizeAmount) {
   updateCurrency();
 }
 
-const date = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
+const date = value => new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
 
 async function request(action, body) {
   const response = await fetch('/api/admin/caja'+action,{
