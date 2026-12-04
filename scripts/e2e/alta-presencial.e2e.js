@@ -52,7 +52,7 @@ async function run(){
       expectedVersions:{[automaticContract.id]:null}});
     assert.equal(withoutSeries.ok,false);
     assert.match(withoutSeries.error,/serie de contratos grupales/);
-    await pool.query("insert into numeracion_estudiantil(clave,siguiente,paso) values ('contrato_grupal',66727,100)");
+    await pool.query("insert into numeracion_estudiantil(clave,siguiente,paso,temporada_grupal) values ('contrato_grupal',66727,100,2027)");
     await save('CONTRATOS',automaticContract);
     const sequentialIds=['prueba-serie-1','prueba-serie-2'];
     await Promise.all(sequentialIds.map(id=>save('CONTRATOS',{...automaticContract,id,estado:'Borrador'})));
@@ -864,7 +864,12 @@ async function run(){
     assert.equal((await pool.query("select count(*)::int as n from contratos where codigo_contrato='67127'")).rows[0].n,1);
     await legacyPage.goto(origin+'/admin/#/admin/configuracion?vista=numeraciones');
     await legacyPage.locator('[data-system-field="numeracion-grupal"]').getByText('Código 67127 ya en uso',{exact:true}).waitFor();
-    await legacyPage.getByText('Incremento: 100',{exact:true}).waitFor();
+    await legacyPage.getByText('Temporada: 2027 · Incremento: 100',{exact:true}).waitFor();
+    await pool.query("update numeracion_estudiantil set siguiente=67126,temporada_grupal=2026 where clave='contrato_grupal'");
+    const wrongSeason=await writeContract({...automaticContract,id:'prueba-serie-otra-temporada'});
+    assert.equal(wrongSeason.ok,false);
+    assert.match(wrongSeason.error,/temporada del viaje no coincide/);
+    assert.equal((await pool.query("select siguiente::text from numeracion_estudiantil where clave='contrato_grupal'")).rows[0].siguiente,'67126');
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
     console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);

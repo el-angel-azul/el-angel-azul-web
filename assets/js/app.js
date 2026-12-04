@@ -3307,7 +3307,8 @@
             field("numeracion-grupal",numeracion_grupal
               ? numeracion_grupal.ocupado ? `Código ${numeracion_grupal.siguiente} ya en uso` : `Próximo código: ${numeracion_grupal.siguiente}`
               : "Pendiente de configuración");
-            field("paso-numeracion-grupal",numeracion_grupal?`Incremento: ${numeracion_grupal.paso}`:"");
+            field("paso-numeracion-grupal",numeracion_grupal?[numeracion_grupal.temporada&&`Temporada: ${numeracion_grupal.temporada}`,
+              `Incremento: ${numeracion_grupal.paso}`].filter(Boolean).join(" · "):"");
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);

@@ -1086,3 +1086,7 @@ Se revisaron las dos páginas escaneadas del contrato, la hoja 2026 del libro de
 | PDF, págs. 1–2 | El texto remite al dorso de condiciones generales. Las páginas disponibles no incluyen ese dorso. | Sigue pendiente obtener las condiciones de cancelación y devolución del expediente. |
 
 El contrato firmado, el padrón y la cuenta grupal tienen propósitos distintos. Los 40 pasajeros son un estimado contractual y los 33 son las cuentas incluidas en el archivo disponible. Esto deja pendientes D-04, L-04, L-07, L-09 y la conciliación operativa de los 11 importes que difieren de las opciones impresas. No se cargaron esas condiciones en una cuenta real.
+
+### Validación de la temporada en la serie grupal
+
+La migración local 0071 permite vincular la serie a la temporada del viaje. Con temporada configurada, el siguiente número debe terminar con los dos dígitos del año y el incremento debe conservar ese sufijo. Configuración muestra la temporada. El circuito ficticio comprobó que una serie de 2026 rechaza un alta para un viaje de 2027 sin consumir el número y que una serie de 2027 conserva su sufijo en altas concurrentes. Las configuraciones anteriores conservan su comportamiento hasta que se les asigne una temporada.

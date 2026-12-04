@@ -159,9 +159,11 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
 
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
     await pool.migrate();
-    const {rows:[sequence]}=await pool.query("select siguiente::text,paso from numeracion_estudiantil where clave='contrato_grupal'");
-    assert.deepEqual(sequence,{siguiente:'67527',paso:1});
+    const {rows:[sequence]}=await pool.query("select siguiente::text,paso,temporada_grupal from numeracion_estudiantil where clave='contrato_grupal'");
+    assert.deepEqual(sequence,{siguiente:'67527',paso:1,temporada_grupal:null});
     await assert.rejects(pool.query("update numeracion_estudiantil set paso=100 where clave='cliente'"),{code:'23514'});
+    await assert.rejects(pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2026 where clave='contrato_grupal'"),{code:'23514'});
+    await pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2027 where clave='contrato_grupal'");
     assert.deepEqual(await accounts.summary(id),oldAccount);
     const {rows:[migratedRequest]}=await pool.query('select * from solicitudes_baja where id=$1',[oldRequestId]);
     assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null});
