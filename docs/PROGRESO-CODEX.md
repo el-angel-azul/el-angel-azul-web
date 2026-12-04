@@ -1217,3 +1217,11 @@ borrador en `db7e98f`, basado en la rama del #83. Son las revisiones
 cuyos cambios compatibles se adaptaron en desarrollo. La comparación
 se hizo en lectura y la prueba de alta presencial conserva el recorrido
 del mismo grupo ficticio.
+
+La revisión de código `0e72dec` completó **26/26 suites de navegador**
+y **427/427 pruebas de Node** en secuencia, sin omisiones. Incluye el
+mismo grupo ficticio hasta el cierre del viaje y las migraciones
+sobre PostgreSQL temporal. La primera ejecución concurrente de ambas
+regresiones perdió una conexión de PostgreSQL en la prueba de altas
+sobre la migración 0074. Pasó al aislarla y volvió a pasar en la
+regresión completa secuencial.
