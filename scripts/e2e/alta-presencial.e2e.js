@@ -384,7 +384,12 @@ async function run(){
     await tutors.getByText(data.responsableEmail,{exact:true}).waitFor();
     await page.getByRole('heading',{name:'Observaciones internas'}).waitFor();
     console.log('ok | El resumen y las pestañas conservan el mismo pasajero y sus permisos');
-    await page.getByRole('link',{name:'Contrato e inscripción'}).click();
+    await passengerTabs.getByRole('link',{name:'Baja',exact:true}).click();
+    await page.getByText('Consultar condiciones firmadas',{exact:true}).click();
+    const signedTerms=page.locator('[data-withdrawal-contract-content]');
+    await signedTerms.getByText(signature.condiciones,{exact:true}).waitFor();
+    await signedTerms.getByText(addendumFields.resumen,{exact:true}).waitFor();
+    await passengerTabs.getByRole('link',{name:'Contrato e inscripción',exact:true}).click();
     await page.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
     await page.getByRole('row').filter({hasText:'Presencial'}).getByRole('cell',{name:'Aprobada'}).waitFor();
     await page.getByRole('link',{name:'Abrir ficha de adhesión'}).click();

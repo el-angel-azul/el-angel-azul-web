@@ -943,3 +943,7 @@ La apertura y cada egreso conservan identificadores independientes. El identific
 ### Recordatorios vencidos en Inicio estudiantil
 
 Inicio y Atención enlazan los recordatorios de hoy y vencidos a la agenda filtrada. Chrome comprobó que una tarea futura queda fuera de la alerta y se puede abrir en Pendientes. Marcar el recordatorio realizado lo retira del contador y conserva su historial. P-18 sigue parcial para las notificaciones programadas.
+
+### Condiciones contractuales al preparar una baja
+
+Atención muestra las condiciones y adendas firmadas del contrato grupal en la pestaña de Baja. También permite abrir el contrato y volver a la solicitud. Chrome probó el contrato ficticio con firma y adenda y el caso sin condiciones firmadas registradas. L-04 permanece parcial hasta cotejar los originales y la aplicación de las cláusulas de liquidación.

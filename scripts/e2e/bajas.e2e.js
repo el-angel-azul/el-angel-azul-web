@@ -94,6 +94,10 @@ async function run(){
     assert.equal(await attention.locator('[data-withdrawal-decision]').count(),0);
 
     await admin.goto(path);
+    await admin.getByText('Consultar condiciones firmadas',{exact:true}).click();
+    await admin.getByText('Este contrato todavía no tiene condiciones firmadas registradas.',{exact:true}).waitFor();
+    await admin.getByRole('link',{name:'Abrir contrato grupal completo'}).click();
+    await admin.getByRole('link',{name:'Volver a la solicitud de baja'}).click();
     await admin.getByText('Registrar decisión del dueño',{exact:true}).click();
     const decision=admin.locator('[data-withdrawal-decision]');
     await decision.getByLabel('Nombre del dueño consultado').fill('Dueño ficticio');

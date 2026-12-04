@@ -266,9 +266,11 @@
           const listFilters = new URLSearchParams(params);
           listFilters.delete('id');
           const passengerOrigin=listFilters.get('origenPasajero');
+          const returnToWithdrawal=listFilters.get('origenSeccion')==='bajas';
           listFilters.delete('origenPasajero');
+          listFilters.delete('origenSeccion');
           show(`<section class="at-section"><a class="at-back" href="${link('cuenta-grupal',Object.fromEntries(listFilters))}">Contratos</a>
-            ${passengerOrigin?`<a class="at-back" href="${link('pasajeros',{id:passengerOrigin,seccion:'cuenta'})}">Volver a la cuenta individual</a>`:''}
+            ${passengerOrigin?`<a class="at-back" href="${link('pasajeros',{id:passengerOrigin,seccion:returnToWithdrawal?'bajas':'cuenta'})}">${returnToWithdrawal?'Volver a la solicitud de baja':'Volver a la cuenta individual'}</a>`:''}
             <h1>Cuenta grupal · ${esc(data.codigo_contrato)}</h1>
             ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
             ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
@@ -858,6 +860,10 @@
           <a href="${link('pasajeros',{id:passenger.id,seccion:'cuenta'})}">Consultar chequera y pagos</a>
           <a href="${link('pasajeros',{id:passenger.id,seccion:'contrato'})}">Consultar contrato e inscripción</a>
         </div>
+        ${passenger.contrato_id?`<details data-withdrawal-contract><summary>Consultar condiciones firmadas</summary>
+          <div data-withdrawal-contract-content aria-live="polite"></div>
+          <a href="${link('cuenta-grupal',{id:passenger.contrato_id,origenPasajero:passenger.id,origenSeccion:'bajas'})}">Abrir contrato grupal completo</a>
+        </details>`:''}
         ${!hasCase&&passenger.estado==='activo'?`<form data-withdrawal-create class="at-note-form"><fieldset>
           <label>Canal del pedido<select name="canal"><option value="presencial">Presencial</option><option value="escrito">Escrito</option></select></label>
           <div data-withdrawal-written hidden>
@@ -883,6 +889,34 @@
               <button type="submit" class="at-button">Guardar decisión</button>
             </fieldset><p role="alert"></p></form></details>`:''}</article>`).join(''):'<p>Todavía no hay solicitudes de baja.</p>'}`;
       const creation=root.querySelector('[data-withdrawal-create]');
+      const contractDetails=root.querySelector('[data-withdrawal-contract]');
+      if(contractDetails){
+        const contractContent=contractDetails.querySelector('[data-withdrawal-contract-content]');
+        let loading=false,loaded=false;
+        const loadContract=async()=>{
+          if(loading||loaded) return;
+          loading=true;
+          contractContent.textContent='Consultando condiciones…';
+          try {
+            const {firmado,adendas}=await request(API+'/contratos/'+encodeURIComponent(passenger.contrato_id));
+            if(!active()||!contractContent.isConnected) return;
+            loaded=true;
+            contractContent.innerHTML=firmado?
+              `<h3>Condiciones firmadas el ${date(firmado.fecha_firma)}</h3>
+                <p class="at-commercial-text">${esc(firmado.condiciones)}</p>
+                ${adendas.length?`<h3>Adendas firmadas</h3><ul>${adendas.map(entry=>
+                  `<li><strong>Adenda ${entry.numero} · ${date(entry.fecha_firma)}</strong>
+                    <p class="at-commercial-text">${esc(entry.resumen)}</p></li>`).join('')}</ul>`:''}`:
+              '<p>Este contrato todavía no tiene condiciones firmadas registradas.</p>';
+          } catch(error){
+            if(!active()||!contractContent.isConnected) return;
+            contractContent.innerHTML='<p role="alert"></p><button type="button" class="at-button at-secondary">Reintentar consulta</button>';
+            contractContent.querySelector('p').textContent=error.message;
+            contractContent.querySelector('button').onclick=loadContract;
+          } finally {loading=false;}
+        };
+        contractDetails.ontoggle=()=>{if(contractDetails.open) void loadContract();};
+      }
       if(creation){
         const written=creation.querySelector('[data-withdrawal-written]');
         const field=creation.elements.escritoDocumentoId;
