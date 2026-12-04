@@ -408,6 +408,17 @@ async function seed(context){
   await page.getByRole('link',{name:'Volver a la cuenta individual'}).click();
   await page.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
   await groupLink.click();
+  await page.getByText('Simular segundo vencimiento del grupo',{exact:true}).click();
+  const simulation=page.locator('[data-group-simulation]');
+  await simulation.getByLabel('Fecha de simulación').fill(`${testYear}-01-19`);
+  await simulation.getByRole('button',{name:'Calcular simulación'}).click();
+  const result=simulation.getByRole('status');
+  await result.getByText('Pendiente de cuotas simulado',{exact:true}).waitFor();
+  assert.match(await result.innerText(),/Recargo simulado\s+\$\s*0,00/);
+  await simulation.getByLabel('Fecha de simulación').fill(`${testYear}-01-20`);
+  await simulation.getByRole('button',{name:'Calcular simulación'}).click();
+  await result.getByText(/85,21/).waitFor();
+  assert.match(await result.innerText(),/Recargo simulado\s+\$\s*0,20/);
   const group=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(group.includes('"CUENTAS-UI-001";"ARS";"1";"100,01";"15,00";"85,01";"0,00"'));
   assert.ok(group.includes('"Dos cuotas configuradas";"1";"ARS";"100,01";"15,00";"85,01";"0,00"'));

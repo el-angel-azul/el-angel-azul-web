@@ -307,6 +307,7 @@
             ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
             ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
             <p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>
+            ${info.editable&&data.cuentas?'<details><summary>Simular segundo vencimiento del grupo</summary><form data-group-simulation class="admin-pasajeros-form"><p>Usa las imputaciones actuales y supone el recargo pactado desde el segundo vencimiento si queda saldo en la cuota. La simulación no registra cargos.</p><label>Fecha de simulación<input type="date" name="fecha" required></label><button type="submit" class="at-button">Calcular simulación</button><div role="status"></div></form></details>':''}
             ${BigInt(data.sin_imputar||0)>0n?`<p class="at-notice">Cobros sin imputar a cuotas: ${money(data.sin_imputar)}. Ya están incluidos en el saldo del grupo.
               <a href="${link('pasajeros',{contrato:id,pendiente:'imputacion'})}">Ver pasajeros con cobros sin imputar</a></p>`:''}
             <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button>
@@ -356,6 +357,23 @@
               ]:[])
             ];
           },'cuenta-grupal.csv');
+          const simulation=content.querySelector('[data-group-simulation]');
+          if(simulation) simulation.onsubmit=async event=>{
+            event.preventDefault();
+            const button=simulation.querySelector('button');
+            const result=simulation.querySelector('[role="status"]');
+            button.disabled=true;
+            result.textContent='Calculando…';
+            try {
+              const query=new URLSearchParams({fecha:simulation.elements.fecha.value});
+              const data=await request('/api/admin/finanzas/contratos/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
+              result.innerHTML=dl([['Cuotas con recargo simulado',String(data.cuotas_con_recargo)],
+                ['Pendiente de cuotas',money(data.principal_centavos)],
+                ['Recargo simulado',money(data.recargo_centavos)],
+                ['Pendiente de cuotas simulado',money(data.pendiente_proyectado_centavos)]]);
+            } catch(error) { result.textContent=error.message; }
+            finally {button.disabled=false;}
+          };
           const documents=content.querySelector('[data-group-documents]');
           if (documents) documents.parentElement.ontoggle=()=>{
             if (!documents.parentElement.open || documents.childElementCount) return;

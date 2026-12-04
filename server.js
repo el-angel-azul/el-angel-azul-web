@@ -1670,6 +1670,11 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,historial:await studentAccounts.priceHistory(safeDecode(history[1]))});
     }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
+    const groupSimulation = /^\/api\/admin\/finanzas\/contratos\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
+    if (groupSimulation && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      return json(res,200,{ok:true,...await studentAccounts.simulateGroupSecondDue(safeDecode(groupSimulation[1]),url.searchParams.get("fecha"))});
+    }
     const simulation = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
     if (simulation && req.method === "GET") {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
