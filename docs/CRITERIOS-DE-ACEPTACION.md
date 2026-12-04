@@ -87,3 +87,22 @@ No acredita reglas comerciales sin confirmar, históricos oficiales, DNS,
 servicios externos ni preparación aceptada para producción. La evidencia
 y los bloqueos siguen en AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md y
 DECISIONES-PENDIENTES.md.
+
+
+## Sexta etapa paralela local
+
+La aplicación b5a81e7 mantiene el mismo grupo ficticio de principio a fin
+y aprueba 32 suites Chrome. Se verificaron grupos incompletos sin valores
+inventados, 78 combinaciones informativas de acción/perfil contrastadas
+contra API, detalles seguros de auditoría y ocho combinaciones reales
+CLI XLS/XLSX, calendarios 1900/1904 y UTC/Tokyo.
+
+El entorno de pruebas se corrigió en 79fd809 para esperar el cierre de
+once conexiones antes de apagar PostgreSQL. La tanda final aprobó 43/43
+pruebas PostgreSQL y 448 pruebas generales. Los nueve casos omitidos en
+el modo general se ejecutaron en PostgreSQL. No se alteró la aplicación
+posteriormente al ensayo Chrome.
+
+Demo: http://localhost:57304/admin/. Los 41 pendientes no se cierran con
+estos resultados. Su alcance e insumos faltantes están en
+[PENDIENTES-Y-PRERREQUISITOS.md](PENDIENTES-Y-PRERREQUISITOS.md).

@@ -42,3 +42,18 @@ no liquida saldos ni corrige documentación de manera automática.
 | J-10 · Pérdida de reserva | Cuándo se cancela una reserva contractual y si Caja puede recuperarla al rehabilitar al pasajero. | Verificar los efectos sobre la reserva y el contingente separados del estado de viaje. |
 | P-13 · Automatización de recargos | Fecha de devengamiento, tratamiento de abonos previos y reversión. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
 | P-17 · Automatización de caja | Qué tarea se automatiza, cuándo y para qué perfil. | Verificar el resultado acordado con un turno ficticio y conservar el conteo manual. |
+
+
+## Trazabilidad con la matriz completa
+
+El [mapa de los 41 pendientes](PENDIENTES-Y-PRERREQUISITOS.md) conserva
+sus identificadores originales, separa lo ya probado de lo que falta
+implementar y explicita el insumo necesario para continuar. La existencia
+de un ensayo local no sustituye un alta histórica contractual completa.
+
+Para los históricos faltan los movimientos individuales, calendarios de
+revisiones anteriores y referencias de Caja/divisas correspondientes a
+las fuentes resumidas. La plantilla actual puede cotejar y aplicar a
+cuentas vacías con identidad, contrato y plan ya presentes; no acredita
+el alta histórica de todos los datos ausentes. No se rellena esa historia
+asentando diferencias de saldo sin un origen identificable.

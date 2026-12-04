@@ -1149,3 +1149,52 @@ La matriz mantiene 251 requisitos: 210 verificados en local, 36 parciales y
 migraciones 0001–0076 son consecutivas y solo se ensayaron en bases
 ficticias. No hay autorización implícita para publicar esta entrega ni
 para aplicar reglas o escrituras en datos reales.
+
+
+### Sexta etapa de revisión cruzada local
+
+Se integraron 067b3e8 (detalles seguros de Auditoría), f97cfcd (fechas
+civiles en CLI histórica), a507eaa (datos incompletos de grupos) y c4aaf7d
+(matriz informativa de acciones por perfil). No cambian las reglas ni
+permisos. La revisión conserva explícitamente los circuitos históricos
+incompletos y sus insumos faltantes en PENDIENTES-Y-PRERREQUISITOS.md.
+La evidencia consolidada está al final de esta sección. La demo anterior permanece sin cambios.
+
+
+#### Verificación consolidada de la sexta etapa
+
+La aplicación b5a81e7 aprobó las 32 suites de Chrome, incluido el mismo
+grupo ficticio hasta el cierre. Después solo cambió el helper de pruebas
+PostgreSQL: 79fd809 espera Client.end de los pools principal y restaurados
+antes de detener el clúster y hace close idempotente. No hay diferencias
+en server.js, assets/ o lib/ entre ambos commits.
+
+La primera tanda PostgreSQL pasó los 42 casos funcionales pero falló al
+terminar por actividad asíncrona: `terminating connection due to administrator command`.
+La reproducción mostró cero de ocho clientes cerrados al resolver el helper
+anterior. La nueva prueba exige once cierres reales y cero errores. No se
+ocultaron excepciones con un listener genérico en el helper.
+
+Comprobación final:
+
+- `npm run check`: 457 casos, 448 aprobados, nueve omitidos por requerir
+  PostgreSQL. Cero fallos.
+- PostgreSQL temporal: 43/43 aprobados, incluidos los nueve casos omitidos
+  en el modo general y el ciclo de vida del clúster. Sin errores tardíos.
+- Chrome: 32/32 suites aprobadas. El arreglo posterior de pruebas no
+  modifica el código de aplicación probado en navegador.
+- Demo fija de aplicación: http://localhost:57304/admin/, copia
+  `/private/tmp/eaa-demo-entrega-etapa6` de b5a81e7. Se revisó en Chrome la
+  matriz de 13 acciones/seis perfiles en 1440 y 390 px, sin errores de página
+  ni desbordamiento horizontal de la página.
+
+Logs: /private/tmp/eaa-etapa6-check-final.log,
+/private/tmp/eaa-etapa6-postgres-final.log y /private/tmp/eaa-etapa6-chrome.log.
+Las capturas de permisos están en /private/tmp/eaa-etapa6-demo-perfiles-1440.png
+y /private/tmp/eaa-etapa6-demo-perfiles-390.png. La imagen de grupos
+incompletos está en /private/tmp/eaa-groups-source-evidence/grupos-sin-datos-inventados.png.
+
+Se conservan los 251 requisitos: 210 verificados, 36 parciales y cinco sin
+implementar. Los 41 pendientes y los insumos para continuar están en
+PENDIENTES-Y-PRERREQUISITOS.md. No se autorizaron ni efectuaron despliegues,
+pushes, escrituras de producción o activación de recargos en esta etapa.

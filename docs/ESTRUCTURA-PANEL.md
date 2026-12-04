@@ -53,7 +53,9 @@ pantalla que administra ese registro.
   Proveedores mantiene el directorio de contactos y servicios.
 - **Configuración.** Usuarios permite crear identidades y editar nombres,
   habilitación y perfiles existentes, con auditoría y revocación de sesiones.
-  Las contraseñas se configuran en el entorno. Cuentas financieras abre el
+  Las contraseñas se configuran en el entorno. Roles y permisos muestra
+  13 acciones contrastadas para seis perfiles, sin conceder permisos.
+  Cuentas financieras abre el
   catálogo bancario, con alta, edición, inactivación, búsqueda y filtros.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
   Numeraciones, reglas e integraciones conservan su información y enlaces.

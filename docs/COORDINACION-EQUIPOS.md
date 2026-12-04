@@ -475,3 +475,30 @@ PostgreSQL temporal y 29 suites Chrome. Las omisiones del modo general
 están cubiertas por PostgreSQL. La demo fija de esta etapa está en
 http://localhost:50568/admin/. Se conservan los 251 requisitos y sus
 pendientes de reglas y aceptación de fuentes originales.
+
+
+### Sexta etapa local integrada: revisión de cumplimiento y datos de origen
+
+Base común 8d369e4. La demo fija anterior no se modifica en caliente.
+
+| Agente | Rama | Archivos reservados |
+|---|---|---|
+| Administración, detalle de eventos | agustin/audit-detail-local | lib/admin-audit.js y pruebas API/Chrome propias |
+| Históricos | agustin/historicos-fechas-local | scripts/previsualizar-historicos.js y prueba real CLI de calendarios/TZ |
+| Datos de grupos | agustin/revision-grupos-datos | assets/js/modules/groups.js y pruebas de fuente/renderizado |
+| Administración, permisos informativos | agustin/permission-matrix-local | Módulo informativo nuevo, hunk de vista perfiles en app.js y pruebas de guardas actuales |
+| Coordinación | agustin/paralelo-etapa2 | Documentación, revisión e integración de aportes |
+
+El diagnóstico de grupos se reasignó como corrección acotada de datos de
+origen a una copia aislada; no reconstruye el módulo de Franco ni edita su
+rama. Los detalles de Auditoría solo usan campos permitidos y tipados. La
+matriz informativa no cambia autorizaciones ni sustituye las guardas del
+servidor. No se agregan reglas comerciales ni migraciones en esta etapa.
+
+La sexta etapa queda verificada: aplicación b5a81e7, 32 suites Chrome.
+La coordinación tomó el arreglo de cierre del clúster en la copia aislada
+agustin/postgres-cierre-local (scripts/helpers/postgres-local.js y prueba
+propia). El aporte 171ed09 fue revisado y se integró como 79fd809; no se
+usó el worktree de diagnóstico de Finanzas, que quedó intacto. Regresión
+final: 448 generales y 43 PostgreSQL sin fallos. Las decisiones y fuentes
+pendientes conservan los 41 IDs del mapa de prerrequisitos.

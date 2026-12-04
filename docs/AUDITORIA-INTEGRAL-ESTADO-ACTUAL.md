@@ -9,17 +9,20 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-El código consolidado 89e803d pasó 439 pruebas generales, 37 pruebas
-separadas de PostgreSQL temporal y 29 suites de Chrome. Los ocho casos
-omitidos por el modo general se ejecutaron en la tanda PostgreSQL. Las
-migraciones 0001–0076 se ensayaron únicamente con datos ficticios. La demo
-congelada está en http://localhost:50568/admin/. No se modificaron
-producción ni datos reales en estas etapas locales.
+La aplicación b5a81e7 aprobó 32 suites de Chrome. La rama consolidada con
+el arreglo del helper de pruebas 79fd809 aprobó 448 pruebas generales y
+43 pruebas en PostgreSQL temporal. Los nueve casos omitidos por el modo
+general se ejecutaron en la tanda PostgreSQL. Las migraciones 0001–0076
+se ensayaron únicamente con datos ficticios. La demo congelada está en
+http://localhost:57304/admin/. No se modificaron producción ni datos reales.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
 Las secciones numeradas de abajo conservan el corte inicial para no
-perder la comparación con el estado auditado.
+perder la comparación con el estado auditado. El
+[mapa de pendientes y prerrequisitos](PENDIENTES-Y-PRERREQUISITOS.md)
+distingue las decisiones externas de los circuitos históricos todavía
+incompletos.
 
 ## 1. Resumen ejecutivo
 
@@ -1718,3 +1721,74 @@ La matriz mantiene 251 requisitos: 210 verificados en local, 36 parciales y
 migraciones 0001–0076 son consecutivas y solo se ensayaron en bases
 ficticias. No hay autorización implícita para publicar esta entrega ni
 para aplicar reglas o escrituras en datos reales.
+
+
+### Sexta etapa: verificación de datos y trazabilidad
+
+La revisión de cumplimiento encontró y reprodujo errores independientes
+de las reglas comerciales:
+
+- Un grupo válido para la API podía tener nivel, viaje, curso y división
+  vacíos. El normalizador los reemplazaba en pantalla por Secundaria,
+  Bariloche 2026, 5to y A. Se conservan ahora los vacíos y se usan las
+  etiquetas pendientes existentes. La prueba real de Chrome verifica
+  lectura, creación de otro grupo, edición de cupo y recarga sin completar
+  silenciosamente el registro anterior.
+- La CLI histórica convertía fechas Excel mediante Date. Se reprodujeron
+  seis discrepancias en ocho combinaciones de XLS/XLSX, calendarios
+  1900/1904 y UTC/Asia-Tokyo. El lector usa ahora el día civil del serial,
+  conserva las fórmulas para rechazarlas y mantiene las máscaras de DNI.
+  Los ocho casos con la CLI real, copia restaurada e informe JSON concilian
+  sin modificar los archivos de entrada.
+- Auditoría mostraba sin detalle el alta de identidades, los reenvíos y el
+  resultado automático anterior. Se proyectan solo campos permitidos y
+  tipados; no se entrega el JSON bruto ni el contenido del correo.
+- Roles y permisos incorpora una matriz informativa de 13 acciones para
+  los seis perfiles existentes. Las 78 combinaciones se contrastan con las
+  guardas HTTP actuales, con lecturas reales o mensajes de validación
+  específicos del handler. Las sondas no crean operaciones. La tabla no
+  otorga permisos ni sustituye los requisitos de estado o del dueño.
+
+Los aportes originales son 067b3e8, f97cfcd, a507eaa y c4aaf7d, revisados e
+integrados en la rama local. No se agregan migraciones en esta etapa. El
+mapa de los 41 pendientes no reemplaza las 251 filas ni cierra requisitos
+por la sola existencia de una pantalla.
+
+
+#### Verificación consolidada de la sexta etapa
+
+La aplicación b5a81e7 aprobó las 32 suites de Chrome, incluido el mismo
+grupo ficticio hasta el cierre. Después solo cambió el helper de pruebas
+PostgreSQL: 79fd809 espera Client.end de los pools principal y restaurados
+antes de detener el clúster y hace close idempotente. No hay diferencias
+en server.js, assets/ o lib/ entre ambos commits.
+
+La primera tanda PostgreSQL pasó los 42 casos funcionales pero falló al
+terminar por actividad asíncrona: `terminating connection due to administrator command`.
+La reproducción mostró cero de ocho clientes cerrados al resolver el helper
+anterior. La nueva prueba exige once cierres reales y cero errores. No se
+ocultaron excepciones con un listener genérico en el helper.
+
+Comprobación final:
+
+- `npm run check`: 457 casos, 448 aprobados, nueve omitidos por requerir
+  PostgreSQL. Cero fallos.
+- PostgreSQL temporal: 43/43 aprobados, incluidos los nueve casos omitidos
+  en el modo general y el ciclo de vida del clúster. Sin errores tardíos.
+- Chrome: 32/32 suites aprobadas. El arreglo posterior de pruebas no
+  modifica el código de aplicación probado en navegador.
+- Demo fija de aplicación: http://localhost:57304/admin/, copia
+  `/private/tmp/eaa-demo-entrega-etapa6` de b5a81e7. Se revisó en Chrome la
+  matriz de 13 acciones/seis perfiles en 1440 y 390 px, sin errores de página
+  ni desbordamiento horizontal de la página.
+
+Logs: /private/tmp/eaa-etapa6-check-final.log,
+/private/tmp/eaa-etapa6-postgres-final.log y /private/tmp/eaa-etapa6-chrome.log.
+Las capturas de permisos están en /private/tmp/eaa-etapa6-demo-perfiles-1440.png
+y /private/tmp/eaa-etapa6-demo-perfiles-390.png. La imagen de grupos
+incompletos está en /private/tmp/eaa-groups-source-evidence/grupos-sin-datos-inventados.png.
+
+Se conservan los 251 requisitos: 210 verificados, 36 parciales y cinco sin
+implementar. Los 41 pendientes y los insumos para continuar están en
+PENDIENTES-Y-PRERREQUISITOS.md. No se autorizaron ni efectuaron despliegues,
+pushes, escrituras de producción o activación de recargos en esta etapa.
