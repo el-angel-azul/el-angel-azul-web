@@ -151,6 +151,43 @@ const {createAppServer}=require('../../server');
     await page.unroute(endpoint);
     console.log('ok | Un fallo de red conserva la descarga y el lote del último ensayo conciliado');
 
+    const altaTables=structuredClone(fixture.tables);
+    const {rows:[target]}=await pool.query('select plan_pago_id from pasajeros where id=$1',[fixture.passengerId]);
+    altaTables.PASAJEROS[0].push('pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion');
+    altaTables.PASAJEROS[1][1]='00990071';
+    altaTables.PASAJEROS[1].push('Alta ficticia desde panel','Apellido explícito','activo',target.plan_pago_id,'sin_numeracion');
+    for(const name of ['CUOTAS','PAGOS']) for(const row of altaTables[name].slice(1)) row[1]='00990071';
+    const altaBook=xlsx.utils.book_new();
+    for(const [name,rows] of Object.entries(altaTables)) xlsx.utils.book_append_sheet(altaBook,xlsx.utils.aoa_to_sheet(rows),name);
+    const altaFile=path.join(directory,'alta-ficticia.xlsx');
+    fs.writeFileSync(altaFile,xlsx.write(altaBook,{type:'buffer',bookType:'xlsx'}));
+    const altaBytes=fs.readFileSync(altaFile);
+    const optIn=page.getByRole('checkbox',{name:'Crear pasajeros faltantes solo en la copia del ensayo'});
+    assert.equal(await optIn.isChecked(),false);
+    await page.getByLabel('Planilla histórica').setInputFiles(altaFile);
+    await page.getByLabel('Identificador de lote').fill('alta-panel-ficticia');
+    await optIn.check();
+    const altaResponse=page.waitForResponse(response=>response.url().endsWith('/api/admin/importaciones/local/ensayar'));
+    await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).click();
+    const altaResult=await(await altaResponse).json();
+    assert.equal(altaResult.ok,true);assert.equal(altaResult.personas_creadas,1);assert.equal(altaResult.vinculos_creados,1);
+    await page.getByText('Altas del lote en la copia — Personas creadas: 1 · Pasajeros vinculados: 1. La base abierta sigue intacta.',{exact:true}).waitFor();
+    const altaDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia del ensayo'}).click();
+    const altaCopy=path.join(directory,'alta-panel.tar.gz');await(await altaDownload).saveAs(altaCopy);
+    const altaClone=await crearPoolLocal({copia:new Blob([fs.readFileSync(altaCopy)])});
+    try {
+      const {rows:[created]}=await altaClone.query(`select p.id,pe.nombre,pe.apellido from pasajeros p
+        join personas pe on pe.id=p.persona_id where pe.numero_documento='00990071'`);
+      assert.equal(created.nombre,'Alta ficticia desde panel');assert.equal(created.apellido,'Apellido explícito');
+      const summary=await require('../../lib/student-accounts').summaryWithClient(altaClone,created.id,'2027-06-03');
+      assert.equal(summary.saldo_centavos,'0');assert.equal(summary.pagado_centavos,'10001');
+    } finally {await altaClone.close();}
+    assert.equal((await pool.query("select count(*)::int as n from personas where numero_documento='00990071'")).rows[0].n,0);
+    assert.deepEqual(fs.readFileSync(altaFile),altaBytes);
+    await page.reload();await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
+    assert.equal(await optIn.isChecked(),false);
+    console.log('ok | El opt-in crea el pasajero histórico en la copia conciliada y se desactiva al reabrir');
+
     db.__test.setPool({query:pool.query,connect:pool.connect,on(){}});
     await page.reload();await page.getByText(/El ensayo requiere una base PGlite local/).waitFor();
     assert.equal(await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).isDisabled(),true);

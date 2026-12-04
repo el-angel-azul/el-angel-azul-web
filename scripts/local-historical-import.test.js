@@ -148,3 +148,39 @@ test('un pool PostgreSQL sin copiaLocal informa la dependencia y rechaza el ensa
   } finally {db.__test.setPool(pool);}
   assert.deepEqual(await readCounts(),{cuentas:0,cobros:0,imputaciones:0});
 });
+
+test('el alta histórica exige opt-in booleano y crea identidades solo en la copia descargable',async()=>{
+  const tables=structuredClone(fixture.tables);
+  const {rows:[target]}=await pool.query('select plan_pago_id from pasajeros where id=$1',[fixture.passengerId]);
+  tables.PASAJEROS[0].push('pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion');
+  tables.PASAJEROS[1][1]='00990071';
+  tables.PASAJEROS[1].push('Nueva persona ficticia','Apellido informado','activo',target.plan_pago_id,'sin_numeracion');
+  for(const sheet of ['CUOTAS','PAGOS']) for(const row of tables[sheet].slice(1)) row[1]='00990071';
+  const hojas=Object.fromEntries(Object.entries(tables).map(([name,rows])=>[name,Object.fromEntries(rows.flatMap((row,r)=>
+    row.map((value,c)=>[String.fromCharCode(65+c)+(r+1),{t:'s',v:value}])))]));
+  const body={lote:'alta-historica-http',hojas};
+  const before=(await pool.query('select count(*)::int as n from personas')).rows[0].n;
+  for(const invalid of ['true',1,null,{}]) {
+    assert.equal((await request('/api/admin/importaciones/local/ensayar',{...body,crearPasajeros:invalid})).status,400);
+  }
+  const denied=await request('/api/admin/importaciones/local/ensayar',body);
+  assert.equal((await denied.json()).ok,false);
+  const response=await request('/api/admin/importaciones/local/ensayar',{...body,crearPasajeros:true});
+  const result=await response.json();
+  assert.equal(response.status,200,JSON.stringify(result));assert.equal(result.ok,true);
+  assert.equal(result.personas_creadas,1);assert.equal(result.vinculos_creados,1);
+  const {copiaBase64,...summary}=result;
+  assert.doesNotMatch(JSON.stringify(summary),/00990071|Nueva persona ficticia|Apellido informado/);
+  const clone=await crearPoolLocal({copia:new Blob([Buffer.from(copiaBase64,'base64')])});
+  try {
+    const {rows:[created]}=await clone.query(`select pe.nombre,pe.apellido,p.id from personas pe
+      join pasajeros p on p.persona_id=pe.id where pe.numero_documento='00990071'`);
+    assert.equal(created.nombre,'Nueva persona ficticia');assert.equal(created.apellido,'Apellido informado');
+    const account=await require('../lib/student-accounts').summaryWithClient(clone,created.id,'2027-06-03');
+    assert.equal(account.saldo_centavos,'0');assert.equal(account.pagado_centavos,'10001');
+  } finally {await clone.close();}
+  const retry=await request('/api/admin/importaciones/local/ensayar',{...body,crearPasajeros:true,copiaBase64});
+  assert.equal((await retry.json()).reaplicado,true);
+  assert.equal((await pool.query('select count(*)::int as n from personas')).rows[0].n,before);
+  assert.equal((await pool.query("select count(*)::int as n from personas where numero_documento='00990071'")).rows[0].n,0);
+});
