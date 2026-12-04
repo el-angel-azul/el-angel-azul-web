@@ -20,7 +20,7 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 | Portal del tutor | Viaje, varias personas vinculadas, contrato publicado, chequera, recibos, documentos y solicitudes probadas en Chrome | Probar avisos externos si se habilita el correo |
 | Operaciones | Calendario, contingentes, ocupación, logística y control documental probados con perfil operativo | Validación con el equipo antes de una salida real |
 | Reportes | Comercial, cartera, cierres y salidas con datos de los registros vigentes | Comparar cifras y criterios de negocio con fuentes reales |
-| Usuarios y auditoría | Matriz HTTP de los seis perfiles vigentes y trazabilidad de operaciones | Definir accesos separados de Gerencia y Administración y Contabilidad |
+| Usuarios y auditoría | Edición de cuentas existentes, asignación de perfiles efectivos y trazabilidad de operaciones | Definir accesos separados de Gerencia y Administración y Contabilidad |
 | Automatizaciones | Avisos de mora en panel y portal. Correo preparado | Validar remitente y DNS antes de habilitar envíos |
 | Importación histórica | Padrón de colegios con herramienta local. Los históricos financieros requieren revisión | Validar fuente, identidad, correlativos y saldos |
 | Documentación y entrega | Objetivo, reglas, arquitectura y seguimiento versionados | Contrastar los criterios de aceptación al cerrar cada pendiente |

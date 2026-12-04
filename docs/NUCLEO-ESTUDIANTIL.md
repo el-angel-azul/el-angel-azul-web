@@ -136,12 +136,20 @@ EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/aplicar-historicos-local.js
 
 El programa restaura el respaldo en local, concilia el lote en una
 transacción y publica un respaldo nuevo solo si termina correctamente.
-El origen se conserva. El informe contiene conteos y, ante un rechazo,
-filas de revisión en la salida del comando. El ensayo admite datos
-encuadrados en la plantilla: los pasajeros deben existir en la copia y
-sus planes asignados tienen que coincidir con los importes y fechas.
-Las acreditaciones y los créditos de revisiones previas requieren una
-conciliación específica.
+El origen se conserva. Con --informe, los errores también se guardan en un
+JSON nuevo, con el mismo contenido que stdout e informe_guardado true.
+Si ese destino ya existe o no puede publicarse, el error principal se
+conserva en stdout con informe_guardado false. Un fallo nunca publica
+una copia de éxito. Los pasajeros deben existir en la copia y sus planes
+asignados tienen que coincidir con los importes y fechas.
+
+Para importar una transferencia acreditada, informá pago_fecha_acreditacion,
+pago_cuenta_acreditacion y pago_referencia_extracto. Se valida el conjunto
+completo y se conserva al anular el cobro. Las referencias usan el mismo
+criterio de igualdad que Caja. Los archivos anteriores con solo la fecha
+siguen sirviendo para cotejo. La aplicación de divisas requiere identificar
+la Caja original. Los créditos de revisiones previas requieren reconstruir
+esas revisiones y conservan su conciliación específica.
 
 ### Practicar la recuperación de una aprobación incompleta
 

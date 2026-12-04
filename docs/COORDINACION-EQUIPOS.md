@@ -397,3 +397,5 @@ y Contabilidad conservan su definición pendiente.
 La ampliación bancaria exige cuenta, referencia de extracto y fecha
 explícitas en el archivo. La recuperación del JSON de errores conserva la
 publicación exclusiva de archivos y el diagnóstico agregado.
+
+La tercera etapa se integró con los informes de error, la conciliación bancaria y la migración local 0073. La evidencia consolidada está en AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md.

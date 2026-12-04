@@ -1463,3 +1463,47 @@ La comparación de referencias sigue el criterio de Caja. Pasaron 37
 pruebas locales, incluidas la duplicación de extracto con reversión del
 lote, la transferencia anulada y la restauración de la copia. Los
 extractos y respaldos operativos autorizados siguen pendientes.
+
+
+### Perfiles efectivos, informes de error y conciliación histórica
+
+La migración 0073 agrega perfil_asignado opcional a las cuentas existentes.
+El valor ausente conserva el perfil del servidor. Administración puede
+asignar Agencia, Atención, Caja, Vendedor u Operaciones a los agentes,
+y volver al perfil del servidor. El cambio revoca las sesiones. La API y
+la restricción de la base impiden elevar un agente a Administración.
+Comercial usa los vendedores efectivos habilitados, conservando el
+historial de las oportunidades. La lectura de metadatos funciona antes
+de aplicar 0073. Una asignación que requiere esa columna devuelve 503
+hasta disponer del esquema. Esta migración se ensayó solo en local.
+
+El CLI de aplicación guarda los diagnósticos de error en el informe nuevo
+solicitado, con permisos 0600 y contenido igual a stdout. Si el informe
+no puede guardarse, conserva el motivo principal y marca el fallo del
+informe. Las pruebas preservan los originales y evitan publicar una copia
+parcial. También verifican la copia importada a través de la API de Caja.
+
+La fuente histórica admite cuenta y referencia de extracto junto a fecha
+de acreditación. El lote local conserva esa conciliación, incluso después
+de anular el cobro, y rechaza referencias bancarias duplicadas. El cotejo
+usa el importe y la moneda recibidos de una conversión ya existente y
+el mismo criterio de igualdad de referencias que Caja. Las diferencias
+se informan sin publicar los valores bancarios.
+
+La versión consolidada aprobó 412 pruebas generales con una omitida.
+PostgreSQL temporal aprobó las 13 pruebas de Usuarios, Perfiles y
+restauración. Chrome aprobó cuatro suites finales de Caja, recorrido del
+grupo ficticio hasta el cierre, Perfiles y Usuarios. En la integración previa
+también pasaron Panel y Comercial. El panel se repitió en forma aislada
+tras un timeout de navegación y aprobó sus 86 comprobaciones.
+
+La demo actualizada está en
+http://localhost:65115/admin/#/admin/configuracion?vista=usuarios
+con acceso local directo y datos ficticios en memoria. La lectura del
+formulario mostró los cinco perfiles y la opción del servidor, sin errores
+JavaScript. La rama local de entrega es agustin/paralelo-etapa2.
+
+Los 251 requisitos originales conservan su orden y sus estados. La matriz
+mantiene 209 verificados, 37 parciales y 5 faltantes. La provisión de nuevas
+identidades, los perfiles adicionales y la aceptación de los originales
+conservan sus dependencias documentadas.
