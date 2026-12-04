@@ -2,6 +2,14 @@
 
 **Corte inicial: 4 de diciembre de 2026.** Código publicado auditado: `c3b40e2`. Las secciones numeradas describen el corte inicial. El [seguimiento](#seguimiento-de-finalización) documenta las correcciones y la evidencia posterior.
 
+## Estado de la rama de desarrollo
+
+Los 251 requisitos originales conservan su fila en la [matriz](AUDITORIA-MATRIZ.md). Hay 210 verificados en local, 36 parciales y 5 sin implementar. El [PR #85](https://github.com/el-angel-azul/el-angel-azul-web/pull/85) reúne los cambios compatibles de Franco y la evidencia del circuito integrado.
+
+El mismo grupo ficticio llegó desde el colegio hasta el cierre del viaje. El [recorrido vigente](AUDITORIA-PRUEBAS.md#cobertura-vigente-de-los-38-pasos) indica qué pasos se comprobaron y qué reglas siguen abiertas. Las verificaciones locales incluyen 433 pruebas de código, 26 suites de navegador y el ensayo de actualización de PostgreSQL desde 0051 hasta 0076.
+
+Los [pendientes por requisito](DECISIONES-PENDIENTES.md#dependencias-para-cerrar-la-auditoría) incluyen reglas comerciales y cotejo histórico. El proyecto oficial requiere reconciliar su [esquema efectivo](VERIFICACION-PRODUCCION.md) antes de publicar. Los recargos reales siguen desactivados.
+
 ## 1. Resumen ejecutivo
 
 La web pública, el panel y el portal comparten un backend Node y una base PostgreSQL. Las pruebas locales cubren partes importantes de adhesión, contratos, cuentas, Caja y Operaciones. La competencia de cada circuito en producción queda pendiente de verificar en el panel autenticado y en el catálogo de migraciones del proyecto oficial. Hay una diferencia funcional importante entre mostrar el segundo importe y contabilizarlo como recargo. La suspensión operativa tampoco equivale a perder el plan comercial.
