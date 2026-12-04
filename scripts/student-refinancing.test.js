@@ -45,6 +45,15 @@ test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas 
   const {solicitud:savedDecision}=await decision.json();
   assert.equal(savedDecision.autoridad,proposal.autoridad);
   assert.equal(savedDecision.decidida_por,'admin');
+  const editable=(await accounts.plans()).find(row=>row.id===plan.id);
+  await accounts.configure(plan.id,{
+    version:editable.version,planVersion:editable.planVersion,moneda:editable.moneda,
+    total:String(BigInt(editable.total_centavos)/100n),condiciones:'Condiciones del catálogo actualizadas después de autorizar',
+    cuotas:editable.cronograma.map(q=>({
+      concepto:q.concepto,vencimiento:q.vencimiento,monto:String(BigInt(q.monto_centavos)/100n),
+      segundoVencimiento:q.segundo_vencimiento,recargoSegundo:String(BigInt(q.recargo_segundo_centavos)/100n)
+    }))
+  },'admin');
   assert.equal((await call(activation,{confirmada:false})).status,400);
   const applied=await Promise.all([0,1].map(()=>call(activation,{confirmada:true})));
   for(const response of applied) assert.ok([200,201].includes(response.status),await response.clone().text());
@@ -52,6 +61,8 @@ test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas 
   const after=await accounts.summary(id);
   assert.equal(after.cuenta.revision_cuenta,2);
   assert.equal(after.cuenta.plan_id,plan.id);
+  assert.equal(after.cuenta.plan_version,savedDecision.propuesta.plan.version);
+  assert.equal(after.cuenta.condiciones,savedDecision.propuesta.plan.condiciones);
   assert.equal(after.pagado_centavos,'67500000');
   assert.equal(after.saldo_centavos,'81300000');
   assert.equal(after.sin_imputar_centavos,'0');

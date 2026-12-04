@@ -407,3 +407,12 @@ mismo arqueo y dejaron un único evento de cierre. Cambiar el conteo o la
 observación en el reintento devolvió 409. También pasó la carrera entre
 cobro y cierre y los nueve casos de Caja en Chrome, incluida la pérdida
 de la respuesta del cierre. Se amplió la evidencia de I-09.
+
+### Precio y condiciones de la refinanciación
+
+El historial muestra quién registró la decisión, la fecha y el cronograma
+autorizado con ambos vencimientos. Las pruebas locales comprobaron que la
+cuenta usa la versión autorizada después de cambiar el catálogo, y que un
+nuevo cobro exige revisar la autorización. K-04 queda verificado. K-09
+conserva pendiente el requisito documental definitivo. La matriz registra
+168 verificados, 77 parciales y 6 faltantes.

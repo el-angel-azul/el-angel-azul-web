@@ -627,11 +627,17 @@
       <h3>Historial de solicitudes</h3>
       ${solicitudes.map(row=>`<details ${row.id===pending?.id||row.estado==='autorizada'||(row.id===solicitudes[0]?.id&&row.estado==='aplicada')?'open':''}><summary>${esc(refinanceState[row.estado])} · ${date(row.registrada_en)}</summary>
         <p>${esc(row.motivo)}</p>
-        ${row.decidida_en?`<p>${esc(row.autoridad)} · ${esc(row.decision)}</p>`:''}
+        ${row.decidida_en?`<p>${esc(row.autoridad)} · ${esc(row.decision)}</p><p>Decisión registrada por ${esc(row.decidida_por)} el ${date(row.decidida_en)}.</p>`:''}
         ${row.propuesta?`<p>${row.aplicada_en?`Aplicada el ${date(row.aplicada_en)} · Chequera versión ${row.revision_cuenta}`:row.estado==='reemplazada'?'Autorización anterior.':'Propuesta autorizada pendiente de aplicar.'}</p>${dl([
           ['Plan',row.propuesta.plan.nombre],['Precio actualizado',money(row.propuesta.plan.total_centavos)],
           ['Pagado',money(row.propuesta.pagado_centavos)],['Saldo anterior',money(row.propuesta.saldo_anterior_centavos)],
-          ['Saldo al refinanciar',money(row.propuesta.nuevo_saldo_centavos)]])}`:''}
+          ['Saldo al refinanciar',money(row.propuesta.nuevo_saldo_centavos)]])}
+          <details><summary>Ver condiciones y cuotas autorizadas</summary>
+            <p>${esc(row.propuesta.plan.condiciones||'Sin condiciones adicionales.')}</p>
+            ${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento pactado'],row.propuesta.plan.cronograma.map(q=>`<tr>
+              <td>${esc(q.concepto)}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td>
+              <td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos)):'—'}</td></tr>`))}
+          </details>`:''}
         ${row.estado==='autorizada'&&stale(row)?'<p class="at-notice">El saldo cambió después de la autorización. Revisá la propuesta con el dueño antes de aplicar.</p>':''}
         ${row.estado==='autorizada'&&canDecide&&!stale(row)?`<form data-apply-refinancing="${esc(row.id)}">
           <label class="at-check"><input type="checkbox" required> Confirmo aplicar el plan autorizado. Lo pagado se acredita desde las primeras cuotas de la nueva chequera.</label>

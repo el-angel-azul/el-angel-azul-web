@@ -576,3 +576,12 @@ se descargó la chequera, Caja cobró y el mismo grupo llegó al cierre del
 viaje. Se corrigió la búsqueda ambigua de la prueba después de incorporar
 el buscador global. E-14 queda verificado y la matriz registra 167
 verificados, 78 parciales y 6 faltantes.
+
+### Precio y condiciones de la refinanciación
+
+El historial muestra quién registró la decisión, la fecha y el cronograma
+autorizado con ambos vencimientos. Las pruebas locales comprobaron que la
+cuenta usa la versión autorizada después de cambiar el catálogo, y que un
+nuevo cobro exige revisar la autorización. K-04 queda verificado. K-09
+conserva pendiente el requisito documental definitivo. La matriz registra
+168 verificados, 77 parciales y 6 faltantes.

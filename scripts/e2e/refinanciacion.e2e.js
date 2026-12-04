@@ -79,6 +79,13 @@ async function run(){
     await apply.getByRole('checkbox').waitFor();
     await attention.reload();
     await attention.getByText('Propuesta autorizada pendiente de aplicar.').waitFor();
+    await attention.getByText(/Decisión registrada por admin el/).waitFor();
+    const termsToggle=attention.getByText('Ver condiciones y cuotas autorizadas',{exact:true});
+    await termsToggle.click();
+    const authorizedTerms=termsToggle.locator('..');
+    assert.equal(await authorizedTerms.locator('tbody tr').count(),6);
+    await authorizedTerms.getByRole('row').filter({hasText:'Cuota 1'})
+      .getByRole('cell',{name:/268[.\s]000/}).waitFor();
     assert.equal(await attention.locator('[data-apply-refinancing]').count(),0);
     await require('../../lib/payments-ledger').create({
       id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:'2027-08-02',
