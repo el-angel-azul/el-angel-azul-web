@@ -239,10 +239,13 @@
           button.disabled=true;
           output.textContent='Calculando simulación…';
           try {
-            const query=new URLSearchParams({fecha:form.elements.fecha.value});
+            const simulatedDate=form.elements.fecha.value;
+            const query=new URLSearchParams({fecha:simulatedDate});
             const {cuotas}=await request('/api/admin/finanzas/pasajeros/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
             if (!form.isConnected) return;
-            output.innerHTML=`<ul>${cuotas.map(row=>`<li>Cuota ${row.numero} · Pendiente vigente ${money(row.pendiente_base_centavos)}
+            output.innerHTML=`<p>Fecha evaluada: ${escape(simulatedDate.split('-').reverse().join('/'))}</p>
+              <ul>${cuotas.map(row=>`<li>Cuota ${row.numero} · Segundo vencimiento: ${escape(row.segundo_vencimiento.split('-').reverse().join('/'))}
+              · Pendiente vigente ${money(row.pendiente_base_centavos)}
               · Recargo simulado ${money(row.recargo_proyectado_centavos)} · Pendiente simulado ${money(row.pendiente_proyectado_centavos)}</li>`).join('')}</ul>`;
           } catch (error) {
             if (form.isConnected) notice(output,error);

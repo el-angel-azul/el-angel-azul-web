@@ -996,3 +996,7 @@ Administración puede simular por cuota desde Pagos. Usa las imputaciones actual
 ### Cambios posteriores a la confirmación de liberados
 
 La cuenta grupal indica qué datos del cálculo cambiaron, aunque la cantidad de liberados siga igual. Chrome verificó un cambio de fecha con un cupo confirmado, un cambio posterior de pasajeros activos y la desaparición del aviso al restaurar los datos de la simulación. La comparación usa las cifras guardadas, sin identificar cambios de personas que dejen iguales todos los totales. M-05 y P-16 siguen parciales para seguimiento periódico.
+
+### Segundo vencimiento después de un cobro y su anulación
+
+Chrome verificó que imputar el total deja la cuota sin recargo simulado y que anular el mismo cobro vuelve a mostrar la diferencia proyectada sin registrarla en la cuenta. El simulador muestra la fecha evaluada y la de segundo vencimiento. La suite de Cuentas aprobó 18 casos con PGlite.

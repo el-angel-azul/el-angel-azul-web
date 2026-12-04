@@ -54,6 +54,15 @@ async function seed(context){
  await caso('Confirmar genera dos cuotas exactas con saldo real y condiciones escapadas',async()=>{
   await widget.locator('[data-account-confirm]').click();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.equal(await widget.locator('.admin-account-table tbody tr').count(),2);assert.equal(await widget.locator('[data-account-result] img').count(),0);assert.equal(await page.evaluate(()=>window.__cuentaXss),undefined);
  });
+ async function simulate(date,expected){
+  await widget.getByText('Simular segundo vencimiento',{exact:true}).click();
+  const form=widget.locator('[data-second-due-simulation]');
+  const output=widget.locator('[data-second-due-results]');
+  await form.getByLabel('Fecha de simulación').fill(date);
+  await form.getByRole('button',{name:'Simular',exact:true}).click();
+  await output.getByText('Fecha evaluada: '+date.split('-').reverse().join('/'),{exact:true}).waitFor();
+  await output.getByText(expected).waitFor();
+ }
  await caso('El segundo vencimiento se simula sin modificar el saldo vigente',async()=>{
   await widget.getByText('Simular segundo vencimiento',{exact:true}).click();
   const form=widget.locator('[data-second-due-simulation]');
@@ -85,8 +94,17 @@ async function seed(context){
   await page.route('**/api/admin/finanzas/imputaciones',async route=>{const response=await route.fetch();assert.equal(response.status(),201);await route.abort();});
   await form.locator('[type="submit"]').click();await form.locator('[role="alert"]').waitFor();assert.equal(await form.locator('[name="monto"]').inputValue(),'40');await page.unroute('**/api/admin/finanzas/imputaciones');await form.locator('[type="submit"]').click();await widget.locator('.admin-account-table tbody tr').first().filter({hasText:'Pagada'}).waitFor();assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos')).rows[0].n,1);assert.match(await widget.locator('[data-account-balance]').innerText(),/50,01/);
  });
+ await caso('La simulación excluye el recargo de una cuota saldada',async()=>{
+  await simulate(`${testYear}-01-20`,/Pendiente vigente .*0,00.*Recargo simulado .*0,00.*Pendiente simulado .*0,00/s);
+  assert.match(await widget.locator('[data-account-balance]').innerText(),/50,01/);
+ });
  await caso('Anular conserva historial y resta el cobro del saldo y de la cuota',async()=>{
   await page.locator('[data-payment-annul]').first().click();await page.locator('[data-payment-annul-form] [name="motivo"]').fill('Anulación ficticia de revisión');await page.locator('[data-payment-annul-form] [type="submit"]').click();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.equal(await widget.locator('.admin-account-table tbody tr').first().getByText('Pagada',{exact:true}).count(),0);assert.match(await page.locator('.admin-payment-ledger').innerText(),/Anulado/);
+ });
+ await caso('La simulación recupera el pendiente al anular el cobro sin registrar el recargo',async()=>{
+  await simulate(`${testYear}-01-20`,/Pendiente vigente .*40,00.*Recargo simulado .*0,20.*Pendiente simulado .*40,20/s);
+  assert.match(await widget.locator('[data-account-balance]').innerText(),/100,01/);
+  assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);
  });
  await caso('Editar el plan conserva el calendario y el precio de la cuenta ya confirmada',async()=>{
   await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('120');await form.locator('[name="monto_0"]').fill('60');await form.locator('[name="monto_1"]').fill('60');await form.locator('[type="submit"]').click();await widget.locator('[data-account-condition-message]').filter({hasText:'Condiciones guardadas'}).waitFor();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.match(await widget.locator('.admin-account-table tbody tr').first().innerText(),/40,00/);
