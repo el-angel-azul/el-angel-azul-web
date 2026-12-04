@@ -1,4 +1,4 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=21';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=22';
 import {mountTourismCash} from './tourism-cash.js?v=28';
 
 const base='/api/admin/caja';
@@ -7,6 +7,7 @@ const label={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta'
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(cents,code='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:code}).format(Number(cents)/100);
 const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
+const dueDate=value=>escape(value.split('-').reverse().join('/'));
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
 const link=params=>route+'?'+new URLSearchParams(params);
 const paymentForm=(title,body,{label="Guardar",danger=false}={})=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}
@@ -60,7 +61,6 @@ function pendingInstallments(data,canAllocate) {
   if (!data.plan || data.baja) return '';
   const pending=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
   if (!pending.length) return '<p>No hay cuotas pendientes.</p>';
-  const dueDate=value=>escape(value.split('-').reverse().join('/'));
   return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Cuotas pendientes">
     <table><caption>Cuotas pendientes</caption><thead><tr>
       <th scope="col">Cuota</th><th scope="col">Primer vencimiento</th><th scope="col">Segundo vencimiento pactado</th>
@@ -83,8 +83,9 @@ function allocations(data) {
   if (!credits.length || !dues.length || data.baja || data.pasajero.estado!=='activo') return '';
   return `<form data-allocate class="admin-pasajeros-form">${paymentForm('Imputar un cobro a una cuota',`
     <label>Cobro disponible<select name="pagoId">${credits.map(row=>`<option value="${escape(row.id)}">${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.disponible_centavos,row.moneda)}</option>`).join('')}</select></label>
-    <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${money(row.pendiente_centavos)}</option>`).join('')}</select></label>
-    <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>`)}</form>`;
+    <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${row.estado==='vencida'?'Vencida':'Vence'} ${dueDate(row.vencimiento)} · ${money(row.pendiente_centavos,data.moneda)}</option>`).join('')}</select></label>
+    <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>
+    <p class="admin-payment-wide">Revisá el vencimiento y el saldo. El importe se aplica solo a la cuota elegida.</p>`)}</form>`;
 }
 
 export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate}) {

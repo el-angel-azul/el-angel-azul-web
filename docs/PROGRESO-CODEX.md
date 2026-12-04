@@ -218,3 +218,12 @@ de los egresos. PostgreSQL temporal verificó un período con arqueos
 antiguos, gastos y retiros, incluido el mismo total en distintas páginas.
 Chrome aprobó los nueve casos de Caja y verificó el retiro exportado.
 La matriz conserva 157 verificadas, 85 parciales y 9 faltantes.
+
+### Imputación manual de abonos parciales y anticipados
+
+El selector de Caja muestra el vencimiento y saldo de cada cuota. En Chrome
+se imputó una parte de un cobro ficticio fechado antes del vencimiento,
+se comprobó que solo bajó el saldo de la cuota y que, al anular, se
+restauraron los saldos de la cuota y de la cuenta. Pasaron los nueve
+casos de Caja. G-10 y G-11 siguen parciales hasta confirmar restricciones
+por plan. La matriz conserva 157 verificadas, 85 parciales y 9 faltantes.

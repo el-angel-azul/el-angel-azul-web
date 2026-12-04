@@ -633,7 +633,12 @@ async function run() {
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    const futureQuota=beforeExtra.cuotas.find(row=>BigInt(row.pendiente_centavos)>500n);
+    assert.ok(futureQuota);
+    const priorDay=new Date(futureQuota.vencimiento+'T12:00:00Z');
+    priorDay.setUTCDate(priorDay.getUTCDate()-1);
     const extraPayment=client.locator('[data-collect]');
+    await extraPayment.getByLabel('Fecha',{exact:true}).fill(priorDay.toISOString().slice(0,10));
     await extraPayment.getByLabel('Importe recibido').fill(entered);
     await extraPayment.getByLabel('Concepto').fill('Pago ficticio con excedente');
     await extraPayment.getByRole('button',{name:'Guardar'}).click();
@@ -649,6 +654,23 @@ async function run() {
     });
     await adminPage.goto(origin+attentionPath);
     await adminPage.getByText(/Saldo a favor:.*5,00/).waitFor();
+    const earlyAllocation=client.locator('[data-allocate]');
+    const extraCredit=earlyAllocation.getByLabel('Cobro disponible');
+    await extraCredit.selectOption({label:await extraCredit.locator('option').filter({hasText:'Pago ficticio con excedente'}).textContent()});
+    const targetQuota=earlyAllocation.locator('[name=cuotaId]');
+    await targetQuota.selectOption(futureQuota.id);
+    const dueLabel=futureQuota.vencimiento.split('-').reverse().join('/');
+    assert.match(await targetQuota.locator('option:checked').innerText(),new RegExp(dueLabel));
+    await earlyAllocation.getByLabel('Importe en pesos').fill('5');
+    const allocationResponse=page.waitForResponse(response=>response.url().endsWith('/api/admin/finanzas/imputaciones'));
+    await earlyAllocation.getByRole('button',{name:'Guardar'}).click();
+    const allocationResult=await allocationResponse;
+    assert.equal(allocationResult.status(),201,await allocationResult.text());
+    await client.locator('[data-account-status]').filter({hasText:'Cuota actualizada.'}).waitFor();
+    const applied=await accounts.summary(passengerId);
+    assert.equal(applied.saldo_centavos,credited.saldo_centavos);
+    assert.equal(applied.cuotas.find(row=>row.id===futureQuota.id).pendiente_centavos,
+      String(BigInt(futureQuota.pendiente_centavos)-500n));
     const surplusReceipt=client.locator('details').filter({hasText:'Pago ficticio con excedente'});
     await surplusReceipt.locator('summary').click();
     const cancelSurplus=surplusReceipt.locator('[data-annul]');
@@ -667,6 +689,7 @@ async function run() {
     const afterAnnul=await accounts.summary(passengerId);
     assert.equal(afterAnnul.saldo_centavos,beforeExtra.saldo_centavos);
     assert.equal(afterAnnul.sin_imputar_centavos,beforeExtra.sin_imputar_centavos);
+    assert.equal(afterAnnul.cuotas.find(row=>row.id===futureQuota.id).pendiente_centavos,futureQuota.pendiente_centavos);
     await adminContext.close();
     console.log('ok | Anular el excedente restaura la misma deuda en Caja y Atención y conserva el cobro');
     assert.deepEqual(errors,[]);
