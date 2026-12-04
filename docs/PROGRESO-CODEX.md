@@ -944,3 +944,7 @@ P-03 permite descargar los próximos vencimientos por mes y moneda con los filtr
 ### Recuperación de Cartera
 
 P-03 recupera fallas de consulta con los filtros vigentes. Los enlaces con períodos inválidos ofrecen restablecerlos. Chromium y PostgreSQL temporal aprobaron 19 casos de Cuentas, incluida la recuperación de la consulta y el reintento de la descarga mensual con trazabilidad en Auditoría.
+
+### Reintento del cierre operativo
+
+El circuito del grupo ficticio simula perder la respuesta después de guardar el cierre. Chromium verifica que se conserva la confirmación y que el reintento recupera la misma fecha de cierre, una sola entrada de auditoría, la lista autorizada, los saldos y el estado final en Mi viaje. Pasó la suite completa con PostgreSQL temporal.
