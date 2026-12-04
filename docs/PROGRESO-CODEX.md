@@ -1383,3 +1383,12 @@ se comprobó que el total grupal conserva un centavo que se perdía con
 la conversión previa a número. Pasaron los 23 casos de Cuentas con
 PostgreSQL temporal. La prueba de interfaz usó una respuesta ficticia
 para simular un agregado por encima del rango seguro de JavaScript.
+
+### Importes exactos en documentos financieros
+
+Comprobantes, chequeras y planes del contrato firmado usan el mismo
+formato decimal exacto en el servidor. La extracción de texto del
+comprobante verificó los centavos y seis decimales de cotización.
+Pasaron las 430 pruebas de código y las suites Alta presencial y Portal.
+La prueba de mora cuenta ahora el tamaño de cada lote de cobros
+consultado por la implementación compartida.
