@@ -976,3 +976,7 @@ La CLI admite el modo de solo lectura `listado.csv --padron 60927` con `EAA_XLSX
 Las dos copias del listado aportadas por el usuario son idénticas. Hay 24 filas con documentos distintos. En 23 filas el número individual tiene el prefijo 60927 y un correlativo numérico. La fila 25 contiene una etiqueta en la columna de contrato y requiere revisión antes de reconciliar. El listado no contiene cuotas ni pagos y no se importó. Q-03, Q-04 y Q-06 siguen parciales.
 
 El modo padrón admite agregar `--comparar-copia copia.tar.gz`. Restaura una copia local aislada y coteja documento y contrato individual, con conteos y filas observadas. La prueba con un respaldo ficticio comprobó una coincidencia y dos pasajeros que estaban en la copia pero faltaban en el listado. Queda pendiente el cotejo de la nómina 60927 contra un respaldo autorizado.
+
+### Simulación de segundo vencimiento
+
+Administración puede simular por cuota desde Pagos. Usa las imputaciones actuales y, para el escenario, supone que el recargo pactado se aplica desde el segundo vencimiento si queda saldo. La consulta muestra el pendiente vigente, el recargo simulado y el pendiente simulado. Se corrigió la aceptación de coma decimal al configurar un recargo. Chrome verificó el día anterior y el día del segundo vencimiento con importes ficticios y sin registrar cargos. La regla real de devengamiento sigue pendiente.

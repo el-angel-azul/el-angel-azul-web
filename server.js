@@ -1572,6 +1572,11 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,historial:await studentAccounts.priceHistory(safeDecode(history[1]))});
     }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
+    const simulation = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
+    if (simulation && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      return json(res,200,{ok:true,cuotas:await studentAccounts.simulateSecondDue(safeDecode(simulation[1]),url.searchParams.get("fecha"))});
+    }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
     if (plan && req.method === "POST") return json(res,200,{ok:true,plan:await studentAccounts.configure(safeDecode(plan[1]),body,session.user)});

@@ -47,10 +47,25 @@ async function seed(context){
   await warning.getByText(new RegExp(`16/02/${testYear}.*es posterior`)).waitFor();
   await form.locator('[name="segundo_1"]').fill('');
   assert.doesNotMatch(await warning.innerText(),/es posterior/);
+  await form.locator('[name="segundo_0"]').fill(`${testYear}-01-20`);
+  await form.locator('[name="recargo_0"]').fill('0,20');
   await page.route('**/api/admin/finanzas/planes/'+planId,route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({ok:false,error:'El plan cambió en otra sesión.'})}));await form.locator('[type="submit"]').click();await form.locator('[role="alert"]').waitFor();assert.equal(await form.locator('[name="total"]').inputValue(),'100,01');await page.unroute('**/api/admin/finanzas/planes/'+planId);await form.locator('[type="submit"]').click();await widget.locator('[data-account-condition-message]').filter({hasText:'Condiciones guardadas'}).waitFor();await widget.locator('[data-account-confirm]:enabled').waitFor();
  });
  await caso('Confirmar genera dos cuotas exactas con saldo real y condiciones escapadas',async()=>{
   await widget.locator('[data-account-confirm]').click();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.equal(await widget.locator('.admin-account-table tbody tr').count(),2);assert.equal(await widget.locator('[data-account-result] img').count(),0);assert.equal(await page.evaluate(()=>window.__cuentaXss),undefined);
+ });
+ await caso('El segundo vencimiento se simula sin modificar el saldo vigente',async()=>{
+  await widget.getByText('Simular segundo vencimiento',{exact:true}).click();
+  const form=widget.locator('[data-second-due-simulation]');
+  const output=widget.locator('[data-second-due-results]');
+  await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-19`);
+  await form.getByRole('button',{name:'Simular',exact:true}).click();
+  await output.getByText(/Recargo simulado .*0,00.*Pendiente simulado .*40,00/s).waitFor();
+  await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-20`);
+  await form.getByRole('button',{name:'Simular',exact:true}).click();
+  await output.getByText(/Recargo simulado .*0,20.*Pendiente simulado .*40,20/s).waitFor();
+  await widget.locator('[data-account-balance]').getByText(/100,01/).waitFor();
+  assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
  });
  await caso('La cuota inicial tiene nombre e importe propios en la cuenta confirmada',async()=>{
   const table=widget.locator('.admin-account-table');
