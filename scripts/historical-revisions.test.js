@@ -157,3 +157,22 @@ test('PostgreSQL serializa por lote antes de bloquear personas distintas y conse
   const retries=await Promise.all([run(pool,source,'lote-concurrente'),run(pool,source,'lote-concurrente')]);assert.ok(retries.every(r=>r.reaplicado));
  }finally{releaseGate?.();await Promise.allSettled([firstImport,secondImport].filter(Boolean));db.__test.setPool(null);await pool.close();}
 });
+
+test('UUID textuales en mayúsculas conservan fuente, procedencia y hash durante aplicación y replay',async()=>{
+ for(const fields of [['grupoId'],['viajeId'],['planAsignadoId'],['grupoId','viajeId','planAsignadoId']]) {
+  const pool=await crearPoolLocal();try{
+   const {source,passengerId}=await fixture(pool);
+   for(const field of fields)source.pasajero[field]=source.pasajero[field].toUpperCase();
+   const raw=JSON.stringify(source),sourceHash=require('node:crypto').createHash('sha256').update(raw).digest('hex');
+   assert.ok(validateHistoricalRevisions(source).events.length>0);
+   assert.equal((await run(pool,source)).reaplicado,false);
+   assert.equal(JSON.stringify(source),raw,'normalizar la comparación no debe modificar la fuente');
+   const event=(await pool.query("select detalle from eventos_administrativos where entidad='importacion_revisiones_local' and accion='aplicar'")).rows[0].detalle;
+   assert.equal(event.huella,sourceHash);assert.equal(event.plan_asignado_original_id,source.pasajero.planAsignadoId);
+   const before=await snapshot(pool);assert.equal((await run(pool,source)).reaplicado,true);assert.deepEqual(await snapshot(pool),before);assert.equal(JSON.stringify(source),raw);
+   const canonical=structuredClone(source);for(const field of fields)canonical.pasajero[field]=canonical.pasajero[field].toLowerCase();
+   if(JSON.stringify(canonical)!==raw)await assert.rejects(run(pool,canonical),/fuente o la historia/);
+   const account=await accounts.summary(passengerId);assert.equal(account.saldo_centavos,'6000');assert.equal(account.cuenta.revision_cuenta,2);
+  }finally{db.__test.setPool(null);await pool.close();}
+ }
+});

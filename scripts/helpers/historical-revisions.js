@@ -129,7 +129,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
    if(prior.length!==1||prior[0].detalle.huella!==sourceHash||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote))throw failure('El lote, su fuente o la historia importada cambiaron.');
    await client.query('RELEASE SAVEPOINT historical_revisions');return {...prior[0].detalle.resumen,reaplicado:true};
   }
-  if(p.estado!=='activo'||p.contrato_estado!=='activo'||p.plan_pago_id!==i.planAsignadoId)throw failure('La asignación actual requiere revisión antes de reconstruir la historia.');
+  if(p.estado!=='activo'||p.contrato_estado!=='activo'||p.plan_pago_id!==i.planAsignadoId.toLowerCase())throw failure('La asignación actual requiere revisión antes de reconstruir la historia.');
   const original=(await client.query('select id from planes_pago where id=$1 and contrato_id=$2',[i.planAsignadoId,p.contrato_id])).rows;
   if(original.length!==1)throw failure('El plan original no pertenece al contrato.');
   const foreign=(await client.query(`select exists(select 1 from cuentas_pasajeros where pasajero_id=$1)
