@@ -1040,3 +1040,7 @@ La planilla admite `pago_referencia` para distinguir cobros con igual fecha, imp
 ### Conversión en los movimientos de la cuenta individual
 
 Atención muestra la cotización junto al importe recibido. El CSV conserva un detalle de las conversiones por movimiento, con moneda recibida, cotización, importe convertido e importe vigente. La prueba registró USD 1,01 a ARS 1.000,500001 por dólar. La conversión de ARS 1.010,51 se conservó al anular el cobro y el importe vigente pasó a cero. Aprobaron las suites de Liberados, Bajas y Refinanciación.
+
+### Conversión de divisas en el cotejo histórico
+
+La plantilla acepta moneda recibida, importe original y cotización. El cotejo valida el importe en pesos con el mismo redondeo de Caja y distingue diferencias de una millonésima en la cotización aunque el importe en pesos coincida. Las columnas son opcionales para archivos anteriores. Pasaron las 15 pruebas históricas.

@@ -12,6 +12,7 @@ const schemas={
 
 const numberHeaders=['contrato_individual','numero_cliente'];
 const carriedCreditHeader='cuota_credito_arrastrado';
+const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_cotizacion'];
 const paymentReferenceHeader='pago_referencia';
 const previousRevisionHeader='cuota_revision_anterior';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
@@ -25,6 +26,17 @@ const cents=value=>{
   const [whole,fraction='']=value.split(/[.,]/);
   return BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
 };
+
+function sourceConversion(row) {
+  if(!conversionHeaders.some(field=>row[field])) return null;
+  const currency=row.pago_moneda_recibida?.toUpperCase();
+  const received=cents(row.pago_importe_recibido);
+  const rate=/^(\d{1,9})(?:[.,](\d{1,6}))?$/.exec(row.pago_cotizacion);
+  if(!/^[A-Z]{3}$/.test(currency||'')||currency==='ARS'||!received||received>99_999_999_999n||!rate) return false;
+  const micros=BigInt(rate[1])*1_000_000n+BigInt((rate[2]||'').padEnd(6,'0'));
+  if(!micros||(received*micros+500_000n)/1_000_000n!==cents(row.pago_monto)) return false;
+  return {moneda_recibida:currency,recibido_centavos:String(received),cotizacion_micros:String(micros)};
+}
 
 function normalizedDate(value) {
   const match=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
@@ -161,7 +173,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader,paymentReferenceHeader]:name==='CUOTAS'?[carriedCreditHeader]:[])
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader,paymentReferenceHeader,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -288,6 +300,10 @@ function previewTables(tables) {
        !['confirmado','en_revision','anulado','rechazado'].includes(row.pago_estado)){
       flag(row,'Importe, fecha, medio o estado de pago inválido');continue;
     }
+    if(sourceConversion(row)===false) {
+      flag(row,'La moneda recibida, el importe y la cotización deben explicar el importe en pesos');
+      continue;
+    }
     if(row[paymentReferenceHeader]?.length>120) {
       flag(row,'La referencia de pago supera los 120 caracteres');
       continue;
@@ -383,12 +399,14 @@ function comparePayments(source,stored) {
       medio:paymentMedium(row.pago_medio)});
     const revision=row[previousRevisionHeader];
     const reference=row[paymentReferenceHeader];
+    const conversion=sourceConversion(row);
     if(reference) {
       if(!reservedReferences.has(id)) reservedReferences.set(id,new Set());
       reservedReferences.get(id).add(reference);
     }
     const index=remaining.get(id)?.findIndex(item=>{
       if(item.estado!==row.pago_estado) return false;
+      if(conversion && Object.keys(conversion).some(field=>conversion[field]!==item[field])) return false;
       if(reference ? item.referencia!==reference : reservedReferences.get(id)?.has(item.referencia)) return false;
       if(!row.cuota_asociada) return !item.imputaciones.length && !item.imputaciones_anteriores.length;
       const [allocation,...others]=revision?item.imputaciones_anteriores:item.imputaciones;
@@ -421,6 +439,11 @@ function comparePayments(source,stored) {
     if(match.estado!==row.pago_estado) {
       differences.push({fila:row.fila,estado:'estado_del_cobro_distinto',
         estado_archivo:row.pago_estado,estado_base:match.estado});
+      continue;
+    }
+    const conversion=sourceConversion(row);
+    if(conversion && Object.keys(conversion).some(field=>conversion[field]!==match[field])) {
+      differences.push({fila:row.fila,estado:'conversion_del_cobro_distinta'});
       continue;
     }
     if (!match.imputaciones.length && match.imputaciones_anteriores.length) {
@@ -539,6 +562,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join lateral (
       select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
         jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,'referencia',pm.referencia,
+          'moneda_recibida',pm.moneda_recibida,'recibido_centavos',pm.recibido_centavos::text,'cotizacion_micros',pm.cotizacion_micros::text,
           'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb),
           'imputaciones_anteriores',coalesce(imputadas.anteriores,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
       from pagos_manuales pm
@@ -658,6 +682,7 @@ function templateWorkbook(xlsx) {
     ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
     ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
+    ['PAGOS: si hubo conversión, informá moneda recibida, importe recibido y cotización. pago_monto sigue siendo el valor en pesos.'],
     ['PAGOS: pago_referencia es opcional. Copiala del comprobante para distinguir cobros de igual fecha, importe y medio.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
@@ -668,7 +693,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader,paymentReferenceHeader]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader,paymentReferenceHeader,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);

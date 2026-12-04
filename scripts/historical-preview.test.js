@@ -198,10 +198,16 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     passengerHeaders.push('contrato_individual','numero_cliente');
     original.push('66727-01','43187');
     const annulled=['66727','45996701','11/07/2027','35','Efectivo','anulado','2'];
-    const {rows:[reversal]}=await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username,referencia)
-      select gen_random_uuid(),p.id,'2027-07-11',3500,'efectivo','Cobro ficticio por anular','admin','REV-PRUEBA-123'
-      from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701' returning id,pasajero_id`);
     const ledger=require('../lib/payments-ledger');
+    const cash=require('../lib/cash-register');
+    const {randomUUID}=require('node:crypto');
+    const cashSession=await cash.open({id:randomUUID(),inicial:{ARS:'50'}},'agente4');
+    const {rows:[person]}=await pool.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id
+      where pe.numero_documento='45996701'`);
+    const reversal={id:randomUUID(),pasajero_id:person.id};
+    await ledger.create({id:reversal.id,pasajeroId:person.id,fecha:'2027-07-11',monto:'1',moneda:'USD',
+      cajaSesionId:cashSession.id,cotizacion:'35',cotizacionConfirmada:true,medio:'efectivo',
+      concepto:'Cobro ficticio por anular',referencia:'REV-PRUEBA-123'},'admin');
     const accounts=require('../lib/student-accounts');
     const {cuotas:originalInstallments}=await accounts.summary(reversal.pasajero_id);
     await accounts.allocate({id:require('node:crypto').randomUUID(),pagoId:reversal.id,
@@ -232,6 +238,17 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
     input.Sheets.PAGOS[0].pop();
     annulled.pop();
+    input.Sheets.PAGOS[0].push('pago_moneda_recibida','pago_importe_recibido','pago_cotizacion');
+    annulled.push('USD','1','35');
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    annulled[9]='35,000001';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[
+      {fila:3,estado:'conversion_del_cobro_distinta'}
+    ]);
+    annulled[9]='36';
+    assert.ok((await check()).observaciones.some(row=>row.hoja==='PAGOS'&&/cotización/.test(row.motivo)));
+    input.Sheets.PAGOS[0].splice(-3);
+    annulled.splice(-3);
     const numbered=await check();
     assert.equal(numbered.contraste.estado,'sin_diferencias');
     assert.deepEqual(numbered.contraste.resultados[0].numeracion,{estado:'coincide'});
@@ -384,8 +401,6 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.equal(closedAccount.estado,'cuenta_dada_de_baja');
     assert.deepEqual(closedAccount.baja,{saldo_cancelado_centavos:revisedAccount.saldo_centavos,
       retencion_centavos:'1000',devolucion_pendiente_centavos:'2000',devolucion_registrada_centavos:'0'});
-    const cash=require('../lib/cash-register');
-    const cashSession=await cash.open({id:require('node:crypto').randomUUID(),inicial:{ARS:'50'}},'agente4');
     await cash.refund({solicitudId:withdrawalId,sesionId:cashSession.id,medio:'efectivo',monto:'20',
       referencia:'DEV-PRUEBA-HISTORICO',entregaConfirmada:true},'agente4');
     assert.deepEqual((await check()).contraste.resultados[0].baja,{...closedAccount.baja,
