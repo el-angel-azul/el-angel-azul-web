@@ -18,7 +18,7 @@ async function run(){
   const server=createAppServer();
   let browser;
   try {
-    await seedStudentDemo(pool);
+    await seedStudentDemo(pool,{withDelinquency:true});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -117,6 +117,10 @@ async function run(){
     const readOnly=attention.locator('[data-group-benefits]');
     await readOnly.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await readOnly.locator('form').count(),0);
+    await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
+    const suspended=readOnly.getByRole('listitem').filter({hasText:'Bruno'});
+    await suspended.getByText(/Suspendido por mora/).waitFor();
+    assert.match(await suspended.getByRole('link').getAttribute('href'),/seccion=cuenta/);
     await readOnly.getByText(/Historial de cumplimiento/).waitFor();
     assert.equal(await readOnly.getByText(/admin · Regla 1 · 1 liberados/).count(),2);
     const historyUrl=origin+'/api/admin/atencion/contratos/'+contract.id+'/liberados';

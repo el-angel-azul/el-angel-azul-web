@@ -603,7 +603,7 @@
     }catch(error){show(`<div class="at-empty"><h1>No pudimos abrir Atención</h1><p role="alert">${esc(error.message)}</p><button class="at-button" data-at-retry>Volver a consultar</button></div>`);content.querySelector('[data-at-retry]')?.addEventListener('click',()=>mount(root,renderShell,{canManagePassenger}));}
   }
   async function benefits(root,endpoint,editable,active,feedback='') {
-    const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella,asignaciones=[],candidatos=[],observaciones=[]}=await request(endpoint+'/liberados');
+    const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella,asignaciones=[],candidatos=[],observaciones=[],fueraDePlan=[]}=await request(endpoint+'/liberados');
     if(!root.isConnected||!active()) return;
     const projectionStats=calculation=>dl([
       ['Control previsto',calculation.fecha_control?date(calculation.fecha_control):'Salida sin fecha'],
@@ -636,6 +636,10 @@
       ${p?`<p>Regla versión ${regla.revision} · 1 liberado cada ${regla.cada_pasajeros} elegibles · ${esc(regla.referencia)}</p>
         ${f?'<h3>Proyección actual</h3>':''}
         ${projectionStats(p)}
+        ${fueraDePlan.length?`<details><summary>Ver pasajeros fuera de plan por mora</summary>
+          <ul>${fueraDePlan.map(row=>`<li><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
+            · ${row.estado==='suspendido'?'Suspendido por mora':'Rehabilitación pendiente de Caja'}</li>`).join('')}</ul>
+        </details>`:''}
         <p>Liberados proyectados: <strong>${p.cantidad}</strong></p>
         ${f&&p.cantidad!==f.cantidad?`<p class="at-notice" role="status">La proyección actual es de
           ${p.cantidad} y el cálculo confirmado es de ${f.cantidad}. Revisá el cambio antes de realizar nuevas asignaciones.</p>`:''}

@@ -86,6 +86,8 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const benefitsSummary=await benefits.read(contract.id);
     assert.equal(benefitsSummary.proyeccion.fuera_de_plan,2);
     assert.equal(benefitsSummary.proyeccion.elegibles,2);
+    assert.deepEqual(new Set(benefitsSummary.fueraDePlan.map(row=>row.id)),new Set(pax));
+    assert.ok(benefitsSummary.fueraDePlan.every(row=>row.estado==='suspendido'));
     assert.equal(benefitQuotaReads.length,1);
     assert.equal(benefitQuotaReads[0].length,2);
     assert.equal(ruleReads,1);
@@ -134,11 +136,11 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     await allocate(pax[0],await pay(pax[0],'2024-06-20','60'),'60');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     assert.equal((await queue('99000100'))[0].estado_mora,'pendiente_rehabilitacion');
-    assert.equal((await benefits.read(contract.id)).proyeccion.fuera_de_plan,2);
+    assert.equal((await benefits.read(contract.id)).fueraDePlan.find(row=>row.id===pax[0]).estado,'pendiente_rehabilitacion');
     assert.equal((await queue('99000100'))[0].vencido_centavos,'0');
 
     const concurrent = await Promise.allSettled([0,1].map(()=>accounts.rehabilitate(pax[0],{motivo:'Cuotas vencidas verificadas'},'admin')));
-    assert.equal((await benefits.read(contract.id)).proyeccion.fuera_de_plan,1);
+    assert.deepEqual((await benefits.read(contract.id)).fueraDePlan.map(row=>row.id),[pax[1]]);
     assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
     assert.equal((await accounts.summary(pax[0])).mora.estado,'al_dia');
     assert.deepEqual(await queue('99000100'),[]);

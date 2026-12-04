@@ -346,7 +346,7 @@ Administración puede registrar el cálculo observado. La sección muestra los �
 
 ### Pasajeros fuera de plan en Liberados
 
-El panel de Liberados muestra cuántos pasajeros están suspendidos por mora o esperan rehabilitación de Caja. La cifra usa el mismo cálculo que Atención. Prueba con pagos ficticios y posterior rehabilitación en `student-delinquency.test.js`. Queda definir si esos estados afectan elegibilidad, cumplimiento grupal o asignación de cupos.
+El panel de Liberados muestra cuántos pasajeros están suspendidos por mora o esperan rehabilitación de Caja. Atención puede desplegar la lista, distinguir los dos estados y abrir la chequera. Chrome comprobó el caso suspendido. La prueba de mora verificó que el pago cambia el estado a rehabilitación pendiente y que rehabilitar al pasajero lo retira de la lista. La cifra usa el mismo cálculo que Atención. Prueba con pagos ficticios y posterior rehabilitación en `student-delinquency.test.js`. Queda definir si esos estados afectan elegibilidad, cumplimiento grupal o asignación de cupos.
 
 En Atención también se comprobó que la cola distingue suspensión y
 rehabilitación pendiente, y retira el caso cuando Caja lo rehabilita (J-08).
