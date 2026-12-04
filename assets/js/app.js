@@ -3241,7 +3241,6 @@
           </section>
           <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
             <h2>Cuentas y perfiles</h2>
-            <p>Consultá las cuentas habilitadas y sus perfiles. Las asignaciones se administran en la configuración del servidor.</p>
             <div data-system-users aria-live="polite"><p>Consultando cuentas…</p></div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">
@@ -3324,7 +3323,13 @@
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
               <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
-          if (currentHashParams().get("vista") === "perfiles" && adminNavigation) {
+          const settingsView=currentHashParams().get("vista");
+          if (!settingsView || settingsView==="usuarios") {
+            const userManagement=await import("./modules/admin-users.js?v=1");
+            if(!system.isConnected) return;
+            await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
+          }
+          if (settingsView === "perfiles" && adminNavigation) {
             const profileList = Object.entries(roles).map(([role, label]) => {
               const units = adminNavigation.availableUnits(role);
               const links = units.map(unit => {
