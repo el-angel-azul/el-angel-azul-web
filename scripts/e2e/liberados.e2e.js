@@ -63,6 +63,12 @@ async function run(){
     await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await assignment.count(),0);
 
+    const register=benefits.getByRole('button',{name:'Registrar control'});
+    await register.click();
+    await benefits.getByRole('status').filter({hasText:'Control registrado.'}).waitFor();
+    await register.click();
+    await benefits.getByRole('status').filter({hasText:'El historial ya contiene este control.'}).waitFor();
+
     // Reprogramar la salida cambia la proyección y conserva el control confirmado.
     await pool.query('update viajes set fecha_salida=$2::date+45 where id=$1',[contract.viaje_id,today]);
     await admin.reload();
@@ -73,12 +79,18 @@ async function run(){
     const asOf=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'})
       .format(new Date(today+'T12:00:00Z'));
     await snapshot.getByText(`Datos al ${asOf} · Regla confirmada versión 1`,{exact:true}).waitFor();
-    const dates=await benefits.locator('dl').evaluateAll(tables=>tables.map(table=>table.querySelector('dd').textContent));
+    const dates=await benefits.locator(':scope > dl, [data-benefit-snapshot] dl').evaluateAll(tables=>tables.map(table=>table.querySelector('dd').textContent));
     assert.equal(dates.length,2);
     assert.notEqual(dates[0],dates[1]);
     const inputs=benefits.getByRole('status').filter({hasText:/Cambios desde la confirmación/});
     await inputs.getByText(/fecha de control/).waitFor();
     assert.equal(await benefits.getByText(/Revisá el cambio antes de realizar nuevas asignaciones/).count(),0);
+    await register.click();
+    await benefits.getByRole('status').filter({hasText:'Control registrado.'}).waitFor();
+    const {rows:[history]}=await pool.query(`select count(*)::int as total from eventos_administrativos
+      where entidad_id=$1 and accion='observar_liberados'`,[contract.id]);
+    assert.equal(history.total,2);
+    await benefits.getByText(/Historial de cumplimiento/).waitFor();
     const {rows:otherPassengers}=await pool.query(`select p.id from pasajeros p
       join personas per on per.id=p.persona_id where p.contrato_id=$1 and p.estado='activo' and per.nombre<>'Lucía'`,[contract.id]);
     const otherIds=otherPassengers.map(row=>row.id);

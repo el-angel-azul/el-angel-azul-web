@@ -340,6 +340,10 @@ al llegar a 60 días, con la fecha local de Córdoba. Prueba con contrato
 ficticio en `student-benefits.test.js` (M-03). La matriz de 251 requisitos
 queda en 144 verificadas, 12 sin verificar, 86 parciales y 9 faltantes.
 
+### Historial de cumplimiento en Liberados
+
+Administración puede registrar el cálculo observado. La sección muestra los últimos 50 controles con fecha, operador, versión de regla y métricas. La prueba en Chrome verificó el registro, que repetir el mismo cálculo no crea otra entrada y que reprogramar una salida genera un segundo control sin cambiar el cupo confirmado. Usa la tabla de eventos administrativos existente. Queda pendiente definir cuándo ejecutar controles periódicos.
+
 ### Pasajeros fuera de plan en Liberados
 
 El panel de Liberados muestra cuántos pasajeros están suspendidos por mora o esperan rehabilitación de Caja. La cifra usa el mismo cálculo que Atención. Prueba con pagos ficticios y posterior rehabilitación en `student-delinquency.test.js`. Queda definir si esos estados afectan elegibilidad, cumplimiento grupal o asignación de cupos.

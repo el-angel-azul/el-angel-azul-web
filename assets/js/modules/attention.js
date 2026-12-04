@@ -598,8 +598,8 @@
       }else{show(`<h1>No encontramos esta sección</h1><a class="at-button" href="${BASE}">Volver a Atención</a>`);}
     }catch(error){show(`<div class="at-empty"><h1>No pudimos abrir Atención</h1><p role="alert">${esc(error.message)}</p><button class="at-button" data-at-retry>Volver a consultar</button></div>`);content.querySelector('[data-at-retry]')?.addEventListener('click',()=>mount(root,renderShell,{canManagePassenger}));}
   }
-  async function benefits(root,endpoint,editable,active) {
-    const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella,asignaciones=[],candidatos=[]}=await request(endpoint+'/liberados');
+  async function benefits(root,endpoint,editable,active,feedback='') {
+    const {regla,proyeccion:p,confirmacion:f,puedeConfirmar,huella,asignaciones=[],candidatos=[],observaciones=[]}=await request(endpoint+'/liberados');
     if(!root.isConnected||!active()) return;
     const projectionStats=calculation=>dl([
       ['Control previsto',calculation.fecha_control?date(calculation.fecha_control):'Salida sin fecha'],
@@ -619,6 +619,16 @@
       ['cumple_grupo','cumplimiento grupal']
     ].filter(([key])=>Object.hasOwn(f.control,key)&&p[key]!==f.control[key]).map(([,title])=>title):[];
     root.innerHTML=`<h2>Liberados</h2>
+      ${feedback?`<p role="status">${esc(feedback)}</p>`:''}
+      ${editable&&p?`<form data-benefit-observe>
+        <button type="submit" class="at-button">Registrar control</button><p role="alert"></p>
+      </form>`:''}
+      ${observaciones.length?`<details open><summary>Historial de cumplimiento · últimos controles</summary>
+        ${observaciones.map(({detalle,actor_username,created_at})=>`<details>
+          <summary>${date(created_at)} · ${esc(actor_username)} · Regla ${esc(detalle.revision)} · ${esc(detalle.control.cantidad)} liberados</summary>
+          ${projectionStats(detalle.control)}
+        </details>`).join('')}
+      </details>`:''}
       ${p?`<p>Regla versión ${regla.revision} · 1 liberado cada ${regla.cada_pasajeros} elegibles · ${esc(regla.referencia)}</p>
         ${f?'<h3>Proyección actual</h3>':''}
         ${projectionStats(p)}
@@ -668,6 +678,11 @@
       button.disabled=true;
       message.textContent='';
       try {
+        if (form.hasAttribute('data-benefit-observe')) {
+          const {creada}=await request(endpoint+'/liberados/observar',{huella});
+          if(active()) await benefits(root,endpoint,editable,active,creada?'Control registrado.':'El historial ya contiene este control.');
+          return;
+        }
         if (form.hasAttribute('data-benefit-confirm')) await request(endpoint+'/liberados/confirmar',{huella,confirmada:fields.has('confirmada')});
         else if (form.hasAttribute('data-benefit-assign')) await request(endpoint+'/liberados/asignar',{
           pasajeroId:fields.get('pasajeroId'),referencia:fields.get('referencia')

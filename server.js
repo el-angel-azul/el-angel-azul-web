@@ -1660,14 +1660,14 @@ async function handleAttention(req,res,url) {
  const reminder=/^\/recordatorios\/([a-f0-9-]{36})\/completar$/i.exec(path);
  if(reminder&&req.method==='POST')return json(res,200,{ok:true,...await attention.completeReminder(reminder[1],session.user)});
  if(path==='/recordatorios'&&req.method==='GET')return json(res,200,{ok:true,...await attention.reminders(url.searchParams)});
- const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar|\/asignar)?$/i.exec(path);
+ const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar|\/asignar|\/observar)?$/i.exec(path);
  if(benefitPath) {
   if(req.method==='GET'&&!benefitPath[2])return json(res,200,{ok:true,...await studentBenefits.read(benefitPath[1])});
   if(req.method==='POST') {
-   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede configurar, confirmar y asignar liberados.'});
+   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar cambios en liberados.'});
    const input=await readJsonBody(req,10000);
    if(benefitPath[2]) {
-    const save=benefitPath[2]==='/asignar'?studentBenefits.assign:studentBenefits.confirm;
+    const save={'/asignar':studentBenefits.assign,'/confirmar':studentBenefits.confirm,'/observar':studentBenefits.observe}[benefitPath[2].toLowerCase()];
     const saved=await save(benefitPath[1],input,session.user);
     return json(res,saved.creada?201:200,{ok:true,...saved});
    }
