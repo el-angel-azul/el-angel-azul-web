@@ -75,3 +75,13 @@ test('el buscador exige sesión y una consulta de 2 a 100 caracteres',async()=>{
   for (const q of ['','a','x'.repeat(101)]) assert.equal((await search(q,'admin')).status,400,JSON.stringify(q));
   assert.deepEqual((await groups('sin coincidencias ficticias','admin')),{comercial:[],consultas:[],contratos:[],pasajeros:[],reservas:[],salidas:[]});
 });
+
+test('cada resultado enlaza a una pantalla que ese perfil puede abrir',async()=>{
+  const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync(require('node:path').join(__dirname,'../assets/js/app.js'),'utf8');
+  const start=source.indexOf('const adminRoleHome =');
+  const canAccess=vm.runInNewContext(source.slice(start,source.indexOf('let adminSession',start))+'adminCanAccessPath;');
+  for (const role of Object.keys(users)) for (const q of ['villa carlos','sofia','66727','clienta sofia','inaki','oportunidad']) {
+    for (const rows of Object.values(await groups(q,role))) for (const row of rows)
+      assert.ok(canAccess(row.enlace.slice(1).split('?')[0],role),`${role} recibe ${row.enlace} y no puede abrirlo`);
+  }
+});
