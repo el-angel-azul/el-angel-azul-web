@@ -69,3 +69,10 @@ Database → Tables mostró `contingentes`, `cuentas_pasajeros`,
 `cerrado_por`, que requiere el cierre de la rama de desarrollo. Antes
 de publicar, hay que reconciliar el historial y el esquema efectivo con
 una copia autorizada. La consulta del panel fue de solo lectura.
+
+El [inventario de solo lectura](COTEJO-ESQUEMA-0052-0076.sql) devuelve
+33 objetos esperados, agrupados por migración. Se probó en PostgreSQL
+temporal: los 33 estaban ausentes en 0051 y presentes en 0076. El
+resultado orienta el cotejo, pero la presencia de un objeto no acredita
+restricciones, permisos, transformaciones ni el registro de la migración.
+La consulta del inventario completo en el proyecto oficial está pendiente.
