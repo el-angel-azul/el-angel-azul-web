@@ -936,3 +936,7 @@ M-06 verifica en Chromium y PostgreSQL temporal que el cobro de una cuota vencid
 ### Diagnóstico de Configuración ante una falla parcial
 
 A-09 conserva la verificación de la base, los conteos y las reglas cuando falla la consulta de cuentas. El panel indica que las cuentas están sin verificar y retoma la consulta al actualizar. Pasaron los 86 escenarios de la suite del panel en Chromium y las 20 pruebas de cuentas, perfiles y permisos en PostgreSQL temporal.
+
+### Vencimientos mensuales exportables
+
+P-03 permite descargar los próximos vencimientos por mes y moneda con los filtros vigentes de Cartera. La exportación registra operador, período y número de filas en Auditoría. Chromium y PostgreSQL temporal aprobaron los 18 casos de Cuentas, incluido el cotejo del importe exacto, el período y la cantidad de filas de la descarga.

@@ -298,6 +298,9 @@ async function seed(context){
   assert.ok(portfolio.includes(`"CUENTAS-UI-001";"'=1+1; ""ficticio"""`));
   assert.ok(portfolio.includes('"85,01";"0,00";"0,00";"85,01";"60,01"'));
   assert.ok(portfolio.includes(`"${testYear}-02-01";"${testYear}-02-28"`));
+  const forecast=await exportCsv('Exportar próximos vencimientos en CSV','vencimientos-cartera-estudiantil.csv');
+  assert.ok(forecast.includes('"Mes";"Moneda";"Cuotas";"Pendiente"'));
+  assert.ok(forecast.includes(`"${testYear}-02-01";"${testYear}-02-28";"${testYear}-02";"ARS";"1";"60,01"`));
   assert.equal(await page.getByRole('table',{name:'Anulaciones por contrato'}).count(),0);
   const today=require('../../lib/student-delinquency').todayInCordoba();
   await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
@@ -315,14 +318,14 @@ async function seed(context){
   assert.ok(events.includes('"ARS";"2";"110,01"'));
   const {rows:portfolioExports}=await pool.query(`select actor_username,detalle from eventos_administrativos
     where entidad='reporte' and accion='exportar' order by id`);
-  assert.deepEqual(portfolioExports.map(event=>event.detalle.reporte),['cartera_estudiantil','movimientos_cartera']);
-  for (const [index,csv] of [portfolio,events].entries()) {
+  assert.deepEqual(portfolioExports.map(event=>event.detalle.reporte),['cartera_estudiantil','vencimientos_cartera','movimientos_cartera']);
+  for (const [index,csv] of [portfolio,forecast,events].entries()) {
     const event=portfolioExports[index];
     const rows=csv.trim().split('\r\n\r\n').reduce((sum,section)=>sum+section.split('\r\n').length-1,0);
     assert.equal(event.actor_username,'admin');
     assert.equal(event.detalle.filas,rows);
     assert.equal(event.detalle.filtros.q,'CUENTAS-UI-001');
-    assert.equal(event.detalle.filtros.desde,index===0?`${testYear}-02-01`:today);
+    assert.equal(event.detalle.filtros.desde,index<2?`${testYear}-02-01`:today);
   }
 
 

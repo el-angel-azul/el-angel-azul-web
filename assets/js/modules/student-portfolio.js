@@ -89,6 +89,7 @@ export async function mountPortfolio(root,params) {
         ${portfolioTotals(data.filas)}
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}
+      ${data.proyeccionMensual?.length?'<button type="button" class="admin-secondary-action" data-export-forecast>Exportar próximos vencimientos en CSV</button>':''}
       ${data.anulaciones?.length?`<h2>Anulaciones registradas en el período</h2>
         <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Anulaciones por contrato">
           <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cobros anulados</th><th scope="col">Importe anulado</th></tr></thead>
@@ -131,6 +132,13 @@ export async function mountPortfolio(root,params) {
         ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
           csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
           ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??''])
+      ]);
+    });
+    bindExport('[data-export-forecast]','vencimientos',report=>{
+      downloadCsv('vencimientos-cartera-estudiantil.csv',[
+        ['Fecha de saldo','Desde','Hasta','Mes','Moneda','Cuotas','Pendiente'],
+        ...report.proyeccionMensual.map(row=>[report.fecha,report.desde,report.hasta,row.mes,
+          csvText(row.moneda),row.cuotas,csvMoney(row.pendiente)])
       ]);
     });
     bindExport('[data-export-financial-events]','movimientos',data=>{
