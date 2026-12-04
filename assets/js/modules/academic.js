@@ -254,7 +254,9 @@
             await request('/contingentes/'+encodeURIComponent(id)+'/cierre',{confirmado:true});
             await load(offset);
           } catch(error) {
-            closeForm.querySelector('[role="alert"]').textContent = error.message;
+            closeForm.querySelector('[role="alert"]').textContent = error instanceof TypeError
+              ? 'No recibimos la confirmación del cierre. Podés reintentar.'
+              : error.message;
           } finally { button.disabled = false; }
         };
         result.querySelector('[data-departure-prev]')?.addEventListener('click',()=>load(offset-20));

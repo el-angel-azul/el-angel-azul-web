@@ -9,6 +9,12 @@ function money(value,code) {
   return esc(`${code} ${whole},${String(cents%100n).padStart(2,'0')}`);
 }
 
+function csvExchangeRate(micros) {
+  if (micros==null) return '';
+  const value=String(micros).padStart(7,'0');
+  return value.slice(0,-6)+','+value.slice(-6);
+}
+
 function contractLink(row,schoolLink) {
   return `<a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.id})}">${esc(row.codigo_contrato)}</a>
     <small>${schoolLink&&row.colegio_id?`<a href="${esc(schoolLink(row.colegio_id))}">${esc(row.colegio)}</a>`:esc(row.colegio||row.titulo)}</small>`;
@@ -66,6 +72,11 @@ export async function mountPortfolio(root,params) {
       ...(filters.has('temporada')?{temporada:filters.get('temporada')}:{})
     });
     const school=filters.get('colegio');
+    const returnFilters=new URLSearchParams(filters);
+    returnFilters.set('informe','cartera');
+    returnFilters.set('desde',data.desde);
+    returnFilters.set('hasta',data.hasta);
+    const returnPortfolio=route+'?'+returnFilters;
     root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1>
       ${school?`<p>Colegio seleccionado${data.filas[0]?.colegio?' · '+esc(data.filas[0].colegio):''}. <a href="${esc(schoolLink())}">Ver todos los colegios</a></p>`:''}
       <form class="academic-toolbar">
@@ -83,16 +94,28 @@ export async function mountPortfolio(root,params) {
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
         <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
         <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas?`<a href="#/admin/atencion?${esc(new URLSearchParams({vista:'mora',contrato:row.id}))}">${row.con_vencidas}<span class="sr-only"> con cuotas vencidas del contrato ${esc(row.codigo_contrato)}</span></a>`:'0'}</td>
-          <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
+          <td>${money(row.cobrado,row.moneda)}
+          ${BigInt(row.pendiente_acreditar||0)>0n? `<small><a href="#/admin/caja?${esc(new URLSearchParams({panel:'transferencias',estado:'pendiente',
+            unidadTransferencia:'estudiantil',contratoTransferencia:row.id,cobradoDesde:data.desde,cobradoHasta:data.hasta,volverCartera:returnPortfolio}))}">Transferencias por acreditar: ${money(row.pendiente_acreditar,row.moneda)}</a></small>`:''}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
         ${portfolioTotals(data.filas)}
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
+      ${data.filas.some(row=>BigInt(row.pendiente_acreditar||0)>0n)?'<p>El total cobrado incluye transferencias registradas cuya acreditación todavía está pendiente. <a href="#/admin/caja?panel=transferencias">Abrir conciliaciones en Caja</a></p>':''}
       ${monthlyForecast(data.proyeccionMensual||[])}
+      ${data.proyeccionMensual?.length?'<button type="button" class="admin-secondary-action" data-export-forecast>Exportar próximos vencimientos en CSV</button>':''}
+      ${(data.anulaciones?.length||data.anulacionesSinFecha?.length)?'<button type="button" class="admin-secondary-action" data-export-reversals>Exportar detalle de anulaciones en CSV</button>':''}
       ${data.anulaciones?.length?`<h2>Anulaciones registradas en el período</h2>
         <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Anulaciones por contrato">
           <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cobros anulados</th><th scope="col">Importe anulado</th></tr></thead>
           <tbody>${data.anulaciones.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td>
+            <td>${row.cantidad}</td><td>${money(row.monto,row.moneda)}</td></tr>`).join('')}</tbody>
+        </table></div>`:''}
+      ${data.anulacionesSinFecha?.length?`<h2>Cobros anulados sin fecha de anulación</h2>
+        <p>Este listado usa la fecha del cobro original como filtro.</p>
+        <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cobros anulados sin fecha de anulación">
+          <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cobros anulados</th><th scope="col">Importe anulado</th></tr></thead>
+          <tbody>${data.anulacionesSinFecha.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td>
             <td>${row.cantidad}</td><td>${money(row.monto,row.moneda)}</td></tr>`).join('')}</tbody>
         </table></div>`:''}
       <h2>Refinanciaciones, devoluciones y liberados</h2>
@@ -118,7 +141,7 @@ export async function mountPortfolio(root,params) {
             status.textContent='Exportación preparada.';
           }
         } catch(error) {
-          if(button.isConnected) status.textContent=error.message;
+          if(button.isConnected) status.textContent=error instanceof TypeError?'No pudimos completar la consulta. Revisá la conexión.':error.message;
         } finally {
           button.disabled=false;
         }
@@ -127,10 +150,27 @@ export async function mountPortfolio(root,params) {
     bindExport('[data-export-portfolio]','cartera',data=>{
       downloadCsv('cartera-estudiantil.csv',[
         ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
-          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje'],
+          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje','Transferencias por acreditar en el período'],
         ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
           csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
-          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??''])
+          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??'',csvMoney(row.pendiente_acreditar)])
+      ]);
+    });
+    bindExport('[data-export-forecast]','vencimientos',report=>{
+      downloadCsv('vencimientos-cartera-estudiantil.csv',[
+        ['Fecha de saldo','Desde','Hasta','Mes','Moneda','Cuotas','Pendiente'],
+        ...report.proyeccionMensual.map(row=>[report.fecha,report.desde,report.hasta,row.mes,
+          csvText(row.moneda),row.cuotas,csvMoney(row.pendiente)])
+      ]);
+    });
+    bindExport('[data-export-reversals]','anulaciones',report=>{
+      downloadCsv('detalle-anulaciones-cartera.csv',[
+        ['Contrato','ID del cobro','Fecha del cobro','Fecha de anulación','Acción','Moneda','Importe anulado',
+          'Moneda recibida','Importe recibido','Cotización aplicada'],
+        ...report.detalleAnulaciones.map(row=>[csvText(row.codigo_contrato),csvText(row.pago_id),
+          row.fecha_cobro,row.fecha_anulacion,row.accion==='corregir_cobro_cerrado'?'Corrección de caja cerrada':'Anulación',
+          csvText(row.moneda),csvMoney(row.monto),csvText(row.moneda_recibida),
+          row.recibido_centavos==null?'':csvMoney(row.recibido_centavos),csvExchangeRate(row.cotizacion_micros)])
       ]);
     });
     bindExport('[data-export-financial-events]','movimientos',data=>{
@@ -164,7 +204,16 @@ export async function mountPortfolio(root,params) {
     if(root.isConnected) {
       const status=root.querySelector('[role=status]');
       status.setAttribute('role','alert');
-      status.textContent=error.message;
+      status.textContent=error instanceof TypeError?'No pudimos completar la consulta. Revisá la conexión.':error.message;
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.className='admin-secondary-action';
+      retry.textContent='Reintentar consulta';
+      retry.onclick=()=>void mountPortfolio(root,filters);
+      const reset=document.createElement('a');
+      reset.href=route+'?informe=cartera';
+      reset.textContent='Restablecer filtros';
+      status.after(retry,' ',reset);
     }
   }
 }

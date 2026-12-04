@@ -1198,3 +1198,224 @@ Se conservan los 251 requisitos: 210 verificados, 36 parciales y cinco sin
 implementar. Los 41 pendientes y los insumos para continuar están en
 PENDIENTES-Y-PRERREQUISITOS.md. No se autorizaron ni efectuaron despliegues,
 pushes, escrituras de producción o activación de recargos en esta etapa.
+
+### Pago de mora, rehabilitación y Liberados
+
+M-06 verifica en Chromium y PostgreSQL temporal que el cobro de una cuota vencida mantiene al pasajero visible como pendiente de rehabilitación. Atención recibe 403 al intentar rehabilitar. Después de que Caja rehabilita, los demás casos conservan su estado y el cupo ya asignado permanece vigente. Falta confirmar las reglas comerciales de elegibilidad.
+
+### Diagnóstico de Configuración ante una falla parcial
+
+A-09 conserva la verificación de la base, los conteos y las reglas cuando falla la consulta de cuentas. El panel indica que las cuentas están sin verificar y retoma la consulta al actualizar. Pasaron los 86 escenarios de la suite del panel en Chromium y las 20 pruebas de cuentas, perfiles y permisos en PostgreSQL temporal.
+
+### Vencimientos mensuales exportables
+
+P-03 permite descargar los próximos vencimientos por mes y moneda con los filtros vigentes de Cartera. La exportación registra operador, período y número de filas en Auditoría. Chromium y PostgreSQL temporal aprobaron los 18 casos de Cuentas, incluido el cotejo del importe exacto, el período y la cantidad de filas de la descarga.
+
+### Recuperación de Cartera
+
+P-03 recupera fallas de consulta con los filtros vigentes. Los enlaces con períodos inválidos ofrecen restablecerlos. Chromium y PostgreSQL temporal aprobaron 19 casos de Cuentas, incluida la recuperación de la consulta y el reintento de la descarga mensual con trazabilidad en Auditoría.
+
+### Reintento del cierre operativo
+
+El circuito del grupo ficticio simula perder la respuesta después de guardar el cierre. Chromium verifica que se conserva la confirmación y que el reintento recupera la misma fecha de cierre, una sola entrada de auditoría, la lista autorizada, los saldos y el estado final en Mi viaje. Pasó la suite completa con PostgreSQL temporal.
+
+### Conciliación de anulaciones desde Cartera
+
+El detalle CSV permite cotejar cada anulación del período con su cobro original mediante el identificador, las fechas, la acción, la moneda y el importe. El reporte requiere Administración y registra su exportación en Auditoría. Pasaron los 19 casos de Cuentas en Chromium y PostgreSQL temporal, incluido el cotejo de ambos cobros ficticios anulados.
+
+### Correcciones de caja cerrada en Cartera
+
+Chromium y PostgreSQL temporal aprobaron 20 casos de Cuentas. El nuevo escenario comprobó que la corrección de un cobro exige confirmación expresa de que no hay devolución, deja intacto el arqueo del turno y aparece una sola vez con su tipo e importe en el CSV de anulaciones.
+
+### Regresión cruzada y control de la matriz
+
+La revisión de código 49b983d aprobó 424 pruebas generales y 26 suites de Chromium con datos ficticios. El recorrido integral pasó en PostgreSQL temporal, con el reintento de cierre, la misma lista autorizada y los saldos conservados. Cuentas aprobó 20 escenarios, incluida la corrección de caja cerrada en el CSV de anulaciones. Los commits 61b52d5, 48e76b8 y 799ed76 correspondientes a las adaptaciones de Franco permanecen en la rama.
+
+La prueba de integridad agregada a continuación verifica por ID y nombre las 251 filas de la auditoría original, las 251 asignaciones de coordinación y el estado de las 133 filas del registro de tareas. La matriz vigente mantiene 210 verificadas, 36 parciales y 5 sin implementar.
+
+### Moneda original en el detalle de anulaciones
+
+H-03 y P-03 conservan en el CSV la moneda recibida, el importe original y la cotización aplicada con seis decimales. Chromium con PostgreSQL temporal cotejó una corrección de caja cerrada de USD 1,01 a una cotización de 1000,500001, con ARS 1010,51 en Cartera y el arqueo original en dólares. Pasaron los 20 casos de Cuentas.
+
+### Comprobante de una corrección desde Caja
+
+Caja muestra un enlace al comprobante anulado junto al motivo y operador de la corrección. El enlace usa la ruta de cobros de la unidad correspondiente. Chromium y PostgreSQL temporal aprobaron los 13 casos de Caja, incluido el PDF del cobro estudiantil corregido y la conservación del arqueo original. Queda pendiente la decisión comercial de reapertura del turno.
+
+El mismo flujo quedó verificado en Turismo Tradicional. Chromium corrigió
+una seña ficticia de un turno cerrado, descargó el PDF desde Caja por la
+ruta de Turismo y confirmó que el identificador no abre un comprobante
+estudiantil. PostgreSQL temporal conservó el arqueo original. Caja aprobó
+sus 14 escenarios.
+
+### Actualización de cuentas bancarias con conciliaciones previas
+
+La prueba bancaria crea un cobro y su conciliación en el esquema 0074. Después de aplicar 0075, coteja íntegramente la fila original y comprueba que el catálogo nace vacío. Pasaron PostgreSQL temporal y PGlite. La comprobación corresponde a datos ficticios locales.
+
+### Perfiles e identidades durante una actualización
+
+Las pruebas de 0073 y 0074 usan ahora el esquema previo real de cada
+migración tanto en PostgreSQL temporal como en PGlite. Eliminamos de la
+prueba de PGlite la simulación que borraba una columna de un esquema
+actualizado. Pasaron 12 pruebas en PGlite y 14 en PostgreSQL temporal,
+incluidas la restauración y la actualización desde 0051 hasta 0075.
+
+### Corte de vencimiento compartido
+
+La prueba HTTP con PostgreSQL temporal fijó tres fechas ficticias y cotejó Chequera, Mora y Cartera. La cuota vence al día siguiente de su primera fecha. El segundo importe pactado sigue visible y en esa fecha el saldo permanece igual. Pasaron las 15 pruebas de Cuentas. El devengamiento automático sigue pendiente de una regla contractual aprobada.
+
+### Simulación de segundo vencimiento al cambiar la fecha
+
+Cambiar la fecha limpia el resultado anterior e invalida cualquier respuesta
+que siga en camino. Chromium verificó con una respuesta demorada que el
+panel solo muestra el cálculo de la fecha enviada de nuevo y conserva el
+saldo vigente. Pasaron los 20 escenarios de Cuentas con PostgreSQL temporal.
+
+### Permisos de rehabilitación visibles en Chequera
+
+El panel de Pagos de Administración muestra que la rehabilitación queda pendiente en Caja. La acción coincide con el permiso exigido por la API. Aprobaron los 21 casos de Cuentas y 14 de Caja en Chromium con PostgreSQL temporal.
+
+### Transferencias pendientes de acreditar en Cartera
+
+Cartera muestra y exporta el importe de las transferencias registradas en el período que siguen pendientes de acreditar. La consulta enlaza a Conciliaciones de Caja. Chromium y PostgreSQL temporal comprobaron el importe antes y después de conciliar el cobro ficticio. El total cobrado se conserva. Pasaron los 22 casos de Cuentas.
+
+### De Cartera a las transferencias pendientes del contrato
+
+El importe por acreditar enlaza a Conciliaciones con contrato, unidad, estado pendiente y período de cobro. Caja conserva ese alcance al buscar, paginar o conciliar. Chromium verificó que el enlace aísla el cobro del período. Pasaron 22 casos de Cuentas y 14 de Caja en PostgreSQL temporal.
+
+### Regreso a Cartera después de conciliar
+
+La conciliación abierta desde Cartera ofrece un enlace de regreso que
+conserva los filtros originales. Chromium registró la conciliación
+desde el formulario de Caja, comprobó que la transferencia desapareció
+de la lista pendiente y volvió al mismo informe con el total cobrado
+intacto. Pasaron 22 casos de Cuentas y 14 de Caja en PostgreSQL temporal.
+
+### Contexto del CSV de conciliaciones
+
+El CSV de totales conciliados identifica el contrato y el período
+de cobro cuando Caja se abrió con ese alcance desde Cartera. Chromium
+cotejó que el CSV contiene el contrato correcto, una sola transferencia y
+el importe exacto conciliado. Pasaron 22 casos de Cuentas y 14 de Caja.
+
+### Copia de revisión disponible en local
+
+La revisión ad519c2 quedó copiada en `el-angel-azul-revision-local`
+dentro del espacio de trabajo. Se inició el panel con el perfil de
+Administración en modo local y datos ficticios. La comprobación HTTP
+cotejó los bytes del módulo de Cartera con el archivo de la revisión
+y verificó la sesión, la base local y la lectura del contrato LOCAL-001.
+La copia anterior y sus procesos permanecen disponibles.
+
+### Fecha de salida conservada por revisión de baja
+
+0077 (0076 en la copia de origen) conserva la salida programada y los días corridos desde la solicitud al preparar cada liquidación. Una prueba reprogramó el viaje entre dos revisiones y corroboró ambos valores sin reescribir el historial. Pasaron Bajas y el circuito integral en Chromium y PostgreSQL temporal, además de la restauración de una liquidación previa. La regla de cálculo comercial sigue pendiente de validación.
+
+El PDF aprobado usa la fecha guardada en su propia revisión. La prueba
+descargó ambas revisiones del mismo caso y comprobó los textos de cinco
+días después de la salida y 45 días antes de la salida, respectivamente.
+Se revisó el render de ambos archivos ficticios.
+
+Cuando la salida programada difiere de la que quedó en la liquidación,
+el panel de Bajas muestra ambas referencias para que Administración
+pueda revisar la cláusula y los importes. Chromium y PostgreSQL temporal
+comprobaron que el aviso aparece al reprogramar y desaparece al preparar
+una revisión con la nueva fecha.
+
+### Cotejo de Franco y menú por perfil
+
+La prueba de navegación comprueba todos los destinos visibles en ambas
+unidades para los seis perfiles. Pasaron los cuatro casos de navegación
+y las dos suites de Chromium del panel y directorio. Los PR #83 y #84
+siguen en las mismas revisiones cotejadas.
+
+### Resultados vigentes del buscador del panel
+
+Editar la consulta cancela la búsqueda anterior y limpia sus resultados.
+Chromium verificó el cambio mientras una respuesta de pasajeros estaba
+demorada. La siguiente consulta mostró su propio resultado y el enlace
+del pasajero siguió abriendo la ficha correcta. Pasó la suite del
+directorio en PostgreSQL temporal.
+
+### Regresión de la copia de origen hasta su migración 0076 (fechas renumerada 0077 aquí)
+
+La revisión de código 2141854 aprobó las 427 pruebas de `npm run check`
+sin omisiones y las 26 suites de Chromium. La prueba del grupo único pasó
+en PostgreSQL temporal con conciliación, refinanciación, baja, devolución,
+arqueo, Liberados y cierre. La secuencia local conserva las 76 migraciones.
+La matriz mantiene 210 requisitos verificados, 36 parciales y cinco sin
+implementar. Los 41 abiertos tienen su decisión o insumo enlazados en
+[Decisiones pendientes](DECISIONES-PENDIENTES.md).
+
+### Última ejecución de observaciones de mora
+
+Configuración muestra la última ejecución terminada de las observaciones
+automáticas en la instancia que responde, con los conteos y el resultado.
+La información se reinicia con el proceso. Iniciar el observador dos veces
+en la misma instancia conserva un solo temporizador. Pasaron las 39
+pruebas de rutas y perfiles, el caso específico de arranque duplicado y
+41 escenarios del panel en Chromium, incluida una ejecución local real.
+
+### Consulta vigente de transferencias
+
+Una respuesta demorada de paginación ya no reemplaza la búsqueda
+posterior en Caja. Al registrar una conciliación, la actualización usa
+los filtros que estén vigentes. Chromium verificó la competencia entre
+una página demorada y una búsqueda más específica. Pasaron los 14
+escenarios de Caja y los 22 de Cuentas en PostgreSQL temporal.
+
+### Resumen de pagos del lote histórico
+
+Las aplicaciones nuevas en una copia local registran cuántas
+acreditaciones históricas y cobros anulados incluyó el lote. El panel de
+Importaciones muestra los conteos y excluye los datos del extracto. Los
+eventos anteriores conservan el resumen original. Pasaron diez pruebas
+del importador y 41 escenarios del panel en Chromium con datos ficticios.
+
+### Anulaciones históricas sin fecha de anulación
+
+Cartera muestra estos cobros en una sección separada, filtrada por la fecha del cobro original. Quedan fuera del total de anulaciones registradas en el período. El detalle CSV conserva vacía la fecha de anulación. Chromium y PostgreSQL temporal aprobaron los 23 casos de Cuentas.
+
+### Contratos pendientes de control de Liberados
+
+El filtro del listado de contratos muestra los activos cuya fecha de control ya llegó según la regla y que siguen sin confirmación. Usa la misma fecha de salida que la ficha del contrato. Chromium con PostgreSQL temporal verificó la exclusión previa al control, la aparición cuando corresponde y la salida del listado al confirmar. El seguimiento programado permanece pendiente.
+
+### Aviso de Liberados en Inicio de Atención
+
+Inicio calcula los controles pendientes con la misma condición que el
+listado de contratos y abre ese filtro. Chromium verificó que un
+contrato aparece el día en que le corresponde el control y que el
+contador desaparece al confirmar. Pasaron Liberados y Atención/Mora
+en PostgreSQL temporal. La periodicidad de las notificaciones fuera
+del panel sigue pendiente.
+
+El listado filtrado por control de Liberados muestra la fecha de salida
+del contrato firmado cuando está disponible. Dos pruebas HTTP, para
+viajes estudiantil y mixto, firmaron un contrato ficticio, cambiaron
+después el catálogo y comprobaron que Inicio, el listado y la ficha
+coinciden con la fecha firmada.
+
+### Regresión del circuito tras el control de Liberados
+
+La revisión `f7763b7` pasó el circuito de alta presencial en Chromium con
+PostgreSQL temporal. El escenario conserva el mismo grupo, sus dos
+pasajeros, las cuentas y el historial del cierre. La prueba específica
+de Liberados cubre solicitudes simultáneas y un reintento después de un
+fallo de auditoría, con una sola entrada por control registrado.
+
+Para reproducir la regresión completa, configurar `EAA_XLSX_PATH` con
+la ruta al módulo local de Excel y `E2E_XLSX_PATH` con la ruta a su
+`dist/xlsx.full.min.js`. Las pruebas históricas usan el módulo y las de
+navegador usan también el archivo que sirve como recurso local. Ejecutar
+`npm run check` y `npm run test:e2e` con Playwright disponible.
+`EAA_TEST_POSTGRES_LOCAL=1` selecciona PostgreSQL temporal en las suites
+que admiten ese modo.
+
+La regresión general del panel aprobó **26 de 26 suites de navegador**
+con el recurso local de Excel y PostgreSQL temporal en las suites
+compatibles. La prueba de restauración conservó chequera, comprobantes,
+arqueo y ficha médica, y verificó los datos existentes al aplicar las
+migraciones posteriores a 0051 en PostgreSQL temporal.
+
+La prueba de importación de XLSX, XLS y CSV coteja el resumen visible
+de Auditoría, con una acreditación en el CSV que contiene una
+transferencia acreditada y una anulación en cada formato.

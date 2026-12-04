@@ -45,6 +45,33 @@ test('confirmar crea la cuenta y las cuotas exactas una sola vez, sin asignar pa
  const data=await summary();assert.equal(data.cuotas.length,2);assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[1].monto_centavos,'6001');assert.equal((await summary('otro-pax')).cuenta,null);
  assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,1);
 });
+test('chequera, mora y cartera comparten el corte del primer vencimiento',async t=>{
+ const delinquency=require('../lib/student-delinquency');
+ const day=t.mock.method(delinquency,'todayInCordoba',()=> '2027-01-10');
+ const report=async()=>{
+  const response=await request('/api/admin/finanzas/cartera?q=PRUEBA-CUENTAS&desde=2027-01-01&hasta=2027-02-28');
+  assert.equal(response.status,200);
+  return response.json();
+ };
+ for(const [date,estado,atraso,proximas] of [
+  ['2027-01-10','pendiente','0','10001'],
+  ['2027-01-11','vencida','4000','6001'],
+  ['2027-01-20','vencida','4000','6001']
+ ]) {
+  day.mock.mockImplementation(()=>date);
+  const individual=await summary();
+  const portfolio=await report();
+  const [row]=portfolio.filas;
+  assert.equal(portfolio.fecha,date);
+  assert.equal(individual.cuotas[0].estado,estado,date);
+  assert.equal(individual.mora.vencido_centavos,atraso,date);
+  assert.equal(row.vencido,atraso,date);
+  assert.equal(row.proyectado,proximas,date);
+  assert.equal(row.saldo,individual.saldo_centavos,date);
+  assert.equal(row.saldo,'10001',date);
+  assert.equal(individual.cuotas[0].segundo_importe_centavos,'4750',date);
+ }
+});
 test('la proyección por cuota conserva los saldos originales y queda fuera de la API activa',async()=>{
  const passengerId=passengerIds['pax-cuenta'];
  const projected=await summaryWithClient(pool,passengerId,'2027-01-18',{

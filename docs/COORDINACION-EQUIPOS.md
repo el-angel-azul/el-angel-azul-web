@@ -502,3 +502,29 @@ propia). El aporte 171ed09 fue revisado y se integró como 79fd809; no se
 usó el worktree de diagnóstico de Finanzas, que quedó intacto. Regresión
 final: 448 generales y 43 PostgreSQL sin fallos. Las decisiones y fuentes
 pendientes conservan los 41 IDs del mapa de prerrequisitos.
+
+La copia de origen reservó 0076 para fechas de bajas. En la integración
+se usa 0077 para ese contexto, porque 0076 ya identifica los reenvíos manuales. La migración no reconstruye fechas para liquidaciones anteriores. Verificada únicamente en PostgreSQL temporal.
+
+El cotejo posterior confirmó las mismas puntas de los PR #83 (6d97b2d)
+y #84 (db7e98f). La rama integrada adopta la espera del panel nuevo antes
+de medir la navegación de Franco. Para las listas de salida usa su propia
+huella de identidades y condiciones, que también detecta cambios de
+documentación. Se incorporó la comprobación transversal del menú contra
+las rutas permitidas de los seis perfiles y se repitieron las suites del
+panel y del directorio, incluido el buscador.
+
+
+### Séptima etapa: integración local de la punta ac09f83
+
+Se integra en agustin/paralelo-etapa2 sin modificar la copia de origen.
+La migración de bajas se renumera como 0077 para conservar 0076 de reenvíos.
+Se mantiene protectedProjectionTarget y el orden pasajero→contrato, las
+fechas civiles del lector, las credenciales fuera de la base y los detalles
+seguros de Auditoría. Un solo supervisor de mora informa la ejecución
+actual y el último resultado terminado; no se crean dos procesos.
+
+Las revisiones de Administración, Finanzas e Históricos fueron de lectura;
+la coordinación resuelve los hunks compartidos y ejecuta las pruebas sobre
+la unión. La verificación incluye actualizar una copia desde 0076 hasta
+0077 conservando un reenvío existente y una liquidación anterior sin fechas.

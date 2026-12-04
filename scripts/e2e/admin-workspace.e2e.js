@@ -659,6 +659,27 @@ async function capture(page,name) {
     await page.getByRole('button',{name:'Exportar datos operativos a Excel'}).waitFor();
 
     const refresh=page.getByRole('button',{name:'Actualizar estado',exact:true});
+    const query=pool.query;
+    pool.query=function(sql,...args){
+      if(typeof sql==='string'&&sql.includes('where u.username=any($1::text[])')) {
+        return Promise.reject(new Error('Catálogo de cuentas indisponible en esta prueba'));
+      }
+      return query.call(this,sql,...args);
+    };
+    try {
+      await refresh.click();
+      await users.getByText('No se pudieron consultar las cuentas.',{exact:true}).waitFor();
+      await page.locator('[data-system-field="cuentas"]').getByText('Sin verificar',{exact:true}).waitFor();
+      assert.equal(await status.innerText(),'Base verificada');
+      assert.ok(Number(await groups.innerText())>0);
+      assert.equal(await numberState.innerText(),'Configurada');
+    } finally {
+      pool.query=query;
+    }
+    await refresh.click();
+    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})})
+      .getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
+
     await page.route('**/api/admin/estado-sistema',route=>route.abort());
     try {
       await refresh.click();
@@ -706,7 +727,8 @@ async function capture(page,name) {
     await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
       values('importacion_historica_local','aplicar','importacion_historica_local',$1::jsonb)`,[
       JSON.stringify({lote:'ensayo-ficticio',huella:'valor excluido',
-        resumen:{cuentas:1,cuotas:2,cobros:3,imputaciones:4}})
+        resumen:{cuentas:1,cuotas:2,cobros:3,imputaciones:4},resumen_cobros:{acreditaciones:2,anulados:1},
+        referencia:'Extracto fuera del resumen'})
     ]);
     const configuration=page.locator('[data-admin-category="configuracion"]');
     const menuToggle=page.locator('[data-admin-nav-toggle]');
@@ -716,8 +738,8 @@ async function capture(page,name) {
     await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
     await page.getByRole('link',{name:'Ver lotes aplicados',exact:true}).click();
     await page.getByRole('heading',{name:'Historial de importaciones locales'}).waitFor();
-    await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4'}).waitFor();
-    assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido/);
+    await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4 · Acreditaciones históricas: 2 · Cobros anulados: 1'}).waitFor();
+    assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido|Extracto fuera del resumen/);
     if(await menuToggle.getAttribute('aria-expanded')==='false') await menuToggle.click();
     if(await configuration.getAttribute('open')===null) await configuration.locator('summary').click();
     await configuration.getByRole('link',{name:'Plantillas documentales',exact:true}).click();
@@ -772,6 +794,14 @@ async function capture(page,name) {
       await page.getByRole('button',{name:'Actualizar estado'}).click();
       await state.getByText('Configurada',{exact:true}).waitFor();
       await page.getByText('Cada 15 minutos',{exact:true}).waitFor();
+      await page.locator('[data-system-field="ejecucion-mora"]').getByText('Sin ejecución registrada',{exact:true}).waitFor();
+      await require('../../server').__test.startDelinquencyObservations(server,{databaseEnabled:true});
+      await page.getByRole('button',{name:'Actualizar estado'}).click();
+      await page.locator('[data-system-field="ejecucion-mora"]').getByText('Última ejecución completada',{exact:true}).waitFor();
+      await page.locator('[data-system-field="resultado-mora"]').getByText(/Observados:.*Registrados:.*Errores: 0/).waitFor();
+      const runStatus=await (await context.request.get(base+'/api/admin/estado-sistema')).json();
+      assert.equal(runStatus.automatizaciones.ultima_ejecucion_mora.estado,'completa');
+      assert.equal(runStatus.automatizaciones.ultima_ejecucion_mora.fecha,runStatus.automatizaciones.ejecucion_mora.fin);
       await page.getByRole('link',{name:'Consultar seguimiento de mora'}).click();
       await page.getByRole('heading',{name:'Seguimiento de mora',exact:true}).waitFor();
     } finally {

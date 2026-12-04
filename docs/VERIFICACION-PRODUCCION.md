@@ -32,3 +32,29 @@ El conector de Supabase devolvió `MCP error -32600: You do not have permission 
 - El cotejo histórico de cobros y extractos está ensayado en copias
   aisladas. Para cerrar ese punto, comparar un respaldo operativo
   autorizado y los originales con el reporte agregado de diferencias.
+
+### Migraciones de cuentas, catálogos y bajas
+
+La secuencia local abarca 0001–0077. La prueba de 0074 comienza en el
+esquema anterior, coteja las seis cuentas existentes y verifica el alta
+de una nueva identidad con una credencial ficticia del entorno. La
+suite de cuentas bancarias aplica 0075 desde el esquema 0074, conserva
+una conciliación previa sin modificar sus campos y verifica la edición
+del catálogo. La suite de Caja comprueba el enlace a los totales
+conciliados.
+
+0076 registra los intentos idempotentes de reenvío manual. La integración
+conserva esa numeración y renumera la migración de fechas de bajas de la
+copia de origen como 0077. No se modifica una base real con esta corrección.
+
+0077 agrega el contexto de fecha a las nuevas revisiones de liquidación
+de baja. La prueba de actualización conserva la fila anterior y verifica
+que sus dos valores nuevos quedan vacíos. Chromium verificó dos
+revisiones separadas por una reprogramación y cotejó las fechas en sus
+PDF. La nueva versión del panel usa estas columnas al consultar
+liquidaciones, por lo que 0077 debe estar aplicada antes de servir esa
+versión en el entorno que se vaya a publicar.
+
+Estas pruebas usan PostgreSQL temporal o PGlite. Para una publicación
+futura, cotejar el historial del proyecto oficial y validar sus
+políticas y datos de referencia en una copia autorizada.

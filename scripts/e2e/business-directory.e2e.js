@@ -346,6 +346,29 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await require('../helpers/demo-estudiantil').seedStudentDemo(pool);
     await page.locator('[data-admin-unit=estudiantil]').click();
     await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+    const passengerSearch='**/api/admin/atencion/pasajeros?q=Luc*';
+    let releaseSearch;
+    const release=new Promise(resolve=>{releaseSearch=resolve;});
+    await page.route(passengerSearch,async handler=>{
+      await release;
+      // El navegador puede haber cancelado el pedido antes de devolverlo.
+      await handler.continue().catch(()=>{});
+    },{times:1});
+    try {
+      await box.fill('Lucía');
+      const requested=page.waitForRequest(passengerSearch,{timeout:8000});
+      await search.getByRole('button',{name:'Buscar',exact:true}).click();
+      await requested;
+      await search.getByRole('status').getByText('Buscando…',{exact:true}).waitFor();
+      await box.fill('Sin coincidencia ficticia');
+      assert.equal(await search.getByRole('status').innerText(),'');
+      assert.equal(await search.getByRole('link').count(),0);
+    } finally {
+      releaseSearch();
+    }
+    await search.getByRole('button',{name:'Buscar',exact:true}).click();
+    await search.getByRole('status').getByText('No encontramos resultados.',{exact:true}).waitFor();
+    assert.equal(await search.getByRole('link').count(),0);
     await box.fill('Lucía');
     await search.getByRole('button',{name:'Buscar',exact:true}).click();
     await search.getByRole('link',{name:/Demo Villa Carlos Paz, Lucía/}).click();

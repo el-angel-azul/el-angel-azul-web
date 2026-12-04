@@ -98,6 +98,11 @@ export function openAdminSearch(shell,{role,unit}) {
   const results=dialog.querySelector('[data-search-results]');
   let controller;
   dialog.addEventListener('close',()=>controller?.abort());
+  form.elements.q.addEventListener('input',()=>{
+    controller?.abort();
+    results.replaceChildren();
+    status.textContent='';
+  });
   dialog.querySelector('[data-close-search]').onclick=()=>dialog.close();
   form.onsubmit=async event=>{
     event.preventDefault();

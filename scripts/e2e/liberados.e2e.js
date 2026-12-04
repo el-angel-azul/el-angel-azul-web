@@ -3,6 +3,7 @@ Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
   EAA_AGENTE2_PASSWORD:'Prueba-local-agencia-42',
+  EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-liberados-caja-42',
   EAA_ADMIN_PASSWORD:'Prueba-local-liberados-42'
 });
 const assert=require('node:assert/strict');
@@ -39,6 +40,7 @@ async function run(){
     const today=require('../../lib/student-delinquency').todayInCordoba();
     await pool.query('update viajes set fecha_salida=$2::date+90 where id=$1',[contract.viaje_id,today]);
     const path=origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+contract.id;
+    const queuePath=origin+'/admin/#/admin/atencion?vista=cuenta-grupal&seccion=liberados&pendiente=liberados';
     const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
     await admin.goto(path);
     const benefits=admin.locator('[data-group-benefits]');
@@ -51,8 +53,16 @@ async function run(){
     await benefits.getByText(/Podés confirmar los cupos desde el/).waitFor();
     assert.equal(await benefits.locator('[data-benefit-confirm]').count(),0);
 
-    await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,today]);
-    await admin.reload();
+    await admin.goto(queuePath);
+    await admin.getByText('No hay contratos con estos filtros.',{exact:true}).waitFor();
+    await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
+    const attentionHome=origin+'/admin/#/admin/atencion?vista=inicio';
+    await admin.goto(attentionHome);
+    const dueCheck=admin.getByRole('link',{name:/Controles de liberados pendientes/});
+    await dueCheck.getByText('1',{exact:true}).waitFor();
+    await dueCheck.click();
+    await admin.getByRole('heading',{name:'Liberados por contrato',exact:true}).waitFor();
+    await admin.getByRole('link',{name:'66727',exact:true}).click();
     const confirmation=benefits.locator('[data-benefit-confirm]');
     await confirmation.getByRole('checkbox').check();
     await confirmation.getByRole('button').click();
@@ -63,6 +73,13 @@ async function run(){
     await assignment.getByRole('button').click();
     await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await assignment.count(),0);
+    await admin.goto(queuePath);
+    await admin.getByText('No hay contratos con estos filtros.',{exact:true}).waitFor();
+    await admin.goto(attentionHome);
+    await admin.getByRole('heading',{name:'Solicitudes',exact:true}).waitFor();
+    assert.equal(await dueCheck.count(),0);
+    await admin.goto(path);
+    await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
 
     const register=benefits.getByRole('button',{name:'Registrar control'});
     await register.click();
@@ -107,7 +124,7 @@ async function run(){
     await admin.reload();
     await benefits.getByText('Liberados proyectados:',{exact:false}).waitFor();
     assert.equal(await benefits.getByText(/Revisá el cambio antes de realizar nuevas asignaciones/).count(),0);
-    await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,today]);
+    await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
     await admin.reload();
     await benefits.getByText('Liberados proyectados:',{exact:false}).waitFor();
     assert.equal(await inputs.count(),0);
@@ -142,11 +159,26 @@ async function run(){
     await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
     const adminRequest=admin.context().request;
     const latest=await (await adminRequest.get(historyUrl)).json();
-    const duplicateResponses=await Promise.all(Array.from({length:2},()=>adminRequest.post(historyUrl+'/observar',{
+    const duplicateResponses=await Promise.all([adminRequest,adminRequest].map(request=>request.post(historyUrl+'/observar',{
       headers:{Origin:origin},data:{huella:latest.huella}
     })));
     assert.deepEqual(duplicateResponses.map(response=>response.status()).sort(),[200,201]);
     assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,3);
+    await pool.query(`create function rechazar_control_liberados_ficticio() returns trigger language plpgsql as $$
+      begin if new.accion='observar_liberados' then raise exception 'Fallo ficticio de auditoría'; end if; return new; end $$`);
+    await pool.query(`create trigger rechazar_control_liberados_ficticio before insert on eventos_administrativos
+      for each row execute function rechazar_control_liberados_ficticio()`);
+    await pool.query('update viajes set fecha_salida=$2::date+61 where id=$1',[contract.viaje_id,today]);
+    const revised=await (await adminRequest.get(historyUrl)).json();
+    const input={headers:{Origin:origin},data:{huella:revised.huella}};
+    try {
+      assert.equal((await adminRequest.post(historyUrl+'/observar',input)).status(),500);
+      assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,3);
+    } finally {
+      await pool.query('drop trigger rechazar_control_liberados_ficticio on eventos_administrativos');
+    }
+    assert.equal((await adminRequest.post(historyUrl+'/observar',input)).status(),201);
+    assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,4);
     await readOnly.getByRole('link',{name:/Ver estado de cuenta de Lucía/}).click();
     await attention.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
     await attention.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
@@ -209,6 +241,34 @@ async function run(){
     const annulledCsv=require('node:fs').readFileSync(await (await afterAnnul).path(),'utf8');
     assert.ok(annulledCsv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"0,00"`));
     assert.ok(annulledCsv.includes(`"${transferId}";"Anulado";"2027-08-03";"Acreditada antes de la anulación"`));
+    const accounts=require('../../lib/student-accounts');
+    const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
+      join personas per on per.id=p.persona_id where p.contrato_id=$1 and per.nombre='Bruno'`,[contract.id]);
+    const brunoAccount=await accounts.summary(bruno.id);
+    assert.equal(brunoAccount.mora.estado,'suspendido');
+    const {pago:latePayment}=await ledger.create({id:randomUUID(),pasajeroId:bruno.id,fecha:today,
+      monto:'248000',medio:'efectivo',concepto:'Cuota vencida ficticia',cajaSesionId:sessionId},'admin');
+    await accounts.allocate({id:randomUUID(),pagoId:latePayment.id,cuotaId:brunoAccount.cuotas[0].id,
+      monto:'248000'},'admin');
+    await attention.goto(path);
+    await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
+    await suspended.getByText(/Rehabilitación pendiente de Caja/i).waitFor();
+    const pending=await (await attentionRequest.get(historyUrl)).json();
+    const releaseUrl=origin+'/api/admin/finanzas/mora/pasajeros/'+bruno.id+'/rehabilitar';
+    const releaseOptions={headers:{Origin:origin},data:{motivo:'Caja verificó la cuota vencida ficticia'}};
+    assert.equal((await attentionRequest.post(releaseUrl,releaseOptions)).status(),403);
+    const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
+    assert.equal((await cashier.context().request.post(releaseUrl,releaseOptions)).status(),201);
+    await attention.reload();
+    await readOnly.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
+    const released=await (await attentionRequest.get(historyUrl)).json();
+    assert.equal(released.fueraDePlan.some(passenger=>passenger.id===bruno.id),false);
+    assert.deepEqual(released.fueraDePlan,pending.fueraDePlan.filter(passenger=>passenger.id!==bruno.id));
+    assert.equal(released.proyeccion.fuera_de_plan,pending.proyeccion.fuera_de_plan-1);
+    assert.equal(released.confirmacion.cantidad,1);
+    assert.equal(released.asignaciones[0].pasajero_id,passengerId);
+    console.log('ok | Pagar la cuota cambia el estado y solo Caja rehabilita; Liberados conserva el cupo confirmado');
+
     assert.deepEqual(errors,[]);
     console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
   } finally {

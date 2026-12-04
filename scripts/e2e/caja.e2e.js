@@ -620,6 +620,14 @@ async function run() {
     await original.locator('summary').filter({hasText:'Anulado'}).waitFor();
     await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
     await desk.getByText(/Corrección ficticia posterior al cierre.*agente4/).waitFor();
+    const correctionItem=desk.getByRole('listitem').filter({hasText:'Corrección ficticia posterior al cierre'});
+    const correctionReceipt=correctionItem.getByRole('link',{name:'Descargar comprobante anulado'});
+    const receiptPath=await correctionReceipt.getAttribute('href');
+    assert.equal(receiptPath,'/api/admin/pagos/'+studentMovement+'/comprobante.pdf');
+    const correctedPdf=await context.request.get(origin+receiptPath);
+    assert.equal(correctedPdf.status(),200);
+    assert.equal(correctedPdf.headers()['content-type'],'application/pdf');
+    assert.equal((await correctedPdf.body()).subarray(0,5).toString(),'%PDF-');
     const after=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
     assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
@@ -784,6 +792,29 @@ async function run() {
     assert.equal(await page.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
     await page.getByRole('button',{name:'Página anterior',exact:true}).click();
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
+    const delayedPage='**/api/admin/caja/transferencias?*offset=100';
+    let releasePage;
+    const pageGate=new Promise(resolve=>{releasePage=resolve;});
+    await page.route(delayedPage,async route=>{
+      await pageGate;
+      await route.continue();
+    },{times:1});
+    try {
+      const requested=page.waitForRequest(delayedPage,{timeout:8000});
+      await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
+      await requested;
+      await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-101');
+      await page.getByRole('button',{name:'Buscar transferencias'}).click();
+      await pendingTotals.getByRole('cell',{name:'1,00',exact:true}).waitFor();
+      const oldResponse=page.waitForResponse(delayedPage,{timeout:8000});
+      releasePage();
+      await (await oldResponse).finished();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).inputValue(),'PAG-TRANSFER-101');
+      assert.equal(await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).count(),0);
+    } finally {
+      releasePage();
+    }
     console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');
     const oldCredit=(await require('../../lib/payments-ledger').create({
       id:require('node:crypto').randomUUID(),pasajeroId:passengerId,fecha:'2000-01-01',monto:'7.00',
@@ -822,8 +853,31 @@ async function run() {
     await adminPage.getByText('Totales conciliados por cuenta',{exact:true}).waitFor();
     await adminContext.close();
     console.log('ok | Configuración reutiliza los totales conciliados por cuenta de Caja');
+    const tourismCorrectionHistory=await context.request.get(tourismCharge+'?q=REC-TUR-11');
+    assert.equal(tourismCorrectionHistory.status(),200);
+    const tourismPayment=(await tourismCorrectionHistory.json()).pagos.find(row=>row.id===movement);
+    assert.equal(tourismPayment.caja_cerrada,true);
+    const tourismCorrection=await context.request.post(tourismCharge+'/'+movement+'/anular',{
+      headers:{Origin:origin},data:{motivo:'Corrección ficticia de seña de Turismo',
+        version:tourismPayment._version,correccionSinDevolucion:true}
+    });
+    assert.equal(tourismCorrection.status(),200,await tourismCorrection.text());
+    await page.goto(origin+'/admin/#/admin/caja?unidad=turismo');
+    await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
+    const tourismCorrectionItem=desk.getByRole('listitem').filter({hasText:'Corrección ficticia de seña de Turismo'});
+    const tourismCorrectedReceipt=tourismCorrectionItem.getByRole('link',{name:'Descargar comprobante anulado'});
+    assert.equal(await tourismCorrectedReceipt.getAttribute('href'),tourismReceipt);
+    const tourismDownload=page.waitForEvent('download');
+    await tourismCorrectedReceipt.click();
+    const tourismPdf=await tourismDownload;
+    assert.equal(tourismPdf.suggestedFilename(),'comprobante-'+movement+'.pdf');
+    assert.equal(fs.readFileSync(await tourismPdf.path()).subarray(0,5).toString(),'%PDF-');
+    assert.equal((await context.request.get(origin+'/api/admin/pagos/'+movement+'/comprobante.pdf')).status(),404);
+    const afterTourismCorrection=await (await context.request.get(origin+'/api/admin/caja')).json();
+    assert.deepEqual(afterTourismCorrection.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
+    console.log('ok | Turismo descarga el comprobante de su corrección sin alterar el arqueo');
     assert.deepEqual(errors,[]);
-    console.log('13/13 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
+    console.log('14/14 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

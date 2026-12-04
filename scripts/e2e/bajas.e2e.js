@@ -142,9 +142,17 @@ async function run(){
     await approval.getByRole('checkbox').check();
     await approval.getByRole('button').click();
     await admin.locator('[data-withdrawal-final="ejecutar"]').waitFor();
+    await admin.getByText(/Salida al preparar la revisión:.*Solicitud registrada 5 días después de la salida/).waitFor();
+    await pool.query('update contingentes set fecha_salida=fecha_salida+50 where id=$1',[departure.id]);
+    await admin.reload();
+    await timing.getByText(/45 días corridos desde el registro hasta la salida/).waitFor();
+    const dateChange=admin.getByRole('status').filter({hasText:'La salida cambió desde esta revisión.'});
+    await dateChange.getByText(/Fecha programada actual:/).waitFor();
+    await admin.getByText(/Salida al preparar la revisión:.*Solicitud registrada 5 días después de la salida/).waitFor();
     await draft.locator('[name=clausula]').fill('Cláusula ficticia revisada para la baja.');
     await draft.locator('[name=valorViaje]').fill('1460000,25');
     await draft.getByRole('button',{name:'Guardar borrador'}).click();
+    await dateChange.waitFor({state:'hidden'});
     await approval.locator('[name=autoridad]').fill('Dueño ficticio');
     await approval.getByRole('checkbox').check();
     await approval.getByRole('button').click();
@@ -152,6 +160,11 @@ async function run(){
     await execution.getByRole('checkbox').check();
     await execution.getByRole('button').click();
     await admin.getByRole('status').filter({hasText:'Baja ejecutada.'}).waitFor();
+    await admin.getByText(/Salida al preparar la revisión:.*45 días desde la solicitud hasta la salida/).waitFor();
+    const {rows:timelines}=await pool.query(`select revision,dias_hasta_salida_al_preparar
+      from liquidaciones_baja where solicitud_id=$1 order by revision`,[request.id]);
+    assert.deepEqual(timelines,[{revision:1,dias_hasta_salida_al_preparar:-5},{revision:2,dias_hasta_salida_al_preparar:45}]);
+
 
     const after=await accounts.summary(passenger.id);
     assert.equal(after.pagado_centavos,prior.pagado_centavos);
@@ -181,6 +194,23 @@ async function run(){
     const pdfDocument=await require('pdf-lib').PDFDocument.load(pdfBytes);
     assert.equal(pdfDocument.getTitle(),'Liquidación de baja aprobada');
     assert.equal(pdfDocument.getPageCount(),1);
+    function statementText(document) {
+      const {decodePDFRawStream}=require('pdf-lib');
+      const contents=document.getPage(0).node.Contents();
+      return contents.asArray().flatMap(ref=>{
+        const operators=Buffer.from(decodePDFRawStream(document.context.lookup(ref)).decode()).toString();
+        return [...operators.matchAll(/<([0-9A-F]+)> Tj/g)].map(match=>Buffer.from(match[1],'hex').toString('latin1'));
+      }).join(' ');
+    }
+    assert.match(statementText(pdfDocument),/Días corridos desde la salida hasta la solicitud: 5/);
+    const secondDownload=attention.waitForEvent('download');
+    await attention.getByRole('link',{name:'Descargar liquidación aprobada · revisión 2'}).click();
+    const secondPdf=await secondDownload;
+    assert.equal(secondPdf.suggestedFilename(),'liquidacion-baja-r2.pdf');
+    const secondBytes=fs.readFileSync(await secondPdf.path());
+    const secondDocument=await require('pdf-lib').PDFDocument.load(secondBytes);
+    assert.match(statementText(secondDocument),/Días corridos desde la solicitud hasta la salida: 45/);
+    if(process.env.E2E_SCREENSHOTS) fs.writeFileSync(process.env.E2E_SCREENSHOTS+'/liquidacion-baja-r2.pdf',secondBytes);
     const revisionHref=await revisionLink.getAttribute('href');
     const swapped=revisionHref.replace(passenger.id,suspended.id);
     assert.equal((await attention.context().request.get(origin+swapped)).status(),404);

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {EventEmitter}=require('node:events');
 process.env.NODE_ENV='test';
 const accounts=require('../lib/student-accounts');
-const {__test:{startDelinquencyObservations:start,delinquencyObservationStatus:status}}=require('../server');
+const {__test:{startDelinquencyObservations:start,delinquencyObservationStatus:status,delinquencyObservationLast:last}}=require('../server');
 
 test('la supervisión de mora informa resultados seguros por instancia, evita solapamientos y conserva el cierre',async t=>{
   const original=process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
@@ -34,12 +34,16 @@ test('la supervisión de mora informa resultados seguros por instancia, evita so
   assert.equal(status(server).estado,'con_errores');
   assert.deepEqual(status(server).resultado,{observados:4,registrados:2,errores:1});
   assert.ok(status(server).fin);
+  assert.equal(last(server).estado,'parcial');
+  const lastCopy=last(server);lastCopy.observadas=999;
+  assert.equal(last(server).observadas,4);
   const copy=status(server);copy.resultado.errores=99;
   assert.equal(status(server).resultado.errores,1);
   observe.mock.mockImplementation(async()=>{throw new Error('detalle privado que no debe salir por API');});
   await tick();
   assert.equal(status(server).estado,'fallida');
   assert.equal(status(server).error_codigo,'OBSERVACION_FALLIDA');
+  assert.equal(last(server).estado,'fallida');
   assert.doesNotMatch(JSON.stringify(status(server)),/privado/);
   observe.mock.mockImplementation(async()=>({observados:3,registrados:0,errores:0}));
   await tick();
@@ -47,12 +51,14 @@ test('la supervisión de mora informa resultados seguros por instancia, evita so
   assert.equal(status(server).error_codigo,null);
   assert.deepEqual(status(server).resultado,{observados:3,registrados:0,errores:0});
   observe.mock.mockImplementation(({shouldStop})=>{stop=shouldStop;return new Promise(resolve=>{finish=resolve;});});
-  const last=tick();
+  const previous=last(server);
+  const pending=tick();
   assert.equal(stop(),false);
   server.emit('close');
   assert.equal(stop(),true);
   finish({observados:1,registrados:1,errores:0});
-  await last;
+  await pending;
+  assert.deepEqual(last(server),previous);
   assert.equal(status(server).estado,'interrumpida');
   assert.equal(clear.mock.callCount(),1);
   const calls=observe.mock.callCount();

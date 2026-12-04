@@ -155,23 +155,9 @@ test('si falla la auditoría el alta y su solicitud se revierten juntas',async()
 
 
 test('sin 0074 conserva seis cuentas y la migración habilita altas sin alterar los metadatos anteriores',async()=>{
-  let prior;
-  if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') {
-    prior=await require('./helpers/postgres-local').crearPostgresLocal({hasta:73});
-  } else {
-    const {PGlite}=await import('@electric-sql/pglite');
-    const pg=new PGlite();
-    await pg.exec('create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[])');
-    const fs=require('node:fs');
-    const path=require('node:path');
-    const directory=path.join(__dirname,'../supabase/migrations');
-    for(const file of fs.readdirSync(directory).filter(file=>file.endsWith('.sql')&&Number(file.split('_')[0])<=73).sort()) {
-      await pg.exec(fs.readFileSync(path.join(directory,file),'utf8').replace(/create extension[^;]*;/gi,''));
-    }
-    const client={query:(sql,params)=>pg.query(sql,params),release(){}};
-    prior={query:client.query,connect:async()=>client,close:()=>pg.close(),
-      migrate:()=>pg.exec(fs.readFileSync(path.join(directory,'0074_identidades_administrativas.sql'),'utf8'))};
-  }
+  const prior=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ?await require('./helpers/postgres-local').crearPostgresLocal({hasta:73})
+    :await require('./helpers/pglite-pool').crearPoolLocal({hasta:73});
   try {
     db.__test.setPool(prior);
     admin=(await login('admin',process.env.EAA_ADMIN_PASSWORD)).cookie;
@@ -185,7 +171,7 @@ test('sin 0074 conserva seis cuentas y la migración habilita altas sin alterar 
     assert.equal(unavailable.status,503);
     assert.match((await unavailable.json()).error,/migración de identidades/);
     const before=await prior.query('select username,nombre,rol,activo,perfil_asignado,updated_at::text as version from admin_usuarios order by username');
-    await prior.migrate();
+    await prior.migrate(74);
     assert.deepEqual((await prior.query('select username,nombre,rol,activo,perfil_asignado,updated_at::text as version from admin_usuarios order by username')).rows,before.rows);
     assert.equal((await (await request('/api/admin/me',undefined,previous.cookie)).json()).authenticated,true);
     assert.equal((await accounts()).length,6);

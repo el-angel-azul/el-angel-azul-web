@@ -109,18 +109,31 @@ export async function mountFinancialAccounts(root) {
   }
 }
 
+const transferRequests=new WeakMap();
+
 async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
   const search=filters.get('q')||'';
   const offset=Number(filters.get('offset')||0);
   const state=filters.get('estado')||'';
+  const returnPortfolio=filters.get('volverCartera')||'';
   const states=[['','Todos los estados'],['pendiente','Pendiente de conciliación'],['conciliada','Conciliada'],['anulada','Anulada']];
   if (!root.isConnected) return;
+  transferRequests.set(root,filters);
+  const current=()=>root.isConnected&&transferRequests.get(root)===filters;
   try {
-    const {transferencias,resumen,pendientes=[],siguiente} = await request('/transferencias?'+filters);
-    if (!root.isConnected) return;
+    const query=new URLSearchParams(filters);
+    query.delete('volverCartera');
+    const {transferencias,resumen,pendientes=[],siguiente,contrato} = await request('/transferencias?'+query);
+    if (!current()) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
+      ${returnPortfolio.startsWith('#/admin/pagos?')?`<p><a href="${escape(returnPortfolio)}">Volver a Cartera</a></p>`:''}
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
+      ${filters.has('contrato')?`<p>Contrato seleccionado: <strong>${escape(contrato||'Sin resultados')}</strong>.
+        ${filters.get('cobradoDesde')&&filters.get('cobradoHasta')?`Cobros del ${escape(filters.get('cobradoDesde'))} al ${escape(filters.get('cobradoHasta'))}.`:''}
+        <a href="#/admin/caja?panel=transferencias">Ver transferencias de todos los contratos</a></p>`:''}
       <form class="at-search" data-transfer-search>
+        ${['contrato','cobradoDesde','cobradoHasta','volverCartera'].filter(key=>filters.has(key)).map(key=>
+          `<input type="hidden" name="${key}" value="${escape(filters.get(key))}">`).join('')}
         <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
         <label>Unidad<select name="unidad"><option value="">Todas las unidades</option>
           <option value="estudiantil" ${filters.get('unidad')==='estudiantil'?'selected':''}>Estudiantil</option>
@@ -180,9 +193,13 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
     root.querySelector('[data-transfer-export]')?.addEventListener('click',()=>{
       const scope=[filters.get('desde')||'',filters.get('hasta')||'',
         unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];
+      const byContract=filters.has('contrato');
+      const contractScope=byContract?[csvText(contrato),filters.get('cobradoDesde')||'',filters.get('cobradoHasta')||'']:[];
+      const contractHeaders=byContract?['Contrato','Cobros desde','Cobros hasta']:[];
       downloadCsv('totales-transferencias-conciliadas.csv',[
-        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total','Estado filtrado'],
-        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos),states.find(([value])=>value===state)?.[1]||''])
+        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total','Estado filtrado',...contractHeaders],
+        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos),
+          states.find(([value])=>value===state)?.[1]||'',...contractScope])
       ]);
     });
     root.querySelector('[data-transfer-search]').onsubmit=event=>{
@@ -210,7 +227,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
             moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
-          await showTransfers(root,'Transferencia conciliada.',filters);
+          await showTransfers(root,'Transferencia conciliada.',new URLSearchParams(transferRequests.get(root)));
         } catch (error) {
           alert.textContent = error.message;
         } finally {
@@ -219,10 +236,10 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       };
     }
   } catch (error) {
-    if (!root.isConnected) return;
+    if (!current()) return;
     root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
     root.querySelector('p').textContent = error.message;
-    root.querySelector('button').onclick = () => showTransfers(root,'',filters);
+    root.querySelector('button').onclick = () => showTransfers(root,'',new URLSearchParams(filters));
   }
 }
 
@@ -453,7 +470,7 @@ function bindHistory(panel) {
   };
 }
 
-export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', onlyDifferences = false } = {}) {
+export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', transferContract = '', receivedFrom = '', receivedUntil = '', returnPortfolio = '', onlyDifferences = false } = {}) {
   const heading = '<h2>Caja</h2>';
   let openingId = crypto.randomUUID();
   let expenseAttempt = null;
@@ -512,7 +529,8 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
         ${correcciones.length ? `<details><summary>Correcciones posteriores al cierre</summary><ul>
           ${correcciones.map(row=>`<li><strong>${escape(row.concepto)}${row.paquete_turismo ? ' · '+escape(row.paquete_turismo) : ''}</strong> ·
             ${escape(row.moneda)} ${amount(row.monto_centavos)} · Cierre: ${escape(date(row.cerrada_en))}<br>
-            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}</li>`).join('')}
+            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}<br>
+            <a href="${row.unidad==='turismo'?'/api/admin/caja/turismo':'/api/admin/pagos'}/${encodeURIComponent(row.pago_id)}/comprobante.pdf">Descargar comprobante anulado</a></li>`).join('')}
         </ul></details>` : ''}
         <details data-cash-history>
           <summary>Historial de cierres</summary>
@@ -539,6 +557,10 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           if(transferQuery) filters.set('q',transferQuery);
           if(transferState) filters.set('estado',transferState);
           if(transferUnit) filters.set('unidad',transferUnit);
+          if(transferContract) filters.set('contrato',transferContract);
+          if(receivedFrom) filters.set('cobradoDesde',receivedFrom);
+          if(receivedUntil) filters.set('cobradoHasta',receivedUntil);
+          if(returnPortfolio) filters.set('volverCartera',returnPortfolio);
           void showTransfers(transferPanel.querySelector('div'),'',filters);
         }
       };

@@ -3288,6 +3288,7 @@
                 <small data-system-field="intervalo-mora"></small>
                 <span data-system-field="ejecucion-mora" role="status"></span>
                 <p data-system-field="fecha-mora"></p><p data-system-field="resultado-mora"></p>
+                <p data-system-field="ultima-observacion-mora" hidden></p>
                 <p>El diagnóstico corresponde a esta instancia y se reinicia con el servidor. El historial de mora se conserva.</p><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
@@ -3358,7 +3359,7 @@
           field("base",{conectada:"Postgres conectado",sin_respuesta:"Sin respuesta",deshabilitada:"Integración deshabilitada"}[data.base]);
           field("entorno",data.entorno==="pruebas"?"Pruebas":"Servidor");
           field("sesion",data.sesion_horas+" horas");
-          field("cuentas",String(data.cuentas_habilitadas));
+          field("cuentas",data.cuentas_habilitadas===null?"Sin verificar":String(data.cuentas_habilitadas));
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
           const observations=data.automatizaciones;
           field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
@@ -3375,6 +3376,10 @@
           field("fecha-mora",execution?.inicio?`Inicio: ${executionDate(execution.inicio)}${execution.fin?` · Fin: ${executionDate(execution.fin)}`:""}`:"");
           const outcome=execution?.resultado;
           field("resultado-mora",outcome?`Observados: ${outcome.observados} · Registrados: ${outcome.registrados} · Errores: ${outcome.errores}`:"");
+          const last=observations?.ultima_ejecucion_mora;
+          const previous=system.querySelector('[data-system-field="ultima-observacion-mora"]');
+          previous.hidden=!last||!['ejecutando','interrumpida'].includes(execution?.estado);
+          field("ultima-observacion-mora",last?`Última ejecución terminada: ${executionDate(last.fecha)} · ${{completa:'Completada',parcial:'Con observaciones pendientes',fallida:'Fallida'}[last.estado]||'Sin verificar'}${last.estado==='fallida'?'':` · ${last.observadas} consultadas, ${last.registradas} registradas, ${last.errores} con error`}`:'');
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
           const paymentMeans=system.querySelector("[data-system-payment-means]");
           if(paymentMeans) {
@@ -3397,13 +3402,14 @@
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
-          users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
+          else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
               <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
-          if (!settingsView || settingsView==="usuarios") {
+          if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
             const userManagement=await import("./modules/admin-users.js?v=3");
             if(!system.isConnected) return;
             await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
@@ -3439,6 +3445,7 @@
           if(!system.isConnected) return;
           for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
           status.setAttribute("role","alert");
+          status.classList.remove("is-online");
           status.textContent="No se pudo comprobar el estado.";
           users.textContent="No se pudieron consultar las cuentas.";
           counts.textContent="No hay conteos verificados.";
@@ -7348,7 +7355,7 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete() });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canRehabilitate: adminSession?.role === "caja" });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');

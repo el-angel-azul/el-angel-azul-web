@@ -13,10 +13,23 @@ const endpoint='/api/admin/configuracion/cuentas-bancarias';
 
 test('catálogo de cuentas bancarias: permisos, versiones, filtros, auditoría e historial textual',async()=>{
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
-    ?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
+    ?await require('./helpers/postgres-local').crearPostgresLocal({hasta:74}):await crearPoolLocal({hasta:74});
   db.__test.setPool(pool);
   const server=createAppServer();
   try {
+    const {rows:[person]}=await pool.query("insert into personas(numero_documento,nombre) values('99007501','Persona ficticia') returning id");
+    const {rows:[trip]}=await pool.query("insert into viajes(categoria,destino,titulo) values('estudiantil','Prueba','Viaje ficticio') returning id");
+    const {rows:[passenger]}=await pool.query('insert into pasajeros(persona_id,viaje_id) values($1,$2) returning id',[person.id,trip.id]);
+    const paymentId=randomUUID();
+    await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values($1,$2,'2026-12-04',100,'transferencia','Cobro ficticio','admin')",[paymentId,passenger.id]);
+    await pool.query("insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor) values($1,'Cuenta ficticia principal','EXTRACTO-FICTICIO','ARS',100,'2026-12-04','admin')",[paymentId]);
+    const reconciliation=()=>pool.query('select * from conciliaciones_transferencia where pago_id=$1',[paymentId]);
+    const previous=(await reconciliation()).rows[0];
+    assert.ok(previous);
+    assert.equal((await pool.query("select to_regclass('public.cuentas_bancarias') as catalogo")).rows[0].catalogo,null);
+    await pool.migrate();
+    assert.deepEqual((await reconciliation()).rows,[previous]);
+    assert.equal((await pool.query('select count(*)::int as n from cuentas_bancarias')).rows[0].n,0);
     await new Promise((resolve,reject)=>server.listen(0,'127.0.0.1',resolve).once('error',reject));
     const origin='http://127.0.0.1:'+server.address().port;
     const login=async(username,password)=>{
@@ -56,12 +69,6 @@ test('catálogo de cuentas bancarias: permisos, versiones, filtros, auditoría e
     const beforeEvents=(await pool.query("select count(*)::int as n from eventos_administrativos where entidad='cuenta_bancaria'")).rows[0].n;
     assert.equal((await request({...input,version:created.version,moneda:'ARS'})).status,200);
     assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='cuenta_bancaria'")).rows[0].n,beforeEvents);
-    const {rows:[person]}=await pool.query("insert into personas(numero_documento,nombre) values('99007501','Persona ficticia') returning id");
-    const {rows:[trip]}=await pool.query("insert into viajes(categoria,destino,titulo) values('estudiantil','Prueba','Viaje ficticio') returning id");
-    const {rows:[passenger]}=await pool.query('insert into pasajeros(persona_id,viaje_id) values($1,$2) returning id',[person.id,trip.id]);
-    const paymentId=randomUUID();
-    await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values($1,$2,'2026-12-04',100,'transferencia','Cobro ficticio','admin')",[paymentId,passenger.id]);
-    await pool.query("insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor) values($1,'Cuenta ficticia principal','EXTRACTO-FICTICIO','ARS',100,'2026-12-04','admin')",[paymentId]);
     response=await request({...input,version:created.version,nombre:'Cuenta renombrada ficticia',activa:false});
     assert.equal(response.status,200);
     const {cuenta:inactive}=await response.json();

@@ -1645,7 +1645,7 @@ async function handleStudentAccounts(req, res, url) {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
       const corte=new Date().toISOString();
       const exporting=url.searchParams.get('exportar');
-      if (exporting!==null && !['cartera','movimientos'].includes(exporting)) {
+      if (exporting!==null && !['cartera','movimientos','vencimientos','anulaciones'].includes(exporting)) {
         return json(res,400,{ok:false,error:'Elegí un reporte de cartera válido.'});
       }
       const report=await studentAccounts.portfolio(url.searchParams);
@@ -1653,9 +1653,14 @@ async function handleStudentAccounts(req, res, url) {
         const filters=new URLSearchParams(url.searchParams);
         filters.set('desde',report.desde);
         filters.set('hasta',report.hasta);
-        const rows=exporting==='cartera'?report.filas.length:report.movimientos.length+report.anulaciones.length;
-        await auditReportExport(exporting==='cartera'?'cartera_estudiantil':'movimientos_cartera',
-          filters,session,rows,['q','desde','hasta','colegio','temporada'],corte);
+        const exports={
+          cartera:['cartera_estudiantil',report.filas.length],
+          movimientos:['movimientos_cartera',report.movimientos.length+(report.anulaciones?.length||0)],
+          vencimientos:['vencimientos_cartera',report.proyeccionMensual.length],
+          anulaciones:['detalle_anulaciones_cartera',report.detalleAnulaciones?.length||0]
+        };
+        const [name,rows]=exports[exporting];
+        await auditReportExport(name,filters,session,rows,['q','desde','hasta','colegio','temporada'],corte);
       }
       return json(res,200,{ok:true,...report});
     }
@@ -2145,21 +2150,27 @@ function createAppServer() {
           }
         }
         const configured=configuredAdminUsers();
-        const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
-        const cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
-          origen_perfil:account.origen_perfil || 'servidor',
-          habilitada:account.configurada && account.activo!==false}));
+        let cuentas=null;
+        try {
+          const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
+          cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
+            origen_perfil:account.origen_perfil || 'servidor',
+            habilitada:account.configurada && account.activo!==false}));
+        } catch(error) {
+          console.error('Error al consultar cuentas del sistema:',safeErrorForLog(error));
+        }
         return json(res,200,{ok:true,base,conteos,cuentas,operacion,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
-          cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
+          cuentas_habilitadas:cuentas?.filter(user=>user.habilitada).length ?? null,
           correo_configurado:email.correoConfigurado(),
           firmas_configuradas:storage.storageConfigurado(),
           medios_pago:paymentsLedger.MEDIOS,
           automatizaciones:{
             observaciones_mora:POSTGRES_MIGRATION_ENABLED && studentAccounts.automaticDelinquencyHistory(),
             intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000,
-            ejecucion_mora:delinquencyObservationStatus(server)
+            ejecucion_mora:delinquencyObservationStatus(server),
+            ultima_ejecucion_mora:delinquencyObservationLast(server)
           }
         });
       }
@@ -2331,13 +2342,19 @@ const delinquencyObservationRuns = new WeakMap();
 
 function delinquencyObservationStatus(server) {
   const run = delinquencyObservationRuns.get(server);
-  return run ? {...run, resultado:run.resultado ? {...run.resultado} : null}
-    : {estado:'no_iniciado',inicio:null,fin:null,resultado:null,error_codigo:null};
+  if(!run) return {estado:'no_iniciado',inicio:null,fin:null,resultado:null,error_codigo:null};
+  const {ultima,...current}=run;
+  return {...current,resultado:current.resultado?{...current.resultado}:null};
+}
+
+function delinquencyObservationLast(server) {
+  const last=delinquencyObservationRuns.get(server)?.ultima;
+  return last?{...last}:null;
 }
 
 function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION_ENABLED}={}) {
   if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory() || delinquencyObservationRuns.has(server)) return;
-  const state={estado:'pendiente',inicio:null,fin:null,resultado:null,error_codigo:null};
+  const state={estado:'pendiente',inicio:null,fin:null,resultado:null,error_codigo:null,ultima:null};
   delinquencyObservationRuns.set(server,state);
   let running=false;
   let stopped=false;
@@ -2357,6 +2374,10 @@ function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION
       console.error("Error al registrar observaciones de mora",safeErrorForLog(error));
     } finally {
       state.fin=new Date().toISOString();
+      if(!stopped) state.ultima=state.resultado
+        ?{fecha:state.fin,estado:state.resultado.errores?'parcial':'completa',
+          observadas:state.resultado.observados,registradas:state.resultado.registrados,errores:state.resultado.errores}
+        :{fecha:state.fin,estado:'fallida'};
       running=false;
     }
   };
@@ -2366,7 +2387,7 @@ function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION
     if(!running) state.estado='detenida';
     clearInterval(timer);
   });
-  void run();
+  return run();
 }
 
 // Algunos hosts cargan el Entry file mediante un wrapper en vez de ejecutar
@@ -2392,6 +2413,7 @@ module.exports = {
     recuperarCorreosPendientes,
     startDelinquencyObservations,
     delinquencyObservationStatus,
+    delinquencyObservationLast,
     clientIp,
     readBody,
     proxyHops
