@@ -535,3 +535,40 @@ PostgreSQL. La secuencia local es 0001–0077 sin prefijos repetidos; 0076
 sigue siendo reenvíos y 0077 es el snapshot de fechas de baja. La demo fija
 está en http://localhost:50409/admin/. No se modificó el origen ac09f83 ni
 se publicó ningún cambio.
+
+
+### Octava etapa: revisión paralela hasta ee306c1
+
+Se integra la punta congelada ee306c1 de la otra copia en 7001163, sin
+modificar su rama. Tres agentes revisaron Administración, Finanzas e
+Históricos en lectura; Finanzas reprodujo y corrigió una brecha independiente
+en su propia worktree. La corrección se integró en e0edb22 conservando
+protectedProjectionTarget y el orden de bloqueos de pasajeros y contrato.
+
+Caja conserva el borrador del conteo al actualizar y compara la revisión
+del efectivo esperado al cerrar; un 409 obliga a revisar, sin reenviar el
+cierre automáticamente. Los arqueos históricos incompletos no se completan
+con ceros. Mora pagina resultados efectivos y precarga cuotas y pagos por
+bloque; Inicio pide cinco casos. Las páginas profundas todavía recorren
+candidatos anteriores dentro de la consulta: no se afirma costo constante.
+El segundo importe se identifica como informativo en cuenta, chequera y
+portal; no genera recargos reales.
+
+Liberados ahora distingue personas y estados en la huella y en la clave
+del control registrado. Se reprodujo el fallo con dos pasajeros ficticios
+que intercambian suspensión y rehabilitación pendiente sin alterar los
+totales. El nuevo control se registra una vez, rechaza la revisión vieja
+y conserva el historial anterior.
+
+Evidencia sobre la unión: 453 pruebas generales aprobadas y nueve omitidas
+por requerir PostgreSQL; tanda dirigida PostgreSQL 13/13. Chrome 6/6 suites:
+Caja, Liberados, Atención/Mora, Cuentas, Portal y Alta presencial, esta última
+con el mismo grupo hasta cierre del viaje. Después de la corrección adicional,
+PostgreSQL 8/8 de Liberados y concurrencia, incluyendo siete escenarios ya
+cubiertos por la tanda anterior (no se suman como casos únicos). Los logs:
+/private/tmp/eaa-etapa8-check.log, /private/tmp/eaa-etapa8-postgres.log,
+/private/tmp/eaa-etapa8-chrome.log y /private/tmp/eaa-etapa8-benefits-final.log.
+La demo fija e0edb22 está en http://localhost:54025/admin/ y conserva las
+anteriores. No se agregaron migraciones: secuencia 0001–0077. Se mantienen
+251 requisitos, 210 verificados, 36 parciales y cinco sin implementar.
+Sin producción, datos reales, recargos automáticos ni publicación.

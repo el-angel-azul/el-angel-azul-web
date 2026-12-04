@@ -35,8 +35,8 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
   financiación configurada, con guardados separados de pasajero y ficha.
   Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
   sin plan, con asignación incompleta o con aprobación parcial.
-- Integración congelada en `0b966f1`, copia
-  `/private/tmp/eaa-demo-entrega-etapa7`. Demo: http://localhost:50409/admin/,
+- Integración congelada en `e0edb22`, copia
+  `/private/tmp/eaa-demo-entrega-etapa8`. Demo: http://localhost:54025/admin/,
   acceso libre y datos ficticios. Conserva la punta ac09f83 de la otra copia
   y las correcciones posteriores de raíz. Las fechas de cada liquidación
   quedan preservadas y las consultas conservan sus filtros y origen.
@@ -2746,3 +2746,5 @@ los saldos. El portal muestra «Viaje finalizado».
 
 La migración 0052 se probó únicamente en local. El recargo automático
 sigue desactivado.
+
+Octava etapa: integrada ee306c1 y corregido el control de Liberados con personas intercambiadas. Evidencia y límites en PROGRESO-CODEX.md. Sin cambios de estado en los 251 requisitos.

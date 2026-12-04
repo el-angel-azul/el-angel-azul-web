@@ -9,14 +9,15 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La integración 0b966f1 conserva los avances de la copia ac09f83 y aprobó
-453 pruebas generales, 83 en la tanda PostgreSQL temporal y 32 suites de
-Chrome. Cinco suites financieras se repitieron también con PostgreSQL.
-Los nueve casos omitidos por el modo general se ejecutaron en esa tanda.
-La secuencia 0001–0077 se ensayó solo con datos ficticios. La migración
-0076 de reenvíos se conserva y las fechas de bajas de la copia de origen
-se integran como 0077. Demo: http://localhost:50409/admin/. No se modificó
-producción ni datos reales.
+La entrega e0edb22 integra la copia ee306c1 y corrige un control de Liberados
+que omitía cambios de personas con totales iguales. Regresión general:
+453 aprobadas y nueve condicionadas a PostgreSQL. Tanda financiera dirigida:
+13/13; después del arreglo, Liberados y concurrencia 8/8 (siete repetidas).
+Chrome 6/6 suites afectadas con el mismo grupo hasta el cierre del viaje.
+La regresión previa completa de 32 suites y 83 casos PostgreSQL queda
+registrada como evidencia de la séptima etapa, sin atribuirla al código nuevo.
+Migraciones locales 0001–0077 sin cambios en esta etapa.
+Demo: http://localhost:54025/admin/. Sin producción ni datos reales.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -1856,3 +1857,40 @@ La secuencia es 0001–0077, única y consecutiva. La matriz mantiene 251
 requisitos: 210 verificados, 36 parciales y cinco sin implementar. Los
 pendientes comerciales y de fuentes se mantienen explícitos. La entrega
 no acredita producción ni activa recargos, correo o reglas reales.
+
+
+### Octava etapa: revisión paralela hasta ee306c1
+
+Se integra la punta congelada ee306c1 de la otra copia en 7001163, sin
+modificar su rama. Tres agentes revisaron Administración, Finanzas e
+Históricos en lectura; Finanzas reprodujo y corrigió una brecha independiente
+en su propia worktree. La corrección se integró en e0edb22 conservando
+protectedProjectionTarget y el orden de bloqueos de pasajeros y contrato.
+
+Caja conserva el borrador del conteo al actualizar y compara la revisión
+del efectivo esperado al cerrar; un 409 obliga a revisar, sin reenviar el
+cierre automáticamente. Los arqueos históricos incompletos no se completan
+con ceros. Mora pagina resultados efectivos y precarga cuotas y pagos por
+bloque; Inicio pide cinco casos. Las páginas profundas todavía recorren
+candidatos anteriores dentro de la consulta: no se afirma costo constante.
+El segundo importe se identifica como informativo en cuenta, chequera y
+portal; no genera recargos reales.
+
+Liberados ahora distingue personas y estados en la huella y en la clave
+del control registrado. Se reprodujo el fallo con dos pasajeros ficticios
+que intercambian suspensión y rehabilitación pendiente sin alterar los
+totales. El nuevo control se registra una vez, rechaza la revisión vieja
+y conserva el historial anterior.
+
+Evidencia sobre la unión: 453 pruebas generales aprobadas y nueve omitidas
+por requerir PostgreSQL; tanda dirigida PostgreSQL 13/13. Chrome 6/6 suites:
+Caja, Liberados, Atención/Mora, Cuentas, Portal y Alta presencial, esta última
+con el mismo grupo hasta cierre del viaje. Después de la corrección adicional,
+PostgreSQL 8/8 de Liberados y concurrencia, incluyendo siete escenarios ya
+cubiertos por la tanda anterior (no se suman como casos únicos). Los logs:
+/private/tmp/eaa-etapa8-check.log, /private/tmp/eaa-etapa8-postgres.log,
+/private/tmp/eaa-etapa8-chrome.log y /private/tmp/eaa-etapa8-benefits-final.log.
+La demo fija e0edb22 está en http://localhost:54025/admin/ y conserva las
+anteriores. No se agregaron migraciones: secuencia 0001–0077. Se mantienen
+251 requisitos, 210 verificados, 36 parciales y cinco sin implementar.
+Sin producción, datos reales, recargos automáticos ni publicación.
