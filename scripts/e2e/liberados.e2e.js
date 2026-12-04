@@ -69,6 +69,9 @@ async function run(){
     const snapshot=benefits.locator('[data-benefit-snapshot]');
     await snapshot.getByText('Cálculo confirmado',{exact:true}).click();
     await snapshot.getByRole('status').filter({hasText:/Confirmados: 1/}).waitFor();
+    const asOf=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'})
+      .format(new Date(today+'T12:00:00Z'));
+    await snapshot.getByText(`Datos al ${asOf} · Regla confirmada versión 1`,{exact:true}).waitFor();
     const dates=await benefits.locator('dl').evaluateAll(tables=>tables.map(table=>table.querySelector('dd').textContent));
     assert.equal(dates.length,2);
     assert.notEqual(dates[0],dates[1]);

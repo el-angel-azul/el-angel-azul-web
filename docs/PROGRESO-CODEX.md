@@ -450,3 +450,11 @@ PostgreSQL temporal comprobó que guardar la regla elimina el aviso cuando
 cubre el plazo. Pasaron los 15 casos de Cuentas en Chrome y las dos pruebas
 de mora. J-11 queda verificado. La matriz registra 169 verificados, 76
 parciales y 6 faltantes. Quedan por confirmar los calendarios reales.
+
+### Fecha y versión del cálculo confirmado de Liberados
+
+La ficha muestra la fecha de corte de los datos y la versión de la regla
+del cálculo confirmado. Si un registro anterior carece del conteo de
+pasajeros fuera de plan, se muestra «Sin datos». Chrome comprobó que
+reprogramar una salida cambia la proyección y conserva el cálculo, el cupo
+y la asignación. La evidencia queda en M-05.

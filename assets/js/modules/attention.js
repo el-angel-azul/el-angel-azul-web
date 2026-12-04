@@ -543,7 +543,7 @@
       ['Control previsto',calculation.fecha_control?date(calculation.fecha_control):'Salida sin fecha'],
       ['Pasajeros activos',String(calculation.activos)],['Sin cuenta confirmada',String(calculation.sin_cuenta)],
       ['Pago total',String(calculation.pagados)],['Con atrasos detectados',String(calculation.con_atrasos)],
-      ['Fuera de plan por mora',String(calculation.fuera_de_plan ?? 0)],
+      ['Fuera de plan por mora',String(calculation.fuera_de_plan ?? 'Sin datos')],
       ['Elegibles según la regla',String(calculation.elegibles)],['Cumplimiento grupal',calculation.cumple_grupo?'Cumple':'No cumple']
     ]);
     root.innerHTML=`<h2>Liberados</h2>
@@ -553,6 +553,7 @@
         <p>Liberados proyectados: <strong>${p.cantidad}</strong></p>
         ${f?`<details data-benefit-snapshot><summary>Cálculo confirmado</summary>
           <p role="status">Confirmados: <strong>${f.cantidad}</strong> · ${date(f.confirmada_en)} · ${esc(f.actor)}</p>
+          <p>Datos al ${date(f.control.al_dia)} · Regla confirmada versión ${f.revision}</p>
           ${projectionStats(f.control)}
         </details>`:''}
       `: '<p>Este contrato aún no tiene una regla de liberados.</p>'}
