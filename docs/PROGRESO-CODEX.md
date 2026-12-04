@@ -668,3 +668,7 @@ verificada la conservación de datos de 0051 al aplicar 0052–0055.
 La nueva ejecución en Chrome volvió a pasar el circuito de
 `alta-presencial.e2e.js`. El mismo grupo conservó sus dos pasajeros,
 sus cuentas y el historial del cierre del viaje.
+
+La suite de panel pasó sus 81 casos en Chrome, incluida la descarga con
+las columnas reales y el filtrado de pasajeros. Se usó la copia local de
+`xlsx.full.min.js` 0.18.5 con el mismo SHA-384 de `admin/index.html`.
