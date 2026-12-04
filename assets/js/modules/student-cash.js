@@ -73,7 +73,7 @@ function pendingInstallments(data,canAllocate) {
       ${canAllocate?`<td><button class="at-button at-secondary" type="button" data-allocate-quota="${escape(row.id)}"
         aria-label="Imputar a la cuota ${escape(row.numero)}">Imputar</button></td>`:''}
     </tr>`).join('')}</tbody></table>
-    ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe muestra lo pactado. El saldo refleja las cuotas y los movimientos registrados.</p>':''}
+    ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe es informativo. Para cobrar, usá el saldo de la cuota y los movimientos registrados.</p>':''}
   </div>`;
 }
 

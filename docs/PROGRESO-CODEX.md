@@ -1174,3 +1174,11 @@ aprobaron juntas en Chromium con PostgreSQL temporal. El circuito
 conservó el vínculo entre propuesta y contrato y cerró el viaje del
 mismo grupo con sus cuentas, mientras la prueba de Liberados confirmó
 el registro de la transición de suspensión a rehabilitación pendiente.
+
+### Saldo vigente y segundo vencimiento
+
+Caja, Atención y Mi viaje identifican el segundo importe como
+informativo y señalan el saldo vigente. La regresión de portal verificó
+en una cuota ficticia que se muestra el segundo importe de $65,00 y se
+conserva el saldo de cuenta de $87,67 después del cobro ya registrado.
+Pasaron las tres suites de portal, Caja y cuentas en Chromium.
