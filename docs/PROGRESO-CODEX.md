@@ -1341,3 +1341,7 @@ salida tradicional recibió 404 y conservó su estado activo.
 La revisión `5bfef56` aprobó las 428 pruebas de código con PostgreSQL
 temporal y Excel local, sin fallos ni omisiones. La matriz y el registro
 de tareas conservan la evidencia de segunda fecha y cierre.
+
+La regresión de navegador de `5bfef56` aprobó las 26 suites. La
+verificación adicional del acceso de Ventas a Productos desde el
+buscador también pasó en Chromium, en la suite de Directorio.
