@@ -342,7 +342,7 @@ queda en 144 verificadas, 12 sin verificar, 86 parciales y 9 faltantes.
 
 ### Historial de cumplimiento en Liberados
 
-Administración puede registrar el cálculo observado. La sección muestra los últimos 50 controles con fecha, operador, versión de regla y métricas. La prueba en Chrome verificó el registro, que repetir el mismo cálculo no crea otra entrada y que reprogramar una salida genera un segundo control sin cambiar el cupo confirmado. Usa la tabla de eventos administrativos existente. Queda pendiente definir cuándo ejecutar controles periódicos.
+Administración puede registrar el cálculo observado. La sección muestra los últimos 50 controles con fecha, operador, versión de regla y métricas. La prueba en Chrome verificó el registro, que repetir el mismo cálculo no crea otra entrada y que reprogramar una salida genera un segundo control sin cambiar el cupo confirmado. Usa la tabla de eventos administrativos existente. Chrome también verificó que Atención puede consultar las dos entradas y recibe 403 al intentar registrar otra, y que un cálculo desactualizado devuelve 409. M-05 quedó verificado. P-16 conserva el seguimiento periódico pendiente.
 
 ### Pasajeros fuera de plan en Liberados
 
@@ -934,7 +934,7 @@ Inicio estudiantil muestra el total de cierres con diferencias y abre el informe
 
 A-01 verificado con seis perfiles locales. Productos Estudiantiles y las opciones de Reservas excluyen la categoría de la otra unidad y comparten los viajes mixtos. Chrome verificó que un enlace directo a Reservas devuelve a Ventas a Comercial y que Caja puede cambiar de unidad. Las API también comprobaron los permisos para Productos, Reservas y Disponibilidad.
 
-207 verificados, 39 parciales y 5 faltantes.
+208 verificados, 38 parciales y 5 faltantes.
 
 ### Cuentas y navegación por perfil
 

@@ -117,6 +117,23 @@ async function run(){
     const readOnly=attention.locator('[data-group-benefits]');
     await readOnly.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await readOnly.locator('form').count(),0);
+    await readOnly.getByText(/Historial de cumplimiento/).waitFor();
+    assert.equal(await readOnly.getByText(/admin · Regla 1 · 1 liberados/).count(),2);
+    const historyUrl=origin+'/api/admin/atencion/contratos/'+contract.id+'/liberados';
+    const attentionRequest=attention.context().request;
+    const response=await attentionRequest.get(historyUrl);
+    assert.equal(response.status(),200);
+    const observed=await response.json();
+    assert.equal(observed.observaciones.length,2);
+    assert.notEqual(observed.observaciones[0].detalle.control.fecha_control,
+      observed.observaciones[1].detalle.control.fecha_control);
+    assert.equal((await attentionRequest.post(historyUrl+'/observar',{
+      headers:{Origin:origin},data:{huella:observed.huella}
+    })).status(),403);
+    assert.equal((await admin.context().request.post(historyUrl+'/observar',{
+      headers:{Origin:origin},data:{huella:'revision-desactualizada'}
+    })).status(),409);
+    assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,2);
     await readOnly.getByRole('link',{name:/Ver estado de cuenta de Lucía/}).click();
     await attention.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
     await attention.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
