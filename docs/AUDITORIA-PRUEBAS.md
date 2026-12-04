@@ -109,3 +109,11 @@ compararon los identificadores de los planes y los precios de las dos
 cuentas con las condiciones firmadas. Al cerrar el viaje, se verificó
 que cada pasajero siguiera vinculado al plan y precio que le corresponde.
 La suite pasó en Chromium con Node 22 y PostgreSQL temporal.
+
+## Paso 19 en el grupo integrado
+
+Atención descarga las dos chequeras desde la ficha de cada pasajero.
+Chromium verificó dos páginas para el plan de dos cuotas y tres
+páginas para el plan de seis, incluido el cupón número seis.
+Ambas descargas y el cierre del viaje pasaron en la misma ejecución
+con PostgreSQL temporal.

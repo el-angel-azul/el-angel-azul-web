@@ -703,6 +703,19 @@ async function run(){
     assert.equal(onlineAccount.cuenta.plan_id,onlinePlanId);
     assert.equal(onlineAccount.cuenta.total_centavos,signedPlans.get(onlinePlanId).total_centavos);
     assert.equal(onlineAccount.cuotas.length,6);
+    await legacyPage.getByRole('link',{name:'Abrir pasajero'}).click();
+    await legacyPage.getByRole('link',{name:'Chequera y pagos',exact:true}).click();
+    const secondDownload=legacyPage.waitForEvent('download');
+    await legacyPage.getByRole('link',{name:'Descargar chequera en PDF'}).click();
+    const onlineBooklet=await secondDownload;
+    assert.equal(onlineBooklet.suggestedFilename(),'chequera.pdf');
+    const onlinePdf=await PDFDocument.load(require('node:fs').readFileSync(await onlineBooklet.path()));
+    assert.equal(bookletPdf.getPageCount(),2);
+    assert.equal(onlinePdf.getPageCount(),3);
+    const lastCouponPage=onlinePdf.getPage(2);
+    const onlineCoupons=lastCouponPage.node.Contents().asArray()
+      .map(ref=>Buffer.from(decodePDFRawStream(onlinePdf.context.lookup(ref)).decode()).toString()).join('');
+    assert.ok(onlineCoupons.includes(Buffer.from('Cupón 6 · ','latin1').toString('hex').toUpperCase()));
     assert.equal(oldFicha.pasajero_nombre,'Lucía');
     assert.equal(newFicha.pasajero_nombre,'Lucía María');
     const {rows:[registered]}=await pool.query(`select pe.nombre,pe.nacimiento::text from pasajeros p
