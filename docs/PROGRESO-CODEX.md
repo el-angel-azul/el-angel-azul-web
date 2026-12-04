@@ -683,3 +683,11 @@ acredita las 22 suites sobre el mismo código en dos ejecuciones.
 Un cierre antiguo sin efectivo contado devuelve el conflicto de Caja ya
 cerrada y conserva el arqueo histórico. La prueba de Caja en PostgreSQL
 temporal verificó ese caso y el reintento simultáneo de un cierre vigente.
+
+### Actualización de propuestas comerciales
+
+PostgreSQL temporal verificó la actualización de 0051 a 0056 con una
+propuesta ficticia previamente autorizada. La revisión original conservó
+sus condiciones y su autorización. Ventas pudo crear una segunda revisión
+con precio en centavos. La cuenta confirmada, su arqueo histórico y los
+demás datos de la prueba de actualización conservaron sus valores.

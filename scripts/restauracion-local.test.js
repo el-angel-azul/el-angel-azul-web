@@ -114,7 +114,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
-test('0052 a 0055 conservan datos que ya existían en 0051',{
+test('0052 a 0056 conservan datos que ya existían en 0051',{
   skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
 },async()=>{
   const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
@@ -133,8 +133,30 @@ test('0052 a 0055 conservan datos que ya existían en 0051',{
     const oldAccount=await accounts.summary(id);
     const {rows:[departure]}=await pool.query('select id,activo from contingentes');
 
+    const quoteId=randomUUID(),opportunityId=randomUUID();
+    await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor,estado)
+      select $1,id,'Propuesta anterior a la migración','agente3','propuesta' from colegios limit 1`,[opportunityId]);
+    await pool.query(`insert into propuestas_comerciales(id,oportunidad_id,revision,titulo,alcance,condiciones,vigente_hasta,creada_por)
+      values($1,$2,1,'Presupuesto anterior','Viaje ficticio','Precio escrito original','2099-12-31','agente3')`,
+      [quoteId,opportunityId]);
+    await pool.query(`insert into autorizaciones_propuestas_comerciales(propuesta_id,autorizada_por)
+      values($1,'admin')`,[quoteId]);
+
     await pool.migrate();
     assert.deepEqual(await accounts.summary(id),oldAccount);
+    const commercial=require('../lib/student-commercial');
+    const seller={user:'agente3',role:'ventas'};
+    const [legacyQuote]=await commercial.proposals(opportunityId,seller);
+    assert.equal(legacyQuote.id,quoteId);
+    assert.equal(legacyQuote.condiciones,'Precio escrito original');
+    assert.equal(legacyQuote.autorizada_por,'admin');
+    assert.equal(legacyQuote.precio_pasajero_centavos,null);
+    const offer={id:randomUUID(),revision:1,titulo:'Presupuesto revisado',alcance:'Viaje ficticio',
+      condiciones:'Precio revisado',vigenteHasta:'2099-12-31',precioPasajero:'100,01'};
+    assert.equal((await commercial.saveProposal(opportunityId,offer,seller)).creada,true);
+    const [newQuote,recoveredQuote]=await commercial.proposals(opportunityId,seller);
+    assert.equal(newQuote.precio_pasajero_centavos,'10001');
+    assert.deepEqual(recoveredQuote,legacyQuote);
     const {rows:[oldShift]}=await pool.query('select arqueo from caja_sesiones where id=$1',[shift]);
     assert.deepEqual(oldShift.arqueo,arqueo);
     const {rows:[oldExpense]}=await pool.query('select tipo,monto_centavos::text from caja_egresos where id=$1',[expense]);
