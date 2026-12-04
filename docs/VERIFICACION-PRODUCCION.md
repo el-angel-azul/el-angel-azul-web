@@ -38,8 +38,9 @@ El conector de Supabase devolvió `MCP error -32600: You do not have permission 
 La secuencia local abarca 0001–0075. La prueba de 0074 comienza en el
 esquema anterior, coteja las seis cuentas existentes y verifica el alta
 de una nueva identidad con una credencial ficticia del entorno. La
-suite de cuentas bancarias comprueba la operación de 0075 y su enlace
-a los totales conciliados. Estas pruebas usan PostgreSQL temporal o
+suite de cuentas bancarias aplica 0075 desde el esquema 0074, conserva
+una conciliación previa sin modificar sus campos y verifica la edición
+del catálogo. La suite de Caja comprueba el enlace a los totales conciliados. Estas pruebas usan PostgreSQL temporal o
 PGlite. Para una publicación futura, cotejar si ambas migraciones
 constan en el proyecto oficial y validar sus políticas y datos de
 referencia en una copia autorizada.

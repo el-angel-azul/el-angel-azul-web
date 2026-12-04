@@ -976,3 +976,7 @@ una seña ficticia de un turno cerrado, descargó el PDF desde Caja por la
 ruta de Turismo y confirmó que el identificador no abre un comprobante
 estudiantil. PostgreSQL temporal conservó el arqueo original. Caja aprobó
 sus 14 escenarios.
+
+### Actualización de cuentas bancarias con conciliaciones previas
+
+La prueba bancaria crea un cobro y su conciliación en el esquema 0074. Después de aplicar 0075, coteja íntegramente la fila original y comprueba que el catálogo nace vacío. Pasaron PostgreSQL temporal y PGlite. La comprobación corresponde a datos ficticios locales.
