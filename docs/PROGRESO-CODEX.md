@@ -1281,3 +1281,10 @@ y [navegador en Linux](https://github.com/el-angel-azul/el-angel-azul-web/action
 También pasaron Caja, Cuentas bancarias y Alta presencial al probar
 localmente con Node 22 y Playwright 1.49.1. Alta presencial usó
 PostgreSQL temporal y cerró el viaje del mismo grupo ficticio.
+
+En la revisión documental posterior, GitHub volvió a aprobar Caja
+y expuso una carrera en la prueba del filtro de Cuentas bancarias.
+La espera ahora comprueba que desaparezca la fila anterior antes de
+leer el resultado filtrado. Pasaron Cuentas bancarias y Alta presencial
+con Node 22, Playwright 1.49.1 y PGlite. La regresión local de código
+con PostgreSQL temporal y Excel aprobó 428 pruebas sin omisiones.
