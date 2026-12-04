@@ -552,3 +552,11 @@ Caja muestra el importe recibido y la cantidad de transferencias
 pendientes por moneda, calculados sobre toda la búsqueda. Chrome
 verificó que la segunda página, con un solo movimiento visible,
 conserva el total de los 101 movimientos ficticios.
+
+### Mora con feriados consecutivos y cambio de calendario
+
+PGlite y PostgreSQL temporal comprobaron que una cuota ficticia que vence
+el 19 de junio de 2024 conserva sus diez días hábiles aunque el calendario
+siguiente defina otro plazo. Se excluyen los feriados consecutivos y el
+fin de semana. Al 5 de julio todavía admite pago dentro del plazo y el
+6 pasa a suspendida si sigue impaga.

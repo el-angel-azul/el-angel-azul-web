@@ -176,6 +176,23 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(continued.estado,'suspendido');
     assert.equal(continued.ultimo_incumplimiento,'2025-01-15');
 
+    const longWeekend={
+      vigente_desde:'2024-06-01',calendario_hasta:'2024-06-30',dias_habiles:10,
+      feriados:['2024-06-20','2024-06-21']
+    };
+    const julyCalendar={
+      vigente_desde:'2024-07-01',calendario_hasta:'2024-12-31',dias_habiles:30,feriados:[]
+    };
+    const graceQuota={...uncovered,vencimiento:'2024-06-19'};
+    const holidaysByContract=new Map([[contract.id,[julyCalendar,longWeekend]]]);
+    const statusOn=day=>delinquency.status(pool,active,accountScope,[graceQuota],day,holidaysByContract);
+    const lastBusinessDay=await statusOn('2024-07-05');
+    assert.equal(lastBusinessDay.estado,'cuotas_vencidas');
+    assert.equal(lastBusinessDay.proxima_suspension,'2024-07-06');
+    const firstSuspendedDay=await statusOn('2024-07-06');
+    assert.equal(firstSuspendedDay.estado,'suspendido');
+    assert.equal(firstSuspendedDay.ultimo_incumplimiento,'2024-07-06');
+
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
   } finally {
     await pool.close();
