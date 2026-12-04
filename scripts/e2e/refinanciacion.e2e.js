@@ -123,11 +123,11 @@ async function run(){
     assert.match(csv,/"675020,00";"812980,00";"0,00";"0,00";"2"/);
     assert.match(csv,/"Crédito de pagos anteriores";"Imputación directa"/);
     assert.match(csv,/"248000,00";"0,00";"Pagada";"248000,00";"0,00"/);
-    const carried=csv.split('\r\n').filter(line=>line.endsWith(';"Sí"'));
+    const carried=csv.split('\r\n').filter(line=>/;"Sí";"[0-9,]+"$/.test(line));
     assert.equal(carried.length,2);
-    assert.ok(carried.every(line=>line.endsWith(';"";"";"Sí"')));
-    assert.ok(carried.some(line=>line.includes('Cobro ficticio cuota 1')));
-    assert.ok(carried.some(line=>line.includes('Cobro ficticio durante la autorización')));
+    assert.ok(carried.every(line=>/;"";"";"Sí";"[0-9,]+"$/.test(line)));
+    assert.ok(carried.some(line=>line.includes('Cobro ficticio cuota 1')&&line.endsWith(';"675000,00"')));
+    assert.ok(carried.some(line=>line.includes('Cobro ficticio durante la autorización')&&line.endsWith(';"20,00"')));
 
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,2);
     await admin.goto(start);

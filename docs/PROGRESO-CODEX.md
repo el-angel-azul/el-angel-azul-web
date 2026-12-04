@@ -735,3 +735,13 @@ Migración 0062 probada en local.
 ### Nueva verificación del circuito integral
 
 El mismo grupo ficticio conserva el control de Liberados, la confirmación y el cupo asignado después del cierre. Chrome y PostgreSQL temporal verificaron el recorrido integral con esa comprobación adicional. La suite de Caja aprobó sus 11 escenarios en PGlite. La suite general con PostgreSQL temporal registró 369 pruebas aprobadas y 3 omitidas. La auditoría mantiene 208 requisitos verificados de 251.
+
+### Integridad de la auditoría y regresión local
+
+El cotejo por posición y nombre conserva los 251 requisitos de la auditoría inicial. Los 133 elementos del registro de finalización coinciden con su requisito y estado en la matriz vigente. El repositorio tiene 69 migraciones consecutivas, de 0001 a 0069. Esta comprobación corresponde al repositorio local.
+
+La regresión detectó una expectativa desactualizada en la cuenta grupal del escenario Villa Carlos Paz. La prueba ahora comprueba que retenciones y cobros sin distribuir valen cero cuando no hay bajas. Con PostgreSQL temporal y la biblioteca de Excel local se aprobaron las 373 pruebas de `npm run check`.
+
+Para reproducir la prueba de exportación en Chrome, `E2E_XLSX_PATH` debe apuntar al archivo `dist/xlsx.full.min.js` de la biblioteca local. Para las pruebas de importación, `EAA_XLSX_PATH` apunta al módulo de Node.
+
+La corrida de Chrome aprobó 20 suites. El panel se repitió con la biblioteca de exportación y aprobó sus 83 casos. En Refinanciación la prueba todavía esperaba que la marca de crédito arrastrado fuera la última columna del CSV. Se actualizó para comprobar también el importe vigente de cada cobro arrastrado y aprobó al repetirla. Las 22 suites cuentan con una ejecución aprobada en esta etapa, incluidas Caja y la del mismo grupo ficticio hasta el cierre del viaje.
