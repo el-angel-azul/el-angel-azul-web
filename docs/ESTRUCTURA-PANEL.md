@@ -57,8 +57,9 @@ pantalla que administra ese registro.
   catálogo bancario, con alta, edición, inactivación, búsqueda y filtros.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
   Numeraciones, reglas e integraciones conservan su información y enlaces.
-  Auditoría conserva su consulta y filtros. Importaciones abre el historial
-  de lotes aplicados en una copia local con sus totales agregados.
+  Auditoría conserva su consulta y filtros. Importaciones permite ensayar
+  XLS/XLSX o cuatro CSV en otra copia local, descargar diagnóstico y
+  respaldo, y consultar el historial de lotes con sus totales agregados.
   Cuentas financieras también consulta los importes conciliados por cuenta
   y moneda desde Caja. Plantillas documentales permite descargar los
   modelos vigentes de adhesión y ficha médica.
@@ -69,9 +70,9 @@ pantalla que administra ese registro.
   se registran por salida.
 - **Configuración.** Edición de medios de pago, edición de plantillas
   documentales y alcance administrativo de las automatizaciones. La
-  importación histórica tiene herramientas locales de lectura, cotejo y
-  aplicación a copias. Su integración completa al panel y la aceptación
-  de originales siguen pendientes.
+  importación histórica tiene herramientas de lectura, cotejo y aplicación
+  a copias y un ensayo local integrado al panel. La aceptación de originales
+  y su respaldo operativo siguen pendientes.
 
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).
