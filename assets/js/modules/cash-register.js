@@ -82,7 +82,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
   const states=[['','Todos los estados'],['pendiente','Pendiente de conciliación'],['conciliada','Conciliada'],['anulada','Anulada']];
   if (!root.isConnected) return;
   try {
-    const {transferencias,resumen,siguiente} = await request('/transferencias?'+filters);
+    const {transferencias,resumen,pendientes=[],siguiente} = await request('/transferencias?'+filters);
     if (!root.isConnected) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
@@ -101,6 +101,11 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
 
       </form>
 
+      ${pendientes.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <caption>Totales pendientes de conciliación de la búsqueda</caption>
+        <thead><tr><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Importe recibido</th></tr></thead>
+        <tbody>${pendientes.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
+      </table></div>`:''}
       ${resumen.length?`<details><summary>Totales conciliados por cuenta</summary>
         <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
           <caption>Transferencias confirmadas y conciliadas de la búsqueda</caption>

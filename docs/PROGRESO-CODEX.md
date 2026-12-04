@@ -545,3 +545,10 @@ movimientos. Se conservan los filtros al avanzar y volver. Los totales
 conciliados siguen calculándose sobre toda la búsqueda. La prueba
 de Chrome cargó 101 transferencias ficticias y verificó ambas páginas.
 Pasaron los diez casos de Caja.
+
+### Total pendiente de conciliación
+
+Caja muestra el importe recibido y la cantidad de transferencias
+pendientes por moneda, calculados sobre toda la búsqueda. Chrome
+verificó que la segunda página, con un solo movimiento visible,
+conserva el total de los 101 movimientos ficticios.

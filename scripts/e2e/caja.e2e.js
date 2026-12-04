@@ -704,6 +704,8 @@ async function run() {
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).waitFor();
+    const pendingTotals=page.getByRole('table',{name:'Totales pendientes de conciliación de la búsqueda'});
+    assert.deepEqual(await pendingTotals.locator('tbody td').allTextContents(),['ARS','101','101,00']);
     assert.equal(await transfers.locator('tbody tr').count(),1);
     assert.equal(await page.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
     await page.getByRole('button',{name:'Página anterior',exact:true}).click();
