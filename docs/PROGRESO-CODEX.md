@@ -867,3 +867,8 @@ escritura persistida fuera de su propio controlador HTTP. Tras ingresar
 con una sesión nueva, el usuario ficticio de Caja pasó a Comercial y
 recibió 403 al intentar abrir Caja. Pasaron las cinco pruebas de perfiles
 en PostgreSQL temporal.
+
+El importador local rechaza el respaldo de salida y el informe dentro de
+la carpeta CSV de origen, incluso si el destino usa un enlace a esa
+carpeta. La prueba verificó que la carpeta quedó intacta. Pasaron las
+cinco pruebas de aplicación y restauración local.

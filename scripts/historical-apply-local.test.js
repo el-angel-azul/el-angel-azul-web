@@ -75,6 +75,20 @@ test('los destinos existentes se rechazan antes de leer o aplicar una fuente',as
   assert.equal(fs.readFileSync(output,'utf8'),'Contenido ficticio existente');
   const same=path.join(directory,'misma.tar.gz');
   await assert.rejects(runLocalImport({source:same,backup:same,output:same,lote:'ensayo'},{}),/destinos nuevos y distintos/);
+  const csv=path.join(directory,'csv');
+  const alias=path.join(directory,'alias');
+  fs.mkdirSync(csv);
+  fs.symlinkSync(csv,alias);
+  for(const parent of [csv,alias]) {
+    await assert.rejects(runLocalImport({source:csv,backup:same,
+      output:path.join(parent,'salida.tar.gz'),lote:'ensayo'},{}),/destinos nuevos y distintos/);
+  }
+  if(process.env.EAA_XLSX_PATH) {
+    const attempt=execute(csv,same,path.join(directory,'nueva.tar.gz'),path.join(alias,'informe.json'));
+    assert.equal(attempt.status,1);
+    assert.equal(JSON.parse(attempt.stdout).informe_guardado,false);
+  }
+  assert.deepEqual(fs.readdirSync(csv),[]);
 });
 
 test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reintentos sin modificar el origen',{
