@@ -1335,3 +1335,10 @@ Las tres suites de navegador de mora, bajas y refinanciación aprobaron
 sobre a0de137 con datos ficticios. Verificaron la nota presencial de
 Atención con autor, el circuito de autorización y devolución en Caja, y
 la renovación de la autorización de refinanciación tras un nuevo cobro.
+
+La regresión general con puertos locales aprobó 394 pruebas y omitió
+nueve optativas de formatos históricos y actualización de PostgreSQL.
+La prueba HTTP adicional del segundo vencimiento pasó con las 14 pruebas
+de cuentas. Verificó el cambio de importe proyectado en la fecha exacta,
+la validación de fechas y la sesión obligatoria. Después de anular el
+cobro, la simulación conservó intacta la respuesta de la cuenta.
