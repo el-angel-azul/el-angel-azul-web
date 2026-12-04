@@ -1433,3 +1433,10 @@ En 6844b5a, Chrome aprobó Alta presencial (5), Caja (12), Operaciones
 (4) y Ficha (58). El primer intento de Panel aprobó 85 de 86 casos y
 quedó pendiente Excel porque faltaba indicar la biblioteca local.
 Al repetir con la biblioteca indicada, aprobó los 86 casos.
+
+### Regresión completa de navegador
+
+Chrome aprobó las 24 suites de navegador en e4ded79 con datos ficticios,
+PGlite y la biblioteca local de Excel. Se verificó el circuito integral,
+los controles de Caja y Operaciones, los permisos, la documentación y
+el portal familiar, además de los cambios de perfiles.
