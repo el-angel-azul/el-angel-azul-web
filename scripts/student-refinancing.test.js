@@ -101,6 +101,14 @@ test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas 
     decision:'Autorización revisada',planId:current.id,huella:current.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos});
   };
   assert.equal((await review(secondId)).status,200);
+  await ledger.annul(newPayment.pago.id,{version:newPayment.pago._version,motivo:'Reemplazo de un cobro ficticio'},'admin');
+  await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-01',medio:'efectivo',
+    monto:'50',concepto:'Cobro ficticio corregido por el mismo importe'},'admin');
+  const sameBalance=await accounts.summary(id);
+  assert.equal(sameBalance.pagado_centavos,settled.pagado_centavos);
+  assert.equal(sameBalance.saldo_centavos,settled.saldo_centavos);
+  assert.equal((await (await call(path)).json()).solicitudes.find(row=>row.id===secondId).cuenta_cambio,true);
+  assert.equal((await call(path+'/'+secondId+'/aplicar',{confirmada:true})).status,409);
   await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-02',medio:'efectivo',monto:'20',concepto:'Cobro posterior ficticio'},'admin');
   const oldPath=path+'/'+secondId;
   assert.equal((await call(oldPath+'/aplicar',{confirmada:true})).status,409);

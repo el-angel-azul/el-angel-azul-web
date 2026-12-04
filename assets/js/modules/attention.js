@@ -627,7 +627,7 @@
     if (!root.isConnected||!active()) return;
     const pending=solicitudes.find(row=>row.estado==='pendiente');
     const open=solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado));
-    const stale=row=>row.propuesta?.pagado_centavos!==account.pagado_centavos||
+    const stale=row=>row.cuenta_cambio||row.propuesta?.pagado_centavos!==account.pagado_centavos||
       row.propuesta?.saldo_anterior_centavos!==account.saldo_centavos;
     root.innerHTML=`<h2>Refinanciación</h2>${feedback?`<p class="at-notice" role="status">${esc(feedback)}</p>`: ''}
       ${!open && person.estado==='activo' && account.cuenta?`<form data-request-refinancing class="admin-pasajeros-form">
@@ -660,7 +660,7 @@
               <td>${esc(q.concepto)}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td>
               <td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos)):'—'}</td></tr>`))}
           </details>`:''}
-        ${row.estado==='autorizada'&&stale(row)?'<p class="at-notice">El saldo cambió después de la autorización. Revisá la propuesta con el dueño antes de aplicar.</p>':''}
+        ${row.estado==='autorizada'&&stale(row)?'<p class="at-notice">La cuenta cambió después de la autorización. Revisá la propuesta con el dueño antes de aplicar.</p>':''}
         ${row.estado==='autorizada'&&canDecide&&!stale(row)?`<form data-apply-refinancing="${esc(row.id)}">
           <label class="at-check"><input type="checkbox" required> Confirmo aplicar el plan autorizado. Lo pagado se acredita desde las primeras cuotas de la nueva chequera.</label>
           <button type="submit" class="at-button">Aplicar refinanciación</button><p role="alert"></p></form>`:''}

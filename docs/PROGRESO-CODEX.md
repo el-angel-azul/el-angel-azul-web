@@ -607,3 +607,11 @@ liberados con los filtros activos. La descarga identifica los conteos
 actuales y los movimientos del período. El circuito del mismo grupo en
 Chrome y PostgreSQL temporal comprobó una refinanciación aplicada,
 una devolución de 25 pesos y cuatro cupos confirmados con uno asignado.
+
+### Cobros reemplazados después de autorizar una refinanciación
+
+Las autorizaciones nuevas guardan una huella de la cuenta y de los
+cobros confirmados. Si se reemplaza un cobro por otro del mismo importe,
+Atención muestra que la cuenta cambió y la API exige revisar la
+autorización. Las solicitudes anteriores conservan el control por
+importes. Pasaron Refinanciación y el circuito de alta presencial.
