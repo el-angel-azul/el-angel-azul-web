@@ -1419,3 +1419,17 @@ omisiones. Incluyó la actualización de una base temporal desde 0051
 hasta 0073, el perfil anterior en cuentas existentes, la revocación de
 sesiones y las importaciones históricas. La demo local se verificó con
 HTTP 200 en http://localhost:64888/admin/ y datos ficticios.
+
+### Regresión de las suites del PR #83
+
+Se cotejaron las puntas locales conocidas de los PR #83 y #84. El
+formato horario y los ajustes de Panel, Caja, Operaciones y Ficha de
+Franco se incorporaron en 61b52d5. El guion de alta conserva el asistente
+y el recorrido ampliado del grupo. La lista autorizada del PR #84 se
+adaptó con la migración 0072 y una huella que comprueba identidad y estado
+de control, además de pertenencia al contingente.
+
+En 6844b5a, Chrome aprobó Alta presencial (5), Caja (12), Operaciones
+(4) y Ficha (58). El primer intento de Panel aprobó 85 de 86 casos y
+quedó pendiente Excel porque faltaba indicar la biblioteca local.
+Al repetir con la biblioteca indicada, aprobó los 86 casos.
