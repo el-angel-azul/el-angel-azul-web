@@ -99,3 +99,13 @@ Pruebas Node del seguimiento: 357/357. La proyección del segundo vencimiento ag
 
 La ejecución completa de seguimiento cerró con 22/22 suites de Chrome. La
 repetición de Operaciones con captura de pantalla pasó 3/3.
+
+## Paso 17 en el grupo integrado
+
+La suite `alta-presencial.e2e.js` selecciona el plan de dos cuotas
+para la adhesión presencial y el de seis cuotas para la adhesión en
+línea del mismo contrato ficticio. Atención aprueba ambas fichas. Se
+compararon los identificadores de los planes y los precios de las dos
+cuentas con las condiciones firmadas. Al cerrar el viaje, se verificó
+que cada pasajero siguiera vinculado al plan y precio que le corresponde.
+La suite pasó en Chromium con Node 22 y PostgreSQL temporal.

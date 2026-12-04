@@ -576,8 +576,10 @@ async function run(){
 
     const {rows:[assignment]}=await pool.query(`select c.inscripcion_codigo,g.colegio_id
       from contratos c join grupos g on c.grupo_id=g.id where c.codigo_contrato='66727'`);
+    const onlinePlanId=plans.get(6).id;
+    assert.notEqual(onlinePlanId,approved.plan_id);
     const toCorrect={
-      ...fixture({colegioId:assignment.colegio_id,planPagoId:approved.plan_id,documento:'45996709'}),
+      ...fixture({colegioId:assignment.colegio_id,planPagoId:onlinePlanId,documento:'45996709'}),
       nivel:'Primaria',grado:'6°',destino:'Villa Carlos Paz',inscripcionCodigo:assignment.inscripcion_codigo
     };
     const send=data=>context.request.post(origin+'/api/public/fichas',{headers:{Origin:origin},data});
@@ -696,6 +698,11 @@ async function run(){
     assert.equal(newFicha.estado_revision,'aprobada');
     assert.ok(newFicha.pasajero_id);
     assert.equal(newFicha.domicilio_numero,'321');
+    const onlineAccount=await require('../../lib/student-accounts').summary(newFicha.pasajero_id);
+    assert.equal(onlineAccount.cuenta.contrato_id,chosenAccount.cuenta.contrato_id);
+    assert.equal(onlineAccount.cuenta.plan_id,onlinePlanId);
+    assert.equal(onlineAccount.cuenta.total_centavos,signedPlans.get(onlinePlanId).total_centavos);
+    assert.equal(onlineAccount.cuotas.length,6);
     assert.equal(oldFicha.pasajero_nombre,'Lucía');
     assert.equal(newFicha.pasajero_nombre,'Lucía María');
     const {rows:[registered]}=await pool.query(`select pe.nombre,pe.nacimiento::text from pasajeros p
@@ -826,6 +833,12 @@ async function run(){
     const closed=await getAcademic(controlPath);
     assert.equal(closed.salida.activo,false);
     assert.equal(closed.salida.cerrado_at,committedClose.salida.cerrado_at);
+    const {rows:closedAccounts}=await pool.query(`select pasajero_id,plan_id,total_centavos::text
+      from cuentas_pasajeros_vigentes where pasajero_id=any($1::uuid[])`,
+    [[approved.pasajero_id,newFicha.pasajero_id]]);
+    const actualPlans=new Map(closedAccounts.map(({pasajero_id,plan_id,total_centavos})=>[pasajero_id,[plan_id,total_centavos]]));
+    assert.deepEqual(actualPlans.get(approved.pasajero_id),[chosenPlanId,chosenAccount.cuenta.total_centavos]);
+    assert.deepEqual(actualPlans.get(newFicha.pasajero_id),[onlinePlanId,onlineAccount.cuenta.total_centavos]);
     const closedList=await getAcademic(listPath);
     assert.deepEqual(closedList.autorizacion.pasajeros,firstApproval.autorizacion.pasajeros);
     assert.equal(closedList.autorizacion.revision,2);
