@@ -36,16 +36,16 @@ export const navigation = {
       ['Historial de contratos', group + '&estado=inactivo', attention]
     ]],
     ['atencion', 'Atención al Cliente', 'person', [
-      ['Pasajeros', '/admin/pasajeros', general, studentAttention()],
+      ['Pasajeros', '/admin/pasajeros', general, studentAttention(), ['atencion']],
       ['Nuevas inscripciones', studentAttention('alta'), attention],
-      ['Fichas de adhesión', '/admin/fichas', general, studentAttention('fichas')],
+      ['Fichas de adhesión', '/admin/fichas', general, studentAttention('fichas'), ['atencion']],
       ['Documentación', studentAttention() + '&pendiente=documentacion', attention],
       ['Solicitudes', studentAttention('inicio'), attention],
       ['Bajas', studentAttention('bajas'), attention],
       ['Reincorporaciones', '/admin/caja?seccion=rehabilitaciones', ['admin', 'caja']]
     ]],
     ['finanzas', 'Finanzas y Caja', 'payments', [
-      ['Cobranzas', '/admin/pagos', general, '/admin/caja?seccion=cobranzas'],
+      ['Cobranzas', '/admin/pagos', general, '/admin/caja?seccion=cobranzas', ['caja']],
       ['Caja', '/admin/caja', cash],
       ['Transferencias', '/admin/caja?panel=comprobantes', cash],
       ['Estados de cuenta individuales', studentAttention() + '&seccion=cuenta', attention],
@@ -79,17 +79,17 @@ export const navigation = {
       ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [
-      ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],
+      ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes', ['caja']],
       ['Consultas', '/admin/turismo?vista=consultas', general],
       ['Reservas', '/admin/turismo?vista=reservas', general],
-      ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas'],
-      ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
+      ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas', ['caja']],
+      ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos', ['caja']]
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
       ['Próximas salidas', '/admin/turismo?vista=salidas', general], ['Pasajeros', '/admin/turismo?vista=pasajeros', general], ['Proveedores', '/admin/turismo?vista=proveedores', general]
     ]],
     ['reportes', 'Reportes', 'reports', [
-      ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],
+      ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes', ['caja']],
       ['Reservas', '/admin/turismo?vista=reservas&informe=1', general],
       ['Cobranzas', '/admin/caja?unidad=turismo&panel=cierres', cash]
     ]]
@@ -113,8 +113,8 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
 
 export function visibleCategories(unit, role) {
   return [...navigation[unit], ...(role === 'admin' ? [configuration] : [])].flatMap(([id, label, icon, items]) => {
-    const links = items.flatMap(([title, href, roles, alternate]) => {
-      if (href && alternate && (role === 'atencion' || role === 'caja')) return [{title, href: alternate}];
+    const links = items.flatMap(([title, href, roles, alternate, alternateRoles = []]) => {
+      if (href && alternate && alternateRoles.includes(role)) return [{title, href: alternate}];
       if (href && roles.includes(role)) return [{title, href, alternate}];
       return !href && (role === 'admin' || role === 'agencia') ? [{title}] : [];
     });
