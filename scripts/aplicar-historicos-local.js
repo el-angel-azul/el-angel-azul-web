@@ -1,0 +1,117 @@
+// Aplicación de una planilla histórica en una copia nueva de PGlite local.
+// El origen y su respaldo se conservan. No admite conexiones remotas.
+require('./helpers/sin-secretos');
+process.env.NODE_ENV='test';
+const fs=require('node:fs');
+const path=require('node:path');
+const {createHash}=require('node:crypto');
+const {readHistoricalInput,readTables,previewTables}=require('./previsualizar-historicos');
+
+const localError=message=>Object.assign(new Error(message),{code:'EAA_HISTORICAL_IMPORT'});
+
+const usage='Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/aplicar-historicos-local.js archivo.xlsx|archivo.xls|directorio_csv --copia origen.tar.gz --lote ID --salida nueva.tar.gz [--informe nuevo.json]';
+
+function argumentsFor(argv) {
+  const [source,...args]=argv;
+  const flags=new Map();
+  const allowed=new Set(['--copia','--lote','--salida','--informe']);
+  for(let index=0;index<args.length;index+=2) {
+    const flag=args[index],value=args[index+1];
+    if(!allowed.has(flag)||flags.has(flag)||!value||value.startsWith('--')) throw new Error(usage);
+    flags.set(flag,value);
+  }
+  if(!source||source.startsWith('--')||!flags.get('--copia')||!flags.get('--salida')||
+     !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(flags.get('--lote')||'')) throw new Error(usage);
+  return {source,backup:flags.get('--copia'),lote:flags.get('--lote'),
+    output:flags.get('--salida'),report:flags.get('--informe')};
+}
+
+function outputPaths({source,backup,output,report}) {
+  const destinations=[output,report].filter(Boolean).map(file=>path.resolve(file));
+  const inputs=[source,backup].map(file=>path.resolve(file));
+  if(new Set(destinations).size!==destinations.length||destinations.some(file=>inputs.includes(file))) {
+    throw localError('Elegí destinos nuevos y distintos del archivo y del respaldo de origen.');
+  }
+  for(const destination of destinations) {
+    try {
+      fs.lstatSync(destination);
+      throw localError('Un destino ya existe. Elegí un archivo nuevo para conservar los anteriores.');
+    } catch(error) {
+      if(error.code!=='ENOENT') throw error;
+    }
+  }
+  return destinations;
+}
+
+function publishFiles(files) {
+  const staged=[],installed=[];
+  try {
+    for(const {destination,contents} of files) {
+      const directory=fs.mkdtempSync(path.join(path.dirname(destination),'.eaa-historico-'));
+      const file=path.join(directory,'resultado');
+      staged.push({directory,file});
+      fs.writeFileSync(file,contents,{flag:'wx',mode:0o600});
+    }
+    for(const [index,{destination}] of files.entries()) {
+      const {file}=staged[index];
+      // link crea el destino en forma exclusiva y evita publicar un archivo parcial.
+      fs.linkSync(file,destination);
+      installed.push({destination,stat:fs.statSync(file)});
+    }
+  } catch(error) {
+    for(const {destination,stat} of installed) {
+      try {
+        const current=fs.lstatSync(destination);
+        if(current.ino===stat.ino&&current.dev===stat.dev) fs.unlinkSync(destination);
+      } catch {}
+    }
+    throw error;
+  } finally {
+    for(const {directory} of staged) fs.rmSync(directory,{recursive:true,force:true});
+  }
+}
+
+async function runLocalImport(options,xlsx) {
+  const destinations=outputPaths(options);
+  const tables=readTables(readHistoricalInput(options.source,xlsx),xlsx);
+  const preview=previewTables(tables);
+  if(preview.estado!=='previsualizado') {
+    return {ok:false,estado:preview.estado,observaciones:preview.observaciones};
+  }
+  const huella=createHash('sha256').update(JSON.stringify(tables)).digest('hex');
+  const copia=new Blob([fs.readFileSync(options.backup)]);
+  const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
+  let result,snapshot;
+  try {
+    const {applyHistoricalTables}=require('./helpers/aplicar-historicos-db');
+    const summary=await applyHistoricalTables(pool,tables,{lote:options.lote,huella});
+    result={ok:true,estado:'aplicado_local',...summary};
+    snapshot=Buffer.from(await (await pool.copiaLocal()).arrayBuffer());
+  } finally {await pool.close();}
+  const files=[{destination:destinations[0],contents:snapshot}];
+  if(options.report) files.push({destination:destinations[1],contents:JSON.stringify(result,null,2)+'\n'});
+  publishFiles(files);
+  return result;
+}
+
+async function main(argv=process.argv.slice(2)) {
+  try {
+    const options=argumentsFor(argv);
+    if(!process.env.EAA_XLSX_PATH) throw new Error(usage);
+    const result=await runLocalImport(options,require(process.env.EAA_XLSX_PATH));
+    process.stdout.write(JSON.stringify(result,null,2)+'\n');
+    if(!result.ok) process.exitCode=1;
+  } catch(error) {
+    const inputIssue=error.observation;
+    const known=error.code==='EAA_HISTORICAL_IMPORT';
+    const message=known?error.message:inputIssue?'Revisá las celdas indicadas del archivo histórico.':
+      error.message===usage?usage:'No se pudo completar la aplicación local. Revisá el archivo, el respaldo y los destinos nuevos.';
+    const result={ok:false,estado:'error',motivo:message,
+      ...(inputIssue?{observaciones:[inputIssue]}:known&&error.observaciones?{observaciones:error.observaciones}:{})};
+    process.stdout.write(JSON.stringify(result,null,2)+'\n');
+    process.exitCode=1;
+  }
+}
+
+if(require.main===module) main();
+module.exports={runLocalImport};
