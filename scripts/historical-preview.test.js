@@ -146,7 +146,10 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     const original=input.Sheets.PASAJEROS[1];
     original[0]='66727';
     original[1]='45996701';
+    original[3]='demo-vcp-grupo';
+    original[4]='demo-vcp';
     original[5]='1350000';
+    input.Sheets.VIAJES_GRUPOS.push(['demo-vcp-grupo','demo-vcp','1350000']);
     input.Sheets.PASAJEROS.push(['SIN-CONTRATO','12345678','DNI','GR-1','V-1','100']);
     input.Sheets.CUOTAS.push(['SIN-CONTRATO','12345678','1','100','30/08/2027','pendiente']);
     input.Sheets.CUOTAS[1]=['66727','45996701','1','675000','10/07/2027','pagada'];
@@ -166,11 +169,23 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     });
 
     assert.deepEqual(contraste.resultados,[
-      {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'},cobros:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
+      {fila:2,estado:'totales_coinciden',cronograma:{estado:'coincide'},cobros:{estado:'coincide'},vinculo:{estado:'coincide'}},{fila:3,estado:'contrato_sin_coincidencia'}
     ]);
     assert.equal(contraste.estado,'requiere_revision');
     const absentPassenger=input.Sheets.PASAJEROS.pop();
     const absentInstallment=installments.splice(2,1)[0];
+    assert.equal((await check()).contraste.estado,'sin_diferencias');
+    original[3]='GR-1';
+    original[4]='V-1';
+    const wrongGroup=await check();
+    assert.equal(wrongGroup.contraste.estado,'requiere_revision');
+    assert.equal(wrongGroup.contraste.resultados[0].estado,'totales_coinciden');
+    assert.deepEqual(wrongGroup.contraste.resultados[0].vinculo,{estado:'distinto',campos:['grupo_codigo','viaje_codigo']});
+    original[3]='demo-vcp-grupo';
+    original[4]='demo-vcp';
+    const {rows:[demoGroup]}=await pool.query("update grupos set legacy_id=null where legacy_id='demo-vcp-grupo' returning id");
+    assert.deepEqual((await check()).contraste.resultados[0].vinculo,{estado:'sin_referencia',campos:['grupo_codigo']});
+    input.Sheets.VIAJES_GRUPOS[2][0]=original[3]=demoGroup.id;
     assert.equal((await check()).contraste.estado,'sin_diferencias');
     const passengerHeaders=input.Sheets.PASAJEROS[0];
     passengerHeaders.push('contrato_individual','numero_cliente');
@@ -203,7 +218,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.deepEqual((await check()).contraste.resultados[0],{
       fila:2,estado:'totales_coinciden',cronograma:{estado:'distinto',diferencias:[
         {fila:4,numero:'2',estado:'cuota_distinta',monto_base_centavos:'67500000',fecha_base:'2027-08-10'}
-      ]},cobros:{estado:'coincide'}
+      ]},cobros:{estado:'coincide'},vinculo:{estado:'coincide'}
     });
     input.Sheets.CUOTAS[3][4]='10/08/2027';
     input.Sheets.PAGOS[1][6]='';
@@ -229,7 +244,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     input.Sheets.CUOTAS[3][5]='pendiente';
     input.Sheets.PAGOS[1][6]='99';
     assert.deepEqual((await check()).contraste.resultados[0],{
-      fila:2,estado:'totales_coinciden',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},cobros:{estado:'origen_requiere_revision'}
+      fila:2,estado:'totales_coinciden',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},cobros:{estado:'origen_requiere_revision'},vinculo:{estado:'coincide'}
     });
     input.Sheets.PAGOS[1][6]='1';
     input.Sheets.PAGOS[1][4]='Transferencia';
@@ -243,7 +258,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     input.Sheets.PAGOS[1][4]='Efectivo';
     input.Sheets.PAGOS[1][3]='670000';
     assert.deepEqual((await check()).contraste.resultados[0],{
-      fila:2,estado:'totales_distintos',total_base_centavos:'135000000',cobrado_base_centavos:'67500000',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},
+      fila:2,estado:'totales_distintos',vinculo:{estado:'coincide'},total_base_centavos:'135000000',cobrado_base_centavos:'67500000',origen_requiere_revision:true,cronograma:{estado:'origen_requiere_revision'},
       cobros:{estado:'distinto',diferencias:[
         {fila:2,estado:'cobro_sin_coincidencia_en_base'},
         {estado:'cobro_sin_coincidencia_en_archivo',fecha_base:'2027-07-10',monto_base_centavos:'67500000',medio_base:'efectivo',cantidad:1}
@@ -338,7 +353,8 @@ test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescr
   await pool.close();
  }
  const source=workbook().Sheets;
- source.PASAJEROS[1]=['66727','45996701','DNI','GR-1','V-1','1350000'];
+ source.PASAJEROS[1]=['66727','45996701','DNI','demo-vcp-grupo','demo-vcp','1350000'];
+ source.VIAJES_GRUPOS[1]=['demo-vcp-grupo','demo-vcp','1350000'];
  source.CUOTAS[0].push('cuota_segundo_vencimiento','cuota_segundo_importe');
  source.CUOTAS[1]=['66727','45996701','1','675000','10/07/2027','pagada','20/07/2027','695000'];
  source.CUOTAS[2]=['66727','45996701','2','675000','10/08/2027','pendiente','20/08/2027','695000'];

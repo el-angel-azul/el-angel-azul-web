@@ -358,6 +358,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
   const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
   const {rows}=await client.query(`
     select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
+      p.grupo_id::text,p.viaje_id::text,g.legacy_id as grupo_legacy,v.legacy_id as viaje_legacy,
       ci.numero as contrato_individual,ce.numero::text as numero_cliente,
       a.moneda,a.total_centavos::text,coalesce(cobros.pagado,0)::text as pagado,
       coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos
@@ -367,6 +368,8 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     )
     left join personas pe on pe.tipo_documento=$2 and pe.numero_documento=entrada.documento
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
+    left join grupos g on g.id=p.grupo_id
+    left join viajes v on v.id=p.viaje_id
     left join contratos_individuales ci on ci.pasajero_id=p.id
     left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
@@ -422,6 +425,20 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
       const campos=supplied.filter(header=>passenger[header]!==String(stored[header]??''));
       numeracion=campos.length?{estado:'distinta',campos}:{estado:'coincide'};
     }
+    let vinculo;
+    if (matches.length===1&&stored.pasajero) {
+      const campos=[];
+      const sinReferencia=[];
+      for(const field of ['grupo','viaje']) {
+        const code=passenger[field+'_codigo'];
+        if(code===stored[field+'_id']||code===stored[field+'_legacy']) continue;
+        if(stored[field+'_legacy']||!stored[field+'_id']) campos.push(field+'_codigo');
+        else sinReferencia.push(field+'_codigo');
+      }
+      vinculo={estado:'coincide'};
+      if(sinReferencia.length) vinculo={estado:'sin_referencia',campos:sinReferencia};
+      if(campos.length) vinculo={estado:'distinto',campos,...(sinReferencia.length?{sin_referencia:sinReferencia}:{})};
+    }
     let cronograma,cobros;
     if (['totales_coinciden','totales_distintos'].includes(estado)) {
       if (invalidSchedule.has(id)) cronograma={estado:'origen_requiere_revision'};
@@ -436,7 +453,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
       }
     }
     return {fila:source.fila,estado,...(needsReview.has(source.fila)?{origen_requiere_revision:true}:{}),
-      ...(cronograma?{cronograma,cobros}:{}),...(numeracion?{numeracion}:{}),
+      ...(cronograma?{cronograma,cobros}:{}),...(numeracion?{numeracion}:{}),...(vinculo?{vinculo}:{}),
       ...(estado==='totales_distintos'?{
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};
@@ -444,7 +461,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
   const cuentasAusentes=contratosCompletos?await findMissingAccounts(client,tables.PASAJEROS.filter(row=>row.contrato_codigo)
     .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}))):[];
   const conciliadas=resultados.filter(row=>row.estado==='totales_coinciden'&&!row.origen_requiere_revision&&
-    row.numeracion?.estado!=='distinta'&&row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
+    row.vinculo?.estado==='coincide'&&row.numeracion?.estado!=='distinta'&&row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
   const resumen={
     filas_pasajeros:tables.PASAJEROS.length,
     cuentas_conciliadas:conciliadas,

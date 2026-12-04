@@ -108,7 +108,9 @@ Si la planilla contiene el padrón completo de cada contrato incluido,
 agregá `--contratos-completos` para detectar cuentas vigentes que existen
 en la copia y no figuran en la planilla. El informe indica la primera fila
 del contrato en la hoja PASAJEROS y la cantidad ausente, sin publicar
-documentos ni identificadores de pasajeros.
+documentos ni identificadores de pasajeros. El cotejo de viaje y grupo
+acepta el ID de la copia o su identificador histórico. Si la copia carece
+de referencia histórica y el ID no coincide, la cuenta queda para revisión.
 
 En PASAJEROS podés incluir las columnas opcionales `contrato_individual` y
 `numero_cliente`. Conservá la numeración original como texto. El contraste
