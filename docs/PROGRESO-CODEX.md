@@ -1352,3 +1352,11 @@ La lista autorizada consulta el contingente activo completo. El control
 en pantalla conserva su paginación y la descarga su límite de 1.000.
 Pasaron 15 casos de la API académica con PGlite y los 4 de Operaciones
 en Chromium y PostgreSQL temporal.
+
+### Consultas financieras del control de salidas
+
+Operaciones reúne cuotas y cobros confirmados por lote y mantiene el
+cálculo de mora compartido con Atención. Pasaron 53 pruebas de API y
+las suites Alta presencial, Atención de mora y Operaciones en Chromium
+y PostgreSQL temporal. El recorrido comprobó saldos del mismo grupo
+hasta el cierre y el acceso operativo sin importes.
