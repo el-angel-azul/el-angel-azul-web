@@ -297,6 +297,12 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(archived.ingresosPorUnidad,[]);
     assert.deepEqual(archived.arqueos,[]);
     assert.equal(archived.incompletos,1);
+    await pool.query(`update caja_sesiones
+      set arqueo='{"ingresos":[],"egresos":[],"devoluciones":[],"diferencia":{"ARS":null,"USD":"-25"}}'
+      where id=$1`,[archived.cierres[0].id]);
+    const partialDifference = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
+    assert.equal(partialDifference.incompletos,1);
+    assert.deepEqual(partialDifference.arqueos,[{moneda:'USD',cierres:1,sobrante:'0',faltante:'25'}]);
     const allClosings = await (await call(cierres)).json();
     assert.ok(allClosings.correcciones.some(row=>row.cantidad===1&&row.centavos==='5001'));
     assert.deepEqual(first.resumen.find(row=>row.medio==='qr'),{

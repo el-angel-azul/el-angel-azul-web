@@ -1365,3 +1365,7 @@ El resumen de Caja tolera campos históricos con formato incompatible.
 La pantalla y el CSV conservan el turno y muestran la ausencia de datos,
 sin convertirla en cero. La prueba HTTP pasó con PostgreSQL temporal y
 Chrome aprobó los 12 casos de Caja con PGlite, incluido ese cierre.
+
+PostgreSQL temporal verificó un arqueo con diferencia ausente en pesos y
+un faltante de 25 centavos en dólares. El reporte avisó que había un cierre
+incompleto y conservó el faltante válido en su moneda.
