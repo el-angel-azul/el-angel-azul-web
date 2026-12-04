@@ -835,3 +835,9 @@ Chrome verificó la descarga del mismo movimiento como confirmado y como anulado
 El mismo circuito ficticio registró y aprobó el contrato y una adenda. Chrome con PostgreSQL temporal verificó que los documentos no estén disponibles para el tutor antes de publicarlos y que después pueda descargar desde Mi viaje exactamente los PDF cargados. El grupo llegó al cierre del viaje. Se completa O-05.
 
 196 verificados, 50 parciales y 5 faltantes.
+
+### Alta del tutor y recuperación de acceso
+
+Las 15 pruebas de portal en PostgreSQL temporal confirmaron que la invitación se consume una sola vez, la revocación invalida sesiones y enlaces y una nueva invitación restaura el acceso únicamente a los pasajeros vinculados. La reemisión conserva la identidad y registra el operador de ambos enlaces. Se verifica el alcance de alta por invitación individual de O-01.
+
+197 verificados, 49 parciales y 5 faltantes.

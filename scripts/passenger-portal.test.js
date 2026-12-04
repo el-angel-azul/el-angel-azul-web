@@ -193,6 +193,32 @@ test('revocar invalida sesiones y enlaces sin usar, incluido un acceso simultán
  const raw=await invite();const responses=await Promise.all([access(raw),request('/api/admin/portal/pasajeros/'+pax[0]+'/revocar',{tipo:'responsable',destinatarioId:guardian,motivo:'Revocación de prueba'})]);assert.equal(responses[1].status,200);
  assert.equal((await request('/api/portal/me',null,cookie)).status,401);if(responses[0].status===200)assert.equal((await request('/api/portal/me',null,cookieOf(responses[0]))).status,401);else assert.equal(responses[0].status,401);assert.equal((await access(raw)).status,401);
 });
+test('una invitación nueva después de revocar recupera el acceso sin duplicar la identidad',async()=>{
+ const createPath='/api/admin/portal/pasajeros/'+pax[2]+'/invitar';
+ const target={tipo:'responsable',destinatarioId:otherGuardian,canalVerificado:true,horas:24};
+ const created=await request(createPath,target);
+ assert.equal(created.status,201);
+ const first=await created.json();
+ const oldCookie=cookieOf(await access(first.enlace.split('acceso=')[1]));
+ assert.ok(oldCookie);
+ assert.equal((await request('/api/portal/me',null,oldCookie)).status,200);
+ assert.equal((await request(createPath.replace('/invitar','/revocar'),{...target,motivo:'Reemisión ficticia'})).status,200);
+ const issued=await request(createPath,target);
+ assert.equal(issued.status,201);
+ const second=await issued.json();
+ const nextCookie=cookieOf(await access(second.enlace.split('acceso=')[1]));
+ assert.ok(nextCookie);
+ assert.equal((await request('/api/portal/me',null,oldCookie)).status,401);
+ const renewed=await request('/api/portal/me',null,nextCookie);
+ assert.equal(renewed.status,200);
+ assert.deepEqual((await renewed.json()).pasajeros.map(row=>row.id),[pax[2]]);
+ const {rows}=await pool.query(`select v.identidad_id,e.actor_username from portal_invitaciones v
+   join eventos_administrativos e on e.entidad='portal_invitacion' and e.entidad_id=v.id and e.accion='crear'
+   where v.id=any($1::uuid[])`,[[first.id,second.id]]);
+ assert.equal(rows.length,2);
+ assert.equal(new Set(rows.map(row=>row.identidad_id)).size,1);
+ assert.ok(rows.every(row=>row.actor_username==='admin'));
+});
 test('una invitación solo se consume una vez aun con dos pedidos simultáneos',async()=>{
  const raw=await invite();const results=await Promise.all([access(raw),access(raw)]);assert.deepEqual(results.map(row=>row.status).sort(),[200,401]);cookie=cookieOf(results.find(row=>row.status===200));
  const logged=await request('/api/portal/logout',{},cookie);assert.equal(logged.status,200);assert.match(logged.headers.get('set-cookie').split(';').slice(1).join(';'),/Max-Age=0/);assert.equal((await request('/api/portal/me',null,cookie)).status,401);
