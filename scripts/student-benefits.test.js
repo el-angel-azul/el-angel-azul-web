@@ -76,7 +76,15 @@ for (const category of ['estudiantil','mixto']) test(`los liberados se proyectan
   const beforePayment=await (await call(path)).json();
   assert.equal(beforePayment.proyeccion.elegibles,0);
   const {rows:[pax]}=await pool.query("select pasajero_id from pagos_manuales where monto_centavos=67500000");
-  await ledger.create({id:randomUUID(),pasajeroId:pax.pasajero_id,fecha:todayInCordoba(),monto:'1350000',medio:'efectivo',concepto:'Cobro ficticio completo'},'admin');
+  const cash=require('../lib/cash-register');
+  const shift=await cash.open({id:randomUUID(),inicial:{ARS:'0'}},'admin');
+  const paymentInput={pasajeroId:pax.pasajero_id,fecha:todayInCordoba(),monto:'1350',medio:'efectivo',
+    moneda:'USD',cajaSesionId:shift.id,cotizacion:'1000',cotizacionConfirmada:true,concepto:'Cobro ficticio convertido'};
+  const received=await ledger.create({id:randomUUID(),...paymentInput},'admin');
+  assert.equal((await (await call(path)).json()).proyeccion.elegibles,1);
+  await ledger.annul(received.pago.id,{version:received.pago._version,motivo:'Corrección ficticia de la moneda'},'admin');
+  assert.equal((await (await call(path)).json()).proyeccion.elegibles,0);
+  await ledger.create({id:randomUUID(),...paymentInput},'admin');
   await pool.query('update viajes set fecha_salida=$2::date+30 where id=$1',[contract.viaje_id,todayInCordoba()]);
   assert.equal((await call(path+'/confirmar',{huella:beforePayment.huella,confirmada:true})).status,409);
   const current=await (await call(path)).json();
