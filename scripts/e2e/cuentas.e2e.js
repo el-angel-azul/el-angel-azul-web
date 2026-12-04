@@ -169,6 +169,9 @@ async function seed(context){
       data:{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD}});
     assert.equal(login.status(),200);
     assert.equal((await guest.request.get(path)).status(),403);
+    const {rows:[group]}=await pool.query("select id from contratos where codigo_contrato='CUENTAS-UI-001'");
+    const simulationPath=base+'/api/admin/finanzas/contratos/'+group.id+'/simular-segundo-vencimiento';
+    assert.equal((await guest.request.get(simulationPath+'?fecha='+testYear+'-01-20')).status(),403);
   } finally { await guest.close(); }
  });
  await caso('Mora permite revisar los feriados guardados en el calendario del contrato',async()=>{
@@ -415,8 +418,25 @@ async function seed(context){
   const result=simulation.getByRole('status');
   await result.getByText('Pendiente de cuotas simulado',{exact:true}).waitFor();
   assert.match(await result.innerText(),/Recargo simulado\s+\$\s*0,00/);
-  await simulation.getByLabel('Fecha de simulación').fill(`${testYear}-01-20`);
-  await simulation.getByRole('button',{name:'Calcular simulación'}).click();
+  const simulationDate=simulation.getByLabel('Fecha de simulación');
+  const simulate=simulation.getByRole('button',{name:'Calcular simulación'});
+  await simulationDate.fill(`${testYear}-01-20`);
+  assert.equal(await result.innerText(),'');
+  let releaseSimulation;
+  const simulationDelay=new Promise(resolve=>{releaseSimulation=resolve;});
+  await page.route('**/api/admin/finanzas/contratos/*/simular-segundo-vencimiento?*',async route=>{
+    await simulationDelay;
+    await route.continue();
+  },{times:1});
+  await simulate.click();
+  try {
+    await result.getByText('Calculando…',{exact:true}).waitFor();
+    await simulationDate.fill(`${testYear}-01-21`);
+  } finally {releaseSimulation();}
+  await simulation.locator('button:enabled').waitFor();
+  assert.equal(await result.innerText(),'');
+  await simulationDate.fill(`${testYear}-01-20`);
+  await simulate.click();
   await result.getByText(/85,21/).waitFor();
   assert.match(await result.innerText(),/Recargo simulado\s+\$\s*0,20/);
   const group=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
@@ -432,6 +452,12 @@ async function seed(context){
     pasajeroId:other.id,fecha:`${testYear}-01-25`,medio:'efectivo',monto:'125',concepto:'Saldo a favor ficticio'},'admin');
   await page.reload();
   await page.getByText(/Cobros sin imputar a cuotas: .*125,00/).waitFor();
+  await page.getByText('Simular segundo vencimiento del grupo',{exact:true}).click();
+  await simulationDate.fill(`${testYear}-01-20`);
+  await simulate.click();
+  await result.getByText(/205,41/).waitFor();
+  assert.match(await result.innerText(),/Cuotas con recargo simulado\s+2/);
+  assert.match(await result.innerText(),/Recargo simulado\s+\$\s*0,40/);
   const updatedGroup=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
   assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00";"125,00"'));

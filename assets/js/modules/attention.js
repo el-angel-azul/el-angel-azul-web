@@ -358,22 +358,37 @@
             ];
           },'cuenta-grupal.csv');
           const simulation=content.querySelector('[data-group-simulation]');
-          if(simulation) simulation.onsubmit=async event=>{
-            event.preventDefault();
+          if(simulation) {
             const button=simulation.querySelector('button');
             const result=simulation.querySelector('[role="status"]');
-            button.disabled=true;
-            result.textContent='Calculando…';
-            try {
-              const query=new URLSearchParams({fecha:simulation.elements.fecha.value});
-              const data=await request('/api/admin/finanzas/contratos/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
-              result.innerHTML=dl([['Cuotas con recargo simulado',String(data.cuotas_con_recargo)],
-                ['Pendiente de cuotas',money(data.principal_centavos)],
-                ['Recargo simulado',money(data.recargo_centavos)],
-                ['Pendiente de cuotas simulado',money(data.pendiente_proyectado_centavos)]]);
-            } catch(error) { result.textContent=error.message; }
-            finally {button.disabled=false;}
-          };
+            const dateInput=simulation.elements.fecha;
+            let revision=0;
+            dateInput.oninput=()=>{
+              revision++;
+              result.replaceChildren();
+            };
+            simulation.onsubmit=async event=>{
+              event.preventDefault();
+              if(button.disabled) return;
+              const renderedRevision=++revision;
+              const simulatedDate=dateInput.value;
+              const isCurrent=()=>active()&&simulation.isConnected&&renderedRevision===revision;
+              button.disabled=true;
+              result.textContent='Calculando…';
+              try {
+                const query=new URLSearchParams({fecha:simulatedDate});
+                const data=await request('/api/admin/finanzas/contratos/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
+                if(!isCurrent()) return;
+                result.innerHTML=dl([['Fecha evaluada',date(simulatedDate)],
+                  ['Cuotas con recargo simulado',String(data.cuotas_con_recargo)],
+                  ['Pendiente de cuotas',money(data.principal_centavos)],
+                  ['Recargo simulado',money(data.recargo_centavos)],
+                  ['Pendiente de cuotas simulado',money(data.pendiente_proyectado_centavos)]]);
+              } catch(error) {
+                if(isCurrent()) result.textContent=error.message;
+              } finally {button.disabled=false;}
+            };
+          }
           const documents=content.querySelector('[data-group-documents]');
           if (documents) documents.parentElement.ontoggle=()=>{
             if (!documents.parentElement.open || documents.childElementCount) return;

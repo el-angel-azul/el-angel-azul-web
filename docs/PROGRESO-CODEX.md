@@ -1294,3 +1294,10 @@ quedó con ambas comprobaciones aprobadas para la revisión `92fcced`.
 La [comprobación de código](https://github.com/el-angel-azul/el-angel-azul-web/actions/runs/47422183796)
 y la [regresión de navegador en Linux](https://github.com/el-angel-azul/el-angel-azul-web/actions/runs/47422183747)
 verificaron la rama con el recorrido y las pruebas bancarias actualizadas.
+
+La simulación grupal del segundo vencimiento muestra la fecha evaluada
+y descarta resultados si se cambia esa fecha durante la consulta.
+Chromium y PostgreSQL temporal comprobaron dos cuentas y un crédito
+sin imputar: $0,40 de recargo simulado, con el saldo y el crédito
+vigentes en columnas separadas del CSV. Caja recibió 403 al intentar
+consultar la simulación administrativa.
