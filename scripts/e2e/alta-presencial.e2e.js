@@ -356,6 +356,24 @@ async function run(){
     await review.locator('[name="familiaConfirmo"]').check();
     await review.getByRole('button',{name:'Guardar revisión'}).click();
     await page.getByRole('link',{name:'Abrir pasajero'}).click();
+    const approvedPassengerId=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
+    assert.ok(approvedPassengerId);
+    const passengerTabs=page.getByRole('navigation',{name:'Información del pasajero'});
+    await passengerTabs.getByRole('link',{name:'Resumen',exact:true}).click();
+    const passengerSummary=page.locator('section').filter({has:page.getByRole('heading',{name:'Resumen del pasajero'})});
+    await passengerSummary.getByText('66727',{exact:true}).waitFor();
+    await passengerSummary.getByText('Aprobada',{exact:true}).waitFor();
+    await passengerSummary.getByText('Saldo vigente',{exact:true}).waitFor();
+    assert.equal(await passengerTabs.getByRole('link',{name:'Resumen',exact:true}).getAttribute('aria-current'),'page');
+    await page.reload();
+    await passengerSummary.getByText('66727',{exact:true}).waitFor();
+    for(const name of ['Datos y tutor','Contrato e inscripción','Chequera y pagos','Documentación','Ficha médica',
+      'Seguimiento','Refinanciación','Baja']) {
+      const target=await passengerTabs.getByRole('link',{name,exact:true}).getAttribute('href');
+      assert.equal(new URLSearchParams(target.split('?')[1]).get('id'),approvedPassengerId);
+    }
+    assert.equal(await passengerTabs.getByRole('link',{name:'Acceso a Mi viaje'}).count(),0);
+    console.log('ok | El resumen y las pestañas conservan el mismo pasajero y sus permisos');
     await page.getByRole('link',{name:'Contrato e inscripción'}).click();
     await page.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
     await page.getByRole('row').filter({hasText:'Presencial'}).getByRole('cell',{name:'Aprobada'}).waitFor();
