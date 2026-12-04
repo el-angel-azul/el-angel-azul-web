@@ -37,3 +37,35 @@ test('activar correo no recupera fichas sin configurar, errores, envíos confirm
   assert.equal(resend.email_error, "Error de reenvío");
  } finally {await pool.close();}
 });
+
+test("la recuperación recorre más de 25 fichas y usa una clave estable por ficha", async (t) => {
+  const { recuperarCorreosPendientes } = require("../server").__test;
+  const email = require("../lib/email");
+  const pdf = require("../lib/ficha-pdf");
+  const fichas = Array.from({ length: 27 }, (_, index) => ({ id: String(index + 1) }));
+  const resultados = new Map();
+  const claves = [];
+
+  t.mock.method(db, "listFichaEmailsPendientes", async (limit, after) => {
+    const offset = after ? Number(after.id) : 0;
+    return fichas.slice(offset, offset + limit);
+  });
+  t.mock.method(db, "listFichasAdmin", async (id) => [{ id }]);
+  t.mock.method(db, "setFichaEmailResultado", async (id, { estado }) => {
+    resultados.set(id, estado);
+  });
+  t.mock.method(pdf, "generarPdfFicha", async () => Buffer.from("%PDF"));
+  t.mock.method(email, "correoConfigurado", () => true);
+  t.mock.method(email, "enviarCorreoFicha", async ({ id }, _pdf, { idempotencyKey }) => {
+    claves.push(idempotencyKey);
+    if (id === "25") throw new Error("Falla simulada");
+  });
+  t.mock.method(console, "error", () => {});
+
+  await recuperarCorreosPendientes();
+
+  assert.deepEqual(claves, fichas.map(({ id }) => `ficha-${id}`));
+  assert.equal(resultados.size, 27);
+  assert.equal(resultados.get("25"), "error");
+  assert.equal(resultados.get("27"), "enviado");
+});

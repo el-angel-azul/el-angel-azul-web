@@ -1317,3 +1317,8 @@ La recuperación al iniciar recorre los pendientes recientes en lotes de
 25. La prueba de persistencia verificó que dos fichas con la misma fecha
 se recorren sin repetir ni omitir filas. La ventana y los estados de
 recuperación siguen cubiertos por las siete pruebas locales de correo.
+
+La prueba del recuperador completo simuló 27 fichas. Un error en la
+última ficha del primer lote no interrumpió el segundo lote. El proveedor
+simulado recibió una clave estable por ficha, en el orden esperado.
+Pasaron las ocho pruebas del correo.
