@@ -1100,7 +1100,8 @@ const MAX_FICHA_BODY_BYTES = 400_000;
 // resultado queda en fichas_adhesion.email_estado para verlo en el admin.
 // El PDF espera la firma como data URL: si está en Storage se descarga acá.
 async function conFirmaEmbebida(fila,signatureReader=storage) {
-  const bytes = await signatureReader.bytesFirma(fila.firma_data_url);
+  const bytes = await signatureReader.bytesFirma(fila.firma_data_url,{bucket:fila.firma_bucket});
+  delete fila.firma_bucket;
   fila.firma_data_url = bytes ? `data:image/png;base64,${bytes.toString("base64")}` : "";
   return fila;
 }
@@ -1118,7 +1119,7 @@ async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false, signat
       await db.setFichaEmailResultado(id, { estado: "sin_configurar", reenvio });
       return;
     }
-    const [fila] = await db.listFichasAdmin(id);
+    const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
     if (!fila) return;
     await conFirmaEmbebida(fila,signatureReader);
     const pdf = await fichaPdf.generarPdfFicha(fila);
@@ -1285,7 +1286,7 @@ async function handleAdminFicha(req, res, url,signatureReader=storage) {
     return true;
   }
   if (accion === "pdf" && req.method === "GET") {
-    const [fila] = await db.listFichasAdmin(id);
+    const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
     if (!fila) {
       json(res, 404, { ok: false, error: "Ficha no encontrada." });
       return true;
@@ -1301,8 +1302,8 @@ async function handleAdminFicha(req, res, url,signatureReader=storage) {
     return true;
   }
   if (accion === "firma" && req.method === "GET") {
-    const [fila] = await db.listFichasAdmin(id);
-    const bytes = fila && await signatureReader.bytesFirma(fila.firma_data_url);
+    const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
+    const bytes = fila && await signatureReader.bytesFirma(fila.firma_data_url,{bucket:fila.firma_bucket});
     if (!bytes) {
       json(res, 404, { ok: false, error: "Firma no encontrada." });
       return true;
@@ -1317,7 +1318,7 @@ async function handleAdminFicha(req, res, url,signatureReader=storage) {
       const result=await fichaEmailResend.resend(id,await readJsonBody(req,2000),currentAdminSession(req).user,{
         configured:()=>email.correoConfigurado(),
         prepare:async enabled=>{
-          const [fila]=await db.listFichasAdmin(id);
+          const [fila]=await db.listFichasAdmin(id,{includeFirmaMetadata:true});
           if(!fila) throw Object.assign(new Error('Ficha no encontrada.'),{statusCode:404});
           if(!enabled) return {hash:null};
           await conFirmaEmbebida(fila,signatureReader);
@@ -1619,7 +1620,7 @@ async function handlePassengerPortal(req,res,url,signatureReader=storage) {
       if(resource[2]==="solicitudes")return json(res,200,{ok:true,solicitudes:await passengerPortal.requests(identity,resource[1])});
       if(resource[2]==="chequera.pdf")return sendBooklet(req,res,await passengerPortal.booklet(identity,resource[1]));
       if(resource[2]==="pagos")return json(res,200,{ok:true,pagos:await passengerPortal.payments(identity,resource[1])});
-      const id=await passengerPortal.fichaId(identity,resource[1]);const [row]=await db.listFichasAdmin(id);
+      const id=await passengerPortal.fichaId(identity,resource[1]);const [row]=await db.listFichasAdmin(id,{includeFirmaMetadata:true});
       if(!row)return json(res,404,{ok:false,error:"Ficha no encontrada."});
       const pdf=await fichaPdf.generarPdfFicha(await conFirmaEmbebida(row,signatureReader));
       res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="${fichaPdf.nombreArchivoPdf(row)}"`,"Cache-Control":"no-store",...securityHeaders(req)});return res.end(Buffer.from(pdf));

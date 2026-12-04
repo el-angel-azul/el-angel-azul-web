@@ -68,3 +68,30 @@ test('paquete v2 y dev restaurado sirven la misma firma y PDF sin sembrar/migrar
  assert.deepEqual(fs.readFileSync(file),exported.bytes);assert.equal(signatureBefore,fixture.path);
  assert.equal((await pool.query('select firma_storage_path from fichas_adhesion where id=$1',[fixture.first.ficha_id])).rows[0].firma_storage_path,fixture.path);assert.equal(network,0);
 });
+
+test('metadato opt-in no cambia DTO, versión ni JSON del panel; bucket contradictorio o ausente bloquea firma y PDF antes de leer objetos',async()=>{
+ const [normal]=await db.listFichasAdmin(fixture.first.ficha_id);
+ const [internal]=await db.listFichasAdmin(fixture.first.ficha_id,{includeFirmaMetadata:true});
+ const {firma_bucket,...expected}=internal;assert.equal(firma_bucket,'fichas');assert.deepEqual(normal,expected);assert.equal(Object.hasOwn(normal,'firma_bucket'),false);
+ assert.equal(require('../lib/admin-write').version(normal),require('../lib/admin-write').version(expected));
+ const response=await request(origin,'/api/google-sheets?sheet=FICHAS_ADHESION');assert.equal(response.status,200);const data=await response.json();
+ assert.equal(data.rows.find(row=>row.id===fixture.first.ficha_id)._version,require('../lib/admin-write').version(normal));
+ assert.equal(data.rows.some(row=>Object.hasOwn(row,'firma_bucket')),false);
+ let reads=0;const reader=require('../lib/storage').createLocalSignatureReader({get:async()=>{reads++;return fixture.png;}});
+ for(const options of [undefined,{}, {bucket:'firmas'},{bucket:null}])await assert.rejects(reader.bytesFirma(fixture.path,options),error=>error.statusCode===502);
+ assert.equal(reads,0);assert.deepEqual(await reader.bytesFirma(fixture.path,{bucket:'fichas'}),fixture.png);assert.equal(reads,1);
+ assert.deepEqual(await reader.bytesFirma(require('./helpers/ficha-ficticia')({}).firma),fixture.alternatePng);
+ const objects=storage.entries(),route='/api/admin/fichas/'+fixture.first.ficha_id;
+ try {
+  await pool.query("update fichas_adhesion set firma_bucket='firmas' where id=$1",[fixture.first.ficha_id]);
+  for(const suffix of ['/firma','/pdf']){const rejected=await request(origin,route+suffix);assert.equal(rejected.status,502);assert.equal(rejected.headers.get('content-type'),'application/json; charset=utf-8');assert.doesNotMatch(await rejected.text(),/firmas\/|sha256|base64/);}
+  assert.equal((await pool.query('select firma_bucket from fichas_adhesion where id=$1',[fixture.first.ficha_id])).rows[0].firma_bucket,'firmas');
+ }finally{await pool.query("update fichas_adhesion set firma_bucket='fichas' where id=$1",[fixture.first.ficha_id]);}
+ const copy=await require('./helpers/pglite-pool').crearPoolLocal({copia:await pool.copiaLocal()});
+ try {
+  await copy.query('alter table fichas_adhesion drop column firma_bucket');db.__test.setPool(copy);
+  for(const suffix of ['/firma','/pdf'])assert.equal((await request(origin,route+suffix)).status,502);
+  assert.equal((await copy.query("select to_jsonb(f)->>'firma_bucket' as bucket from fichas_adhesion f where id=$1",[fixture.first.ficha_id])).rows[0].bucket,null);
+ }finally{db.__test.setPool(pool);await copy.close();}
+ assert.deepEqual(storage.entries(),objects);assert.equal(network,0);
+});
