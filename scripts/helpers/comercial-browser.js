@@ -170,6 +170,37 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   const refused=await seller.context().request.post(origin+'/api/admin/comercial/contactos',{headers:{Origin:origin},data:{}});
   assert.equal(refused.status(),403);
   console.log('ok | Comercial consulta los referentes del colegio dentro de la cartera asignada');
+  await admin.goto(origin+'/admin/#/admin/comercial');
+  await admin.getByText('Nueva oportunidad',{exact:true}).click();
+  await admin.locator('[data-school-search] input').fill('Otro colegio de contactos');
+  await admin.getByRole('button',{name:'Buscar en el padrón'}).click();
+  const assignment=admin.locator('[data-create]');
+  await assignment.getByLabel('Colegio').selectOption(otherSchool.id);
+  await assignment.getByLabel('Vendedor').selectOption('admin');
+  await assignment.getByLabel('Título').fill('Oportunidad ficticia para reasignar');
+  await assignment.getByLabel('Primer contacto').fill('Prueba de cambio de cartera.');
+  await assignment.getByRole('button',{name:'Crear oportunidad'}).click();
+  const title=admin.getByRole('heading',{name:'Oportunidad ficticia para reasignar'});
+  await title.waitFor();
+  const reassignmentUrl=admin.url();
+  const transfer=admin.locator('[data-activity]');
+  await transfer.locator('[name=tipo]').selectOption('asignacion');
+  await transfer.getByLabel('Vendedor').selectOption('agente3');
+  await transfer.locator('[name=detalle]').fill('Cambio de cartera autorizado.');
+  await transfer.getByRole('button',{name:'Guardar actividad'}).click();
+  await admin.getByText('Cambio de cartera autorizado.',{exact:true}).waitFor();
+  await seller.goto(reassignmentUrl);
+  await seller.getByRole('heading',{name:'Oportunidad ficticia para reasignar'}).waitFor();
+  assert.equal(await seller.locator('[data-activity] option[value=asignacion]').count(),0);
+
+  await admin.goto(origin+'/admin/#/admin/comercial?vista=reportes&seccion=vendedores');
+  await admin.getByRole('heading',{name:'Vendedores',exact:true}).waitFor();
+  await admin.locator('form.at-search select[name=vendedor]').selectOption('agente3');
+  await admin.getByRole('button',{name:'Filtrar',exact:true}).click();
+  await admin.waitForURL(/seccion=vendedores.*vendedor=agente3/);
+  const conversions=admin.getByRole('region',{name:'Conversión por vendedor'});
+  await conversions.getByRole('row',{name:/agente3 2 1 1 0/}).waitFor();
+  console.log('ok | Administración reasigna una oportunidad y el reporte refleja la cartera actualizada');
   assert.deepEqual(errors, []);
   console.log('ok | El cierre conserva el vínculo entre contrato y propuesta y aparece en reportes');
 }

@@ -859,3 +859,9 @@ Inicio estudiantil abre la conciliación con los filtros de transferencias estud
 La migración local 0069 vincula referentes al colegio del padrón. Se adoptó edición por Administración y consulta de Ventas limitada a colegios de su cartera. Chrome verificó alta, edición y exclusión de un contacto de otra cartera. El grupo ficticio volvió a completar el circuito en PostgreSQL temporal hasta el cierre del viaje.
 
 200 verificados, 46 parciales y 5 faltantes.
+
+### Asignación de vendedores y consulta de cartera
+
+Chrome verificó C-04 desde Comercial con una oportunidad ficticia. Administración la creó y reasignó, Ventas pudo abrirla según su nueva cartera y la opción de reasignar quedó reservada a Administración. El filtro de Vendedores conservó su ruta y el reporte mostró una oportunidad abierta y una ganada para la misma cuenta.
+
+201 verificados, 45 parciales y 5 faltantes.
