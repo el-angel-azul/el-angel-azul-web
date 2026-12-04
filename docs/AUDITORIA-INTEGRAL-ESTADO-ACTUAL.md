@@ -603,3 +603,13 @@ guardó dos cuotas que suman exactamente el total, firmó el contrato y
 confirmó una cuenta nueva con la misma financiación. La cuenta previa
 conservó su importe. F-01 queda verificado. La matriz mantiene los 251
 requisitos y pasa a 170 verificados, 75 parciales y 6 faltantes.
+
+### Anticipo de la cuenta estudiantil
+
+En el mismo grupo ficticio, el plan autorizado incluyó una primera
+cuota identificada como anticipo. Caja la cobró antes del vencimiento,
+emitió el recibo y la imputó. La chequera mostró esa cuota pagada y el
+saldo restante exacto. El arqueo y el cierre del viaje volvieron a pasar.
+F-07 queda verificado. Las restricciones de pagos anticipados por plan
+siguen pendientes en G-11. La matriz queda en 171 verificados, 74
+parciales y 6 faltantes.

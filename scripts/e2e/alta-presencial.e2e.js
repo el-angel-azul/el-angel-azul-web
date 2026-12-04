@@ -99,8 +99,9 @@ async function run(){
     const {planes:verifiedPlans}=await (await setup.request.get(origin+'/api/admin/finanzas/planes')).json();
     assert.equal(verifiedPlans.find(plan=>plan.id===plans.get(2).id).precio_propuesta_centavos,'148800025');
     assert.equal(verifiedPlans.find(plan=>plan.id===plans.get(2).id).total_centavos,'135000000');
-    await editor.locator('[name="monto_0"]').fill('744000.12');
-    await editor.locator('[name="monto_1"]').fill('744000.13');
+    await editor.getByLabel('Concepto de la primera cuota').fill('Anticipo');
+    await editor.locator('[name="monto_0"]').fill('100');
+    await editor.locator('[name="monto_1"]').fill('1487900.25');
     await editor.getByRole('button',{name:'Guardar condiciones del plan'}).click();
     await editor.getByText('Condiciones guardadas.',{exact:false}).waitFor();
     const {rows:[oldAccount]}=await pool.query(`select a.total_centavos::text
@@ -289,7 +290,7 @@ async function run(){
     const chosenAccount=await require('../../lib/student-accounts').summary(approved.pasajero_id);
     assert.equal(chosenAccount.cuenta.total_centavos,signedPlans.get(chosenPlanId).total_centavos);
     assert.equal(chosenAccount.cuenta.total_centavos,'148800025');
-    assert.deepEqual(chosenAccount.cuotas.map(row=>row.monto_centavos),['74400012','74400013']);
+    assert.deepEqual(chosenAccount.cuotas.map(row=>row.monto_centavos),['10000','148790025']);
     const booklet=page.getByRole('link',{name:'Descargar chequera en PDF'});
     const bookletPath=await booklet.getAttribute('href');
     const downloadBooklet=page.waitForEvent('download');
@@ -323,6 +324,11 @@ async function run(){
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
     const payment=cashPage.locator('[data-collect]');
+    const advance=chosenAccount.cuotas[0];
+    assert.equal(advance.concepto,'Anticipo');
+    const beforeFirstDue=new Date(advance.vencimiento+'T12:00:00Z');
+    beforeFirstDue.setUTCDate(beforeFirstDue.getUTCDate()-1);
+    await payment.getByLabel('Fecha',{exact:true}).fill(beforeFirstDue.toISOString().slice(0,10));
     await payment.getByLabel('Importe recibido').fill('100');
     await payment.getByLabel('Concepto').fill('Primer cobro de alta presencial');
     await payment.getByRole('button',{name:'Guardar'}).click();
@@ -332,6 +338,21 @@ async function run(){
     assert.equal(pdf.status(),200);
     const cashBytes=await pdf.body();
     assert.equal(cashBytes.subarray(0,5).toString(),'%PDF-');
+    const allocation=cashPage.locator('[data-allocate]');
+    const available=allocation.getByLabel('Cobro disponible');
+    await available.selectOption({label:await available.locator('option').filter({hasText:'Primer cobro de alta presencial'}).textContent()});
+    await allocation.locator('[name="cuotaId"]').selectOption(advance.id);
+    await allocation.getByLabel('Importe en pesos').fill('100');
+    const allocated=cashPage.waitForResponse(response=>response.url().endsWith('/api/admin/finanzas/imputaciones'));
+    await allocation.getByRole('button',{name:'Guardar'}).click();
+    assert.equal((await allocated).status(),201);
+    const advancedAccount=await require('../../lib/student-accounts').summary(approved.pasajero_id);
+    assert.equal(advancedAccount.cuotas[0].estado,'pagada');
+    assert.equal(advancedAccount.cuotas[0].pendiente_centavos,'0');
+    assert.equal(advancedAccount.cuotas[1].pendiente_centavos,'148790025');
+    assert.equal(advancedAccount.saldo_centavos,'148790025');
+    assert.equal(advancedAccount.sin_imputar_centavos,'0');
+    console.log('ok | Caja cobra e imputa el anticipo antes de vencer y la chequera acredita la primera cuota');
     await page.reload();
     await page.getByText('Primer cobro de alta presencial',{exact:true}).waitFor();
     const closing=desk.locator('[data-cash-action="/cerrar"]');
