@@ -1981,7 +1981,7 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
 }
 
 function createAppServer() {
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     res.req = req;
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     try {
@@ -2107,7 +2107,8 @@ function createAppServer() {
           medios_pago:paymentsLedger.MEDIOS,
           automatizaciones:{
             observaciones_mora:POSTGRES_MIGRATION_ENABLED && studentAccounts.automaticDelinquencyHistory(),
-            intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000
+            intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000,
+            ejecucion_mora:delinquencyObservationStatus(server)
           }
         });
       }
@@ -2270,28 +2271,50 @@ function createAppServer() {
       return json(res, status, { ok: false, error: message });
     }
   });
+  return server;
 }
 
 const MORA_OBSERVATION_INTERVAL_MS=15*60*1000;
 
+const delinquencyObservationRuns = new WeakMap();
+
+function delinquencyObservationStatus(server) {
+  const run = delinquencyObservationRuns.get(server);
+  return run ? {...run, resultado:run.resultado ? {...run.resultado} : null}
+    : {estado:'no_iniciado',inicio:null,fin:null,resultado:null,error_codigo:null};
+}
+
 function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION_ENABLED}={}) {
-  if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory()) return;
+  if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory() || delinquencyObservationRuns.has(server)) return;
+  const state={estado:'pendiente',inicio:null,fin:null,resultado:null,error_codigo:null};
+  delinquencyObservationRuns.set(server,state);
   let running=false;
   let stopped=false;
   const run=async()=>{
     if(running||stopped) return;
     running=true;
+    Object.assign(state,{estado:'ejecutando',inicio:new Date().toISOString(),fin:null,resultado:null,error_codigo:null});
     try {
       const result=await studentAccounts.observeDelinquency({shouldStop:()=>stopped});
-      if(result.errores) console.error("Observaciones de mora pendientes de reintento",result.errores);
+      const count=value=>Number.isSafeInteger(value)&&value>=0?value:0;
+      state.resultado={observados:count(result.observados),registrados:count(result.registrados),errores:count(result.errores)};
+      state.estado=stopped?'interrumpida':state.resultado.errores?'con_errores':'completada';
+      if(state.resultado.errores) console.error("Observaciones de mora pendientes de reintento",state.resultado.errores);
     } catch(error) {
+      state.estado=stopped?'interrumpida':'fallida';
+      state.error_codigo='OBSERVACION_FALLIDA';
       console.error("Error al registrar observaciones de mora",safeErrorForLog(error));
     } finally {
+      state.fin=new Date().toISOString();
       running=false;
     }
   };
   const timer=setInterval(run,MORA_OBSERVATION_INTERVAL_MS).unref();
-  server.once("close",()=>{stopped=true;clearInterval(timer);});
+  server.once("close",()=>{
+    stopped=true;
+    if(!running) state.estado='detenida';
+    clearInterval(timer);
+  });
   void run();
 }
 
@@ -2317,6 +2340,7 @@ module.exports = {
     safeErrorForLog,
     recuperarCorreosPendientes,
     startDelinquencyObservations,
+    delinquencyObservationStatus,
     clientIp,
     readBody,
     proxyHops

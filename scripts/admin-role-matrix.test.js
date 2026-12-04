@@ -60,7 +60,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
           operacion:{contratos_activos:0,numeracion_clientes:false,numeracion_grupal:null,contratos_numerados:0,contratos_con_calendario:0},
           entorno:'pruebas',sesion_horas:8,cuentas_habilitadas:6,correo_configurado:false,firmas_configuradas:false,
           medios_pago:['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'],
-          automatizaciones:{observaciones_mora:false,intervalo_mora_minutos:15}
+          automatizaciones:{observaciones_mora:false,intervalo_mora_minutos:15,ejecucion_mora:{estado:"no_iniciado",inicio:null,fin:null,resultado:null,error_codigo:null}}
         });
       }
       const audit='/api/admin/auditoria?entidad=Ficha+medica&registro='+record;

@@ -3234,7 +3234,10 @@
               ${view==="medios-pago"?`<article><h3>Medios de pago</h3><p>Opciones disponibles al registrar cobros en Caja.</p>
                 <ul data-system-payment-means aria-live="polite"></ul><a href="#/admin/caja?seccion=cobranzas">Abrir cobranzas en Caja</a></article>`:""}
               <article><small>Observación automática de mora</small><strong data-system-field="observaciones-mora">—</strong>
-                <small data-system-field="intervalo-mora"></small><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
+                <small data-system-field="intervalo-mora"></small>
+                <span data-system-field="ejecucion-mora" role="status"></span>
+                <p data-system-field="fecha-mora"></p><p data-system-field="resultado-mora"></p>
+                <p>El diagnóstico corresponde a esta instancia y se reinicia con el servidor. El historial de mora se conserva.</p><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
@@ -3309,6 +3312,18 @@
           const observations=data.automatizaciones;
           field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
           field("intervalo-mora",observations?.observaciones_mora?`Cada ${observations.intervalo_mora_minutos} minutos`:"");
+          const execution=observations?.ejecucion_mora;
+          const executionLabels={no_iniciado:"Sin ejecución registrada",pendiente:"Esperando ejecución",ejecutando:"En ejecución",
+            completada:"Última ejecución completada",con_errores:"Última ejecución con errores; se reintentará",
+            fallida:"No se pudo completar la última ejecución; se reintentará",interrumpida:"Ejecución interrumpida",detenida:"Proceso detenido"};
+          field("ejecucion-mora",executionLabels[execution?.estado]||"Sin ejecución registrada");
+          const executionDate=value=>{
+            const date=new Date(value);
+            return value&&!Number.isNaN(date.getTime())?date.toLocaleString("es-AR",{timeZone:"America/Argentina/Cordoba"}):"";
+          };
+          field("fecha-mora",execution?.inicio?`Inicio: ${executionDate(execution.inicio)}${execution.fin?` · Fin: ${executionDate(execution.fin)}`:""}`:"");
+          const outcome=execution?.resultado;
+          field("resultado-mora",outcome?`Observados: ${outcome.observados} · Registrados: ${outcome.registrados} · Errores: ${outcome.errores}`:"");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
           const paymentMeans=system.querySelector("[data-system-payment-means]");
           if(paymentMeans) {
