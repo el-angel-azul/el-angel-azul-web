@@ -58,3 +58,21 @@ test('la auditoría conserva los 251 requisitos y los estados coinciden con el r
     if (status !== 'COMPLETA Y VERIFICADA') assert.ok(tasks.has(id), id + ' sin seguimiento');
   }
 });
+
+test('cada pendiente conserva estado, avance técnico y prerrequisito en el mapa completo',()=>{
+  const current=matrix('AUDITORIA-MATRIZ.md');
+  const pending=[...current].filter(([,row])=>row.status!=='COMPLETA Y VERIFICADA').map(([id])=>id);
+  const mapped=new Set();
+  for(const line of rows('PENDIENTES-Y-PRERREQUISITOS.md')) {
+    if(!/^\| [A-Z]-\d{2} \|/.test(line)) continue;
+    const cells=line.split('|').slice(1,-1).map(cell=>cell.trim());
+    const [id,,status,technical,prerequisite]=cells;
+    assert.equal(mapped.has(id),false,id+' duplicado en prerrequisitos');
+    assert.ok(current.has(id),id+' no existe en la matriz');
+    assert.equal(status,current.get(id).status,id+' estado divergente en prerrequisitos');
+    assert.ok(technical.length>0,id+' sin avance técnico registrado');
+    assert.ok(prerequisite.length>0,id+' sin decisión o insumo pendiente');
+    mapped.add(id);
+  }
+  assert.deepEqual([...mapped].sort(),pending.sort());
+});
