@@ -197,7 +197,7 @@ La evidencia enlaza las áreas del código y las suites que las cubren. La verif
 | Pérdida del precio congelado | NO IMPLEMENTADA | — | — | — | Sin circuito identificado | Sin prueba específica acreditada | c3b40e2 · inspección del área | La suspensión de viaje no reemplaza el precio contractual |
 | Pérdida de reserva | NO IMPLEMENTADA | — | — | — | Sin circuito identificado | Sin prueba específica acreditada | c3b40e2 · inspección del área | La suspensión de viaje no cancela una reserva contractual de manera autónoma |
 | Reglas configurables | PARCIAL | /admin/atencion?vista=mora | lib/student-delinquency.js; lib/student-accounts.js | 0028, 0050 · reglas_mora_contrato, rehabilitaciones_viaje | Circuito parcial | atencion-mora; student-delinquency.test.js | c3b40e2 · referencias del área | Completar el alcance y comprobar el circuito completo |
-| Historial de cambios de estado | IMPLEMENTADA SIN VERIFICAR | /admin/atencion?vista=mora | lib/student-delinquency.js; lib/student-accounts.js | 0028, 0050 · reglas_mora_contrato, rehabilitaciones_viaje | Código del área | Sin prueba específica acreditada | c3b40e2 · referencias del área | Verificación funcional específica |
+| Historial de cambios de estado | PARCIAL | /admin/atencion?vista=mora | lib/student-delinquency.js; lib/student-accounts.js | 0028, 0050 · reglas_mora_contrato, rehabilitaciones_viaje | Código del área | API de Atención y panel de Chequera y pagos | student-delinquency.test.js | Rehabilitaciones verificadas en local. Pendiente historial de transiciones automáticas. |
 
 ## K. Refinanciaciones
 

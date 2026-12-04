@@ -123,6 +123,12 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     await accounts.rehabilitate(pax[0],{motivo:'Nueva acreditación comprobada'},'admin');
 
+    const records=(await attention.passenger(pax[0])).rehabilitaciones;
+    assert.deepEqual(records.map(({actor,motivo,hasta_incumplimiento})=>({actor,motivo,hasta_incumplimiento})),[
+      {actor:'admin',motivo:'Nueva acreditación comprobada',hasta_incumplimiento:'2024-06-19'},
+      {actor:'admin',motivo:'Cuotas vencidas verificadas',hasta_incumplimiento:'2024-06-19'}
+    ]);
+    assert.deepEqual((await attention.passenger(pax[1])).rehabilitaciones,[]);
     await allocate(pax[1],await pay(pax[1],'2024-06-18'));
     assert.equal((await accounts.summary(pax[1])).mora.estado,'al_dia');
     await require('../lib/contract-information').save(contract.id,{revision:0,requisitos:['autorizacion'],avisos:[]},'admin');

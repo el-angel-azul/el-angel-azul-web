@@ -76,6 +76,14 @@ async function run(){
     const notice=chequera.locator('.at-notice').filter({hasText:'Saldo de cuotas vencidas'});
     await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     assert.match(await notice.innerText(),/248[.\s]000/);
+    await pool.query(`insert into rehabilitaciones_viaje(pasajero_id,hasta_incumplimiento,actor,motivo)
+      select p.id,'2024-06-19','caja1','Rehabilitación ficticia anterior'
+      from pasajeros p join personas x on x.id=p.persona_id where x.nombre='Bruno'`);
+    await page.reload();
+    await chequera.getByText('Rehabilitaciones registradas por Caja',{exact:true}).click();
+    const history=chequera.getByRole('row').filter({hasText:'Rehabilitación ficticia anterior'});
+    await history.getByText('caja1',{exact:true}).waitFor();
+    assert.equal(await history.count(),1);
     await pool.query('delete from reglas_mora_contrato');
     await page.reload();
     await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();

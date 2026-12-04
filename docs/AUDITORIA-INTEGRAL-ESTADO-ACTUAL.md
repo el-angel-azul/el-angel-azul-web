@@ -347,3 +347,11 @@ El panel de Liberados muestra cuántos pasajeros están suspendidos por mora o e
 En Atención también se comprobó que la cola distingue suspensión y
 rehabilitación pendiente, y retira el caso cuando Caja lo rehabilita (J-08).
 La matriz queda en 145 verificadas, 10 sin verificar, 87 parciales y 9 faltantes.
+
+### Historial de rehabilitaciones en Atención
+
+Chequera y pagos muestra fecha, usuario, motivo y el incumplimiento
+cubierto por cada rehabilitación de Caja. La prueba simula dos
+rehabilitaciones tras anular y reponer un cobro y verifica el historial
+individual. Queda pendiente registrar las transiciones automáticas (J-12).
+La matriz queda en 145 verificadas, 9 sin verificar, 88 parciales y 9 faltantes.
