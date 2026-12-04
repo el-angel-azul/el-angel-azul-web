@@ -191,6 +191,23 @@ async function run(){
     const pdfDocument=await require('pdf-lib').PDFDocument.load(pdfBytes);
     assert.equal(pdfDocument.getTitle(),'Liquidación de baja aprobada');
     assert.equal(pdfDocument.getPageCount(),1);
+    function statementText(document) {
+      const {decodePDFRawStream}=require('pdf-lib');
+      const contents=document.getPage(0).node.Contents();
+      return contents.asArray().flatMap(ref=>{
+        const operators=Buffer.from(decodePDFRawStream(document.context.lookup(ref)).decode()).toString();
+        return [...operators.matchAll(/<([0-9A-F]+)> Tj/g)].map(match=>Buffer.from(match[1],'hex').toString('latin1'));
+      }).join(' ');
+    }
+    assert.match(statementText(pdfDocument),/Días corridos desde la salida hasta la solicitud: 5/);
+    const secondDownload=attention.waitForEvent('download');
+    await attention.getByRole('link',{name:'Descargar liquidación aprobada · revisión 2'}).click();
+    const secondPdf=await secondDownload;
+    assert.equal(secondPdf.suggestedFilename(),'liquidacion-baja-r2.pdf');
+    const secondBytes=fs.readFileSync(await secondPdf.path());
+    const secondDocument=await require('pdf-lib').PDFDocument.load(secondBytes);
+    assert.match(statementText(secondDocument),/Días corridos desde la solicitud hasta la salida: 45/);
+    if(process.env.E2E_SCREENSHOTS) fs.writeFileSync(process.env.E2E_SCREENSHOTS+'/liquidacion-baja-r2.pdf',secondBytes);
     const revisionHref=await revisionLink.getAttribute('href');
     const swapped=revisionHref.replace(passenger.id,suspended.id);
     assert.equal((await attention.context().request.get(origin+swapped)).status(),404);

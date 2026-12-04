@@ -1039,3 +1039,8 @@ La copia anterior y sus procesos permanecen disponibles.
 ### Fecha de salida conservada por revisión de baja
 
 0076 conserva la salida programada y los días corridos desde la solicitud al preparar cada liquidación. Una prueba reprogramó el viaje entre dos revisiones y corroboró ambos valores sin reescribir el historial. Pasaron Bajas y el circuito integral en Chromium y PostgreSQL temporal, además de la restauración de una liquidación previa. La regla de cálculo comercial sigue pendiente de validación.
+
+El PDF aprobado usa la fecha guardada en su propia revisión. La prueba
+descargó ambas revisiones del mismo caso y comprobó los textos de cinco
+días después de la salida y 45 días antes de la salida, respectivamente.
+Se revisó el render de ambos archivos ficticios.
