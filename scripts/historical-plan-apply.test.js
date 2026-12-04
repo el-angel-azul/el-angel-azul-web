@@ -86,6 +86,14 @@ test('replay usa snapshot y vínculo creado, sin condiciones actuales ni reasign
     await pool.query("update contratos set estado='inactivo' where id=$1",[passenger.contrato_id]);
     const before=await counts(pool);
     assert.equal((await apply(pool,normalized)).reaplicado,true);assert.deepEqual(await counts(pool),before);
+    await pool.query('update planes_pago set activo=true where id=$1',[account.plan_id]);
+    await assert.rejects(apply(pool,normalized),/snapshot del lote/);
+    assert.equal((await pool.query('select activo from planes_pago where id=$1',[account.plan_id])).rows[0].activo,true);
+    assert.deepEqual(await counts(pool),before);
+    await pool.query('update planes_pago set activo=false where id=$1',[account.plan_id]);
+    const inactivePlan=(await pool.query('select * from planes_pago where id=$1',[account.plan_id])).rows;
+    assert.equal((await apply(pool,normalized)).reaplicado,true);
+    assert.deepEqual((await pool.query('select * from planes_pago where id=$1',[account.plan_id])).rows,inactivePlan);
     assert.deepEqual((await pool.query('select * from cuentas_pasajeros')).rows,[account]);
     assert.equal((await pool.query('select plan_pago_id from pasajeros where id=$1',[passenger.id])).rows[0].plan_pago_id,account.plan_id);
     for(const field of ['plan_nombre','condiciones','referencia']) {

@@ -103,7 +103,8 @@ async function prepareHistoricalPlan(client,row,tables,lote,{soloLectura=false}=
   if(soloLectura) {
     const {rows}=await client.query(`select p.plan_pago_id,p.grupo_id,p.viaje_id,c.grupo_id as contrato_grupo,
       c.viaje_id as contrato_viaje,g.viaje_id as grupo_viaje,g.legacy_id as grupo_codigo,v.legacy_id as viaje_codigo,
-      a.plan_id,a.plan_version,a.plan_nombre,a.total_centavos::text,a.moneda,a.cronograma,a.condiciones
+      a.plan_id,a.plan_version,a.plan_nombre,a.total_centavos::text,a.moneda,a.cronograma,a.condiciones,
+      historico.activo as plan_historico_activo
       from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
       join grupos g on g.id=p.grupo_id join viajes v on v.id=p.viaje_id
       join cuentas_pasajeros a on a.pasajero_id=p.id
@@ -111,7 +112,7 @@ async function prepareHistoricalPlan(client,row,tables,lote,{soloLectura=false}=
       where c.codigo_contrato=$1 and pe.tipo_documento='DNI' and pe.numero_documento=$2 and a.plan_id=$3`,
       [row.contrato_codigo,row.pasajero_dni,planId]);
     const stored=rows[0];
-    if(rows.length!==1||stored.plan_pago_id!==planId||stored.grupo_id!==stored.contrato_grupo||
+    if(rows.length!==1||stored.plan_historico_activo!==false||stored.plan_pago_id!==planId||stored.grupo_id!==stored.contrato_grupo||
       stored.viaje_id!==stored.contrato_viaje||stored.grupo_viaje!==stored.viaje_id||
       ![stored.grupo_id,stored.grupo_codigo].includes(row.grupo_codigo)||
       ![stored.viaje_id,stored.viaje_codigo].includes(row.viaje_codigo)||stored.plan_version!==metadata.version||
