@@ -52,6 +52,13 @@ async function run(){
       from contratos c join grupos g on g.id=c.grupo_id
       where c.codigo_contrato='66727' and g.colegio_id=$1`,[schoolId]);
     assert.equal(created.viaje_id,productId);
+    const duplicateId='demo-vcp-duplicado';
+    const duplicate=await post('/api/google-sheets',{sheet:'CONTRATOS',rows:[
+      {id:duplicateId,grupo_id:'demo-vcp-grupo',codigo_contrato:'66727',estado:'Activo'}
+    ],expectedVersions:{[duplicateId]:null}});
+    assert.equal(duplicate.ok,false);
+    assert.equal((await pool.query("select count(*)::int as n from contratos where codigo_contrato='66727'")).rows[0].n,1);
+
     assert.equal((await pool.query('select count(*)::int as n from viajes')).rows[0].n,1);
     const plans=new Map();
     for(const cuotas of [2,6,12]) {
@@ -99,10 +106,15 @@ async function run(){
     });
     await post(signaturePath,signature,201);
     await post(signaturePath,signature);
+    await post(signaturePath,{...signature,servicios:'Cambio ficticio posterior'},409);
     const {rows:[signedSnapshot]}=await pool.query(
-      'select datos from condiciones_contratos_firmados where contrato_id=$1',[created.contrato_id]
+      'select datos,servicios,condiciones,fecha_firma::text from condiciones_contratos_firmados where contrato_id=$1',[created.contrato_id]
     );
     assert.equal(signedSnapshot.datos.viaje_id,productId);
+    assert.equal(signedSnapshot.fecha_firma,signature.fechaFirma);
+    assert.equal(signedSnapshot.condiciones,signature.condiciones);
+    assert.equal(signedSnapshot.servicios,signature.servicios);
+    assert.equal(signedSnapshot.datos.fecha_limite_pago,'2027-06-30');
     assert.equal(signedSnapshot.datos.suscriptores.length,2);
     assert.equal(signedSnapshot.datos.financiaciones.length,3);
     assert.ok(signedSnapshot.datos.propuesta_id);

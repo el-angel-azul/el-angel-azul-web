@@ -80,3 +80,11 @@ abrir las solicitudes autorizadas del contrato y ver su liquidación y
 referencia de devolución. El CSV grupal incluye los mismos totales.
 El circuito ficticio comprobó el cambio de pendiente a registrada sin
 duplicar el reintegro en el saldo grupal.
+
+### Integridad del contrato grupal
+
+El escenario de extremo a extremo rechaza un segundo contrato con el
+mismo código, verifica la fecha de firma y conserva servicios, condiciones
+y fecha límite de pago. El intento de reemplazar servicios después de la
+firma devuelve conflicto. Se cerraron D-05, D-07, D-08, D-09 y D-11 con
+evidencia local. Fecha de viaje y numeración histórica siguen abiertas.

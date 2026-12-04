@@ -296,3 +296,12 @@ solicitud autorizada y ve la referencia registrada por Caja. Las fórmulas
 históricas de retención permanecen pendientes de confirmar por contrato.
 La matriz queda en 136 verificadas, 21 sin verificar, 84 parciales y 10
 faltantes.
+
+### Verificación de la integridad contractual
+
+El mismo escenario de Chrome comprobó que no se duplica un contrato
+grupal por código, que conserva servicios, condiciones, fecha de firma
+y fecha límite pactada, y que se rechazan cambios sobre el registro
+firmado. Se consultó la instantánea persistida, además de ejecutar las
+rutas de firma y alta. La matriz queda en 141 verificadas, 16 sin
+verificar, 84 parciales y 10 faltantes.
