@@ -805,6 +805,12 @@ async function capture(page,name) {
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
   });
+  await caso('Reglas de negocio abre el editor existente de mora por contrato',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
+    await page.getByRole('link',{name:'Abrir reglas de mora por contrato'}).click();
+    await page.waitForURL(/admin\/pagos\?vista=reglas-mora/);
+    await page.locator('details[data-mora-config][open]').getByLabel('Contrato de la regla').waitFor();
+  });
   await caso('Medios de pago muestra las opciones que acepta Caja',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=medios-pago');
     const means=page.locator('[data-system-payment-means]');

@@ -1309,3 +1309,9 @@ del viaje. El recargo grupal permaneció en simulación.
 Cuentas en Chromium y PostgreSQL temporal aprobó los 23 casos.
 La simulación grupal rechazó una fecha de calendario inválida con 400
 y conservó los conteos de cuotas, cobros, imputaciones y eventos.
+
+### Acceso a reglas de mora desde Configuración
+
+Reglas de negocio abre el editor existente de mora por contrato.
+La suite del panel aprobó 87 escenarios en Chromium y PGlite con Excel disponible.
+A-09 conserva el estado parcial para los ajustes administrativos pendientes.

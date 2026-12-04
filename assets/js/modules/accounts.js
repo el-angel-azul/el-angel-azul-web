@@ -12,7 +12,7 @@
     catch (_) { throw Error('No recibimos la confirmación del servidor. Conservamos los datos: revisá la conexión y volvé a intentar.'); }
     const payload=await response.json();if(!response.ok || !payload.ok){const error=Error(payload.error || 'No pudimos consultar la cuenta. Volvé a intentar.');error.status=response.status;throw error;}return payload;
   }
-  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false,canRehabilitate=false}={}){
+  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false,openMoraRules=false,canRehabilitate=false}={}){
     if(!root)return;
     let plans=[],passengers=[],ticket=0;
     const notice=(node,error)=>{node.textContent=error.message||error;node.setAttribute('role',error instanceof Error?'alert':'status');node.classList.toggle('admin-form-error',error instanceof Error);if(error.status===401)onSessionLost();};
@@ -21,13 +21,13 @@
       const [p,pax]=await Promise.all([request('/api/admin/finanzas/planes'),request('/api/google-sheets?sheet=PASAJEROS')]);
       if(!root.isConnected)return;
       plans=p.planes;passengers=pax.rows;
-    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora,canRehabilitate});return;}
+    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora,openMoraRules,canRehabilitate});return;}
     if(initialPassenger)memory.passengerId=initialPassenger;
     const contracts = [...new Map(plans.map(plan=>[plan.contrato_id,plan.codigo_contrato])).entries()];
     root.innerHTML=`<h2>Planes, cuotas y saldos</h2><p>Configurá las condiciones acordadas y confirmá la cuenta de cada pasajero. Los cobros sin imputar reducen el saldo general; cada cuota se cancela al asignarle un pago.</p>
       <details class="admin-account-plans"><summary>Configurar importes y vencimientos de un plan</summary><p>Editar un plan cambia futuras cuentas. Las cuentas ya confirmadas conservan sus condiciones.</p>
       <label>Plan de pago<select data-account-plan><option value="">Elegí un plan</option>${plans.map(plan=>`<option value="${escape(plan.id)}">${escape(plan.nombre)} · Contrato ${escape(plan.codigo_contrato || 'sin código')}${plan.activo?'':' · Inactivo'}</option>`).join('')}</select></label><div data-account-plan-form></div></details>
-      ${canConfigureMora ? `<details data-mora-config><summary>Reglas de mora por contrato</summary>
+      ${canConfigureMora ? `<details data-mora-config${openMoraRules ? ' open' : ''}><summary>Reglas de mora por contrato</summary>
         <label>Contrato de la regla<select data-mora-contract><option value="">Elegí un contrato</option>
         ${contracts.map(([id,code])=>`<option value="${escape(id)}">${escape(code||id)}</option>`).join('')}</select></label>
         <div data-mora-rules></div></details>` : ''}
