@@ -52,6 +52,20 @@ async function run(){
       await portfolio.goto(origin+'/admin/#/admin/pagos?informe=cartera&q=66727');
       await portfolio.getByRole('link',{name:/con cuotas vencidas del contrato 66727/}).click();
       await portfolio.getByText(/Contrato seleccionado · 66727/).waitFor();
+      await portfolio.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+contract.contrato_id);
+      await portfolio.getByText('Simular segundo vencimiento del grupo',{exact:true}).click();
+      const simulation=portfolio.locator('[data-group-simulation]');
+      const simulatedDate='2027-03-20';
+      const expectedResponse=await manager.request.get(origin+'/api/admin/finanzas/contratos/'+contract.contrato_id+'/simular-segundo-vencimiento?fecha='+simulatedDate);
+      assert.equal(expectedResponse.status(),200);const expected=await expectedResponse.json();
+      await simulation.getByLabel('Fecha de simulación').fill(simulatedDate);
+      await simulation.getByRole('button',{name:'Calcular simulación'}).click();
+      await simulation.getByText('Pendiente de cuotas simulado',{exact:true}).waitFor();
+      const formatted=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format((BigInt(expected.pendiente_proyectado_centavos)/100n).toString()+'.'+String(BigInt(expected.pendiente_proyectado_centavos)%100n).padStart(2,'0'));
+      assert.equal(await simulation.locator('dt').filter({hasText:'Pendiente de cuotas simulado'}).locator('..').locator('dd').textContent(),formatted);
+      await simulation.getByLabel('Fecha de simulación').fill('2027-03-21');
+      assert.equal(await simulation.getByText('Pendiente de cuotas simulado',{exact:true}).count(),0);
+
     } finally {
       await manager.close();
     }
@@ -112,7 +126,13 @@ async function run(){
       },'admin');
     }
     const queueUrl=page.url();
+    await page.route('**/api/admin/atencion/mora?estado=proxima&limite=5',route=>route.fulfill({
+      status:503,json:{error:'Indisponibilidad ficticia'}
+    }),{times:1});
     await page.goto(origin+'/admin/#/admin/atencion?vista=inicio');
+    await page.getByText('No pudimos consultar las suspensiones próximas.',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Reintentar suspensiones próximas'}).click();
+    assert.equal(page.url().split('#')[1],'/admin/atencion?vista=inicio');
     const upcomingAlerts=page.getByRole('region',{name:'Suspensiones próximas'});
     await upcomingAlerts.getByRole('link',{name:'Aviso ficticio, Pasajero de prueba'}).waitFor();
     await upcomingAlerts.getByRole('link',{name:'Ver suspensiones previstas en los próximos 3 días'}).click();
@@ -367,6 +387,14 @@ async function run(){
     await select.selectOption('plan');
     await page.getByRole('button',{name:'Buscar',exact:true}).click();
     await page.getByRole('heading',{name:'No encontramos resultados'}).waitFor();
+    await page.route('**/api/admin/atencion/mora?estado=proxima&limite=5',async route=>{
+      await context.clearCookies();
+      await route.fulfill({status:401,contentType:'text/html',body:'<p>Sesión ficticia vencida</p>'});
+    },{times:1});
+    await page.goto(origin+'/admin/#/admin/atencion?vista=inicio');
+    await page.getByRole('button',{name:'Ingresar al panel'}).waitFor();
+    assert.equal(await page.getByRole('region',{name:'Suspensiones próximas'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Reintentar suspensiones próximas'}).count(),0);
     assert.deepEqual(errors,[]);
     console.log('ok | Atención consulta la mora y la chequera, y conserva la nota presencial con su autor');
   } finally {

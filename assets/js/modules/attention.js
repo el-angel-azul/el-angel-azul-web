@@ -2,10 +2,14 @@
 (() => {
   const API='/api/admin/atencion', BASE='/admin/#/admin/atencion';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money=(v,c='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:c}).format(Number(v||0)/100);
+  const decimalUnits=(value,scale=2)=>{
+    const units=BigInt(value||0),magnitude=units<0n?-units:units,divisor=10n**BigInt(scale);
+    return `${units<0n?'-':''}${magnitude/divisor}.${String(magnitude%divisor).padStart(scale,'0')}`;
+  };
+  const money=(value,currency='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency}).format(decimalUnits(value));
   const exchangeRate = (micros, group = true) => new Intl.NumberFormat('es-AR',{
     useGrouping:group,minimumFractionDigits:2,maximumFractionDigits:6
-  }).format(Number(micros)/1_000_000);
+  }).format(decimalUnits(micros,6));
   const unallocatedWithdrawal = row => BigInt(row.cobrado_centavos) -
     BigInt(row.retencion_centavos) - BigInt(row.devolucion_centavos);
   const date=v=>v?new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',...(String(v).includes('T')?{timeStyle:'short',hourCycle:'h23'}:{})}).format(new Date(String(v).length===10?v+'T12:00:00Z':v)):'Sin datos';
@@ -109,8 +113,12 @@
   }
   let generation=0;
   async function request(path,body){let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}catch(_){throw Error('No recibimos confirmación. Revisá la conexión y volvé a consultar antes de repetir el cambio.');}
-    const data=await response.json();if(response.status===401)window.dispatchEvent(new Event('eaa-admin-session-lost'));
-    if(!response.ok||!data.ok)throw Object.assign(Error(data.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});return data;
+    if(response.status===401) {
+      window.dispatchEvent(new Event('eaa-admin-session-lost'));
+      throw Object.assign(Error('Tu sesión terminó. Ingresá de nuevo.'),{status:401});
+    }
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});return data;
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
@@ -146,23 +154,32 @@
         if(d.cuentas_con_vencidas>0 && active()) {
           const upcoming=content.querySelector('[data-at-upcoming-suspensions]');
           const destination=link('mora',{estado:'proxima'});
-          try {
-            const {rows}=await request(API+'/mora?estado=proxima&limite=5');
-            if(active()&&upcoming?.isConnected&&rows.length) {
-              upcoming.innerHTML=`<section class="at-section" aria-label="Suspensiones próximas">
-                <h2>Suspensiones próximas</h2>
-                <ul>${rows.map(row=>`<li>
-                  <a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
-                  · ${date(row.proxima_suspension)}</li>`).join('')}</ul>
-                <a href="${destination}">Ver suspensiones previstas en los próximos 3 días</a>
-              </section>`;
+          const refreshUpcoming=async()=>{
+            upcoming.innerHTML='<p role="status">Consultando suspensiones próximas…</p>';
+            try {
+              const {rows}=await request(API+'/mora?estado=proxima&limite=5');
+              if(!active()||!upcoming.isConnected) return;
+              if(rows.length) {
+                upcoming.innerHTML=`<section class="at-section" aria-label="Suspensiones próximas">
+                  <h2>Suspensiones próximas</h2>
+                  <ul>${rows.map(row=>`<li>
+                    <a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
+                    · ${date(row.proxima_suspension)}</li>`).join('')}</ul>
+                  <a href="${destination}">Ver suspensiones previstas en los próximos 3 días</a>
+                </section>`;
+              } else {
+                upcoming.replaceChildren();
+              }
+            } catch(error) {
+              if(error.status!==401&&active()&&upcoming.isConnected) {
+                upcoming.innerHTML=`<p role="status">No pudimos consultar las suspensiones próximas.
+                  <a href="${destination}">Abrir Seguimiento de mora</a></p>
+                  <button type="button" class="at-button at-secondary" data-retry-upcoming>Reintentar suspensiones próximas</button>`;
+                upcoming.querySelector('[data-retry-upcoming]').onclick=refreshUpcoming;
+              }
             }
-          } catch {
-            if(active()&&upcoming?.isConnected) {
-              upcoming.innerHTML=`<p role="status">No pudimos consultar las suspensiones próximas.
-                <a href="${destination}">Volver a consultar en Seguimiento de mora</a></p>`;
-            }
-          }
+          };
+          await refreshUpcoming();
         }
       }else if(view==='recordatorios'){
         const offset=params.get('offset')||'0';
@@ -351,6 +368,7 @@
             ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
             ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
             <p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>
+            ${info.editable&&data.cuentas?'<details><summary>Simular segundo vencimiento del grupo</summary><form data-group-simulation class="admin-pasajeros-form"><p>Usa las imputaciones actuales y supone el recargo pactado desde el segundo vencimiento si queda saldo en la cuota. La simulación no registra cargos.</p><label>Fecha de simulación<input type="date" name="fecha" required></label><button type="submit" class="at-button">Calcular simulación</button><div role="status"></div></form></details>':''}
             ${BigInt(data.sin_imputar||0)>0n?`<p class="at-notice">Cobros sin imputar a cuotas: ${money(data.sin_imputar)}. Ya están incluidos en el saldo del grupo.
               <a href="${link('pasajeros',{contrato:id,pendiente:'imputacion'})}">Ver pasajeros con cobros sin imputar</a></p>`:''}
             <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button>
@@ -400,6 +418,38 @@
               ]:[])
             ];
           },'cuenta-grupal.csv');
+          const simulation=content.querySelector('[data-group-simulation]');
+          if(simulation) {
+            const button=simulation.querySelector('button');
+            const result=simulation.querySelector('[role="status"]');
+            const dateInput=simulation.elements.fecha;
+            let revision=0;
+            dateInput.oninput=()=>{
+              revision++;
+              result.replaceChildren();
+            };
+            simulation.onsubmit=async event=>{
+              event.preventDefault();
+              if(button.disabled) return;
+              const renderedRevision=++revision;
+              const simulatedDate=dateInput.value;
+              const isCurrent=()=>active()&&simulation.isConnected&&renderedRevision===revision;
+              button.disabled=true;
+              result.textContent='Calculando…';
+              try {
+                const query=new URLSearchParams({fecha:simulatedDate});
+                const data=await request('/api/admin/finanzas/contratos/'+encodeURIComponent(id)+'/simular-segundo-vencimiento?'+query);
+                if(!isCurrent()) return;
+                result.innerHTML=dl([['Fecha evaluada',date(simulatedDate)],
+                  ['Cuotas con recargo simulado',String(data.cuotas_con_recargo)],
+                  ['Pendiente de cuotas',money(data.principal_centavos)],
+                  ['Recargo simulado',money(data.recargo_centavos)],
+                  ['Pendiente de cuotas simulado',money(data.pendiente_proyectado_centavos)]]);
+              } catch(error) {
+                if(isCurrent()) result.textContent=error.message;
+              } finally {button.disabled=false;}
+            };
+          }
           const documents=content.querySelector('[data-group-documents]');
           if (documents) documents.parentElement.ontoggle=()=>{
             if (!documents.parentElement.open || documents.childElementCount) return;
