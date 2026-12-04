@@ -337,3 +337,11 @@ reintentos conservan una sola nota y un solo recordatorio, y que al
 completarlo desaparece de pendientes sin perder la nota. El seguimiento
 sigue siendo presencial. Migración 0055 verificada en local. La matriz
 queda en 164 verificadas, 81 parciales y 6 faltantes.
+
+### Consulta de Liberados
+
+- La proyección consulta juntas las cuotas y las imputaciones de las cuentas
+  candidatas. Conserva la evaluación de mora y rehabilitación de Caja.
+- PostgreSQL temporal comprobó una sola consulta de cuotas para dos cuentas,
+  una sola lectura de reglas y los mismos conteos antes y después de la
+  rehabilitación. La regresión general aprobó 364 pruebas.

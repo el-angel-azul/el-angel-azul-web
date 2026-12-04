@@ -56,17 +56,23 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
     await benefits.configure(contract.id,{revision:0,cadaPasajeros:1,diasControl:60,porcentajeGrupal:0,
       pagoTotal:false,puntualidad:false,sinAtrasos:false,referencia:'Regla ficticia de prueba'},'admin');
-    const benefitsSummary=await benefits.read(contract.id);
-    assert.equal(benefitsSummary.proyeccion.fuera_de_plan,2);
-    assert.equal(benefitsSummary.proyeccion.elegibles,2);
     let ruleReads=0;
+    const benefitQuotaReads=[];
     db.__test.setPool({...pool,async connect(){
       const client=await pool.connect();
       return {...client,query(sql,params){
         if (sql.includes('from reglas_mora_contrato')) ruleReads++;
+        if (sql.includes('as imputado_centavos')) benefitQuotaReads.push(params[0]);
         return client.query(sql,params);
       }};
     }});
+    const benefitsSummary=await benefits.read(contract.id);
+    assert.equal(benefitsSummary.proyeccion.fuera_de_plan,2);
+    assert.equal(benefitsSummary.proyeccion.elegibles,2);
+    assert.equal(benefitQuotaReads.length,1);
+    assert.equal(benefitQuotaReads[0].length,2);
+    assert.equal(ruleReads,1);
+    ruleReads=0;
     const controls=await inspectDeparture();
     db.__test.setPool(pool);
     assert.equal(controls.length,2);
