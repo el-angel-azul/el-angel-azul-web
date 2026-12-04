@@ -654,7 +654,7 @@
       <h3>Historial de solicitudes</h3>
       ${solicitudes.map(row=>`<details ${row.id===pending?.id||row.estado==='autorizada'||(row.id===solicitudes[0]?.id&&row.estado==='aplicada')?'open':''}><summary>${esc(refinanceState[row.estado])} · ${date(row.registrada_en)}</summary>
         <p>${esc(row.motivo)}</p>
-        ${row.decidida_en?`<p>${esc(row.autoridad)} · ${esc(row.decision)}</p><p>Decisión registrada por ${esc(row.decidida_por)} el ${date(row.decidida_en)}.</p>`:''}
+          ${row.decidida_en?`<p>${esc(row.autoridad)} · ${esc(row.decision)}</p><p>Decisión registrada por ${esc(row.decidida_por)} el ${date(row.decidida_en)}.</p>`:''}
         ${row.propuesta?`<p>${row.aplicada_en?`Aplicada el ${date(row.aplicada_en)} · Chequera versión ${row.revision_cuenta}`:row.estado==='reemplazada'?'Autorización anterior.':'Propuesta autorizada pendiente de aplicar.'}</p>${dl([
           ['Plan',row.propuesta.plan.nombre],['Precio actualizado',money(row.propuesta.plan.total_centavos)],
           ['Pagado',money(row.propuesta.pagado_centavos)],['Saldo anterior',money(row.propuesta.saldo_anterior_centavos)],
@@ -813,11 +813,17 @@
         </div>
         ${!hasCase&&passenger.estado==='activo'?`<form data-withdrawal-create class="at-note-form"><fieldset>
           <label>Canal del pedido<select name="canal"><option value="presencial">Presencial</option><option value="escrito">Escrito</option></select></label>
+          <div data-withdrawal-written hidden>
+            <label>Escrito original (opcional)<select name="escritoDocumentoId" disabled><option value="">Sin archivo vinculado</option></select></label>
+            <p data-withdrawal-doc-status role="status"></p>
+            <p>Administración puede cargar el escrito en Documentación como archivo privado de tipo Otro.</p>
+          </div>
           <label>Motivo del pedido<textarea name="motivo" required minlength="3" maxlength="2000" rows="3"></textarea></label>
           <button type="submit" class="at-button">Registrar solicitud</button>
         </fieldset><p role="alert"></p></form>`:''}
         <h3>Historial de solicitudes</h3>
         ${solicitudes.length?solicitudes.map(row=>`<article class="at-note"><strong>${esc(withdrawalState[row.estado])}</strong><p>${dateText(row)}</p><p>${esc(row.motivo)}</p>
+          ${row.escrito_documento_id?`<p><a href="${esc(path)}/escritos/${encodeURIComponent(row.id)}">Descargar escrito original · ${esc(row.escrito_nombre)}</a></p>`:row.canal==='escrito'?'<p>Sin archivo original vinculado.</p>':''}
           ${row.decidida_en?`<p>${date(row.decidida_en)} · Registró: ${esc(row.decidida_por)} · Decisión de: ${esc(row.nombre_autoriza)}</p><p>${esc(row.decision)}</p>
             ${row.cuenta_al_decidir?.sin_cuenta?'<p>Sin cuenta al decidir.</p>':`<p>Pagado al decidir: ${money(row.cuenta_al_decidir.pagado_centavos)} · Saldo: ${money(row.cuenta_al_decidir.saldo_centavos)} · Vencido: ${money(row.cuenta_al_decidir.vencido_centavos)}</p>`}
             ${row.estado==='autorizada'?(row.ejecucion?'':'<p>La solicitud está autorizada. Revisá la liquidación antes de ejecutar la baja.</p>')+liquidation(row):''}`:''}
@@ -829,6 +835,38 @@
               <label class="at-check"><input type="checkbox" name="decisionConfirmada" required> Confirmo que el dueño comunicó esta decisión.</label>
               <button type="submit" class="at-button">Guardar decisión</button>
             </fieldset><p role="alert"></p></form></details>`:''}</article>`).join(''):'<p>Todavía no hay solicitudes de baja.</p>'}`;
+      const creation=root.querySelector('[data-withdrawal-create]');
+      if(creation){
+        const written=creation.querySelector('[data-withdrawal-written]');
+        const field=creation.elements.escritoDocumentoId;
+        const status=written.querySelector('[data-withdrawal-doc-status]');
+        let loaded=false,loading=false;
+        creation.elements.canal.onchange=async()=>{
+          const showWritten=creation.elements.canal.value==='escrito';
+          written.hidden=!showWritten;
+          field.disabled=!showWritten;
+          if(!showWritten||loaded||loading)return;
+          loading=true;
+          status.textContent='Consultando documentos privados…';
+          try {
+            let cursor=null;
+            do {
+              const query=cursor?'?'+new URLSearchParams({antes:cursor}):'';
+              const page=await request(path+'/escritos'+query);
+              if(!active()||!creation.isConnected)return;
+              for(const file of page.documentos.filter(file=>file.tipo_documento==='otro'&&!file.visible_familia)){
+                field.add(new Option(file.nombre_original,file.id));
+              }
+              cursor=page.siguiente;
+            } while(cursor);
+            loaded=true;
+            status.textContent=field.options.length===1?'No hay documentos privados del tipo Otro.':'';
+          } catch(error) {
+            field.length=1;
+            status.textContent=error.message;
+          } finally {loading=false;}
+        };
+      }
       for(const form of root.querySelectorAll('[data-withdrawal-create],[data-withdrawal-decision],[data-withdrawal-draft],[data-withdrawal-final]')){
         form.onsubmit = async event=>{
           event.preventDefault();

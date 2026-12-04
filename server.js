@@ -1414,6 +1414,11 @@ async function handleAcademic(req,res,url) {
   }
 }
 
+function sendPrivateDocument(res,file) {
+  const filename=encodeURIComponent(file.nombre).replace(/[!'()*]/g,char=>"%"+char.charCodeAt(0).toString(16));
+  res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
+}
+
 async function handleDocuments(req,res,url) {
   if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"Los documentos privados requieren la base habilitada."});
   const adminRoute=url.pathname.startsWith("/api/admin/");
@@ -1430,8 +1435,7 @@ async function handleDocuments(req,res,url) {
       const documentId=safeDecode(operationalFile?operationalFile[2]:download[adminRoute?1:2]);
       const file=await documents.download(documentId,{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),
         actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja",departureId:operationalFile?safeDecode(operationalFile[1]):null});
-      const filename=encodeURIComponent(file.nombre).replace(/[!'()*]/g,char=>"%"+char.charCodeAt(0).toString(16));
-      res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
+      return sendPrivateDocument(res,file);
     }
     if(adminList||portalList) {
       const type=adminList?adminList[1]:"pasajeros",id=safeDecode(adminList?adminList[2]:portalList[1]);
@@ -1714,6 +1718,16 @@ async function handleAttention(req,res,url) {
    const result=await refinancing.create(passengerId,input,session.user);
    return json(res,result.creada?201:200,{ok:true,...result});
   }
+ }
+ const writtenFile=/^\/pasajeros\/([0-9a-f-]{36})\/bajas\/escritos(?:\/([0-9a-f-]{36}))?$/i.exec(path);
+ if(writtenFile&&req.method==='GET') {
+  const [,passengerId,requestId]=writtenFile;
+  if(!requestId) {
+   const list=await documents.list('pasajeros',passengerId,{antes:url.searchParams.get('antes'),privateWrittenOnly:true});
+   return json(res,200,{ok:true,documentos:list.documentos,siguiente:list.siguiente});
+  }
+  const documentId=await withdrawals.writtenDocument(passengerId,requestId);
+  return sendPrivateDocument(res,await documents.download(documentId,{actor:session.user}));
  }
  const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar))?$/.exec(path);
  if(withdrawalsPath) {

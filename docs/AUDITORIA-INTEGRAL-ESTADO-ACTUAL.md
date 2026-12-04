@@ -613,3 +613,13 @@ saldo restante exacto. El arqueo y el cierre del viaje volvieron a pasar.
 F-07 queda verificado. Las restricciones de pagos anticipados por plan
 siguen pendientes en G-11. La matriz queda en 171 verificados, 74
 parciales y 6 faltantes.
+
+### Original escrito de una solicitud de baja
+
+Administración incorpora el archivo privado en Documentación. Atención
+puede vincularlo al registrar el pedido escrito y descargarlo desde el
+historial de esa solicitud. Chrome verificó la recuperación del PDF
+original y el rechazo de un archivo de otro pasajero o del cambio a
+visible para la familia. Pasaron Bajas y Documentos. La migración 0057
+se aplicó en local. L-01 queda verificado. La matriz conserva 251
+requisitos, con 172 verificados, 73 parciales y 6 faltantes.

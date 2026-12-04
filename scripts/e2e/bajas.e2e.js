@@ -6,6 +6,7 @@ Object.assign(process.env,{
 });
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {randomUUID}=require('node:crypto');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
@@ -43,20 +44,48 @@ async function run(){
     const path=origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=bajas&id='+passenger.id;
     const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
     await attention.goto(path);
+    const documents=require('../../lib/documents');
+    const objects=new Map();
+    documents.__test.setStorage({configured:()=>true,put:async(key,bytes)=>objects.set(key,Buffer.from(bytes)),
+      get:async key=>objects.get(key),remove:async key=>objects.delete(key)});
+    const pdf=await require('pdf-lib').PDFDocument.create();
+    pdf.addPage().drawText('Solicitud de baja ficticia');
+    const writtenPdf=Buffer.from(await pdf.save());
+    const file={id:randomUUID(),nombre:'Pedido escrito ficticio.pdf',mime:'application/pdf',tipo:'otro',
+      contenidoBase64:writtenPdf.toString('base64')};
+    const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
+    const upload=await admin.request.post(origin+'/api/admin/documentos/pasajeros/'+passenger.id,{
+      headers:{Origin:origin},data:file
+    });
+    assert.equal(upload.status(),201);
+    const {documento:original}=await upload.json();
+    const other=await documents.upload('pasajeros',suspended.id,{...file,id:randomUUID()},'agente1');
+    const rejected=await attention.request.post(origin+'/api/admin/atencion/pasajeros/'+passenger.id+'/bajas',{
+      headers:{Origin:origin},data:{id:randomUUID(),canal:'escrito',motivo:'Pedido ficticio',escritoDocumentoId:other.documento.id}
+    });
+    assert.equal(rejected.status(),409);
     const create=attention.locator('[data-withdrawal-create]');
     await attention.getByRole('link',{name:'Consultar contrato e inscripción'}).click();
     await attention.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
     await attention.getByRole('link',{name:'Baja',exact:true}).click();
     await create.getByLabel('Canal del pedido').selectOption('escrito');
+    await create.getByLabel('Escrito original (opcional)').selectOption(original.id);
     await create.getByLabel('Motivo del pedido').fill('Pedido escrito ficticio de la familia.');
     await create.getByRole('button',{name:'Registrar solicitud'}).click();
     await attention.getByText('Pendiente de decisión',{exact:true}).waitFor();
     await attention.reload();
     const writtenRequest=attention.locator('article').filter({hasText:'Pedido escrito ficticio de la familia.'});
     await writtenRequest.getByText(/agente1 · Escrito/).waitFor();
+    const originalLink=writtenRequest.getByRole('link',{name:/Descargar escrito original/});
+    const download=await attention.request.get(origin+await originalLink.getAttribute('href'));
+    assert.equal(download.status(),200);
+    assert.deepEqual(await download.body(),writtenPdf);
+    const sharing=await admin.request.post(origin+'/api/admin/documentos/'+original.id+'/revisar',{
+      headers:{Origin:origin},data:{version:original._version,estado:'aprobado',visibleFamilia:true,observaciones:''}
+    });
+    assert.equal(sharing.status(),409);
     assert.equal(await attention.locator('[data-withdrawal-decision]').count(),0);
 
-    const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
     await admin.goto(path);
     await admin.getByText('Registrar decisión del dueño',{exact:true}).click();
     const decision=admin.locator('[data-withdrawal-decision]');
