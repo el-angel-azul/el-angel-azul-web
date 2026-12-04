@@ -168,6 +168,24 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     const availabilityEndpoint=base+'/api/admin/turismo/disponibilidad';
     assert.equal((await context.request.post(availabilityEndpoint,{headers:{Origin:base},data:{}})).status(),403);
     console.log('ok | Disponibilidad distingue plazas pendientes y libera cupo después de cancelar');
+    await pool.query(`insert into viajes(categoria,titulo,destino,estado) values
+      ('turismo','Iguazú fuera de catálogo','iguazú','inactivo'),
+      ('turismo','Paquete ficticio Salta','Salta','borrador')`);
+    await packages.getByRole('link',{name:'Destinos',exact:true}).click();
+    const destinations=page.locator('[data-business-directory]');
+    await destinations.getByRole("heading",{name:"Destinos",exact:true}).waitFor();
+    const iguazu=destinations.getByRole('row').filter({hasText:'Iguazú'});
+    await iguazu.waitFor();
+    assert.deepEqual((await iguazu.getByRole('cell').allTextContents()).slice(1),['2','1']);
+    await destinations.getByRole('link',{name:'Iguazú',exact:false}).click();
+    await availability.getByText('Paquete ficticio Iguazú',{exact:true}).waitFor();
+    await availability.getByText('Iguazú fuera de catálogo',{exact:true}).waitFor();
+    assert.equal(await availability.getByText('Paquete ficticio Salta',{exact:true}).count(),0);
+    await availability.getByLabel('Estado').selectOption('disponible');
+    await availability.getByRole('button',{name:'Filtrar'}).click();
+    await availability.getByText('Iguazú fuera de catálogo',{exact:true}).waitFor({state:'hidden'});
+    assert.ok(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('destino'));
+    console.log('ok | Destinos agrupa paquetes del catálogo y conserva el destino al filtrar disponibilidad');
     const selling=await browser.newContext();
     await login(selling,'agente1',process.env.EAA_AGENTE1_PASSWORD);
     assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);

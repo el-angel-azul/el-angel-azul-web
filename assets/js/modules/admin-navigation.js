@@ -75,7 +75,7 @@ export const navigation = {
     ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general']]],
     ['paquetes', 'Paquetes turísticos', 'flight', [
       ['Catálogo de paquetes', '/admin/turismo', general],
-      ['Destinos'],
+      ['Destinos', '/admin/turismo?vista=destinos', general],
       ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [

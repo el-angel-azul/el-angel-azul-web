@@ -90,7 +90,7 @@ Fuente: `assets/js/modules/admin-navigation.js`. Las rutas indicadas se navegan 
 | Entrada | Ruta preferida | Roles declarados | Alternativa |
 |---|---|---|---|
 | Catálogo de paquetes | /admin/turismo | admin, agencia | — |
-| Destinos | Pendiente | — | — |
+| Destinos | /admin/turismo?vista=destinos | admin, agencia | — |
 | Disponibilidad | /admin/turismo?vista=disponibilidad | admin, agencia | — |
 
 ### Ventas y reservas

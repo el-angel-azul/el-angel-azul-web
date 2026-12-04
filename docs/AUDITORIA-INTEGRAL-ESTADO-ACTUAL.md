@@ -725,3 +725,9 @@ La regresión detectó que faltaba indexar la clave foránea del paquete en Cons
 La vista del panel consulta cupos del catálogo y plazas de Reservas. Chrome con PostgreSQL temporal verificó el acceso desde el menú, el rechazo de una confirmación que excedía el cupo y la liberación de las plazas al cancelar. Las solicitudes pendientes se muestran por separado. La edición de cupos sigue en el catálogo.
 
 183 verificados, 63 parciales y 5 faltantes.
+
+### Destinos de Turismo Tradicional
+
+La vista agrupa los paquetes turísticos existentes por destino y distingue los activos. Chrome con PostgreSQL temporal verificó el acceso desde el menú, la agrupación que ignora mayúsculas, la exclusión de otros destinos al abrir Disponibilidad y la conservación del destino al filtrar por estado.
+
+184 verificados, 62 parciales y 5 faltantes.
