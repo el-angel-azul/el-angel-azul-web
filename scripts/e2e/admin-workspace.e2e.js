@@ -714,14 +714,18 @@ async function capture(page,name) {
     await rows.first().getByRole('cell',{name:'colegios',exact:true}).waitFor();
     assert.ok((await rows.allTextContents()).every(text=>text.includes('colegios')));
     await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
-      values('reporte','exportar','admin',$1::jsonb),('reporte','consultar','admin',$2::jsonb)`,[
+      values('reporte','exportar','admin',$1::jsonb),('reporte','consultar','admin',$2::jsonb),
+        ('reporte','exportar','agente4',$3::jsonb)`,[
       JSON.stringify({reporte:'operativo',filas:1,corte:'2026-12-04T12:00:00.000Z',
         filtros:{temporada:'2027',interno:'dato fuera del reporte'}}),
-      JSON.stringify({reporte:'dato fuera del reporte',filtros:['valor inválido']})
+      JSON.stringify({reporte:'dato fuera del reporte',filtros:['valor inválido']}),
+      JSON.stringify({reporte:'lista_autorizada',filas:1001,corte:'2026-12-04T12:00:00.000Z',
+        filtros:{exportarRevision:'2',interno:'dato fuera del reporte'}})
     ]);
     await page.getByLabel('Entidad',{exact:true}).fill('reporte');
     await page.getByRole('button',{name:'Buscar cambios'}).click();
     await rows.filter({hasText:'exportar'}).getByRole('cell',{name:/operativo · 1 filas.*temporada=2027/}).waitFor();
+    await rows.filter({hasText:'agente4'}).getByRole('cell',{name:/Lista autorizada de salida · Revisión 2 · 1001 filas/}).waitFor();
     await rows.filter({hasText:'consultar'}).getByRole('cell',{name:'—',exact:true}).last().waitFor();
     assert.doesNotMatch((await rows.allTextContents()).join(' '),/dato fuera del reporte/);
     await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
@@ -808,6 +812,12 @@ async function capture(page,name) {
       if(previous===undefined) delete process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
+  });
+  await caso('Reglas de negocio abre el editor existente de mora por contrato',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
+    await page.getByRole('link',{name:'Abrir reglas de mora por contrato'}).click();
+    await page.waitForURL(/admin\/pagos\?vista=reglas-mora/);
+    await page.locator('details[data-mora-config][open]').getByLabel('Contrato de la regla').waitFor();
   });
   await caso('Medios de pago muestra las opciones que acepta Caja',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=medios-pago');
