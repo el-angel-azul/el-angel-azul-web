@@ -224,7 +224,32 @@ async function run(){
     }
     assert.deepEqual(errors,[]);
     console.log('ok | Transporte, Hotelería y Coordinadores muestran el dato vigente y filtran lo que falta');
-    console.log(`4/4 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
+
+    assert.ok(process.env.E2E_XLSX_PATH,'Indicá la copia local verificada de la biblioteca existente con E2E_XLSX_PATH');
+    const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    await context.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
+    await page.goto(origin+'/admin/#/admin/operaciones?seccion=reporte&estado=todas&q=salida');
+    await page.reload();
+    await operations.getByRole('heading',{name:'Reporte operativo',level:1}).waitFor();
+    await operations.getByText(/^Datos al \d/).waitFor();
+    const download=page.waitForEvent('download');
+    await operations.getByRole('button',{name:'Exportar a Excel'}).click();
+    const exportFile=await download;
+    assert.match(exportFile.suggestedFilename(),/^EAA_reporte_operativo_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const xlsx=require(process.env.E2E_XLSX_PATH);
+    const book=xlsx.read(fs.readFileSync(await exportFile.path()),{type:'buffer'});
+    assert.deepEqual(book.SheetNames,['Filtros','Salidas','Destinos']);
+    const sheetFilters=xlsx.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
+    assert.deepEqual(sheetFilters[0],['Reporte','Reporte operativo']);
+    assert.equal(sheetFilters[1][0],'Fecha de corte');
+    assert.match(sheetFilters[1][1],/^\d{1,2}\/\d{1,2}\/\d{2,4},? \d{2}:\d{2}$/);
+    assert.deepEqual(sheetFilters.slice(2),[['Búsqueda','salida'],['Estado','Todas'],['Salida desde','Sin límite'],['Salida hasta','Sin límite']]);
+    const exported=xlsx.utils.sheet_to_json(book.Sheets.Salidas);
+    assert.deepEqual(exported.map(row=>row.Salida).sort(),['Otra salida de prueba','Salida ficticia Villa Carlos Paz']);
+    assert.equal(exported.find(row=>row.Salida==='Salida ficticia Villa Carlos Paz').Capacidad,2);
+    assert.deepEqual(errors,[]);
+    console.log('ok | El reporte operativo exporta a Excel con fecha de corte y filtros');
+    console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

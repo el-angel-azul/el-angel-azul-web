@@ -285,6 +285,36 @@
     }
   }
 
+  // Reporte operativo: exporta todas las salidas filtradas, no solo la página visible.
+  async function bindOperationsExport(root,filters,corte,logisticsStatus) {
+    const {cutoffText,downloadReport,tooLarge}=await import('./report-export.js?v=1');
+    if (!root.isConnected) return;
+    root.querySelector('[data-report-cutoff]').textContent=cutoffText(corte);
+    const button=root.querySelector('[data-report-export]'),message=button.nextElementSibling;
+    const modes={proximas:'Próximas',todas:'Todas',inactivas:'Inactivas'};
+    const day=value=>value?value.split('-').reverse().join('/'):'Sin fecha';
+    button.onclick=async()=>{
+      button.disabled=true;
+      message.textContent='';
+      try {
+        const query=new URLSearchParams(filters);
+        query.set('offset','0');query.set('exportar','1');
+        const data=await request('/salidas?'+query);
+        if (data.siguiente!==null) throw new Error(tooLarge);
+        downloadReport('reporte_operativo',{titulo:'Reporte operativo',corte:data.corte,filtros:[
+          ['Búsqueda',filters.get('q')||'Sin búsqueda'],['Estado',modes[filters.get('estado')]],
+          ['Salida desde',filters.get('desde')?day(filters.get('desde')):'Sin límite'],['Salida hasta',filters.get('hasta')?day(filters.get('hasta')):'Sin límite']]},[
+          {nombre:'Salidas',columnas:['Salida','Viaje','Destino','Fecha de salida','Fecha de regreso','Estado','Pasajeros activos','Capacidad',
+            'Documentación pendiente','Logística','Transporte','Alojamiento','Coordinación'],
+            filas:data.salidas.map(row=>[row.nombre,row.titulo,row.destino,day(row.fecha_salida),day(row.fecha_regreso),
+              row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva',row.activos,row.capacidad??'Sin definir',row.pendientes,
+              logisticsStatus[row.logistica],row.transporte,row.alojamiento,row.coordinacion])},
+          {nombre:'Destinos',columnas:['Destino','Salidas','Pasajeros activos'],filas:data.destinos.map(row=>[row.destino,row.salidas,row.activos])}]);
+      } catch(error) { message.textContent=error.message; }
+      finally { button.disabled=false; }
+    };
+  }
+
   async function mountOperations(root,params,{canEdit=false}={}) {
     const calendarFilters=new URLSearchParams();
     for (const key of ['q','estado','desde','hasta','offset','sin']) {
@@ -307,8 +337,9 @@
     if (!filters.get('sin')) filters.delete('sin');
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
-      const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
+      const {corte,salidas,siguiente,destinos}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
+      const report=section==='reporte';
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
       const sectionTitle=logisticsTitle||(section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
@@ -325,6 +356,8 @@
             ${['q','desde','hasta'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
+        ${report?`<div class="admin-report-export"><p data-report-cutoff></p>
+          <button type="button" class="admin-secondary-action" data-report-export>Exportar a Excel</button><p role="alert"></p></div>`:''}
         ${destinos.length?`<div class="admin-pasajeros-table-wrap academic-destination-summary"><table class="admin-pasajeros-table">
           <caption>Pasajeros activos por destino en todas las salidas filtradas</caption>
           <thead><tr><th scope="col">Destino</th><th scope="col">Salidas</th><th scope="col">Pasajeros</th></tr></thead>
@@ -363,6 +396,7 @@
         if (!params.has('estado') && nextFilters.get('estado')==='proximas') nextFilters.delete('estado');
         location.hash=operationsLink(nextFilters,calendarFilters.has('seccion')?{seccion:section}:{});
       };
+      if (report) bindOperationsExport(root,filters,corte,logisticsStatus);
     } catch(error) {
       if(root.isConnected) show(root.querySelector('p'),error);
     }

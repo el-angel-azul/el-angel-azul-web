@@ -66,6 +66,10 @@ En pantallas pequeñas el menú empieza plegado.
   financieras, plantillas documentales, automatizaciones e importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 
+Reportes comerciales y Reporte operativo muestran la fecha de corte de sus
+datos y exportan a Excel todas las filas filtradas, con una primera hoja que
+deja a la vista la fecha de corte y los filtros aplicados.
+
 El encabezado tiene un buscador global (`#/admin/buscar?q=`). Muestra hasta
 cinco coincidencias de pasajeros, contratos, salidas, oportunidades y
 reservas, solo de los módulos que el perfil ya puede abrir, y cada resultado

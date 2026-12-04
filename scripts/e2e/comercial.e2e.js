@@ -110,6 +110,27 @@ async function run() {
     await seller.getByRole('link', { name: '66727' }).waitFor();
     assert.deepEqual(errors, []);
     console.log('ok | El cierre conserva el vínculo entre contrato y propuesta y aparece en reportes');
+
+    assert.ok(process.env.E2E_XLSX_PATH, 'Indicá la copia local verificada de la biblioteca existente con E2E_XLSX_PATH');
+    const library = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    await seller.context().route(library, route => route.fulfill({ path: process.env.E2E_XLSX_PATH, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } }));
+    await seller.goto(origin + '/admin/#/admin/comercial?vista=reportes&temporada=2027');
+    await seller.reload();
+    await seller.getByText(/^Datos al \d/).waitFor();
+    const download = seller.waitForEvent('download');
+    await seller.getByRole('button', { name: 'Exportar a Excel' }).click();
+    const file = await download;
+    assert.match(file.suggestedFilename(), /^EAA_reporte_comercial_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const xlsx = require(process.env.E2E_XLSX_PATH);
+    const book = xlsx.read(require('node:fs').readFileSync(await file.path()), { type: 'buffer' });
+    assert.deepEqual(book.SheetNames, ['Filtros', 'Conversión', 'Temporadas', 'Contratos']);
+    const sheetFilters = xlsx.utils.sheet_to_json(book.Sheets.Filtros, { header: 1 });
+    assert.deepEqual(sheetFilters[0], ['Reporte', 'Reportes comerciales']);
+    assert.equal(sheetFilters[1][0], 'Fecha de corte');
+    assert.deepEqual(sheetFilters.slice(2), [['Búsqueda', 'Sin búsqueda'], ['Vendedor', 'Todos'], ['Temporada de los contratos', '2027']]);
+    assert.deepEqual(xlsx.utils.sheet_to_json(book.Sheets.Contratos).map(row => [row.Contrato, row.Vendedor]), [['66727', 'agente3']]);
+    assert.deepEqual(errors, []);
+    console.log('ok | El reporte comercial exporta a Excel con fecha de corte y filtros');
   } finally {
     await browser?.close();
     if (server.listening) await new Promise(resolve => server.close(resolve));

@@ -1,3 +1,4 @@
+import {cutoffText,downloadReport,tooLarge} from './report-export.js?v=1';
 const api='/api/admin/comercial';
 const route='#/admin/comercial';
 const states={contacto:'Contacto',reunion:'Reunión',propuesta:'Propuesta',ganada:'Ganada',perdida:'Perdida',asignacion:'Asignación'};
@@ -92,7 +93,7 @@ function reportTable(title,headings,rows) {
 async function showReport(params,show,content) {
   const filters=new URLSearchParams({vista:'reportes',q:params.get('q')||'',vendedor:params.get('vendedor')||'',
     temporada:params.get('temporada')||'',offset:params.get('offset')||'0'});
-  const {vendedores,temporadas,contratos,next,filtroVendedores}=await request('/reportes?'+filters);
+  const {corte,vendedores,temporadas,contratos,next,filtroVendedores}=await request('/reportes?'+filters);
   const offset=Number(filters.get('offset'));
   const reportSection=params.get('seccion')==='vendedores'?{seccion:'vendedores'}:{};
   const page=nextOffset=>escape(link({...Object.fromEntries(filters),...reportSection,offset:nextOffset}));
@@ -101,6 +102,8 @@ async function showReport(params,show,content) {
       ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,v])],filters.get('vendedor'))}</select></label>`:''}
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
       <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
+    <div class="admin-report-export"><p>${escape(cutoffText(corte))}</p>
+      <button type="button" class="at-button at-secondary" data-report-export>Exportar a Excel</button><p role="alert"></p></div>
     <p>La conversión se calcula sobre oportunidades cerradas. El filtro de temporada se aplica a los contratos ganados.</p>
     ${reportTable('Conversión por vendedor',['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
       vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
@@ -115,6 +118,27 @@ async function showReport(params,show,content) {
   content.querySelector('form').onsubmit=event=>{
     event.preventDefault();
     location.hash=link({vista:'reportes',...reportSection,...Object.fromEntries(new FormData(event.currentTarget))});
+  };
+  const exportButton=content.querySelector('[data-report-export]');
+  exportButton.onclick=async()=>{
+    const message=exportButton.nextElementSibling;
+    exportButton.disabled=true;
+    message.textContent='';
+    try {
+      const data=await request('/reportes?'+new URLSearchParams({...Object.fromEntries(filters),offset:'0',exportar:'1'}));
+      if (data.next!==null) throw new Error(tooLarge);
+      downloadReport('reporte_comercial',{titulo:'Reportes comerciales',corte:data.corte,filtros:[
+        ['Búsqueda',filters.get('q')||'Sin búsqueda'],['Vendedor',filters.get('vendedor')||'Todos'],
+        ['Temporada de los contratos',filters.get('temporada')==='sin-temporada'?'Sin temporada':filters.get('temporada')||'Todas']]},[
+        {nombre:'Conversión',columnas:['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
+          filas:data.vendedores.map(row=>{const closed=row.ganadas+row.perdidas;
+            return [row.vendedor,row.oportunidades,row.abiertas,row.ganadas,row.perdidas,closed?Math.round(row.ganadas/closed*1000)/1000:'—'];})},
+        {nombre:'Temporadas',columnas:['Temporada','Contratos','Colegios'],
+          filas:data.temporadas.map(row=>[row.temporada||'Sin temporada',row.contratos,row.colegios])},
+        {nombre:'Contratos',columnas:['Contrato','Colegio','Vendedor','Temporada','Estimados del grupo','Inscriptos activos'],
+          filas:data.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada||'Sin temporada',row.pasajeros_esperados??'—',row.inscriptos])}]);
+    } catch(error) { message.textContent=error.message; }
+    finally { exportButton.disabled=false; }
   };
 }
 

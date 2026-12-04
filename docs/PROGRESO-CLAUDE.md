@@ -16,6 +16,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-02b | Turismo tradicional: consultas y pasajeros | Requiere migración; coordinar número con A | — |
 | B-03 | Configuración: pantallas sin función (sucursales, medios de pago, cuentas financieras, plantillas, automatizaciones, importaciones) | Pendiente; varias son compartidas con A | — |
 | B-04 | Buscador global del panel | Hecho | `global-search.test.js`, `buscador.e2e.js` 3/3 |
+| B-06 | Reportes comerciales y operativos: exportación a Excel con fecha de corte y filtros | Hecho | `report-export.test.js`, `comercial.e2e.js`, `operaciones.e2e.js` 5/5 |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -40,3 +41,9 @@ auditoría del 04/12 contra el plan maestro.
   contratos, salidas, oportunidades, reservas). Cada grupo se habilita con los
   perfiles de su menú; el vendedor ve solo su cartera. Los enlaces abren la
   pantalla que ya resuelve cada registro. 361/361 Node, 23/23 Chrome.
+- 04/12: B-06. El plan maestro (p. 23) pide exportaciones con fecha de corte y
+  filtros visibles. Reportes comerciales y Reporte operativo muestran «Datos al
+  …» y exportan a Excel con `exportar=1`, que trae todas las filas filtradas
+  (tope 5000 contratos y 2000 salidas; si se supera, pide acotar filtros). La
+  primera hoja del archivo lista la fecha de corte y los filtros. Sin
+  migración. 363/363 Node, 23/23 Chrome.

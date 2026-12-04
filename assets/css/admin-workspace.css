@@ -1202,3 +1202,15 @@ body[data-app-entry="admin"] .admin-global-search-group a {
 body[data-app-entry="admin"] .admin-global-search-group a:hover { background: var(--admin-wash); }
 body[data-app-entry="admin"] .admin-global-search-group a span { color: var(--admin-muted); font-size: 14px; overflow-wrap: anywhere; }
 body[data-app-entry="admin"] .admin-global-search-group p { margin: 0; color: var(--admin-muted); }
+
+/* Fecha de corte y exportación de los reportes */
+body[data-app-entry="admin"] .admin-report-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+body[data-app-entry="admin"] .admin-report-export p { margin: 0; }
+body[data-app-entry="admin"] .admin-report-export [role="alert"] { flex-basis: 100%; }
+body[data-app-entry="admin"] .admin-report-export [role="alert"]:empty { display: none; }
