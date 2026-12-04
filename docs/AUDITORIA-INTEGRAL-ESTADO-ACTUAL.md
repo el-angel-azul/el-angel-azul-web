@@ -342,7 +342,7 @@ queda en 144 verificadas, 12 sin verificar, 86 parciales y 9 faltantes.
 
 ### Historial de cumplimiento en Liberados
 
-Administración puede registrar el cálculo observado. La sección muestra los últimos 50 controles con fecha, operador, versión de regla y métricas. La prueba en Chrome verificó el registro, que repetir el mismo cálculo no crea otra entrada y que reprogramar una salida genera un segundo control sin cambiar el cupo confirmado. Usa la tabla de eventos administrativos existente. Chrome también verificó que Atención puede consultar las dos entradas y recibe 403 al intentar registrar otra, y que un cálculo desactualizado devuelve 409. M-05 quedó verificado. P-16 conserva el seguimiento periódico pendiente.
+Administración puede registrar el cálculo observado. La sección muestra los últimos 50 controles con fecha, operador, versión de regla y métricas. La prueba en Chrome verificó el registro, que repetir el mismo cálculo no crea otra entrada y que reprogramar una salida genera un segundo control sin cambiar el cupo confirmado. Usa la tabla de eventos administrativos existente. Chrome también verificó que Atención puede consultar las dos entradas y recibe 403 al intentar registrar otra, y que un cálculo desactualizado devuelve 409. Dos solicitudes simultáneas del mismo control devolvieron 201 y 200 en PostgreSQL temporal y dejaron una sola entrada nueva. M-05 quedó verificado. P-16 conserva el seguimiento periódico pendiente.
 
 ### Pasajeros fuera de plan en Liberados
 

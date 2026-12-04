@@ -13,7 +13,8 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run(){
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -138,6 +139,14 @@ async function run(){
       headers:{Origin:origin},data:{huella:'revision-desactualizada'}
     })).status(),409);
     assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,2);
+    await pool.query('update viajes set fecha_salida=$2::date+60 where id=$1',[contract.viaje_id,today]);
+    const adminRequest=admin.context().request;
+    const latest=await (await adminRequest.get(historyUrl)).json();
+    const duplicateResponses=await Promise.all(Array.from({length:2},()=>adminRequest.post(historyUrl+'/observar',{
+      headers:{Origin:origin},data:{huella:latest.huella}
+    })));
+    assert.deepEqual(duplicateResponses.map(response=>response.status()).sort(),[200,201]);
+    assert.equal((await (await attentionRequest.get(historyUrl)).json()).observaciones.length,3);
     await readOnly.getByRole('link',{name:/Ver estado de cuenta de Lucía/}).click();
     await attention.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
     await attention.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
