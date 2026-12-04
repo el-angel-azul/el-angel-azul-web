@@ -1375,6 +1375,7 @@ async function auditReportExport(reporte,params,session,filas,keys,corte,recordI
   await db.getPool().query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle,entidad_id)
     values('reporte','exportar',$1,$2::jsonb,$3)`,
     [session.user,JSON.stringify({reporte,filtros,filas,corte}),recordId]);
+  return filtros;
 }
 
 async function handleAcademic(req,res,url) {
@@ -1388,7 +1389,7 @@ async function handleAcademic(req,res,url) {
       const corte=new Date().toISOString();
       const report=await academic.departureDirectory(url.searchParams);
       if (url.searchParams.get('exportar')==='1') {
-        await auditReportExport('operativo',url.searchParams,session,report.salidas.length,
+        report.filtros=await auditReportExport('operativo',url.searchParams,session,report.salidas.length,
           ['q','estado','desde','hasta','colegio','temporada','alertas'],corte);
       }
       return json(res,200,{ok:true,...report,corte});
@@ -1686,7 +1687,7 @@ async function handleCommercial(req,res,url) {
       const corte=new Date().toISOString();
       const report=await commercial.report(url.searchParams,session);
       if (url.searchParams.get('exportar')==='1') {
-        await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
+        report.filtros=await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
           ['vendedor','colegio','temporada','destino','q'],corte);
       }
       return json(res,200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
@@ -1906,7 +1907,7 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
       const report=await businessDirectory.list(kind,url.searchParams,session);
       const reservationReport=kind==='reservas' && url.searchParams.get('informe')==='1';
       if (reservationReport && url.searchParams.get('exportar')==='1') {
-        await auditReportExport('turismo_reservas',url.searchParams,session,report.rows.length,
+        report.filtros=await auditReportExport('turismo_reservas',url.searchParams,session,report.rows.length,
           ['estado','paquete'],corte);
       }
       return json(res,200,{ok:true,canWrite,...report,...(reservationReport?{corte}:{})});

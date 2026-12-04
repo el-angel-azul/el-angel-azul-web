@@ -187,14 +187,14 @@ export async function mountBusinessDirectory(root, kind, params) {
       status.textContent='Preparando la exportación…';
       try {
         const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
-        const [result,{csvText,downloadCsv}]=await Promise.all([
+        const [result,{csvText,csvFilters,downloadCsv}]=await Promise.all([
           request(endpoint+'?'+query),import('/assets/js/modules/financial-csv.js')
         ]);
         if(!exportButton.isConnected) return;
         downloadCsv('reporte-reservas.csv',[
-          ['Corte','Paquete','Destino','Estado','Reservas','Plazas'],
+          ['Corte','Paquete','Destino','Estado','Reservas','Plazas','Filtros aplicados'],
           ...result.rows.map(row=>[result.corte,csvText(row.paquete),csvText(row.destino),
-            csvText(labels[row.estado]),row.reservas,row.plazas])
+            csvText(labels[row.estado]),row.reservas,row.plazas,csvText(csvFilters(result.filtros))])
         ]);
         status.textContent='Exportación preparada.';
       } catch(error) {

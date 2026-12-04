@@ -129,9 +129,9 @@ async function showReport(params,show,content) {
       query.set('exportar','1');
       const [result,csv]=await Promise.all([request('/reportes?'+query),import('/assets/js/modules/financial-csv.js')]);
       if(!exportButton.isConnected) return;
-      csv.downloadCsv('contratos-comerciales.csv',[['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino','Fecha de corte'],
+      csv.downloadCsv('contratos-comerciales.csv',[['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino','Fecha de corte','Filtros aplicados'],
         ...result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada,
-          row.pasajeros_esperados,row.inscriptos,row.destino,result.corte].map(csv.csvText))]);
+          row.pasajeros_esperados,row.inscriptos,row.destino,result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))]);
       status.textContent='Exportación preparada.';
     } catch(error){status.textContent=error.message;}
     finally{exportButton.disabled=false;}

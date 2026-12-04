@@ -18,3 +18,7 @@ export function downloadCsv(filename, rows) {
   download.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+export function csvFilters(filters) {
+  return Object.entries(filters??{}).map(([key,value])=>key+'='+value).join(' · ');
+}

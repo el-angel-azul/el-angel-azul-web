@@ -430,6 +430,7 @@ async function run(){
     assert.equal(exportEvent.detalle.filtros.temporada,season);
     assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
     assert.ok(reportCsv.includes(exportEvent.detalle.corte));
+    assert.ok(reportCsv.includes('colegio='+secondSchool.id+' · temporada='+season));
     const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
     assert.equal(fullReport.status(),200);
     assert.ok((await fullReport.json()).salidas.some(row=>row.nombre==='Otra salida de prueba'));

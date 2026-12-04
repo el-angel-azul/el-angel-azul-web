@@ -184,6 +184,7 @@ async function run(){
       assert.equal(exportEvent.detalle.filtros.destino,'Villa Carlos Paz');
       assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
       assert.ok(reportCsv.includes(exportEvent.detalle.corte));
+      assert.match(reportCsv,/temporada=2027 · destino=Villa Carlos Paz/);
     } finally {
       await pool.query('update viajes set anio=2027,destino=$2 where id=$1',[productId,signedSnapshot.datos.destino]);
       await commercialReport.close();
