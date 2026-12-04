@@ -915,3 +915,7 @@ Administración abre también la ficha médica desde la ficha principal. Chrome 
 E-15 verificado para los pasajeros vinculados. Administración consulta datos, tutores, chequera, documentos, ficha médica y acceso a Mi viaje desde Atención. Gestión administrativa conserva el editor. Chrome verificó que una corrección se refleja en la ficha principal y que un tutor adicional de un viaje no aparece en otro viaje del mismo pasajero. Los registros sin vínculo y los perfiles sin acceso a Atención conservan su ruta anterior.
 
 206 verificados, 40 parciales y 5 faltantes.
+
+### Importe vigente de los cobros en el estado de cuenta
+
+La chequera explica cómo se muestran las anulaciones. El CSV individual conserva el importe original, el motivo y el operador, y agrega el importe vigente del cobro. El caso ficticio exporta $50,00 de importe original y $0,00 vigentes para un cobro anulado, y $15,00 vigentes para el cobro confirmado. H-03 sigue parcial por los cargos, bonificaciones y ajustes pendientes.

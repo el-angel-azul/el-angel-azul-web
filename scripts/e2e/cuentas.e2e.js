@@ -318,7 +318,15 @@ async function seed(context){
   assert.ok(individual.includes(`"Anulado";"'=REF-FICTICIA-101";`));
   const profile=await (await context.request.get(base+'/api/admin/atencion/pasajeros/'+passenger.id)).json();
   assert.equal(profile.pagos.length,100);
-  assert.ok(individual.includes('"Cobro ficticio de revisión"'));
+  const movements=individual.split('\r\n');
+  const movementHeader=movements.find(line=>line.startsWith('"Fecha de cobro"'));
+  assert.ok(movementHeader.endsWith(';"Importe vigente del cobro"'));
+  const confirmed=movements.find(line=>line.includes('"Pago ficticio sin imputar";"ARS";"15,00";"Confirmado"'));
+  const annulled=movements.find(line=>line.includes('"Cobro ficticio de revisión";"ARS";"50,00";"Anulado"'));
+  assert.ok(confirmed.endsWith(';"15,00"'));
+  assert.ok(annulled?.endsWith(';"0,00"'));
+  assert.ok(annulled.includes('"Anulación ficticia de revisión"'));
+  await page.getByText('Los cobros anulados conservan el importe original',{exact:false}).waitFor();
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
