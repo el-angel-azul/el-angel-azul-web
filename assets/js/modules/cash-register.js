@@ -75,6 +75,40 @@ function counts(form) {
   return values;
 }
 
+function transferAccountTable(rows,caption) {
+  return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>${escape(caption)}</caption>
+    <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Total</th></tr></thead>
+    <tbody>${rows.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
+      <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+export async function mountFinancialAccounts(root) {
+  root.innerHTML=`<h2>Cuentas financieras</h2>
+    <p>Totales históricos de transferencias confirmadas y conciliadas por cuenta receptora y moneda.</p>
+    <p><a class="at-button at-secondary" href="#/admin/caja?panel=transferencias">Abrir conciliaciones en Caja</a></p>
+    <div data-financial-accounts-result aria-live="polite"><p>Consultando cuentas…</p></div>`;
+  const result=root.querySelector('[data-financial-accounts-result]');
+  try {
+    const {resumen}=await request('/transferencias?resumen=1');
+    if(!result.isConnected) return;
+    result.innerHTML=resumen.length?transferAccountTable(resumen,'Transferencias conciliadas por cuenta'):
+      '<p>Todavía no hay transferencias conciliadas.</p>';
+  } catch(error) {
+    if(!result.isConnected) return;
+    const notice=document.createElement('p');
+    notice.setAttribute('role','alert');
+    notice.textContent=error.message;
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.className='admin-secondary-action';
+    retry.textContent='Volver a consultar';
+    retry.onclick=()=>mountFinancialAccounts(root);
+    result.replaceChildren(notice,retry);
+  }
+}
+
 async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
   const search=filters.get('q')||'';
   const offset=Number(filters.get('offset')||0);
@@ -107,12 +141,8 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         <tbody>${pendientes.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
       </table></div>`:''}
       ${resumen.length?`<details><summary>Totales conciliados por cuenta</summary>
-        <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-          <caption>Transferencias confirmadas y conciliadas de la búsqueda</caption>
-          <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Total</th></tr></thead>
-          <tbody>${resumen.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
-            <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
-        </table></div><button type="button" class="admin-pasajeros-secondary" data-transfer-export>Descargar totales conciliados en CSV</button></details>`:''}
+        ${transferAccountTable(resumen,'Transferencias confirmadas y conciliadas de la búsqueda')}
+        <button type="button" class="admin-pasajeros-secondary" data-transfer-export>Descargar totales conciliados en CSV</button></details>`:''}
       ${filters.get('desde')||filters.get('hasta')?'<p>El rango muestra transferencias con fecha de acreditación registrada.</p>':''}
       ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
         <caption>Transferencias pendientes primero, hasta 100 movimientos por página</caption>

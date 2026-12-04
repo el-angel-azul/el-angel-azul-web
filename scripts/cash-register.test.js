@@ -137,6 +137,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(afterAnnul.find(row=>row.id===anonymous.id).estado,'anulado');
     assert.equal(afterAnnul.find(row=>row.id===transferId).referencia,bank.referencia);
     assert.deepEqual(byAccount,[{cuenta:bank.cuenta,moneda:'ARS',cantidad:1,centavos:'7090'}]);
+    const onlyTotals=await (await call(root+'/transferencias?resumen=1')).json();
+    assert.deepEqual(onlyTotals.transferencias,[]);
+    assert.equal(onlyTotals.siguiente,null);
+    assert.deepEqual(onlyTotals.resumen,byAccount);
     const filteredTransfers=async state=>(await (await call(root+'/transferencias?estado='+state)).json());
     assert.deepEqual((await filteredTransfers('conciliada')).transferencias.map(row=>row.id),[transferId]);
     assert.deepEqual((await filteredTransfers('anulada')).transferencias.map(row=>row.id),[anonymous.id]);

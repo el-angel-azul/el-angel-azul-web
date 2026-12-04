@@ -53,17 +53,20 @@ pantalla que administra ese registro.
   Proveedores mantiene el directorio de contactos y servicios.
 - **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
   llevan a la información disponible en Estado del sistema. Las
-  asignaciones de perfiles siguen en la configuración del servidor.
+  asignaciones existentes se pueden administrar desde Usuarios y volver al perfil
+  del servidor.
   Sucursales permite cargar, editar e inactivar domicilios y contactos.
   Auditoría conserva su consulta y filtros. Importaciones abre el historial
   de lotes aplicados en una copia local con sus totales agregados.
+  Cuentas financieras consulta los importes conciliados por cuenta receptora
+  y moneda desde la fuente de Caja.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Configuración.** Pantallas para medios de pago, cuentas
-  financieras, plantillas documentales, automatizaciones y aplicación de importaciones.
+- **Configuración.** Edición de medios de pago y cuentas bancarias,
+  plantillas documentales, automatizaciones y aplicación de importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 
 La definición de navegación está en

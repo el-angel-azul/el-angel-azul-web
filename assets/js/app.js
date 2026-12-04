@@ -7264,7 +7264,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=16').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=17').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -9553,6 +9553,15 @@ ${renderTutorReviewForm(tutor)}
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
             bindAdminShell();
             await mountPortfolio(root.querySelector("[data-portfolio]"),currentHashParams());
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="cuentas-financieras" && session.role==="admin") {
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=17");
+            if (!isCurrent() || currentHashParams().get("vista")!=="cuentas-financieras") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
+            bindAdminShell();
+            await mountFinancialAccounts(root.querySelector("[data-financial-accounts]"));
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {

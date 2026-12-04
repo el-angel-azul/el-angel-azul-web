@@ -894,3 +894,10 @@ Los datos personales y la huella de la fuente quedan fuera del resumen.
 Pasaron las cinco pruebas de importación local y los 86 casos del panel
 en Chrome, incluido el acceso desde el menú móvil. La aplicación del
 lote sigue en la herramienta de copia local.
+
+Configuración → Cuentas financieras consulta los totales de transferencias
+conciliadas por cuenta y moneda. Reutiliza la tabla y el cálculo de Caja.
+La consulta agregada no incluye movimientos individuales. Pasaron la
+prueba HTTP y 13 casos de Chrome con PostgreSQL temporal, incluido el
+estado vacío y el acceso a Conciliaciones. El alta y la configuración de
+cuentas bancarias siguen pendientes.
