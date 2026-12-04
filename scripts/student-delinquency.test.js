@@ -55,7 +55,16 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.ok(beforePolicy.motivos_control.includes('sin_regla_mora'));
     assert.equal(beforePolicy.motivos_control.includes('caja'),false);
     const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
-    await delinquency.configure(contract.id,settings,'admin');
+    process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
+    try {
+      await delinquency.configure(contract.id,settings,'admin');
+    } finally {
+      delete process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
+    }
+    const {rows:calendarHistory}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id',[pax[0]]);
+    assert.deepEqual(calendarHistory.map(row=>row.estado),['sin_regla','suspendido']);
+    await pool.query('delete from historial_estados_mora');
+
     assert.equal((await delinquency.calendarOverview(contract.id)).vencido_mas_antiguo_sin_cobertura,null);
     await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);
     const warning=(await accounts.summary(pax[0],'2024-06-18')).mora;

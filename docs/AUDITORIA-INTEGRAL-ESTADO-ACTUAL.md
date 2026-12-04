@@ -633,3 +633,13 @@ su historial, la ejecución con autorización y la exportación del valor
 final en centavos exactos. El precio de la cuenta se conserva. L-06
 queda verificado. La matriz registra 173 verificados, 72 parciales y 6
 faltantes.
+
+### Historial de mora
+
+El historial optativo registra el estado observado periódicamente y el
+cambio al imputar o anular un cobro, rehabilitar, refinanciar, ejecutar
+una baja o guardar una nueva vigencia de calendario. PostgreSQL temporal
+verificó la transición por calendario y Chrome verificó el historial de
+la chequera y el circuito financiero. J-12 queda verificado en local.
+La activación sigue pendiente en producción. La matriz conserva 251
+requisitos, con 174 verificados, 71 parciales y 6 faltantes.
