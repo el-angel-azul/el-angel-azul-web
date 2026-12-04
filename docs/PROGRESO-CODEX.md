@@ -672,3 +672,8 @@ sus cuentas y el historial del cierre del viaje.
 La suite de panel pasó sus 81 casos en Chrome, incluida la descarga con
 las columnas reales y el filtrado de pasajeros. Se usó la copia local de
 `xlsx.full.min.js` 0.18.5 con el mismo SHA-384 de `admin/index.html`.
+
+En la regresión de navegador, 21 suites aprobaron en la primera pasada.
+La única pendiente fue `admin-workspace` por la configuración XLSX.
+Su repetición con la biblioteca correcta aprobó los 81 casos, lo que
+acredita las 22 suites sobre el mismo código en dos ejecuciones.
