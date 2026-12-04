@@ -572,3 +572,20 @@ La demo fija e0edb22 está en http://localhost:54025/admin/ y conserva las
 anteriores. No se agregaron migraciones: secuencia 0001–0077. Se mantienen
 251 requisitos, 210 verificados, 36 parciales y cinco sin implementar.
 Sin producción, datos reales, recargos automáticos ni publicación.
+
+
+### Novena etapa: alcances independientes de reglas comerciales
+
+Se integra la punta congelada1190160 de la otra copia, solo portabilidad de
+pruebas de navegador y su evidencia. Históricos reserva CLI, parser, helper
+de aplicación y historical-identity-apply.test.js en su propia worktree; raíz
+reserva lib/local-historical-import.js, historical-import.js y tests de API
+y navegador. Administración reserva attention.js, el hunk de limpieza de
+intentos en app.js y attention-note-retry.e2e.js en worktree aislada.
+Finanzas revisa las invariantes sin editar archivos compartidos. Sin nuevas
+migraciones ni modificaciones a la copia de Franco o producción.
+
+Q06 avanza con altas explícitas sin numeración únicamente en copia. No se
+cierra la fila por faltar numeraciones históricas y correspondencias reales.
+El siguiente alcance histórico independiente identificado es Q07: plan
+histórico explícito separado, preservando el plan y las cuentas vigentes.

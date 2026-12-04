@@ -9,15 +9,14 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La entrega e0edb22 integra la copia ee306c1 y corrige un control de Liberados
-que omitía cambios de personas con totales iguales. Regresión general:
-453 aprobadas y nueve condicionadas a PostgreSQL. Tanda financiera dirigida:
-13/13; después del arreglo, Liberados y concurrencia 8/8 (siete repetidas).
-Chrome 6/6 suites afectadas con el mismo grupo hasta el cierre del viaje.
-La regresión previa completa de 32 suites y 83 casos PostgreSQL queda
-registrada como evidencia de la séptima etapa, sin atribuirla al código nuevo.
-Migraciones locales 0001–0077 sin cambios en esta etapa.
-Demo: http://localhost:54025/admin/. Sin producción ni datos reales.
+La entrega local vigente 729f226 permite altas históricas explícitas en
+copias descargables y recupera notas/recordatorios de Atención tras respuestas
+perdidas sin duplicarlos. Regresión general:461 aprobadas,9 condicionadas a
+PostgreSQL. Chrome verificó los flujos afectados; el mismo grupo completó
+el cierre del viaje con PGlite y PostgreSQL temporal. Los alcances y el fallo
+de expectativa corregido están registrados en la novena etapa.
+Demo: http://localhost:59778/admin/. Migraciones 0001–0077 sin cambios.
+Sin producción, datos reales, recargos automáticos ni correos reales.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -1894,3 +1893,62 @@ La demo fija e0edb22 está en http://localhost:54025/admin/ y conserva las
 anteriores. No se agregaron migraciones: secuencia 0001–0077. Se mantienen
 251 requisitos, 210 verificados, 36 parciales y cinco sin implementar.
 Sin producción, datos reales, recargos automáticos ni publicación.
+
+
+### Novena etapa: altas históricas explícitas y notas sin duplicados
+
+La entrega de aplicación queda fija en 729f226. Se preserva la copia de
+Franco, la raíz y los aportes anteriores. La punta 1190160 solo incorpora
+portabilidad de las pruebas de Caja y bancos; ambas suites pasaron.
+Históricos implementó Q06 en su worktree y Finanzas revisó sus invariantes;
+raíz conectó la misma aplicación a la API y al panel. Administración
+corrigió las notas en otra worktree, con revisión de la limpieza por sesión.
+
+Q06: un opt-in permite crear personas y vínculos faltantes exclusivamente
+sobre otra copia PGlite, con nombre, apellido informado, estado activo,
+plan existente y declaración sin numeración. Contrato, grupo y viaje deben
+coincidir. Se conservan identidades existentes sin editar ni inferir nombres.
+Los conflictos y el error del segundo pasajero revierten el lote completo.
+La CLI y el panel descargan copia conciliada y conservan los originales y
+la base abierta. Replay valida identidad/vínculo y la cuenta congelada;
+no recrea ausentes ni exige que el plan siga comercialmente activo.
+No se crean números comerciales, tutores, contratos o planes históricos
+faltantes. Q06 permanece parcial por esas dependencias y fuentes pendientes.
+
+P19: Atención conserva solo un UUID opaco por actor y destino para recuperar
+una nota tras perder la respuesta, cambiar de sector y recargar. El servidor
+comprueba contenido y autoría; contenido distinto exige descartar el intento
+explícitamente. Logout limpia aun desde Inicio sin cargar Atención; otro
+usuario no reutiliza el intento. No se guarda texto familiar en storage.
+
+Evidencia:
+- Regresión general sobre e76d850: 470 casos, 461 aprobados y 9 omitidos por
+  requerir PostgreSQL. Sin fallos. Esos9 ya estaban cubiertos en la tanda
+  anterior de 83; no se atribuye una nueva ejecución completa a esta revisión.
+- Histórico/HTTP:13/13 en la primera unión; la general posterior cubre también
+  el sexto caso de replay sin condiciones vigentes. CLI, copia restaurada,
+  Caja, privacidad y fuentes inalteradas están incluidos.
+- Chrome: notas, Atención/Mora e Importaciones pasaron en la tanda inicial;
+  Alta presencial detectó una expectativa anterior al detalle de personas
+  revisadas de Liberados. Se reforzó el test para comprobar métricas y cada
+  identidad/estado y se repitió con éxito hasta cierre del mismo grupo.
+  No se eliminó ninguna comprobación del circuito.
+- Notas y Alta presencial pasaron también con PostgreSQL temporal: 2/2 suites.
+  Notas incluye respuesta perdida, cambio de contenido, cambio de actor y
+  logout desde Inicio sin módulo cargado. API Atención 23/23 en la worktree.
+- Caja y bancos:2/2 suites de portabilidad aprobadas.
+- Demo final: http://localhost:59778/admin/, copia
+  /private/tmp/eaa-demo-entrega-etapa9-final desde 729f226. Mantiene las anteriores.
+
+Logs: /private/tmp/eaa-etapa9-check.log, /private/tmp/eaa-etapa9-import-api.log,
+/private/tmp/eaa-etapa9-final-chrome.log (incluye el fallo diagnosticado),
+/private/tmp/eaa-etapa9-circuito-final.log (repetición corregida),
+/private/tmp/eaa-etapa9-postgres-chrome.log y /private/tmp/eaa-etapa9-portabilidad.log.
+
+Se conservan 251 requisitos: 210 verificados, 36 parciales y 5 sin implementar.
+Migraciones 0001–0077 sin cambios. No se toca producción ni se activan
+recargos o correo. Q07 tiene un contrato de entrada técnico definido para
+plan histórico separado; su implementación sigue en worktree aislada y
+no forma parte de la demo ni de las verificaciones anteriores.
+
+La unión final completó 4/4 suites Chrome: Notas, Atención/Mora, Alta presencial e Importaciones. Log: /private/tmp/eaa-etapa9-union-final.log. El test visual también comprueba casilla y etiqueta alineadas a 1440 y 390 píxeles.

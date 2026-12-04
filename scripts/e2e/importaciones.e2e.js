@@ -117,6 +117,11 @@ const {createAppServer}=require('../../server');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
       const submit=await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).boundingBox();
       assert.ok(submit.x>=0&&submit.x+submit.width<=width+1);
+      const optInLayout=await page.locator('.admin-import-optin').evaluate(label=>{
+        const input=label.querySelector('input').getBoundingClientRect(),text=label.querySelector('span').getBoundingClientRect();
+        return {sameLine:Math.abs(input.y-text.y)<=4,separated:text.x>input.right,inside:text.right<=innerWidth+1};
+      });
+      assert.deepEqual(optInLayout,{sameLine:true,separated:true,inside:true});
       await page.screenshot({path:'/private/tmp/eaa-importaciones-panel-'+width+'.png',fullPage:true});
     }
     const previousDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia del ensayo'}).click();

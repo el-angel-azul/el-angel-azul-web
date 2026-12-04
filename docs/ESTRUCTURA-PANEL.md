@@ -62,6 +62,13 @@ pantalla que administra ese registro.
   Auditoría conserva su consulta y filtros. Importaciones permite ensayar
   XLS/XLSX o cuatro CSV en otra copia local, descargar diagnóstico y
   respaldo, y consultar el historial de lotes con sus totales agregados.
+  El ensayo puede habilitar explícitamente «Crear pasajeros faltantes solo
+  en la copia del ensayo». La plantilla exige pasajero_nombre, apellido
+  informado si corresponde, pasajero_estado=activo, plan_id de un plan
+  existente y pasajero_numeracion=sin_numeracion. Contrato, grupo y viaje
+  deben existir y coincidir; no se modifican personas ni se asignan números
+  comerciales. La opción vuelve a estar apagada al reabrir. La CLI usa
+  --crear-pasajeros con el mismo contrato de entrada y las mismas guardas.
   Cuentas financieras también consulta los importes conciliados por cuenta
   y moneda desde Caja. Plantillas documentales permite descargar los
   modelos vigentes de adhesión y ficha médica.
