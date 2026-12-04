@@ -171,11 +171,30 @@ async function run(){
     const agency=await session('agente2',process.env.EAA_AGENTE2_PASSWORD);
     assert.equal((await agency.context().request.get(detail+'?offset=100')).status(),403);
     assert.equal((await agency.context().request.get(detail+'/cuenta-exportacion')).status(),403);
+    const cash=require('../../lib/cash-register');
+    const ledger=require('../../lib/payments-ledger');
+    const {randomUUID}=require('node:crypto');
+    const sessionId=randomUUID();
+    await cash.open({id:sessionId,inicial:{ARS:'0'}},'admin');
+    const movementId=randomUUID();
+    await ledger.create({id:movementId,pasajeroId:passengerId,fecha:'2027-08-02',monto:'1.01',
+      medio:'efectivo',concepto:'Cobro ficticio convertido',moneda:'USD',
+      cajaSesionId:sessionId,cotizacion:'1000.500001',cotizacionConfirmada:true},'admin');
+    await attention.reload();
+    const convertedRow=attention.getByRole('row').filter({hasText:'Cobro ficticio convertido'});
+    await convertedRow.getByText(/Cotización: 1[.\s]000,500001 ARS por USD/).waitFor();
     const downloaded=attention.waitForEvent('download');
     await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
     const csv=require('node:fs').readFileSync(await (await downloaded).path(),'utf8');
     assert.match(csv,/Cobro ficticio cuota 1/);
+    assert.ok(csv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"1010,51"`),csv.split('\r\n').find(line=>line.includes(movementId)&&line.includes('USD')));
     assert.equal(csv.split('\r\n').filter(line=>line.includes('Movimiento de paginación ')).length,100);
+    const payment=(await ledger.list()).find(row=>row.id===movementId);
+    await ledger.annul(movementId,{motivo:'Anulación ficticia de conversión',version:payment._version},'admin');
+    const afterAnnul=attention.waitForEvent('download');
+    await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+    const annulledCsv=require('node:fs').readFileSync(await (await afterAnnul).path(),'utf8');
+    assert.ok(annulledCsv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"0,00"`));
     assert.deepEqual(errors,[]);
     console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
   } finally {

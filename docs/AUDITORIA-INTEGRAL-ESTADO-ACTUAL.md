@@ -1036,3 +1036,7 @@ Cuando la cuenta está dada de baja en la copia, el informe identifica esa condi
 ### Referencias de cobros históricos
 
 La planilla admite `pago_referencia` para distinguir cobros con igual fecha, importe y medio. El contraste prioriza las coincidencias con referencia explícita y señala las diferencias sin mostrar la referencia en el informe. Pasaron las 15 pruebas con archivos ficticios.
+
+### Conversión en los movimientos de la cuenta individual
+
+Atención muestra la cotización junto al importe recibido. El CSV conserva un detalle de las conversiones por movimiento, con moneda recibida, cotización, importe convertido e importe vigente. La prueba registró USD 1,01 a ARS 1.000,500001 por dólar. La conversión de ARS 1.010,51 se conservó al anular el cobro y el importe vigente pasó a cero. Aprobaron las suites de Liberados, Bajas y Refinanciación.
