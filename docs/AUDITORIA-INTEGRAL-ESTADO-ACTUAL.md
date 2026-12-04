@@ -42,7 +42,7 @@ La web pública, el panel y el portal comparten un backend Node y una base Postg
 | Ejemplo de chequera | Se ubicaron el generador y pruebas del repo, sin identificar el original | Layout y reglas históricas pendientes de comparación. |
 | Word de cancelación | Sin localizar bajo los nombres buscados | Sin verificación de retenciones ni plazos contractuales. |
 | Fotos del proceso manuscrito, ficha de adhesión y captura del sistema previo | Sin original de trabajo confirmado en esta revisión | La conversación contiene fotos de ficha médica, con alcance distinto. Sin atribuir reglas de adhesión a esas fotos. |
-| Bariloche 60927 y listado Nacional con Lib | `~/Downloads`, archivos localizados | Revisión previa: 24 filas y 24 valores distintos en la columna contrato, sin importar. PDF escaneado de tres páginas, sin texto extraíble reportado. OCR y reconciliación pendientes. |
+| Bariloche 60927 y listado Nacional con Lib | `~/Downloads`, archivos localizados | Revisión previa: 24 filas y 24 valores distintos en la columna contrato, sin importar. PDF escaneado de tres páginas. Condiciones y anexos leídos visualmente. Conciliación de la nómina y saldos pendiente. |
 | Prompt maestro, reestructura y reglas de conversación | Conversación, `docs/OBJETIVO-MAESTRO.md`, `docs/ESTRUCTURA-PANEL.md`, `docs/REGLAS-DE-NEGOCIO.md` | Sirven de alcance y contraste. La definición del menú en código prevalece para el estado actual. |
 | Auditorías y planes anteriores | `docs/superpowers/plans/`, `contexto proyecto/` | Se usa el plan de 02/12 para rastrear alcance. Los documentos antiguos describen estados históricos. |
 | Portales de ejemplo | `portal_pasajeros_excel_simulado_v1.xlsx` | Archivo de simulación. No se usó como prueba de saldos históricos. |
@@ -947,3 +947,19 @@ Inicio y Atención enlazan los recordatorios de hoy y vencidos a la agenda filtr
 ### Condiciones contractuales al preparar una baja
 
 Atención muestra las condiciones y adendas firmadas del contrato grupal en la pestaña de Baja. También permite abrir el contrato y volver a la solicitud. Chrome probó el contrato ficticio con firma y adenda y el caso sin condiciones firmadas registradas. L-04 permanece parcial hasta cotejar los originales y la aplicación de las cláusulas de liquidación.
+
+
+### Cotejo documental del contrato grupal 60927
+
+Fuente: copia escaneada aportada por el usuario, `CTO Nº 60927 NACIONAL CON LIB.pdf`. Se inspeccionaron las tres páginas renderizadas. El OCR local falló y se usó lectura visual. El documento se mantuvo fuera del repositorio y el cotejo omite datos personales y firmas.
+
+| Referencia | Dato observado | Consecuencia para la implementación |
+|---|---|---|
+| Págs. 1 y 2, carátula y observaciones | Bariloche, temporada 2027, agosto o septiembre, sin fecha exacta de salida en la carátula. El anexo lista contado y 12 o 22 cuotas. | La fecha de corte requiere confirmar salida o quincena aplicable. Las opciones pertenecen a este contrato. |
+| Pág. 2, importes | Contado ARS 2.190.000. Doce cuotas de ARS 204.990 suman ARS 2.459.880. Veintidós cuotas de ARS 134.990 suman ARS 2.969.780, frente al precio final impreso de ARS 2.969.760. | Hay una diferencia de ARS 20 en el plan de 22 cuotas. Confirmar el total o el cronograma pactado antes de habilitar la cuenta. |
+| Pág. 2, Otros Servicios, puntos 8 y 12 | Figura un liberado por cada 10 pasajeros y un cupo extra de tutor acompañante por cada 20. Menciona pago al 100 % y situación del plan 60 días antes del inicio de temporada. | Confirmar el conjunto exacto que cuenta al corte, el redondeo y la fecha operativa. El cupo de acompañante requiere distinguirse del cupo para pasajero. |
+| Pág. 3, Séptima y Octava | Primer período de pago del 1 al 15 y segundo del 16 al 30. Menciona dos cuotas impagas, posible rescisión y reincorporación a tarifa vigente. | Cotejar esa condición por contrato con la regla operativa confirmada de suspensión a diez días hábiles y rehabilitación por Caja. El documento no determina un recargo por segundo vencimiento. |
+| Pág. 3, Décimo Primera | Exige solicitud escrita para la cancelación individual. El texto prevé retenciones de 30 % y 40 % sobre el valor actualizado según días antes de salida, y criterio del operador desde el día 29. Describe un reintegro excepcional del 90 % de lo abonado y un plazo de 15 días para devolver. | Confirmar la fecha aplicable, el tramo exacto, la base de valor actualizado y los comprobantes requeridos. La liquidación existente registra cláusula e importes autorizados. |
+| Pág. 3, Vigésimo Segunda | Prevé cesión de la reserva bajo condiciones y menciona una posible retención de hasta el 10 % del total pagado para cesión posterior al plazo. | Registrar este supuesto por separado de la baja del pasajero antes de automatizar importes. |
+
+El cotejo aporta evidencia para L-04, L-07, L-09, M-06 y M-11. La vigencia de estas condiciones en cada cuenta y las referencias internas entre cláusulas requieren validación. Los estados de verificación se mantienen y las reglas reales siguen desactivadas.
