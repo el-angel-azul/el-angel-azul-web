@@ -44,6 +44,41 @@ class HistoricalInputError extends Error {
   }
 }
 
+function previewRoster(rows,groupCode) {
+  if (!/^\d{1,20}$/.test(groupCode||'')) throw new HistoricalInputError('Indicá el número del contrato grupal.');
+  const headers=(rows[0]||[]).map(cellText);
+  const columns=['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'].map(header=>{
+    const position=headers.indexOf(header);
+    if(position<0||headers.lastIndexOf(header)!==position) {
+      throw new HistoricalInputError('Falta una columna del padrón o está duplicada.',{fila:1,columna:header});
+    }
+    return position;
+  });
+  const observations=[];
+  const agreements=new Set(),passengers=new Set();
+  let total=0,compatible=0;
+  const format=new RegExp('^'+groupCode+'-\\d+$');
+  for(const [index,row] of rows.slice(1).entries()) {
+    if(!row.some(value=>cellText(value))) continue;
+    total++;
+    const [contract,documentType,document]=columns.map(column=>cellText(row[column]));
+    const location={fila:index+2};
+    if(!format.test(contract)) observations.push({...location,motivo:'El contrato individual no coincide con el grupo informado.'});
+    else compatible++;
+    if(contract && agreements.has(contract)) observations.push({...location,motivo:'Contrato individual repetido.'});
+    if(contract) agreements.add(contract);
+    if(!documentType||!document) observations.push({...location,motivo:'Falta el tipo o número de documento del pasajero.'});
+    else {
+      const identity=key(documentType.toUpperCase(),document);
+      if(passengers.has(identity)) observations.push({...location,motivo:'Documento de pasajero repetido.'});
+      passengers.add(identity);
+    }
+  }
+  return {estado:!total?'sin_datos':observations.length?'requiere_revision':'previsualizado',
+    filas:total,contratos_compatibles:compatible,contratos_distintos:agreements.size,
+    documentos_distintos:passengers.size,observaciones:observations};
+}
+
 function readHistoricalInput(file,xlsx) {
   if(!fs.statSync(file).isDirectory()) {
     if(!['.xlsx','.xls'].includes(path.extname(file).toLowerCase())) {
@@ -520,6 +555,22 @@ async function main(){
   const contratosCompletos=fullIndex>=0;
   if(contratosCompletos) args.splice(fullIndex,1);
   const [file,mode,backup,extra]=args;
+  if(mode==='--padron') {
+    if(!file||path.extname(file).toLowerCase()!=='.csv'||!backup||extra||contratosCompletos||
+      (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js listado.csv --padron numero_grupal [--informe resultado.json]');
+    }
+    const xlsx=require(process.env.EAA_XLSX_PATH);
+    let text;
+    try {text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(file));}
+    catch {throw new HistoricalInputError('El padrón debe ser un archivo CSV legible codificado como UTF-8.');}
+    const delimiter=text.split(/\r?\n/,1)[0].includes(';')?';':',';
+    const workbook=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
+    const sheet=workbook.Sheets[workbook.SheetNames[0]];
+    const rows=sheet?xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true}):[];
+    reportResult(previewRoster(rows,backup),output);
+    return;
+  }
   const template=file==='--plantilla';
   const demo=mode==='--comparar-demo';
   const copy=mode==='--comparar-copia';
@@ -568,4 +619,4 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar,readHistoricalInput};
+module.exports={preview,contrastar,readHistoricalInput,previewRoster};

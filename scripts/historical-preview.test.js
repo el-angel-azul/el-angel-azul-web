@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {preview}=require('./previsualizar-historicos');
+const {preview,previewRoster}=require('./previsualizar-historicos');
 
 const workbook=()=>({Sheets:{
   PASAJEROS:[
@@ -439,4 +439,27 @@ test('la CLI guarda el error de una celda sin abrir la copia ni publicar valores
  assert.equal(run().status,1);
  assert.equal(fs.readFileSync(output,'utf8'),saved);
  assert.deepEqual(fs.readFileSync(file),source);
+});
+
+
+test('previsualiza el padrón por contrato y conserva solo los números de fila en el informe',()=>{
+  const rows=[
+    ['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento','Pasajero|Apellido y Nombre'],
+    ['0912-01','dni','00004521','Nombre ficticio primero'],
+    ['0912-02','DNI','04521','Nombre ficticio segundo'],
+    ['MARCA','DNI','00004521','Nombre ficticio tercero'],
+    ['0912-01','DNI','','Nombre ficticio cuarto']
+  ];
+  const result=previewRoster(rows,'0912');
+  assert.deepEqual(result,{
+    estado:'requiere_revision',filas:4,contratos_compatibles:3,contratos_distintos:3,documentos_distintos:2,
+    observaciones:[
+      {fila:4,motivo:'El contrato individual no coincide con el grupo informado.'},
+      {fila:4,motivo:'Documento de pasajero repetido.'},
+      {fila:5,motivo:'Contrato individual repetido.'},
+      {fila:5,motivo:'Falta el tipo o número de documento del pasajero.'}
+    ]
+  });
+  assert.doesNotMatch(JSON.stringify(result),/00004521|Nombre ficticio/);
+  assert.throws(()=>previewRoster(rows,'09.*'),/Indicá el número del contrato grupal/);
 });

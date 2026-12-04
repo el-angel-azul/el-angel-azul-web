@@ -42,7 +42,7 @@ La web pública, el panel y el portal comparten un backend Node y una base Postg
 | Ejemplo de chequera | Se ubicaron el generador y pruebas del repo, sin identificar el original | Layout y reglas históricas pendientes de comparación. |
 | Word de cancelación | Sin localizar bajo los nombres buscados | Sin verificación de retenciones ni plazos contractuales. |
 | Fotos del proceso manuscrito, ficha de adhesión y captura del sistema previo | Sin original de trabajo confirmado en esta revisión | La conversación contiene fotos de ficha médica, con alcance distinto. Sin atribuir reglas de adhesión a esas fotos. |
-| Bariloche 60927 y listado Nacional con Lib | `~/Downloads`, archivos localizados | Revisión previa: 24 filas y 24 valores distintos en la columna contrato, sin importar. PDF escaneado de tres páginas. Condiciones y anexos leídos visualmente. Conciliación de la nómina y saldos pendiente. |
+| Bariloche 60927 y listado Nacional con Lib | `~/Downloads`, archivos localizados | Revisión previa: 24 filas y 24 valores distintos en la columna contrato, sin importar. PDF escaneado de tres páginas. Condiciones y anexos leídos visualmente. Previsualización del padrón: 23 contratos individuales compatibles y una fila por revisar. Conciliación de saldos pendiente. |
 | Prompt maestro, reestructura y reglas de conversación | Conversación, `docs/OBJETIVO-MAESTRO.md`, `docs/ESTRUCTURA-PANEL.md`, `docs/REGLAS-DE-NEGOCIO.md` | Sirven de alcance y contraste. La definición del menú en código prevalece para el estado actual. |
 | Auditorías y planes anteriores | `docs/superpowers/plans/`, `contexto proyecto/` | Se usa el plan de 02/12 para rastrear alcance. Los documentos antiguos describen estados históricos. |
 | Portales de ejemplo | `portal_pasajeros_excel_simulado_v1.xlsx` | Archivo de simulación. No se usó como prueba de saldos históricos. |
@@ -967,3 +967,10 @@ El cotejo aporta evidencia para L-04, L-07, L-09, M-06 y M-11. La vigencia de es
 ### Diferencias entre precio acordado y cuotas
 
 El editor de financiación compara en centavos el precio acordado y la suma de las cuotas con primer vencimiento. Indica la diferencia exacta al editar y conserva la validación del servidor. Chrome verificó un excedente ficticio de ARS 20, un faltante de ARS 0,01 y el guardado después de cuadrar los totales. El contrato 60927 sigue pendiente de confirmar con sus condiciones originales.
+
+
+### Previsualización de la nómina del contrato 60927
+
+La CLI admite el modo de solo lectura `listado.csv --padron 60927` con `EAA_XLSX_PATH` apuntando a la biblioteca local. El informe incluye conteos y números de fila. Los nombres, documentos y teléfonos permanecen en el archivo fuente.
+
+Las dos copias del listado aportadas por el usuario son idénticas. Hay 24 filas con documentos distintos. En 23 filas el número individual tiene el prefijo 60927 y un correlativo numérico. La fila 25 contiene una etiqueta en la columna de contrato y requiere revisión antes de reconciliar. El listado no contiene cuotas ni pagos y no se importó. Q-03, Q-04 y Q-06 siguen parciales.
