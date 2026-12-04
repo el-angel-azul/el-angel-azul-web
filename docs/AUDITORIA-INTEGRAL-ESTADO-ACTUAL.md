@@ -1058,3 +1058,7 @@ Si la planilla informa la fecha de acreditación, el cotejo la compara con Caja.
 Atención puede filtrar la cola por suspensiones previstas dentro de tres días corridos, suspensiones vigentes y rehabilitación pendiente. El filtro usa la fecha calculada con los días hábiles y feriados del contrato. Chrome con PostgreSQL temporal verificó la navegación y la prueba de mora comprobó que el caso deja el filtro de suspensión próxima cuando vence el plazo. P-18 conserva pendiente el alcance de avisos programados.
 
 Inicio de Atención presenta hasta cinco suspensiones próximas cuando la cola filtrada encuentra casos. Cada aviso enlaza al seguimiento del pasajero y el último enlace abre la cola completa del mismo filtro. Chrome verificó el aviso y su navegación con una respuesta simulada. La prueba de calendario comprueba por separado el cambio de estado al alcanzar la suspensión.
+
+### Regresión de respaldo y migraciones
+
+La restauración con PostgreSQL temporal conservó ARS y USD por separado, la cotización original con seis decimales, la acreditación de la transferencia y el arqueo. También se actualizó una copia ficticia desde 0051 hasta 0069 y se comprobaron los datos previos y la protección por fila de las tablas nuevas verificadas. Q-15 sigue parcial hasta verificar un respaldo operativo.

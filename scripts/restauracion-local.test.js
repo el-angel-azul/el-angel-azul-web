@@ -39,7 +39,12 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     const conciliaciones=await cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
     assert.equal(conciliaciones.transferencias.length,1);
     assert.equal(conciliaciones.resumen[0].centavos,'2500');
-    const cierre=await cash.close({sesionId:turno.id,contado:{ARS:'149'}},'admin');
+    const {pago:conversion}=await ledger.create({
+      id:randomUUID(),pasajeroId,fecha:'2027-07-10',monto:'1.01',moneda:'USD',medio:'efectivo',
+      cotizacion:'1000.500001',cotizacionConfirmada:true,concepto:'Conversión ficticia de restauración',cajaSesionId:turno.id
+    },'admin');
+    const exportBefore=await attention.accountExport(pasajeroId);
+    const cierre=await cash.close({sesionId:turno.id,contado:{ARS:'149',USD:'1.01'}},'admin');
     const cuenta=await accounts.summary(pasajeroId,'2027-07-10');
     const {destinatarios}=await portal.targets(pasajeroId);
     const tutor=destinatarios.find(row=>row.tipo==='responsable');
@@ -79,7 +84,13 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     const estado=await cash.status();
     assert.equal(estado.actual,null);
     assert.deepEqual(estado.historial[0].arqueo,cierre.arqueo);
-    assert.deepEqual(estado.historial[0].arqueo.diferencia,{ARS:'-100'});
+    assert.deepEqual(estado.historial[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
+    const restoredExport=await attention.accountExport(pasajeroId);
+    assert.deepEqual(restoredExport.pagos,exportBefore.pagos);
+    const converted=restoredExport.pagos.find(row=>row.id===conversion.id);
+    assert.deepEqual([converted.moneda_recibida,converted.recibido_centavos,converted.cotizacion_micros,
+      converted.monto_centavos],['USD','101','1000500001','101051']);
+    assert.equal(restoredExport.pagos.find(row=>row.id===transferencia.id).acreditacion,'2027-07-10');
     const movimiento=await ledger.receipt(pago.id);
     assert.equal(movimiento.caja_sesion_id,turno.id);
     assert.equal(Buffer.from(await generate(movimiento)).subarray(0,5).toString(),'%PDF-');
@@ -114,7 +125,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
-test('0052 a 0057 conservan datos que ya existían en 0051',{
+test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',{
   skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
 },async()=>{
   const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
@@ -172,10 +183,12 @@ test('0052 a 0057 conservan datos que ya existían en 0051',{
     assert.ok((await attention.notes('pasajeros',id,new URLSearchParams())).rows.some(row=>row.id===note.id));
     assert.deepEqual((await attention.reminders(new URLSearchParams())).rows,[]);
     const {rows:tables}=await pool.query(`select relname,relrowsecurity from pg_class
-      where oid in ('public.sucursales'::regclass,'public.atencion_recordatorios'::regclass)
+      where oid in ('public.sucursales'::regclass,'public.atencion_recordatorios'::regclass,
+        'public.consultas_turismo'::regclass,'public.contactos_colegios'::regclass)
       order by relname`);
     assert.deepEqual(tables,[
-      {relname:'atencion_recordatorios',relrowsecurity:true},{relname:'sucursales',relrowsecurity:true}
+      {relname:'atencion_recordatorios',relrowsecurity:true},{relname:'consultas_turismo',relrowsecurity:true},
+      {relname:'contactos_colegios',relrowsecurity:true},{relname:'sucursales',relrowsecurity:true}
     ]);
   } finally {
     await pool.close();
