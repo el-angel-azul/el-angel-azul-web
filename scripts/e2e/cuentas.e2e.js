@@ -10,7 +10,8 @@ async function seed(context){
  const save=async(sheet,row)=>{const response=await context.request.post(base+'/api/google-sheets',{headers:{Origin:base},data:{sheet,rows:[row],expectedVersions:{[row.id]:null}}});assert.equal((await response.json()).ok,true);};
  const school=(await pool.query("insert into colegios(nombre) values('Colegio de prueba cuentas') returning id")).rows[0].id;
  await save('GRUPOS',{id:'grupo-cuentas-ui',colegio_id:school,nivel:'Secundaria',viaje:`Bariloche ${testYear}`,curso:'5°',division:'A',estado:'Activo'});await save('CONTRATOS',{id:'contrato-cuentas-ui',grupo_id:'grupo-cuentas-ui',codigo_contrato:'CUENTAS-UI-001',estado:'Activo'});await save('PLANES_PAGO',{id:planId,contrato_id:'contrato-cuentas-ui',nombre:'Dos cuotas configuradas',cuotas:'2',activo:'TRUE'});await save('PASAJEROS',{id:'pax-cuentas-ui',grupo_id:'grupo-cuentas-ui',contrato_id:'contrato-cuentas-ui',dni:'45111222',nombre:'Lucía',apellido:'González de Prueba',plan_pago_id:planId,estado:'Activo'});
- const {rows:[contract]}=await pool.query("select id from contratos where codigo_contrato='CUENTAS-UI-001'");
+ const {rows:[contract]}=await pool.query("select id,viaje_id from contratos where codigo_contrato='CUENTAS-UI-001'");
+ await pool.query('update viajes set anio=$1 where id=$2',[testYear,contract.viaje_id]);
  await require('../../lib/group-contract').save(contract.id,{
   revision:0,fecha_limite_pago:`${testYear}-02-15`,
   suscriptores:[{nombre:'Suscriptor ficticio Uno',dni:'20202020'},{nombre:'Suscriptor ficticio Dos',dni:'30303030'}]
@@ -143,6 +144,7 @@ async function seed(context){
   await january.getByRole('cell',{name:'ARS 40,00',exact:true}).waitFor();
   await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
   await page.getByLabel('Desde',{exact:true}).fill(`${testYear}-02-01`);
+  await page.getByLabel('Temporada del viaje').fill(String(testYear));
   await page.getByRole('button',{name:'Filtrar',exact:true}).click();
   await january.waitFor({state:'hidden'});
   await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
@@ -157,6 +159,10 @@ async function seed(context){
   const schoolParams=new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
   assert.match(schoolParams.get('colegio'),/^[a-f0-9-]{36}$/);
   assert.equal(schoolParams.get('desde'),`${testYear}-02-01`);
+  assert.equal(schoolParams.get('temporada'),String(testYear));
+  const wrongSeason=await page.request.get(base+'/api/admin/finanzas/cartera?temporada='+(testYear+1)+'&q=CUENTAS-UI-001');
+  assert.equal(wrongSeason.status(),200);
+  assert.deepEqual((await wrongSeason.json()).filas,[]);
   assert.equal(schoolParams.has('q'),false);
   const otherSchool=require('node:crypto').randomUUID();
   const wrongSchool=await page.request.get(base+'/api/admin/finanzas/cartera?colegio='+otherSchool);

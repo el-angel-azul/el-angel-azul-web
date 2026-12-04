@@ -39,7 +39,7 @@ function financialEvents(rows) {
 
 export async function mountPortfolio(root,params) {
   const filters=new URLSearchParams();
-  for(const key of ['q','desde','hasta','colegio']) if(params.get(key)) filters.set(key,params.get(key));
+  for(const key of ['q','desde','hasta','colegio','temporada']) if(params.get(key)) filters.set(key,params.get(key));
   root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1><p role="status">Consultando cuentas…</p>`;
   try {
     const response=await fetch('/api/admin/finanzas/cartera?'+filters,{cache:'no-store'});
@@ -47,7 +47,8 @@ export async function mountPortfolio(root,params) {
     if(!response.ok) throw new Error(data.error||'No pudimos consultar la cartera.');
     if(!root.isConnected) return;
     const schoolLink=id=>route+'?'+new URLSearchParams({
-      informe:'cartera',desde:data.desde,hasta:data.hasta,...(id?{colegio:id}:{})
+      informe:'cartera',desde:data.desde,hasta:data.hasta,...(id?{colegio:id}:{}),
+      ...(filters.has('temporada')?{temporada:filters.get('temporada')}:{})
     });
     const school=filters.get('colegio');
     root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1>
@@ -55,6 +56,7 @@ export async function mountPortfolio(root,params) {
       <form class="academic-toolbar">
         ${school?`<input type="hidden" name="colegio" value="${esc(school)}">`:''}
         <label>Contrato, colegio o destino<input name="q" type="search" maxlength="100" value="${esc(filters.get('q'))}"></label>
+        <label>Temporada del viaje<input name="temporada" inputmode="numeric" maxlength="4" pattern="[1-9][0-9]{3}" placeholder="Todas" value="${esc(filters.get('temporada'))}"></label>
         <label>Desde<input name="desde" type="date" required value="${esc(data.desde)}"></label>
         <label>Hasta<input name="hasta" type="date" required value="${esc(data.hasta)}"></label>
         <button type="submit" class="admin-pasajeros-primary admin-filter-button">Filtrar</button>
@@ -75,10 +77,10 @@ export async function mountPortfolio(root,params) {
     root.querySelector('[data-export-portfolio]')?.addEventListener('click',()=>{
       downloadCsv('cartera-estudiantil.csv',[
         ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
-          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período'],
+          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje'],
         ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
           csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
-          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney)])
+          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??''])
       ]);
     });
     root.querySelector('form').onsubmit=event=>{
