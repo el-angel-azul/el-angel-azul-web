@@ -399,7 +399,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       ['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'],
       ['66727-01','DNI','45996701'],['66727-99','DNI','45996702'],['66727-04','DNI','45999998']
     ],'66727',pool);
-    assert.deepEqual(roster.contraste,{coincidentes:1,observados:2,omitidos_en_padron:1});
+    assert.deepEqual(roster.contraste,{contrato:'encontrado',coincidentes:1,observados:2,omitidos_en_padron:1});
     assert.deepEqual(roster.observaciones.map(issue=>issue.fila),[3,4]);
     assert.doesNotMatch(JSON.stringify(roster),/45996701|45999998|66727-99/);
     const input=workbook();
@@ -855,7 +855,7 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
   encoding:'utf8',timeout:30000
  });
  assert.equal(rosterRun.status,0,rosterRun.stderr);
- assert.deepEqual(JSON.parse(rosterRun.stdout).contraste,{coincidentes:1,observados:0,omitidos_en_padron:2});
+ assert.deepEqual(JSON.parse(rosterRun.stdout).contraste,{contrato:'encontrado',coincidentes:1,observados:0,omitidos_en_padron:2});
  assert.doesNotMatch(rosterRun.stdout,/45996701|66727-01/);
 
  const groupFile=path.join(directory,'estado-grupal.xlsx');
@@ -1001,4 +1001,20 @@ test('previsualiza el padrón por contrato y conserva solo los números de fila 
   });
   assert.doesNotMatch(JSON.stringify(result),/00004521|Nombre ficticio/);
   assert.throws(()=>previewRoster(rows,'09.*'),/Indicá el número del contrato grupal/);
+});
+
+
+test('el padrón distingue contrato ausente, ambiguo y existente sin pasajeros',async()=>{
+ const {contrastRoster}=require('./previsualizar-historicos');
+ const rows=[['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'],['60927-01','DNI','00004521']];
+ const empty=id=>({contrato_id:id,tipo:null,documento:null,numero:null});
+ for(const [stored,state] of [[[],'ausente'],[[empty('a'),empty('b')],'ambiguo'],[[empty('a')],'encontrado']]){
+  const result=await contrastRoster(rows,'60927',{async query(){return {rows:stored};}});
+  assert.equal(result.estado,'requiere_revision');
+  assert.equal(result.contraste.contrato,state);
+  assert.equal(result.contraste.coincidentes,0);
+  assert.equal(result.contraste.observados,state==='encontrado'?1:0);
+  assert.equal(result.contraste.omitidos_en_padron,state==='encontrado'?0:null);
+  assert.doesNotMatch(JSON.stringify(result),/00004521|60927-01/);
+ }
 });

@@ -153,12 +153,17 @@ async function contrastRoster(rows,groupCode,pool) {
   const report=previewRoster(rows,groupCode);
   const entries=rosterEntries(rows);
   const invalid=new Set(report.observaciones.map(row=>row.fila));
-  const {rows:stored}=await pool.query(`
-    select pe.tipo_documento as tipo,pe.numero_documento as documento,ci.numero as numero
+  const {rows:matches}=await pool.query(`
+    select c.id as contrato_id,pe.tipo_documento as tipo,pe.numero_documento as documento,ci.numero as numero
     from contratos c join viajes v on v.id=c.viaje_id
-    join pasajeros p on p.contrato_id=c.id join personas pe on pe.id=p.persona_id
+    left join pasajeros p on p.contrato_id=c.id left join personas pe on pe.id=p.persona_id
     left join contratos_individuales ci on ci.pasajero_id=p.id
     where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[groupCode]);
+  const groupCount=new Set(matches.map(row=>row.contrato_id)).size;
+  if(groupCount!==1) return {...report,estado:'requiere_revision',contraste:{
+    contrato:groupCount?'ambiguo':'ausente',coincidentes:0,observados:0,omitidos_en_padron:null
+  }};
+  const stored=matches.filter(row=>row.documento!==null);
   const byDocument=new Map();
   for(const row of stored) {
     const identity=key(row.tipo.toUpperCase(),row.documento);
@@ -171,7 +176,7 @@ async function contrastRoster(rows,groupCode,pool) {
     documentCounts.set(identity,(documentCounts.get(identity)||0)+1);
     contractCounts.set(row.contract,(contractCounts.get(row.contract)||0)+1);
   }
-  const match={coincidentes:0,observados:0,omitidos_en_padron:stored.filter(row=>
+  const match={contrato:'encontrado',coincidentes:0,observados:0,omitidos_en_padron:stored.filter(row=>
     !documentCounts.has(key(row.tipo.toUpperCase(),row.documento))).length};
   for(const row of entries) {
     const identity=key(row.type,row.document);

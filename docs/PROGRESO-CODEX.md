@@ -1405,3 +1405,10 @@ las numéricas de quince dígitos.
 El lector detecta fechas en columnas monetarias y registra la celda sin
 mostrar su valor. Se comprobó la hoja de cobros y el estado grupal con
 archivos ficticios XLS y XLSX. Pasaron 24 pruebas de previsualización.
+
+### Contrato grupal en el cotejo de padrón
+
+El informe distingue contrato ausente, ambiguo y encontrado sin
+pasajeros. Los dos primeros casos quedan para revisión sin contar
+coincidencias ni exponer documentos. Pasaron 25 pruebas, incluida la
+comparación de un padrón ficticio contra una copia local restaurada.
