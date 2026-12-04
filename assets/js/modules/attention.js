@@ -107,23 +107,32 @@
         if(d.cuentas_con_vencidas>0 && active()) {
           const upcoming=content.querySelector('[data-at-upcoming-suspensions]');
           const destination=link('mora',{estado:'proxima'});
-          try {
-            const {rows}=await request(API+'/mora?estado=proxima&limite=5');
-            if(active()&&upcoming?.isConnected&&rows.length) {
-              upcoming.innerHTML=`<section class="at-section" aria-label="Suspensiones próximas">
-                <h2>Suspensiones próximas</h2>
-                <ul>${rows.map(row=>`<li>
-                  <a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
-                  · ${date(row.proxima_suspension)}</li>`).join('')}</ul>
-                <a href="${destination}">Ver suspensiones previstas en los próximos 3 días</a>
-              </section>`;
+          const refreshUpcoming=async()=>{
+            upcoming.innerHTML='<p role="status">Consultando suspensiones próximas…</p>';
+            try {
+              const {rows}=await request(API+'/mora?estado=proxima&limite=5');
+              if(!active()||!upcoming.isConnected) return;
+              if(rows.length) {
+                upcoming.innerHTML=`<section class="at-section" aria-label="Suspensiones próximas">
+                  <h2>Suspensiones próximas</h2>
+                  <ul>${rows.map(row=>`<li>
+                    <a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
+                    · ${date(row.proxima_suspension)}</li>`).join('')}</ul>
+                  <a href="${destination}">Ver suspensiones previstas en los próximos 3 días</a>
+                </section>`;
+              } else {
+                upcoming.replaceChildren();
+              }
+            } catch {
+              if(active()&&upcoming?.isConnected) {
+                upcoming.innerHTML=`<p role="status">No pudimos consultar las suspensiones próximas.
+                  <a href="${destination}">Abrir Seguimiento de mora</a></p>
+                  <button type="button" class="at-button at-secondary" data-retry-upcoming>Reintentar suspensiones próximas</button>`;
+                upcoming.querySelector('[data-retry-upcoming]').onclick=refreshUpcoming;
+              }
             }
-          } catch {
-            if(active()&&upcoming?.isConnected) {
-              upcoming.innerHTML=`<p role="status">No pudimos consultar las suspensiones próximas.
-                <a href="${destination}">Volver a consultar en Seguimiento de mora</a></p>`;
-            }
-          }
+          };
+          await refreshUpcoming();
         }
       }else if(view==='recordatorios'){
         const offset=params.get('offset')||'0';

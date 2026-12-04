@@ -112,7 +112,13 @@ async function run(){
       },'admin');
     }
     const queueUrl=page.url();
+    await page.route('**/api/admin/atencion/mora?estado=proxima&limite=5',route=>route.fulfill({
+      status:503,json:{error:'Indisponibilidad ficticia'}
+    }),{times:1});
     await page.goto(origin+'/admin/#/admin/atencion?vista=inicio');
+    await page.getByText('No pudimos consultar las suspensiones próximas.',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Reintentar suspensiones próximas'}).click();
+    assert.equal(page.url().split('#')[1],'/admin/atencion?vista=inicio');
     const upcomingAlerts=page.getByRole('region',{name:'Suspensiones próximas'});
     await upcomingAlerts.getByRole('link',{name:'Aviso ficticio, Pasajero de prueba'}).waitFor();
     await upcomingAlerts.getByRole('link',{name:'Ver suspensiones previstas en los próximos 3 días'}).click();
