@@ -252,9 +252,11 @@ async function seed(context){
   await accounts.confirm(other.id,{planId,version:plan.version,planVersion:plan.planVersion},'admin');
   await require('../../lib/payments-ledger').create({id:require('node:crypto').randomUUID(),
     pasajeroId:other.id,fecha:`${testYear}-01-25`,medio:'efectivo',monto:'125',concepto:'Saldo a favor ficticio'},'admin');
+  await page.reload();
+  await page.getByText(/Cobros sin imputar a cuotas: .*125,00/).waitFor();
   const updatedGroup=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
-  assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00"'));
+  assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00";"125,00"'));
   assert.doesNotMatch(updatedGroup,/45399998|Pasajero ficticio de detalle/);
 
   await pool.query(`insert into pagos_manuales

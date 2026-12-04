@@ -513,3 +513,11 @@ Atención puede abrir la cuenta del contrato desde la chequera y volver
 al pasajero desde esa cuenta grupal. Chrome y PostgreSQL temporal
 comprobaron la ida, la vuelta y la descarga del CSV del grupo.
 Pasaron los 15 casos de Cuentas.
+
+### Cobros sin imputar en la cuenta grupal
+
+En la cuenta grupal se muestra cuánto de lo cobrado sigue sin imputar a
+cuotas. El CSV incluye el importe grupal y por cuenta vigente. Un ejemplo
+de 125 pesos sin imputar y 5 pesos a favor comprobó que los indicadores
+representan conceptos distintos y que la deuda grupal conserva su importe.
+Pasaron Cuentas, Refinanciación y Bajas en Chrome.

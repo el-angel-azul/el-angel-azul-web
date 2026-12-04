@@ -251,6 +251,7 @@
             ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
             ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
             <p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>
+            ${BigInt(data.sin_imputar||0)>0n?`<p class="at-notice">Cobros sin imputar a cuotas: ${money(data.sin_imputar)}. Ya están incluidos en el saldo del grupo.</p>`:''}
             <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button>
             <p data-export-message role="status"></p>
             <a class="at-button at-secondary" href="${link('pasajeros',{q:data.codigo_contrato})}">Ver pasajeros del contrato</a>
@@ -278,13 +279,13 @@
             const group=await request(API+'/contratos/'+encodeURIComponent(id)+'/cuenta?detalle=1');
             return [
               ['Contrato grupal','Moneda','Cuentas confirmadas','Total acordado','Cobrado','Saldo pendiente','Saldo a favor',
-                'Bajas ejecutadas','Saldo cancelado por bajas','Devoluciones pendientes','Devoluciones registradas'],
+                'Bajas ejecutadas','Saldo cancelado por bajas','Devoluciones pendientes','Devoluciones registradas','Sin imputar'],
               [csvText(group.codigo_contrato),'ARS',group.cuentas,...[group.total,group.pagado,group.pendiente,group.favor].map(csvMoney),
-                group.bajas_ejecutadas,...[group.saldo_cancelado_por_bajas,group.devoluciones_pendientes,group.devoluciones_registradas].map(csvMoney)],
+                group.bajas_ejecutadas,...[group.saldo_cancelado_por_bajas,group.devoluciones_pendientes,group.devoluciones_registradas,group.sin_imputar].map(csvMoney)],
               [],
-              ['Cuenta','Contrato individual','Plan','Versión','Moneda','Total acordado','Cobrado','Saldo pendiente','Saldo a favor'],
+              ['Cuenta','Contrato individual','Plan','Versión','Moneda','Total acordado','Cobrado','Saldo pendiente','Saldo a favor','Sin imputar'],
               ...group.cuentas_detalle.map(row=>[csvText(row.id),csvText(row.contrato_individual),csvText(row.plan_nombre),
-                row.revision_cuenta,csvText(row.moneda),...[row.total,row.pagado,row.pendiente,row.favor].map(csvMoney)]),
+                row.revision_cuenta,csvText(row.moneda),...[row.total,row.pagado,row.pendiente,row.favor,row.sin_imputar].map(csvMoney)]),
               ...(group.bajas_detalle.length?[
                 [],
                 ['Solicitud de baja','Contrato individual','Fecha de baja','Saldo cancelado','Devolución pendiente',
