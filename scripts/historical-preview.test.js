@@ -20,6 +20,25 @@ const workbook=()=>({Sheets:{
 }});
 const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFGH'[c]}${r+1}`}};
 
+test('la acreditación histórica admite fecha heredada y exige cuenta y extracto completos cuando se informan',()=>{
+  const input=workbook();
+  input.Sheets.PAGOS[0].push('pago_fecha_acreditacion','pago_cuenta_acreditacion','pago_referencia_extracto');
+  input.Sheets.PAGOS[2].push('2026-02-26','Cuenta reservada de prueba','Extracto reservado de prueba');
+  assert.equal(preview(input,xlsx).estado,'previsualizado');
+  const transfer=input.Sheets.PAGOS[2];
+  for(const patch of [
+    {7:''},{8:''},{9:''},{8:'x'},{9:'x'.repeat(121)},{4:'Efectivo'},{7:'2026-02-30'}
+  ]) {
+    const modified=structuredClone(input);
+    Object.assign(modified.Sheets.PAGOS[2],patch);
+    const report=preview(modified,xlsx);
+    assert.ok(report.observaciones.some(row=>row.hoja==='PAGOS'&&row.fila===3&&/acreditación/.test(row.motivo)));
+    assert.doesNotMatch(JSON.stringify(report),/Cuenta reservada|Extracto reservado/);
+  }
+  transfer[8]='';transfer[9]='';
+  assert.equal(preview(input,xlsx).estado,'previsualizado');
+});
+
 test('el estado grupal coteja sumas, prefijo y duplicados sin devolver datos de pasajeros',()=>{
   const rows=[
     ['Contrato|Numero','Contrato|PAX|Apellido y Nombre','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],
@@ -607,7 +626,8 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.ok((await check()).observaciones.some(row=>row.hoja==='PASAJEROS'&&/superan los cobros/.test(row.motivo)));
     installments.at(-1)[8]='0';
     const transferId=randomUUID();
-    await ledger.create({id:transferId,pasajeroId:reversal.pasajero_id,fecha:'2027-07-12',monto:'10',
+    await ledger.create({id:transferId,pasajeroId:reversal.pasajero_id,fecha:'2027-07-12',monto:'1',moneda:'USD',
+      cotizacion:'10.000001',cotizacionConfirmada:true,
       medio:'transferencia',concepto:'Transferencia ficticia para cotejo',cajaSesionId:cashSession.id},'admin');
     input.Sheets.PAGOS[0].push('pago_fecha_acreditacion');
     const transferRow=['66727','45996701','12/07/2027','10','Transferencia','confirmado','','','13/07/2027'];
@@ -616,8 +636,31 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       {fila:4,estado:'transferencia_sin_acreditar_en_base',fecha_base:null}
     ]);
     await cash.reconcile({pagoId:transferId,cuenta:'Cuenta ficticia',referencia:'BANCO-FICTICIO-13',
-      moneda:'ARS',monto:'10',fechaAcreditacion:'2027-07-13'},'agente4');
+      moneda:'USD',monto:'1',fechaAcreditacion:'2027-07-13'},'agente4');
     assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    input.Sheets.PAGOS[0].push('pago_cuenta_acreditacion','pago_referencia_extracto');
+    const accountColumn=input.Sheets.PAGOS[0].indexOf('pago_cuenta_acreditacion');
+    const bankReferenceColumn=input.Sheets.PAGOS[0].indexOf('pago_referencia_extracto');
+    transferRow[accountColumn]='Cuenta ficticia';
+    transferRow[bankReferenceColumn]='BANCO-FICTICIO-13';
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    transferRow[accountColumn]='Cuenta ajena reservada';
+    const wrongAccount=(await check()).contraste.resultados[0].cobros;
+    assert.deepEqual(wrongAccount.diferencias,[{fila:4,estado:'cuenta_de_acreditacion_distinta'}]);
+    assert.doesNotMatch(JSON.stringify(wrongAccount),/Cuenta ajena|Cuenta ficticia|BANCO-FICTICIO/);
+    transferRow[accountColumn]='Cuenta ficticia';
+    transferRow[bankReferenceColumn]='Extracto ajeno reservado';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[{fila:4,estado:'referencia_de_extracto_distinta'}]);
+    transferRow[bankReferenceColumn]='BANCO-FICTICIO-13';
+    input.Sheets.PAGOS[0].push('pago_moneda_recibida','pago_importe_recibido','pago_cotizacion');
+    const currencyColumn=input.Sheets.PAGOS[0].indexOf('pago_moneda_recibida');
+    const receivedColumn=input.Sheets.PAGOS[0].indexOf('pago_importe_recibido');
+    const rateColumn=input.Sheets.PAGOS[0].indexOf('pago_cotizacion');
+    transferRow[currencyColumn]='USD';transferRow[receivedColumn]='1';transferRow[rateColumn]='10,000001';
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    transferRow[rateColumn]='10,000002';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[{fila:4,estado:'conversion_del_cobro_distinta'}]);
+    transferRow[rateColumn]='10,000001';
     transferRow[8]='14/07/2027';
     assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[
       {fila:4,estado:'fecha_de_acreditacion_distinta',fecha_base:'2027-07-13'}

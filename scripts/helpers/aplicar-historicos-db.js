@@ -1,6 +1,6 @@
 // Aplica una plantilla conciliable únicamente al pool de una copia PGlite local.
 const {createHash}=require('node:crypto');
-const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations}=require('../previsualizar-historicos');
+const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourceAccreditation}=require('../previsualizar-historicos');
 
 const ACTOR='importacion_historica_local';
 const MEDIOS=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
@@ -46,7 +46,7 @@ function validateSource(tables) {
     if(row.pago_moneda_recibida||row.pago_importe_recibido||row.pago_cotizacion) {
       throw rejection('Esta aplicación admite pesos argentinos y requiere revisar las conversiones con su Caja original.',row,400);
     }
-    if(row.pago_fecha_acreditacion) {
+    if(row.pago_fecha_acreditacion&&!sourceAccreditation(row)?.cuenta) {
       throw rejection('La acreditación requiere identificar la cuenta bancaria y su referencia de extracto.',row,400);
     }
     if(sourceAllocations(row).some(allocation=>allocation.revision)) {
@@ -189,6 +189,13 @@ async function applyHistoricalTables(pool,tables,{lote,huella}={}) {
           values($1,$2,$3,$4,$5)`,[stableId(lote,'imputacion:'+allocation.numero,row),paymentId,
           quotaIds.get(JSON.stringify([key(row),allocation.numero])),allocation.monto,ACTOR]);
         summary.imputaciones++;
+      }
+      const bank=sourceAccreditation(row);
+      if(bank) {
+        await client.query(`insert into conciliaciones_transferencia
+          (pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor)
+          values($1,$2,$3,'ARS',$4,$5,$6)`,[paymentId,bank.cuenta,bank.referencia,
+          String(cents(row.pago_monto)),bank.fecha_acreditacion,ACTOR]);
       }
       if(row.pago_estado==='anulado') {
         await client.query(`update pagos_manuales set estado='anulado',anulado_por=$2,
