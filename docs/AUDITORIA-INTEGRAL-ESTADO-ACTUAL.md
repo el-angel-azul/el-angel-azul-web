@@ -480,3 +480,13 @@ cuota inicial de $40 y una segunda de $60,01 en la cuenta confirmada,
 además del concepto en el primer cupón PDF. El anticipo separado del
 plan sigue pendiente de definición por contrato. La matriz queda en
 161 verificadas, 81 parciales y 9 faltantes.
+
+### Historial completo en el CSV de cuenta individual
+
+El CSV obtiene saldo, cuotas y todos los cobros desde la misma lectura
+de base. Incluye anulaciones, referencias e identificadores, aunque el
+panel solo muestre los 100 registros recientes. Chrome con PostgreSQL
+temporal verificó un pasajero con 101 movimientos adicionales y comprobó
+que se conservan el saldo y los movimientos más antiguos. H-03 queda
+parcial por los cargos, ajustes y bonificaciones aún pendientes. La matriz
+conserva 161 verificadas, 81 parciales y 9 faltantes.

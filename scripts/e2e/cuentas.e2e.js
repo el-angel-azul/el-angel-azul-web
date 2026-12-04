@@ -237,11 +237,21 @@ async function seed(context){
   await page.goto(base+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+passenger.contrato_id);
   const group=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(group.includes('"CUENTAS-UI-001";"ARS";"1";"100,01";"15,00";"85,01";"0,00"'));
+  await pool.query(`insert into pagos_manuales
+    (id,pasajero_id,fecha,monto_centavos,medio,concepto,referencia,estado,actor_username,anulado_por,motivo_anulacion)
+    select gen_random_uuid(),$1,make_date($2,1,25),100,'efectivo','Registro ficticio '||n,
+      '=REF-FICTICIA-'||n,'anulado','admin','admin','Anulación de prueba'
+    from generate_series(1,101) n`,[passenger.id,testYear]);
   await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);
   const individual=await exportCsv('Exportar cuenta individual en CSV','cuenta-individual.csv');
   assert.ok(individual.includes('"100,01";"15,00";"85,01";"0,00";"0,00"'));
   assert.ok(individual.includes('"15,00";"25,00";"Pendiente"'));
   assert.ok(individual.includes('"Pago ficticio sin imputar";"ARS";"15,00";"Confirmado"'));
+  assert.equal((individual.match(/"Registro ficticio [0-9]+"/g)||[]).length,101);
+  assert.ok(individual.includes(`"Anulado";"'=REF-FICTICIA-101";`));
+  const profile=await (await context.request.get(base+'/api/admin/atencion/pasajeros/'+passenger.id)).json();
+  assert.equal(profile.pagos.length,100);
+  assert.ok(individual.includes('"Cobro ficticio de revisión"'));
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});

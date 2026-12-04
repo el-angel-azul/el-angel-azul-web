@@ -19,7 +19,8 @@
       status.textContent='';
       try {
         const csv=await import('/assets/js/modules/financial-csv.js');
-        if(button.isConnected) csv.downloadCsv(filename,rows(csv));
+        const data=await rows(csv);
+        if(button.isConnected) csv.downloadCsv(filename,data);
       } catch (_) {
         if(status.isConnected) status.textContent='No pudimos generar el archivo. Volvé a intentar.';
       } finally {
@@ -418,21 +419,24 @@
           ${p.contrato_id?`<a class="at-button at-secondary" href="${link('cuenta-grupal',{id:p.contrato_id})}">Ver contrato grupal</a>`:''}</section>
           <section class="at-section"><h2>Fichas de adhesión vinculadas</h2>
           ${data.fichas.length?table(['Recibida','Canal','Estado','Acciones'],data.fichas.map(f=>`<tr><td>${date(f.created_at)}</td><td>${esc(({admin_manual:'Presencial',web:'Online',whatsapp:'WhatsApp',campana:'Campaña',referido:'Referido'})[f.origen]||f.origen)}</td><td>${badge(f.estado_revision)}</td><td><a href="${link('fichas',{id:f.id})}">Abrir ficha de adhesión</a></td></tr>`)):'<p>Este pasajero todavía no tiene una ficha de adhesión vinculada.</p>'}</section>`:tab==='cuenta'?`<section class="at-section" data-chequera>${benefitsHistory}${accountHTML}</section><section class="at-section"><h2>Pagos registrados por Caja</h2>${canManagePassenger?`<a class="at-button at-secondary" href="#/admin/caja?${esc(new URLSearchParams(cashParams))}">Abrir en Caja</a>`:''}<p>Consulta de los últimos ${data.pagosLimite} registros, incluidas las anulaciones.</p>${data.pagos.length?table(['Fecha','Medio','Concepto','Importe','Estado','Comprobante'],data.pagos.map(pay=>`<tr><td>${date(pay.fecha)}</td><td>${esc(paymentMeans[pay.medio]||pay.medio)}</td><td>${esc(pay.concepto)}<small>${esc(pay.referencia)}</small></td><td>${money(pay.monto_centavos,pay.moneda)}${pay.moneda_recibida? `<small>Recibido: ${money(pay.recibido_centavos,pay.moneda_recibida)}</small>`:''}</td><td>${badge(pay.estado)}${pay.estado==='confirmado'&&pay.medio==='transferencia'? `<small>${pay.acreditacion?'Acreditación verificada el '+esc(date(pay.acreditacion)):'Acreditación pendiente de verificar'}</small>`:''}</td><td><a href="${API}/pasajeros/${encodeURIComponent(id)}/pagos/${encodeURIComponent(pay.id)}/comprobante.pdf">Descargar PDF<span class="sr-only"> del cobro del ${date(pay.fecha)}</span></a></td></tr>`)):'<p>No hay pagos registrados para este pasajero.</p>'}</section>`:tab==='documentos'?`<section class="at-section" data-at-document-requirements></section>${canManagePassenger?'<section class="at-section" data-at-documents></section>':''}`:tab==='medica'?`<section class="at-section">${canManagePassenger?'<div data-at-medical-record></div>':`<h2>Ficha médica</h2><p>Estado: ${badge(p.ficha_medica_estado)}</p><p>Los datos de salud se consultan con un perfil autorizado.</p>`}</section>` :tab==='acceso'&&canManagePassenger?`<section class="at-section portal-admin-access" data-at-portal-access></section>`:tab==='bajas'?`<section class="at-section" data-at-withdrawals></section>`:tab==='refinanciaciones'?'<section class="at-section" data-at-refinancing></section>':`<section class="at-section"><h2>Seguimiento con la familia</h2><p>Registrá lo conversado en persona. Cada nota conserva su fecha y quién la escribió.</p><div data-at-notes></div></section>`}`))return;
-        bindAccountExport(content,({csvText,csvMoney})=>[
-          ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar'],
-          [csvText(p.codigo_contrato),csvText(p.contrato_individual),csvText(account.cuenta.plan_nombre),csvText(account.cuenta.moneda),
-            ...[account.cuenta.total_centavos,account.pagado_centavos,account.saldo_centavos,
-              account.saldo_favor_centavos,account.sin_imputar_centavos].map(csvMoney)],
-          [],
-          ['Cuota','Concepto','Primer vencimiento','Importe','Segundo vencimiento','Segundo importe informado','Imputado','Pendiente','Estado'],
-          ...account.cuotas.map(q=>[q.numero,csvText(q.concepto),q.vencimiento,csvMoney(q.monto_centavos),
-            q.segundo_vencimiento,q.segundo_vencimiento?csvMoney(q.segundo_importe_centavos):'',
-            csvMoney(q.imputado_centavos),csvMoney(q.pendiente_centavos),label(q.estado)]),
-          [],
-          ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado'],
-          ...data.pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
-            csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado)])
-        ],'cuenta-individual.csv');
+        bindAccountExport(content,async ({csvText,csvMoney})=>{
+          const {cuenta:snapshot,pagos,contrato_grupal,contrato_individual}=await request(API+'/pasajeros/'+encodeURIComponent(id)+'/cuenta-exportacion');
+          return [
+            ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar'],
+            [csvText(contrato_grupal),csvText(contrato_individual),csvText(snapshot.cuenta.plan_nombre),csvText(snapshot.cuenta.moneda),
+              ...[snapshot.cuenta.total_centavos,snapshot.pagado_centavos,snapshot.saldo_centavos,
+                snapshot.saldo_favor_centavos,snapshot.sin_imputar_centavos].map(csvMoney)],
+            [],
+            ['Cuota','Concepto','Primer vencimiento','Importe','Segundo vencimiento','Segundo importe informado','Imputado','Pendiente','Estado'],
+            ...snapshot.cuotas.map(q=>[q.numero,csvText(q.concepto),q.vencimiento,csvMoney(q.monto_centavos),
+              q.segundo_vencimiento,q.segundo_vencimiento?csvMoney(q.segundo_importe_centavos):'',
+              csvMoney(q.imputado_centavos),csvMoney(q.pendiente_centavos),label(q.estado)]),
+            [],
+            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento'],
+            ...pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
+              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id)])
+          ];
+        },'cuenta-individual.csv');
         content.querySelector('[data-chequera-print]')?.addEventListener('click',()=>window.print());
         if(tab==='documentos'){
           const requirements=content.querySelector('[data-at-document-requirements]');
