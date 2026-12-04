@@ -35,6 +35,10 @@ const sources={
     title:'Reservas', endpoint:'/api/admin/turismo/reservas', key:'rows',
     result:(row,q)=>[row.cliente,row.paquete,route('/admin/turismo',{vista:'reservas',q})]
   },
+  consultas:{
+    title:'Consultas', endpoint:'/api/admin/turismo/consultas', key:'rows',
+    result:(row,q)=>[row.cliente,row.paquete,route('/admin/turismo',{vista:'consultas',q})]
+  },
   proveedores:{
     title:'Proveedores', endpoint:'/api/admin/turismo/proveedores', key:'rows',
     result:(row,q)=>[row.nombre,row.servicio,route('/admin/turismo',{vista:'proveedores',q})]
@@ -56,8 +60,8 @@ const byRole={
     operaciones:['salidas']
   },
   tradicional:{
-    admin:['reservas','proveedores','turismo','sucursales'],
-    agencia:['reservas','proveedores','turismo'],
+    admin:['reservas','consultas','proveedores','turismo','sucursales'],
+    agencia:['reservas','consultas','proveedores','turismo'],
     caja:['turismo']
   }
 };

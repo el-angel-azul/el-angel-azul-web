@@ -1159,3 +1159,12 @@ próximas reuniones programadas. Sus enlaces reutilizan la lista de
 contratos pendientes y el detalle de la oportunidad. Chrome verificó el
 contador, el enlace comercial y la exclusión de reuniones pasadas o
 canceladas. Con un contrato en borrador por categoría se verificó que el contador y la lista incluyan los estudiantiles y mixtos, y excluyan Turismo Tradicional. Pasaron los 84 casos del panel.
+
+### Consultas en la búsqueda de Turismo Tradicional
+
+Se adaptó la búsqueda de Consultas del PR #84 a la bandeja de la
+migración local 0067. Administración y Agencia pueden abrir la bandeja
+filtrada desde el buscador del panel de Turismo Tradicional. Chrome
+con PostgreSQL temporal encontró la consulta «Familia Núñez ficticia»
+al buscar «Nunez» y comprobó el filtro «Iguazu» en el directorio.
+La prueba conserva la separación de unidades y los permisos de Ventas.
