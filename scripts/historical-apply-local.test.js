@@ -195,7 +195,7 @@ for(const format of ['xlsx','xls','csv']) test('la CLI aplica '+format.toUpperCa
       assert.equal(audit.status,200);
       const events=(await audit.json()).eventos;
       assert.deepEqual(events.map(event=>event.resumen),[
-        'Lote: ensayo-ficticio-01 · Cuentas: 1 · Cuotas: 2 · Cobros: 2 · Imputaciones: 3'
+        `Lote: ensayo-ficticio-01 · Cuentas: 1 · Cuotas: 2 · Cobros: 2 · Imputaciones: 3 · Acreditaciones históricas: ${source.bank ? 1 : 0} · Cobros anulados: 1`
       ]);
       assert.doesNotMatch(JSON.stringify(events),/99007001|huella|Ensayo reservado/);
     } finally {await new Promise(resolve=>server.close(resolve));}

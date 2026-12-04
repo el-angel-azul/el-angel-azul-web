@@ -1139,3 +1139,13 @@ navegador usan también el archivo que sirve como recurso local. Ejecutar
 `npm run check` y `npm run test:e2e` con Playwright disponible.
 `EAA_TEST_POSTGRES_LOCAL=1` selecciona PostgreSQL temporal en las suites
 que admiten ese modo.
+
+La regresión general del panel aprobó **26 de 26 suites de navegador**
+con el recurso local de Excel y PostgreSQL temporal en las suites
+compatibles. La prueba de restauración conservó chequera, comprobantes,
+arqueo y ficha médica, y verificó los datos existentes al aplicar las
+migraciones posteriores a 0051 en PostgreSQL temporal.
+
+La prueba de importación de XLSX, XLS y CSV coteja el resumen visible
+de Auditoría, con una acreditación en el CSV que contiene una
+transferencia acreditada y una anulación en cada formato.
