@@ -835,3 +835,11 @@ la tabla o estado vacío de Mora, o la lista de salidas. Las medianas de
 siete cambios por sector fueron 10,4 ms para Caja, 12,5 ms para Mora y
 11,7 ms para Operaciones. Los máximos fueron 27,3, 14,5 y 13,9 ms. Son
 corridas independientes sobre una base en memoria con pocos registros.
+
+### Regresión financiera en PostgreSQL temporal
+
+Cuentas, Bajas y Liberados pasaron con PostgreSQL temporal. Caja y
+Refinanciación usaban PGlite aunque se indicara el entorno de PostgreSQL.
+Los dos guiones ahora admiten la misma opción que Cuentas. La repetición
+aprobó 12 casos de Caja y el caso de Refinanciación en Chrome y
+PostgreSQL temporal. Se conservó el modo PGlite por defecto.

@@ -14,7 +14,9 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run() {
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal()
+    : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -805,7 +807,7 @@ async function run() {
     assert.deepEqual(oldAllocations,[{monto_centavos:'200'}]);
     console.log('ok | Caja imputa parcialmente un crédito antiguo fuera de los últimos cien cobros');
     assert.deepEqual(errors,[]);
-    console.log('12/12 aprobados; solo PGlite.');
+    console.log('12/12 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
