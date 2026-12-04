@@ -401,3 +401,11 @@ identifica documentación pendiente, conserva los filtros al volver desde
 Logística y actualiza el aviso si cambian las fechas. Los importes quedan
 reservados a los perfiles financieros. Pasaron los 3 casos de operaciones.e2e.js.
 La matriz queda en 154 verificadas, 88 parciales y 9 faltantes.
+
+### Reporte diario de Caja y política de reapertura
+
+En Chrome se verificaron los cierres del día de Córdoba, la exclusión de otros
+días, el arqueo por moneda y el CSV con ingresos por unidad y correcciones
+posteriores. Pasaron los 9 casos de Caja (I-15). Para I-13 queda pendiente
+confirmar la autorización y el tratamiento de los movimientos posteriores
+al cierre. La matriz queda en 155 verificadas, 87 parciales y 9 faltantes.

@@ -355,9 +355,27 @@ async function run() {
     await desk.getByRole('button',{name:'Reintentar consulta'}).click();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
     const cashHistory=desk.locator('[data-cash-history]');
-    await cashHistory.getByLabel('Desde',{exact:true}).fill(todayInCordoba);
-    await cashHistory.getByLabel('Hasta',{exact:true}).fill(todayInCordoba);
-    await cashHistory.getByRole('button',{name:'Buscar cierres'}).click();
+    const searchClosings=async day=>{
+      await cashHistory.getByLabel('Desde',{exact:true}).fill(day);
+      await cashHistory.getByLabel('Hasta',{exact:true}).fill(day);
+      const response=page.waitForResponse(result=>{
+        const url=new URL(result.url());
+        return url.pathname==='/api/admin/caja/cierres' &&
+          url.searchParams.get('desde')===day && url.searchParams.get('hasta')===day;
+      });
+      await cashHistory.getByRole('button',{name:'Buscar cierres'}).click();
+      const result=await response;
+      assert.equal(result.status(),200);
+      return result.json();
+    };
+    const tomorrow=new Date(todayInCordoba+'T12:00:00Z');
+    tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+    const outside=await searchClosings(tomorrow.toISOString().slice(0,10));
+    assert.deepEqual(outside.cierres,[]);
+    assert.deepEqual(outside.resumen,[]);
+    const currentDay=await searchClosings(todayInCordoba);
+    assert.equal(currentDay.cierres.length,1);
+    assert.deepEqual(currentDay.cierres[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
     const exportPromise=page.waitForEvent('download');
     await desk.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
     const exported=await exportPromise;
