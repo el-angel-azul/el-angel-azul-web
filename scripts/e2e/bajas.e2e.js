@@ -44,9 +44,16 @@ async function run(){
     const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
     await attention.goto(path);
     const create=attention.locator('[data-withdrawal-create]');
-    await create.getByLabel('Motivo del pedido').fill('Pedido presencial ficticio de la familia.');
+    await attention.getByRole('link',{name:'Consultar contrato e inscripción'}).click();
+    await attention.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
+    await attention.getByRole('link',{name:'Baja',exact:true}).click();
+    await create.getByLabel('Canal del pedido').selectOption('escrito');
+    await create.getByLabel('Motivo del pedido').fill('Pedido escrito ficticio de la familia.');
     await create.getByRole('button',{name:'Registrar solicitud'}).click();
     await attention.getByText('Pendiente de decisión',{exact:true}).waitFor();
+    await attention.reload();
+    const writtenRequest=attention.locator('article').filter({hasText:'Pedido escrito ficticio de la familia.'});
+    await writtenRequest.getByText(/agente1 · Escrito/).waitFor();
     assert.equal(await attention.locator('[data-withdrawal-decision]').count(),0);
 
     const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
@@ -69,6 +76,12 @@ async function run(){
     await approval.locator('[name=autoridad]').fill('Dueño ficticio');
     await approval.getByRole('checkbox').check();
     await approval.getByRole('button').click();
+    await admin.locator('[data-withdrawal-final="ejecutar"]').waitFor();
+    await draft.locator('[name=clausula]').fill('Cláusula ficticia revisada para la baja.');
+    await draft.getByRole('button',{name:'Guardar borrador'}).click();
+    await approval.locator('[name=autoridad]').fill('Dueño ficticio');
+    await approval.getByRole('checkbox').check();
+    await approval.getByRole('button').click();
     const execution=admin.locator('[data-withdrawal-final="ejecutar"]');
     await execution.getByRole('checkbox').check();
     await execution.getByRole('button').click();
@@ -86,6 +99,10 @@ async function run(){
     assert.deepEqual(suspension,{estado:'activo',bajas:0});
 
     await admin.getByText('Devolución pendiente de registrar',{exact:true}).waitFor();
+    await attention.reload();
+    await attention.getByText('Revisiones anteriores',{exact:true}).click();
+    const firstRevision=attention.getByRole('listitem').filter({hasText:'Cláusula ficticia para verificar la baja.'});
+    await firstRevision.getByText(/Autorizó: Dueño ficticio · Registró: admin/).waitFor();
     const statement=await attention.context().newPage();
     await statement.goto(path.replace('seccion=bajas','seccion=cuenta'));
     async function exportStatement() {

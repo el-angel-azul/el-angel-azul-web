@@ -416,3 +416,11 @@ cuenta usa la versión autorizada después de cambiar el catálogo, y que un
 nuevo cobro exige revisar la autorización. K-04 queda verificado. K-09
 conserva pendiente el requisito documental definitivo. La matriz registra
 168 verificados, 77 parciales y 6 faltantes.
+
+### Evidencia de las revisiones de baja
+
+Atención puede pasar de la solicitud al contrato y ver la cláusula y la
+autorización de cada revisión anterior. Chrome verificó un pedido escrito,
+dos revisiones aprobadas, la ejecución de la última y una única devolución
+asentada en Caja. La fuente definitiva del pedido y las cláusulas reales
+siguen pendientes de cotejo.

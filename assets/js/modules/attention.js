@@ -762,7 +762,8 @@
           ${stale?'<p class="at-notice">La cuenta cambió desde esta revisión. Prepará una nueva antes de usar sus importes.</p>':''}
           ${revisions.length>1?`<details><summary>Revisiones anteriores</summary><ul>
             ${revisions.slice(1).map(item=>`<li>Revisión ${item.revision} · ${date(item.preparada_en)} · ${esc(item.preparada_por)}
-              <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)}</p></li>`).join('')}
+              <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)}</p>
+              ${item.aprobada_en?`<p>Autorizó: ${esc(item.autoridad)} · Registró: ${esc(item.aprobada_por)} · ${date(item.aprobada_en)}</p>`:'<p>Borrador</p>'}</li>`).join('')}
           </ul></details>`:''}`:''}
         ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
           <legend>${previous?'Preparar nueva revisión':'Preparar borrador de liquidación'}</legend>
@@ -779,7 +780,10 @@
       const hasCase = solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado));
       root.innerHTML = `<h2>Solicitud de baja</h2><p>Registrá el pedido de la familia. Administración deja constancia de la decisión del dueño.</p>
         <p role="status">${esc(feedback)}</p><h3>Cuenta actual</h3>${currentAccount()}
-        <a href="${link('pasajeros',{id:passenger.id,seccion:'cuenta'})}">Consultar chequera y pagos</a>
+        <div class="at-actions">
+          <a href="${link('pasajeros',{id:passenger.id,seccion:'cuenta'})}">Consultar chequera y pagos</a>
+          <a href="${link('pasajeros',{id:passenger.id,seccion:'contrato'})}">Consultar contrato e inscripción</a>
+        </div>
         ${!hasCase&&passenger.estado==='activo'?`<form data-withdrawal-create class="at-note-form"><fieldset>
           <label>Canal del pedido<select name="canal"><option value="presencial">Presencial</option><option value="escrito">Escrito</option></select></label>
           <label>Motivo del pedido<textarea name="motivo" required minlength="3" maxlength="2000" rows="3"></textarea></label>
