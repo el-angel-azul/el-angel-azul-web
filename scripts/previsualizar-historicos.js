@@ -44,8 +44,7 @@ class HistoricalInputError extends Error {
   }
 }
 
-function previewRoster(rows,groupCode) {
-  if (!/^\d{1,20}$/.test(groupCode||'')) throw new HistoricalInputError('Indicá el número del contrato grupal.');
+function rosterEntries(rows) {
   const headers=(rows[0]||[]).map(cellText);
   const columns=['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'].map(header=>{
     const position=headers.indexOf(header);
@@ -54,22 +53,30 @@ function previewRoster(rows,groupCode) {
     }
     return position;
   });
+  return rows.slice(1).flatMap((row,index)=>{
+    if(!row.some(value=>cellText(value))) return [];
+    const [contract,type,document]=columns.map(column=>cellText(row[column]));
+    return [{fila:index+2,contract,type:type.toUpperCase(),document}];
+  });
+}
+
+function previewRoster(rows,groupCode) {
+  if (!/^\d{1,20}$/.test(groupCode||'')) throw new HistoricalInputError('Indicá el número del contrato grupal.');
+  const entries=rosterEntries(rows);
   const observations=[];
   const agreements=new Set(),passengers=new Set();
-  let total=0,compatible=0;
+  const total=entries.length;
+  let compatible=0;
   const format=new RegExp('^'+groupCode+'-\\d+$');
-  for(const [index,row] of rows.slice(1).entries()) {
-    if(!row.some(value=>cellText(value))) continue;
-    total++;
-    const [contract,documentType,document]=columns.map(column=>cellText(row[column]));
-    const location={fila:index+2};
+  for(const {fila,contract,type,document} of entries) {
+    const location={fila};
     if(!format.test(contract)) observations.push({...location,motivo:'El contrato individual no coincide con el grupo informado.'});
     else compatible++;
     if(contract && agreements.has(contract)) observations.push({...location,motivo:'Contrato individual repetido.'});
     if(contract) agreements.add(contract);
-    if(!documentType||!document) observations.push({...location,motivo:'Falta el tipo o número de documento del pasajero.'});
+    if(!type||!document) observations.push({...location,motivo:'Falta el tipo o número de documento del pasajero.'});
     else {
-      const identity=key(documentType.toUpperCase(),document);
+      const identity=key(type,document);
       if(passengers.has(identity)) observations.push({...location,motivo:'Documento de pasajero repetido.'});
       passengers.add(identity);
     }
@@ -77,6 +84,49 @@ function previewRoster(rows,groupCode) {
   return {estado:!total?'sin_datos':observations.length?'requiere_revision':'previsualizado',
     filas:total,contratos_compatibles:compatible,contratos_distintos:agreements.size,
     documentos_distintos:passengers.size,observaciones:observations};
+}
+
+async function contrastRoster(rows,groupCode,pool) {
+  const report=previewRoster(rows,groupCode);
+  const entries=rosterEntries(rows);
+  const invalid=new Set(report.observaciones.map(row=>row.fila));
+  const {rows:stored}=await pool.query(`
+    select pe.tipo_documento as tipo,pe.numero_documento as documento,ci.numero as numero
+    from contratos c join viajes v on v.id=c.viaje_id
+    join pasajeros p on p.contrato_id=c.id join personas pe on pe.id=p.persona_id
+    left join contratos_individuales ci on ci.pasajero_id=p.id
+    where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[groupCode]);
+  const byDocument=new Map();
+  for(const row of stored) {
+    const identity=key(row.tipo.toUpperCase(),row.documento);
+    if(!byDocument.has(identity)) byDocument.set(identity,[]);
+    byDocument.get(identity).push(row.numero);
+  }
+  const documentCounts=new Map(),contractCounts=new Map();
+  for(const row of entries) {
+    const identity=key(row.type,row.document);
+    documentCounts.set(identity,(documentCounts.get(identity)||0)+1);
+    contractCounts.set(row.contract,(contractCounts.get(row.contract)||0)+1);
+  }
+  const match={coincidentes:0,observados:0,omitidos_en_padron:stored.filter(row=>
+    !documentCounts.has(key(row.tipo.toUpperCase(),row.documento))).length};
+  for(const row of entries) {
+    const identity=key(row.type,row.document);
+    if(invalid.has(row.fila)||contractCounts.get(row.contract)>1||documentCounts.get(identity)>1) continue;
+    const candidates=byDocument.get(identity)||[];
+    if(candidates.length===1 && candidates[0]===row.contract) {
+      match.coincidentes++;
+      continue;
+    }
+    match.observados++;
+    const motivo=candidates.length>1?'El documento tiene más de un pasajero en la copia.'
+      : !candidates.length?'El pasajero no aparece en este contrato en la copia.'
+      : !candidates[0]?'El pasajero no tiene contrato individual en la copia.'
+      : 'El número de contrato individual difiere en la copia.';
+    report.observaciones.push({fila:row.fila,motivo});
+  }
+  return {...report,estado:report.observaciones.length||match.omitidos_en_padron?'requiere_revision':report.estado,
+    contraste:match};
 }
 
 function readHistoricalInput(file,xlsx) {
@@ -556,9 +606,10 @@ async function main(){
   if(contratosCompletos) args.splice(fullIndex,1);
   const [file,mode,backup,extra]=args;
   if(mode==='--padron') {
-    if(!file||path.extname(file).toLowerCase()!=='.csv'||!backup||extra||contratosCompletos||
+    if(!file||path.extname(file).toLowerCase()!=='.csv'||!backup||
+      (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
       (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
-      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js listado.csv --padron numero_grupal [--informe resultado.json]');
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js listado.csv --padron numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
     let text;
@@ -568,7 +619,16 @@ async function main(){
     const workbook=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
     const sheet=workbook.Sheets[workbook.SheetNames[0]];
     const rows=sheet?xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true}):[];
-    reportResult(previewRoster(rows,backup),output);
+    if (!extra) reportResult(previewRoster(rows,backup),output);
+    else {
+      const preview=previewRoster(rows,backup);
+      if(preview.estado==='sin_datos') {reportResult(preview,output);return;}
+      require('./helpers/sin-secretos');
+      const copia=new Blob([fs.readFileSync(args[4])]);
+      const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
+      try {reportResult(await contrastRoster(rows,backup,pool),output);}
+      finally {await pool.close();}
+    }
     return;
   }
   const template=file==='--plantilla';
@@ -619,4 +679,4 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar,readHistoricalInput,previewRoster};
+module.exports={preview,contrastar,readHistoricalInput,previewRoster,contrastRoster};

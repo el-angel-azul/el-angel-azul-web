@@ -974,3 +974,5 @@ El editor de financiación compara en centavos el precio acordado y la suma de l
 La CLI admite el modo de solo lectura `listado.csv --padron 60927` con `EAA_XLSX_PATH` apuntando a la biblioteca local. El informe incluye conteos y números de fila. Los nombres, documentos y teléfonos permanecen en el archivo fuente.
 
 Las dos copias del listado aportadas por el usuario son idénticas. Hay 24 filas con documentos distintos. En 23 filas el número individual tiene el prefijo 60927 y un correlativo numérico. La fila 25 contiene una etiqueta en la columna de contrato y requiere revisión antes de reconciliar. El listado no contiene cuotas ni pagos y no se importó. Q-03, Q-04 y Q-06 siguen parciales.
+
+El modo padrón admite agregar `--comparar-copia copia.tar.gz`. Restaura una copia local aislada y coteja documento y contrato individual, con conteos y filas observadas. La prueba con un respaldo ficticio comprobó una coincidencia y dos pasajeros que estaban en la copia pero faltaban en el listado. Queda pendiente el cotejo de la nómina 60927 contra un respaldo autorizado.

@@ -141,7 +141,14 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
   try {
     db.__test.setPool(pool);
     await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
-    const {contrastar}=require('./previsualizar-historicos');
+    const {contrastar,contrastRoster}=require('./previsualizar-historicos');
+    const roster=await contrastRoster([
+      ['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'],
+      ['66727-01','DNI','45996701'],['66727-99','DNI','45996702'],['66727-04','DNI','45999998']
+    ],'66727',pool);
+    assert.deepEqual(roster.contraste,{coincidentes:1,observados:2,omitidos_en_padron:1});
+    assert.deepEqual(roster.observaciones.map(issue=>issue.fila),[3,4]);
+    assert.doesNotMatch(JSON.stringify(roster),/45996701|45999998|66727-99/);
     const input=workbook();
     const original=input.Sheets.PASAJEROS[1];
     original[0]='66727';
@@ -371,6 +378,15 @@ test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescr
   encoding:'utf8',timeout:30000
  });
  const originalBackup=fs.readFileSync(backup);
+ const rosterFile=path.join(directory,'padron-ficticio.csv');
+ fs.writeFileSync(rosterFile,'Contrato,Pasajero|Tipo Doc.,Pasajero|Documento\n66727-01,DNI,45996701\n');
+ const rosterRun=spawnSync(process.execPath,[cli,rosterFile,'--padron','66727','--comparar-copia',backup],{
+  encoding:'utf8',timeout:30000
+ });
+ assert.equal(rosterRun.status,0,rosterRun.stderr);
+ assert.deepEqual(JSON.parse(rosterRun.stdout).contraste,{coincidentes:1,observados:0,omitidos_en_padron:2});
+ assert.doesNotMatch(rosterRun.stdout,/45996701|66727-01/);
+
  writeSource();
  const cleanOutput=path.join(directory,'sin-diferencias.json');
  const clean=run(cleanOutput);
