@@ -932,4 +932,5 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar,readHistoricalInput,previewRoster,contrastRoster,previewGroupedStatement};
+module.exports={preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
+  normalizedDate,cents,sourceAllocations,sourceConversion,previewRoster,contrastRoster,previewGroupedStatement};
