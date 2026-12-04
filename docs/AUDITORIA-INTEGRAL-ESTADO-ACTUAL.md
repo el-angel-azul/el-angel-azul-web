@@ -1117,3 +1117,13 @@ consulta. Chrome con PostgreSQL temporal verificó ambas descargas, con
 Administración en Comercial y el perfil Operaciones para salidas.
 El mismo grupo ficticio llegó de nuevo al cierre del viaje. El resto del
 borrador #84 continúa en revisión.
+
+### Integración de las ramas locales del 04/12
+
+La integración incorporó las rutas alternativas de navegación por perfil,
+el vínculo comercial y Liberados para contratos estudiantiles de viajes
+mixtos, y la validación de celdas fijas en los estados grupales históricos.
+La regresión general aprobó 380 pruebas. La prueba de actualización que
+requiere PostgreSQL temporal se ejecuta por separado. La lectura del Excel
+original de Belgrano reprodujo los 33 contratos y la discrepancia de la
+fila de totales. Los archivos originales se mantuvieron fuera del repositorio.
