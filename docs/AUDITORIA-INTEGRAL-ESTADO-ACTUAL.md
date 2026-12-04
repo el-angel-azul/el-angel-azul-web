@@ -1044,3 +1044,7 @@ Atención muestra la cotización junto al importe recibido. El CSV conserva un d
 ### Conversión de divisas en el cotejo histórico
 
 La plantilla acepta moneda recibida, importe original y cotización. El cotejo valida el importe en pesos con el mismo redondeo de Caja y distingue diferencias de una millonésima en la cotización aunque el importe en pesos coincida. Las columnas son opcionales para archivos anteriores. Pasaron las 15 pruebas históricas.
+
+### Acreditación bancaria en el estado de cuenta
+
+El CSV de Atención incluye el estado de conciliación y la fecha de acreditación por movimiento. Chrome y PostgreSQL temporal comprobaron los estados pendiente, acreditado y anulado después de la acreditación. El archivo conserva la fecha de la acreditación histórica y no incluye el identificador de la cuenta receptora ni la referencia del extracto. La suite del portal aprobó en PGlite.

@@ -541,6 +541,7 @@
         bindAccountExport(content,async ({csvText,csvMoney})=>{
           const {cuenta:snapshot,pagos,liquidacion,contrato_grupal,contrato_individual}=await request(API+'/pasajeros/'+encodeURIComponent(id)+'/cuenta-exportacion');
           const converted=pagos.filter(pay=>pay.moneda_recibida);
+          const transfers=pagos.filter(pay=>pay.medio==='transferencia');
           return [
             ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar','Versión de cuenta'],
             [csvText(contrato_grupal),csvText(contrato_individual),csvText(snapshot.cuenta.plan_nombre),csvText(snapshot.cuenta.moneda),
@@ -556,6 +557,13 @@
             ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento','Motivo de anulación','Anulado por','Fecha y hora de anulación (Argentina)','Aplicado como crédito de refinanciación','Importe vigente del cobro'],
             ...pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
               csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id),csvText(pay.motivo_anulacion),csvText(pay.anulado_por),csvText(pay.anulado_en),pay.arrastrado?'Sí':'',csvMoney(pay.estado==='confirmado'?pay.monto_centavos:'0')]),
+            ...(transfers.length?[
+              [],
+              ['Movimiento de transferencia','Estado del cobro','Fecha de acreditación','Conciliación'],
+              ...transfers.map(pay=>[csvText(pay.id),label(pay.estado),pay.acreditacion||'',
+                pay.estado==='anulado'?(pay.acreditacion?'Acreditada antes de la anulación':'Anulada sin acreditación'):
+                  pay.acreditacion?'Acreditación verificada':'Pendiente de verificar'])
+            ]:[]),
             ...(converted.length?[
               [],
               ['Movimiento convertido','Moneda recibida','Importe recibido','Moneda de cuenta','Cotización por unidad recibida','Importe convertido','Importe vigente'],

@@ -183,18 +183,32 @@ async function run(){
     await attention.reload();
     const convertedRow=attention.getByRole('row').filter({hasText:'Cobro ficticio convertido'});
     await convertedRow.getByText(/Cotización: 1[.\s]000,500001 ARS por USD/).waitFor();
+    const transferId=randomUUID();
+    await ledger.create({id:transferId,pasajeroId:passengerId,fecha:'2027-08-02',monto:'10',medio:'transferencia',
+      concepto:'Transferencia ficticia para exportar',cajaSesionId:sessionId},'admin');
     const downloaded=attention.waitForEvent('download');
     await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
     const csv=require('node:fs').readFileSync(await (await downloaded).path(),'utf8');
     assert.match(csv,/Cobro ficticio cuota 1/);
     assert.ok(csv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"1010,51"`),csv.split('\r\n').find(line=>line.includes(movementId)&&line.includes('USD')));
     assert.equal(csv.split('\r\n').filter(line=>line.includes('Movimiento de paginación ')).length,100);
+    assert.ok(csv.includes(`"${transferId}";"Confirmado";"";"Pendiente de verificar"`));
+    await cash.reconcile({pagoId:transferId,cuenta:'Banco ficticio',referencia:'EXTRACTO-FICTICIO-02',
+      moneda:'ARS',monto:'10',fechaAcreditacion:'2027-08-03'},'admin');
+    const reconciledDownload=attention.waitForEvent('download');
+    await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+    const reconciledCsv=require('node:fs').readFileSync(await (await reconciledDownload).path(),'utf8');
+    assert.ok(reconciledCsv.includes(`"${transferId}";"Confirmado";"2027-08-03";"Acreditación verificada"`));
+    assert.doesNotMatch(reconciledCsv,/Banco ficticio|EXTRACTO-FICTICIO-02/);
     const payment=(await ledger.list()).find(row=>row.id===movementId);
     await ledger.annul(movementId,{motivo:'Anulación ficticia de conversión',version:payment._version},'admin');
+    const transfer=(await ledger.list()).find(row=>row.id===transferId);
+    await ledger.annul(transferId,{motivo:'Anulación ficticia de transferencia',version:transfer._version},'admin');
     const afterAnnul=attention.waitForEvent('download');
     await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
     const annulledCsv=require('node:fs').readFileSync(await (await afterAnnul).path(),'utf8');
     assert.ok(annulledCsv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"0,00"`));
+    assert.ok(annulledCsv.includes(`"${transferId}";"Anulado";"2027-08-03";"Acreditada antes de la anulación"`));
     assert.deepEqual(errors,[]);
     console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
   } finally {
