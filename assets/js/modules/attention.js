@@ -799,6 +799,7 @@
           <label>Valor actualizado del viaje (ARS)<input name="valorViaje" inputmode="decimal" value="${asDecimal(previous?.valor_viaje_centavos)}" required></label>
           <label>Retención prevista sobre lo cobrado (ARS)<input name="retencion" inputmode="decimal" value="${asDecimal(previous?.retencion_centavos)}" required></label>
           <label>Devolución prevista (ARS)<input name="devolucion" inputmode="decimal" value="${asDecimal(previous?.devolucion_centavos)}" required></label>
+          <p data-withdrawal-limit role="status"></p>
           <button type="submit" class="at-button">Guardar borrador</button>
         </fieldset><p role="alert"></p></form>`:''}</details>`;
     }
@@ -867,6 +868,25 @@
             status.textContent=error.message;
           } finally {loading=false;}
         };
+      }
+      for(const form of root.querySelectorAll('[data-withdrawal-draft]')){
+        const limit=form.querySelector('[data-withdrawal-limit]');
+        const collected=BigInt(account.pagado_centavos);
+        const updateLimit=()=>{
+          const inputs=['retencion','devolucion'].map(key=>window.ElAngelAzulPayments.amountText(form.elements[key].value));
+          const valid=inputs.every(value=>value!==null);
+          const sum=valid ? inputs.reduce((total,value)=>{
+            const [whole,fraction='']=value.split('.');
+            return total+BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
+          },0n) : null;
+          limit.textContent=sum===null
+            ? `Límite conjunto de retención y devolución · ${money(collected)} cobrados.`
+            : sum>collected
+              ? `La retención y la devolución previstas superan lo cobrado en ${money(sum-collected)}.`
+              : `Quedan ${money(collected-sum)} de lo cobrado por distribuir en esta revisión.`;
+        };
+        form.addEventListener('input',updateLimit);
+        updateLimit();
       }
       for(const form of root.querySelectorAll('[data-withdrawal-create],[data-withdrawal-decision],[data-withdrawal-draft],[data-withdrawal-final]')){
         form.onsubmit = async event=>{

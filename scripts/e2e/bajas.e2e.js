@@ -105,8 +105,16 @@ async function run(){
     const draft=admin.locator('[data-withdrawal-draft]');
     await draft.locator('[name=clausula]').fill('Cláusula ficticia para verificar la baja.');
     await draft.locator('[name=valorViaje]').fill('1350000');
+    await draft.locator('[name=retencion]').fill('675000');
+    await draft.locator('[name=devolucion]').fill('0,01');
+    await draft.locator('[data-withdrawal-limit]').getByText(/superan lo cobrado en .*0,01/).waitFor();
+    await draft.getByRole('button',{name:'Guardar borrador'}).click();
+    await draft.getByRole('alert').getByText('La retención y la devolución previstas superan lo efectivamente cobrado.').waitFor();
+    assert.equal((await pool.query('select count(*)::int as n from liquidaciones_baja')).rows[0].n,0);
+    assert.equal(await draft.locator('[name=devolucion]').inputValue(),'0,01');
     await draft.locator('[name=retencion]').fill('20');
     await draft.locator('[name=devolucion]').fill('50');
+    await draft.locator('[data-withdrawal-limit]').getByText(/Quedan .*674[.\s]930,00/).waitFor();
     await draft.getByRole('button',{name:'Guardar borrador'}).click();
     const approval=admin.locator('[data-withdrawal-final="aprobar-liquidacion"]');
     await approval.locator('[name=autoridad]').fill('Dueño ficticio');
