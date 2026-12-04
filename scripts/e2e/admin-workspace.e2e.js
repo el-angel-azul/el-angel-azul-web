@@ -204,7 +204,15 @@ async function capture(page,name) {
     }
   });
   const context=await browser.newContext();
-  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  await context.route('**/*',async route=>{
+    try {
+      if(new URL(route.request().url()).origin===base) await route.continue();
+      else await route.abort();
+    } catch(error) {
+      // Chromium puede resolver una petición interceptada al recargar la página.
+      if(!/Route is already handled!$/.test(error.message)) throw error;
+    }
+  });
   await auth(context);await seed(context);
   const page=await context.newPage();page.setDefaultTimeout(8000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -401,7 +409,10 @@ async function capture(page,name) {
   });
   await caso('Pagos: base sin migración informa el problema y permite reintentar',async()=>{
     await page.route('**/api/admin/pagos',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'El registro manual de pagos todavía no está habilitado en esta base.'})}));
-    await page.goto(base+'/#/admin/pagos');await page.reload();await page.locator('[data-payment-retry]').waitFor();
+    const destination=base+'/#/admin/pagos';
+    if(page.url()===destination) await page.reload();
+    else await page.goto(destination);
+    await page.locator('[data-payment-retry]').waitFor();
     assert.equal(await page.locator('[data-payment-form]').count(),0);
     assert.equal(await page.locator('.admin-payment-dashboard').count(),0);
     await page.unroute('**/api/admin/pagos');

@@ -1298,3 +1298,7 @@ primera ejecución de Panel se interrumpió por «Route is already handled!»
 en Playwright. Al repetirla por separado aprobó los 86 casos. La
 regresión general aprobó 401 pruebas con una omitida por requerir
 PostgreSQL temporal.
+
+Se ajustó la prueba de Pagos para hacer una sola navegación al simular
+la base indisponible y para tolerar peticiones que Chromium ya resolvió
+durante una recarga. Pasaron los 86 casos del panel en la corrida posterior.
