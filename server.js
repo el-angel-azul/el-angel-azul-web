@@ -1640,6 +1640,9 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
+ const reminder=/^\/recordatorios\/([a-f0-9-]{36})\/completar$/i.exec(path);
+ if(reminder&&req.method==='POST')return json(res,200,{ok:true,...await attention.completeReminder(reminder[1],session.user)});
+ if(path==='/recordatorios'&&req.method==='GET')return json(res,200,{ok:true,...await attention.reminders(url.searchParams)});
  const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar|\/asignar)?$/i.exec(path);
  if(benefitPath) {
   if(req.method==='GET'&&!benefitPath[2])return json(res,200,{ok:true,...await studentBenefits.read(benefitPath[1])});

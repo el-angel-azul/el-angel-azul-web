@@ -11,7 +11,8 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run(){
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -61,6 +62,10 @@ async function run(){
     await notes.getByText(/la familia consultó en persona/).waitFor();
     const note='La familia vino en persona y acordó consultar a Caja el lunes.';
     await notes.getByRole('textbox',{name:'Nueva nota de atención presencial'}).fill(note);
+    const today=require('../../lib/student-delinquency').todayInCordoba();
+    await notes.getByLabel('Recordar el (opcional)').fill(today);
+    const noteResponse=page.waitForResponse(response=>response.url().endsWith('/notas')&&response.request().method()==='POST');
+
     await notes.getByRole('button',{name:'Guardar nota'}).click();
     await notes.getByText('Nota guardada. El historial quedó actualizado.').waitFor();
     await page.reload();
@@ -68,6 +73,36 @@ async function run(){
     await saved.getByText('agente1',{exact:true}).waitFor();
     assert.match(await saved.innerText(),/Presencial/);
     assert.equal(await saved.count(),1);
+    const written=await noteResponse;
+    const notePath=written.url();
+    const noteInput=written.request().postDataJSON();
+    const repeat=body=>context.request.post(notePath,{headers:{Origin:origin},data:body});
+    assert.equal((await repeat(noteInput)).status(),200);
+    assert.equal((await repeat({...noteInput,recordarEl:''})).status(),409);
+    const profilePath=page.url();
+    await page.goto(origin+'/admin/#/admin/atencion');
+    const due=page.getByRole('link',{name:/Recordatorios para hoy/});
+    await due.getByText('1',{exact:true}).waitFor();
+    await due.click();
+    const pending=page.getByRole('row').filter({hasText:note});
+    await pending.getByText('Hoy',{exact:true}).waitFor();
+    const noteLink=pending.getByRole('link',{name:/Bruno/});
+    assert.ok((await noteLink.getAttribute('href')).includes('seccion=seguimiento'));
+    await pending.getByRole('button',{name:'Marcar realizado'}).click();
+    await page.getByText('Recordatorio realizado.',{exact:true}).waitFor();
+    await page.getByText('No hay recordatorios pendientes en esta página.',{exact:true}).waitFor();
+    const complete=await context.request.post(origin+'/api/admin/atencion/recordatorios/'+noteInput.id+'/completar',
+      {headers:{Origin:origin},data:{}});
+    assert.equal(complete.status(),200);
+    assert.equal((await complete.json()).completado,false);
+    const {rows:[reminder]}=await pool.query(
+      'select completado_por from atencion_recordatorios where nota_id=$1',[noteInput.id]);
+    assert.equal(reminder.completado_por,'agente1');
+    const overview=await (await context.request.get(origin+'/api/admin/atencion/inicio')).json();
+    assert.equal(overview.recordatorios_hoy,0);
+    await page.goto(profilePath);
+    await saved.waitFor();
+
 
     await page.getByRole('link',{name:'Chequera y pagos'}).click();
     const chequera=page.locator('[data-chequera]');

@@ -546,3 +546,13 @@ proveedor, el cobro exacto de Turismo y que Ventas solo consulta
 Oportunidades y Productos. La regresión del encabezado pasó en
 escritorio y móvil. La matriz queda en 163 verificadas, 81 parciales
 y 7 faltantes.
+
+### Recordatorios internos de Atención
+
+Las notas presenciales admiten una fecha opcional de seguimiento. Atención
+ve los recordatorios programados y un contador de los que requieren
+atención hoy, incluidos vencidos. Se comprobó con datos ficticios que los
+reintentos conservan una sola nota y un solo recordatorio, y que al
+completarlo desaparece de pendientes sin perder la nota. El seguimiento
+sigue siendo presencial. Migración 0055 verificada en local. La matriz
+queda en 164 verificadas, 81 parciales y 6 faltantes.

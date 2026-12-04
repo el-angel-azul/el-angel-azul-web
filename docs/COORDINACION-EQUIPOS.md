@@ -33,6 +33,8 @@ Los cambios compatibles del #83 se incorporan en desarrollo. Los cuatro archivos
 
 ### Migraciones y bloqueos
 
+- `0055_recordatorios_atencion.sql` agrega la agenda interna de Atención. Verificada solo en bases locales.
+
 - `0054_sucursales.sql` agrega el directorio de Configuración. Verificada en PostgreSQL temporal local.
 
 - `0053_tipo_egreso_caja.sql` agrega los tipos gasto y retiro al registro de egresos. Verificada solo en bases locales.
@@ -290,7 +292,7 @@ Los identificadores se basan en la sección y posición de la matriz integral. L
 | P-07 | Reportes y automatizaciones | Reportes por temporada | Claude Code | PARCIAL | P2 | 0001, 0009, 0020, 0035–0037 | /admin; comercial, cartera y operaciones · lib/student-dashboard.js; lib/student-commercial.js; lib/email.js | Reportes por temporada comprobada con datos ficticios y roles correspondientes | comercial; operaciones; email.test.js |
 | P-08 | Reportes y automatizaciones | Exportaciones | Claude Code | PARCIAL | P2 | 0001, 0009, 0020, 0035–0037 | /admin; comercial, cartera y operaciones · lib/student-dashboard.js; lib/student-commercial.js; lib/email.js | Exportaciones comprobada con datos ficticios y roles correspondientes | comercial; operaciones; email.test.js |
 | P-09 | Reportes y automatizaciones | Alertas | Claude Code | PARCIAL | P2 | 0001, 0009, 0020, 0035–0037 | /admin; comercial, cartera y operaciones · lib/student-dashboard.js; lib/student-commercial.js; lib/email.js | Alertas comprobada con datos ficticios y roles correspondientes | comercial; operaciones; email.test.js |
-| P-10 | Reportes y automatizaciones | Recordatorios | Claude Code | NO IMPLEMENTADA | P2 | Alcance y permisos del módulo | Módulo por implementar | Recordatorios comprobada con datos ficticios y roles correspondientes | Prueba funcional del criterio pendiente |
+| P-10 | Reportes y automatizaciones | Recordatorios | Claude Code | COMPLETA Y VERIFICADA | P2 | 0019, 0055 · atencion_seguimientos, atencion_recordatorios | /admin/atencion?vista=recordatorios · lib/attention.js | Recordatorios comprobada con datos ficticios y roles correspondientes | atencion-mora.e2e.js con PostgreSQL temporal · Agenda interna con próximos seguimientos, contador de hoy y vencidos, cierre auditado y reintentos sin duplicados. |
 | P-11 | Reportes y automatizaciones | Automatización de numeraciones | Codex | COMPLETA Y VERIFICADA | P2 | 0001, 0009, 0020, 0035–0037 | /admin; comercial, cartera y operaciones · lib/student-dashboard.js; lib/student-commercial.js; lib/email.js | Comprobar automatización de numeraciones con datos ficticios y permisos del flujo | comercial; operaciones; email.test.js |
 | P-12 | Reportes y automatizaciones | Automatización de cuotas | Codex | COMPLETA Y VERIFICADA | P2 | 0001, 0009, 0020, 0035–0037 | /admin; comercial, cartera y operaciones · lib/student-dashboard.js; lib/student-commercial.js; lib/email.js | Comprobar automatización de cuotas con datos ficticios y permisos del flujo | comercial; operaciones; email.test.js |
 | P-13 | Reportes y automatizaciones | Automatización de recargos | Codex | NO IMPLEMENTADA | P2 | Alcance y permisos del módulo | Módulo por implementar | Automatización de recargos conciliada entre cuota, cobro y saldo con fechas, anulación y sin duplicaciones | Prueba funcional del criterio pendiente |
