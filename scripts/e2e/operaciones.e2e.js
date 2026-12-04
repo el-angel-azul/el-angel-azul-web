@@ -177,6 +177,26 @@ async function run(){
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await form.getByRole('alert').getByText(/identificación única/).waitFor();
     await duplicateVehicle.getByRole('button',{name:'Quitar vehículo'}).click();
+    await form.getByRole('button',{name:'Agregar habitación'}).click();
+    const room=form.locator('[data-room-row]').first();
+    await room.getByLabel('Identificación de la habitación').fill('Habitación 12 ficticia');
+    const places=room.getByLabel('Plazas de la habitación');
+    await places.fill('1');
+    const assignees=room.getByLabel('Pasajeros de la habitación',{exact:true});
+    const {rows:roomPassengers}=await pool.query(`select p.id from pasajeros p join personas per on per.id=p.persona_id
+      where p.contingente_id=$1 and per.nombre in ('Lucía','Bruno') order by per.nombre`,[departure.id]);
+    await assignees.selectOption(roomPassengers.map(row=>row.id));
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await form.getByRole('alert').getByText('La habitación supera sus plazas disponibles.',{exact:true}).waitFor();
+    await places.fill('2');
+    await form.getByRole('button',{name:'Agregar habitación'}).click();
+    const duplicateRoom=form.locator('[data-room-row]').last();
+    await duplicateRoom.getByLabel('Identificación de la habitación').fill('Habitación 13 ficticia');
+    await duplicateRoom.getByLabel('Plazas de la habitación').fill('2');
+    await duplicateRoom.getByLabel('Pasajeros de la habitación',{exact:true}).selectOption(roomPassengers[0].id);
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await form.getByRole('alert').getByText('Cada pasajero puede ocupar una sola habitación.',{exact:true}).waitFor();
+    await duplicateRoom.getByRole('button',{name:'Quitar habitación'}).click();
     await form.getByLabel('Coordinación',{exact:true}).fill('Coordinadora ficticia de la salida');
     await form.getByRole('button',{name:'Agregar actividad'}).click();
     const activity=form.locator('[data-itinerary-row]').first();
@@ -199,6 +219,10 @@ async function run(){
     await pool.query("update proveedores_turismo set nombre='Empresa de transporte renombrada',estado='inactivo' where id=$1",[carrierId]);
     await liveLogistics.getByText('Coordinadora ficticia de la salida',{exact:true}).waitFor();
     await liveLogistics.getByText(/2 plazas registradas para 3 pasajeros activos.*Revisá/).waitFor();
+    const roomSummary=liveLogistics.getByRole('listitem').filter({hasText:'Habitación 12 ficticia'});
+    await roomSummary.getByText(/2 de 2 plazas/).waitFor();
+    await roomSummary.getByText(/Bruno/).waitFor();
+    await roomSummary.getByText(/Lucía/).waitFor();
     const rowsAtDeparture=liveLogistics.locator('ol > li');
     const displayDate=departure.fecha_salida.split('-').reverse().join('/');
     assert.deepEqual(await rowsAtDeparture.allTextContents(),[
@@ -207,12 +231,15 @@ async function run(){
     await operations.getByText('Editar logística',{exact:true}).click();
     await form.getByRole('textbox',{name:'Transporte',exact:true}).fill('Segundo vehículo ficticio');
     await vehicle.getByLabel('Plazas del vehículo').fill('4');
+    await assignees.selectOption(roomPassengers[0].id);
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 2'}).waitFor();
     await operations.getByText(/Revisión 1 · agente4/).click();
     await operations.getByText('Ómnibus ficticio',{exact:true}).waitFor();
     await liveLogistics.getByText('4 plazas registradas para 3 pasajeros activos.',{exact:true}).waitFor();
     await liveLogistics.getByText('Unidad 37 ficticia · 4 plazas',{exact:true}).waitFor();
+    await roomSummary.getByText(/1 de 2 plazas/).waitFor();
+    await operations.getByRole('listitem').filter({hasText:'Habitación 12 ficticia'}).filter({hasText:'2 de 2 plazas'}).waitFor();
     await operations.getByText('Unidad 37 ficticia · 2 plazas',{exact:true}).waitFor();
     await operations.getByText('Proveedor · Empresa ficticia de transporte',{exact:true}).waitFor();
     await liveLogistics.getByText('Proveedor · Empresa de transporte renombrada',{exact:true}).waitFor();

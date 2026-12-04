@@ -264,10 +264,26 @@
       <div><button type="button" data-remove-vehicle>Quitar vehículo</button></div></fieldset>`;
   }
 
+  function roomRow(passengers,item={}) {
+    const assigned=new Map((item.pasajeros||[]).map(row=>[row.id,row.nombre]));
+    const active=new Set(passengers.map(row=>row.id));
+    const choices=[...passengers,...[...assigned].filter(([id])=>!active.has(id)).map(([id,nombre])=>({id,nombre:nombre+' · Fuera de la salida'}))];
+    return `<fieldset data-room-row class="academic-fields"><legend>Habitación</legend>
+      ${label('Identificación de la habitación',input('habitacion',item.identificacion,'required maxlength="80"'))}
+      ${label('Plazas de la habitación',input('plazasHabitacion',item.plazas,'type="number" min="1" max="500" required'))}
+      ${label('Pasajeros de la habitación',`<select name="ocupantes" aria-label="Pasajeros de la habitación" multiple>
+        ${choices.map(row=>option(row.id,row.nombre,assigned.has(row.id)?row.id:'')).join('')}</select>`)}
+      <div><button type="button" data-remove-room>Quitar habitación</button></div></fieldset>`;
+  }
+
   function readLogistics(revision) {
     return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>
       ${revision['proveedor_'+key+'_nombre']?`<p>Proveedor · ${escape(revision['proveedor_'+key+'_nombre'])}</p>`:''}`).join('')}
       <h3>Vehículos</h3>${revision.vehiculos?.length ? `<ul>${revision.vehiculos.map(row=>`<li>${escape(row.identificacion)} · ${escape(row.plazas)} plazas</li>`).join('')}</ul>` : '<p>Sin vehículos registrados.</p>'}
+      <h3>Habitaciones</h3>${revision.habitaciones?.length ? `<ul>${revision.habitaciones.map(room=>`
+        <li>${escape(room.identificacion)} · ${room.pasajeros.length} de ${escape(room.plazas)} plazas
+          ${room.pasajeros.length?`<div>${room.pasajeros.map(row=>escape(row.nombre)).join(', ')}</div>`:''}</li>`).join('')}</ul>` :
+        '<p>Sin habitaciones registradas.</p>'}
       <h3>Itinerario</h3>${revision.itinerario.length?`<ol>${revision.itinerario.map(row=>
         `<li>${calendarDate(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
   }
@@ -278,7 +294,7 @@
     const control=operationsLink(calendarFilters,{salida:departure});
     root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
     try {
-      const {salida,revisiones,fueraDeFecha,proveedores=[],ocupacion}=await request(endpoint);
+      const {salida,revisiones,fueraDeFecha,proveedores=[],pasajeros=[],ocupacion}=await request(endpoint);
       if (!root.isConnected) return;
       const latest=revisiones[0];
       const capacity=latest?.vehiculos?.reduce((sum,row)=>sum+row.plazas,0)||0;
@@ -302,6 +318,8 @@
             }).join('')}
             <div class="academic-actions"><button type="button" data-add-vehicle>Agregar vehículo</button></div>
             <div data-vehicles class="academic-actions">${(latest?.vehiculos||[]).map(vehicleRow).join('')}</div>
+            <div class="academic-actions"><button type="button" data-add-room>Agregar habitación</button></div>
+            <div data-rooms class="academic-actions">${(latest?.habitaciones||[]).map(room=>roomRow(pasajeros,room)).join('')}</div>
             <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
             <div data-itinerary class="academic-actions">${(latest?.itinerario||[]).map(itineraryRow).join('')}</div>
             <div class="academic-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar logística</button></div>
@@ -322,6 +340,13 @@
         vehicles.lastElementChild.querySelector('input').focus();
       };
       vehicles.onclick=event=>event.target.closest('[data-remove-vehicle]')?.closest('[data-vehicle-row]').remove();
+      const rooms=form.querySelector('[data-rooms]');
+      form.querySelector('[data-add-room]').onclick=()=>{
+        if(rooms.children.length>=100){form.querySelector('[role=alert]').textContent='Se admiten hasta 100 habitaciones.';return;}
+        rooms.insertAdjacentHTML('beforeend',roomRow(pasajeros));
+        rooms.lastElementChild.querySelector('input').focus();
+      };
+      rooms.onclick=event=>event.target.closest('[data-remove-room]')?.closest('[data-room-row]').remove();
       const itinerary=form.querySelector('[data-itinerary]');
       form.querySelector('[data-add-itinerary]').onclick=()=>{
         if (itinerary.children.length>=50) { form.querySelector('[role=alert]').textContent='El itinerario admite hasta 50 actividades.'; return; }
@@ -343,6 +368,9 @@
           })),
           vehiculos:[...vehicles.children].map(item=>({identificacion:item.querySelector('[name=identificacion]').value,
             plazas:item.querySelector('[name=plazas]').valueAsNumber})),
+          habitaciones:[...rooms.children].map(item=>({identificacion:item.querySelector('[name=habitacion]').value,
+            plazas:item.querySelector('[name=plazasHabitacion]').valueAsNumber,
+            pasajeros:[...item.querySelector('[name=ocupantes]').selectedOptions].map(option=>option.value)})),
           itinerario:[...itinerary.children].map(item=>Object.fromEntries(
             [...item.querySelectorAll('input')].map(field=>[field.name,field.value])))};
         fieldset.disabled=true;

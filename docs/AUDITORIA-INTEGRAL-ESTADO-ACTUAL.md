@@ -682,3 +682,12 @@ activos. Chrome y PostgreSQL temporal verificaron el rechazo de un
 vehículo repetido, el aviso de plazas insuficientes y la conservación
 del valor anterior cuando se edita la capacidad. N-07 queda verificado
 en local. La matriz registra 178 verificados, 67 parciales y 6 faltantes.
+
+### Habitaciones del contingente
+
+La ficha logística registra habitaciones, plazas y asignaciones de
+pasajeros activos de la salida. Chrome y PostgreSQL temporal verificaron
+el rechazo de una habitación sobreocupada y de una duplicación entre
+habitaciones, así como la conservación de la distribución anterior.
+N-09 queda verificado en local con la migración 0064. La matriz registra
+179 verificados, 66 parciales y 6 faltantes.
