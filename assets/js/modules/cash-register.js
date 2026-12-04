@@ -424,7 +424,8 @@ function bindHistory(panel) {
 
 export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', onlyDifferences = false } = {}) {
   const heading = '<h2>Caja</h2>';
-  let operationId = crypto.randomUUID();
+  let openingId = crypto.randomUUID();
+  let expenseAttempt = null;
   let saving = false;
   async function refresh(message = '') {
     if (!root.isConnected) return;
@@ -524,10 +525,13 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           error.textContent = '';
           try {
             let body;
-            if (action === '/abrir') body = {id:operationId,inicial:counts(form)};
+            if (action === '/abrir') body = {id:openingId,inicial:counts(form)};
             if (action === '/cerrar') body = {sesionId:actual.id,contado:counts(form),observacion:form.elements.observacion.value};
             if (action === '/egreso') {
-              body = {id:operationId,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
+              if (expenseAttempt?.sessionId !== actual.id) {
+                expenseAttempt = {sessionId:actual.id,id:crypto.randomUUID()};
+              }
+              body = {id:expenseAttempt.id,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
               body.monto = body.monto.trim().replace(',','.');
             }
             if (action === '/devoluciones') {
@@ -540,7 +544,8 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             saving = true;
             fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
             await request(action,body);
-            operationId = crypto.randomUUID();
+            if (action === '/abrir') openingId = crypto.randomUUID();
+            if (action === '/egreso') expenseAttempt = null;
             await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
             if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;
           } catch (failure) {

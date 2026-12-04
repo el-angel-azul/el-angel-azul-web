@@ -356,6 +356,14 @@ async function run() {
     await page.unroute(closingHistoryEndpoint,failedClosingHistory);
     await desk.getByRole('button',{name:'Reintentar consulta'}).click();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+    const {rows:[closingAudit]}=await pool.query(`
+      select count(*)::int as cantidad from eventos_administrativos
+      where entidad='caja' and accion='cerrar' and entidad_id=(
+        select id from caja_sesiones where arqueo->>'observacion'='= Faltante ficticio de un peso al contar.'
+      )`);
+    assert.equal(closingAudit.cantidad,1);
+    assert.equal((await pool.query(`select count(*)::int as cantidad
+      from caja_egresos where concepto='Entrega ficticia de efectivo'`)).rows[0].cantidad,1);
     const cashHistory=desk.locator('[data-cash-history]');
     const searchClosings=async day=>{
       await cashHistory.getByLabel('Desde',{exact:true}).fill(day);

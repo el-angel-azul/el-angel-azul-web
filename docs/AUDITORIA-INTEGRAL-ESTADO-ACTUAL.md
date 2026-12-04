@@ -935,3 +935,7 @@ A-01 verificado con seis perfiles locales. Productos Estudiantiles y las opcione
 ### Cuentas y navegación por perfil
 
 Configuración muestra en Roles y permisos las categorías disponibles por perfil y unidad, generadas con las mismas reglas que el menú lateral. Usuarios conserva el listado de cuentas habilitadas y deshabilitadas. La asignación de perfiles y la habilitación se administran en el servidor. A-05 y A-06 permanecen parciales mientras no haya administración de cuentas y roles desde el panel.
+
+### Reintentos independientes en Caja
+
+La apertura y cada egreso conservan identificadores independientes. El identificador de un egreso se reutiliza al reintentar en el mismo turno y se renueva al confirmar. Chrome simuló la pérdida de respuesta al registrar un retiro y al cerrar, comprobó que los formularios conservaron sus datos y verificó un solo retiro y un solo evento de cierre en la base ficticia. P-19 sigue parcial para las demás automatizaciones.
