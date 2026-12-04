@@ -34,12 +34,22 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await meeting.locator('[name=lugar]').fill('Reunión en el colegio ficticio');
   await meeting.locator('[name=detalle]').fill('Presentación del viaje al colegio.');
   await meeting.getByRole('button', { name: 'Guardar reunión' }).click();
+  await seller.locator('summary').filter({hasText:'Reunión en el colegio ficticio'}).waitFor();
+  await pool.query("update reuniones_comerciales set fecha_hora=now()-interval '1 day' where lugar='Reunión en el colegio ficticio'");
+  await seller.goto(origin+'/admin/#/admin/comercial?vista=reuniones');
+  const pendingMeetings=seller.getByRole('region',{name:'Reuniones sin resultado'});
+  await pendingMeetings.getByRole('link',{name:/Oportunidad ficticia de sexto/}).click();
   await seller.locator('summary').filter({ hasText: 'Reunión en el colegio ficticio' }).click();
   const updateMeeting = seller.locator('[data-meeting]:not([data-meeting=""])');
   await updateMeeting.locator('[name=detalle]').fill('Reunión ficticia realizada.');
   await updateMeeting.getByRole('button', { name: 'Guardar reunión' }).click();
   await seller.locator('summary').filter({ hasText: /colegio ficticio.*Realizada/i }).waitFor();
-  console.log('ok | Ventas registra la oportunidad y completa la reunión');
+  await seller.goto(origin+'/admin/#/admin/comercial?vista=reuniones');
+  await seller.getByText('No hay reuniones programadas.',{exact:true}).waitFor();
+  assert.equal(await pendingMeetings.count(),0);
+  await seller.goto(opportunityUrl);
+  await seller.getByRole('heading',{name:'Oportunidad ficticia de sexto'}).waitFor();
+  console.log('ok | Ventas detecta una reunión vencida y la retira de avisos al registrar el resultado');
 
   await seller.getByText('Preparar propuesta', { exact: true }).click();
   const proposal = seller.locator('[data-proposal]');

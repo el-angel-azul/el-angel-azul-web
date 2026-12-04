@@ -290,8 +290,16 @@ export async function mountCommercial(root,renderShell) {
       const {reuniones}=await request('/reuniones');
       if (location.hash!==hash || !agenda.isConnected) return;
       agenda.querySelector('summary').textContent=`Agenda de reuniones (${reuniones.length})`;
-      agendaContent.innerHTML=reuniones.map(r=>`<p><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
-        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</p>`).join('')||'<p>No hay reuniones programadas.</p>';
+      const pending=reuniones.filter(row=>row.pendiente_resultado);
+      const future=reuniones.filter(row=>!row.pendiente_resultado);
+      const rows=items=>items.map(r=>`<li><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
+        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</li>`).join('');
+      agendaContent.innerHTML=`
+        ${pending.length?`<section aria-label="Reuniones sin resultado"><h2>Reuniones sin resultado</h2>
+          <ul>${rows(pending)}</ul></section>`:''}
+        ${future.length?`<section aria-label="Próximas reuniones"><h2>Próximas reuniones</h2>
+          <ul>${rows(future)}</ul></section>`:''}
+        ${reuniones.length?'':'<p>No hay reuniones programadas.</p>'}`;
       agendaLoaded=true;
     } catch (error) {
       if (location.hash===hash && agenda.isConnected) {

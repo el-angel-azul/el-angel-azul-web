@@ -773,3 +773,7 @@ El CSV de salidas respeta colegio, temporada, fechas y estado. Incluye cantidade
 Atención muestra la última observación de cada caso activo aunque corresponda a una jornada anterior. Chrome con PostgreSQL temporal verificó la alerta, su vínculo a la chequera, la rehabilitación y la reaparición tras anular un cobro. Las 40 pruebas de mora y servidor comprobaron calendario hábil, observaciones sin duplicados y el ciclo automático configurable. La cobertura general de alertas y deduplicación sigue parcial.
 
 191 verificados, 55 parciales y 5 faltantes.
+
+### Alertas en la agenda comercial
+
+La agenda distingue las reuniones programadas que ya pasaron y las próximas. Chrome verificó que un vendedor abra una reunión pendiente desde el aviso y que el aviso desaparezca al registrar el resultado. Las oportunidades cerradas quedan fuera de la agenda general y conservan su historial. P-09 sigue parcial hasta verificar la cobertura operativa.
