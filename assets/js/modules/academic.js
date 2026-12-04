@@ -457,9 +457,11 @@
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
+            ${section==='reporte'&&salidas.length?'<button class="admin-secondary-action" type="button" data-export-departures>Exportar salidas filtradas</button>':''}
             ${['q','desde','hasta','colegio','temporada'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
+        ${section==='reporte'?'<p role="status" data-export-feedback></p>':''}
         ${destinos.length?`<div class="admin-pasajeros-table-wrap academic-destination-summary"><table class="admin-pasajeros-table">
           <caption>Pasajeros activos por destino en todas las salidas filtradas</caption>
           <thead><tr><th scope="col">Destino</th><th scope="col">Salidas</th><th scope="col">Pasajeros</th></tr></thead>
@@ -491,6 +493,27 @@
         </ul>`:'<div class="at-empty"><p>No hay salidas con estos filtros.</p></div>'}
         ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:previous}))}">Anterior</a>`:''}
         ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:siguiente}))}">Siguiente</a>`:''}`;
+      const exportButton=root.querySelector('[data-export-departures]');
+      if(exportButton) exportButton.onclick=async()=>{
+        const feedback=root.querySelector('[data-export-feedback]');
+        exportButton.disabled=true;
+        feedback.textContent='Preparando la exportación…';
+        try {
+          const query=new URLSearchParams(filters);
+          query.set('exportar','1');
+          const [result,csv]=await Promise.all([request('/salidas?'+query),import('/assets/js/modules/financial-csv.js')]);
+          if(!exportButton.isConnected) return;
+          csv.downloadCsv('reporte-operativo.csv',[
+            ['Salida','Viaje','Destino','Colegio filtrado','Temporada','Fecha de salida','Fecha de regreso',
+              'Pasajeros activos','Documentación pendiente','Logística','Estado'],
+            ...result.salidas.map(row=>[row.nombre,row.titulo,row.destino,result.colegio,row.temporada,
+              row.fecha_salida,row.fecha_regreso,row.activos,row.pendientes,logisticsStatus[row.logistica],
+              row.cerrado_at?'Cerrada':row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva'].map(csv.csvText))
+          ]);
+          feedback.textContent='Exportación preparada.';
+        } catch(error){show(feedback,error);}
+        finally{exportButton.disabled=false;}
+      };
       root.querySelector('form').onsubmit=event=>{
         event.preventDefault();
         const nextFilters=new URLSearchParams(new FormData(event.currentTarget));

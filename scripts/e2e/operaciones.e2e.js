@@ -385,6 +385,17 @@ async function run(){
     await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
     assert.equal(await operations.getByLabel('Colegio',{exact:true}).inputValue(),secondSchool.id);
     assert.equal(await operations.getByLabel('Temporada',{exact:true}).inputValue(),season);
+    const downloadReport=page.waitForEvent('download');
+    await operations.getByRole('button',{name:'Exportar salidas filtradas',exact:true}).click();
+    const reportCsv=fs.readFileSync(await (await downloadReport).path(),'utf8');
+    assert.equal(reportCsv.split('\r\n').length,2);
+    assert.ok(reportCsv.includes('"Otro colegio ficticio";"'+season+'"'));
+    assert.match(reportCsv,/"1";"1";"Ficha cargada";"Activa"/);
+    assert.doesNotMatch(reportCsv,/Otra salida de prueba|Lucía|Bruno/);
+    const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
+    assert.equal(fullReport.status(),200);
+    assert.ok((await fullReport.json()).salidas.some(row=>row.nombre==='Otra salida de prueba'));
+
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
     console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);

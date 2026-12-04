@@ -761,3 +761,9 @@ El reporte permite combinar colegio exacto y temporada del viaje. Chrome con Pos
 Comercial combina el filtro exacto de colegio con la temporada de los contratos y permite descargar todos los contratos del filtro en CSV, hasta 10.000. La conversión conserva su cálculo sobre oportunidades cerradas del colegio seleccionado. Chrome verificó el filtro y el contenido descargado. Las 22 pruebas de Atención y Comercial aprobaron, incluido el alcance de vendedor y la exportación independiente de la página visible.
 
 189 verificados, 57 parciales y 5 faltantes.
+
+### Exportación del reporte operativo
+
+El CSV de salidas respeta colegio, temporada, fechas y estado. Incluye cantidades agregadas, sin nombres de pasajeros ni importes, y abarca las páginas del filtro hasta 10.000 salidas. Chrome con PostgreSQL temporal verificó el contenido descargado y la independencia respecto de la página visible. Se agrega a las exportaciones ya verificadas de Comercial, Cartera, Caja y listados operativos.
+
+190 verificados, 56 parciales y 5 faltantes.
