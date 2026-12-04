@@ -691,3 +691,9 @@ el rechazo de una habitación sobreocupada y de una duplicación entre
 habitaciones, así como la conservación de la distribución anterior.
 N-09 queda verificado en local con la migración 0064. La matriz registra
 179 verificados, 66 parciales y 6 faltantes.
+
+### Hotelería y reserva del contingente
+
+La migración 0065 registra la referencia y las fechas de alojamiento por revisión de logística. La prueba en Chrome con PostgreSQL temporal comprobó la persistencia, el aviso al reprogramar, el rechazo de fechas fuera de la salida y la descarga privada del comprobante ficticio. Operaciones aprobó 3 de 3 comprobaciones.
+
+180 verificados, 65 parciales y 6 faltantes.

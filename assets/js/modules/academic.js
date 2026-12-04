@@ -280,6 +280,9 @@
     return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>
       ${revision['proveedor_'+key+'_nombre']?`<p>Proveedor · ${escape(revision['proveedor_'+key+'_nombre'])}</p>`:''}`).join('')}
       <h3>Vehículos</h3>${revision.vehiculos?.length ? `<ul>${revision.vehiculos.map(row=>`<li>${escape(row.identificacion)} · ${escape(row.plazas)} plazas</li>`).join('')}</ul>` : '<p>Sin vehículos registrados.</p>'}
+      ${revision.reserva_alojamiento?`<h3>Reserva de alojamiento</h3>
+        <p>${escape(revision.reserva_alojamiento.referencia)} · Ingreso ${calendarDate(revision.reserva_alojamiento.ingreso)}
+          · Egreso ${calendarDate(revision.reserva_alojamiento.egreso)}</p>`:''}
       <h3>Habitaciones</h3>${revision.habitaciones?.length ? `<ul>${revision.habitaciones.map(room=>`
         <li>${escape(room.identificacion)} · ${room.pasajeros.length} de ${escape(room.plazas)} plazas
           ${room.pasajeros.length?`<div>${room.pasajeros.map(row=>escape(row.nombre)).join(', ')}</div>`:''}</li>`).join('')}</ul>` :
@@ -294,7 +297,7 @@
     const control=operationsLink(calendarFilters,{salida:departure});
     root.innerHTML='<h1>Ficha logística</h1><p role="status">Consultando la salida…</p>';
     try {
-      const {salida,revisiones,fueraDeFecha,proveedores=[],pasajeros=[],ocupacion}=await request(endpoint);
+      const {salida,revisiones,fueraDeFecha,reservaFueraDeFecha,proveedores=[],pasajeros=[],ocupacion}=await request(endpoint);
       if (!root.isConnected) return;
       const latest=revisiones[0];
       const capacity=latest?.vehiculos?.reduce((sum,row)=>sum+row.plazas,0)||0;
@@ -307,6 +310,7 @@
           · ${calendarDate(salida.fecha_salida)}${salida.fecha_regreso?' al '+calendarDate(salida.fecha_regreso):''}</p>
         <p role="status">${escape(message)}</p>
         ${fueraDeFecha?`<p class="at-notice" role="status">${fueraDeFecha===1?'Hay 1 actividad fuera de las fechas de la salida.':`Hay ${fueraDeFecha} actividades fuera de las fechas de la salida.`} Revisá el itinerario vigente.</p>`:''}
+        ${reservaFueraDeFecha?'<p class="at-notice" role="status">La reserva de alojamiento quedó fuera de las fechas de la salida.</p>':''}
         ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}${vehicleCapacity}</section>`:'<p>Todavía no hay una ficha logística.</p>'}
         ${canEdit?`<details ${latest?'':'open'}><summary>${latest?'Editar logística':'Cargar logística'}</summary>
           <form data-logistics><fieldset class="academic-fields">
@@ -318,6 +322,11 @@
             }).join('')}
             <div class="academic-actions"><button type="button" data-add-vehicle>Agregar vehículo</button></div>
             <div data-vehicles class="academic-actions">${(latest?.vehiculos||[]).map(vehicleRow).join('')}</div>
+            <fieldset class="academic-fields"><legend>Reserva de alojamiento</legend>
+              ${label('Referencia de la reserva',input('reservaReferencia',latest?.reserva_alojamiento?.referencia,'maxlength="120"'))}
+              ${label('Ingreso al alojamiento',input('reservaIngreso',latest?.reserva_alojamiento?.ingreso,'type="date"'))}
+              ${label('Egreso del alojamiento',input('reservaEgreso',latest?.reserva_alojamiento?.egreso,'type="date"'))}
+            </fieldset>
             <div class="academic-actions"><button type="button" data-add-room>Agregar habitación</button></div>
             <div data-rooms class="academic-actions">${(latest?.habitaciones||[]).map(room=>roomRow(pasajeros,room)).join('')}</div>
             <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
@@ -360,7 +369,10 @@
       form.onsubmit=async event=>{
         event.preventDefault();
         const fieldset=form.querySelector('fieldset'), feedback=form.querySelector('[role=alert]');
+        const booking={referencia:form.elements.reservaReferencia.value.trim(),ingreso:form.elements.reservaIngreso.value,
+          egreso:form.elements.reservaEgreso.value};
         const payload={id:operation,revision:latest?.revision||0,
+          reserva_alojamiento:Object.values(booking).some(Boolean)?booking:null,
           ...Object.fromEntries(logisticsFields.map(([key])=>[key,form.elements[key].value])),
           ...Object.fromEntries(logisticsProviders.map(([kind])=>{
             const key='proveedor_'+kind+'_id';

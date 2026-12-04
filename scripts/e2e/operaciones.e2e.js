@@ -28,7 +28,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDeparture:true,withDelinquency:true});
-    const {rows:[departure]}=await pool.query('select id,fecha_salida::text from contingentes');
+    const {rows:[departure]}=await pool.query('select id,fecha_salida::text,fecha_regreso::text from contingentes');
     await pool.query('update contingentes set capacidad=2 where id=$1',[departure.id]);
     await pool.query(`update pasajeros set documentacion_estado='completa',ficha_medica_estado='cargada'
       where persona_id=(select id from personas where nombre='Sofía')`);
@@ -197,6 +197,9 @@ async function run(){
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await form.getByRole('alert').getByText('Cada pasajero puede ocupar una sola habitación.',{exact:true}).waitFor();
     await duplicateRoom.getByRole('button',{name:'Quitar habitación'}).click();
+    await form.getByLabel('Referencia de la reserva').fill('RES-ALOJ-FICTICIA');
+    await form.getByLabel('Ingreso al alojamiento').fill(departure.fecha_salida);
+    await form.getByLabel('Egreso del alojamiento').fill(departure.fecha_regreso);
     await form.getByLabel('Coordinación',{exact:true}).fill('Coordinadora ficticia de la salida');
     await form.getByRole('button',{name:'Agregar actividad'}).click();
     const activity=form.locator('[data-itinerary-row]').first();
@@ -213,6 +216,7 @@ async function run(){
     await page.reload();
     await operations.getByText('Encuentro ficticio',{exact:false}).waitFor();
     const liveLogistics=operations.getByRole('region',{name:'Logística vigente'});
+    await liveLogistics.getByText(/RES-ALOJ-FICTICIA/).waitFor();
     await liveLogistics.getByText('Hotel de prueba',{exact:true}).waitFor();
     await liveLogistics.getByText('Proveedor · Empresa ficticia de transporte',{exact:true}).waitFor();
     await liveLogistics.getByText('Proveedor · Hotel ficticio del catálogo',{exact:true}).waitFor();
@@ -249,7 +253,7 @@ async function run(){
       [carrierId,hotelId,'Empresa ficticia de transporte'],[carrierId,hotelId,'Empresa de transporte renombrada']
     ]);
     const {rows:[rescheduled]}=await pool.query(
-      'update contingentes set fecha_salida=fecha_salida+1,fecha_regreso=fecha_regreso+1 where id=$1 returning fecha_salida::text',
+      'update contingentes set fecha_salida=fecha_salida+1,fecha_regreso=fecha_regreso+1 where id=$1 returning fecha_salida::text,fecha_regreso::text',
       [departure.id]
     );
     await operations.getByRole('link',{name:'Volver a salidas'}).click();
@@ -262,13 +266,20 @@ async function run(){
     await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
     const outOfRange=operations.getByText('Hay 2 actividades fuera de las fechas de la salida.',{exact:false});
     await outOfRange.waitFor();
+    const bookingWarning=operations.getByText('La reserva de alojamiento quedó fuera de las fechas de la salida.');
+    await bookingWarning.waitFor();
     await operations.getByText('Editar logística',{exact:true}).click();
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await form.getByRole('alert').getByText('El itinerario debe quedar dentro de las fechas de la salida.').waitFor();
     await activity.getByLabel('Fecha',{exact:true}).fill(rescheduled.fecha_salida);
     await earlier.getByLabel('Fecha',{exact:true}).fill(rescheduled.fecha_salida);
     await form.getByRole('button',{name:'Guardar logística'}).click();
+    await form.getByRole('alert').getByText(/reserva de alojamiento.*fechas de la salida/i).waitFor();
+    await form.getByLabel('Ingreso al alojamiento').fill(rescheduled.fecha_salida);
+    await form.getByLabel('Egreso del alojamiento').fill(rescheduled.fecha_regreso);
+    await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 3'}).waitFor();
+    assert.equal(await bookingWarning.count(),0);
     assert.equal(await outOfRange.count(),0);
     await operations.getByText(/Revisión 2 · agente4/).waitFor();
     console.log('ok | Logística guarda itinerario, persiste y conserva ambas revisiones');
@@ -290,6 +301,15 @@ async function run(){
     assert.deepEqual(fs.readFileSync(await (await downloaded).path()),file);
     const {rows:[stored]}=await pool.query('select visible_familia from documentos where contingente_id=$1',[departure.id]);
     assert.equal(stored.visible_familia,false);
+    await uploader.locator('[name="tipo"]').selectOption('reserva_alojamiento');
+    await uploader.locator('[name="archivo"]').setInputFiles({name:'Reserva ficticia.pdf',mimeType:'application/pdf',buffer:file});
+    await uploader.locator('[type="submit"]').click();
+    const bookingFile=operations.locator('[data-operational-documents] li').filter({hasText:'Reserva ficticia.pdf'});
+    const bookingDownload=page.waitForEvent('download');
+    await bookingFile.getByRole('button',{name:'Descargar archivo'}).click();
+    assert.deepEqual(fs.readFileSync(await (await bookingDownload).path()),file);
+    const {rows:documents}=await pool.query('select visible_familia from documentos where contingente_id=$1',[departure.id]);
+    assert.deepEqual(documents.map(document=>document.visible_familia),[false,false]);
     await pool.query(`with personas_nuevas as (
       insert into personas(nombre,apellido,numero_documento)
       select 'Pasajero exportación '||n,'Fantasma ficticio',(98000000+n)::text
