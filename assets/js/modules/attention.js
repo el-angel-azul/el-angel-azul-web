@@ -231,7 +231,7 @@
                 <td>${q.numero} · ${esc(q.concepto)}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos,plan.moneda)}</td>
                 <td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos),plan.moneda):'—'}</td></tr>`))}
             </details>`).join(''):'<p>No había financiaciones configuradas.</p>'}
-            ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(signed.documento_id)}/archivo">Descargar contrato firmado</a>`:''}`
+            ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(signed.documento_id)}/archivo">Descargar contrato firmado</a> · <a href="${endpoint}/ficha-operativa.pdf">Descargar ficha operativa</a>`:''}`
             :info.editable?`<p>Registrá las condiciones del documento firmado y los dos suscriptores. Los datos comerciales que se guardan son los que figuran en el contrato y el catálogo al confirmar.</p>
             <form data-signed-contract><fieldset class="admin-payment-fields">
               <label>PDF firmado y aprobado<select name="documentoId" required data-approved-contracts><option value="">Elegí el PDF</option>

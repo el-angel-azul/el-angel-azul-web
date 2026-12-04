@@ -883,3 +883,9 @@ El reporte de contratos ganados muestra el destino, permite combinarlo con el co
 La cuenta grupal muestra cuándo se registraron el contrato original y las adendas, y quién lo hizo. Para D-16, Chrome verificó la consulta desde Atención con el mismo grupo ficticio. La API conservó una sola adenda al repetir el registro, rechazó una modificación posterior y guardó un evento para la firma y otro para la adenda. El circuito completó el cierre del viaje.
 
 204 verificados, 42 parciales y 5 faltantes.
+
+### Ficha operativa del contrato grupal
+
+Administración puede descargar desde la cuenta grupal un PDF de uso interno con el destino y temporada pactados, las condiciones registradas, los planes y las adendas. Para D-12 se verificó en Chrome la descarga, el 409 antes de registrar la firma y el 403 para Atención. Se revisó visualmente el PDF del grupo ficticio.
+
+205 verificados, 41 parciales y 5 faltantes.

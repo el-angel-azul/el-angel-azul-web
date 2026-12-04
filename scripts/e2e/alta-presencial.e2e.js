@@ -121,6 +121,8 @@ async function run(){
       id:randomUUID(),nombre:'Contrato ficticio 66727.pdf',mime:'application/pdf',tipo:'contrato_firmado',
       contenidoBase64:contractBytes.toString('base64')
     },201);
+    const summaryPath='/api/admin/atencion/contratos/'+created.contrato_id+'/ficha-operativa.pdf';
+    assert.equal((await setup.request.get(origin+summaryPath)).status(),409);
     const signaturePath='/api/admin/atencion/contratos/'+created.contrato_id+'/firma';
     const signature={documentoId:documento.id,fechaFirma:'2026-01-01',revision:1,confirmada:true,
       servicios:'Transporte y alojamiento ficticios',condiciones:'Condiciones de la simulación integral'};
@@ -193,6 +195,24 @@ async function run(){
       {accion:'registrar_condiciones_firmadas',actor_username:'admin'}
     ]);
 
+    const summaryPage=await setup.newPage();
+    await summaryPage.goto(origin+'/admin/#/admin/atencion?'+new URLSearchParams({
+      vista:'cuenta-grupal',id:created.contrato_id
+    }));
+    const [summaryDownload]=await Promise.all([
+      summaryPage.waitForEvent('download'),
+      summaryPage.getByRole('link',{name:'Descargar ficha operativa',exact:true}).click()
+    ]);
+    const summaryBytes=await require('node:fs/promises').readFile(await summaryDownload.path());
+    const summaryPdf=await require('pdf-lib').PDFDocument.load(summaryBytes);
+    assert.equal(summaryPdf.getTitle(),'Ficha operativa del contrato grupal');
+    assert.ok(summaryPdf.getPageCount()>=1);
+    assert.equal((await (await setup.request.get(origin+summaryPath)).body()).subarray(0,5).toString(),'%PDF-');
+    if(process.env.E2E_ARTIFACT_DIR) {
+      await summaryDownload.saveAs(require('node:path').join(process.env.E2E_ARTIFACT_DIR,'ficha-operativa-contrato.pdf'));
+    }
+    await summaryPage.close();
+
     const enabled=await post(enrollmentPath,{version:paused.contrato._version,abierta:true});
     assert.equal(enabled.contrato.enlace_habilitado,true);
     assert.equal(enabled.contrato.inscripcion_codigo,created.inscripcion_codigo);
@@ -204,6 +224,7 @@ async function run(){
       headers:{Origin:origin},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}
     });
     assert.equal(login.status(),200);
+    assert.equal((await context.request.get(origin+summaryPath)).status(),403);
     const page=await context.newPage();
     page.setDefaultTimeout(8000);
 

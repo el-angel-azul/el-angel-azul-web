@@ -1681,6 +1681,14 @@ async function handleAttention(req,res,url) {
   const result=await groupContract.recordSigned(signedContract[1],await readJsonBody(req,60000),session.user);
   return json(res,result.creada?201:200,{ok:true,...result});
  }
+ const contractSummary=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/ficha-operativa\.pdf$/.exec(path);
+ if(contractSummary && req.method==='GET') {
+  if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede descargar la ficha operativa.'});
+  const pdf=await groupContract.downloadSummary(contractSummary[1]);
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="ficha-operativa-contrato.pdf"',
+    "Cache-Control":"no-store, private",...securityHeaders(req)});
+  return res.end(pdf);
+ }
  const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
  if(contractDetail && req.method==='GET') {
   return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),editable:session.role==='admin'});
