@@ -71,6 +71,12 @@ function validateHistoricalRevisions(source) {
    if(!['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'].includes(movement.medio)||
       movement.acreditacion!==(movement.medio==='transferencia'?'pendiente':null)||
       !/^\d{4}-\d{2}-\d{2}$/.test(movement.fecha)||!Number.isFinite(Date.parse(movement.fecha))||new Date(movement.fecha).toISOString().slice(0,10)!==movement.fecha||movement.fecha.startsWith('0000'))throw failure('El cobro requiere medio y fecha válidos; solo transferencias pendientes explícitas.');
+  } else if(movement.tipo==='acreditacion') {
+   exact(movement,[...base,'pagoClave','cuenta','referenciaExtracto','fechaAcreditacion','moneda','monto','procedencia']);
+   text(movement.pagoClave,1,100);text(movement.cuenta,2,120);text(movement.referenciaExtracto,2,120);money(movement.monto);
+   exact(movement.procedencia,['fuente','referencia']);text(movement.procedencia.fuente,2,200);text(movement.procedencia.referencia,2,1000);
+   const date=movement.fechaAcreditacion;
+   if(movement.moneda!=='ARS'||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000')||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw failure('La acreditación requiere moneda ARS y fecha original válidas.');
   } else if(movement.tipo==='imputacion') {
    exact(movement,[...base,'pagoClave','revision','cuotaNumero','monto']);money(movement.monto);
    if(!Number.isInteger(movement.revision)||!source.revisiones[movement.revision-1]||!Number.isInteger(movement.cuotaNumero)||!source.revisiones[movement.revision-1].plan.cuotas[movement.cuotaNumero-1]) throw failure('La imputación requiere revisión y cuota existentes.');
@@ -80,18 +86,23 @@ function validateHistoricalRevisions(source) {
  }
  events.sort((a,b)=>a.time-b.time);
  if(events[0]?.tipo!=='revision'||events.some((e,i)=>i&&e.time===events[i-1].time))throw failure('Cada evento necesita un instante inequívoco y una cuenta anterior.');
- const collected=new Set();let current=0;
+ const collected=new Set(),payments=new Map(),extracts=new Set();let current=0;
  for(const event of events) {
   const m=event.value;
   if(event.tipo==='revision') {
    current=m.numero;
    if(current>1&&m.autorizacion.pagosArrastrados.some(k=>!collected.has(k)))throw failure('El arrastre referencia un cobro todavía no registrado.');
-  } else if(event.tipo==='cobro') collected.add(m.clave);
-  else if(!collected.has(m.pagoClave)||event.tipo==='imputacion'&&m.revision!==current)throw failure('El movimiento no corresponde a la historia vigente en ese instante.');
+  } else if(event.tipo==='cobro') {collected.add(m.clave);payments.set(m.clave,{movement:m,anulado:false,acreditado:false});}
+  else if(event.tipo==='acreditacion') {
+   const p=payments.get(m.pagoClave),key=JSON.stringify([m.cuenta.toLowerCase(),m.referenciaExtracto.toLowerCase()]);
+   if(!p||p.anulado||p.acreditado||p.movement.medio!=='transferencia'||money(p.movement.monto)!==money(m.monto)||m.fechaAcreditacion<p.movement.fecha||m.fechaAcreditacion>m.registradoEn.slice(0,10)||extracts.has(key))throw failure('La acreditación no coincide con una transferencia vigente o repite un extracto.');
+   p.acreditado=true;extracts.add(key);
+  } else if(!collected.has(m.pagoClave)||event.tipo==='imputacion'&&m.revision!==current)throw failure('El movimiento no corresponde a la historia vigente en ese instante.');
+  else if(event.tipo==='anulacion')payments.get(m.pagoClave).anulado=true;
  }
  return {source,events};
 }
-async function manifest(client,passengerId,planIds,lote) {
+async function manifest(client,passengerId,planIds,lote,withAccreditations=false) {
  const {rows:[row]}=await client.query(`select jsonb_build_object(
   'vinculo',(select jsonb_build_array(persona_id,contrato_id,grupo_id,viaje_id,plan_pago_id) from pasajeros where id=$1),
   'cuentas',(select coalesce(jsonb_agg(to_jsonb(c) order by c.revision_cuenta),'[]') from cuentas_pasajeros c where c.pasajero_id=$1),
@@ -104,11 +115,12 @@ async function manifest(client,passengerId,planIds,lote) {
   'condiciones',(select coalesce(jsonb_agg(to_jsonb(cp) order by cp.plan_id),'[]') from condiciones_planes cp where cp.plan_id=any($2::uuid[])),
   'planes',(select coalesce(jsonb_agg(jsonb_build_array(p.id,p.contrato_id,p.nombre,p.cuotas,p.activo) order by p.id),'[]') from planes_pago p where p.id=any($2::uuid[]))
  ) as detalle`,[passengerId,planIds,ACTOR,lote]);
+ if(withAccreditations)row.detalle.acreditaciones=(await client.query(`select to_jsonb(c) as detalle from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.pasajero_id=$1 order by c.pago_id`,[passengerId])).rows.map(r=>r.detalle);
  return hash(row.detalle);
 }
 async function applyHistoricalRevisions(client,source,{lote}={}) {
  if(!client||typeof client.query!=='function'||typeof lote!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(lote))throw failure('Se requiere un cliente transaccional y un lote válido.');
- const {events}=validateHistoricalRevisions(source),sourceHash=hash(source),batchId=stableId(lote,'lote','');
+ const {events}=validateHistoricalRevisions(source),withAccreditations=events.some(e=>e.tipo==='acreditacion'),sourceHash=hash(source),batchId=stableId(lote,'lote','');
  // SAVEPOINT falla si el integrador no abrió explícitamente una transacción.
  await client.query('SAVEPOINT historical_revisions');
  try {
@@ -126,7 +138,8 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
   const p=targets[0],planIds=source.revisiones.map(r=>stableId(lote,'plan',r.clave));
   const prior=(await client.query("select detalle from eventos_administrativos where entidad=$1 and entidad_id=$2 and accion='aplicar'",[ACTOR,batchId])).rows;
   if(prior.length) {
-   if(prior.length!==1||prior[0].detalle.huella!==sourceHash||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote))throw failure('El lote, su fuente o la historia importada cambiaron.');
+   if(!withAccreditations&&(await client.query('select 1 from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.pasajero_id=$1 limit 1',[p.id])).rows.length)throw failure('La historia tiene acreditaciones ausentes en la fuente.');
+   if(prior.length!==1||prior[0].detalle.huella!==sourceHash||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote,withAccreditations))throw failure('El lote, su fuente o la historia importada cambiaron.');
    await client.query('RELEASE SAVEPOINT historical_revisions');return {...prior[0].detalle.resumen,reaplicado:true};
   }
   if(p.estado!=='activo'||p.contrato_estado!=='activo'||p.plan_pago_id!==i.planAsignadoId.toLowerCase())throw failure('La asignación actual requiere revisión antes de reconstruir la historia.');
@@ -139,6 +152,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
     or exists(select 1 from rehabilitaciones_viaje where pasajero_id=$1) as hay`,[p.id])).rows[0];
   if(foreign.hay)throw failure('El pasajero tiene historia ajena al lote; se requiere conciliación previa.');
   const summary={revisiones:0,cuotas:0,cobros:0,imputaciones:0,anulaciones:0,autorizaciones:0};
+  if(withAccreditations)summary.acreditaciones=0;
   const paid=new Map();let previousTotal=0n;
   async function audit(entity,id,action,event,time) {
    await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle,created_at)
@@ -193,6 +207,11 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
      values($1,$2,$3,$4,'ARS',$5,$6,$7,$8,$9)`,[paymentId,p.id,m.fecha,String(amount),m.medio,m.concepto,m.referencia,ACTOR,m.registradoEn]);
     paid.set(m.clave,{amount,anulado:false});summary.cobros++;
     await audit('pago_manual',paymentId,'crear',{operadorOriginal:m.operadorOriginal},m.registradoEn);
+   } else if(event.tipo==='acreditacion') {
+    const paymentId=stableId(lote,'pago',m.pagoClave);
+    await client.query(`insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor,creada_en)
+     values($1,$2,$3,'ARS',$4,$5,$6,$7)`,[paymentId,m.cuenta,m.referenciaExtracto,String(money(m.monto)),m.fechaAcreditacion,ACTOR,m.registradoEn]);
+    await audit('pago_manual',paymentId,'conciliar_transferencia',{operadorOriginal:m.operadorOriginal,procedenciaAcreditacion:m.procedencia},m.registradoEn);summary.acreditaciones++;
    } else if(event.tipo==='imputacion') {
     const revision=source.revisiones[m.revision-1];
     await client.query(`insert into imputaciones_pagos(id,pago_id,cuota_id,monto_centavos,actor_username,created_at) values($1,$2,$3,$4,$5,$6)`,[stableId(lote,'imputacion',m.clave),stableId(lote,'pago',m.pagoClave),stableId(lote,'cuota',revision.clave+':'+m.cuotaNumero),String(money(m.monto)),ACTOR,m.registradoEn]);summary.imputaciones++;
@@ -204,7 +223,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
    }
   }
   for(const planId of planIds)await client.query('update planes_pago set activo=false where id=$1',[planId]);
-  const fingerprint=await manifest(client,p.id,planIds,lote);
+  const fingerprint=await manifest(client,p.id,planIds,lote,withAccreditations);
   await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
    values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella:sourceHash,manifiesto:fingerprint,resumen:summary,procedencia:source.procedencia,plan_asignado_original_id:i.planAsignadoId})]);
   await client.query('RELEASE SAVEPOINT historical_revisions');return {...summary,reaplicado:false};

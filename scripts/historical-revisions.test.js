@@ -176,3 +176,60 @@ test('UUID textuales en mayúsculas conservan fuente, procedencia y hash durante
   }finally{db.__test.setPool(null);await pool.close();}
  }
 });
+
+async function accreditationPool(){return process.env.EAA_TEST_POSTGRES_LOCAL==='1'?require('./helpers/postgres-local').crearPostgresLocal():crearPoolLocal();}
+function accreditation(source,payment='pago-vigente',overrides={}) {
+ return {tipo:'acreditacion',clave:'extracto-'+payment,registradoEn:'2024-01-20T12:00:00.000Z',operadorOriginal:'Tesorería histórica explícita',pagoClave:payment,cuenta:'Cuenta ficticia histórica',referenciaExtracto:'EXTRACTO-FICTICIO',fechaAcreditacion:'2024-01-19',moneda:'ARS',monto:'40',procedencia:{fuente:'Extracto ficticio original',referencia:'Folio ficticio 19'},...overrides};
+}
+test('acreditación ARS original entre revisiones conserva origen, saldos, copia y replay sin tocar Caja',async()=>{
+ const pool=await accreditationPool();try{
+  const {source,passengerId}=await fixture(pool);source.movimientos.push(accreditation(source));
+  const original=JSON.stringify(source),result=await run(pool,source);
+  assert.equal(result.acreditaciones,1);assert.equal(result.revisiones,2);
+  const bank=(await pool.query("select *,fecha_acreditacion::text as fecha,(creada_en at time zone 'UTC')::text as creada from conciliaciones_transferencia")).rows[0];
+  assert.equal(bank.cuenta,'Cuenta ficticia histórica');assert.equal(bank.referencia,'EXTRACTO-FICTICIO');assert.equal(String(bank.monto_centavos),'4000');assert.equal(bank.moneda,'ARS');assert.equal(bank.fecha,'2024-01-19');assert.match(bank.creada,/2024-01-20 12:00:00/);assert.equal(bank.actor,'importacion_revisiones_local');
+  const audit=(await pool.query("select detalle,(created_at at time zone 'UTC')::text as fecha from eventos_administrativos where accion='conciliar_transferencia'")).rows[0];
+  assert.deepEqual(audit.detalle.procedenciaAcreditacion,source.movimientos.at(-1).procedencia);assert.equal(audit.detalle.operadorOriginal,'Tesorería histórica explícita');assert.match(audit.fecha,/2024-01-20 12:00:00/);
+  assert.equal((await accounts.summary(passengerId)).saldo_centavos,'6000');assert.equal((await pool.query('select count(*)::int as n from caja_sesiones')).rows[0].n,0);
+  assert.equal((await run(pool,source)).reaplicado,true);assert.equal(JSON.stringify(source),original);
+  if(pool.copiaLocal){const copy=await crearPoolLocal({copia:await pool.copiaLocal()});try{assert.equal((await run(copy,source)).reaplicado,true);}finally{await copy.close();}}
+  const changed=structuredClone(source);changed.movimientos.at(-1).procedencia.referencia='Otro folio ficticio';await assert.rejects(run(pool,changed),/fuente o la historia/);
+  for(const change of ["cuenta='Cuenta alterada'","referencia='REF-ALTERADA'","monto_centavos=4001","fecha_acreditacion='2024-01-18'","actor='actor-alterado'","creada_en=creada_en+interval '1 second'"]){
+   const client=await pool.connect();try{await client.query('BEGIN');await client.query('update conciliaciones_transferencia set '+change);await assert.rejects(applyHistoricalRevisions(client,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);}finally{await client.query('ROLLBACK');client.release();}
+  }
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+test('acreditación seguida de anulación conserva extracto con efecto cero y rechaza orden, fechas y centavos inválidos',async()=>{
+ const pool=await accreditationPool();try{
+  const {source}=await fixture(pool);source.movimientos[0].medio='transferencia';source.movimientos[0].acreditacion='pendiente';
+  source.movimientos.push(accreditation(source,'pago-anulado',{monto:'10',fechaAcreditacion:'2024-01-02',registradoEn:'2024-01-02T12:00:00.000Z'}));
+  const baseline=await snapshot(pool);
+  for(const modify of [m=>m.registradoEn='2024-01-03T12:00:00.000Z',m=>m.monto='10.01',m=>m.moneda='USD',m=>m.fechaAcreditacion='2024-02-30',m=>m.fechaAcreditacion='2024-01-01',m=>m.fechaAcreditacion='2024-01-03',m=>m.procedencia.fuente='',m=>m.pagoClave='pago-posterior']){
+   const changed=structuredClone(source);modify(changed.movimientos.at(-1));await assert.rejects(run(pool,changed),e=>e.code==='EAA_HISTORICAL_REVISIONS');assert.deepEqual(await snapshot(pool),baseline);
+  }
+  await run(pool,source);const row=(await pool.query('select p.estado,c.monto_centavos::text as monto from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id')).rows[0];assert.deepEqual(row,{estado:'anulado',monto:'1000'});
+  assert.equal((await run(pool,source)).reaplicado,true);
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+test('extracto ya existente provoca rollback tardío completo, sin eliminar historial ajeno',async()=>{
+ const pool=await accreditationPool();try{
+  const {source}=await fixture(pool);source.movimientos.push(accreditation(source));
+  await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username)
+   select $1,id,'2024-01-01',4000,'transferencia','Cobro ajeno ficticio','admin' from pasajeros`,[randomUUID()]);
+  const person=(await pool.query("insert into personas(nombre,numero_documento) values('Otra persona ficticia','00990113') returning id")).rows[0];
+  const other=(await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado) select $1,viaje_id,grupo_id,contrato_id,plan_pago_id,'activo' from pasajeros limit 1 returning id`,[person.id])).rows[0];
+  await pool.query('update pagos_manuales set pasajero_id=$1',[other.id]);
+  await pool.query("insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor) select id,'cuenta ficticia histórica','extracto-ficticio','ARS',4000,'2024-01-19','admin' from pagos_manuales");
+  const baseline=await snapshot(pool),bank=(await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows;
+  await assert.rejects(run(pool,source),/se revirtió/);assert.deepEqual(await snapshot(pool),baseline);assert.deepEqual((await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows,bank);
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('replay legacy mantiene hash previo pero rechaza una acreditación ajena a su fuente',async()=>{
+ const pool=await accreditationPool();try{
+  const {source}=await fixture(pool);await run(pool,source);
+  await pool.query(`insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor) select id,'Cuenta posterior ficticia','REF-POSTERIOR','ARS',monto_centavos,'2024-01-20','admin' from pagos_manuales where referencia='REF-PREVIO'`);
+  const before=(await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows;
+  await assert.rejects(run(pool,source),/acreditaciones ausentes/);assert.deepEqual((await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows,before);
+ }finally{db.__test.setPool(null);await pool.close();}
+});
