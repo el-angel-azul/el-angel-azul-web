@@ -25,6 +25,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-11 | Lista autorizada de cada salida (migración 0053, a confirmar con A) | Hecho en rama | `departure-list.test.js`, `operaciones.e2e.js` 6/6 |
 | B-12 | Consultas del Turismo Tradicional (migración 0054, a confirmar con A) | Hecho en rama | `tourism-inquiries.test.js`, `business-directory.e2e.js` |
 | B-13 | Consultas en el buscador global y en el Dashboard del tradicional; la ñ en el buscador | Hecho | `global-search.test.js`, `tourism-overview.test.js` |
+| B-14 | Menú sin enlaces muertos por perfil | Hecho | `admin-menu-access.test.js` |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -97,3 +98,11 @@ auditoría del 04/12 contra el plan maestro.
   tarjeta «Consultas nuevas». Corrige un error de B-04: la consulta se
   normaliza en JS (la ñ queda «n») pero el `translate` de SQL no plegaba la
   ñ, así que un nombre con ñ nunca se encontraba. 372/372 Node, 23/23 Chrome.
+- 04/12: B-14. Prueba nueva que cruza el menú de cada perfil con
+  `adminCanAccessPath`: toda opción visible abre y ninguna oculta se abre por
+  dirección (salvo el módulo propio, que el servidor acota). Encontró 7
+  enlaces muertos: Atención veía Cobranzas y las opciones de cobro del
+  tradicional (van a Caja) y Caja veía Pasajeros y Fichas de adhesión (van a
+  Atención). El destino alternativo ahora se muestra solo al perfil dueño de
+  ese módulo; Atención deja de ver la unidad Tradicional, que no podía usar.
+  374/374 Node, 23/23 Chrome.

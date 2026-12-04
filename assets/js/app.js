@@ -9373,7 +9373,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=7");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=8");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {

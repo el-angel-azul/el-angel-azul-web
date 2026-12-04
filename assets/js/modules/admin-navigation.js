@@ -111,10 +111,14 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Auditoría', settings + '?vista=auditoria', admin]
 ]];
 
+const alternateHome = {atencion: '/admin/atencion', caja: '/admin/caja'};
+
 export function visibleCategories(unit, role) {
   return [...navigation[unit], ...(role === 'admin' ? [configuration] : [])].flatMap(([id, label, icon, items]) => {
     const links = items.flatMap(([title, href, roles, alternate]) => {
-      if (href && alternate && (role === 'atencion' || role === 'caja')) return [{title, href: alternate}];
+      // El destino alternativo es para el perfil cuyo módulo es ese destino: Caja no abre
+      // Atención ni Atención abre Caja, así que mostrárselo al otro sería un enlace muerto.
+      if (href && alternate && alternate.split('?')[0] === alternateHome[role]) return [{title, href: alternate}];
       if (href && roles.includes(role)) return [{title, href, alternate}];
       return !href && (role === 'admin' || role === 'agencia') ? [{title}] : [];
     });
