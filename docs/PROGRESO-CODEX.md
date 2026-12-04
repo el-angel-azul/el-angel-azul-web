@@ -1044,3 +1044,9 @@ El PDF aprobado usa la fecha guardada en su propia revisión. La prueba
 descargó ambas revisiones del mismo caso y comprobó los textos de cinco
 días después de la salida y 45 días antes de la salida, respectivamente.
 Se revisó el render de ambos archivos ficticios.
+
+Cuando la salida programada difiere de la que quedó en la liquidación,
+el panel de Bajas muestra ambas referencias para que Administración
+pueda revisar la cláusula y los importes. Chromium y PostgreSQL temporal
+comprobaron que el aviso aparece al reprogramar y desaparece al preparar
+una revisión con la nueva fecha.

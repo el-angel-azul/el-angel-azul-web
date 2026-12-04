@@ -899,10 +899,14 @@
       const download=item=>`<p><a class="at-button at-secondary" href="${path}/${esc(row.id)}/liquidaciones/${esc(item.id)}.pdf">
         Descargar liquidación aprobada · revisión ${item.revision}</a></p>`;
       const stale = !row.ejecucion && previous && (previous.cobrado_centavos!==account.pagado_centavos || previous.saldo_centavos!==account.saldo_centavos);
+      const departureChanged=!row.ejecucion&&previous?.salida_al_preparar&&previous.salida_al_preparar!==row.salida_programada;
       return `<details ${previous?'open':''}><summary>Liquidación de baja${previous?' · revisión '+previous.revision:''}</summary>
         ${previous?`<p><strong>Revisión ${previous.revision} · ${previous.aprobada_en?'Aprobada':'Borrador'}</strong> · ${date(previous.preparada_en)} · ${esc(previous.preparada_por)}</p>
           <p>Cláusula aplicable: ${esc(previous.clausula)}</p>
           ${recordedDeparture(previous)}
+          ${departureChanged?`<p class="at-notice" role="status">La salida cambió desde esta revisión.
+            ${row.salida_programada?`Fecha programada actual: ${date(row.salida_programada)}.`:'Actualmente no hay una salida programada.'}
+            Revisá si corresponde preparar otra liquidación.</p>`:''}
           ${dl([['Valor actualizado del viaje',money(previous.valor_viaje_centavos)],['Cobrado al preparar',money(previous.cobrado_centavos)],
             ['Saldo al preparar',money(previous.saldo_centavos)],['Retención prevista',money(previous.retencion_centavos)],
             ['Devolución prevista',money(previous.devolucion_centavos)],['Cobrado sin distribuir',money(unallocatedWithdrawal(previous))]])}

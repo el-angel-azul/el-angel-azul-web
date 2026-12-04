@@ -146,10 +146,13 @@ async function run(){
     await pool.query('update contingentes set fecha_salida=fecha_salida+50 where id=$1',[departure.id]);
     await admin.reload();
     await timing.getByText(/45 días corridos desde el registro hasta la salida/).waitFor();
+    const dateChange=admin.getByRole('status').filter({hasText:'La salida cambió desde esta revisión.'});
+    await dateChange.getByText(/Fecha programada actual:/).waitFor();
     await admin.getByText(/Salida al preparar la revisión:.*Solicitud registrada 5 días después de la salida/).waitFor();
     await draft.locator('[name=clausula]').fill('Cláusula ficticia revisada para la baja.');
     await draft.locator('[name=valorViaje]').fill('1460000,25');
     await draft.getByRole('button',{name:'Guardar borrador'}).click();
+    await dateChange.waitFor({state:'hidden'});
     await approval.locator('[name=autoridad]').fill('Dueño ficticio');
     await approval.getByRole('checkbox').check();
     await approval.getByRole('button').click();
