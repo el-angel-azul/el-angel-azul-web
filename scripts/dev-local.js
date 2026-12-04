@@ -256,7 +256,7 @@ async function sembrar(pool) {
     }
     console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
     if (process.argv.includes("--cartera") && [null, "admin"].includes(perfil)) {
-      console.log("Pagos → Cartera: buscá LOCAL-001 para ver un cobro ficticio de $25 pendiente de imputar.");
+      console.log("Pagos → Cartera: buscá LOCAL-001 para probar un cobro ficticio de $25 pendiente de acreditar e imputar.");
     }
     if (process.argv.includes("--turismo-caja")) {
       console.log("Caja de Turismo: encontrá a Sofía López y Mateo Díaz, un cobro anónimo y un cierre ficticio en pesos y dólares.");
