@@ -236,7 +236,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
     const beforeJob=await accounts.summary(pax[0]);
-    assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:2,errores:0});
+    const observations=await Promise.all(Array.from({length:process.env.EAA_TEST_POSTGRES_LOCAL==='1'?2:1},
+      ()=>accounts.observeDelinquency()));
+    assert.ok(observations.every(result=>result.observados===2&&result.errores===0));
+    assert.equal(observations.reduce((total,result)=>total+result.registrados,0),2);
+    const {rows:registered}=await pool.query(`select pasajero_id,count(*)::int as total
+      from historial_estados_mora group by pasajero_id order by pasajero_id`);
+    assert.deepEqual(registered,pax.slice().sort().map(pasajero_id=>({pasajero_id,total:1})));
     assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:0,errores:0});
     assert.deepEqual(await accounts.summary(pax[0]),beforeJob);
     await pool.query(`update historial_estados_mora set datos=jsonb_set(datos,'{cuota_incumplimiento}',
