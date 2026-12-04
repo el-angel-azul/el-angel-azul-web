@@ -67,3 +67,19 @@ test('los resúmenes anteriores conservan su contrato y omiten campos desconocid
   assert.equal(data.eventos[0].resumen,'cuenta_ficticia · Nombre actualizado · Deshabilitada');
   assert.ok(!JSON.stringify(data).includes(privateValue));
 });
+
+test('el filtro compartido muestra lotes de cuentas y revisiones sin exponer sus fuentes privadas',async()=>{
+  const legacy=await insert('importacion_historica_local','aplicar',{lote:'cuentas-ficticias',resumen:{cuentas:1,cuotas:2,cobros:3,imputaciones:2},fuente:privateValue});
+  const revisions=await insert('importacion_revisiones_local','aplicar',{lote:'revisiones-ficticias',resumen:{revisiones:2,cuotas:4,cobros:3,imputaciones:3,anulaciones:1,autorizaciones:1,privado:privateValue},procedencia:privateValue,huella:privateValue,manifiesto:privateValue});
+  const other=await insert('importacion_ajena','aplicar',{lote:'no-incluir',fuente:privateValue});
+  const data=await(await request('?entidad=importaciones_locales&accion=aplicar')).json();
+  assert.deepEqual(data.eventos.map(event=>event.entidad_id).sort(),[legacy,revisions].sort());
+  assert.equal(data.eventos.some(event=>event.entidad_id===other),false);
+  assert.equal(data.eventos.find(event=>event.entidad_id===revisions).resumen,
+    'Lote: revisiones-ficticias · Revisiones: 2 · Cuotas: 4 · Cobros: 3 · Imputaciones: 3 · Anulaciones: 1 · Autorizaciones: 1');
+  assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
+  const malformed=await insert('importacion_revisiones_local','aplicar',{lote:{valor:privateValue},resumen:{revisiones:privateValue,cuotas:-1,cobros:1.5,imputaciones:['2'],anulaciones:0,autorizaciones:2},fuente:privateValue});
+  const malformedData=await(await request('?registro='+malformed)).json();
+  assert.equal(malformedData.eventos[0].resumen,'Anulaciones: 0 · Autorizaciones: 2');
+  assert.doesNotMatch(JSON.stringify(malformedData),new RegExp(privateValue));
+});
