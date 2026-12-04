@@ -795,3 +795,14 @@ ficticio hasta el cierre aprobaron en Chrome desde esa copia. La nueva demo
 está en http://localhost:54583/admin/#/admin/caja, con acceso libre local y
 datos ficticios en memoria. Chrome verificó la pantalla sin errores JavaScript.
 Los estados de la matriz se conservan. No se agregaron migraciones en esta etapa.
+
+### Copia local de revisión de la rama integrada
+
+Se fijó la copia `el-angel-azul-integrado` en a7d40f3 dentro del espacio de
+trabajo. La rama de desarrollo sigue separada. La instalación sin red
+detectó una dependencia ausente en la caché y la copia reutiliza las
+dependencias instaladas de la misma versión del archivo de bloqueo.
+El panel de prueba usa `PORT=0 npm run dev -- --libre --mora`, un puerto
+local y una base en memoria con pasajeros ficticios. La copia incluye
+perfiles, migraciones hasta 0073, arqueos históricos y los cambios del
+PR #83 cotejados en la auditoría.
