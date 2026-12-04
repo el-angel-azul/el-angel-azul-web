@@ -1092,3 +1092,11 @@ posterior en Caja. Al registrar una conciliación, la actualización usa
 los filtros que estén vigentes. Chromium verificó la competencia entre
 una página demorada y una búsqueda más específica. Pasaron los 14
 escenarios de Caja y los 22 de Cuentas en PostgreSQL temporal.
+
+### Resumen de pagos del lote histórico
+
+Las aplicaciones nuevas en una copia local registran cuántas
+acreditaciones históricas y cobros anulados incluyó el lote. El panel de
+Importaciones muestra los conteos y excluye los datos del extracto. Los
+eventos anteriores conservan el resumen original. Pasaron diez pruebas
+del importador y 41 escenarios del panel en Chromium con datos ficticios.

@@ -108,6 +108,9 @@ test('importa la acreditación explícita y conserva la transferencia anulada co
     assert.equal((await apply(pool,tables)).reaplicado,true);
     const {rows:[count]}=await pool.query('select count(*)::int as n from conciliaciones_transferencia');
     assert.equal(count.n,2);
+    const {rows:[event]}=await pool.query("select detalle from eventos_administrativos where entidad='importacion_historica_local'");
+    assert.deepEqual(event.detalle.resumen_cobros,{acreditaciones:2,anulados:1});
+    assert.doesNotMatch(JSON.stringify(event.detalle),/Cuenta reservada ficticia|EXTRACTO-001|EXTRACTO-ANULADO/);
     const modified=structuredClone(tables);
     modified.PAGOS[0].pago_referencia_extracto='OTRO-EXTRACTO';
     await assert.rejects(apply(pool,modified),error=>error.statusCode===409&&/otra fuente/.test(error.message));

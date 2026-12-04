@@ -151,6 +151,7 @@ async function applyHistoricalTables(pool,tables,{lote,huella}={}) {
     }
     validateSource(tables);
     const summary={cuentas:0,cuotas:0,cobros:0,imputaciones:0};
+    const paymentSummary={acreditaciones:0,anulados:0};
     const quotaIds=new Map(),passengers=new Map();
     for(const row of tables.PASAJEROS) {
       sourceRow=row;
@@ -196,15 +197,17 @@ async function applyHistoricalTables(pool,tables,{lote,huella}={}) {
           (pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor)
           values($1,$2,$3,'ARS',$4,$5,$6)`,[paymentId,bank.cuenta,bank.referencia,
           String(cents(row.pago_monto)),bank.fecha_acreditacion,ACTOR]);
+        paymentSummary.acreditaciones++;
       }
       if(row.pago_estado==='anulado') {
         await client.query(`update pagos_manuales set estado='anulado',anulado_por=$2,
           motivo_anulacion='Anulado según la fuente histórica importada en la copia local.' where id=$1`,[paymentId,ACTOR]);
+        paymentSummary.anulados++;
       }
     }
     await assertContrast(client,tables);
     await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
-      values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella,resumen:summary})]);
+      values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella,resumen:summary,resumen_cobros:paymentSummary})]);
     await client.query('COMMIT');
     return {...summary,reaplicado:false};
   } catch(error) {

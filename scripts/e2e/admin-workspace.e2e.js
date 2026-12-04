@@ -727,7 +727,8 @@ async function capture(page,name) {
     await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
       values('importacion_historica_local','aplicar','importacion_historica_local',$1::jsonb)`,[
       JSON.stringify({lote:'ensayo-ficticio',huella:'valor excluido',
-        resumen:{cuentas:1,cuotas:2,cobros:3,imputaciones:4}})
+        resumen:{cuentas:1,cuotas:2,cobros:3,imputaciones:4},resumen_cobros:{acreditaciones:2,anulados:1},
+        referencia:'Extracto fuera del resumen'})
     ]);
     const configuration=page.locator('[data-admin-category="configuracion"]');
     const menuToggle=page.locator('[data-admin-nav-toggle]');
@@ -735,8 +736,8 @@ async function capture(page,name) {
     if(await configuration.getAttribute('open')===null) await configuration.locator('summary').click();
     await configuration.getByRole('link',{name:'Importaciones',exact:true}).click();
     await page.getByRole('heading',{name:'Historial de importaciones locales'}).waitFor();
-    await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4'}).waitFor();
-    assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido/);
+    await rows.getByRole('cell',{name:'Lote: ensayo-ficticio · Cuentas: 1 · Cuotas: 2 · Cobros: 3 · Imputaciones: 4 · Acreditaciones históricas: 2 · Cobros anulados: 1'}).waitFor();
+    assert.doesNotMatch((await rows.allTextContents()).join(' '),/valor excluido|Extracto fuera del resumen/);
     if(await menuToggle.getAttribute('aria-expanded')==='false') await menuToggle.click();
     if(await configuration.getAttribute('open')===null) await configuration.locator('summary').click();
     await configuration.getByRole('link',{name:'Plantillas documentales',exact:true}).click();
