@@ -1288,3 +1288,9 @@ La espera ahora comprueba que desaparezca la fila anterior antes de
 leer el resultado filtrado. Pasaron Cuentas bancarias y Alta presencial
 con Node 22, Playwright 1.49.1 y PGlite. La regresión local de código
 con PostgreSQL temporal y Excel aprobó 428 pruebas sin omisiones.
+
+El [PR #85](https://github.com/el-angel-azul/el-angel-azul-web/pull/85)
+quedó con ambas comprobaciones aprobadas para la revisión `92fcced`.
+La [comprobación de código](https://github.com/el-angel-azul/el-angel-azul-web/actions/runs/47422183796)
+y la [regresión de navegador en Linux](https://github.com/el-angel-azul/el-angel-azul-web/actions/runs/47422183747)
+verificaron la rama con el recorrido y las pruebas bancarias actualizadas.
