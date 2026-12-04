@@ -2,6 +2,25 @@
 
 **Corte inicial: 4 de diciembre de 2026.** Código publicado auditado: `c3b40e2`. Las secciones numeradas describen el corte inicial. El [seguimiento](#seguimiento-de-finalización) documenta las correcciones y la evidencia posterior.
 
+## Entrega local vigente
+
+La matriz conserva los **251 requisitos originales**: **210 verificados en
+local, 36 parciales y 5 sin implementar**. La rama de entrega es
+`agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
+la prueba del mismo grupo ficticio hasta el cierre del viaje.
+
+El código consolidado hasta 1064dfb pasó 423 pruebas generales, 22 pruebas
+separadas de PostgreSQL temporal y 26 suites de Chrome. Las migraciones
+0001–0075 se ensayaron únicamente con datos ficticios. La demo congelada
+`d823a12` está en http://localhost:57161/admin/. La etapa siguiente se
+implementa y prueba en worktrees separados; aún no se declara entregada.
+No se modificaron producción ni datos reales en estas etapas locales.
+
+Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
+evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
+Las secciones numeradas de abajo conservan el corte inicial para no
+perder la comparación con el estado auditado.
+
 ## 1. Resumen ejecutivo
 
 La web pública, el panel y el portal comparten un backend Node y una base PostgreSQL. Las pruebas locales cubren partes importantes de adhesión, contratos, cuentas, Caja y Operaciones. La competencia de cada circuito en producción queda pendiente de verificar en el panel autenticado y en el catálogo de migraciones del proyecto oficial. Hay una diferencia funcional importante entre mostrar el segundo importe y contabilizarlo como recargo. La suspensión operativa tampoco equivale a perder el plan comercial.

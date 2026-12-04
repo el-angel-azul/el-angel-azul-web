@@ -443,9 +443,22 @@ La demo de entrega usa una copia fija y no recibe cambios en caliente.
 | Agente | Rama o alcance | Archivos reservados |
 |---|---|---|
 | Históricos | agustin/importaciones-panel-local | API y UI de ensayo histórico local, adaptador de copia y pruebas; enlaces mínimos en server.js, app.js y admin-navigation.js |
-| Administración | Revisión de pendientes, solo lectura | Ningún archivo reservado para edición hasta acordar tarea independiente |
-| Finanzas | Revisión de pendientes, solo lectura | Ningún archivo reservado para edición hasta acordar tarea independiente |
+| Administración | agustin/reenvio-idempotente | Reenvío manual de ficha con intento estable, módulo de correo, migración 0076 y pruebas; endpoint específico y handler de reenvío |
+| Finanzas | Copia propia desde 1064dfb | Reproducción de concurrencia de Liberados frente a cobros; lib/student-benefits.js y pruebas específicas |
 | Coordinación | agustin/paralelo-etapa2 | Documentación, integración revisada y demo congelada |
 
 Cada aporte se integra después de revisar su diff y sus pruebas. No se
 sobrescriben worktrees ajenos ni se modifican main, Hostinger o datos reales.
+
+Criterios de la quinta etapa:
+
+- Importar desde el panel significa ensayar en otra copia, nunca escribir
+  en el pool activo. Solo Administración puede usarlo en el servidor local.
+  Los fallos y límites no alteran originales ni entregan una copia incompleta.
+- Un reintento del mismo reenvío debe conservar su identificador, resultado
+  y contenido ante una respuesta perdida. Las pruebas usan correo simulado.
+- Una confirmación de Liberados debe corresponder a una lectura financiera
+  consistente. Primero se reproduce la concurrencia con PostgreSQL temporal;
+  después se corrige si la evidencia lo confirma, sin definir otra regla.
+- Los cierres se acreditan con pruebas específicas, regresión consolidada,
+  navegación Chrome y actualización de las 251 filas originales.
