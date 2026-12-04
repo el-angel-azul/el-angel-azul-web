@@ -737,6 +737,16 @@ async function capture(page,name) {
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
   });
+  await caso('Medios de pago muestra las opciones que acepta Caja',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion?vista=medios-pago');
+    const means=page.locator('[data-system-payment-means]');
+    await means.getByText('Mercado Pago',{exact:true}).waitFor();
+    assert.deepEqual(await means.getByRole('listitem').allTextContents(),
+      ['Efectivo','Transferencia','Tarjeta','Mercado Pago','QR de otro proveedor','Otro']);
+    await page.getByRole('link',{name:'Abrir cobranzas en Caja'}).click();
+    await page.waitForURL(/admin\/caja\?seccion=cobranzas/);
+    await page.locator('[data-cash-desk]').waitFor();
+  });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
     const p=await agent.newPage();await p.goto(base+'/#/admin/turismo');await p.locator('.admin-main').waitFor();
