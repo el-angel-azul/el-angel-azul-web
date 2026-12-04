@@ -1727,6 +1727,14 @@ async function handleAttention(req,res,url) {
    return json(res,result.creada?201:200,{ok:true,...result});
   }
  }
+ const liquidationPdf=/^\/pasajeros\/([0-9a-f-]+)\/bajas\/([0-9a-f-]+)\/liquidaciones\/([0-9a-f-]+)\.pdf$/i.exec(path);
+ if(liquidationPdf&&req.method==='GET'){
+  const row=await withdrawals.approvedLiquidation(...liquidationPdf.slice(1));
+  const pdf=await require('./lib/withdrawal-liquidation-pdf').generate(row);
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="liquidacion-baja-r${row.revision}.pdf"`,
+    "Cache-Control":"no-store",...securityHeaders(req)});
+  return res.end(pdf);
+ }
  const writtenFile=/^\/pasajeros\/([0-9a-f-]{36})\/bajas\/escritos(?:\/([0-9a-f-]{36}))?$/i.exec(path);
  if(writtenFile&&req.method==='GET') {
   const [,passengerId,requestId]=writtenFile;

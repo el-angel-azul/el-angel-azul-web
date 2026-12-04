@@ -787,6 +787,8 @@
     function liquidation(row){
       const revisions = row.liquidaciones || [];
       const previous = revisions[0];
+      const download=item=>`<p><a class="at-button at-secondary" href="${path}/${esc(row.id)}/liquidaciones/${esc(item.id)}.pdf">
+        Descargar liquidación aprobada · revisión ${item.revision}</a></p>`;
       const stale = !row.ejecucion && previous && (previous.cobrado_centavos!==account.pagado_centavos || previous.saldo_centavos!==account.saldo_centavos);
       return `<details ${previous?'open':''}><summary>Liquidación de baja${previous?' · revisión '+previous.revision:''}</summary>
         ${previous?`<p><strong>Revisión ${previous.revision} · ${previous.aprobada_en?'Aprobada':'Borrador'}</strong> · ${date(previous.preparada_en)} · ${esc(previous.preparada_por)}</p>
@@ -794,7 +796,7 @@
           ${dl([['Valor actualizado del viaje',money(previous.valor_viaje_centavos)],['Cobrado al preparar',money(previous.cobrado_centavos)],
             ['Saldo al preparar',money(previous.saldo_centavos)],['Retención prevista',money(previous.retencion_centavos)],
             ['Devolución prevista',money(previous.devolucion_centavos)]])}
-          ${previous.aprobada_en?`<p>Autorizó: ${esc(previous.autoridad)} · Registró: ${esc(previous.aprobada_por)} · ${date(previous.aprobada_en)}</p>`:''}
+          ${previous.aprobada_en?`<p>Autorizó: ${esc(previous.autoridad)} · Registró: ${esc(previous.aprobada_por)} · ${date(previous.aprobada_en)}</p>${download(previous)}`:''}
           ${row.ejecucion?`<p><strong>Baja ejecutada.</strong> ${date(row.ejecucion.ejecutada_en)} · ${esc(row.ejecucion.ejecutada_por)}</p>
             ${dl([['Saldo dado de baja',money(row.ejecucion.saldo_cancelado_centavos)],
               ...(row.devolucion_registrada_centavos ? [['Devolución registrada',money(row.devolucion_registrada_centavos)]] :
@@ -812,7 +814,7 @@
           ${revisions.length>1?`<details><summary>Revisiones anteriores</summary><ul>
             ${revisions.slice(1).map(item=>`<li>Revisión ${item.revision} · ${date(item.preparada_en)} · ${esc(item.preparada_por)}
               <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)}</p>
-              ${item.aprobada_en?`<p>Autorizó: ${esc(item.autoridad)} · Registró: ${esc(item.aprobada_por)} · ${date(item.aprobada_en)}</p>`:'<p>Borrador</p>'}</li>`).join('')}
+              ${item.aprobada_en?`<p>Autorizó: ${esc(item.autoridad)} · Registró: ${esc(item.aprobada_por)} · ${date(item.aprobada_en)}</p>${download(item)}`:'<p>Borrador</p>'}</li>`).join('')}
           </ul></details>`:''}`:''}
         ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
           <legend>${previous?'Preparar nueva revisión':'Preparar borrador de liquidación'}</legend>

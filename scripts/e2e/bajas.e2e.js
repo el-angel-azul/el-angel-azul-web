@@ -149,6 +149,20 @@ async function run(){
     const firstRevision=attention.getByRole('listitem').filter({hasText:'Cláusula ficticia para verificar la baja.'});
     await firstRevision.getByText(/Autorizó: Dueño ficticio · Registró: admin/).waitFor();
     await firstRevision.getByText(/Valor .*1[.\s]350[.\s]000,00/).waitFor();
+    const pdfReady=attention.waitForEvent('download');
+    const revisionLink=firstRevision.getByRole('link',{name:'Descargar liquidación aprobada · revisión 1'});
+    await revisionLink.click();
+    const revisionPdf=await pdfReady;
+    assert.equal(revisionPdf.suggestedFilename(),'liquidacion-baja-r1.pdf');
+    const pdfBytes=fs.readFileSync(await revisionPdf.path());
+    const pdfDocument=await require('pdf-lib').PDFDocument.load(pdfBytes);
+    assert.equal(pdfDocument.getTitle(),'Liquidación de baja aprobada');
+    assert.equal(pdfDocument.getPageCount(),1);
+    const revisionHref=await revisionLink.getAttribute('href');
+    const swapped=revisionHref.replace(passenger.id,suspended.id);
+    assert.equal((await attention.context().request.get(origin+swapped)).status(),404);
+    if(process.env.E2E_SCREENSHOTS) fs.writeFileSync(process.env.E2E_SCREENSHOTS+'/liquidacion-baja-r1.pdf',pdfBytes);
+
     const currentTripValue=attention.getByText('Valor actualizado del viaje',{exact:true}).locator('..');
     await currentTripValue.getByText(/1[.\s]460[.\s]000,25/).waitFor();
     assert.equal(after.cuenta.total_centavos,prior.cuenta.total_centavos);

@@ -811,3 +811,9 @@ PostgreSQL temporal aprobó 16 pruebas de cuentas y proyección. En la simulaci�
 ### Vista previa de imputaciones parciales y anticipadas
 
 Caja indica si el importe termina de saldar la cuota o deja un remanente. El aviso identifica como anticipado el cobro registrado antes del vencimiento de la cuota elegida. Chrome verificó el remanente de ARS 48.000,00 en Caja y el anticipo completo en el circuito integral con PostgreSQL temporal. Las dos suites aprobaron y el grupo ficticio llegó al cierre del viaje. G-10 y G-11 siguen parciales hasta definir restricciones por plan.
+
+### PDF de liquidación aprobada por revisión
+
+Atención permite descargar un PDF interno de cada revisión aprobada. El documento identifica solicitud, contrato, pasajero, cláusula, importes y responsables. Chrome con PostgreSQL temporal verificó la descarga de la revisión 1 luego de ejecutar la revisión 2 y el rechazo de un pasajero ajeno a la solicitud. PDFKit confirmó los datos de la revisión descargada. La validación de cláusulas reales y fórmulas de retención conserva su estado pendiente.
+
+193 verificados, 53 parciales y 5 faltantes.
