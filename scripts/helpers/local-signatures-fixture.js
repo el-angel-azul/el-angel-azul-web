@@ -10,7 +10,7 @@ async function seedLocalSignatures(pool,storage) {
   where pe.nombre='Lucía'`);
  const path='firmas/'+randomUUID()+'.png';
  await storage.forBucket('fichas').put(path,png,'image/png');
- await pool.query('update fichas_adhesion set firma_storage_path=$2 where id=$1',[first.ficha_id,path]);
+ await pool.query("update fichas_adhesion set firma_storage_path=$2,firma_bucket='fichas' where id=$1",[first.ficha_id,path]);
  const plan=(await require('../../lib/student-accounts').plans()).find(item=>item.contrato_id===first.contrato_id&&item.cuotas===6);
  const data={...require('./ficha-ficticia')({colegioId:first.colegio_id,planPagoId:plan.id,documento:'45996999'}),
   pasajeroNombre:'Pasajero ajeno ficticio',pasajeroNacimiento:'2015-03-14',nivel:'Primaria',destino:'Villa Carlos Paz',grado:'6°',

@@ -72,11 +72,14 @@ async function validateBase(bytes) {
   catch {throw fail('La base comprimida de la copia local no es válida o supera el límite permitido.');}
 }
 async function signatureReferences(client,allowExternal) {
-  const {rows}=await client.query(`select to_jsonb(f)->>'firma_storage_path' as firma from fichas_adhesion f
+  const {rows}=await client.query(`select to_jsonb(f)->>'firma_storage_path' as firma,to_jsonb(f)->>'firma_bucket' as bucket from fichas_adhesion f
     where coalesce(to_jsonb(f)->>'firma_storage_path','')<>''`);
+  const {esRutaStorage,bytesFirma}=require('../../lib/storage');
+  // Validar cada referencia antes de deduplicar: dos fichas con el mismo
+  // path y buckets distintos no representan el mismo objeto privado.
+  for(const row of rows)if(esRutaStorage(row.firma)&&row.bucket!=='fichas')throw fail('La firma externa requiere su bucket privado original compatible.');
   const signatures=new Set(rows.map(row=>row.firma));
   if(signatures.size>limits.objetos)throw fail('La copia supera la cantidad permitida de firmas diferentes.',413);
-  const {esRutaStorage,bytesFirma}=require('../../lib/storage');
   const external=[];
   for(const value of signatures) {
     if(esRutaStorage(value)) {

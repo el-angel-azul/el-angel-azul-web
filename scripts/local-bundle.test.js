@@ -199,7 +199,7 @@ test('lectura v1 conserva paquetes previos y v2 restaura firmas externas con met
   const fetchOriginal=globalThis.fetch;let network=0;globalThis.fetch=async()=>{network++;throw Error('Red prohibida');};
   try {
     await storage.forBucket('fichas').put(path,png,'image/png');
-    await pool.query('update fichas_adhesion set firma_storage_path=$2 where id=$1',[fichaId,path]);
+    await pool.query("update fichas_adhesion set firma_storage_path=$2,firma_bucket='fichas' where id=$1",[fichaId,path]);
     const exported=await exportLocalBundle(pool,storage),wire=decode(exported.bytes);
     assert.equal(wire.version,2);assert.equal(exported.resumen.objetos,3);
     const signature=wire.objetos.find(item=>item.bucket==='fichas');
@@ -208,7 +208,7 @@ test('lectura v1 conserva paquetes previos y v2 restaura firmas externas con met
     try {
       assert.equal((await restored.pool.query('select firma_storage_path from fichas_adhesion where id=$1',[fichaId])).rows[0].firma_storage_path,path);
       const reader=require('../lib/storage').createLocalSignatureReader(restored.storage.forBucket('fichas'));
-      assert.deepEqual(await reader.bytesFirma(path),png);
+      assert.deepEqual(await reader.bytesFirma(path,{bucket:'fichas'}),png);
       assert.deepEqual(await counts(restored.pool),before);
       assert.equal(restored.pool.migrate,undefined);
       assert.doesNotMatch(JSON.stringify(restored.resumen),/firmas|sha256|base64|privados|Suscriptor/);
@@ -228,8 +228,43 @@ test('lectura v1 conserva paquetes previos y v2 restaura firmas externas con met
     await assert.rejects(reader.bytesFirma('https://ejemplo.invalid/firma.png'),error=>error.statusCode===502);
     assert.equal(network,0);
   } finally {
-    await pool.query('update fichas_adhesion set firma_storage_path=$2 where id=$1',[fichaId,inlineSignature]);
+    await pool.query("update fichas_adhesion set firma_storage_path=$2,firma_bucket='firmas' where id=$1",[fichaId,inlineSignature]);
     await storage.forBucket('fichas').remove(path);globalThis.fetch=fetchOriginal;
   }
   assert.deepEqual(await counts(pool),before);assert.deepEqual(storage.entries(),objects);
+});
+
+test('cada referencia externa exige bucket fichas antes de deduplicar; bucket ausente o contradictorio no se reescribe',async()=>{
+  const path='firmas/'+randomUUID()+'.png',originalObjects=storage.entries(),originalRows=(await pool.query('select id,firma_bucket,firma_storage_path from fichas_adhesion order by id')).rows;
+  try {
+    await pool.query("update fichas_adhesion set firma_storage_path=$2,firma_bucket='fichas' where id=$1",[fichaId,path]);
+    await storage.forBucket('fichas').put(path,png,'image/png');
+    const valid=await exportLocalBundle(pool,storage),wire=decode(valid.bytes);
+    for(const mode of ['incorrecto','nulo','ausente','duplicado']) {
+      const copy=await restoreLocalBundle(valid.bytes);
+      try {
+        if(mode==='ausente')await copy.pool.query('alter table fichas_adhesion drop column firma_bucket');
+        else if(mode==='nulo'){await copy.pool.query('alter table fichas_adhesion alter column firma_bucket drop not null');await copy.pool.query('update fichas_adhesion set firma_bucket=null where id=$1',[fichaId]);}
+        else if(mode==='incorrecto')await copy.pool.query("update fichas_adhesion set firma_bucket='firmas' where id=$1",[fichaId]);
+        else {
+          const newInscription=randomUUID();
+          const person=(await copy.pool.query("insert into personas(nombre,numero_documento) values('Persona ficticia duplicada','00999444') returning id")).rows[0];
+          await copy.pool.query(`insert into inscripciones select (jsonb_populate_record(null::inscripciones,to_jsonb(i)||jsonb_build_object('id',$1::text,'persona_id',$3::text,'legacy_id',null))).* from inscripciones i join fichas_adhesion f on f.inscripcion_id=i.id where f.id=$2`,[newInscription,fichaId,person.id]);
+          await copy.pool.query(`insert into fichas_adhesion select (jsonb_populate_record(null::fichas_adhesion,to_jsonb(f)||jsonb_build_object('id',$1::text,'inscripcion_id',$2::text,'firma_bucket','firmas','legacy_id',null))).* from fichas_adhesion f where f.id=$3`,[randomUUID(),newInscription,fichaId]);
+        }
+        const before=(await copy.pool.query('select to_jsonb(f) as row from fichas_adhesion f order by id')).rows;
+        await assert.rejects(exportLocalBundle(copy.pool,copy.storage),error=>error.code==='EAA_LOCAL_BUNDLE');
+        const tampered=structuredClone(wire),base=Buffer.from(await(await copy.pool.copiaLocal()).arrayBuffer());
+        tampered.base={tamano:base.length,sha256:digest(base),base64:base.toString('base64')};
+        await assert.rejects(restoreLocalBundle(encode(tampered)),error=>error.code==='EAA_LOCAL_BUNDLE');
+        assert.deepEqual((await copy.pool.query('select to_jsonb(f) as row from fichas_adhesion f order by id')).rows,before);
+        assert.deepEqual(valid.bytes,encode(wire));
+      }finally{await copy.pool.close();}
+    }
+  }finally{
+    for(const row of originalRows)await pool.query('update fichas_adhesion set firma_bucket=$2,firma_storage_path=$3 where id=$1',[row.id,row.firma_bucket,row.firma_storage_path]);
+    await storage.forBucket('fichas').remove(path);
+  }
+  assert.deepEqual((await pool.query('select id,firma_bucket,firma_storage_path from fichas_adhesion order by id')).rows,originalRows);
+  assert.deepEqual(storage.entries(),originalObjects);
 });
