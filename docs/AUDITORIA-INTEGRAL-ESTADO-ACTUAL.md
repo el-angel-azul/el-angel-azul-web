@@ -1127,3 +1127,8 @@ La regresión general aprobó 380 pruebas. La prueba de actualización que
 requiere PostgreSQL temporal se ejecuta por separado. La lectura del Excel
 original de Belgrano reprodujo los 33 contratos y la discrepancia de la
 fila de totales. Los archivos originales se mantuvieron fuera del repositorio.
+
+Auditoría muestra el resumen de las exportaciones en Configuración. El
+panel verifica reporte, corte y filtros. La prueba de perfiles confirmó
+que los demás eventos conservan su detalle fuera de la respuesta de la API.
+Pasaron los 83 casos del panel en Chrome y la matriz de permisos HTTP.

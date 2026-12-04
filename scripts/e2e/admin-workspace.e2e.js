@@ -674,6 +674,17 @@ async function capture(page,name) {
     const rows=page.getByRole('table',{name:'Eventos registrados'}).locator('tbody tr');
     await rows.first().getByRole('cell',{name:'colegios',exact:true}).waitFor();
     assert.ok((await rows.allTextContents()).every(text=>text.includes('colegios')));
+    await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
+      values('reporte','exportar','admin',$1::jsonb),('reporte','consultar','admin',$2::jsonb)`,[
+      JSON.stringify({reporte:'operativo',filas:1,corte:'2026-12-04T12:00:00.000Z',
+        filtros:{temporada:'2027',interno:'dato fuera del reporte'}}),
+      JSON.stringify({reporte:'dato fuera del reporte',filtros:['valor inválido']})
+    ]);
+    await page.getByLabel('Entidad',{exact:true}).fill('reporte');
+    await page.getByRole('button',{name:'Buscar cambios'}).click();
+    await rows.filter({hasText:'exportar'}).getByRole('cell',{name:/operativo · 1 filas.*temporada=2027/}).waitFor();
+    await rows.filter({hasText:'consultar'}).getByRole('cell',{name:'—',exact:true}).last().waitFor();
+    assert.doesNotMatch((await rows.allTextContents()).join(' '),/dato fuera del reporte/);
   });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
