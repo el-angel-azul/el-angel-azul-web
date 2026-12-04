@@ -1084,3 +1084,11 @@ La información se reinicia con el proceso. Iniciar el observador dos veces
 en la misma instancia conserva un solo temporizador. Pasaron las 39
 pruebas de rutas y perfiles, el caso específico de arranque duplicado y
 41 escenarios del panel en Chromium, incluida una ejecución local real.
+
+### Consulta vigente de transferencias
+
+Una respuesta demorada de paginación ya no reemplaza la búsqueda
+posterior en Caja. Al registrar una conciliación, la actualización usa
+los filtros que estén vigentes. Chromium verificó la competencia entre
+una página demorada y una búsqueda más específica. Pasaron los 14
+escenarios de Caja y los 22 de Cuentas en PostgreSQL temporal.

@@ -792,6 +792,29 @@ async function run() {
     assert.equal(await page.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
     await page.getByRole('button',{name:'Página anterior',exact:true}).click();
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
+    const delayedPage='**/api/admin/caja/transferencias?*offset=100';
+    let releasePage;
+    const pageGate=new Promise(resolve=>{releasePage=resolve;});
+    await page.route(delayedPage,async route=>{
+      await pageGate;
+      await route.continue();
+    },{times:1});
+    try {
+      const requested=page.waitForRequest(delayedPage,{timeout:8000});
+      await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
+      await requested;
+      await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-101');
+      await page.getByRole('button',{name:'Buscar transferencias'}).click();
+      await pendingTotals.getByRole('cell',{name:'1,00',exact:true}).waitFor();
+      const oldResponse=page.waitForResponse(delayedPage,{timeout:8000});
+      releasePage();
+      await (await oldResponse).finished();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).inputValue(),'PAG-TRANSFER-101');
+      assert.equal(await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).count(),0);
+    } finally {
+      releasePage();
+    }
     console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');
     const oldCredit=(await require('../../lib/payments-ledger').create({
       id:require('node:crypto').randomUUID(),pasajeroId:passengerId,fecha:'2000-01-01',monto:'7.00',

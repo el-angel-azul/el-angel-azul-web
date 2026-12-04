@@ -109,6 +109,8 @@ export async function mountFinancialAccounts(root) {
   }
 }
 
+const transferRequests=new WeakMap();
+
 async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
   const search=filters.get('q')||'';
   const offset=Number(filters.get('offset')||0);
@@ -116,11 +118,13 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
   const returnPortfolio=filters.get('volverCartera')||'';
   const states=[['','Todos los estados'],['pendiente','Pendiente de conciliación'],['conciliada','Conciliada'],['anulada','Anulada']];
   if (!root.isConnected) return;
+  transferRequests.set(root,filters);
+  const current=()=>root.isConnected&&transferRequests.get(root)===filters;
   try {
     const query=new URLSearchParams(filters);
     query.delete('volverCartera');
     const {transferencias,resumen,pendientes=[],siguiente,contrato} = await request('/transferencias?'+query);
-    if (!root.isConnected) return;
+    if (!current()) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
       ${returnPortfolio.startsWith('#/admin/pagos?')?`<p><a href="${escape(returnPortfolio)}">Volver a Cartera</a></p>`:''}
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
@@ -223,7 +227,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
             moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
-          await showTransfers(root,'Transferencia conciliada.',filters);
+          await showTransfers(root,'Transferencia conciliada.',new URLSearchParams(transferRequests.get(root)));
         } catch (error) {
           alert.textContent = error.message;
         } finally {
@@ -232,10 +236,10 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       };
     }
   } catch (error) {
-    if (!root.isConnected) return;
+    if (!current()) return;
     root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
     root.querySelector('p').textContent = error.message;
-    root.querySelector('button').onclick = () => showTransfers(root,'',filters);
+    root.querySelector('button').onclick = () => showTransfers(root,'',new URLSearchParams(filters));
   }
 }
 
