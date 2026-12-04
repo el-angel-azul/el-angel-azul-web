@@ -449,7 +449,8 @@ async function seed(context){
   await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);
   const individual=await exportCsv('Exportar cuenta individual en CSV','cuenta-individual.csv');
   assert.ok(individual.includes('"100,01";"15,00";"85,01";"0,00";"0,00"'));
-  assert.ok(individual.includes('"15,00";"25,00";"Pendiente"'));
+  assert.ok(individual.includes('"Segundo vencimiento";"Segundo importe informado";"Imputado";"Pendiente"'));
+  assert.ok(individual.includes(`"40,00";"${testYear}-01-20";"40,20";"15,00";"25,00";"Pendiente"`));
   assert.ok(individual.includes('"Pago ficticio sin imputar";"ARS";"15,00";"Confirmado"'));
   assert.equal((individual.match(/"Registro ficticio [0-9]+"/g)||[]).length,101);
   const {rows:[individualExport]}=await pool.query(`select entidad_id,actor_username,detalle

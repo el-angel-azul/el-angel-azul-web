@@ -144,7 +144,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(partlyPaid.mora.vencido_centavos,'6000');
     await assert.rejects(accounts.rehabilitate(pax[0],{motivo:'Pagó parcialmente en Caja'},'admin'),e=>e.statusCode===409);
     await allocate(pax[0],await pay(pax[0],'2024-06-20','60'),'60');
-    assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
+    const pendingRelease=await accounts.summary(pax[0]);
+    assert.equal(pendingRelease.mora.estado,'pendiente_rehabilitacion');
+    assert.equal(pendingRelease.cuenta.id,suspended.cuenta.id);
+    assert.equal(pendingRelease.cuenta.total_centavos,'10000');
+    assert.equal(pendingRelease.saldo_centavos,'0');
+    assert.deepEqual(await passengerAssignment(),assignment);
+    assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
     assert.equal((await queue('99000100'))[0].estado_mora,'pendiente_rehabilitacion');
     assert.equal((await benefits.read(contract.id)).fueraDePlan.find(row=>row.id===pax[0]).estado,'pendiente_rehabilitacion');
     assert.equal((await queue('99000100'))[0].vencido_centavos,'0');
@@ -161,7 +167,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal((await portal.account(identity,pax[0])).mora.estado,'al_dia');
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'sin_bloqueo_registrado');
     await ledger.annul(late.id,{motivo:'Corrección ficticia',version:late._version},'admin');
-    assert.equal((await accounts.summary(pax[0])).mora.estado,'suspendido');
+    const afterReversal=await accounts.summary(pax[0]);
+    assert.equal(afterReversal.mora.estado,'suspendido');
+    assert.equal(afterReversal.cuenta.id,suspended.cuenta.id);
+    assert.equal(afterReversal.cuenta.total_centavos,'10000');
+    assert.equal(afterReversal.saldo_centavos,'4000');
+    assert.deepEqual(await passengerAssignment(),assignment);
+    assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
     await allocate(pax[0],await pay(pax[0],'2024-06-24','40'),'40');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     await accounts.rehabilitate(pax[0],{motivo:'Nueva acreditación comprobada'},'admin');
@@ -224,7 +236,29 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
     const beforeJob=await accounts.summary(pax[0]);
-    assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:2,errores:0});
+    const postgres=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
+    if(postgres) {
+      await pool.query(`create function rechazar_observacion_mora_ficticia() returns trigger language plpgsql as $$
+        begin
+          if new.pasajero_id::text=tg_argv[0] then raise exception 'Fallo ficticio de historial'; end if;
+          return new;
+        end $$`);
+      await pool.query(`create trigger rechazar_observacion_mora_ficticia before insert on historial_estados_mora
+        for each row execute function rechazar_observacion_mora_ficticia('${pax[0]}')`);
+      try {
+        assert.deepEqual(await accounts.observeDelinquency(),{observados:1,registrados:1,errores:1});
+        const {rows:partial}=await pool.query('select pasajero_id from historial_estados_mora');
+        assert.deepEqual(partial,[{pasajero_id:pax[1]}]);
+      } finally {
+        await pool.query('drop trigger rechazar_observacion_mora_ficticia on historial_estados_mora');
+      }
+    }
+    const observations=await Promise.all(Array.from({length:postgres?2:1},()=>accounts.observeDelinquency()));
+    assert.ok(observations.every(result=>result.observados===2&&result.errores===0));
+    assert.equal(observations.reduce((total,result)=>total+result.registrados,0),postgres?1:2);
+    const {rows:registered}=await pool.query(`select pasajero_id,count(*)::int as total
+      from historial_estados_mora group by pasajero_id order by pasajero_id`);
+    assert.deepEqual(registered,pax.slice().sort().map(pasajero_id=>({pasajero_id,total:1})));
     assert.deepEqual(await accounts.observeDelinquency(),{observados:2,registrados:0,errores:0});
     assert.deepEqual(await accounts.summary(pax[0]),beforeJob);
     await pool.query(`update historial_estados_mora set datos=jsonb_set(datos,'{cuota_incumplimiento}',
@@ -238,6 +272,45 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.deepEqual(await accounts.observeDelinquency(),{observados:1,registrados:0,errores:0});
     const {rows:observed}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id',[pax[0]]);
     assert.deepEqual(observed.map(row=>row.estado),[beforeJob.mora.estado,beforeJob.mora.estado,'no_activo']);
+
+    // Los cobros después del vencimiento y dentro de la gracia siguen siendo
+    // candidatos de la consulta, pero no deben ocupar filas de la bandeja.
+    const overdueIds=[];
+    for(let index=0;index<23;index++) {
+      const person=await row(`insert into personas(nombre,apellido,numero_documento)
+        values('Prueba paginación',$1,$2) returning id`,[index<21?'Coincidente':null,String(99000200+index)]);
+      const passenger=await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+        values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
+      await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
+      if(index<21) await allocate(passenger.id,await pay(passenger.id,'2024-06-04'));
+      else overdueIds.push(passenger.id);
+    }
+    const batches=[];
+    let paymentBatches=0;
+    db.__test.setPool({...pool,async connect(){
+      const client=await pool.connect();
+      return {...client,query(sql,params){
+        if(sql.includes('where q.cuenta_id=any')) batches.push(params[0].length);
+        if(sql.includes('group by pm.pasajero_id')) paymentBatches++;
+        return client.query(sql,params);
+      }};
+    }});
+    try {
+      const page=await attention.delinquencyQueue(new URLSearchParams({q:'Prueba paginación'}),{today:'2024-06-20'});
+      assert.deepEqual(page.rows.map(row=>row.id),overdueIds.sort());
+      assert.equal(page.next,null);
+      assert.equal(Object.hasOwn(page.rows[0],'cuenta'),false);
+      assert.deepEqual(batches,[20,3]);
+      assert.equal(paymentBatches,2);
+    } finally {db.__test.setPool(pool);}
+    const limited=new URLSearchParams({q:'Prueba paginación',limite:'1'});
+    const firstPage=await attention.delinquencyQueue(limited,{today:'2024-06-20'});
+    assert.deepEqual(firstPage.rows.map(row=>row.id),[overdueIds[0]]);
+    assert.equal(firstPage.next,1);
+    limited.set('offset',String(firstPage.next));
+    const lastPage=await attention.delinquencyQueue(limited,{today:'2024-06-20'});
+    assert.deepEqual(lastPage.rows.map(row=>row.id),[overdueIds[1]]);
+    assert.equal(lastPage.next,null);
 
   } finally {
     await pool.close();

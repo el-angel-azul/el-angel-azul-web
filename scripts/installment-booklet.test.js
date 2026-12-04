@@ -20,12 +20,13 @@ test('la chequera imprime un cupón por cuota y distingue importe pactado, aplic
     const stream=Buffer.from(decodePDFRawStream(pdf.context.lookup(ref)).decode()).toString();
     return [...stream.matchAll(/<([a-f0-9]+)> Tj/gi)].map(match=>Buffer.from(match[1],'hex').toString('latin1'));
   });
+  for(const page of pdf.getPages()) assert.ok(textOf(page).includes('El segundo importe es informativo.'));
   const first=textOf(pdf.getPage(1));
   const last=textOf(pdf.getPage(2));
   assert.equal(first.filter(value=>value.startsWith('Cupón ')).length,4);
   assert.ok(first.includes('Cupón 1 · Cuota inicial'));
   assert.equal(last.filter(value=>value.startsWith('Cupón ')).length,1);
-  for(const value of ['Cupón 5 · Plan ficticio','10/06/2027 · 400,00','20/06/2027 · 450,00',
+  for(const value of ['Cupón 5 · Plan ficticio','2.º vencimiento informativo','10/06/2027 · 400,00','20/06/2027 · 450,00',
     '120,00','280,00','Individual IND-001 · Grupal GR-001 · Cinco cuotas · Versión 2 · ARS']) {
     assert.ok(last.includes(value),value);
   }

@@ -100,6 +100,8 @@ async function seed(context){
   const financing=client.locator('[data-portal-account]');
   await financing.getByText('Dos cuotas de prueba',{exact:true}).waitFor();
   await financing.getByText(/100,01/).waitFor();
+  await financing.getByText(/El segundo importe es informativo/).waitFor();
+  assert.match(await financing.locator('[data-portal-balance]').innerText(),/87,67/);
   const installments=financing.getByRole('region',{name:'Cuotas y vencimientos'});
   await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/65,00/).waitFor();
   await installments.getByRole('row').filter({hasText:'Segunda cuota'}).getByText(/60,01/).first().waitFor();

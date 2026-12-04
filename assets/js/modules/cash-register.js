@@ -57,7 +57,7 @@ async function request(action, body) {
     ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'No se pudo consultar Caja.');
+  if (!response.ok) throw Object.assign(new Error(data.error || 'No se pudo consultar Caja.'),{status:response.status});
   return data;
 }
 
@@ -474,6 +474,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
   const heading = '<h2>Caja</h2>';
   let openingId = crypto.randomUUID();
   let expenseAttempt = null;
+  let closingDraft = null;
   let saving = false;
   async function refresh(message = '') {
     if (!root.isConnected) return;
@@ -515,6 +516,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <legend>Arqueo y cierre</legend>
             <p class="admin-payment-wide">Contá el efectivo físico e ingresá el total por moneda, incluso si es cero. El cierre guarda la diferencia.</p>
             <label class="admin-payment-wide">Efectivo contado, un importe por renglón<textarea name="conteo" rows="3" required placeholder="${escape(Object.keys(actual.esperado).map(code=>code+' 0').join('\n'))}"></textarea></label>
+            <p class="admin-payment-wide" data-cash-count-preview role="status"></p>
             <label class="admin-payment-wide">Observación del cierre (opcional)<textarea name="observacion" maxlength="500" rows="2"></textarea></label>
             <div><button type="submit" class="admin-pasajeros-primary">Confirmar cierre</button></div>
           </fieldset><p role="alert"></p></form>` : `<form data-cash-action="/abrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
@@ -569,6 +571,37 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       if (panel==='devoluciones') (root.querySelector('[data-cash-refunds]')||root.querySelector('h2')).scrollIntoView({block:'nearest'});
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
+        if (form.dataset.cashAction==='/cerrar') {
+          const preview=form.querySelector('[data-cash-count-preview]');
+          form.oninput=()=>{
+            closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
+          };
+          form.elements.conteo.addEventListener('input',()=>{
+            preview.textContent='';
+            if (!form.elements.conteo.value.trim()) return;
+            try {
+              const entries=Object.entries(counts(form));
+              if (entries.some(([,value])=>!/^\d{1,9}(?:\.\d{1,2})?$/.test(value))) return;
+              const missing=Object.keys(actual.esperado).filter(code=>!entries.some(([currency])=>currency===code));
+              const differences=entries.map(([code,value])=>{
+                const [whole,decimal='']=value.split('.');
+                const counted=BigInt(whole)*100n+BigInt(decimal.padEnd(2,'0'));
+                const diff=counted-BigInt(actual.esperado[code]??0);
+                if (diff===0n) return code+' sin diferencia';
+                return code+' '+(diff<0n?'faltante ':'sobrante ')+amount(diff<0n?-diff:diff);
+              });
+              preview.textContent='Comparación preliminar: '+differences.join(' · ')+
+                (missing.length?' · Falta contar '+missing.join(', '):'')+'.';
+            } catch {
+              // Un renglón incompleto se puede corregir sin interrumpir el conteo.
+            }
+          });
+          if (closingDraft?.id===actual.id) {
+            form.elements.conteo.value=closingDraft.conteo;
+            form.elements.observacion.value=closingDraft.observacion;
+            form.elements.conteo.dispatchEvent(new Event('input'));
+          }
+        }
         form.onsubmit = async event => {
           event.preventDefault();
           if (saving) return;
@@ -579,7 +612,10 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           try {
             let body;
             if (action === '/abrir') body = {id:openingId,inicial:counts(form)};
-            if (action === '/cerrar') body = {sesionId:actual.id,contado:counts(form),observacion:form.elements.observacion.value};
+            if (action === '/cerrar') {
+              closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
+              body={sesionId:actual.id,contado:counts(form),observacion:closingDraft.observacion,revisionArqueo:actual.revision_arqueo};
+            }
             if (action === '/egreso') {
               if (expenseAttempt?.sessionId !== actual.id) {
                 expenseAttempt = {sessionId:actual.id,id:crypto.randomUUID()};
@@ -599,10 +635,14 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             await request(action,body);
             if (action === '/abrir') openingId = crypto.randomUUID();
             if (action === '/egreso') expenseAttempt = null;
+            if (action === '/cerrar') closingDraft = null;
             await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
             if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;
           } catch (failure) {
-            error.textContent = failure.message;
+            if (action==='/cerrar'&&failure.status===409) {
+              await refresh(failure.message);
+              root.querySelector('[data-cash-action="/cerrar"] [name="conteo"]')?.focus();
+            } else error.textContent = failure.message;
           } finally {
             saving = false;
             fieldsets.forEach(fieldset=>{fieldset.disabled=false;});

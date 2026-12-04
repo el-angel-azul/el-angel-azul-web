@@ -1481,3 +1481,100 @@ La secuencia es 0001–0077, única y consecutiva. La matriz mantiene 251
 requisitos: 210 verificados, 36 parciales y cinco sin implementar. Los
 pendientes comerciales y de fuentes se mantienen explícitos. La entrega
 no acredita producción ni activa recargos, correo o reglas reales.
+
+
+## Avances de la copia de origen hasta ee306c1 (evidencia de origen)
+
+### Actualización de un control de Liberados desactualizado
+
+Si otro operador cobra una cuota y el pasajero pasa a rehabilitación
+pendiente, el panel actualiza Liberados al intentar registrar el control,
+enfoca el aviso y pide revisar los datos. Chromium con PostgreSQL
+temporal verificó el nuevo estado y comprobó que el intento anterior
+no agregó una entrada al historial ni modificó el cupo confirmado.
+
+Los controles nuevos guardan por separado los totales de suspendidos
+por mora y de pasajeros pendientes de rehabilitación. Se conservan los
+controles anteriores con el total agregado. Chromium con PostgreSQL
+temporal confirmó que registrar el control actualizado agrega una
+observación al historial aunque el total fuera de plan permanezca igual.
+
+En la revisión `43731f6`, las suites `alta-presencial` y `liberados`
+aprobaron juntas en Chromium con PostgreSQL temporal. El circuito
+conservó el vínculo entre propuesta y contrato y cerró el viaje del
+mismo grupo con sus cuentas, mientras la prueba de Liberados confirmó
+el registro de la transición de suspensión a rehabilitación pendiente.
+
+### Saldo vigente y segundo vencimiento
+
+Caja, Atención y Mi viaje identifican el segundo importe como
+informativo y señalan el saldo vigente. La regresión de portal verificó
+en una cuota ficticia que se muestra el segundo importe de $65,00 y se
+conserva el saldo de cuenta de $87,67 después del cobro ya registrado.
+Pasaron las tres suites de portal, Caja y cuentas en Chromium.
+
+### Datos faltantes en el arqueo
+
+El informe de cierres señala como incompleto un turno histórico sin
+conteo, saldo esperado o diferencia por moneda, incluso cuando otro
+campo contiene cero. Un cierre nuevo registra esperado cero para una
+moneda encontrada recién al contar y conserva el sobrante. Se verificó
+el histórico en Chromium y PostgreSQL temporal y el cierre nuevo por API
+en un escenario con un cobro simultáneo.
+
+Caja muestra una comparación preliminar al ingresar el conteo manual.
+Chromium con PostgreSQL temporal verificó el faltante de ARS, el aviso
+de USD sin contar y el resultado sin diferencia de USD una vez ingresado
+el conteo. El servidor sigue recalculando contra los movimientos
+registrados cuando el cajero confirma el cierre.
+
+El cierre del panel envía la revisión del efectivo esperado. Si difiere
+del cálculo bajo el bloqueo del turno, Caja conserva el conteo y la
+observación, vuelve a consultar y pide confirmación. Chromium y
+PostgreSQL temporal verificaron el 409, el borrador recuperado y el
+reintento idempotente si se pierde la respuesta al cierre.
+
+El botón «Actualizar Caja» conserva el conteo y la observación del turno
+en curso antes del primer intento de cierre. Chromium verificó el
+reemplazo del formulario, la recuperación de ambos campos y el nuevo
+cálculo preliminar. La suite de alta presencial también completó de
+nuevo el viaje del mismo grupo ficticio en PostgreSQL temporal.
+
+### Revisión de la integración con Franco
+
+GitHub sigue mostrando el PR #83 abierto en `6d97b2d` y el PR #84 en
+borrador en `db7e98f`, basado en la rama del #83. Son las revisiones
+cuyos cambios compatibles se adaptaron en desarrollo. La comparación
+se hizo en lectura y la prueba de alta presencial conserva el recorrido
+del mismo grupo ficticio.
+
+La revisión de código `0e72dec` completó **26/26 suites de navegador**
+y **427/427 pruebas de Node** en secuencia, sin omisiones. Incluye el
+mismo grupo ficticio hasta el cierre del viaje y las migraciones
+sobre PostgreSQL temporal. La primera ejecución concurrente de ambas
+regresiones perdió una conexión de PostgreSQL en la prueba de altas
+sobre la migración 0074. Pasó al aislarla y volvió a pasar en la
+regresión completa secuencial.
+
+La bandeja de Mora pagina sobre los pasajeros que requieren seguimiento.
+Un caso con 21 cuotas pagadas durante la gracia y una cuota impaga al
+final comprobó que Atención ve la impaga en la primera página. La suite
+Atención/Mora pasó en Chromium con PostgreSQL temporal.
+
+La búsqueda de candidatos avanza por apellido, nombre e identificador
+dentro de cada consulta, evitando desplazamientos crecientes en SQL.
+La prueba de Mora incluye nombres repetidos y un pasajero sin apellido
+después del primer bloque. La navegación pública de la API conserva
+los números de página.
+
+Atención carga cuotas e importes cobrados por bloque, reutilizando
+el cálculo de estado de cuenta. La prueba de 22 candidatos verificó
+dos consultas de cuotas y dos de totales de pagos. El estado y los
+datos visibles de la bandeja se conservaron. Pasaron Atención/Mora,
+Cuentas y Alta presencial en Chromium con PostgreSQL temporal.
+
+Inicio de Atención solicita cinco suspensiones próximas usando el
+mismo filtro de la bandeja de Mora. La bandeja completa conserva sus
+páginas de veinte. Las pruebas verificaron límites y pasos de página
+sin saltar casos, y el acceso desde Inicio en Chromium con PostgreSQL
+temporal.

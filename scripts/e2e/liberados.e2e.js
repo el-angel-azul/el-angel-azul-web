@@ -244,6 +244,9 @@ async function run(){
     const accounts=require('../../lib/student-accounts');
     const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
       join personas per on per.id=p.persona_id where p.contrato_id=$1 and per.nombre='Bruno'`,[contract.id]);
+    await admin.reload();
+    await register.waitFor();
+    const reviewBeforePayment=await (await adminRequest.get(historyUrl)).json();
     const brunoAccount=await accounts.summary(bruno.id);
     assert.equal(brunoAccount.mora.estado,'suspendido');
     const {pago:latePayment}=await ledger.create({id:randomUUID(),pasajeroId:bruno.id,fecha:today,
@@ -254,6 +257,28 @@ async function run(){
     await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
     await suspended.getByText(/Rehabilitación pendiente de Caja/i).waitFor();
     const pending=await (await attentionRequest.get(historyUrl)).json();
+    assert.equal(pending.proyeccion.fuera_de_plan,reviewBeforePayment.proyeccion.fuera_de_plan);
+    assert.equal(pending.proyeccion.suspendidos_por_mora,reviewBeforePayment.proyeccion.suspendidos_por_mora-1);
+    assert.equal(pending.proyeccion.pendientes_rehabilitacion,reviewBeforePayment.proyeccion.pendientes_rehabilitacion+1);
+    assert.notEqual(pending.huella,reviewBeforePayment.huella);
+    assert.equal((await adminRequest.post(historyUrl+'/observar',{
+      headers:{Origin:origin},data:{huella:reviewBeforePayment.huella}
+    })).status(),409);
+    assert.equal(pending.observaciones.length,reviewBeforePayment.observaciones.length);
+    await register.click();
+    const refresh=benefits.getByRole('status').filter({hasText:'Se actualizaron los datos.'});
+    await refresh.waitFor();
+    assert.equal(await refresh.evaluate(element=>element===document.activeElement),true);
+    await benefits.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
+    await benefits.getByRole('listitem').filter({hasText:'Bruno'}).getByText(/Rehabilitación pendiente de Caja/i).waitFor();
+    const afterRefresh=await (await adminRequest.get(historyUrl)).json();
+    assert.equal(afterRefresh.observaciones.length,reviewBeforePayment.observaciones.length);
+    await register.click();
+    await benefits.getByRole('status').filter({hasText:'Control registrado.'}).waitFor();
+    const recorded=await (await adminRequest.get(historyUrl)).json();
+    assert.equal(recorded.observaciones.length,reviewBeforePayment.observaciones.length+1);
+    assert.equal(recorded.observaciones[0].detalle.control.pendientes_rehabilitacion,
+      pending.proyeccion.pendientes_rehabilitacion);
     const releaseUrl=origin+'/api/admin/finanzas/mora/pasajeros/'+bruno.id+'/rehabilitar';
     const releaseOptions={headers:{Origin:origin},data:{motivo:'Caja verificó la cuota vencida ficticia'}};
     assert.equal((await attentionRequest.post(releaseUrl,releaseOptions)).status(),403);

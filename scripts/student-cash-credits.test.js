@@ -64,9 +64,23 @@ test('Caja conserva créditos antiguos para imputar aunque queden fuera de los �
     assert.equal(data.creditos.find(row=>row.id===oldPayment.pago.id).disponible_centavos,'300');
     const {rows:[count]}=await pool.query('select count(*)::int as n from imputaciones_pagos where pago_id=$1',[oldPayment.pago.id]);
     assert.equal(count.n,1);
-    const otherQuota=(await accounts.summary(otherId)).cuotas[0];
+    const otherQuota=(await accounts.summary(otherId)).cuotas.find(row=>BigInt(row.pendiente_centavos)>=100n);
     response=await call('/api/admin/finanzas/imputaciones',{...allocation,id:randomUUID(),cuotaId:otherQuota.id,monto:'1.00'});
     assert.equal(response.status,400);
+    if (process.env.EAA_TEST_POSTGRES_LOCAL==='1') {
+      const sharedId=randomUUID();
+      const anotherPayment=await ledger.create({
+        id:randomUUID(),pasajeroId:otherId,fecha:'2000-01-02',monto:'10.00',
+        medio:'efectivo',concepto:'Otro crédito ficticio'
+      },'admin');
+      const competing=await Promise.all([otherPayment.pago.id,anotherPayment.pago.id].map(pagoId=>
+        call('/api/admin/finanzas/imputaciones',{id:sharedId,pagoId,cuotaId:otherQuota.id,monto:'1.00'})
+      ));
+      assert.deepEqual(competing.map(result=>result.status).sort(),[201,409]);
+      const {rows:[event]}=await pool.query(`select count(*)::int as total from eventos_administrativos
+        where entidad_id=$1 and accion='imputar'`,[sharedId]);
+      assert.equal(event.total,1);
+    }
     response=await call('/api/admin/finanzas/imputaciones',{...allocation,id:randomUUID(),monto:'3.00'});
     assert.equal(response.status,201);
     data=await detail();

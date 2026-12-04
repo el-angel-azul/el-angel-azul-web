@@ -103,11 +103,11 @@
           const upcoming=content.querySelector('[data-at-upcoming-suspensions]');
           const destination=link('mora',{estado:'proxima'});
           try {
-            const {rows}=await request(API+'/mora?estado=proxima');
+            const {rows}=await request(API+'/mora?estado=proxima&limite=5');
             if(active()&&upcoming?.isConnected&&rows.length) {
               upcoming.innerHTML=`<section class="at-section" aria-label="Suspensiones próximas">
                 <h2>Suspensiones próximas</h2>
-                <ul>${rows.slice(0,5).map(row=>`<li>
+                <ul>${rows.map(row=>`<li>
                   <a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">${esc(row.apellido)}, ${esc(row.nombre)}</a>
                   · ${date(row.proxima_suspension)}</li>`).join('')}</ul>
                 <a href="${destination}">Ver suspensiones previstas en los próximos 3 días</a>
@@ -541,7 +541,7 @@
           ? `<details class="at-conditions"><summary>Estados de mora observados</summary>${table(['Fecha de observación','Estado','Último incumplimiento'],
             data.estados_mora.map(row=>`<tr><td>${date(row.observado_el)}</td><td>${esc(observedLabels[row.estado])}</td><td>${date(row.datos.ultimo_incumplimiento)}</td></tr>`))}</details>`
           : '';
-        const accountHTML=account.cuenta?`${account.baja?`<p class="at-notice">Cuenta cerrada por baja. Saldo dado de baja: ${money(account.baja.saldo_cancelado_centavos)}. ${account.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(account.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(account.baja.devolucion_pendiente_centavos)}.</p>`:''}${accountDelinquency(account)}${observedHistory}${rehabilitationHistory}<div class="at-account-summary"><div><span>Plan confirmado</span><strong>${esc(account.cuenta.plan_nombre)}</strong></div><div><span>Total acordado</span><strong>${money(account.cuenta.total_centavos)}</strong></div><div><span>Pagado</span><strong>${money(account.pagado_centavos)}</strong></div><div><span>Saldo pendiente</span><strong>${money(account.saldo_centavos)}</strong></div></div>${Number(account.saldo_favor_centavos)>0?`<p class="at-notice">Saldo a favor: ${money(account.saldo_favor_centavos)}.</p>`:''}${allocationNotice}<h2>Chequera del pasajero</h2>${account.cuenta.revision_cuenta>1?`<p>Refinanciada · versión ${account.cuenta.revision_cuenta}</p>`:''}<button type="button" class="at-button at-secondary" data-chequera-print>Imprimir chequera</button> <a class="at-button at-secondary" href="${API}/pasajeros/${encodeURIComponent(id)}/chequera.pdf">Descargar chequera en PDF</a> <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta individual en CSV</button><p data-export-message role="status"></p><p>El segundo importe muestra lo pactado. El saldo se calcula sobre cuotas y movimientos registrados.</p>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Imputado','Pendiente','Estado'],account.cuotas.map(q=>`<tr><td>${q.numero}<small>${esc(q.concepto)}</small></td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td><td>${q.segundo_vencimiento ? date(q.segundo_vencimiento)+' · '+money(q.segundo_importe_centavos) : 'Sin 2.º vencimiento'}</td><td>${money(q.imputado_centavos)}${BigInt(q.credito_arrastrado_centavos||0)>0n?`<small>${money(q.credito_arrastrado_centavos)} de pagos anteriores</small>`:''}</td><td>${money(q.pendiente_centavos)}</td><td>${badge(q.estado)}</td></tr>`))}<details class="at-conditions"><summary>Condiciones del plan confirmado</summary><p>${esc(account.cuenta.condiciones||'Sin condiciones adicionales.')}</p></details>`:'<div class="at-empty"><h2>La cuenta todavía no está confirmada</h2><p>Pedí al administrador que revise la ficha y las condiciones del plan. No se calculan cuotas ni deuda estimada.</p></div>';
+        const accountHTML=account.cuenta?`${account.baja?`<p class="at-notice">Cuenta cerrada por baja. Saldo dado de baja: ${money(account.baja.saldo_cancelado_centavos)}. ${account.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(account.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(account.baja.devolucion_pendiente_centavos)}.</p>`:''}${accountDelinquency(account)}${observedHistory}${rehabilitationHistory}<div class="at-account-summary"><div><span>Plan confirmado</span><strong>${esc(account.cuenta.plan_nombre)}</strong></div><div><span>Total acordado</span><strong>${money(account.cuenta.total_centavos)}</strong></div><div><span>Pagado</span><strong>${money(account.pagado_centavos)}</strong></div><div><span>Saldo pendiente</span><strong>${money(account.saldo_centavos)}</strong></div></div>${Number(account.saldo_favor_centavos)>0?`<p class="at-notice">Saldo a favor: ${money(account.saldo_favor_centavos)}.</p>`:''}${allocationNotice}<h2>Chequera del pasajero</h2>${account.cuenta.revision_cuenta>1?`<p>Refinanciada · versión ${account.cuenta.revision_cuenta}</p>`:''}<button type="button" class="at-button at-secondary" data-chequera-print>Imprimir chequera</button> <a class="at-button at-secondary" href="${API}/pasajeros/${encodeURIComponent(id)}/chequera.pdf">Descargar chequera en PDF</a> <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta individual en CSV</button><p data-export-message role="status"></p><p>El segundo importe es informativo. El saldo pendiente refleja las cuotas y los movimientos registrados.</p>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Imputado','Pendiente','Estado'],account.cuotas.map(q=>`<tr><td>${q.numero}<small>${esc(q.concepto)}</small></td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td><td>${q.segundo_vencimiento ? date(q.segundo_vencimiento)+' · '+money(q.segundo_importe_centavos) : 'Sin 2.º vencimiento'}</td><td>${money(q.imputado_centavos)}${BigInt(q.credito_arrastrado_centavos||0)>0n?`<small>${money(q.credito_arrastrado_centavos)} de pagos anteriores</small>`:''}</td><td>${money(q.pendiente_centavos)}</td><td>${badge(q.estado)}</td></tr>`))}<details class="at-conditions"><summary>Condiciones del plan confirmado</summary><p>${esc(account.cuenta.condiciones||'Sin condiciones adicionales.')}</p></details>`:'<div class="at-empty"><h2>La cuenta todavía no está confirmada</h2><p>Pedí al administrador que revise la ficha y las condiciones del plan. No se calculan cuotas ni deuda estimada.</p></div>';
         const summaryHTML=tab==='resumen'? `<section class="at-section"><h2>Resumen del pasajero</h2>${dl([
           ['Estado',label(p.estado)],['Contrato grupal',p.codigo_contrato],
           ['Última adhesión',data.fichas.length?label(data.fichas[0].estado_revision):'Sin adhesión vinculada'],
@@ -656,6 +656,10 @@
       ['Pasajeros activos',String(calculation.activos)],['Sin cuenta confirmada',String(calculation.sin_cuenta)],
       ['Pago total',String(calculation.pagados)],['Con atrasos detectados',String(calculation.con_atrasos)],
       ['Fuera de plan por mora',String(calculation.fuera_de_plan ?? 'Sin datos')],
+      ...(Object.hasOwn(calculation,'suspendidos_por_mora')?[
+        ['Suspendidos por mora',String(calculation.suspendidos_por_mora)],
+        ['Rehabilitación pendiente de Caja',String(calculation.pendientes_rehabilitacion)]
+      ]:[]),
       ['Elegibles según la regla',String(calculation.elegibles)],['Cumplimiento grupal',calculation.cumple_grupo?'Cumple':'No cumple']
     ]);
     const changedInputs=f&&p?[
@@ -665,11 +669,13 @@
       ['pagados','pasajeros con pago total'],
       ['con_atrasos','pasajeros con atrasos'],
       ['fuera_de_plan','pasajeros fuera de plan'],
+      ['suspendidos_por_mora','pasajeros suspendidos por mora'],
+      ['pendientes_rehabilitacion','rehabilitaciones pendientes de Caja'],
       ['elegibles','pasajeros elegibles'],
       ['cumple_grupo','cumplimiento grupal']
     ].filter(([key])=>Object.hasOwn(f.control,key)&&p[key]!==f.control[key]).map(([,title])=>title):[];
     root.innerHTML=`<h2>Liberados</h2>
-      ${feedback?`<p role="status">${esc(feedback)}</p>`:''}
+      ${feedback?`<p role="status" data-benefit-feedback tabindex="-1">${esc(feedback)}</p>`:''}
       ${editable&&p?`<form data-benefit-observe>
         <button type="submit" class="at-button">Registrar control</button><p role="alert"></p>
       </form>`:''}
@@ -747,7 +753,20 @@
           puntualidad:fields.has('puntualidad'),sinAtrasos:fields.has('sinAtrasos'),referencia:fields.get('referencia')
         });
         if(active()) await benefits(root,endpoint,editable,active);
-      } catch(error) { message.textContent=error.message; }
+      } catch(error) {
+        const reviewing=form.matches('[data-benefit-observe], [data-benefit-confirm]');
+        if (error.status===409&&reviewing&&active()) {
+          try {
+            await benefits(root,endpoint,editable,active,'El control cambió. Se actualizaron los datos. Revisalos antes de continuar.');
+            if(active()) root.querySelector('[data-benefit-feedback]')?.focus();
+            return;
+          } catch {
+            message.textContent='El control cambió y no pudimos actualizarlo. Volvé a abrir Liberados.';
+            return;
+          }
+        }
+        message.textContent=error.message;
+      }
       finally { button.disabled=false; }
     };
   }

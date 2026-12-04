@@ -349,10 +349,27 @@ async function run() {
     assert.match(expenseMovement,/^Movimiento: [a-f0-9-]{36}$/i);
     const closing=desk.locator('[data-cash-action="/cerrar"]');
     await closing.locator('[name="conteo"]').fill('ARS 1069');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*Falta contar USD/).waitFor();
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await closing.getByRole('alert').getByText('Contá el efectivo en todas las monedas de la caja.').waitFor();
     await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();
     await closing.getByLabel('Observación del cierre (opcional)').fill('= Faltante ficticio de un peso al contar.');
+    const previousForm=await closing.elementHandle();
+    await desk.getByRole('button',{name:'Actualizar Caja',exact:true}).click();
+    await page.waitForFunction(form=>!form.isConnected,previousForm);
+    assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
+    assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),'= Faltante ficticio de un peso al contar.');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();
+    await page.route(origin+'/api/admin/caja/cerrar',async route=>{
+      const rejected=await route.fetch({postData:{...route.request().postDataJSON(),revisionArqueo:'revision-vencida'}});
+      assert.equal(rejected.status(),409);
+      await route.fulfill({response:rejected});
+    },{times:1});
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await desk.getByRole('status').getByText(/El efectivo esperado cambió/).waitFor();
+    assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
+    assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),'= Faltante ficticio de un peso al contar.');
     const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
     const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});
     await page.route(closingHistoryEndpoint,failedClosingHistory);
@@ -474,6 +491,13 @@ async function run() {
     const legacyDownload=page.waitForEvent('download');
     await legacyShift.getByRole('button',{name:'Descargar arqueo del turno en CSV'}).click();
     assert.match(fs.readFileSync(await (await legacyDownload).path(),'utf8'),/"ARS";"5,00";"";"";""/);
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2001-08-04 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-04 15:00Z',
+        'cajero-historico','{"ingresos":[],"egresos":[],"devoluciones":[],"esperado":{"ARS":"500"},"contado":{},"diferencia":{"ARS":"0"}}')`);
+    const missingCount=await searchClosings('2001-08-04');
+    assert.equal(missingCount.cierres.length,1);
+    assert.equal(missingCount.incompletos,1);
+    await cashHistory.getByText(/Cierres con datos incompletos: 1/).waitFor();
     await searchClosings(todayInCordoba);
     console.log('ok | El cierre histórico conserva sin registro los importes ausentes en pantalla y CSV');
 
