@@ -1048,3 +1048,7 @@ La plantilla acepta moneda recibida, importe original y cotización. El cotejo v
 ### Acreditación bancaria en el estado de cuenta
 
 El CSV de Atención incluye el estado de conciliación y la fecha de acreditación por movimiento. Chrome y PostgreSQL temporal comprobaron los estados pendiente, acreditado y anulado después de la acreditación. El archivo conserva la fecha de la acreditación histórica y no incluye el identificador de la cuenta receptora ni la referencia del extracto. La suite del portal aprobó en PGlite.
+
+### Acreditación de transferencias en el cotejo histórico
+
+Si la planilla informa la fecha de acreditación, el cotejo la compara con Caja. La prueba verificó una transferencia todavía pendiente, la coincidencia al conciliarla, una fecha distinta y la conservación de la acreditación después de anular el cobro. Pasaron las 15 pruebas con datos ficticios.

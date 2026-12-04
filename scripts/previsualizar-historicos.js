@@ -13,6 +13,7 @@ const schemas={
 const numberHeaders=['contrato_individual','numero_cliente'];
 const carriedCreditHeader='cuota_credito_arrastrado';
 const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_cotizacion'];
+const accreditationHeader='pago_fecha_acreditacion';
 const paymentReferenceHeader='pago_referencia';
 const previousRevisionHeader='cuota_revision_anterior';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
@@ -173,7 +174,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader,paymentReferenceHeader,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -300,6 +301,11 @@ function previewTables(tables) {
        !['confirmado','en_revision','anulado','rechazado'].includes(row.pago_estado)){
       flag(row,'Importe, fecha, medio o estado de pago inválido');continue;
     }
+    if(row[accreditationHeader] &&
+       (paymentMedium(row.pago_medio)!=='transferencia'||!normalizedDate(row[accreditationHeader]))) {
+      flag(row,'La fecha de acreditación solo se informa para una transferencia y debe ser válida');
+      continue;
+    }
     if(sourceConversion(row)===false) {
       flag(row,'La moneda recibida, el importe y la cotización deben explicar el importe en pesos');
       continue;
@@ -406,6 +412,7 @@ function comparePayments(source,stored) {
     }
     const index=remaining.get(id)?.findIndex(item=>{
       if(item.estado!==row.pago_estado) return false;
+      if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==item.acreditacion) return false;
       if(conversion && Object.keys(conversion).some(field=>conversion[field]!==item[field])) return false;
       if(reference ? item.referencia!==reference : reservedReferences.get(id)?.has(item.referencia)) return false;
       if(!row.cuota_asociada) return !item.imputaciones.length && !item.imputaciones_anteriores.length;
@@ -439,6 +446,11 @@ function comparePayments(source,stored) {
     if(match.estado!==row.pago_estado) {
       differences.push({fila:row.fila,estado:'estado_del_cobro_distinto',
         estado_archivo:row.pago_estado,estado_base:match.estado});
+      continue;
+    }
+    if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==match.acreditacion) {
+      differences.push({fila:row.fila,estado:match.acreditacion?'fecha_de_acreditacion_distinta':'transferencia_sin_acreditar_en_base',
+        fecha_base:match.acreditacion});
       continue;
     }
     const conversion=sourceConversion(row);
@@ -561,11 +573,12 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join caja_devoluciones devolucion on devolucion.solicitud_id=baja.solicitud_id
     left join lateral (
       select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
-        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,'referencia',pm.referencia,
+        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,'referencia',pm.referencia,'acreditacion',acreditacion.fecha_acreditacion::text,
           'moneda_recibida',pm.moneda_recibida,'recibido_centavos',pm.recibido_centavos::text,'cotizacion_micros',pm.cotizacion_micros::text,
           'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb),
           'imputaciones_anteriores',coalesce(imputadas.anteriores,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
       from pagos_manuales pm
+      left join conciliaciones_transferencia acreditacion on acreditacion.pago_id=pm.id
       left join lateral (
         select jsonb_agg(jsonb_build_object('numero',cuota.numero,'monto',i.monto_centavos::text)
           order by cuota.numero) filter(where cuota.cuenta_id=a.id) as cuotas,
@@ -683,6 +696,7 @@ function templateWorkbook(xlsx) {
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
     ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
     ['PAGOS: si hubo conversión, informá moneda recibida, importe recibido y cotización. pago_monto sigue siendo el valor en pesos.'],
+    ['PAGOS: pago_fecha_acreditacion permite cotejar la fecha registrada en Caja para una transferencia.'],
     ['PAGOS: pago_referencia es opcional. Copiala del comprobante para distinguir cobros de igual fecha, importe y medio.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
@@ -693,7 +707,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader,paymentReferenceHeader,...conversionHeaders]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);

@@ -384,6 +384,27 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     installments.at(-1)[8]='1';
     assert.ok((await check()).observaciones.some(row=>row.hoja==='PASAJEROS'&&/superan los cobros/.test(row.motivo)));
     installments.at(-1)[8]='0';
+    const transferId=randomUUID();
+    await ledger.create({id:transferId,pasajeroId:reversal.pasajero_id,fecha:'2027-07-12',monto:'10',
+      medio:'transferencia',concepto:'Transferencia ficticia para cotejo',cajaSesionId:cashSession.id},'admin');
+    input.Sheets.PAGOS[0].push('pago_fecha_acreditacion');
+    const transferRow=['66727','45996701','12/07/2027','10','Transferencia','confirmado','','','13/07/2027'];
+    input.Sheets.PAGOS.push(transferRow);
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[
+      {fila:4,estado:'transferencia_sin_acreditar_en_base',fecha_base:null}
+    ]);
+    await cash.reconcile({pagoId:transferId,cuenta:'Cuenta ficticia',referencia:'BANCO-FICTICIO-13',
+      moneda:'ARS',monto:'10',fechaAcreditacion:'2027-07-13'},'agente4');
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    transferRow[8]='14/07/2027';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[
+      {fila:4,estado:'fecha_de_acreditacion_distinta',fecha_base:'2027-07-13'}
+    ]);
+    const activeTransfer=(await ledger.list()).find(row=>row.id===transferId);
+    await ledger.annul(transferId,{motivo:'Anular transferencia ficticia',version:activeTransfer._version},'admin');
+    transferRow[5]='anulado';
+    transferRow[8]='13/07/2027';
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
     const withdrawals=require('../lib/student-withdrawals');
     const withdrawalId=require('node:crypto').randomUUID();
     const id=reversal.pasajero_id;
