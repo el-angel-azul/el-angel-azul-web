@@ -61,3 +61,13 @@ autorizado: esta integración la reserva para reenvíos. Un entorno que ya
 haya registrado otra migración con ese número requiere un plan de
 reconciliación antes de aplicar esta secuencia; no se renombra su historial
 aplicado. Validar también políticas y datos en una copia autorizada.
+
+
+## Corte local del 04/12/2026 — etapa 13
+
+Demo 472dfef: http://localhost:52441/admin/. General540 casos/530 aprobados/
+10 condicionales de PG; Chrome 36/36 y administrador 87/87. Inventario de solo lectura
+0052–0077 y upgrade/restauración verificados solo en bases ficticias.
+No acredita despliegue, esquema oficial, DNS, correos ni datos reales. No se
+hicieron push/merge a main, cambios de Hostinger o consultas a la base real.
+El protocolo de producción de este documento sigue pendiente de autorización.

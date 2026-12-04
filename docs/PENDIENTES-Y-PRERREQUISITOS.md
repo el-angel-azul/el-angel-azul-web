@@ -1,6 +1,6 @@
 # Pendientes y prerrequisitos de la auditoría
 
-Corte local: integración a4da788, undécima etapa verificada.
+Corte local: demo 472dfef, decimotercera etapa; ver evidencia consolidada en la auditoría.
 Este mapa conserva los 41 pendientes (36 parciales y cinco sin implementar)
 de la matriz original de 251 requisitos. No la reemplaza ni declara que
 lo pendiente sea únicamente configuración: identifica también circuitos

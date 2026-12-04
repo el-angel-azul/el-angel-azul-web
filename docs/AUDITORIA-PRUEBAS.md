@@ -99,3 +99,25 @@ Pruebas Node del seguimiento: 357/357. La proyección del segundo vencimiento ag
 
 La ejecución completa de seguimiento cerró con 22/22 suites de Chrome. La
 repetición de Operaciones con captura de pantalla pasó 3/3.
+
+
+## Integración local de las etapas 12 y 13 — 04/12/2026
+
+La matriz mantiene251 requisitos:210 verificados,36 parciales y5 faltantes.
+Cierre de etapa 13:540 casos,530 aprobados,10 condicionales de PG,0 fallos; Chrome 36/36
+más administrador 87/87 repetido tras ampliar las aserciones. Runtime de la
+demo472dfef en http://localhost:52441/admin/. Fuente 83acc17 adaptada por bloques,
+sin reemplazar la copia original ni los cambios posteriores de la rama local.
+
+Logs en /private/tmp: eaa-etapa 13-check-cierre.log, eaa-etapa 13-chrome-final.log,
+eaa-etapa 13-admin-final.log y eaa-etapa 13-restauracion-postgres.log.
+Finanzas/Caja PG temporal 3/3: eaa-dbbff4f-finanzas-postgres.log. Inventario
+0052–0077 de 91 objetos y 26 versiones; upgrade/restore PG 2/2 y PGlite 2/2.
+La etapa12 añadió panel JSON de revisiones/contratos; sus 12 casos de PG temporal
+están en eaa-etapa12-postgres.log, sin sumarlos como requisitos nuevos.
+
+Se conservan dos pasajeros/planes/cuentas/chequeras, arqueo y logística después
+del cierre del mismo grupo. El inventario incluye pruebas negativas de drift,
+sin afirmar que comprueba toda la semántica de las migraciones. Los otros
+condicionales de PG conservan evidencia previa; no se afirma que todos se
+repitieron en esta tanda. No producción, fuentes reales aceptadas ni recargos.

@@ -647,8 +647,8 @@ Fixturecontractualfdfe120→9192209; raízAPI8836165; HistóricoPG0079967→62c0
 AdministraciónUI628d474→8e5c4e1. No hay archivos compartidos editados en paralelo.
 La demo65445 está congelada, sin modificar demos anteriores.
 
-Fuente posterior consultada83acc17:49commits desde1190160,40archivos y docs
-DECISIONES-PENDIENTES sincommit conservado. No se copian archivos enteros ni
+Fuente posterior consultada83acc17:49 commits desde 1190160,40 archivos y docs
+DECISIONES-PENDIENTES sin commit conservado. No se copian archivos enteros ni
 docs de estado ni numeración de migraciones. Próximas ramas parten8e5c4e1:
 Finanzas reserva student-accounts/group-contract/accounts y endpoints
 financieros; Administración attention,format-money,booklet/receipt y pruebas;
@@ -656,3 +656,20 @@ Históricos academic y su UI/pruebas, más delta del lector histórico. Raíz
 coordina docs, app.js y ensamblaje. Los endpoints académicos se entregan como
 commit separado; cambios de cada agente se revisan antes de integrarse.
 Sin producción, secretos, nuevas dependencias, correos ni activación de recargos.
+
+
+### Decimotercera etapa: deltas posteriores de la fuente
+
+Finanzas03994a9/0995723→3364132/ff70d5f: simulación grupal, precarga y pruebas;
+Administración2f79b22→53ec62b: Atención, precisión y sesiones conservando notas.
+Raíz enlazó app/reglas, group-contract/formatMoney e instrumentación20+3 en
+ dbbff4f; Financeaff84c6→012b186: accesibilidadCaja. Históricosabb1ae3/3666245/
+4c555a5→a1021cd/f5d9d98/0d8eaf3: Operaciones/endpoint/lector, con archivos
+reservados y dependencias explícitas. Administraciónd8c6d87/de8e398/33965b6→
+b5805a6/0076a24/b69288d: cuatro suites sin cambiar el helper del grupo.
+Raíz agregó auditoría tipada21727a2 y guarda documental472dfef.
+Finanzascda46f3/d399de4→3567da3/5752212: inventario40 archivos. Históricos
+9cf6bd5→ded3680: inventarioSQL0052–0077 y testrestauración, sinCI ni migraciones.
+La demo 472dfef se conserva congelada; los últimos cambios solo son pruebas/docs.
+Cada fuente/worktree anterior permanece intacta. Sin push ni merge a main,
+secretos, producción o recargos activados. Mantener251 filas y los41 pendientes.

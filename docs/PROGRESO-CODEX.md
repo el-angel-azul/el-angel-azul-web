@@ -1901,7 +1901,7 @@ Evidencia de esta etapa:
   las cuatro afectadas pasaron (admin-workspace86/86,admin-audit-detail,
   contratos-local,revisiones-local). Las otras35 incluyen el grupo único
   hasta el cierre del viaje. Logs eaa-etapa12-chrome-final.log y
-  eaa-etapa12-chrome-corregido.log en/private/tmp.
+  eaa-etapa12-chrome-corregido.log en /private/tmp.
 - Revisión visual a 1440 y 390 píxeles sin desbordamiento. Capturas:
   /private/tmp/eaa-etapa12-importaciones-1440.png y -390.png.
 
@@ -1912,3 +1912,98 @@ pendientes no se activaron. No hay nuevas migraciones, push, merge a main,
 despliegue, datos reales ni correos. La fuente consultada 83acc17 incorpora
 49 commits posteriores a 1190160 y conserva un archivo documental sin commit;
 se adapta por bloques en otras worktrees, sin pisar la fuente ni esta entrega.
+
+
+### Decimotercera etapa: adaptación de los cambios posteriores de la otra copia
+
+Fuente congelada 83acc17, delta desde 1190160:49 commits/40 archivos. Se adaptó
+el código compatible por bloques, sin reemplazar archivos enteros, el trabajo
+anterior del PR83, las notas durables, la auditoría de251 filas ni el helper
+del grupo ficticio. La copia fuente y su cambio documental sin commit siguen
+intactos. Inventario: [INTEGRACION-ORIGEN-83ACC17.md](INTEGRACION-ORIGEN-83ACC17.md).
+
+Código de la demo 472dfef, http://localhost:52441/admin/, congelado en
+/private/tmp/eaa-demo-entrega-etapa 13. Las demos de etapas anteriores se
+conservan. El último agregado posterior solo amplía pruebas y un SQL de lectura;
+no modifica el comportamiento servido por esta demo.
+
+Cambios integrados y comprobados:
+- Simulación grupal del segundo vencimiento, solo lectura y Administrador.
+  Resume principal/proyección por fecha y excluye bajas; no crea cargos,
+  imputaciones ni eventos. Reglas de negocio abre el editor existente.
+- Precarga financiera por lote para Mora y control previo. Se mantiene la
+  paginación efectiva después de evaluar el estado:23 candidatos se consultan
+  en lotes20+3 también para los pagos, sin devolver cuentas internas.
+- Atención conserva centavos y cotizaciones exactos; chequera, recibo y
+  resumen contractual reutilizan formato decimal sin conversión a Number.
+  La prueba incluye9007199254740993centavos, negativos y seis decimales.
+  Respuestas401HTML regresan al ingreso antes de parsearJSON; avisos fallados
+  permiten reintentar. Notas durables, nonce y autoría originales conservados.
+- Caja mantiene sus controles de arqueo/revisión y mejora los encabezados
+  accesibles del resumen histórico. Cuentas bancarias espera el resultado
+  real del filtro y el buscador comercial prueba su enlace aProductos.
+- Operaciones conserva logística y vínculos de grupos después del cierre.
+  Los reintentos recuperan el mismo cierre; la rama tradicional no puede
+  cerrar una salida estudiantil. La autorización incluye1001 activos y su
+  exportación descarga una revisión histórica concreta, aun si los nombres
+  actuales cambiaron. La exportación ordinaria conserva su límite1000.
+- Auditoría permite consultar revisión/filas/corte de la lista autorizada
+  con tipos estrictos, sin volcar filtros ni pasajeros. El caso adicional
+  del administrador detectó la dependencia faltante y se adaptó en21727a2.
+- Planillas rechaza importes con formato de fecha y exige texto para
+  referencias numéricas de16 dígitos. Conserva ceros iniciales, fechas civiles
+  1900/1904 y metadatos de altas/planes. El padrón distingue contrato ausente,
+  ambiguo y existente sin pasajeros. El estado grupal declara que no coteja
+  vencido sin fecha de corte e historia de imputaciones compatibles.
+- La guarda documental exige los251 requisitos originales y un mapa exacto
+  de cada pendiente con estado, avance técnico y decisión/insumo restante.
+
+Verificación acumulada de esta integración:
+- General anterior al inventario y la guarda final:539 casos,528 aprobados,
+  11 condicionales,0 fallos. /private/tmp/eaa-etapa 13-check-final.log.
+- Chrome integrado:36/36suites, incluye mismo grupo hasta cierre del viaje,
+  importaciones conPDF y portal. La suite adicional del administrador se
+  repitió en raíz tras integrar sus aserciones:87/87.
+  Logs eaa-etapa 13-chrome-final.log y eaa-etapa 13-admin-final.log en /private/tmp.
+- Finanzas/Caja sobrePostgreSQL temporal,3/3; incluye consultas20+3,
+  rehabilitación, concurrencia y rechazo de cierre con arqueo desactualizado.
+  /private/tmp/eaa-dbbff4f-finanzas-postgres.log.
+- Operaciones en copia del agente:17API; Chrome5/5con PGlite y5/5conPG temporal.
+  Histórico:49pruebas de lector, CLI, alta de identidad y plan separado.
+- RootAPI financiero/contractual14/14 yChrome afectado4/4. Se actualizó la
+  instrumentación antigua de pagos para exigir lotes20+3 en lugar de buscar
+  el aliasSQL previo; las comprobaciones funcionales se mantuvieron.
+- Auditoría7/7 API y guarda de pendientes2/2; todas las comprobaciones nuevas
+  usan datos ficticios. No se suman como requisitos nuevos.
+- Revisión visual de Regla/Operaciones a1440y390sin desbordamiento ni errores
+  de página. Capturas eaa-etapa 13-reglas-1440.png, eaa-etapa 13-reglas-390.png,
+  eaa-etapa 13-operaciones-1440.png y eaa-etapa 13-operaciones-390.png en /private/tmp.
+
+Inventario 0052–0077 adaptado en ded3680, no copiado con numeración antigua:
+0076 sigue siendo reenvíos idempotentes y0077 fechas de liquidación. SQL de
+solo lectura sobre91 objetos y26 versiones:0051sin ellos,upgrade con ellos y
+restore sin migrate con el mismo resultado y datos. Se detectan índice
+inválido, trigger deshabilitado, CHECK no validado/sustituido, columna y
+función alteradas; cada alteración ficticia revierte por rollback. Se aceptan
+solo las dos firmas exactas conocidas de un CHECK0070 antes/después de
+pg_dump, por aplanamiento de AND; no se normalizan expresiones arbitrarias.
+Esto verifica un inventario seleccionado, no la semántica completa de todas
+las migraciones ni el estado de una base remota.
+
+Se conservan251 requisitos:210 verificados,36 parciales y5 faltantes. No se
+modificaron migraciones, producción, datos reales ni configuración deGitHub;
+los workflows del origen quedan fuera de esta integración local. Las reglas
+comerciales y la aceptación/reconciliación de fuentes reales siguen pendientes.
+Los pendientes técnicos restantes están individualizados; no se afirma que
+lo único restante sea configuración.
+
+
+Cierre de la tanda final integrada: **540 casos, 530 aprobados, 10 omitidos
+condicionales, cero fallos**. Log /private/tmp/eaa-etapa 13-check-cierre.log.
+Upgrade/restauración repetidos en raíz con PostgreSQL temporal: **2/2**,
+/private/tmp/eaa-etapa 13-restauracion-postgres.log. Los dos casos también
+pasaron en PGlite dentro de la general; el upgrade ya no se omite por defecto.
+La batería Chrome integrada mantiene 36/36 y la suite del administrador se
+repitió después con 87/87. No se repitió la batería completa por cambios
+posteriores exclusivamente en pruebas/documentación. Los otros condicionales
+conservan su evidencia PG anterior, sin afirmar que todos se repitieron ahora.

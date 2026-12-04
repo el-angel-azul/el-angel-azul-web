@@ -2756,3 +2756,7 @@ Décima etapa: planes históricos separados en copias y notas con UUID recuperab
 Undécima etapa: paquete DB y documentos restaurable, guarda de esquema y CLI JSON de revisiones verificados. General 503 aprobadas, 10 condicionales; nueva tanda PG 6/6; Chrome 34/34 y 2 afectadas repetidas tras ajustes. Importador contractual siguiente aislado; sin producción.
 
 Duodécima etapa: revisiones y contratos históricos JSON disponibles desde el panel sobre copias nuevas. Cadena contractual/PDF/firma habitual/adhesión/cuenta conservada. General 518 aprobadas y 11 condicionales; PostgreSQL temporal 12/12. Demo 65445. Se conservan los 251 requisitos y 41 pendientes. Adaptaciones posteriores de la otra copia en worktrees aisladas; sin producción.
+
+Decimotercera etapa: adaptado el código compatible del origen 83acc17 por deltas, sin reemplazar fuentes. Simulación grupal solo lectura, precisión monetaria, consultas por lote, cierres/logística, listas históricas autorizadas y lector reforzado. Chrome 36/36 y administrador 87/87; inventario 0052–0077 sobre91 objetos verificado en bases ficticias. Demo 52441. Detalles y límites en PROGRESO-CODEX.md; siguen251 requisitos/41 pendientes, sin producción.
+
+Cierre integrado de etapa 13: 540 casos, 530 aprobados, 10 condicionales; Chrome 36/36 y administrador 87/87. Upgrade y restauración PG temporal2/2. Sin nuevas migraciones ni producción.

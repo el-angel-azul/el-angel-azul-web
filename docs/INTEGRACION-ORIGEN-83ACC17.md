@@ -1,6 +1,6 @@
 # Integración local del origen 83acc17
 
-Corte de este inventario: rama de desarrollo en `b69288d`, 4 de diciembre de 2026.
+Corte de este inventario: adaptación funcional hasta `b69288d`, guarda documental `472dfef` e inventario SQL `ded3680`, 4 de diciembre de 2026.
 Origen consultado: `/private/tmp/eaa-nucleo`, rama `agustin/integracion-pr83-circuito`.
 Se comparan los commits `1190160..83acc17`: 49 commits y 40 archivos modificados.
 La adaptación conserva el trabajo posterior de la rama receptora: son parches
@@ -11,7 +11,7 @@ Los documentos del origen que mencionan producción son antecedentes por cotejar
 no evidencia nueva de este trabajo. El cambio sin commit existente en
 `docs/DECISIONES-PENDIENTES.md` del origen permanece intacto y fuera del delta.
 
-## Inventario completo: código y pruebas adaptados (28 archivos)
+## Inventario completo: código y pruebas adaptados (29 archivos)
 
 Cada ruta de la columna izquierda conserva su ubicación en la rama receptora.
 Los hashes corresponden a commits locales de integración, no al origen.
@@ -46,32 +46,33 @@ Los hashes corresponden a commits locales de integración, no al origen.
 | `scripts/previsualizar-historicos.js` | Parche adaptado: validación de celdas y diagnósticos del cotejo; conserva el pipeline histórico receptor. | `0d8eaf3` |
 | `scripts/student-delinquency.test.js` | Pruebas portadas: simulación y precarga; instrumentación actualizada al agrupamiento por cuenta, lotes de 20 y 3 pasajeros. | `3364132`, `dbbff4f` |
 | `server.js` | Dos parches delimitados: endpoint financiero grupal solo administrador y exportación auditada de revisión autorizada. Conserva endpoints locales previos. | `3364132`, `f5d9d98` |
+| `scripts/restauracion-local.test.js` | Adaptado en ded3680: upgrade y restore, inventario 0052–0077 sobre91 objetos, negativos de definición/validez y datos conservados; bases ficticias únicamente. | `ded3680` |
 
-## Documentación conservada para reconciliar (9 archivos)
+## Documentación reconciliada o conservada (9 archivos)
 
 No se copian los estados ni los conteos del origen sobre los de la rama receptora.
 La auditoría vigente conserva sus 251 requisitos. Esta tabla registra el destino
-documental y el estado al corte; no afirma que la reconciliación pendiente esté terminada.
+documental al cierre. Se conserva toda decisión pendiente y no se importan
+como propias las comprobaciones remotas mencionadas por la fuente.
 
 | Archivo del delta | Destino y estado al corte |
 |---|---|
-| `docs/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md` | Mismo documento receptor como fuente principal. Reconciliar evidencia local de los parches, sin reemplazar la auditoría vigente. |
-| `docs/AUDITORIA-MATRIZ.md` | Mismas 251 filas receptoras; reconciliación por requisito, sin importar estados globales del origen. |
-| `docs/AUDITORIA-PRUEBAS.md` | Incorporar evidencia comprobada de esta etapa cuando cierre la corrida consolidada. No copiar resultados externos como propios. |
-| `docs/COORDINACION-EQUIPOS.md` | Conservar reservas e integración paralela receptoras; reconciliar antecedentes del origen sin reemplazo. |
-| `docs/COTEJO-ESQUEMA-0052-0076.sql` | Inventario SQL del origen en curso de adaptación por Históricos, todavía no integrado en este corte. Debe cubrir 0052–0077 y las diferencias de numeración receptoras. No se ha ejecutado en una base real. |
+| `docs/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md` | Mismo documento receptor como fuente principal. Etapa13 y evidencia local registradas sin reemplazar la auditoría vigente. |
+| `docs/AUDITORIA-MATRIZ.md` | Mismas 251 filas receptoras; evidencia ampliada por requisito sin importar estados globales del origen. |
+| `docs/AUDITORIA-PRUEBAS.md` | Evidencia local de etapa 13 agregada al registro; los resultados externos no se atribuyen a esta copia. |
+| `docs/COORDINACION-EQUIPOS.md` | Reservas y commits receptores registrados por etapa, sin reemplazar el reparto original. |
+| `docs/COTEJO-ESQUEMA-0052-0076.sql` | Adaptado con nombre COTEJO-ESQUEMA-0052-0077.sql:0076 reenvíos y0077 fechas,91 objetos / 26 versiones; no se ejecutó en ninguna base real. |
 | `docs/DECISIONES-PENDIENTES.md` | Conservar bloqueos y reglas receptoras; reconciliar decisiones confirmadas. El cambio sin commit del origen no se modifica ni incorpora implícitamente. |
-| `docs/PROGRESO-CODEX.md` | Conservar el historial receptor; registrar esta integración por bloques y resultados propios, sin trasplantar todo el progreso fuente. |
-| `docs/TAREAS-AUDITORIA.md` | Reconciliar por tarea con evidencia propia; no cerrar pendientes por mera presencia de un parche. |
+| `docs/PROGRESO-CODEX.md` | Integración por bloques y resultados propios registrados, sin trasplantar todo el progreso fuente. |
+| `docs/TAREAS-AUDITORIA.md` | Tareas y evidencia propia actualizadas, sin cerrar pendientes por mera presencia de un parche. |
 | `docs/VERIFICACION-PRODUCCION.md` | Conservar como protocolo y registro pendiente de verificación autorizada. Ninguna prueba local valida hosting, DNS ni datos reales. |
 
-## Dependencias pendientes de integración (3 archivos)
+## Dependencias de CI no aplicadas (2 archivos)
 
 | Archivo del delta | Estado y motivo |
 |---|---|
 | `.github/workflows/check.yml` | No aplicado: adaptación CI PostgreSQL/XLSX pendiente de revisión específica; las pruebas temporales locales no acreditan una ejecución de GitHub Actions. |
 | `.github/workflows/e2e.yml` | No aplicado: mismo alcance CI pendiente. No se cambiaron permisos ni configuración remota. |
-| `scripts/restauracion-local.test.js` | Ampliación del cotejo SQL todavía en curso por Históricos junto al inventario 0052–0077. Conservar las pruebas receptoras existentes hasta integrar y verificar el nuevo inventario. |
 
 ## Evidencia y límites del corte
 
@@ -84,8 +85,9 @@ documental y el estado al corte; no afirma que la reconciliación pendiente est�
   `cash-register.test.js`, PostgreSQL temporal, 3/3, sin fallos ni omisiones.
   Registro: `/private/tmp/eaa-dbbff4f-finanzas-postgres.log`.
 - Guarda documental adaptada en `472dfef`: 2/2 aprobadas.
-- La corrida consolidada de etapa 13 sigue en curso al emitir este inventario;
-  sus conteos finales deben registrarse al terminar, sin inferirlos de las suites parciales.
+- Cierre consolidado de etapa 13: 540 casos, 530 aprobados, 10 condicionales,
+  cero fallos; Chrome 36/36 y administrador 87/87 repetido tras su ampliación.
+  Upgrade/restauración en raíz: PostgreSQL temporal2/2; también pasa en PGlite.
 - No hay validación de producción, activación de recargos automáticos,
   aplicación remota de migraciones ni aceptación de fuentes históricas reales.
 
