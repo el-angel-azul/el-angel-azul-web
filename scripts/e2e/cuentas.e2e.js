@@ -359,6 +359,16 @@ async function seed(context){
   assert.ok(individual.includes('"15,00";"25,00";"Pendiente"'));
   assert.ok(individual.includes('"Pago ficticio sin imputar";"ARS";"15,00";"Confirmado"'));
   assert.equal((individual.match(/"Registro ficticio [0-9]+"/g)||[]).length,101);
+  const {rows:[individualExport]}=await pool.query(`select entidad_id,actor_username,detalle
+    from eventos_administrativos where entidad='reporte' and accion='exportar'
+    and detalle->>'reporte'='cuenta_individual' order by id desc limit 1`);
+  assert.equal(individualExport.entidad_id,passenger.id);
+  assert.equal(individualExport.actor_username,'admin');
+  assert.deepEqual(individualExport.detalle.filtros,{});
+  const dataRows=individual.trim().split('\r\n\r\n')
+    .reduce((count,section)=>count+section.split('\r\n').length-1,0);
+  assert.equal(individualExport.detalle.filas,dataRows);
+  assert.ok(Number.isFinite(Date.parse(individualExport.detalle.corte)));
   assert.ok(individual.includes(`"Anulado";"'=REF-FICTICIA-101";`));
   const profile=await (await context.request.get(base+'/api/admin/atencion/pasajeros/'+passenger.id)).json();
   assert.equal(profile.pagos.length,100);

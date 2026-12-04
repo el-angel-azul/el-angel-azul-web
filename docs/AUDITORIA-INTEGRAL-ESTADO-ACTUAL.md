@@ -1139,3 +1139,9 @@ filtro de pendientes, la cantidad de filas y el corte. Se omite el texto
 de búsqueda porque puede contener nombres de pasajeros. Chrome y
 PostgreSQL temporal verificaron que consultar el listado o usar un
 filtro inválido no registra una exportación.
+
+La exportación del estado de cuenta individual registra el identificador
+del pasajero, el operador, el corte y la cantidad de filas de datos.
+Chrome con PostgreSQL temporal cotejó la cantidad con el CSV descargado,
+incluidos más de cien movimientos y sus secciones adicionales. Pasaron
+los 18 casos de Cuentas.

@@ -1742,7 +1742,17 @@ async function handleAttention(req,res,url) {
   const booklet=/^\/pasajeros\/([0-9a-f-]+)\/chequera\.pdf$/.exec(path);
   if(booklet)return sendBooklet(req,res,await attention.booklet(booklet[1]));
   const accountExport=/^\/pasajeros\/([0-9a-f-]+)\/cuenta-exportacion$/i.exec(path);
-  if(accountExport)return json(res,200,{ok:true,...await attention.accountExport(accountExport[1])});
+  if(accountExport) {
+   const corte=new Date().toISOString();
+   const report=await attention.accountExport(accountExport[1]);
+   const {cuenta,pagos,liquidacion}=report;
+   const supplemental=pagos.reduce((count,payment)=>count+Number(payment.medio==='transferencia')+
+    Number(Boolean(payment.moneda_recibida)),0);
+   const rows=1+cuenta.cuotas.length+pagos.length+supplemental+
+    Number(Boolean(liquidacion))+Number(Boolean(liquidacion?.devolucion_fecha));
+   await auditReportExport('cuenta_individual',url.searchParams,session,rows,[],corte,accountExport[1]);
+   return json(res,200,{ok:true,...report});
+  }
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
