@@ -141,6 +141,21 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
 },async()=>{
   const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
   try {
+    const schemaInventory=require('node:fs').readFileSync(
+      require('node:path').join(__dirname,'../docs/COTEJO-ESQUEMA-0052-0076.sql'),'utf8');
+    const readInventory=async()=>{
+      const client=await pool.connect();
+      try {
+        await client.query('begin read only');
+        return (await client.query(schemaInventory)).rows;
+      } finally {
+        try { await client.query('rollback'); }
+        finally { client.release(); }
+      }
+    };
+    const initialInventory=await readInventory();
+    assert.equal(new Set(initialInventory.map(row=>row.version)).size,25);
+    assert.ok(initialInventory.every(row=>!row.presente));
     db.__test.setPool(pool);
     await seedStudentDemo(pool,{withDeparture:true});
     const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
@@ -175,6 +190,8 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
     await pool.migrate();
+    const finalInventory=await readInventory();
+    assert.deepEqual(finalInventory,initialInventory.map(row=>({...row,presente:true})));
     const {rows:[migratedLiquidation]}=await pool.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id]);
     assert.deepEqual(migratedLiquidation,{
       ...oldLiquidation,salida_al_preparar:null,dias_hasta_salida_al_preparar:null
