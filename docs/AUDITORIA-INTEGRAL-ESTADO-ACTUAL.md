@@ -38,7 +38,7 @@ La web pública, el panel y el portal comparten un backend Node y una base Postg
 
 | Documento | Disponibilidad y revisión | Información incorporada o pendiente |
 |---|---|---|
-| Contrato Belgrano 51826, Excel numeración y Excel de cuenta grupal | Originales localizados en una carpeta de trabajo del 04/12 | Numeración y cuenta revisadas en lectura. Falta cotejar cláusulas del PDF y movimientos contra un respaldo autorizado. |
+| Contrato Belgrano 51826, Excel numeración y Excel de cuenta grupal | Originales localizados en una carpeta de trabajo del 04/12 | Numeración, cuenta y dos páginas del contrato cotejadas. Falta el dorso de condiciones generales y contrastar movimientos contra un respaldo autorizado. |
 | Ejemplo de chequera | Se ubicaron el generador y pruebas del repo, sin identificar el original | Layout y reglas históricas pendientes de comparación. |
 | Word de cancelación | Sin localizar bajo los nombres buscados | Sin verificación de retenciones ni plazos contractuales. |
 | Fotos del proceso manuscrito, ficha de adhesión y captura del sistema previo | Sin original de trabajo confirmado en esta revisión | La conversación contiene fotos de ficha médica, con alcance distinto. Sin atribuir reglas de adhesión a esas fotos. |
@@ -1071,3 +1071,18 @@ Se leyeron los Excel originales de la carpeta de trabajo del 04/12 sin modificar
 - **Numeración.** Las 16 hojas, de 2013 a 2028, tienen 1.574 filas numeradas y 1.569 códigos distintos. Los cinco códigos repetidos aparecen en 2023, 2024, 2025 y 2026 y requieren revisión. El código grupal 51826 aparece una vez en 2026. Las series recientes suben de cien en cien y conservan el sufijo de la hoja. Los rangos observados son 50126–55826 para 2026, 60127–67327 para 2027 y 70128–71728 para 2028. El máximo de una hoja describe el archivo. Queda por confirmar cuál es la serie vigente y su próximo número.
 - **Cuenta grupal 51826.** Hay 33 contratos individuales distintos. Sumando las filas de detalle, el importe contratado es 41.216.822,00, los pagos 34.058.456,00 y la deuda total 7.158.366,00. Cada fila cumple importe menos pagos igual a deuda. La deuda vencida suma 5.573.986,00 y la columna de cuotas vencidas suma 132. La fila de totales del archivo figura en cero en las columnas monetarias, por lo que se usó el detalle. Faltan los movimientos individuales para contrastar fechas, medios y anulaciones.
 - **Migración local 0070.** Agrega un incremento configurable a la serie grupal. Los correlativos de cliente y contrato individual conservan el paso uno. El circuito ficticio comprueba que dos altas simultáneas con paso cien conservan el sufijo y que una colisión mantiene el próximo número intacto. La actualización de una copia desde 0051 comprueba que una serie existente conserva su valor y recibe paso uno por defecto. D-04 y la conciliación de saldos operativos siguen pendientes.
+
+
+### Cotejo del contrato Belgrano 51826 con sus dos planillas
+
+Se revisaron las dos páginas escaneadas del contrato, la hoja 2026 del libro de numeración y las 33 filas del estado de cuenta grupal. Se omitieron los datos personales y las firmas.
+
+| Fuente | Dato comprobado | Consecuencia |
+|---|---|---|
+| PDF, pág. 1, carátula y salida | Número 51826, firma fechada el 11/04/2025, temporada 2026, Villa Carlos Paz, cinco noches y 40 pasajeros estimados. Se lee diciembre en la salida. | En este caso el sufijo 26 coincide con la temporada de viaje. La fecha de firma corresponde al año anterior. |
+| Libro de numeración, hoja 2026, fila 19 | El mismo número figura con octubre/noviembre y cinco noches. | La fecha de salida requiere confirmación documental. La diferencia afecta también el corte de liberados. |
+| PDF, pág. 2, observaciones | Contado de 899.990,00, 10 cuotas de 114.990,00 y 20 cuotas de 63.390,00. Los totales son 899.990,00, 1.149.900,00 y 1.267.800,00. | El precio impreso coincide con el total del plan de 20 cuotas. La hoja grupal contiene cinco cuentas por el importe de contado, cinco por el de 10 cuotas y doce por el de 20. Los importes de otras once cuentas requieren cotejo individual. Conservar el importe de cada cuenta. |
+| PDF, pág. 2, otros servicios | Un liberado cada diez pasajeros con pago completo y cuotas al día 60 días antes de la salida. | El dato respalda una regla por contrato. El cálculo requiere confirmar la salida y cotejar quién reúne las condiciones. |
+| PDF, págs. 1–2 | El texto remite al dorso de condiciones generales. Las páginas disponibles no incluyen ese dorso. | Sigue pendiente obtener las condiciones de cancelación y devolución del expediente. |
+
+El contrato firmado, el padrón y la cuenta grupal tienen propósitos distintos. Los 40 pasajeros son un estimado contractual y los 33 son las cuentas incluidas en el archivo disponible. Esto deja pendientes D-04, L-04, L-07, L-09 y la conciliación operativa de los 11 importes que difieren de las opciones impresas. No se cargaron esas condiciones en una cuenta real.
