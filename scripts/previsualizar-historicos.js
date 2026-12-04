@@ -805,7 +805,9 @@ async function main(){
       throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
-    reportResult(diagnoseInput(()=>previewGroupedStatement(xlsx.readFile(file),xlsx,backup),output),output);
+    const report=diagnoseInput(()=>previewGroupedStatement(xlsx.readFile(file),xlsx,backup),output);
+    reportResult(report,output);
+    if(report.estado==='requiere_revision') process.exitCode=1;
     return;
   }
   if(mode==='--padron') {

@@ -38,6 +38,44 @@ test('el estado grupal coteja sumas, prefijo y duplicados sin devolver datos de 
   assert.doesNotMatch(JSON.stringify(report),/Identidad ficticia|51826-01|99999-04/);
 });
 
+test('la CLI conserva las filas del estado grupal y guarda únicamente el diagnóstico agregado', {
+  skip:!process.env.EAA_XLSX_PATH
+},t=>{
+  const fs=require('node:fs');
+  const os=require('node:os');
+  const path=require('node:path');
+  const {spawnSync}=require('node:child_process');
+  const lib=require(process.env.EAA_XLSX_PATH);
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-estado-grupal-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  const source=path.join(directory,'cuenta.xlsx');
+  const output=path.join(directory,'informe.json');
+  const workbook=lib.utils.book_new();
+  lib.utils.book_append_sheet(workbook,lib.utils.aoa_to_sheet([
+    ['Contrato|Numero','Contrato|PAX|Apellido y Nombre','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],
+    ['', '', 0, 0, 0, 0],
+    [],
+    ['51826-01','Pasajero ficticio reservado',100,20,80,30],
+    ['51826-02','Pasajero ficticio reservado',100,40,60,-10]
+  ]),'Cuenta');
+  lib.writeFile(workbook,source);
+  const original=fs.readFileSync(source);
+  const cli=path.join(__dirname,'previsualizar-historicos.js');
+  const run=spawnSync(process.execPath,[cli,source,'--estado-grupal','51826','--informe',output],{
+    encoding:'utf8',timeout:30000
+  });
+  assert.equal(run.status,1,run.stderr);
+  const saved=fs.readFileSync(output,'utf8');
+  assert.equal(saved,run.stdout);
+  const report=JSON.parse(saved);
+  assert.equal(report.filas_con_importes,2);
+  assert.equal(report.totales_centavos.vencido,'2000');
+  assert.deepEqual(report.vencimientos_centavos,{positivos:'3000',negativos_absolutos:'1000'});
+  assert.deepEqual(report.observaciones.map(row=>row.fila),[2]);
+  assert.doesNotMatch(saved,/Pasajero ficticio reservado|51826-0[12]/);
+  assert.deepEqual(fs.readFileSync(source),original);
+});
+
 test('la plantilla vacía se distingue de una previsualización con cuentas',()=>{
   const input=workbook();
   for(const sheet of Object.values(input.Sheets)) sheet.splice(1);
