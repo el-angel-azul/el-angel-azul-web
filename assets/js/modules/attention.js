@@ -152,7 +152,9 @@
           <td>${esc(states[row.estado_mora] || 'Cuotas vencidas')}
             ${row.proxima_suspension?`<small>Suspensión prevista el ${date(row.proxima_suspension)} si la cuota sigue impaga</small>`:''}
             ${row.ultimo_incumplimiento?`<small>Último incumplimiento el ${date(row.ultimo_incumplimiento)}</small>`:''}</td>
-          <td>${money(row.vencido_centavos)}<small>${row.cuotas_vencidas} ${row.cuotas_vencidas===1?'cuota':'cuotas'}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos)} sin imputar`:''}</small></td>
+          <td>${money(row.vencido_centavos,row.moneda)}<small>${row.cuotas_vencidas} ${row.cuotas_vencidas===1?'cuota':'cuotas'}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos,row.moneda)} sin imputar`:''}</small>
+            ${row.cuota_vencida_mas_antigua?`<small>Cuota más antigua · Primer vencimiento: ${date(row.cuota_vencida_mas_antigua.primero)}</small>
+              ${row.cuota_vencida_mas_antigua.segundo?`<small>Segundo vencimiento pactado: ${date(row.cuota_vencida_mas_antigua.segundo)} · ${money(row.cuota_vencida_mas_antigua.segundo_importe_centavos,row.moneda)}</small>`:''}`:''}</td>
           <td>${row.ultimo_seguimiento?date(row.ultimo_seguimiento):'Sin notas presenciales'}</td>
           <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a>
             <small><a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">Ver o anotar seguimiento</a></small></td></tr>`);

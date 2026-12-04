@@ -45,6 +45,9 @@ async function run(){
     const row=page.getByRole('row').filter({hasText:'Bruno'});
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     await row.getByText('1 cuota',{exact:true}).waitFor();
+    const debtCell=row.getByRole('cell').filter({hasText:'Primer vencimiento:'});
+    await debtCell.getByText(/Segundo vencimiento pactado: .*268[.\s]000/).waitFor();
+    assert.match(await debtCell.innerText(),/^\$\s*248[.\s]000/);
     await row.getByRole('link',{name:'Ver o anotar seguimiento'}).click();
     await page.getByRole('link',{name:'Documentación',exact:true}).click();
     const requirements=page.locator('[data-at-document-requirements]');

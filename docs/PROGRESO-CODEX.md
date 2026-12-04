@@ -371,3 +371,11 @@ pantalla retira los datos de la comprobación anterior y permite reintentar.
 Chrome comprobó la recuperación de cuentas y conteos tras el fallo,
 además de los 81 casos de la suite del panel. A-09 sigue parcial mientras
 queden ajustes administrativos pendientes.
+
+### Vencimientos en Seguimiento de mora
+
+Atención ve ambas fechas de la cuota impaga más antigua en el listado.
+Chrome comprobó que se muestran $268.000 como segundo importe pactado y
+$248.000 como saldo vencido del ejemplo. PostgreSQL temporal conservó la
+suspensión a diez días hábiles y la rehabilitación de Caja. J-02 sigue
+parcial por la definición comercial pendiente del devengamiento.
