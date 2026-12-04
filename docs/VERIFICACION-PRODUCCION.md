@@ -78,3 +78,9 @@ introducidas en esa copia: un índice eliminado, una restricción retirada
 y RLS deshabilitado. Queda cotejar las definiciones de las políticas,
 los privilegios, las transformaciones y el registro de migraciones.
 La consulta del inventario completo en el proyecto oficial está pendiente.
+
+La pantalla de políticas mostró RLS habilitado y Data API deshabilitada
+para `contingentes`, `pasajeros`, `cuentas_pasajeros`, `cuotas_pasajeros`,
+`liquidaciones_baja` y `admin_usuarios`. El indicador «Disabled» en la
+tabla de metadatos corresponde a Realtime. Esta lectura no comprueba los
+privilegios del usuario efectivo de Hostinger.
