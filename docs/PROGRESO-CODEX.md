@@ -432,3 +432,12 @@ operador, la fecha y el vínculo a la nota. Chrome y PostgreSQL temporal
 comprobaron que el recordatorio sale de pendientes, aparece en Realizados
 y conserva su estado después de recargar. El contador de vencidos y del día
 excluye los completados. J-06 sigue parcial por los avisos automáticos.
+
+### Cuotas saldadas y rehabilitación en Atención
+
+El conteo de cuentas con cuotas vencidas ahora incluye solo pasajeros
+activos. En el seguimiento, una cuenta sin cuotas vencidas que aún
+requiere intervención indica «Rehabilitación pendiente de Caja».
+Chrome y PostgreSQL temporal verificaron el pago de la cuota vencida,
+el cambio de estado y la reversión del cobro ficticio. Se amplió la
+evidencia de J-08; los avisos automáticos siguen pendientes.

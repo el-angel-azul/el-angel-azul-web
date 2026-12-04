@@ -42,6 +42,10 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.deepEqual((await accounts.summary(pax[0],'2024-06-19')).mora,{
       estado:'sin_regla',vencido_centavos:'10000',proxima_suspension:null
     });
+    assert.equal((await attention.overview()).cuentas_con_vencidas,2);
+    await pool.query("update pasajeros set estado='pendiente' where id=$1",[pax[1]]);
+    assert.equal((await attention.overview()).cuentas_con_vencidas,1);
+    await pool.query("update pasajeros set estado='activo' where id=$1",[pax[1]]);
     const beforePolicy=(await inspectDeparture()).find(row=>row.id===pax[0]);
     assert.equal(beforePolicy.control,'requiere_revision');
     assert.equal(beforePolicy.estado_financiero,'sin_regla');

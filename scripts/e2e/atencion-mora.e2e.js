@@ -130,6 +130,24 @@ async function run(){
     const history=chequera.getByRole('row').filter({hasText:'Rehabilitación ficticia anterior'});
     await history.getByText('caja1',{exact:true}).waitFor();
     assert.equal(await history.count(),1);
+    const accountPath=page.url();
+    const accounts=require('../../lib/student-accounts');
+    const ledger=require('../../lib/payments-ledger');
+    const overdue=(await accounts.summary(id)).cuotas.find(q=>q.estado==='vencida');
+    const {pago}=await ledger.create({
+      id:require('node:crypto').randomUUID(),pasajeroId:id,fecha:today,monto:'248000',
+      medio:'efectivo',concepto:'Pago ficticio de cuota vencida'
+    },'admin');
+    await accounts.allocate({
+      id:require('node:crypto').randomUUID(),pagoId:pago.id,cuotaId:overdue.id,monto:'248000'
+    },'admin');
+    await page.goto(origin+'/admin/#/admin/atencion?vista=mora&q=Bruno');
+    assert.equal((await accounts.summary(id)).mora.estado,'pendiente_rehabilitacion');
+    await row.getByRole('cell',{name:/Rehabilitación pendiente de Caja/}).waitFor();
+    await row.getByText('Cuotas vencidas saldadas',{exact:true}).waitFor();
+    assert.equal(await row.getByText(/Segundo vencimiento pactado/).count(),0);
+    await ledger.annul(pago.id,{version:pago._version,motivo:'Anulación de pago ficticio'},'admin');
+    await page.goto(accountPath);
     await pool.query('delete from reglas_mora_contrato');
     await page.reload();
     await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();
