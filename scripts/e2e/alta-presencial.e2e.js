@@ -911,7 +911,25 @@ async function run(){
     const {registro:emptyDeparture}=await postAcademic('/contingentes',{
       ...draft,id:randomUUID(),nombre:'Salida cerrada sin grupos'
     },201);
-    await postAcademic('/contingentes/'+emptyDeparture.id+'/cierre',{confirmado:true});
+    const emptyClose='/contingentes/'+emptyDeparture.id+'/cierre';
+    const [firstClose,secondClose]=await Promise.all([
+      postAcademic(emptyClose,{confirmado:true}),postAcademic(emptyClose,{confirmado:true})
+    ]);
+    assert.ok(firstClose.cerrado_at);
+    assert.deepEqual(secondClose,firstClose);
+    const {rows:[emptyAudit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='cerrar_viaje'`,[emptyDeparture.id]);
+    assert.equal(emptyAudit.n,1);
+    const {rows:[traditional]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado)
+      values('turismo','Destino ficticio tradicional','Producto ficticio tradicional','activo') returning id`);
+    const {rows:[traditionalDeparture]}=await pool.query(`insert into contingentes
+      (viaje_id,nombre,fecha_salida,fecha_regreso,activo)
+      values($1,'Salida tradicional ficticia',$2,$3,true) returning id`,
+    [traditional.id,draft.fechaSalida,draft.fechaRegreso]);
+    await postAcademic('/contingentes/'+traditionalDeparture.id+'/cierre',{confirmado:true},404);
+    const {rows:[traditionalState]}=await pool.query('select activo,cerrado_at from contingentes where id=$1',
+      [traditionalDeparture.id]);
+    assert.deepEqual(traditionalState,{activo:true,cerrado_at:null});
     await postAcademic(groupPath,{...linkChange,contingentes:[departure.id,emptyDeparture.id]},409);
     const retainedGroup=(await getAcademic()).grupos.find(row=>row.id===group.id);
     assert.deepEqual(retainedGroup.contingentes,[departure.id]);

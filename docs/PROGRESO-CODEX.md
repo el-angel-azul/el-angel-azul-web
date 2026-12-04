@@ -1330,3 +1330,10 @@ La API rechaza agregar o quitar vínculos en salidas cerradas. El panel
 muestra los vínculos existentes como seleccionados y bloqueados. El
 circuito ficticio aprobó los 5 casos y Operaciones aprobó los 4 casos
 en Chromium y PostgreSQL temporal.
+
+### Cierre simultáneo y separación por unidad
+
+El cierre usa la misma selección de salidas estudiantiles y mixtas que
+Operaciones. Con PostgreSQL temporal, dos solicitudes simultáneas
+devolvieron el mismo cierre y dejaron un solo evento de auditoría. Una
+salida tradicional recibió 404 y conservó su estado activo.
