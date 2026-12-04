@@ -271,6 +271,18 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
       {moneda:'USD',cierres:22,sobrante:'0',faltante:'0'}
     ]);
     assert.deepEqual(first.correcciones,[]);
+    const legacyArqueo={ingresos:null,egresos:null,devoluciones:null,diferencia:null};
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2027-08-03 14:00Z','ficticio','{}','2027-08-03 15:00Z','ficticio',$1::jsonb)`,
+      [JSON.stringify(legacyArqueo)]);
+    const legacyReport=await call(cierres+'?desde=2027-08-03&hasta=2027-08-03');
+    assert.equal(legacyReport.status,200);
+    const archived=await legacyReport.json();
+    assert.equal(archived.cierres.length,1);
+    assert.deepEqual(archived.cierres[0].arqueo,legacyArqueo);
+    assert.deepEqual(archived.resumen,[]);
+    assert.deepEqual(archived.ingresosPorUnidad,[]);
+    assert.deepEqual(archived.arqueos,[]);
     const allClosings = await (await call(cierres)).json();
     assert.ok(allClosings.correcciones.some(row=>row.cantidad===1&&row.centavos==='5001'));
     assert.deepEqual(first.resumen.find(row=>row.medio==='qr'),{
