@@ -67,7 +67,7 @@ async function readSheets(files,limits) {
   return wire;
 }
 
-async function readRevisions(files) {
+async function readJSON(files,kind='historia') {
   if(files.length!==1||!/\.json$/i.test(files[0].name)||files[0].size<1||files[0].size>8*1024*1024) {
     throw new Error('Elegí un solo archivo JSON de hasta 8 MiB.');
   }
@@ -76,7 +76,7 @@ async function readRevisions(files) {
     const history=JSON.parse(source);
     if(!history||typeof history!=='object'||Array.isArray(history)) throw new Error();
     return history;
-  } catch {throw new Error('La historia debe ser un archivo JSON UTF-8 válido. Revisá el archivo y volvé a intentar.');}
+  } catch {throw new Error((kind==='contrato'?'El contrato':'La historia')+' debe ser un archivo JSON UTF-8 válido. Revisá el archivo y volvé a intentar.');}
 }
 
 export async function mountHistoricalImport(root) {
@@ -97,7 +97,7 @@ export async function mountHistoricalImport(root) {
     <div class="admin-payment-actions"><button type="button" class="admin-secondary-action" data-import-template>Descargar plantilla Excel</button>${config.paqueteCompleto?'<button type="button" class="admin-secondary-action" data-import-export>Descargar copia local con documentos</button>':''}<a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria&entidad=importaciones_locales&accion=aplicar">Ver lotes aplicados</a></div>
     <form data-import-form><fieldset ${config.disponible?'':'disabled'}>
       <div class="admin-account-form-grid">
-        ${config.revisiones?'<label>Tipo de importación<select name="tipo"><option value="cuentas">Cuentas (Excel o CSV)</option><option value="revisiones">Revisiones (JSON)</option></select></label>':''}
+        ${config.revisiones||config.contratos?`<label>Tipo de importación<select name="tipo"><option value="cuentas">Cuentas (Excel o CSV)</option>${config.revisiones?'<option value="revisiones">Revisiones (JSON)</option>':''}${config.contratos?'<option value="contrato">Contrato histórico (JSON)</option>':''}</select></label>`:''}
         <label>Identificador de lote<input name="lote" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" placeholder="ensayo-local-01"></label>
         <label><span data-import-source-label>Planilla histórica</span><input name="planilla" type="file" accept=".xlsx,.xls,.csv" multiple required></label>
         <label>Copia PGlite opcional<input name="copia" type="file" accept=".gz,.tar.gz,.eaa-local.gz"></label>
@@ -110,6 +110,7 @@ export async function mountHistoricalImport(root) {
       <label class="admin-import-optin"><input name="crearPlanesHistoricos" type="checkbox"><span>Crear planes históricos separados solo en la copia del ensayo</span></label>
       <p>Solo para pasajeros existentes sin historial financiero. Completá plan_historico con nombre, versión, moneda ARS, condiciones, fuente, referencia y plan_actual_id; informá total_personalizado y el concepto de cada cuota. Se conserva el plan anterior. El plan histórico queda fuera de la oferta comercial. Las altas de pasajeros y de planes se ensayan por separado.</p></div>
       <p data-import-revisions-help hidden>La historia JSON requiere un pasajero existente sin historial financiero previo, sus revisiones consecutivas, cuotas, cobros y autorizaciones documentadas. Se ensaya en otra copia; no se generan identidades ni números comerciales.</p>
+      <p data-import-contract-help hidden>El grupo y producto deben existir y coincidir con las fechas del contrato. El JSON incluye suscriptores, planes, servicios, condiciones y procedencia explícitos. La inscripción queda cerrada; este ensayo no registra una firma ni acredita el cotejo del PDF original.</p>
       <div class="admin-payment-actions"><button type="submit" class="admin-primary-action">Ensayar en una copia</button></div>
     </fieldset></form><p data-import-status role="status"></p><div data-import-results></div><section data-import-success hidden></section>`;
   const status=root.querySelector('[data-import-status]'),results=root.querySelector('[data-import-results]');
@@ -138,33 +139,34 @@ export async function mountHistoricalImport(root) {
   for(const [selected,other] of [['crearPasajeros','crearPlanesHistoricos'],['crearPlanesHistoricos','crearPasajeros']]) {
     form.elements[selected].addEventListener('change',()=>{if(form.elements[selected].checked) form.elements[other].checked=false;});
   }
-  const mode=()=>config.revisiones&&form.elements.tipo?.value==='revisiones';
+  const mode=()=>config.contratos&&form.elements.tipo?.value==='contrato'?'contrato':config.revisiones&&form.elements.tipo?.value==='revisiones'?'revisiones':'cuentas';
   const sourceHelp=root.querySelector('[data-import-source-help]');
   const defaultHelp=sourceHelp.textContent;
   form.elements.tipo?.addEventListener('change',()=>{
-    const revisions=mode();
+    const kind=mode(),json=kind!=='cuentas';
     form.elements.planilla.value='';
-    form.elements.planilla.accept=revisions?'.json':'.xlsx,.xls,.csv';
-    form.elements.planilla.multiple=!revisions;
-    root.querySelector('[data-import-source-label]').textContent=revisions?'Historia de revisiones JSON':'Planilla histórica';
-    sourceHelp.textContent=revisions?'Elegí un archivo JSON UTF-8 de hasta 8 MiB. La copia opcional admite hasta 16 MiB.':defaultHelp;
-    root.querySelector('[data-import-legacy]').hidden=revisions;
-    root.querySelector('[data-import-revisions-help]').hidden=!revisions;
-    for(const field of ['crearPasajeros','crearPlanesHistoricos']) form.elements[field].disabled=revisions;
+    form.elements.planilla.accept=json?'.json':'.xlsx,.xls,.csv';
+    form.elements.planilla.multiple=!json;
+    root.querySelector('[data-import-source-label]').textContent=kind==='contrato'?'Contrato histórico JSON':json?'Historia de revisiones JSON':'Planilla histórica';
+    sourceHelp.textContent=json?'Elegí un archivo JSON UTF-8 de hasta 8 MiB. La copia opcional admite hasta 16 MiB.':defaultHelp;
+    root.querySelector('[data-import-legacy]').hidden=json;
+    root.querySelector('[data-import-revisions-help]').hidden=kind!=='revisiones';
+    root.querySelector('[data-import-contract-help]').hidden=kind!=='contrato';
+    for(const field of ['crearPasajeros','crearPlanesHistoricos']) form.elements[field].disabled=json;
   });
   let running=false;
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(running||!config.disponible||!active()) return;
-    running=true;results.replaceChildren();status.textContent=mode()?'Preparando la historia y la copia del ensayo…':'Preparando la planilla y la copia del ensayo…';
+    running=true;results.replaceChildren();status.textContent=mode()==='cuentas'?'Preparando la planilla y la copia del ensayo…':'Preparando el JSON y la copia del ensayo…';
     const fieldset=form.querySelector('fieldset');
     const files=[...form.elements.planilla.files],backup=form.elements.copia.files[0],lote=form.elements.lote.value;
-    const revisions=mode();
-    const crearPasajeros=!revisions&&form.elements.crearPasajeros.checked;
-    const crearPlanesHistoricos=!revisions&&form.elements.crearPlanesHistoricos.checked;
+    const kind=mode(),revisions=kind==='revisiones',contract=kind==='contrato',json=kind!=='cuentas';
+    const crearPasajeros=!json&&form.elements.crearPasajeros.checked;
+    const crearPlanesHistoricos=!json&&form.elements.crearPlanesHistoricos.checked;
     fieldset.disabled=true;
     try {
-      const source=revisions?{historia:await readRevisions(files)}:{hojas:await readSheets(files,config.limites)};
+      const source=json?{[contract?'contrato':'historia']:await readJSON(files,contract?'contrato':'historia')}:{hojas:await readSheets(files,config.limites)};
       if(!active()) return;
       if(backup&&backup.size>config.limites.copia) throw new Error('La copia supera los 16 MiB permitidos.');
       const copyKey=backup?.name.endsWith('.eaa-local.gz')?'paqueteBase64':'copiaBase64';
@@ -175,7 +177,7 @@ export async function mountHistoricalImport(root) {
       }
       if(!active()) return;
       status.textContent='Ensayando la aplicación y conciliando los resultados…';
-      const endpoint=revisions?'/api/admin/importaciones/local/revisiones':'/api/admin/importaciones/local/ensayar';
+      const endpoint=contract?'/api/admin/importaciones/local/contratos':revisions?'/api/admin/importaciones/local/revisiones':'/api/admin/importaciones/local/ensayar';
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body});
       if(!active()) return;
       const data=await response.json();
@@ -191,10 +193,12 @@ export async function mountHistoricalImport(root) {
       if(data.ok&&(copiaBase64||paqueteBase64)) {
         success.hidden=false;
         const verifiedCount=value=>Number.isSafeInteger(value)&&value>=0?String(value):'Sin verificar';
-        const counters=revisions?[['Revisiones',data.revisiones],['Cuotas',data.cuotas],['Cobros',data.cobros],['Autorizaciones',data.autorizaciones]]:null;
+        const counters=contract?[['Contratos',data.contratos],['Planes',data.planes],['Suscriptores',data.suscriptores]]:revisions?[['Revisiones',data.revisiones],['Cuotas',data.cuotas],['Cobros',data.cobros],['Autorizaciones',data.autorizaciones]]:null;
+        const signatureStatus=data.firma_pendiente===true?'Firma documental pendiente. Este ensayo no registra una firma.':data.firma_pendiente===false?'La copia conserva una firma registrada por el circuito habitual del contrato.':'Firma documental sin verificar.';
+        const sourceStatus=data.fuente_documental_cotejada===false?'La fuente documental todavía no fue cotejada. Revisá el original por el circuito habitual antes de habilitar el contrato.':'Cotejo de la fuente documental sin verificar.';
         success.innerHTML=`<h3>Último ensayo conciliado</h3><p>Lote ${escape(lote)}</p>
           ${data.reaplicado?'<p>El mismo lote ya estaba aplicado. Se confirmó la conciliación de esa copia.</p>':''}
-          ${revisions?`<dl class="admin-account-totals">${counters.map(([label,value])=>`<div><dt>${label}</dt><dd>${verifiedCount(value)}</dd></div>`).join('')}</dl><p>La historia se reconstruyó en otra copia. La base abierta conserva sus datos.</p>`:`<dl class="admin-account-totals"><div><dt>Cuentas</dt><dd>${Number(data.cuentas)||0}</dd></div><div><dt>Cuotas</dt><dd>${Number(data.cuotas)||0}</dd></div><div><dt>Cobros</dt><dd>${Number(data.cobros)||0}</dd></div></dl>`}
+          ${json?`<dl class="admin-account-totals">${counters.map(([label,value])=>`<div><dt>${label}</dt><dd>${verifiedCount(value)}</dd></div>`).join('')}</dl>${contract?`<p>${escape(signatureStatus)}</p><p>${escape(sourceStatus)}</p><p>El contrato importado conserva la inscripción cerrada.</p>`:'<p>La historia se reconstruyó en otra copia. La base abierta conserva sus datos.</p>'}`:`<dl class="admin-account-totals"><div><dt>Cuentas</dt><dd>${Number(data.cuentas)||0}</dd></div><div><dt>Cuotas</dt><dd>${Number(data.cuotas)||0}</dd></div><div><dt>Cobros</dt><dd>${Number(data.cobros)||0}</dd></div></dl>`}
           ${crearPasajeros?`<p>Altas del lote en la copia — Personas creadas: ${Number(data.personas_creadas)||0} · Pasajeros vinculados: ${Number(data.vinculos_creados)||0}. La base abierta sigue intacta.</p>`:''}
           ${crearPlanesHistoricos?`<p>Planes históricos creados en la copia: ${Number(data.planes_historicos_creados)||0}. Los planes anteriores y la base abierta siguen intactos.</p>`:''}
           <div class="admin-payment-actions"><button type="button" class="admin-primary-action" data-import-copy>Descargar copia del ensayo</button></div>`;
