@@ -104,11 +104,18 @@ export async function mountPortfolio(root,params) {
       ${data.filas.some(row=>BigInt(row.pendiente_acreditar||0)>0n)?'<p>El total cobrado incluye transferencias registradas cuya acreditación todavía está pendiente. <a href="#/admin/caja?panel=transferencias">Abrir conciliaciones en Caja</a></p>':''}
       ${monthlyForecast(data.proyeccionMensual||[])}
       ${data.proyeccionMensual?.length?'<button type="button" class="admin-secondary-action" data-export-forecast>Exportar próximos vencimientos en CSV</button>':''}
+      ${(data.anulaciones?.length||data.anulacionesSinFecha?.length)?'<button type="button" class="admin-secondary-action" data-export-reversals>Exportar detalle de anulaciones en CSV</button>':''}
       ${data.anulaciones?.length?`<h2>Anulaciones registradas en el período</h2>
-        <button type="button" class="admin-secondary-action" data-export-reversals>Exportar detalle de anulaciones en CSV</button>
         <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Anulaciones por contrato">
           <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cobros anulados</th><th scope="col">Importe anulado</th></tr></thead>
           <tbody>${data.anulaciones.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td>
+            <td>${row.cantidad}</td><td>${money(row.monto,row.moneda)}</td></tr>`).join('')}</tbody>
+        </table></div>`:''}
+      ${data.anulacionesSinFecha?.length?`<h2>Cobros anulados sin fecha de anulación</h2>
+        <p>Este listado usa la fecha del cobro original como filtro.</p>
+        <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cobros anulados sin fecha de anulación">
+          <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cobros anulados</th><th scope="col">Importe anulado</th></tr></thead>
+          <tbody>${data.anulacionesSinFecha.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td>
             <td>${row.cantidad}</td><td>${money(row.monto,row.moneda)}</td></tr>`).join('')}</tbody>
         </table></div>`:''}
       <h2>Refinanciaciones, devoluciones y liberados</h2>
@@ -161,7 +168,7 @@ export async function mountPortfolio(root,params) {
         ['Contrato','ID del cobro','Fecha del cobro','Fecha de anulación','Acción','Moneda','Importe anulado',
           'Moneda recibida','Importe recibido','Cotización aplicada'],
         ...report.detalleAnulaciones.map(row=>[csvText(row.codigo_contrato),csvText(row.pago_id),
-          row.fecha_cobro,row.fecha_anulacion,row.accion==='anular'?'Anulación':'Corrección de caja cerrada',
+          row.fecha_cobro,row.fecha_anulacion,row.accion==='corregir_cobro_cerrado'?'Corrección de caja cerrada':'Anulación',
           csvText(row.moneda),csvMoney(row.monto),csvText(row.moneda_recibida),
           row.recibido_centavos==null?'':csvMoney(row.recibido_centavos),csvExchangeRate(row.cotizacion_micros)])
       ]);

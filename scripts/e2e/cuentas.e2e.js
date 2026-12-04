@@ -561,5 +561,30 @@ async function seed(context){
   await table.getByRole('row').filter({hasText:'CUENTAS-UI-001'}).getByText('ARS 17,25',{exact:true}).waitFor();
   assert.equal(await pending.count(),0);
  });
+ await caso('Cartera identifica anulaciones sin fecha sin mezclarlas con el total del período',async()=>{
+  const paymentId=require('node:crypto').randomUUID();
+  const date=`${testYear}-01-22`;
+  await pool.query(`insert into pagos_manuales
+    (id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username,estado,anulado_por,motivo_anulacion)
+    select $1,id,$2,1250,'efectivo','Cobro histórico ficticio','importacion_historica_local',
+      'anulado','importacion_historica_local','Anulado en la fuente ficticia'
+    from pasajeros where legacy_id=$3`,[paymentId,date,paxId]);
+  await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
+   informe:'cartera',q:'CUENTAS-UI-001',desde:date,hasta:date
+  }));
+  const historical=page.getByRole('table',{name:'Cobros anulados sin fecha de anulación'});
+  await historical.getByRole('cell',{name:'ARS 12,50',exact:true}).waitFor();
+  assert.equal(await page.getByRole('table',{name:'Anulaciones por contrato',exact:true}).count(),0);
+  const ready=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar detalle de anulaciones en CSV',exact:true}).click();
+  const csv=fs.readFileSync(await (await ready).path(),'utf8');
+  assert.ok(csv.includes(`"CUENTAS-UI-001";"${paymentId}";"${date}";"";"Anulación";"ARS";"12,50"`));
+  const otherDate=`${testYear}-01-23`;
+  await page.getByLabel('Hasta',{exact:true}).fill(otherDate);
+  await page.getByLabel('Desde',{exact:true}).fill(otherDate);
+  await page.getByRole('button',{name:'Filtrar',exact:true}).click();
+  await historical.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('button',{name:'Exportar detalle de anulaciones en CSV'}).count(),0);
+ });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
