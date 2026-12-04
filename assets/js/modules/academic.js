@@ -424,11 +424,12 @@
 
   async function mountOperations(root,params,{canEdit=false,canClose=false}={}) {
     const calendarFilters=new URLSearchParams();
-    for (const key of ['q','estado','desde','hasta','colegio','temporada','alertas','offset']) {
+    for (const key of ['q','estado','desde','hasta','colegio','temporada','alertas','sin','offset']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
     const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
     const logisticsSections=new Map([['transporte','Transporte'],['hoteleria','Hotelería'],['coordinadores','Coordinadores']]);
+    const logisticsFields={transporte:'tiene_transporte',hoteleria:'tiene_hoteleria',coordinadores:'tiene_coordinadores'};
     if (['control','reporte'].includes(section)||logisticsSections.has(section)) calendarFilters.set('seccion',section);
     const departure=params.get('salida');
     if (departure) {
@@ -455,11 +456,12 @@
             label('Temporada',select('temporada',temporadas.map(row=>({id:String(row.anio),label:row.anio})),filters.get('temporada'),'Todas las temporadas','Temporada')):''}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
+          ${logisticsSections.has(section)?label('Solo salidas sin datos',`<input type="checkbox" name="sin" value="${section}" ${filters.get('sin')===section?'checked':''}>`):''}
           ${section==='reporte'?label('Solo salidas con alertas',`<input type="checkbox" name="alertas" aria-label="Solo salidas con alertas" value="1" ${filters.get('alertas')==='1'?'checked':''}>`):''}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
             ${section==='reporte'&&salidas.length?'<button class="admin-secondary-action" type="button" data-export-departures>Exportar salidas filtradas</button>':''}
-            ${['q','desde','hasta','colegio','temporada','alertas'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
+            ${['q','desde','hasta','colegio','temporada','alertas','sin'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
         ${section==='reporte'?'<p role="status" data-export-feedback></p>':''}
@@ -482,6 +484,7 @@
                 <div><dt>${filters.get('colegio')?'Pasajeros del colegio':'Ocupación'}</dt><dd>${row.activos} ${row.activos===1?'activo':'activos'}${filters.get('colegio')?'': ' · '+(row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas')}
                  ${!filters.get('colegio')&&row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
                 <div><dt>Documentación pendiente</dt><dd>${row.pendientes}</dd></div>
+                ${logisticsSections.has(section)?`<div><dt>${sectionTitle}</dt><dd>${row[logisticsFields[section]]?'Datos registrados':'Sin datos registrados'}</dd></div>`:''}
                 <div><dt>Logística</dt><dd>${escape(logisticsStatus[row.logistica])}</dd></div>
               </dl>
               <div class="academic-calendar-actions">

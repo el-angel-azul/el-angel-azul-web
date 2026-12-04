@@ -377,6 +377,13 @@ async function run(){
       await operations.getByRole('region',{name:'Logística vigente'}).waitFor();
       await operations.getByRole('link',{name:'Volver a salidas'}).click();
       await operations.getByRole('heading',{name:title,exact:true}).waitFor();
+      await row.getByText('Datos registrados',{exact:true}).waitFor();
+      await operations.getByLabel('Solo salidas sin datos').check();
+      await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
+      await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('sin')===section);
+      const incomplete=operations.locator('.academic-calendar-departure').filter({hasText:'Otra salida de prueba'});
+      await incomplete.getByText('Sin datos registrados',{exact:true}).waitFor();
+      await row.waitFor({state:"hidden"});
     }
     const {rows:[secondSchool]}=await pool.query("insert into colegios(nombre) values ('Otro colegio ficticio') returning id");
     await pool.query(`with datos as (

@@ -1174,3 +1174,12 @@ filtrados en CSV por paquete, destino y estado, con los totales de reservas
 y plazas. Chrome con PostgreSQL temporal verificó el archivo y su evento
 en Auditoría. El evento conserva los filtros de estado y paquete. El
 texto de búsqueda puede contener nombres o teléfonos y queda fuera.
+
+### Filtros de preparación logística
+
+Se adaptaron los filtros del PR #84 a la última revisión de logística de
+la rama local. Transporte, Hotelería y Coordinadores distinguen las
+salidas con datos registrados y permiten listar las que todavía no los
+tienen. El cálculo reconoce los datos estructurados y el texto de las
+revisiones anteriores. Chrome con PostgreSQL temporal comprobó los tres
+filtros y el regreso desde la ficha logística.
