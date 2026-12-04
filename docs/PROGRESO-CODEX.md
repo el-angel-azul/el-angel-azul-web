@@ -47,3 +47,12 @@ Los dos suscriptores, las tres opciones de financiación y sus cronogramas
 ya se guardan desde las rutas autenticadas en la misma prueba. El
 circuito pasó de nuevo. La numeración inicial sigue usando un correlativo
 ficticio, ya que en operación depende del Excel histórico.
+
+### Firma y habilitación en el mismo escenario
+
+La prueba genera un PDF ficticio y lo guarda en memoria. Rechaza
+registrarlo como contrato firmado antes de la aprobación, valida que
+repetir el registro no lo duplique y comprueba que conserva propuesta,
+producto, dos suscriptores y tres planes. Después vuelve a habilitar el
+mismo enlace de inscripción y recorre el alta, Caja y cierre de viaje.
+Chrome pasó la suite integrada.

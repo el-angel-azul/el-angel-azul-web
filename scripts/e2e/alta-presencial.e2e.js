@@ -29,9 +29,9 @@ async function run(){
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
     const setup=await browser.newContext();
     await setup.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
-    const post=async(path,data)=>{
+    const post=async(path,data,status=200)=>{
       const response=await setup.request.post(origin+path,{headers:{Origin:origin},data});
-      assert.equal(response.status(),200,await response.text());
+      assert.equal(response.status(),status,await response.text());
       return response.json();
     };
     const save=async(sheet,row)=>{
@@ -67,12 +67,50 @@ async function run(){
         {...terms,fecha_limite_pago:'2027-06-30'}),
       writePlanConditions:async(id,terms)=>(await post('/api/admin/finanzas/planes/'+id,terms)).plan
     });
-    await setup.close();
     await exerciseCommercial({
       pool,origin,browser,
       sellerPassword:process.env.EAA_AGENTE3_PASSWORD,
       adminPassword:process.env.EAA_ADMIN_PASSWORD
     });
+    await post('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD});
+    const enrollmentPath='/api/admin/inscripciones/contratos/'+created.contrato_id;
+    const enrollmentBefore=await setup.request.get(origin+enrollmentPath);
+    assert.equal(enrollmentBefore.status(),200);
+    const {contrato:enrollment}=await enrollmentBefore.json();
+    const paused=await post(enrollmentPath,{version:enrollment._version,abierta:false});
+    assert.equal(paused.contrato.enlace_habilitado,false);
+    const objects=new Map();
+    require('../../lib/documents').__test.setStorage({
+      configured:()=>true,put:async(key,bytes)=>objects.set(key,Buffer.from(bytes)),
+      get:async key=>objects.get(key),remove:async key=>objects.delete(key)
+    });
+    const contractPdf=await require('pdf-lib').PDFDocument.create();
+    contractPdf.addPage().drawText('Contrato firmado ficticio del grupo 66727');
+    const {documento}=await post('/api/admin/documentos/contratos/'+created.contrato_id,{
+      id:randomUUID(),nombre:'Contrato ficticio 66727.pdf',mime:'application/pdf',tipo:'contrato_firmado',
+      contenidoBase64:Buffer.from(await contractPdf.save()).toString('base64')
+    },201);
+    const signaturePath='/api/admin/atencion/contratos/'+created.contrato_id+'/firma';
+    const signature={documentoId:documento.id,fechaFirma:'2026-01-01',revision:1,confirmada:true,
+      servicios:'Transporte y alojamiento ficticios',condiciones:'Condiciones de la simulación integral'};
+    await post(signaturePath,signature,409);
+    await post('/api/admin/documentos/'+documento.id+'/revisar',{
+      version:documento._version,estado:'aprobado',visibleFamilia:false,observaciones:''
+    });
+    await post(signaturePath,signature,201);
+    await post(signaturePath,signature);
+    const {rows:[signedSnapshot]}=await pool.query(
+      'select datos from condiciones_contratos_firmados where contrato_id=$1',[created.contrato_id]
+    );
+    assert.equal(signedSnapshot.datos.viaje_id,productId);
+    assert.equal(signedSnapshot.datos.suscriptores.length,2);
+    assert.equal(signedSnapshot.datos.financiaciones.length,3);
+    assert.ok(signedSnapshot.datos.propuesta_id);
+    const enabled=await post(enrollmentPath,{version:paused.contrato._version,abierta:true});
+    assert.equal(enabled.contrato.enlace_habilitado,true);
+    assert.equal(enabled.contrato.inscripcion_codigo,created.inscripcion_codigo);
+    await setup.close();
+    console.log('ok | El contrato firmado conserva la propuesta, el producto, los suscriptores y sus tres planes');
     const context=await browser.newContext({viewport:{width:390,height:844}});
     await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
     const login=await context.request.post(origin+'/api/admin/login',{
