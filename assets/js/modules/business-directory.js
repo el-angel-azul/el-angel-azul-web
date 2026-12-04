@@ -7,6 +7,13 @@ const labels = {
   pendiente:'Pendiente', confirmada:'Confirmada', cancelada:'Cancelada', respondida:'Respondida', cerrada:'Cerrada'
 };
 const modules = {
+  salidas: {
+    title:'Próximas salidas', path:'/admin/turismo',
+    intro:'Consultá las próximas fechas del catálogo y las plazas de cada salida.',
+    columns:[['titulo','Paquete'],['destino','Destino'],['fecha_salida','Salida'],['fecha_regreso','Regreso'],
+      ['confirmadas','Plazas confirmadas'],['disponibles','Plazas restantes']],
+    states:['a_confirmar','disponible','sin_cupo']
+  },
   destinos: {
     title:'Destinos', path:'/admin/turismo',
     intro:'Consultá los destinos y abrí la disponibilidad de sus paquetes.',
@@ -96,7 +103,7 @@ export async function mountBusinessDirectory(root, kind, params) {
     intro:'Consultá la cantidad de reservas y plazas por paquete y estado.',
     columns:[['paquete','Paquete'],['reservas','Reservas'],['plazas','Plazas']]} : modules[kind];
   const endpoint = '/api'+config.path+'/'+kind;
-  const filters = Object.fromEntries(['q','estado','offset','destino'].filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
+  const filters = Object.fromEntries(['q','estado','offset','destino','paquete'].filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
   const href = values => '#'+config.path+'?'+new URLSearchParams({vista:kind,...(report?{informe:'1'}:{}),...values});
   const heading = `<header class="at-page-head"><div><h1>${config.title}</h1><p>${config.intro}</p></div></header>`;
   const offset = Number(filters.offset || 0);
@@ -125,6 +132,7 @@ export async function mountBusinessDirectory(root, kind, params) {
       </form>
       ${canWrite&&kind==='reservas'&&!canCreate?'<p>Activá un paquete en el catálogo antes de crear una reserva.</p>':''}
       ${report&&rows.length?`<p>Totales del filtro: <strong>${data.totalReservas}</strong> reservas y <strong>${data.totalPlazas}</strong> plazas.</p>`:''}
+      ${kind==='reservas'&&filters.paquete?`<p>Paquete: <strong>${esc(data.packageName||'Sin identificar')}</strong> · <a href="#/admin/turismo?vista=reservas">Ver todas las reservas</a></p>`:''}
       ${kind==='disponibilidad'&&filters.destino?`<p>Destino: <strong>${esc(filters.destino)}</strong> · <a href="#/admin/turismo?vista=disponibilidad">Ver todos los destinos</a></p>`:''}
       ${kind==='disponibilidad'?'<p><a class="at-button at-secondary" href="#/admin/turismo">Abrir catálogo de paquetes</a></p>':''}
       <div data-directory-editor></div>
@@ -132,6 +140,8 @@ export async function mountBusinessDirectory(root, kind, params) {
         <table><thead><tr>${config.columns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}${config.states.length?'<th scope="col">Estado</th>':''}${canWrite?'<th scope="col">Acciones</th>':''}</tr></thead>
         <tbody>${rows.map(row=>`<tr>${config.columns.map(([key])=>`<td>${kind==='destinos'&&key==='destino'?
           `<a href="#/admin/turismo?${esc(new URLSearchParams({vista:'disponibilidad',destino:row.destino}))}">${esc(row.destino)}</a>`:
+          kind==='salidas'&&key==='titulo'?`<a href="#/admin/turismo?vista=reservas&amp;paquete=${esc(row.id)}">${esc(row.titulo)}</a>`:
+          kind==='salidas'&&key.startsWith('fecha_')&&row[key]?esc(row[key].split('-').reverse().join('/')):
           esc(row[key] ?? '—')}</td>`).join('')}${config.states.length?`<td>${esc(labels[row.estado])}</td>`:''}
           ${canWrite?`<td>${row.categoria==='mixto'?'<span>Gestionado en Catálogo</span>':`<button type="button" class="at-button at-secondary" data-directory-edit="${esc(row.id)}" aria-label="Editar ${esc(row[config.columns[0][0]])}">Editar</button>`}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p>No encontramos registros para esta búsqueda.</p>'}
       <nav aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
@@ -139,14 +149,14 @@ export async function mountBusinessDirectory(root, kind, params) {
     root.querySelector('[data-directory-filter]').onsubmit = event => {
       event.preventDefault();
       location.hash = href({...Object.fromEntries(new FormData(event.currentTarget)),
-        ...(filters.destino?{destino:filters.destino}:{})});
+        ...(filters.destino?{destino:filters.destino}:{}),...(filters.paquete?{paquete:filters.paquete}:{})});
     };
     const editor=root.querySelector('[data-directory-editor]');
     function edit(row, trigger) {
       const id = row?.id || crypto.randomUUID();
       editor.innerHTML = `<form class="admin-pasajeros-form" data-directory-form>
         <fieldset class="admin-payment-fields"><legend>${row?'Editar':'Crear'} ${config.item}</legend>
-        ${config.fields.map(def=>field(def,row,options)).join('')}
+        ${config.fields.map(def=>field(def,row ?? (kind==='reservas'&&filters.paquete?{paquete_id:filters.paquete,paquete:data.packageName}:null),options)).join('')}
         <label>Estado<select name="estado">${config.states.map(state=>option(state,labels[state],row?.estado || config.states[0])).join('')}</select></label>
         <div><button class="at-button" type="submit">Guardar</button>
         <button class="at-button at-secondary" type="button" data-directory-cancel>Cancelar</button></div>

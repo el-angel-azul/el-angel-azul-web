@@ -186,6 +186,30 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await availability.getByText('Iguazú fuera de catálogo',{exact:true}).waitFor({state:'hidden'});
     assert.ok(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('destino'));
     console.log('ok | Destinos agrupa paquetes del catálogo y conserva el destino al filtrar disponibilidad');
+    await pool.query("update viajes set fecha_salida='2099-05-10',fecha_regreso='2099-05-15' where id=$1",[pack.id]);
+    await pool.query(`insert into viajes(categoria,titulo,destino,estado,fecha_salida) values
+      ('turismo','Salida anterior ficticia','Iguazú','activo','2001-01-01'),
+      ('estudiantil','Salida estudiantil ficticia','Iguazú','activo','2099-05-10'),
+      ('turismo','Salida turística posterior','Salta','activo','2099-06-01')`);
+    const travelOperations=menu.locator('[data-admin-category=operaciones]');
+    if(!await travelOperations.locator('summary').evaluate(summary=>summary.parentElement.open)){
+      await travelOperations.locator('summary').click();
+    }
+    await travelOperations.getByRole('link',{name:'Próximas salidas',exact:true}).click();
+    const departures=page.locator('[data-business-directory]');
+    await departures.getByRole('heading',{name:'Próximas salidas',exact:true}).waitFor();
+    const departureLinks=departures.getByRole('table').getByRole('link');
+    await departureLinks.last().waitFor();
+    assert.deepEqual(await departureLinks.allTextContents(),['Paquete ficticio Iguazú','Salida turística posterior']);
+    await departures.getByText('10/05/2099',{exact:true}).waitFor();
+    await departures.getByRole('link',{name:'Paquete ficticio Iguazú',exact:true}).click();
+    await departures.getByRole('heading',{name:'Reservas',exact:true}).waitFor();
+    await departures.getByRole('link',{name:'Ver todas las reservas'}).waitFor();
+    assert.match(page.url(),new RegExp('paquete='+pack.id));
+    await departures.getByRole('button',{name:'Crear reserva',exact:true}).click();
+    assert.equal(await departures.locator('form[data-directory-form] select[name=paquete_id]').inputValue(),pack.id);
+    await departures.getByRole('button',{name:'Cancelar',exact:true}).click();
+    console.log('ok | Próximas salidas ordena el catálogo turístico y abre las reservas del paquete');
     const selling=await browser.newContext();
     await login(selling,'agente1',process.env.EAA_AGENTE1_PASSWORD);
     assert.equal((await selling.request.get(base+'/api/admin/comercial/productos')).status(),200);

@@ -731,3 +731,7 @@ La vista del panel consulta cupos del catálogo y plazas de Reservas. Chrome con
 La vista agrupa los paquetes turísticos existentes por destino y distingue los activos. Chrome con PostgreSQL temporal verificó el acceso desde el menú, la agrupación que ignora mayúsculas, la exclusión de otros destinos al abrir Disponibilidad y la conservación del destino al filtrar por estado.
 
 184 verificados, 62 parciales y 5 faltantes.
+
+### Próximas salidas de Turismo Tradicional
+
+Chrome con PostgreSQL temporal verificó el orden por fecha, la exclusión de viajes pasados y estudiantiles y el acceso a Reservas con el paquete preseleccionado. Esta vista amplía la cobertura de B-15. El listado nominal de pasajeros sigue pendiente.

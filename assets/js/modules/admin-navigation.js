@@ -86,7 +86,7 @@ export const navigation = {
       ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
-      ['Próximas salidas'], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
+      ['Próximas salidas', '/admin/turismo?vista=salidas', general], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
     ]],
     ['reportes', 'Reportes', 'reports', [
       ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],
