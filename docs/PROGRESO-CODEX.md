@@ -1149,3 +1149,8 @@ migraciones posteriores a 0051 en PostgreSQL temporal.
 La prueba de importación de XLSX, XLS y CSV coteja el resumen visible
 de Auditoría, con una acreditación en el CSV que contiene una
 transferencia acreditada y una anulación en cada formato.
+
+En `ac09f83`, la regresión de Node aprobó **427 de 427 pruebas**
+sin omisiones, con Excel local y el caso de migraciones sobre PostgreSQL
+temporal habilitados. Incluye las tres entradas de importación, el
+cotejo de la chequera y la auditoría, y el reintento sobre el mismo lote.
