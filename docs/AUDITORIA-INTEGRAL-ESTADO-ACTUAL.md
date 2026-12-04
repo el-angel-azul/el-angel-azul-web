@@ -1277,3 +1277,13 @@ contrato en una copia restaurada. El informe señala filas y diferencias,
 sin publicar nombres ni números individuales. Los vencimientos de la
 planilla se informan por separado porque su fecha de corte puede diferir
 de la copia. Pasaron 21 pruebas de históricos con un respaldo ficticio.
+
+### Aplicación histórica en una copia local
+
+Se integró la primera etapa del aplicador de la plantilla histórica.
+Solo opera con el entorno de una copia PGlite local. Comprueba la huella
+del lote y concilia antes de confirmar la transacción. Las pruebas
+ficticias cubrieron repartos entre cuotas, cobros anulados, solicitudes
+concurrentes y reversión completa ante un error de datos o de auditoría.
+Pasaron 29 pruebas de históricos. Queda conectar su ejecución desde la
+herramienta de importación y verificarla con un respaldo autorizado.
