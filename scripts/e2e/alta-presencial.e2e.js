@@ -774,6 +774,16 @@ async function run(){
     const control=await getAcademic(controlPath);
     assert.deepEqual(control.pasajeros.map(row=>row.id).sort(),[approved.pasajero_id,newFicha.pasajero_id].sort());
     assert.ok(control.pasajeros.every(row=>row.motivos_control.includes('ficha_medica')));
+    const listPath='/contingentes/'+departure.id+'/lista';
+    const listSnapshot=await getAcademic(listPath);
+    const approval={id:randomUUID(),revision:0,huella:listSnapshot.huella,
+      confirmada:true,observaciones:'Revisar fichas médicas antes de viajar.'};
+    await postAcademic(listPath,{...approval,huella:'0'.repeat(64)},409);
+    await postAcademic(listPath,{...approval,observaciones:''},400);
+    const firstApproval=await postAcademic(listPath,approval,201);
+    assert.equal((await postAcademic(listPath,approval)).creada,false);
+    assert.equal((await getAcademic(listPath)).vigente,true);
+    assert.ok(firstApproval.autorizacion.pasajeros.every(row=>!Object.hasOwn(row,'saldo_centavos')));
     const closePath='/contingentes/'+departure.id+'/cierre';
     await postAcademic(closePath,{confirmado:false},400);
     assert.equal((await context.request.post(origin+academic+closePath,{
@@ -791,6 +801,9 @@ async function run(){
     const closed=await getAcademic(controlPath);
     assert.equal(closed.salida.activo,false);
     assert.ok(closed.salida.cerrado_at);
+    const closedList=await getAcademic(listPath);
+    assert.deepEqual(closedList.autorizacion.pasajeros,firstApproval.autorizacion.pasajeros);
+    await postAcademic(listPath,{...approval,id:randomUUID(),revision:1,huella:closedList.huella},409);
     assert.deepEqual(await postAcademic(closePath,{confirmado:true}),{ok:true,cerrado_at:closed.salida.cerrado_at});
     const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
       where entidad_id=$1 and accion='cerrar_viaje'`,[departure.id]);

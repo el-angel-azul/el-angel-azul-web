@@ -1226,8 +1226,12 @@ La migración local 0072 adapta la tabla que propuso Franco en el PR #84.
 PostgreSQL temporal verificó que la actualización desde 0051 conserva
 los contingentes y sus datos. La tabla protege el acceso por fila,
 rechaza revisiones duplicadas y exige observación si hay pendientes.
-Las revisiones guardadas son inmutables. La ruta y el control del panel
-todavía están pendientes de integración.
+Las revisiones guardadas son inmutables. La API registra la lista de
+pasajeros activos y su control, sin copiar importes. El circuito en
+PostgreSQL temporal verificó el rechazo de una lista desactualizada, la
+observación obligatoria ante pendientes, el reintento sin duplicación y
+la lectura del historial después del cierre. Falta conectar el control
+visual del panel.
 
 
 ### Integración verificada de créditos y repartos históricos
