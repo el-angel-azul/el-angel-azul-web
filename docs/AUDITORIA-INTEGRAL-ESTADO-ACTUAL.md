@@ -1230,8 +1230,7 @@ Las revisiones guardadas son inmutables. La API registra la lista de
 pasajeros activos y su control, sin copiar importes. El circuito en
 PostgreSQL temporal verificó el rechazo de una lista desactualizada, la
 observación obligatoria ante pendientes, el reintento sin duplicación y
-la lectura del historial después del cierre. Falta conectar el control
-visual del panel.
+la lectura del historial después del cierre. Chrome verificó en el panel una segunda revisión autorizada y su consulta después de cerrar el mismo viaje. La autorización registra la revisión sin conceder excepciones a los bloqueos de salida.
 
 
 ### Integración verificada de créditos y repartos históricos

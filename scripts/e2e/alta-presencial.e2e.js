@@ -795,6 +795,13 @@ async function run(){
     },201);
     await postAcademic('/contingentes/'+futureDeparture.id+'/cierre',{confirmado:true},409);
     await legacyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&salida='+departure.id);
+    await legacyPage.getByText('Lista autorizada de salida',{exact:true}).click();
+    const listPanel=legacyPage.locator('[data-authorized-list]');
+    await listPanel.getByText('Revisión 1 autorizada',{exact:true}).waitFor();
+    await listPanel.getByLabel('Observación obligatoria').fill('Revisión de la documentación pendiente en persona.');
+    await listPanel.getByLabel('Confirmo que revisé la lista').check();
+    await listPanel.getByRole('button',{name:'Autorizar lista revisada'}).click();
+    await listPanel.getByText('Revisión 2 autorizada',{exact:true}).waitFor();
     await legacyPage.getByRole('checkbox',{name:'Confirmo que el viaje terminó'}).check();
     await legacyPage.getByRole('button',{name:'Cerrar viaje',exact:true}).click();
     await legacyPage.getByText(/Viaje cerrado/).waitFor();
@@ -803,7 +810,11 @@ async function run(){
     assert.ok(closed.salida.cerrado_at);
     const closedList=await getAcademic(listPath);
     assert.deepEqual(closedList.autorizacion.pasajeros,firstApproval.autorizacion.pasajeros);
-    await postAcademic(listPath,{...approval,id:randomUUID(),revision:1,huella:closedList.huella},409);
+    assert.equal(closedList.autorizacion.revision,2);
+    await legacyPage.getByText('Lista autorizada de salida',{exact:true}).click();
+    await listPanel.getByText('Revisión 2 autorizada',{exact:true}).waitFor();
+    assert.equal(await listPanel.getByRole('button',{name:'Autorizar lista revisada'}).count(),0);
+    await postAcademic(listPath,{...approval,id:randomUUID(),revision:2,huella:closedList.huella},409);
     assert.deepEqual(await postAcademic(closePath,{confirmado:true}),{ok:true,cerrado_at:closed.salida.cerrado_at});
     const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
       where entidad_id=$1 and accion='cerrar_viaje'`,[departure.id]);

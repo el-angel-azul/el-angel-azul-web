@@ -54,9 +54,9 @@ se revisó en `bd4c8e3` y apunta a la rama del #83. La numeración de sus dos
 migraciones coincide con migraciones de desarrollo de finalidad distinta.
 Se necesita reconciliar el orden antes de incorporar esos archivos.
 
-- La propuesta 0053 guarda una lista autorizada y su revisión. El cierre
-  local 0052 registra el cierre del contingente. Hay que comprobar juntos
-  ambos flujos y el control previo del grupo ficticio. El 0053 local es para Caja.
+- La lista autorizada del PR se adaptó como 0072 y su API quedó en
+  `799ed76`. El panel y el circuito ficticio comprobaron la consulta de la
+  revisión después del cierre local 0052. El 0053 local sigue dedicado a Caja.
 - La bandeja local de Consultas usa 0067 y el Inicio de Turismo muestra sus
   pendientes. El buscador del PR #84 se adaptó a ese flujo en `35aa587`.
   El 0054 local corresponde a Sucursales.

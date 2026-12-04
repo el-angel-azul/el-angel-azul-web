@@ -81,7 +81,7 @@
     return query.size?operationsRoute+'?'+query:operationsRoute;
   }
 
-  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '', canClose = false) {
+  function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '', canClose = false, canAuthorize = false) {
     const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
@@ -97,6 +97,70 @@
       calendario_mora_incompleto:'Administración debe completar el calendario de feriados',
       ficha_medica:'Revisar la ficha médica',documentacion:'Revisar la documentación'
     };
+    function bindAuthorizedList(details,id) {
+      const panel=details.querySelector('[data-authorized-list]');
+      const path='/contingentes/'+encodeURIComponent(id)+'/lista';
+      const renderRows=rows=>'<ul>'+rows.map(row=>`<li>${escape([row.apellido,row.nombre].filter(Boolean).join(', '))}
+        · ${escape(control[row.control])}${row.motivos_control.length?`: ${escape(row.motivos_control.map(reason=>controlReasons[reason]).filter(Boolean).join(', '))}`:''}</li>`).join('')+'</ul>';
+      let loaded=false;
+      async function refresh(notice='') {
+        panel.innerHTML='<p role="status">Consultando la lista…</p>';
+        try {
+          const data=await request(path);
+          if(!panel.isConnected) return;
+          const saved=data.autorizacion;
+          const pending=data.actual.filter(row=>row.control!=='sin_bloqueo_registrado').length;
+          panel.innerHTML=`<p role="status">${escape(notice)}</p>
+            ${saved?`<p><strong>Revisión ${saved.revision} autorizada</strong> · ${escape(saved.actor)}
+              · ${escape(new Date(saved.creada_en).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba'}))}
+              · ${saved.pasajeros.length} pasajeros · ${saved.pendientes} con pendientes
+              ${data.vigente===false?' · Lista desactualizada':''}</p>
+              ${saved.observaciones?`<p>${escape(saved.observaciones)}</p>`:''}
+              <details><summary>Ver pasajeros de la revisión autorizada</summary>${renderRows(saved.pasajeros)}</details>`
+              :'<p>Todavía no se autorizó una lista.</p>'}
+            ${data.salida.activo&&data.actual.length?`<h4>Lista actual</h4><p>${data.actual.length} pasajeros activos · ${pending} con pendientes</p>
+              ${renderRows(data.actual)}
+              ${canAuthorize?`<form data-authorize-list>
+                <label>Observación${pending?' obligatoria':''}<textarea name="observaciones" rows="2" maxlength="2000"
+                  ${pending?'required minlength="3"':''}></textarea></label>
+                <label><input type="checkbox" name="confirmada" required> Confirmo que revisé la lista</label>
+                <button type="submit">Autorizar lista revisada</button><p role="alert"></p>
+              </form>`:''}`:''}
+            <button type="button" data-list-refresh>Actualizar lista</button>`;
+          panel.querySelector('[data-list-refresh]').onclick=()=>refresh();
+          const form=panel.querySelector('[data-authorize-list]');
+          if(!form) return;
+          let attempt;
+          form.onsubmit=async event=>{
+            event.preventDefault();
+            const button=form.querySelector('button');
+            const observaciones=form.elements.observaciones.value.trim();
+            if(attempt?.observaciones!==observaciones) attempt={id:crypto.randomUUID(),observaciones};
+            button.disabled=true;
+            try {
+              await request(path,{...attempt,confirmada:form.elements.confirmada.checked,
+                revision:saved?.revision??0,huella:data.huella});
+              await refresh('Lista autorizada.');
+            } catch(error) {
+              if(form.isConnected) show(form.querySelector('[role=alert]'),error);
+            } finally {
+              button.disabled=false;
+            }
+          };
+        } catch(error) {
+          if(!panel.isConnected) return;
+          panel.innerHTML='<p role="alert"></p><button type="button">Volver a consultar la lista</button>';
+          show(panel.querySelector('p'),error);
+          panel.querySelector('button').onclick=()=>refresh();
+        }
+      }
+      details.ontoggle=()=>{
+        if(details.open&&!loaded) {
+          loaded=true;
+          void refresh();
+        }
+      };
+    }
     const formatMoney = cents => cents===null ? '—' : (Number(cents)/100).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
     const choices = standaloneId ? [] : state.data.contingentes.map(row=>({id:row.id,label:`${row.nombre} · ${row.fecha_salida || 'Sin fecha'}${row.activo?'':' · Inactiva'}`}));
     root.innerHTML = `${standaloneId?`<nav class="academic-tabs" aria-label="Vista de la salida"><a href="${escape(operationsLink(calendarFilters))}">Volver a salidas</a>
@@ -135,6 +199,7 @@
         const data = await request('/contingentes/'+encodeURIComponent(id)+'/control?'+query);
         if (current!==ticket || !result.isConnected) return;
         result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.cerrado_at?' · Viaje cerrado':data.salida.activo?'':' · Salida inactiva'}</p>
+          ${standaloneId?'<details data-departure-list><summary>Lista autorizada de salida</summary><div data-authorized-list></div></details>':''}
           ${canClose && data.salida.puede_cerrar ? '<form data-close-trip><label><input type="checkbox" required> Confirmo que el viaje terminó</label><button type="submit">Cerrar viaje</button><p role="alert"></p></form>' : ''}
           ${data.pasajeros.length ? '<button type="button" data-export-departure>Descargar listado operativo en CSV</button><p data-export-departure-message role="status"></p>' : ''}
           ${data.pasajeros.length ? `<div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Pasajeros asignados"><table class="admin-pasajeros-table">
@@ -178,6 +243,8 @@
           } catch(error){if(exportButton.isConnected)show(message,error);}
           finally {exportButton.disabled=false;}
         };
+        const listDetails=result.querySelector('[data-departure-list]');
+        if(listDetails) bindAuthorizedList(listDetails,id);
         const closeForm = result.querySelector('[data-close-trip]');
         if (closeForm) closeForm.onsubmit = async event => {
           event.preventDefault();
@@ -434,7 +501,7 @@
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
-      renderControl(root,departure,calendarFilters,params.get('pendiente')||'',canClose);
+      renderControl(root,departure,calendarFilters,params.get('pendiente')||'',canClose,canEdit);
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
