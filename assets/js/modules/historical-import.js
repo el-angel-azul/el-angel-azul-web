@@ -67,6 +67,18 @@ async function readSheets(files,limits) {
   return wire;
 }
 
+async function readRevisions(files) {
+  if(files.length!==1||!/\.json$/i.test(files[0].name)||files[0].size<1||files[0].size>8*1024*1024) {
+    throw new Error('Elegí un solo archivo JSON de hasta 8 MiB.');
+  }
+  try {
+    const source=new TextDecoder('utf-8',{fatal:true}).decode(await files[0].arrayBuffer()).replace(/^\uFEFF/,'');
+    const history=JSON.parse(source);
+    if(!history||typeof history!=='object'||Array.isArray(history)) throw new Error();
+    return history;
+  } catch {throw new Error('La historia debe ser un archivo JSON UTF-8 válido. Revisá el archivo y volvé a intentar.');}
+}
+
 export async function mountHistoricalImport(root) {
   const token=Symbol(),view=location.hash;mounts.set(root,token);
   const active=()=>root.isConnected&&mounts.get(root)===token&&location.hash===view;
@@ -82,20 +94,22 @@ export async function mountHistoricalImport(root) {
   }
   if(!active()) return;
   root.innerHTML=`<h2>Importaciones</h2><h3>Ensayo local</h3><p>${escape(config.mensaje)}</p>
-    <div class="admin-payment-actions"><button type="button" class="admin-secondary-action" data-import-template>Descargar plantilla Excel</button>${config.paqueteCompleto?'<button type="button" class="admin-secondary-action" data-import-export>Descargar copia local con documentos</button>':''}<a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria&entidad=importacion_historica_local&accion=aplicar">Ver lotes aplicados</a></div>
+    <div class="admin-payment-actions"><button type="button" class="admin-secondary-action" data-import-template>Descargar plantilla Excel</button>${config.paqueteCompleto?'<button type="button" class="admin-secondary-action" data-import-export>Descargar copia local con documentos</button>':''}<a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria&entidad=importaciones_locales&accion=aplicar">Ver lotes aplicados</a></div>
     <form data-import-form><fieldset ${config.disponible?'':'disabled'}>
       <div class="admin-account-form-grid">
+        ${config.revisiones?'<label>Tipo de importación<select name="tipo"><option value="cuentas">Cuentas (Excel o CSV)</option><option value="revisiones">Revisiones (JSON)</option></select></label>':''}
         <label>Identificador de lote<input name="lote" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" placeholder="ensayo-local-01"></label>
-        <label>Planilla histórica<input name="planilla" type="file" accept=".xlsx,.xls,.csv" multiple required></label>
+        <label><span data-import-source-label>Planilla histórica</span><input name="planilla" type="file" accept=".xlsx,.xls,.csv" multiple required></label>
         <label>Copia PGlite opcional<input name="copia" type="file" accept=".gz,.tar.gz,.eaa-local.gz"></label>
-      </div><p>Podés elegir un Excel o los cuatro CSV de la plantilla. Cada archivo admite hasta 8 MiB y la copia hasta 16 MiB.</p>
+      </div><p data-import-source-help>Podés elegir un Excel o los cuatro CSV de la plantilla. Cada archivo admite hasta 8 MiB y la copia hasta 16 MiB.</p>
       <p>Si dejás la copia vacía, se toma una instantánea de la demo local. Para reintentar, elegí la copia descargada y conservá el lote y la planilla.</p>
       ${config.paqueteCompleto?'<p>El paquete .eaa-local.gz conserva la base y sus documentos compatibles. Podés restaurarlo en otra sesión local sin sembrar datos. Una base .tar.gz sola no reconstruye archivos privados ausentes. Las firmas externas y los documentos antiguos sin metadatos requieren revisión.</p>':''}
-      <p>El contrato, grupo y viaje deben existir. Por defecto, el plan asignado y su calendario deben coincidir con la planilla.</p>
+      <div data-import-legacy><p>El contrato, grupo y viaje deben existir. Por defecto, el plan asignado y su calendario deben coincidir con la planilla.</p>
       <label class="admin-import-optin"><input name="crearPasajeros" type="checkbox"><span>Crear pasajeros faltantes solo en la copia del ensayo</span></label>
       <p>Dejalo desmarcado para exigir pasajeros existentes. Para crear uno, completá nombre, estado activo, plan_id y pasajero_numeracion = sin_numeracion en la plantilla. El apellido se conserva tal como lo informás. No se generan números comerciales ni se modifican identidades existentes.</p>
       <label class="admin-import-optin"><input name="crearPlanesHistoricos" type="checkbox"><span>Crear planes históricos separados solo en la copia del ensayo</span></label>
-      <p>Solo para pasajeros existentes sin historial financiero. Completá plan_historico con nombre, versión, moneda ARS, condiciones, fuente, referencia y plan_actual_id; informá total_personalizado y el concepto de cada cuota. Se conserva el plan anterior. El plan histórico queda fuera de la oferta comercial. Las altas de pasajeros y de planes se ensayan por separado.</p>
+      <p>Solo para pasajeros existentes sin historial financiero. Completá plan_historico con nombre, versión, moneda ARS, condiciones, fuente, referencia y plan_actual_id; informá total_personalizado y el concepto de cada cuota. Se conserva el plan anterior. El plan histórico queda fuera de la oferta comercial. Las altas de pasajeros y de planes se ensayan por separado.</p></div>
+      <p data-import-revisions-help hidden>La historia JSON requiere un pasajero existente sin historial financiero previo, sus revisiones consecutivas, cuotas, cobros y autorizaciones documentadas. Se ensaya en otra copia; no se generan identidades ni números comerciales.</p>
       <div class="admin-payment-actions"><button type="submit" class="admin-primary-action">Ensayar en una copia</button></div>
     </fieldset></form><p data-import-status role="status"></p><div data-import-results></div><section data-import-success hidden></section>`;
   const status=root.querySelector('[data-import-status]'),results=root.querySelector('[data-import-results]');
@@ -124,23 +138,46 @@ export async function mountHistoricalImport(root) {
   for(const [selected,other] of [['crearPasajeros','crearPlanesHistoricos'],['crearPlanesHistoricos','crearPasajeros']]) {
     form.elements[selected].addEventListener('change',()=>{if(form.elements[selected].checked) form.elements[other].checked=false;});
   }
+  const mode=()=>config.revisiones&&form.elements.tipo?.value==='revisiones';
+  const sourceHelp=root.querySelector('[data-import-source-help]');
+  const defaultHelp=sourceHelp.textContent;
+  form.elements.tipo?.addEventListener('change',()=>{
+    const revisions=mode();
+    form.elements.planilla.value='';
+    form.elements.planilla.accept=revisions?'.json':'.xlsx,.xls,.csv';
+    form.elements.planilla.multiple=!revisions;
+    root.querySelector('[data-import-source-label]').textContent=revisions?'Historia de revisiones JSON':'Planilla histórica';
+    sourceHelp.textContent=revisions?'Elegí un archivo JSON UTF-8 de hasta 8 MiB. La copia opcional admite hasta 16 MiB.':defaultHelp;
+    root.querySelector('[data-import-legacy]').hidden=revisions;
+    root.querySelector('[data-import-revisions-help]').hidden=!revisions;
+    for(const field of ['crearPasajeros','crearPlanesHistoricos']) form.elements[field].disabled=revisions;
+  });
   let running=false;
   form.addEventListener('submit',async event=>{
     event.preventDefault();
-    if(running||!config.disponible) return;
-    running=true;results.replaceChildren();status.textContent='Preparando la planilla y la copia del ensayo…';
+    if(running||!config.disponible||!active()) return;
+    running=true;results.replaceChildren();status.textContent=mode()?'Preparando la historia y la copia del ensayo…':'Preparando la planilla y la copia del ensayo…';
     const fieldset=form.querySelector('fieldset');
     const files=[...form.elements.planilla.files],backup=form.elements.copia.files[0],lote=form.elements.lote.value;
-    const crearPasajeros=form.elements.crearPasajeros.checked;
-    const crearPlanesHistoricos=form.elements.crearPlanesHistoricos.checked;
+    const revisions=mode();
+    const crearPasajeros=!revisions&&form.elements.crearPasajeros.checked;
+    const crearPlanesHistoricos=!revisions&&form.elements.crearPlanesHistoricos.checked;
     fieldset.disabled=true;
     try {
-      const hojas=await readSheets(files,config.limites);
+      const source=revisions?{historia:await readRevisions(files)}:{hojas:await readSheets(files,config.limites)};
+      if(!active()) return;
       if(backup&&backup.size>config.limites.copia) throw new Error('La copia supera los 16 MiB permitidos.');
       const copyKey=backup?.name.endsWith('.eaa-local.gz')?'paqueteBase64':'copiaBase64';
-      const payload={lote,hojas,...(crearPasajeros?{crearPasajeros:true}:{}),...(crearPlanesHistoricos?{crearPlanesHistoricos:true}:{}),...(backup?{[copyKey]:base64(new Uint8Array(await backup.arrayBuffer()))}:{})};
+      const payload={lote,...source,...(crearPasajeros?{crearPasajeros:true}:{}),...(crearPlanesHistoricos?{crearPlanesHistoricos:true}:{}),...(backup?{[copyKey]:base64(new Uint8Array(await backup.arrayBuffer()))}:{})};
+      const body=JSON.stringify(payload);
+      if(new TextEncoder().encode(body).length>28*1024*1024) {
+        throw new Error('La fuente y la copia juntas superan los 28 MiB permitidos para el envío. Elegí una copia o fuente más pequeña.');
+      }
+      if(!active()) return;
       status.textContent='Ensayando la aplicación y conciliando los resultados…';
-      const response=await fetch('/api/admin/importaciones/local/ensayar',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const endpoint=revisions?'/api/admin/importaciones/local/revisiones':'/api/admin/importaciones/local/ensayar';
+      const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body});
+      if(!active()) return;
       const data=await response.json();
       if(!active()) return;
       const {copiaBase64,paqueteBase64,...diagnostic}=data;
@@ -148,18 +185,20 @@ export async function mountHistoricalImport(root) {
       const diagnosticDownload=(container,label)=>{
         const button=document.createElement('button');
         button.type='button';button.className='admin-secondary-action';button.textContent=label;
-        button.onclick=()=>download(new Blob([JSON.stringify(diagnostic,null,2)+'\n'],{type:'application/json'}),'diagnostico-importacion.json');
+        button.onclick=()=>{if(active())download(new Blob([JSON.stringify(diagnostic,null,2)+'\n'],{type:'application/json'}),'diagnostico-importacion.json');};
         container.append(button);
       };
       if(data.ok&&(copiaBase64||paqueteBase64)) {
         success.hidden=false;
+        const verifiedCount=value=>Number.isSafeInteger(value)&&value>=0?String(value):'Sin verificar';
+        const counters=revisions?[['Revisiones',data.revisiones],['Cuotas',data.cuotas],['Cobros',data.cobros],['Autorizaciones',data.autorizaciones]]:null;
         success.innerHTML=`<h3>Último ensayo conciliado</h3><p>Lote ${escape(lote)}</p>
           ${data.reaplicado?'<p>El mismo lote ya estaba aplicado. Se confirmó la conciliación de esa copia.</p>':''}
-          <dl class="admin-account-totals"><div><dt>Cuentas</dt><dd>${Number(data.cuentas)||0}</dd></div><div><dt>Cuotas</dt><dd>${Number(data.cuotas)||0}</dd></div><div><dt>Cobros</dt><dd>${Number(data.cobros)||0}</dd></div></dl>
+          ${revisions?`<dl class="admin-account-totals">${counters.map(([label,value])=>`<div><dt>${label}</dt><dd>${verifiedCount(value)}</dd></div>`).join('')}</dl><p>La historia se reconstruyó en otra copia. La base abierta conserva sus datos.</p>`:`<dl class="admin-account-totals"><div><dt>Cuentas</dt><dd>${Number(data.cuentas)||0}</dd></div><div><dt>Cuotas</dt><dd>${Number(data.cuotas)||0}</dd></div><div><dt>Cobros</dt><dd>${Number(data.cobros)||0}</dd></div></dl>`}
           ${crearPasajeros?`<p>Altas del lote en la copia — Personas creadas: ${Number(data.personas_creadas)||0} · Pasajeros vinculados: ${Number(data.vinculos_creados)||0}. La base abierta sigue intacta.</p>`:''}
           ${crearPlanesHistoricos?`<p>Planes históricos creados en la copia: ${Number(data.planes_historicos_creados)||0}. Los planes anteriores y la base abierta siguen intactos.</p>`:''}
           <div class="admin-payment-actions"><button type="button" class="admin-primary-action" data-import-copy>Descargar copia del ensayo</button></div>`;
-        success.querySelector('[data-import-copy]').onclick=()=>download(new Blob([Uint8Array.from(atob(paqueteBase64||copiaBase64),char=>char.charCodeAt(0))],{type:'application/gzip'}),paqueteBase64?'ensayo-historico.eaa-local.gz':'ensayo-historico.tar.gz');
+        success.querySelector('[data-import-copy]').onclick=()=>{if(!active())return;download(new Blob([Uint8Array.from(atob(paqueteBase64||copiaBase64),char=>char.charCodeAt(0))],{type:'application/gzip'}),paqueteBase64?'ensayo-historico.eaa-local.gz':'ensayo-historico.tar.gz');};
         diagnosticDownload(success.querySelector('.admin-payment-actions'),'Descargar diagnóstico JSON');
       } else {
         results.innerHTML=`<h3>Diagnóstico del intento</h3><p>Lote ${escape(lote)}</p>${(data.observaciones||[]).length?`<ul>${data.observaciones.slice(0,20).map(row=>`<li>${escape([row.hoja,row.fila?'fila '+row.fila:'',row.celda].filter(Boolean).join(' · '))} ${escape(row.motivo)}</li>`).join('')}</ul>`:''}

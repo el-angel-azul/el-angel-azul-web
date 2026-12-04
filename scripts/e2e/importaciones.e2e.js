@@ -47,7 +47,7 @@ const {createAppServer}=require('../../server');
     await sidebar.locator('[data-admin-category=configuracion] summary').click();
     await sidebar.getByRole('link',{name:'Importaciones',exact:true}).click();
     await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
-    assert.equal(await page.getByRole('link',{name:'Ver lotes aplicados'}).getAttribute('href'),'#/admin/configuracion?vista=auditoria&entidad=importacion_historica_local&accion=aplicar');
+    assert.equal(await page.getByRole('link',{name:'Ver lotes aplicados'}).getAttribute('href'),'#/admin/configuracion?vista=auditoria&entidad=importaciones_locales&accion=aplicar');
     const templateDownload=page.waitForEvent('download');
     await page.getByRole('button',{name:'Descargar plantilla Excel'}).click();
     const template=await templateDownload;
