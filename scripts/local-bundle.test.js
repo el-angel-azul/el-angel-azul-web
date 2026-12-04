@@ -75,7 +75,7 @@ test('roundtrip conserva PDF aprobado, firma, suscriptores, cuentas y ambos buck
 
 test('manifiesto estricto rechaza versiones, extras, hashes, tamaños, base64, categorías y paths sin divulgar datos',async()=>{
   const before=storage.entries(),source=Buffer.from(bundle.bytes);
-  const edits=[m=>{m.version=2;},m=>{m.formato='otro';},m=>{m.extra='Dato reservado ficticio';},
+  const edits=[m=>{m.version=3;},m=>{m.formato='otro';},m=>{m.extra='Dato reservado ficticio';},
     m=>{m.base.sha256='0'.repeat(64);},m=>{m.base.tamano++;},m=>{m.base.base64+='!';},
     m=>{m.objetos[0].sha256='0'.repeat(64);},m=>{m.objetos[0].tamano++;},m=>{m.objetos[0].extra='No permitido';},
     m=>{m.objetos[0].bucket='otro';},m=>{m.objetos[0].path='../Dato reservado ficticio.pdf';},
@@ -172,7 +172,7 @@ test('una referencia documental antigua se rechaza sin omitirla del paquete',asy
   } finally {await isolated.close();}
 });
 
-test('firmas externas y data URL inválidas se rechazan sin red en exportación y restauración',async()=>{
+test('firmas externas sin objeto local y data URL inválidas se rechazan sin red en exportación y restauración',async()=>{
   const fetchOriginal=globalThis.fetch;let network=0;
   globalThis.fetch=async()=>{network++;throw Error('No se permite red en esta prueba');};
   try {
@@ -189,4 +189,47 @@ test('firmas externas y data URL inválidas se rechazan sin red en exportación 
     globalThis.fetch=fetchOriginal;
   }
   assert.deepEqual(await counts(pool),baseline);
+});
+
+test('lectura v1 conserva paquetes previos y v2 restaura firmas externas con metadatos explícitos sin cambiar rutas',async()=>{
+  const previous=structuredClone(manifest);previous.version=1;
+  const v1=await restoreLocalBundle(encode(previous));
+  try {assert.equal(v1.resumen.version,1);assert.equal(v1.resumen.objetos,2);}finally{await v1.pool.close();}
+  const path='firmas/'+randomUUID()+'.png',before=await counts(pool),objects=storage.entries();
+  const fetchOriginal=globalThis.fetch;let network=0;globalThis.fetch=async()=>{network++;throw Error('Red prohibida');};
+  try {
+    await storage.forBucket('fichas').put(path,png,'image/png');
+    await pool.query('update fichas_adhesion set firma_storage_path=$2 where id=$1',[fichaId,path]);
+    const exported=await exportLocalBundle(pool,storage),wire=decode(exported.bytes);
+    assert.equal(wire.version,2);assert.equal(exported.resumen.objetos,3);
+    const signature=wire.objetos.find(item=>item.bucket==='fichas');
+    assert.deepEqual(signature,{bucket:'fichas',path,mime:'image/png',tamano:png.length,sha256:digest(png),base64:png.toString('base64')});
+    const restored=await restoreLocalBundle(exported.bytes);
+    try {
+      assert.equal((await restored.pool.query('select firma_storage_path from fichas_adhesion where id=$1',[fichaId])).rows[0].firma_storage_path,path);
+      const reader=require('../lib/storage').createLocalSignatureReader(restored.storage.forBucket('fichas'));
+      assert.deepEqual(await reader.bytesFirma(path),png);
+      assert.deepEqual(await counts(restored.pool),before);
+      assert.equal(restored.pool.migrate,undefined);
+      assert.doesNotMatch(JSON.stringify(restored.resumen),/firmas|sha256|base64|privados|Suscriptor/);
+    }finally{await restored.pool.close();}
+    const legacy=structuredClone(wire);legacy.version=1;await assert.rejects(restoreLocalBundle(encode(legacy)),error=>error.code==='EAA_LOCAL_BUNDLE');
+    for(const edit of [m=>{m.objetos=m.objetos.filter(item=>item.bucket!=='fichas');},m=>{m.objetos.find(item=>item.bucket==='fichas').sha256='0'.repeat(64);},m=>{m.objetos.find(item=>item.bucket==='fichas').mime='image/jpeg';}]) {
+      const altered=structuredClone(wire);edit(altered);await assert.rejects(restoreLocalBundle(encode(altered)),error=>error.code==='EAA_LOCAL_BUNDLE');
+    }
+    await storage.forBucket('fichas').remove(path);
+    await assert.rejects(exportLocalBundle(pool,storage),error=>error.code==='EAA_LOCAL_BUNDLE');
+    await storage.forBucket('fichas').put(path,Buffer.from('No es PNG'),'image/png');
+    await assert.rejects(exportLocalBundle(pool,storage),error=>error.code==='EAA_LOCAL_BUNDLE');
+    await assert.rejects(storage.forBucket('fichas').put(path,Buffer.alloc(limits.objeto+1),'image/png'),error=>error.statusCode===413);
+    await assert.rejects(storage.forBucket('fichas').put('firmas/../firma.png',png,'image/png'));
+    const reader=require('../lib/storage').createLocalSignatureReader(storage.forBucket('fichas'));
+    await assert.rejects(reader.bytesFirma(path),error=>error.statusCode===502);
+    await assert.rejects(reader.bytesFirma('https://ejemplo.invalid/firma.png'),error=>error.statusCode===502);
+    assert.equal(network,0);
+  } finally {
+    await pool.query('update fichas_adhesion set firma_storage_path=$2 where id=$1',[fichaId,inlineSignature]);
+    await storage.forBucket('fichas').remove(path);globalThis.fetch=fetchOriginal;
+  }
+  assert.deepEqual(await counts(pool),before);assert.deepEqual(storage.entries(),objects);
 });

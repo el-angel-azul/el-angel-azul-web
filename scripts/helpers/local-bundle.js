@@ -12,6 +12,7 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const key=item=>item.bucket+'\0'+item.path;
 const UUID='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const docPath=new RegExp('^privados/'+UUID+'/'+UUID+'\\.(pdf|png|jpg)$');
+const signaturePath=new RegExp('^firmas/'+UUID+'\\.png$');
 const photoPath=new RegExp('^fotos/'+UUID+'/'+UUID+'\\.(png|jpg)$');
 const mimes={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'};
 function keys(value,expected) {
@@ -20,7 +21,7 @@ function keys(value,expected) {
 }
 function location(item) {
   return typeof item.path==='string'&&
-    ((item.bucket==='documentos'&&docPath.test(item.path))||(item.bucket==='catalogo'&&photoPath.test(item.path)))&&
+    ((item.bucket==='documentos'&&docPath.test(item.path))||(item.bucket==='catalogo'&&photoPath.test(item.path))||(item.bucket==='fichas'&&signaturePath.test(item.path)))&&
     mimes[item.path.split('.').at(-1)]===item.mime;
 }
 function boundedBytes(input,max) {
@@ -32,7 +33,7 @@ function createMemoryStorage() {
   const objects=new Map();
   const storage={
     forBucket(bucket) {
-      if(!['documentos','catalogo'].includes(bucket))throw fail();
+      if(!['documentos','catalogo','fichas'].includes(bucket))throw fail();
       return {configured:()=>true,
         async put(path,input,mime) {
           const item={bucket,path,mime};if(!location(item))throw fail();
@@ -70,14 +71,18 @@ async function validateBase(bytes) {
   try {await expand(bytes,{maxOutputLength:limits.baseExpandida});}
   catch {throw fail('La base comprimida de la copia local no es válida o supera el límite permitido.');}
 }
-async function validateInlineSignatures(client) {
+async function signatureReferences(client,allowExternal) {
   const {rows}=await client.query(`select to_jsonb(f)->>'firma_storage_path' as firma from fichas_adhesion f
     where coalesce(to_jsonb(f)->>'firma_storage_path','')<>''`);
   const signatures=new Set(rows.map(row=>row.firma));
   if(signatures.size>limits.objetos)throw fail('La copia supera la cantidad permitida de firmas diferentes.',413);
   const {esRutaStorage,bytesFirma}=require('../../lib/storage');
+  const external=[];
   for(const value of signatures) {
-    if(esRutaStorage(value))throw fail('La copia contiene firmas externas que todavía no admite el paquete local.');
+    if(esRutaStorage(value)) {
+      if(!allowExternal||typeof value!=='string'||!signaturePath.test(value))throw fail('La firma externa requiere un objeto PNG local con metadatos verificables.');
+      external.push({bucket:'fichas',path:value,mime:'image/png'});continue;
+    }
     const encoded=/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value)?.[1];
     if(!encoded||encoded.length>4*Math.ceil(limits.objeto/3)||encoded.length%4)throw fail('Una firma de la copia local no es válida.');
     const bytes=await bytesFirma(value);
@@ -85,11 +90,11 @@ async function validateInlineSignatures(client) {
     try {await require('../../lib/document-validation').validate({nombre:'firma.png',mime:'image/png',contenidoBase64:encoded});}
     catch {throw fail('Una firma de la copia local no es válida.');}
   }
+  return external;
 }
-async function references(client) {
+async function references(client,{allowExternal=true}={}) {
   const {rows:relations}=await client.query("select to_regclass('public.documentos') is not null as documentos,to_regclass('public.catalogo_multimedia') is not null as catalogo,to_regclass('public.fichas_adhesion') is not null as firmas");
-  if(relations[0].firmas)await validateInlineSignatures(client);
-  const result=[];
+  const result=relations[0].firmas?await signatureReferences(client,allowExternal):[];
   if(relations[0].documentos) {
     const {rows:[legacy]}=await client.query(`select exists(select 1 from documentos where
       to_jsonb(documentos)->>'nombre_original' is null) as incompletos`);
@@ -106,12 +111,12 @@ function validateReferences(refs,items) {
   const expected=new Map(items.map(item=>[key(item),item]));
   for(const ref of refs) {
     const item=expected.get(key(ref));
-    if(!item||ref.mime!==item.mime||ref.tamano!==item.tamano||ref.sha256!==item.sha256)throw fail('Los archivos de la copia no coinciden con sus registros.');
+    if(!item||ref.mime!==item.mime||(ref.bucket!=='fichas'&&(ref.tamano!==item.tamano||ref.sha256!==item.sha256)))throw fail('Los archivos de la copia no coinciden con sus registros.');
     expected.delete(key(ref));
   }
   if(expected.size)throw fail('Los archivos de la copia no coinciden con sus registros.');
 }
-function summary(base,items) {return {version:1,objetos:items.length,bytes_base:base.length,
+function summary(base,items,version=2) {return {version,objetos:items.length,bytes_base:base.length,
   bytes_objetos:items.reduce((total,item)=>total+item.tamano,0)};}
 async function exportLocalBundle(pool,storage) {
   if(typeof pool?.copiaLocal!=='function'||typeof pool.connect!=='function'||!stores.has(storage)) {
@@ -136,7 +141,7 @@ async function exportLocalBundle(pool,storage) {
     if(error.code==='EAA_LOCAL_BUNDLE')throw error;
     throw fail();
   } finally {client.release();}
-  const json=Buffer.from(JSON.stringify({formato:'eaa-local-bundle',version:1,base:encodedEntry(base),objetos:items}));
+  const json=Buffer.from(JSON.stringify({formato:'eaa-local-bundle',version:2,base:encodedEntry(base),objetos:items}));
   if(json.length>limits.expandido)throw fail('La copia local supera los límites permitidos.',413);
   const bytes=await compress(json);
   if(bytes.length>limits.comprimido)throw fail('La copia local supera los límites permitidos.',413);
@@ -147,12 +152,12 @@ async function restoreLocalBundle(input) {
   let manifest;
   try {manifest=JSON.parse((await expand(bytes,{maxOutputLength:limits.expandido})).toString('utf8'));}
   catch {throw fail('El paquete local no se pudo leer o supera el límite permitido.');}
-  if(!keys(manifest,['formato','version','base','objetos'])||manifest.formato!=='eaa-local-bundle'||manifest.version!==1||
+  if(!keys(manifest,['formato','version','base','objetos'])||manifest.formato!=='eaa-local-bundle'||![1,2].includes(manifest.version)||
     !keys(manifest.base,['tamano','sha256','base64'])||!Array.isArray(manifest.objetos)||manifest.objetos.length>limits.objetos)throw fail();
   const base=decodeEntry(manifest.base,limits.base);await validateBase(base);
   const items=[],seen=new Set();let total=0;
   for(const item of manifest.objetos) {
-    if(!keys(item,['bucket','path','mime','tamano','sha256','base64'])||!location(item)||seen.has(key(item)))throw fail();
+    if(!keys(item,['bucket','path','mime','tamano','sha256','base64'])||!location(item)||(manifest.version===1&&item.bucket==='fichas')||seen.has(key(item)))throw fail();
     seen.add(key(item));const data=decodeEntry(item,limits.objeto);total+=data.length;
     if(total>limits.totalObjetos)throw fail('Los archivos de la copia superan el tamaño total permitido.',413);
     await validateObject(item,data);items.push({...item,bytes:data});
@@ -161,10 +166,10 @@ async function restoreLocalBundle(input) {
   try {
     // Restauración aislada. crearPoolLocal({copia}) nunca aplica migraciones.
     pool=await require('./pglite-pool').crearPoolLocal({copia:new Blob([base])});
-    validateReferences(await references(pool),items);
+    validateReferences(await references(pool,{allowExternal:manifest.version===2}),items);
     const storage=createMemoryStorage();
     for(const item of items)await storage.forBucket(item.bucket).put(item.path,item.bytes,item.mime);
-    return {pool,storage,resumen:summary(base,items)};
+    return {pool,storage,resumen:summary(base,items,manifest.version)};
   } catch(error) {
     if(pool)await pool.close().catch(()=>{});
     if(error.code==='EAA_LOCAL_BUNDLE')throw error;
