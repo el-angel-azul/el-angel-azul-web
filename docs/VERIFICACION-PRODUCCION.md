@@ -32,3 +32,14 @@ El conector de Supabase devolvió `MCP error -32600: You do not have permission 
 - El cotejo histórico de cobros y extractos está ensayado en copias
   aisladas. Para cerrar ese punto, comparar un respaldo operativo
   autorizado y los originales con el reporte agregado de diferencias.
+
+### Migraciones de cuentas y catálogos
+
+La secuencia local abarca 0001–0075. La prueba de 0074 comienza en el
+esquema anterior, coteja las seis cuentas existentes y verifica el alta
+de una nueva identidad con una credencial ficticia del entorno. La
+suite de cuentas bancarias comprueba la operación de 0075 y su enlace
+a los totales conciliados. Estas pruebas usan PostgreSQL temporal o
+PGlite. Para una publicación futura, cotejar si ambas migraciones
+constan en el proyecto oficial y validar sus políticas y datos de
+referencia en una copia autorizada.
