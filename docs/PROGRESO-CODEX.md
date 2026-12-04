@@ -1301,3 +1301,7 @@ Chromium y PostgreSQL temporal comprobaron dos cuentas y un crédito
 sin imputar: $0,40 de recargo simulado, con el saldo y el crédito
 vigentes en columnas separadas del CSV. Caja recibió 403 al intentar
 consultar la simulación administrativa.
+
+La revisión `8e1da5e` aprobó 428 pruebas de código y las 26 suites de
+navegador. El recorrido conservó el mismo grupo ficticio hasta el cierre
+del viaje. El recargo grupal permaneció en simulación.
