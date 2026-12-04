@@ -1758,7 +1758,17 @@ async function handleAttention(req,res,url) {
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
-  if(statement)return json(res,200,{ok:true,...await attention.contractStatement(statement[1],{includeAccounts:url.searchParams.get('detalle')==='1'})});
+  if(statement) {
+   const corte=new Date().toISOString();
+   const exporting=url.searchParams.get('exportar')==='1';
+   const report=await attention.contractStatement(statement[1],
+    {includeAccounts:exporting||url.searchParams.get('detalle')==='1'});
+   if(exporting) {
+    await auditReportExport('cuenta_grupal',url.searchParams,session,
+     1+report.cuentas_detalle.length+report.bajas_detalle.length,[],corte,statement[1]);
+   }
+   return json(res,200,{ok:true,...report});
+  }
   if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams)});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});

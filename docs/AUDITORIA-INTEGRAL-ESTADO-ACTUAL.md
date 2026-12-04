@@ -1145,3 +1145,9 @@ del pasajero, el operador, el corte y la cantidad de filas de datos.
 Chrome con PostgreSQL temporal cotejó la cantidad con el CSV descargado,
 incluidos más de cien movimientos y sus secciones adicionales. Pasaron
 los 18 casos de Cuentas.
+
+El CSV de la cuenta grupal registra el contrato, el operador, el corte y
+el total de filas de datos. Consultar la cuenta sigue siendo una lectura
+sin evento de exportación. Chrome con PostgreSQL temporal comprobó dos
+descargas antes y después de agregar una cuenta y verificó los conteos.
+También pasó la suite de Bajas.

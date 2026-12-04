@@ -334,7 +334,7 @@
             ${info.options.length?table(['Plan','Cuotas','Total','Estado'],info.options.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.cuotas}</td><td>${p.total_centavos == null?'Pendiente de configurar':money(p.total_centavos)}</td><td>${p.activo?'Activo':'Inactivo'}${p.activo?deadlineNotice(p,contract.fecha_limite_pago):''}</td></tr>`)):'<p>Este contrato todavía no tiene planes.</p>'}
             </section><section class="at-section"><h2>Suscriptores del contrato grupal</h2>${edit}</section>`);
           bindAccountExport(content,async ({csvText,csvMoney})=>{
-            const group=await request(API+'/contratos/'+encodeURIComponent(id)+'/cuenta?detalle=1');
+            const group=await request(API+'/contratos/'+encodeURIComponent(id)+'/cuenta?exportar=1');
             return [
               ['Contrato grupal','Moneda','Cuentas confirmadas','Total acordado','Cobrado','Saldo pendiente','Saldo a favor',
                 'Bajas ejecutadas','Saldo cancelado por bajas','Devoluciones pendientes','Devoluciones registradas','Sin imputar'],

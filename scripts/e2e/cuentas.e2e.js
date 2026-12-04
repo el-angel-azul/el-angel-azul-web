@@ -339,6 +339,13 @@ async function seed(context){
   assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
   assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00";"125,00"'));
   assert.doesNotMatch(updatedGroup,/45399998|Pasajero ficticio de detalle/);
+  const {rows:groupExports}=await pool.query(`select entidad_id,actor_username,detalle
+    from eventos_administrativos where entidad='reporte' and accion='exportar'
+    and detalle->>'reporte'='cuenta_grupal' order by id`);
+  assert.equal(groupExports.length,2);
+  assert.ok(groupExports.every(event=>event.actor_username==='admin' &&
+    page.url().includes(event.entidad_id) && Number.isFinite(Date.parse(event.detalle.corte))));
+  assert.deepEqual(groupExports.map(event=>event.detalle.filas),[2,3]);
   await page.getByRole('link',{name:'Ver pasajeros con cobros sin imputar',exact:true}).click();
   await page.getByText('Contrato seleccionado').waitFor();
   assert.equal(await page.locator('select[name=pendiente]').inputValue(),'imputacion');
