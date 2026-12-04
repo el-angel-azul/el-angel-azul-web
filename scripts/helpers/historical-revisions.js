@@ -29,7 +29,7 @@ function validateHistoricalRevisions(source) {
  exact(source.pasajero,['contratoCodigo','dni','grupoId','viajeId','planAsignadoId']);
  const identity=source.pasajero;
  text(identity.contratoCodigo,1,100);
- if(!/^\d{7,8}$/.test(identity.dni)||!['grupoId','viajeId','planAsignadoId'].every(k=>UUID.test(identity[k]))) throw failure('La identidad necesita contrato, DNI y referencias explícitas.');
+ if(typeof identity.dni!=='string'||!/^\d{7,8}$/.test(identity.dni)||!['grupoId','viajeId','planAsignadoId'].every(k=>typeof identity[k]==='string'&&UUID.test(identity[k]))) throw failure('La identidad necesita contrato, DNI y referencias explícitas.');
  exact(source.procedencia,['fuente','referencia']);text(source.procedencia.fuente,2,200);text(source.procedencia.referencia,2,1000);
  if(!Array.isArray(source.revisiones)||source.revisiones.length<1||source.revisiones.length>30||!Array.isArray(source.movimientos)||source.movimientos.length>2000) throw failure('La cantidad de revisiones o movimientos no es válida.');
  const keys=new Set(),take=key=>{text(key,1,100);if(keys.has(key))throw failure('Los identificadores de origen deben ser únicos.');keys.add(key);};
@@ -101,6 +101,7 @@ async function manifest(client,passengerId,planIds,lote) {
   'arrastres',(select coalesce(jsonb_agg(to_jsonb(a) order by a.cuenta_id,a.pago_id),'[]') from pagos_arrastrados_refinanciacion a join cuentas_pasajeros c on c.id=a.cuenta_id where c.pasajero_id=$1),
   'solicitudes',(select coalesce(jsonb_agg(to_jsonb(s) order by s.id),'[]') from solicitudes_refinanciacion s where s.pasajero_id=$1),
   'eventos',(select coalesce(jsonb_agg(to_jsonb(e) order by e.id),'[]') from eventos_administrativos e where e.actor_username=$3 and e.detalle->>'origen'=$3 and e.detalle->>'lote'=$4),
+  'condiciones',(select coalesce(jsonb_agg(to_jsonb(cp) order by cp.plan_id),'[]') from condiciones_planes cp where cp.plan_id=any($2::uuid[])),
   'planes',(select coalesce(jsonb_agg(jsonb_build_array(p.id,p.contrato_id,p.nombre,p.cuotas,p.activo) order by p.id),'[]') from planes_pago p where p.id=any($2::uuid[]))
  ) as detalle`,[passengerId,planIds,ACTOR,lote]);
  return hash(row.detalle);
@@ -111,6 +112,9 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
  // SAVEPOINT falla si el integrador no abrió explícitamente una transacción.
  await client.query('SAVEPOINT historical_revisions');
  try {
+  // Serializar la identidad de lote antes de cualquier bloqueo de pasajero.
+  // También funciona en la copia PGlite cuyo pool presta una única sesión.
+  await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':'+lote]);
   const i=source.pasajero;
   const {rows:targets}=await client.query(`select p.id,p.persona_id,p.plan_pago_id,p.estado,c.id as contrato_id,c.estado as contrato_estado,
    c.grupo_id,c.viaje_id,pe.numero_documento from pasajeros p join personas pe on pe.id=p.persona_id

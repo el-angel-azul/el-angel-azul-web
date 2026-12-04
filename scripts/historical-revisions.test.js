@@ -67,7 +67,7 @@ test('fuente y cada revisión, cobro, autorización y evento original se cotejan
  const pool=await crearPoolLocal();try{
   const {source}=await fixture(pool);await run(pool,source);const baseline=await snapshot(pool);
   const changed=structuredClone(source);changed.revisiones[0].plan.nombre='Nombre distinto';await assert.rejects(run(pool,changed),/fuente o la historia/);
-  for(const kind of ['cuentas','cuotas','cobros','imputaciones','solicitudes','arrastres','eventos','planes']) {
+  for(const kind of ['cuentas','cuotas','cobros','imputaciones','solicitudes','arrastres','eventos','planes','condiciones']) {
    const altered={async query(sql,args){const result=await pool.query(sql,args);if(sql.includes('as detalle')&&sql.includes("'vinculo'")){const rows=structuredClone(result.rows);rows[0].detalle[kind]=[];return {...result,rows};}return result;}};
    await pool.query('BEGIN');try{await assert.rejects(applyHistoricalRevisions(altered,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);}finally{await pool.query('ROLLBACK');}
    assert.deepEqual(await snapshot(pool),baseline);
@@ -101,4 +101,59 @@ test('rechaza historia ajena, carry incoherente, falta de autorización, fechas 
   await assert.rejects(run(pool,source),/historia ajena/);
   assert.ok(validateHistoricalRevisions(source).events.length>0);
  }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('identificadores deben ser texto y replay rechaza alteraciones reales de condiciones y precios',async()=>{
+ const pool=await crearPoolLocal();try{
+  const {source}=await fixture(pool);
+  for(const mutate of [s=>s.pasajero.dni=12345678,s=>s.pasajero.grupoId=[s.pasajero.grupoId],s=>s.pasajero.viajeId=[s.pasajero.viajeId],s=>s.pasajero.planAsignadoId=[s.pasajero.planAsignadoId]]) {
+   const changed=structuredClone(source);mutate(changed);assert.throws(()=>validateHistoricalRevisions(changed),e=>e.code==='EAA_HISTORICAL_REVISIONS');
+  }
+  await run(pool,source);
+  for(const change of ["version=version+1","condiciones='Condiciones alteradas ficticias'","cronograma=jsonb_set(cronograma,'{0,concepto}','\"Concepto cambiado\"')", "total_centavos=total_centavos+100,cronograma=jsonb_set(cronograma,'{0,monto_centavos}',to_jsonb(((cronograma->0->>'monto_centavos')::bigint+100)::text))"]) {
+   const client=await pool.connect();try{
+    await client.query('BEGIN');await client.query(`update condiciones_planes set ${change} where plan_id in(select plan_id from cuentas_pasajeros where revision_cuenta=1)`);
+    await assert.rejects(applyHistoricalRevisions(client,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);
+   }finally{await client.query('ROLLBACK');client.release();}
+  }
+  const client=await pool.connect();try{
+   await client.query('BEGIN');await client.query("update eventos_administrativos set detalle=jsonb_set(detalle,'{version}','99') where entidad='condiciones_plan' and actor_username='importacion_revisiones_local'");
+   await assert.rejects(applyHistoricalRevisions(client,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);
+  }finally{await client.query('ROLLBACK');client.release();}
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('PostgreSQL serializa por lote antes de bloquear personas distintas y conserva un único resultado',{
+ skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
+},async()=>{
+ const pool=await require('./helpers/postgres-local').crearPostgresLocal();
+ let releaseGate,firstImport,secondImport;
+ try{
+  const {source,passengerId}=await fixture(pool);
+  const original=(await pool.query('select * from pasajeros where id=$1',[passengerId])).rows[0];
+  const person=(await pool.query("insert into personas(nombre,numero_documento) values('Segunda persona ficticia','00990113') returning id")).rows[0];
+  const second=(await pool.query("insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado) values($1,$2,$3,$4,$5,'activo') returning id",[person.id,original.viaje_id,original.grupo_id,original.contrato_id,original.plan_pago_id])).rows[0];
+  const conflicting=structuredClone(source);conflicting.pasajero.dni='00990113';
+  const rename=key=>key+'-otra-persona';
+  for(const revision of conflicting.revisiones){revision.clave=rename(revision.clave);if(revision.autorizacion){revision.autorizacion.clave=rename(revision.autorizacion.clave);revision.autorizacion.pagosArrastrados=revision.autorizacion.pagosArrastrados.map(rename);}}
+  for(const movement of conflicting.movimientos){movement.clave=rename(movement.clave);if(movement.pagoClave)movement.pagoClave=rename(movement.pagoClave);}
+  let priorReached;const reached=new Promise(resolve=>{priorReached=resolve;}),gate=new Promise(resolve=>{releaseGate=resolve;});
+  const first=await pool.connect(),other=await pool.connect();const pid=(await other.query('select pg_backend_pid() as pid')).rows[0].pid;
+  const execute=async(client,input,intercept=false)=>{try{
+   await client.query('BEGIN');const wrapped=intercept?{async query(sql,args){const result=await client.query(sql,args);if(sql.includes('select detalle from eventos_administrativos')){priorReached();await gate;}return result;}}:client;
+   const result=await applyHistoricalRevisions(wrapped,input,{lote:'lote-concurrente'});await client.query('COMMIT');return {ok:true,result};
+  }catch(error){await client.query('ROLLBACK');return {ok:false,error};}finally{client.release();}};
+  firstImport=execute(first,source,true);await reached;
+  secondImport=execute(other,conflicting);
+  let waiting=false;
+  for(const deadline=Date.now()+3000;Date.now()<deadline;){
+   const state=(await pool.query('select wait_event from pg_stat_activity where pid=$1',[pid])).rows[0];if(state?.wait_event==='advisory'){waiting=true;break;}
+   await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  assert.equal(waiting,true,'la segunda persona debe esperar el bloqueo de lote, no avanzar hasta su prior vacío');
+  releaseGate();const results=await Promise.all([firstImport,secondImport]);assert.equal(results[0].ok,true);assert.equal(results[1].ok,false);assert.equal(results[1].error.statusCode,409);
+  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='importacion_revisiones_local' and accion='aplicar'")).rows[0].n,1);
+  assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros where pasajero_id=$1',[second.id])).rows[0].n,0);
+  const retries=await Promise.all([run(pool,source,'lote-concurrente'),run(pool,source,'lote-concurrente')]);assert.ok(retries.every(r=>r.reaplicado));
+ }finally{releaseGate?.();await Promise.allSettled([firstImport,secondImport].filter(Boolean));db.__test.setPool(null);await pool.close();}
 });
