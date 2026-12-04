@@ -593,7 +593,7 @@ async function capture(page,name) {
     await cashier.locator('summary').click();
     await cashier.getByText('Turismo Tradicional',{exact:true}).waitFor();
     await page.goto(base+'/admin/#/admin/configuracion?vista=usuarios');
-    await page.getByRole('row',{name:'agente5 Agencia Deshabilitada'}).waitFor();
+    await page.getByRole('table',{name:'Cuentas del panel'}).getByRole('row').filter({has:page.getByRole('rowheader',{name:'agente5',exact:true})}).getByRole('cell',{name:'Pendiente de clave en el servidor',exact:true}).waitFor();
     assert.equal(await profiles.count(),0);
     const login=await context.request.post(base+'/api/admin/login',{headers:{Origin:base},
       data:{username:'agente5',password:'Prueba-cuenta-inactiva'}});
@@ -606,8 +606,8 @@ async function capture(page,name) {
     const groups=page.locator('[data-system-counts] span').filter({hasText:/^\d+ Grupos$/}).locator('strong');
     assert.ok(Number(await groups.innerText())>0);
     const users=page.locator('[data-system-users]');
-    await users.getByRole('row',{name:'admin Administrador Habilitada'}).waitFor();
-    await users.getByRole('row',{name:'agente5 Agencia Deshabilitada'}).waitFor();
+    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})}).getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
+    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'agente5',exact:true})}).getByRole('cell',{name:'Pendiente de clave en el servidor',exact:true}).waitFor();
 
     const numberState=page.locator('[data-system-field="numeracion-clientes"]');
     const contractState=page.locator('[data-system-field="numeracion-contratos"]');
@@ -661,7 +661,7 @@ async function capture(page,name) {
     await status.filter({hasText:'Base verificada'}).waitFor();
     assert.equal(await status.getAttribute('role'),'status');
     assert.equal(await groups.count(),1);
-    await users.getByRole('row',{name:'admin Administrador Habilitada'}).waitFor();
+    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})}).getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
   });
   await caso('Configuración consulta y filtra los eventos de auditoría',async()=>{
     const passenger=(await db.listPasajerosAdmin()).find(row=>row.dni==='45111222');
