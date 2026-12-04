@@ -9490,7 +9490,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
-            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=1");
+            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=2");
             if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel admin-settings-data"></section>');

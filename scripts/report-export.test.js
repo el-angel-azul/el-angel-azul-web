@@ -80,3 +80,12 @@ test('cada exportación queda registrada con su autor, filtros, filas y fecha de
     {accion:'exportar',actor_username:'agente4',detalle:{reporte:'operativo',filtros:{estado:'todas',q:'exportable'},filas:25,corte:operations.corte}}
   ]);
 });
+
+test('auditoría resume cada exportación y no expone el detalle de otros eventos',async()=>{
+  await read('/api/admin/comercial/reportes?exportar=1&q=EXP-04','admin');
+  const {eventos}=await read('/api/admin/auditoria?entidad=reporte','admin');
+  assert.match(eventos[0].resumen,/^comercial · 6 filas · corte \d{4}-\d{2}-\d{2}T[\d:.]+Z · filtros: q=EXP-04$/);
+  const others=(await read('/api/admin/auditoria?entidad=sesion_admin','admin')).eventos;
+  assert.ok(others.length>0);
+  assert.ok(others.every(row=>row.resumen===null));
+});
