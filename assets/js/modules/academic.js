@@ -136,6 +136,7 @@
         if (current!==ticket || !result.isConnected) return;
         result.innerHTML = `<p>${escape(data.salida.titulo)} · ${escape(data.salida.nombre)} · ${escape(data.salida.fecha_salida || 'Fecha por confirmar')}${data.salida.cerrado_at?' · Viaje cerrado':data.salida.activo?'':' · Salida inactiva'}</p>
           ${canClose && data.salida.puede_cerrar ? '<form data-close-trip><label><input type="checkbox" required> Confirmo que el viaje terminó</label><button type="submit">Cerrar viaje</button><p role="alert"></p></form>' : ''}
+          ${data.pasajeros.length ? '<button type="button" data-export-departure>Descargar listado operativo en CSV</button><p data-export-departure-message role="status"></p>' : ''}
           ${data.pasajeros.length ? `<div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Pasajeros asignados"><table class="admin-pasajeros-table">
             <caption>Pasajeros asignados</caption><thead><tr><th>Pasajero</th><th>Finanzas</th><th>Documentación</th><th>Control de salida</th></tr></thead>
             <tbody>${data.pasajeros.map(row=>`<tr>
@@ -152,6 +153,31 @@
             </tr>`).join('')}</tbody></table></div>` : '<p>No hay pasajeros asignados que coincidan con la búsqueda.</p>'}
           ${offset ? '<button type="button" data-departure-prev>Anterior</button>' : ''}
           ${data.siguiente!==null ? '<button type="button" data-departure-next>Siguiente</button>' : ''}`;
+        const exportButton=result.querySelector('[data-export-departure]');
+        if(exportButton) exportButton.onclick=async()=>{
+          const message=result.querySelector('[data-export-departure-message]');
+          exportButton.disabled=true;
+          show(message,'Preparando listado…');
+          try {
+            const filters=new URLSearchParams({q:search,pendiente:pending,exportar:'1'});
+            const [list,csv]=await Promise.all([
+              request('/contingentes/'+encodeURIComponent(id)+'/control?'+filters),
+              import('/assets/js/modules/financial-csv.js')
+            ]);
+            if(current!==ticket||!exportButton.isConnected)return;
+            csv.downloadCsv('listado-operativo-'+id+'.csv',[
+              ['Salida','Pasajero','Colegio','Curso','División','Contrato','Documentación general','Estado de ficha médica','Control de salida','Motivos'],
+              ...list.pasajeros.map(row=>[
+                list.salida.nombre,[row.nombre,row.apellido].filter(Boolean).join(' '),row.colegio,
+                row.curso,row.division,row.codigo_contrato,documentary[row.documentacion_estado],
+                medical[row.ficha_medica_estado],control[row.control],
+                (row.motivos_control||[]).map(reason=>controlReasons[reason]).filter(Boolean).join(' · ')
+              ].map(csv.csvText))
+            ]);
+            show(message,'Listado descargado.');
+          } catch(error){if(exportButton.isConnected)show(message,error);}
+          finally {exportButton.disabled=false;}
+        };
         const closeForm = result.querySelector('[data-close-trip]');
         if (closeForm) closeForm.onsubmit = async event => {
           event.preventDefault();

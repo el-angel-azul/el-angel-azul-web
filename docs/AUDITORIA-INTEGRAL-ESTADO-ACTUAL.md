@@ -663,3 +663,13 @@ de reprogramar la salida. Se comprobó además la persistencia de
 alojamiento, transporte y coordinación como datos de logística.
 N-11 queda verificado. La matriz registra 176 verificados, 69
 parciales y 6 faltantes.
+
+### Listado operativo del contingente
+
+El control previo exporta a CSV con los filtros de la consulta y las
+mismas reglas de acceso. Chrome y PostgreSQL temporal verificaron la
+descarga de 21 pasajeros ficticios desde una vista paginada y que el
+listado excluye importes financieros. La exportación admite hasta 1.000
+resultados filtrados y pide acotar la búsqueda si se supera ese límite.
+N-12 queda verificado. La matriz registra 177 verificados, 68 parciales
+y 6 faltantes.

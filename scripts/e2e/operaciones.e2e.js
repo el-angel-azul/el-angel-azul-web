@@ -77,6 +77,11 @@ async function run(){
     await operations.getByRole('row').filter({hasText:'Bruno Demo Villa Carlos Paz'}).waitFor();
     assert.equal(await operations.getByRole('table',{name:'Pasajeros asignados'}).locator('tbody tr').count(),2);
     assert.equal(await operations.getByRole('row').filter({hasText:'Sofía Demo Villa Carlos Paz'}).count(),0);
+    const filteredDownload=page.waitForEvent('download');
+    await operations.getByRole('button',{name:'Descargar listado operativo en CSV'}).click();
+    const filteredCsv=fs.readFileSync(await (await filteredDownload).path(),'utf8');
+    assert.match(filteredCsv,/Bruno Demo Villa Carlos Paz/);
+    assert.doesNotMatch(filteredCsv,/Sofía Demo Villa Carlos Paz|Saldo|248000/);
     await pendingSelect.selectOption('');
     await operations.getByRole('button',{name:'Consultar',exact:true}).click();
     const control=operations.locator('[data-departure-result]');
@@ -224,6 +229,22 @@ async function run(){
     assert.deepEqual(fs.readFileSync(await (await downloaded).path()),file);
     const {rows:[stored]}=await pool.query('select visible_familia from documentos where contingente_id=$1',[departure.id]);
     assert.equal(stored.visible_familia,false);
+    await pool.query(`with personas_nuevas as (
+      insert into personas(nombre,apellido,numero_documento)
+      select 'Pasajero exportación '||n,'Fantasma ficticio',(98000000+n)::text
+      from generate_series(1,21) n returning id
+    ) insert into pasajeros(persona_id,viaje_id,grupo_id,contingente_id)
+      select p.id,c.viaje_id,c.grupo_id,c.contingente_id from personas_nuevas p
+      cross join (select * from contingente_grupos where contingente_id=$1 order by grupo_id limit 1) c`,[departure.id]);
+    await operations.getByRole('link',{name:'Control previo',exact:true}).click();
+    await operations.getByRole('searchbox').fill('Fantasma ficticio');
+    await operations.getByRole('button',{name:'Consultar',exact:true}).click();
+    await operations.getByRole('button',{name:'Siguiente',exact:true}).waitFor();
+    const entireDownload=page.waitForEvent('download');
+    await operations.getByRole('button',{name:'Descargar listado operativo en CSV'}).click();
+    const entireCsv=fs.readFileSync(await (await entireDownload).path(),'utf8');
+    assert.equal(entireCsv.split(/\r?\n/).length,22);
+    assert.doesNotMatch(entireCsv,/Bruno|Lucía|Sofía/);
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
     console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
