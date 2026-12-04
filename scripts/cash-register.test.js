@@ -33,10 +33,23 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root,undefined,'')).status,401);
     const start = {id:randomUUID(),inicial:{ARS:'100.05',USD:'20.00'}};
     assert.equal((await call(root+'/abrir',start,cookie,'https://example.invalid')).status,403);
-    const concurrent = await Promise.all([call(root+'/abrir',start),call(root+'/abrir',{...start,id:randomUUID()})]);
-    assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+    const otherStart = {...start,id:randomUUID()};
+    const attempts = [start,otherStart,start,otherStart];
+    const concurrent = await Promise.all(attempts.map(input=>call(root+'/abrir',input)));
     const current = async () => (await (await call(root)).json()).actual;
     const sessionId = (await current()).id;
+    assert.ok(attempts.some(input=>input.id===sessionId));
+    assert.deepEqual(concurrent.map(response=>response.status),
+      attempts.map(input=>input.id===sessionId?200:409));
+    for (const response of concurrent.filter(response=>response.ok)) {
+      assert.equal((await response.json()).registro.id,sessionId);
+    }
+    const changedCounts={id:sessionId,inicial:{...start.inicial,ARS:'100.06'}};
+    assert.equal((await call(root+'/abrir',changedCounts)).status,409);
+    assert.deepEqual((await current()).inicial,{ARS:'10005',USD:'2000'});
+    const {rows:[openingAudit]}=await pool.query(`select count(*)::int as total from eventos_administrativos
+      where entidad='caja' and accion='abrir' and entidad_id=$1`,[sessionId]);
+    assert.equal(openingAudit.total,1);
     const create = (id,medio,monto) => call('/api/admin/pagos',{id,pasajeroId:pax,fecha:'2027-07-10',monto,medio,concepto:'Pago ficticio Caja',cajaSesionId:sessionId});
     const movement = randomUUID();
     assert.equal((await create(movement,'efectivo','50.01')).status,201);
