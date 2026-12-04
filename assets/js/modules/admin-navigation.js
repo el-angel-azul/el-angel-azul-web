@@ -36,16 +36,16 @@ export const navigation = {
       ['Historial de contratos', group + '&estado=inactivo', attention]
     ]],
     ['atencion', 'Atención al Cliente', 'person', [
-      ['Pasajeros', '/admin/pasajeros', general, studentAttention()],
+      ['Pasajeros', '/admin/pasajeros', general, studentAttention(), ['atencion']],
       ['Nuevas inscripciones', studentAttention('alta'), attention],
-      ['Fichas de adhesión', '/admin/fichas', general, studentAttention('fichas')],
+      ['Fichas de adhesión', '/admin/fichas', general, studentAttention('fichas'), ['atencion']],
       ['Documentación', studentAttention() + '&pendiente=documentacion', attention],
       ['Solicitudes', studentAttention('inicio'), attention],
       ['Bajas', studentAttention('bajas'), attention],
       ['Reincorporaciones', '/admin/caja?seccion=rehabilitaciones', ['admin', 'caja']]
     ]],
     ['finanzas', 'Finanzas y Caja', 'payments', [
-      ['Cobranzas', '/admin/pagos', general, '/admin/caja?seccion=cobranzas'],
+      ['Cobranzas', '/admin/pagos', general, '/admin/caja?seccion=cobranzas', ['caja']],
       ['Caja', '/admin/caja', cash],
       ['Transferencias', '/admin/caja?panel=comprobantes', cash],
       ['Estados de cuenta individuales', studentAttention() + '&seccion=cuenta', attention],
@@ -60,9 +60,9 @@ export const navigation = {
       ['Calendario de viajes', calendar, operations],
       ['Próximas salidas', calendar + '?estado=proximas', operations],
       ['Contingentes', calendar + '?estado=todas', operations],
-      ['Transporte'],
-      ['Hotelería'],
-      ['Coordinadores'],
+      ['Transporte', calendar + '?seccion=transporte', operations],
+      ['Hotelería', calendar + '?seccion=hoteleria', operations],
+      ['Coordinadores', calendar + '?seccion=coordinadores', operations],
       ['Control previo al viaje', calendar + '?seccion=control', operations]
     ]],
     ['reportes', 'Reportes', 'reports', [
@@ -72,25 +72,25 @@ export const navigation = {
     ]]
   ],
   tradicional: [
-    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general']]],
+    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general', '/admin/turismo?vista=inicio', general]]],
     ['paquetes', 'Paquetes turísticos', 'flight', [
       ['Catálogo de paquetes', '/admin/turismo', general],
-      ['Destinos'],
-      ['Disponibilidad']
+      ['Destinos', '/admin/turismo?vista=destinos', general],
+      ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
     ]],
     ['ventas', 'Ventas y reservas', 'groups', [
-      ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes'],
-      ['Consultas'],
+      ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes', ['caja']],
+      ['Consultas', '/admin/turismo?vista=consultas', general],
       ['Reservas', '/admin/turismo?vista=reservas', general],
-      ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas'],
-      ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos']
+      ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas', ['caja']],
+      ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos', ['caja']]
     ]],
     ['operaciones', 'Operaciones', 'assignment', [
-      ['Próximas salidas'], ['Pasajeros'], ['Proveedores', '/admin/turismo?vista=proveedores', general]
+      ['Próximas salidas', '/admin/turismo?vista=salidas', general], ['Pasajeros', '/admin/turismo?vista=pasajeros', general], ['Proveedores', '/admin/turismo?vista=proveedores', general]
     ]],
     ['reportes', 'Reportes', 'reports', [
-      ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],
-      ['Reservas'],
+      ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes', ['caja']],
+      ['Reservas', '/admin/turismo?vista=reservas&informe=1', general],
       ['Cobranzas', '/admin/caja?unidad=turismo&panel=cierres', cash]
     ]]
   ]
@@ -99,22 +99,22 @@ export const navigation = {
 export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Usuarios', settings + '?vista=usuarios', admin],
   ['Roles y permisos', settings + '?vista=perfiles', admin],
-  ['Sucursales'],
+  ['Sucursales', settings + '?vista=sucursales', admin],
   ['Numeraciones', settings + '?vista=numeraciones', admin],
-  ['Medios de pago'],
-  ['Cuentas financieras'],
+  ['Medios de pago', settings + '?vista=medios-pago', admin],
+  ['Cuentas financieras', settings + '?vista=cuentas-financieras', admin],
   ['Reglas de negocio', settings + '?vista=reglas', admin],
-  ['Plantillas documentales'],
-  ['Automatizaciones'],
+  ['Plantillas documentales', settings + '?vista=plantillas', admin],
+  ['Automatizaciones', settings + '?vista=automatizaciones', admin],
   ['Integraciones', settings + '?vista=integraciones', admin],
-  ['Importaciones'],
+  ['Importaciones', settings + '?vista=auditoria&entidad=importacion_historica_local&accion=aplicar', admin],
   ['Auditoría', settings + '?vista=auditoria', admin]
 ]];
 
 export function visibleCategories(unit, role) {
   return [...navigation[unit], ...(role === 'admin' ? [configuration] : [])].flatMap(([id, label, icon, items]) => {
-    const links = items.flatMap(([title, href, roles, alternate]) => {
-      if (href && alternate && (role === 'atencion' || role === 'caja')) return [{title, href: alternate}];
+    const links = items.flatMap(([title, href, roles, alternate, alternateRoles = []]) => {
+      if (href && alternate && alternateRoles.includes(role)) return [{title, href: alternate}];
       if (href && roles.includes(role)) return [{title, href, alternate}];
       return !href && (role === 'admin' || role === 'agencia') ? [{title}] : [];
     });
@@ -139,7 +139,7 @@ export function activeDestination(categories, path, params) {
   const current = new URLSearchParams([...new URLSearchParams(fallback), ...params]);
   if (canonical === '/admin/atencion' && !current.has('vista')) current.set('vista','inicio');
   if (canonical === '/admin/operaciones' && current.get('seccion') === 'logistica' &&
-      ['control','reporte'].includes(current.get('origen'))) current.set('seccion',current.get('origen'));
+      ['control','reporte','transporte','hoteleria','coordinadores'].includes(current.get('origen'))) current.set('seccion',current.get('origen'));
   if (canonical === '/admin/atencion' && current.get('vista') === 'pasajeros' &&
       current.get('lista') === 'cuenta') current.set('seccion','cuenta');
   if (!current.has('seccion') && ((canonical === '/admin/turismo' && current.get('vista') === 'cobranzas') ||

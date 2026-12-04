@@ -66,9 +66,11 @@ npm run test:e2e -- caja atencion-mora bajas refinanciacion portal
 ```
 
 Sin nombres, `npm run test:e2e` ejecuta todos los archivos de
-`scripts/e2e`. La suite `admin-workspace` requiere `E2E_XLSX_PATH`,
-la ruta local de la biblioteca XLSX que usa el panel para probar la
-exportación. Los escenarios abren servidores propios en loopback.
+`scripts/e2e`. Para `admin-workspace`, usá `EAA_XLSX_PATH` con la ruta del
+módulo local de XLSX o `E2E_XLSX_PATH` con la ruta directa de
+`xlsx@0.18.5/dist/xlsx.full.min.js`. La prueba verifica su SHA-384 contra
+el que figura en `admin/index.html`. Los escenarios
+abren servidores propios en loopback.
 
 ### Concurrencia de Atención, Caja, ficha médica y portal en PostgreSQL local
 
@@ -87,14 +89,59 @@ ruta de la instalación local de XLSX y un destino nuevo.
 EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/previsualizar-historicos.js --plantilla historicos.xlsx
 ```
 
-Para revisar la planilla completada, pasá el archivo sin `--plantilla`. La
-previsualización lee sus filas y devuelve observaciones por hoja y número de
+Para revisar los datos completados, pasá el archivo `.xlsx` o `.xls` sin
+`--plantilla`. También podés indicar un directorio con `PASAJEROS.csv`,
+`VIAJES_GRUPOS.csv`, `CUOTAS.csv` y `PAGOS.csv`, con los encabezados de la
+plantilla. Los CSV usan UTF-8 y separador coma o punto y coma. La vista
+previa conserva los ceros iniciales y devuelve observaciones por hoja y
 fila. La opción `--comparar-demo` coteja una planilla ficticia con una base
 local descartable.
 
 Con `--comparar-copia copia.tar.gz` se puede cotejar contra una copia
 local generada por PGlite mediante `dumpDataDir()`. La herramienta carga
-la copia en memoria y conserva los archivos de entrada.
+la copia en memoria y conserva los archivos de entrada. Agregá
+`--informe resultado.json` para guardar el mismo diagnóstico que se muestra
+en la terminal. El archivo se crea con permisos de lectura y escritura solo
+para su propietario y debe tener un nombre que todavía no exista.
+Ante un error estructural, el informe registra `entrada_invalida` con
+la ubicación disponible y el motivo. La herramienta termina con código 1
+antes de abrir la copia local.
+Si la planilla contiene el padrón completo de cada contrato incluido,
+agregá `--contratos-completos` para detectar cuentas vigentes que existen
+en la copia y no figuran en la planilla. El informe indica la primera fila
+del contrato en la hoja PASAJEROS y la cantidad ausente, sin publicar
+documentos ni identificadores de pasajeros. El cotejo de viaje y grupo
+acepta el ID de la copia o su identificador histórico. Si la copia carece
+de referencia histórica y el ID no coincide, la cuenta queda para revisión.
+
+En PASAJEROS podés incluir las columnas opcionales `contrato_individual` y
+`numero_cliente`. Conservá la numeración original como texto. El contraste
+informa qué campo difiere, sin publicar los identificadores. La vista previa
+marca asignaciones incompatibles aunque se ejecute sin una copia de la base.
+
+```sh
+node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json
+```
+
+### Aplicar una plantilla histórica en una copia local
+
+Para ensayar el lote a partir de un respaldo PGlite, indicá una plantilla
+validada, un identificador de lote y un destino nuevo:
+
+```sh
+EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/aplicar-historicos-local.js \
+  historicos.xlsx --copia origen.tar.gz --lote ensayo-01 \
+  --salida conciliada.tar.gz --informe conciliacion.json
+```
+
+El programa restaura el respaldo en local, concilia el lote en una
+transacción y publica un respaldo nuevo solo si termina correctamente.
+El origen se conserva. El informe contiene conteos y, ante un rechazo,
+filas de revisión en la salida del comando. El ensayo admite datos
+encuadrados en la plantilla: los pasajeros deben existir en la copia y
+sus planes asignados tienen que coincidir con los importes y fechas.
+Las acreditaciones y los créditos de revisiones previas requieren una
+conciliación específica.
 
 ### Practicar la recuperación de una aprobación incompleta
 

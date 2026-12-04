@@ -35,6 +35,9 @@ async function capture(page,name){if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(p
   await page.locator('[data-admin-publish]').click();await saved(page);await client.goto(base+'/#/turismo/paquetes');await client.locator('[data-tur-count]').filter({hasText:'1 viaje'}).waitFor();
   assert.match(await client.locator('[data-tur-resultados]').innerText(),/Cataratas de prueba integral/);assert.match(await client.locator('[data-tur-resultados]').innerText(),/12.500,5/);
   const row=(await (await publicContext.request.get(base+'/api/public/paquetes')).json()).paquetes[0];await client.goto(base+'/#/turismo/'+row.slug);await client.locator('h1').filter({hasText:'Cataratas de prueba integral'}).waitFor();
+  assert.equal(row.fecha_salida,'2027-04-10');
+  assert.equal(row.fecha_regreso,'2027-04-13');
+  await client.getByRole('list',{name:'Datos principales'}).getByText('2027-04-10 al 2027-04-13',{exact:true}).waitFor();
   assert.equal(await client.locator('.footer-internal-access').count(),0);
  });
  await caso('Editar precio conserva centavos y se actualiza al volver a abrir el catálogo',async()=>{
@@ -46,7 +49,11 @@ async function capture(page,name){if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(p
    await client.setViewportSize({width,height:960});await client.reload();await client.locator('[data-tur-count]').filter({hasText:'1 viaje'}).waitFor();
    await client.locator('.tur-filters').evaluate(node=>node.open=true);
    await client.locator('[name="desde"]').fill('2028-01-01');await client.locator('[data-tur-count]').filter({hasText:'0 viajes'}).waitFor();
-   await client.locator('[name="desde"]').fill('2027-01-01');await client.locator('[data-tur-count]').filter({hasText:'1 viaje'}).waitFor();
+   await client.locator('[name="desde"]').fill('2027-04-10');await client.locator('[data-tur-count]').filter({hasText:'1 viaje'}).waitFor();
+   await client.locator('[name="hasta"]').fill('2027-04-10');await client.locator('[data-tur-count]').filter({hasText:'1 viaje'}).waitFor();
+   await client.locator('[name="desde"]').fill('');
+   await client.locator('[name="hasta"]').fill('2027-04-09');await client.locator('[data-tur-count]').filter({hasText:'0 viajes'}).waitFor();
+   await client.locator('[name="hasta"]').fill('');await client.locator('[data-tur-count]').filter({hasText:'1 viaje'}).waitFor();
    const geometry=await client.evaluate(()=>({crumbTop:document.querySelector('.tur-crumbs').getBoundingClientRect().top+scrollY,headerBottom:document.querySelector('.site-header').getBoundingClientRect().bottom,cut:[...document.querySelectorAll('.tur-filters input,.tur-filters select,.tur-sort select')].filter(n=>{const r=n.getBoundingClientRect();return r.left<0||r.right>innerWidth+1;}).map(n=>n.name)}));
    assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));assert.ok(geometry.crumbTop>=geometry.headerBottom,JSON.stringify(geometry));await client.evaluate(()=>scrollTo(0,0));await capture(client,'catalogo-publicado-'+width);
   }

@@ -1,0 +1,1500 @@
+# Auditoría integral de El Ángel Azul
+
+**Corte inicial: 4 de diciembre de 2026.** Código publicado auditado: `c3b40e2`. Las secciones numeradas describen el corte inicial. El [seguimiento](#seguimiento-de-finalización) documenta las correcciones y la evidencia posterior.
+
+## Estado de la rama de desarrollo
+
+Los 251 requisitos originales conservan su fila en la [matriz](AUDITORIA-MATRIZ.md). Hay 210 verificados en local, 36 parciales y 5 sin implementar. El [PR #85](https://github.com/el-angel-azul/el-angel-azul-web/pull/85) reúne los cambios compatibles de Franco y la evidencia del circuito integrado.
+
+El mismo grupo ficticio llegó desde el colegio hasta el cierre del viaje. El [recorrido vigente](AUDITORIA-PRUEBAS.md#cobertura-vigente-de-los-38-pasos) indica qué pasos se comprobaron y qué reglas siguen abiertas. Las verificaciones locales incluyen 433 pruebas de código, 26 suites de navegador y el ensayo de actualización de PostgreSQL desde 0051 hasta 0076.
+
+Los [pendientes por requisito](DECISIONES-PENDIENTES.md#dependencias-para-cerrar-la-auditoría) incluyen reglas comerciales y cotejo histórico. El proyecto oficial requiere reconciliar su [esquema efectivo](VERIFICACION-PRODUCCION.md) antes de publicar. Los recargos reales siguen desactivados.
+
+## 1. Resumen ejecutivo
+
+La web pública, el panel y el portal comparten un backend Node y una base PostgreSQL. Las pruebas locales cubren partes importantes de adhesión, contratos, cuentas, Caja y Operaciones. La competencia de cada circuito en producción queda pendiente de verificar en el panel autenticado y en el catálogo de migraciones del proyecto oficial. Hay una diferencia funcional importante entre mostrar el segundo importe y contabilizarlo como recargo. La suspensión operativa tampoco equivale a perder el plan comercial.
+
+## 2. Estado actual
+
+- Rama `agustin/nucleo-estudiantil`. El árbol estaba limpio al iniciar. `origin/main` y la rama local apuntaban a `c3b40e2` después de `git fetch --prune`. Última entrega: alta presencial guiada.
+- Hostinger devolvió HTTP 200 en `/`, `/admin/` y `/api/public/colegios`. `/api/google-sheets?sheet=CONFIG` devolvió 401 sin sesión. SHA-256 de `assets/js/app.js` y `assets/css/adhesion.css` idénticos al checkout. Los tiempos de una muestra fueron 0,38 s, 0,34 s, 1,29 s y 0,29 s. Son tiempos HTTP, sin medición de navegación autenticada.
+- Frontend SPA en JavaScript y CSS, rutas hash y entradas HTML separadas. Backend Node HTTP en `server.js`, módulos en `lib/`, cliente `pg`, PDFs con pdf-lib. Local usa PGlite y datos ficticios. La producción usa Supabase y Hostinger según configuración histórica. La rama de desarrollo contiene migraciones de 0001 a 0072. La consulta histórica de historial al proyecto `kfjtvazbcaypzuethxav` respondió `MCP error -32600: You do not have permission to perform this action`. Identidad efectiva del enlace de producción, migraciones aplicadas, RLS efectiva, volumen real y backups remotos siguen sin verificar.
+- PR abiertos por GitHub: #25, #38, #64, #70–76, #78, #80 y #82. PR integrados: #1–7, #9–24, #26–32, #34–37, #39, #63, #65–69, #77, #79 y #81.
+- `git cherry origin/main` encuentra equivalencia de parches en `agustin/ficha-medica-oficio` y `fix/migracion-supabase-segura`. Quedan commits sin equivalente en `agustin/home-carrusel-azul`, `agustin/inicio-sin-panel-fotos`, `agustin/integracion-franco-hostinger`, `agustin/publicacion-pr63`, `agustin/registro-publicacion-admin`, `feat/ficha-estabilizacion`, `feat/publica-experiencia` y las siete ramas `fran/` de ficha o tutor. Un parche distinto puede haber sido reimplementado. La lista no acredita funcionalidades ausentes. Ejemplos a comparar antes de integrar: foco al abrir ficha (#78), recorte de firma (#75), comprobante (#74) y conservación de borrador (#71).
+- Objetivo vigente: conectar las dos unidades y cerrar el circuito estudiantil manteniendo trazabilidad. Próxima tarea: reproducir y resolver las divergencias observadas de navegador y validar las reglas financieras con documentos originales.
+
+## 3. Contexto del negocio
+
+| Tema | Fuente y clasificación | Regla o interpretación |
+|---|---|---|
+| Unidades | Confirmada por el usuario | Estudiantil opera colegios, contratos, pasajeros y viajes. Tradicional vende paquetes. Caja registra presencialmente total o seña, con paquete del catálogo o una referencia rápida si falta. |
+| Colegios y reunión | Inferida del desarrollo y del flujo pedido | Colegio y contacto alimentan oportunidades. Se agenda y registra reunión informativa. Falta confirmar quién da de alta y qué datos exige la reunión real. |
+| Vendedor, propuesta y producto | Confirmada por el usuario en el pedido de auditoría | El vendedor define principalmente el precio y propone. El producto vincula lo ofrecido con el contrato. Circuito exacto de aprobaciones comerciales pendiente. |
+| Contratos | Confirmada por el usuario | Contrato grupal con dos suscriptores. Cada pasajero tiene su tutor y adhesión. Las condiciones firmadas deben quedar históricas. |
+| Numeración | Confirmada por el usuario. Formato pendiente | Excel es el origen histórico. Ejemplos 35324, 51826 y 66727. Individual deriva del grupal, como 66727-01. Cliente independiente. La separación correlativo/año queda pendiente. |
+| Inscripción | Confirmada por el usuario | Presencial u online. Atención corrige con la familia y aprueba. Con pasajero aprobado y plan elegido se habilita cobro. |
+| Precios, financiación y cuotas | Confirmada por el usuario. Opciones por contrato | Precio individual congelado mientras se cumple. Se mencionaron planes de 6, 12 y 24. El escenario contado en dos pagos hasta 30/10/2026, 6×248.000 y 12×134.000 desde septiembre es un ejemplo de contrato. Una cuota distinta y cambios de plan requieren el circuito de autorización. |
+| Vencimientos | Confirmada por el usuario. Alcance pendiente | Segundo importe configurable, habitualmente $20.000 de diferencia. Falta confirmar cuándo se devenga en la cuenta y cómo convive con la regla de rehabilitación sin recargo. |
+| Cobranzas y estado de cuenta | Confirmada por el usuario | Presencial o transferencia. Atención consulta el pago, saldo y cuotas. Caja imputa y confirma. El asiento pendiente se distingue del acreditado. |
+| Caja | Confirmada por el usuario | Una caja con apertura, efectivo inicial, ingresos y gastos presenciales, cierre y recuento contra lo esperado. Monedas separadas, tipo de cambio confirmado por dueño durante el día. Caja puede anular y el efectivo queda en Caja. |
+| Mora y pérdida de plan | Contradictoria si se tratan como un único estado | Suspensión operativa a 10 hábiles sin fines de semana ni feriados, sin viajar hasta pagar vencidas y rehabilitar en Caja sin recargo ni reinscripción. El pedido también cita pérdida del plan alrededor de dos meses con pérdida de precio/reserva y refinanciación. Confirmar que son etapas distintas y qué contratos aplican. Atención registra el seguimiento presencial. |
+| Refinanciación y baja | Confirmada por el usuario. Fórmulas pendientes | Consultar al dueño antes de cambiar plan o tramitar baja. Solicitud presencial o escrita. Precio al reincorporar y retención/devolución según contrato, con historia de pagos. |
+| Liberados | Confirmada por el usuario. Posible contradicción sin original | 1 cada 100 totalmente pagados, corte a 60 días con cumplimiento. La proporción histórica diferente está mencionada en el pedido. Falta documento para establecer el alcance. |
+| Fechas y viaje | Confirmada parcialmente e inferida | Mes de firma influye en el de viaje. Para septiembre normalmente se termina en agosto. Tabla de correspondencias pendiente. Operaciones agrupa contratos y pasajeros en contingentes, asigna logística y controla habilitación. Criterios de cierre del viaje y responsabilidades pendientes. |
+
+## 4. Documentación
+
+| Documento | Disponibilidad y revisión | Información incorporada o pendiente |
+|---|---|---|
+| Contrato Belgrano 51826, Excel numeración y Excel de cuenta grupal | Originales localizados en una carpeta de trabajo del 04/12 | Numeración, cuenta y dos páginas del contrato cotejadas. Falta el dorso de condiciones generales y contrastar movimientos contra un respaldo autorizado. |
+| Ejemplo de chequera | Se ubicaron el generador y pruebas del repo, sin identificar el original | Layout y reglas históricas pendientes de comparación. |
+| Word de cancelación | Sin localizar bajo los nombres buscados | Sin verificación de retenciones ni plazos contractuales. |
+| Fotos del proceso manuscrito, ficha de adhesión y captura del sistema previo | Sin original de trabajo confirmado en esta revisión | La conversación contiene fotos de ficha médica, con alcance distinto. Sin atribuir reglas de adhesión a esas fotos. |
+| Bariloche 60927 y listado Nacional con Lib | `~/Downloads`, archivos localizados | Revisión previa: 24 filas y 24 valores distintos en la columna contrato, sin importar. PDF escaneado de tres páginas. Condiciones y anexos leídos visualmente. Previsualización del padrón: 23 contratos individuales compatibles y una fila por revisar. Conciliación de saldos pendiente. |
+| Prompt maestro, reestructura y reglas de conversación | Conversación, `docs/OBJETIVO-MAESTRO.md`, `docs/ESTRUCTURA-PANEL.md`, `docs/REGLAS-DE-NEGOCIO.md` | Sirven de alcance y contraste. La definición del menú en código prevalece para el estado actual. |
+| Auditorías y planes anteriores | `docs/superpowers/plans/`, `contexto proyecto/` | Se usa el plan de 02/12 para rastrear alcance. Los documentos antiguos describen estados históricos. |
+| Portales de ejemplo | `portal_pasajeros_excel_simulado_v1.xlsx` | Archivo de simulación. No se usó como prueba de saldos históricos. |
+
+## 5. Matriz de cumplimiento
+
+[251 filas con estado, superficie, código, migración y pruebas](AUDITORIA-MATRIZ.md).
+
+## 6. Reglas de negocio contra código
+
+| Regla | Implementación y prueba | Consecuencia y condición pendiente |
+|---|---|---|
+| Numeración | `lib/student-identifiers.js`, 0020. Identificadores independientes y restricciones en base. | Contrastar Excel y carrera concurrente de número automático. Un correlativo incorrecto rompe el cotejo documental. |
+| Contrato y dos suscriptores | `lib/group-contract.js`, 0021, 0041, 0042. Contrato y condiciones firmadas versionadas. | Confirmar requisitos al firmar y equivalencia del PDF original. Una edición retroactiva altera evidencia contractual. |
+| Precio y plan | `lib/student-commercial.js`, `lib/student-accounts.js`. Parámetros por contrato y condiciones congeladas al confirmar cuenta. Pruebas de precio y centavos. | Confirmar cuándo se congela y quién autoriza una excepción. Los valores de ejemplo no son una tarifa general. |
+| Segundo vencimiento | `lib/student-accounts.js:24–33,78,92–99`. El cronograma permite fecha e importe, la chequera los muestra. El pendiente consultado usa el monto base menos imputaciones. | Definir devengamiento, redondeo y reflejo uniforme en deuda, Caja y portal. Falta probar aplicación única del recargo. |
+| Mora y pérdida de plan | `lib/student-delinquency.js`, 0028 y 0050. Configurable por contrato con calendario, hábiles y feriados. Test de 10 días y rehabilitación. | Falta confirmar y modelar la segunda etapa contractual de pérdida de precio/reserva si es independiente. Sin calendario vigente no se demuestra aplicación real de feriados. |
+| Liberados | `lib/student-benefits.js`, 0046–0047. Parámetros por contrato, confirmación y asignación probadas con regla ficticia. | Cotejar originales antes de parametrizar 1/100 y 60 días. Una fórmula errónea cambia cupos y beneficios. |
+| Bajas | `lib/student-withdrawals.js`, 0029–0032. Solicitud, liquidación autorizada, ejecución y devolución. | Validar estar al día, retenciones y valor actualizado contra cada contrato. Una fórmula universal puede devolver importes incorrectos. |
+| Caja y pagos | `lib/cash-register.js`, `lib/payments-ledger.js`, 0022–0027. Arqueo y conciliación por moneda probados en API. | Verificar navegador en anulación y trazabilidad. Pendiente homologar comprobantes históricos y criterio de pagos parciales/anticipados. |
+| Inscripción | `lib/enrollment.js`, 0003, 0013. Entrada pública y asistida, aprobación y vínculo con contrato. | El test de navegador del alta presencial intenta seleccionar un plan antes de llegar al paso correspondiente. La repetición con una copia temporal del test que recorre los cuatro pasos pasó 5/5, incluyendo cobro, arqueo y comprobante en el portal. |
+| Fechas | `lib/academic.js`, 0012 y 0039. Fecha explícita de salida/regreso por contingente. | No hay tabla validada firma → mes de viaje ni automatización acreditada de última cuota en agosto para salida en septiembre. |
+
+## 7. Menú administrativo y tres centros de trabajo
+
+[Árbol exacto de navegación por rol y rutas](AUDITORIA-MENU.md). La comparación se deriva de `assets/js/modules/admin-navigation.js`. Las categorías siguen la estructura objetivo. El selector está arriba, en el encabezado. Se retiró la línea de breadcrumbs según el pedido posterior. Hay accesos que reutilizan un listado con filtros. Los ítems sin ruta se muestran como pendientes a perfiles generales donde corresponde.
+
+- **Contrato grupal.** El listado y detalle de contrato agrupan datos y condiciones firmadas. Operaciones, saldo grupal, liberados y documentos conservan pantallas vinculadas. No se verificó un único centro con las doce secciones solicitadas.
+- **Pasajero.** Coexisten el detalle de Atención y la ficha administrativa, con acceso entre ambos. La cuenta de Atención reutiliza el servicio de cuentas y chequera. Hay adjuntos, mora, refinanciación y baja en vistas especializadas. Pendiente comprobar de forma sistemática que cada vínculo carga el mismo pasajero y versión, y que no se dupliquen historias.
+- **Estado de cuenta.** `lib/student-accounts.js` calcula cuentas y cuotas, con pagos confirmados e imputaciones. Caja usa servicios propios y los reportes comparten fuentes PostgreSQL. El cálculo de cuotas vencidas, saldo y cierre se verifica en escenarios locales. Falta cotejar libro único para cargos, ajustes, devoluciones y segundo vencimiento.
+
+Capturas de navegador local con datos ficticios: [panel](auditoria-evidencia/acceso-completo.png), [contrato](auditoria-evidencia/contrato-modal.png), [ficha](auditoria-evidencia/ficha-detalle.png) y [pagos](auditoria-evidencia/pagos-1440.png).
+
+## 8. Mapas de funcionamiento y datos
+
+```mermaid
+flowchart LR
+  Colegio --> Reunión --> Propuesta --> Contrato
+  Contrato --> Adhesión --> Pasajero --> Individual --> Plan --> Cuotas --> Cobro --> Cuenta
+  Cobro --> Arqueo --> Operaciones --> CierreViaje
+  Cuotas -. segunda fecha informada .-> Recargo
+  Historicos -. previsualización .-> Contrato
+  SupabaseProd -. permiso de auditoría .-> Cuenta
+  classDef parcial fill:#fff1c8,stroke:#89620b
+  classDef falta fill:#fce5e5,stroke:#963838
+  classDef bloqueado fill:#eee,stroke:#555
+  class Operaciones,Arqueo,Historicos parcial
+  class CierreViaje,Recargo falta
+  class SupabaseProd bloqueado
+```
+
+```mermaid
+erDiagram
+  COLEGIOS ||--o{ GRUPOS : agrupa
+  CONTRATOS ||--o{ INSCRIPCIONES : habilita
+  INSCRIPCIONES ||--o{ FICHAS_ADHESION : documenta
+  CONTRATOS ||--o{ CONTRATOS_INDIVIDUALES : origina
+  PASAJEROS ||--o{ CONTRATOS_INDIVIDUALES : firma
+  PASAJEROS ||--o{ CUENTAS_PASAJEROS : financia
+  CUENTAS_PASAJEROS ||--o{ CUOTAS_PASAJEROS : programa
+  CUOTAS_PASAJEROS ||--o{ IMPUTACIONES_PAGOS : recibe
+  PAGOS_MANUALES ||--o{ IMPUTACIONES_PAGOS : distribuye
+  CAJA_SESIONES ||--o{ PAGOS_MANUALES : registra
+  CAJA_SESIONES ||--o{ CAJA_EGRESOS : registra
+  CONTINGENTES ||--o{ CONTINGENTE_GRUPOS : incluye
+  GRUPOS ||--o{ CONTINGENTE_GRUPOS : integra
+```
+
+El mapa representa relaciones operativas principales. La nulabilidad y las claves exactas se consultan en las migraciones.
+
+## 9. Prueba integral
+
+[Resultado por paso y evidencia de ejecución](AUDITORIA-PRUEBAS.md). Las suites levantan bases independientes. Sus resultados cubren tramos del recorrido y no acreditan que los 38 pasos hayan pasado con un único conjunto de registros.
+
+## 10. Integridad financiera
+
+| Control | Resultado de esta revisión |
+|---|---|
+| Suma exacta de cuotas y saldo | Pasó `student-accounts.test.js`. Centavos enteros y pruebas de sumas y validaciones. |
+| Pagos duplicados y doble imputación | Pasaron `payments-ledger.test.js`, `cash-register.test.js` y `student-accounts.test.js`. |
+| Recargo duplicado | Sin prueba de aplicación como movimiento. El segundo importe pactado sí aparece en el cálculo de presentación. |
+| Consolidación grupal | Sumas probadas en fixtures de `demo-estudiantil.test.js` y cuentas. Sin cotejo con saldos históricos. |
+| Caja y transferencia pendiente | API probada con conciliación por moneda. Suite de navegador de Caja se detuvo al buscar Guardar en anulación. |
+| Congelamiento y refinanciación | Pasaron pruebas de edición de condiciones sin reescritura y conservación de cuotas y pagos anteriores. |
+| Baja, devolución y trazabilidad | Suite de bajas pasó el circuito de solicitud, aprobación y devolución. Las pruebas de pagos comprueban anulación e historial. |
+| Correlativo concurrente | Hay restricciones de unicidad. `attention.test.js:507` prueba dos aprobaciones concurrentes con correlativos individuales y números de cliente distintos. Falta el caso equivalente de número grupal. |
+| Aprobación repetida | Hay pruebas de doble envío, restricciones 0006 y recuperación tras fallos. Falta acreditar en la matriz una carrera de aprobación doble con dos sesiones. |
+| Permisos financieros | Pasó `admin-role-matrix.test.js` en PGlite. Pendiente cotejo con roles efectivos de producción. |
+
+## 11. Seguridad y calidad técnica
+
+`npm run check` pasó 354/354, incluyendo sintaxis de `server.js` y `assets/js/app.js`. Este proyecto no declara compilación de frontend ni comprobación de tipos. Las pruebas cargan `scripts/helpers/sin-secretos.js` y construyen PGlite. No se corroboró una restauración de un respaldo remoto. El test `restauracion-local.test.js` acredita el escenario local. Las pruebas por rol, pertenencia del portal, documentos privados, TLS y auditoría cubren controles locales. Faltan comprobaciones de permisos efectivos en producción, copias, métricas de consultas y versión de dependencias con avisos vigentes. Valores de demostración separados mediante los scripts locales. Se deben revisar vistas con fuentes superpuestas, especialmente /admin/pagos y Caja, antes de consolidarlas.
+
+## 12. Avance
+
+[Conteo derivado de la matriz y metodología](AUDITORIA-PRUEBAS.md#avance). La proporción verificada mide evidencia funcional local. La preparación operativa de producción no es certificable con los permisos y evidencia actuales.
+
+## 13. Problemas y prioridades
+
+| Prioridad | Problema e impacto | Evidencia y solución |
+|---|---|---|
+| P0 condicional | Si el contrato exige cobrar el segundo importe, la deuda base puede quedar subestimada. | `lib/student-accounts.js:92–99`. Confirmar devengamiento e implementar un único asiento idempotente con pruebas multirol. |
+| P0 de verificación | Esquema, políticas y restauración remota sin cotejar. | Error de permisos de Supabase. Conseguir inspección autorizada de metadatos y ensayo de restauración en copia ficticia. |
+| Verificado en local | Anulación en Caja y conservación del historial. | La suite de Caja y la regresión del grupo ficticio verificaron cobros, reversión y arqueo. |
+| P1 | Suspensión y pérdida contractual ambiguas. | 0028, 0050 y reglas informadas. Confirmar ambas transiciones con Gerencia y probar deuda, reserva y viaje. |
+| Verificado en local | Resumen filtrado de Operaciones y cierre del viaje. | La suite de Operaciones verificó el resumen por destino y colegio. La prueba integral llegó al cierre del mismo contingente. |
+| P2 | Alta guiada y Configuración tienen pruebas desalineadas con el recorrido visible. | Selectores de plan y “Consultar auditoría” en las suites. Rehacer las comprobaciones a través del menú y validar la ruta efectiva. |
+| P2 | Histórico, cierres operativos y secciones de configuración incompletos. | Matriz Q/N/A y pendientes sin ruta. Validar fuentes originales y construir los tramos faltantes una vez confirmados. |
+| P3 | Rendimiento de navegación sin línea base autenticada. | Solo muestra inicial HTTP. Medir latencias por pantalla y solicitudes repetidas con datos ficticios comparables. |
+
+## 14. Funciones faltantes
+
+La [matriz](AUDITORIA-MATRIZ.md) registra una fila por requisito. Los cinco requisitos sin implementar son reapertura autorizada de Caja, pérdida del precio congelado, pérdida de reserva, automatización de recargos y automatización de Caja. Los requisitos parciales siguen detallados en la matriz. El cierre integral de viajes, Consultas y el reporte de Reservas cuentan con pruebas locales registradas en esta auditoría.
+
+## 15. Plan de finalización
+
+1. **Validación financiera y remota.** Contrastar migraciones y políticas contra la base oficial en lectura. Aprobar cláusulas de segundo vencimiento, mora, baja y liberados. Aceptación: controles concurrentes y conciliación exacta por pasajero, grupo y caja.
+2. **Recorrido de operador.** Reproducir Caja y alta guiada navegando por los formularios actuales. Verificar admin y perfiles especializados y repetir las pruebas de menú. Aceptación: una suite de navegador verde con captura y trace de cada acción fallida corregida.
+3. **Unificar puntos de entrada.** Enlazar contrato, pasajero y cuenta mediante los identificadores canónicos. Preservar rutas anteriores y servicios. Aceptación: los tres centros coinciden con el mismo libro y documentos para dos planes y dos perfiles.
+4. **Completar Operaciones, portal y reportes pendientes.** Definir cierre, alcance de visibilidad y exportaciones. Aceptación: flujo probado con contingente, pasajeros habilitados y documentos obligatorios.
+5. **Migración histórica.** Obtener originales, ejecutar ensayo en copia aislada, reconciliar importes y correlativos, revisar errores y restauración. Aceptación: diferencia cero en totales conciliados y trazabilidad de excepciones.
+6. **Validación final.** Ejecutar los 38 pasos en una misma base ficticia. En producción verificar navegación y metadatos autorizados. Acreditar permisos, respaldo recuperable y plan operativo antes del uso financiero.
+
+## 16. Decisiones pendientes
+
+Gerencia debe confirmar la relación entre los diez hábiles y los dos meses, fuentes de correlativos, feriados, reglas por contrato de liberados, fechas y retenciones, devengamiento del segundo importe y momento de habilitar una cuenta. Administración debe facilitar los originales y acceso de lectura al proyecto de Supabase. Se puede avanzar autónomamente en reproducir fallos de navegador, inspeccionar fuentes, preparar pruebas concurrentes y ensayar restauración local.
+
+## 17. Preparación operativa
+
+El sistema admite demostraciones y pruebas internas con datos ficticios. La firma de conformidad para operar dinero y datos de menores requiere cerrar las pruebas de integridad faltantes, contrastar las reglas contractuales y acreditar el control de producción. Esta auditoría generó documentación y capturas locales. No ejecutó despliegues ni escrituras en Supabase.
+
+## Seguimiento de finalización
+
+La [copia inicial](auditoria-inicial/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) conserva el corte del commit publicado. Esta revisión incorpora cambios de la rama local sin despliegue. El [registro de tareas](TAREAS-AUDITORIA.md) contiene las 133 filas originales pendientes y marca la evidencia de las cerradas.
+
+| Estado | Auditoría inicial | Revisión local |
+|---|---:|---:|
+| Completa y verificada | 118 | 128 |
+| Implementada sin verificar | 35 | 25 |
+| Parcial | 88 | 88 |
+| Solo interfaz | 0 | 0 |
+| Desconectada | 0 | 0 |
+| No implementada | 10 | 10 |
+| Bloqueada | 0 | 0 |
+
+- **Finanzas.** La simulación del segundo importe recibe una fecha efectiva explícita por cuota. Distingue principal pendiente y recargo proyectado. `scripts/second-due-projection.test.js` y `scripts/student-accounts.test.js` verifican fechas de corte, pagos parciales, montos personalizados, idempotencia de lectura y que el saldo y la API vigente no cambian.
+- **Alta, Caja y Operaciones.** La suite de alta recorre los cuatro pasos. Caja pulsa la acción real de confirmar anulación, verifica historia, egresos, divisas y arqueo. Operaciones espera que desaparezca la salida excluida por el filtro. Valida el conteo por destino, cobertura documental y bloqueo por mora sin exponer importes. El fallo del resumen anterior era de sincronización del test. El backend y la tabla entregan los valores esperados una vez aplicado el filtro. [Captura del resumen filtrado](auditoria-evidencia/operaciones-destinos.png).
+- **Panel.** Se comprobó la sección Auditoría por el enlace del menú vigente, la exportación con la biblioteca fijada en la suite y la tabla de pasajeros tras cargarse, conservando el criterio de ancho. Verificados selector, roles, rutas y teclado según la suite. Las entradas sin ruta y las fuentes múltiples quedan en el registro de tareas.
+- **Producción.** En nueva lectura, `/`, `/admin/` y `/api/public/colegios` devolvieron 200 y Config sin sesión devolvió 401. El hash SHA-256 del JavaScript público coincide con `c3b40e2`. [Evidencia y accesos pendientes](VERIFICACION-PRODUCCION.md).
+- **Regresión completa.** 357/357 pruebas Node y 22/22 suites de Chrome con PGlite. La comprobación adicional de Operaciones con captura pasó 3/3.
+- **Preparación.** Quedan 123 requisitos sin cierre completo. Financiamiento real, conciliación histórica, cierre integral de viaje y acreditación de producción siguen abiertos. No se completaron los 38 pasos sobre una única cohorte ficticia.
+
+## Grupo único y cierre del viaje
+
+Se comprobó un colegio ficticio enlazado al contrato 66727 en una sola
+base PGlite. En la misma ejecución se registró reunión, autorizó propuesta,
+vinculó el contrato, envió una adhesión presencial y otra online, revisó
+identidad, aprobó, generó cuenta y chequera, cobró, emitió recibo, cerró Caja,
+consultó el portal, vinculó una salida con sus dos pasajeros y cerró el
+viaje. El producto, el contrato grupal y las opciones de financiación se
+precargaron, con comprobación de sus vínculos. Falta unir sus altas desde
+interfaz y los escenarios independientes de transferencias, mora,
+refinanciación, baja y liberados al mismo recorrido.
+
+El cierre operativo exige confirmación de Administración y fecha de
+regreso pasada. Se prueban rechazo a un rol sin autorización y a una fecha
+futura, registro único al repetir, conservación de las cuentas y del
+contingente, y la etiqueta «Viaje finalizado» con fechas en el portal.
+La migración 0052 solo corrió en local y el recargo sigue desactivado.
+[Captura del cierre](auditoria-evidencia/cierre-grupo-ficticio.png).
+
+Resultado acumulado: 129 verificadas, 25 sin verificar, 87 parciales y
+10 faltantes. Quedan 122 sin cierre. Node pasó 357/357. Pasaron las
+suites dirigidas de Alta, Comercial, Académico, Operaciones y Portal, con
+una repetición del alta para verificar la vista final del tutor.
+
+## Revisión de la nueva rama de Franco
+
+GitHub muestra `fran/e2e-suites-rotas` en `6d97b2d`, con cinco commits sobre
+`main` (`c3b40e2`) y el [PR #83 abierto](https://github.com/el-angel-azul/el-angel-azul-web/pull/83).
+
+La rama corrige el reloj de 24 horas y ajusta las pruebas de Alta presencial,
+Caja, Operaciones, Auditoría y Ficha de adhesión. Comparte cuatro archivos
+con nuestro trabajo local: `admin-workspace.e2e.js`, `alta-presencial.e2e.js`,
+`caja.e2e.js` y `operaciones.e2e.js`. Al integrar, conservar en especial
+la prueba local que lleva al mismo grupo ficticio desde Comercial hasta el
+cierre del viaje y su consulta desde el portal.
+
+Se revisaron los commits y los archivos modificados de la rama. La prueba
+dirigida del grupo ficticio corresponde a la copia local y la rama de
+Franco requiere su propia validación. Esta revisión se hizo en lectura.
+La migración 0052 y el nuevo cierre permanecen en local.
+
+## Coordinación e integración financiera del grupo
+
+Se registró el [reparto de los 251 requisitos](COORDINACION-EQUIPOS.md)
+y se incorporaron en la rama de desarrollo los cambios compatibles del
+PR #83. Las suites de Chrome de esa integración pasaron 22/22.
+Se conservaron el caso de alta guiada, la migración 0052 y el cierre.
+
+La prueba ampliada del mismo grupo pasó con una transferencia registrada
+sin fecha de acreditación, rechazo de importe incorrecto, conciliación
+idempotente, suspensión por mora y refinanciación autorizada. También
+pasaron la baja con liquidación previa, devolución, arqueo sin diferencia,
+asignación de liberado y suma exacta de las cuentas vigentes frente al
+estado grupal. El segundo importe se muestra aparte del saldo exigible.
+La prueba concluye con el cierre del contingente ya existente en desarrollo.
+
+Se mantienen los 251 requisitos y 129 verificadas. Esta ampliación aporta
+evidencia sobre filas ya verificadas. La pérdida contractual del plan,
+el devengamiento del recargo y las fórmulas históricas conservan su
+dependencia de reglas confirmadas.
+
+### Alta del colegio, producto y contrato en el escenario integrado
+
+La ejecución local posterior creó los cuatro registros por las rutas
+autenticadas del panel. La prueba comprobó el UUID del producto en el
+contrato, su vínculo con el colegio y que no se generó un viaje duplicado.
+Las opciones de financiación y la numeración de partida todavía se
+preparan con datos ficticios. El recorrido ampliado pasó en Chrome.
+
+### Cartera y recibos del mismo pasajero
+
+Cartera distingue los saldos vigentes por contrato del intervalo de
+próximos vencimientos. El total de cuotas por vencer incluye las que
+vencen hoy y permanece estable al filtrar fechas. Los pagos sin imputar
+reducen el saldo general, mientras que cada cuota conserva su pendiente
+hasta la imputación. Chrome verificó los importes con la proyección
+mensual y el caso de un período vacío. Atención descarga el mismo recibo
+que Caja y el portal para el pasajero del circuito. Quedan 133
+funcionalidades verificadas, 21 implementadas sin verificar, 87 parciales
+y 10 faltantes. La matriz conserva sus 251 filas.
+
+### Exportación de estados de cuenta
+
+Se agregó CSV para la cartera filtrada, la cuenta grupal y la individual.
+Se probaron el período, los importes, los pagos visibles y el tratamiento
+del texto en las celdas. La exportación individual conserva el alcance
+de la vista, con cuotas y los últimos movimientos visibles; no incluye
+DNI, nombres de pasajeros ni documentación privada. Se reutiliza el
+exportador de Caja y su regresión pasó. La matriz queda en 134 verificadas,
+21 sin verificar, 86 parciales y 10 faltantes.
+
+### Liquidaciones y devoluciones en la cuenta grupal
+
+La cuenta grupal y su CSV exponen los totales históricos de las bajas
+ejecutadas por separado de las cuentas vigentes. La prueba verifica que
+una devolución de $25 pasa de pendiente a registrada y que el saldo
+grupal conserva el mismo importe. Desde la cuenta, Atención abre la
+solicitud autorizada y ve la referencia registrada por Caja. Las fórmulas
+históricas de retención permanecen pendientes de confirmar por contrato.
+La matriz queda en 136 verificadas, 21 sin verificar, 84 parciales y 10
+faltantes.
+
+### Verificación de la integridad contractual
+
+El mismo escenario de Chrome comprobó que no se duplica un contrato
+grupal por código, que conserva servicios, condiciones, fecha de firma
+y fecha límite pactada, y que se rechazan cambios sobre el registro
+firmado. Se consultó la instantánea persistida, además de ejecutar las
+rutas de firma y alta. La matriz queda en 141 verificadas, 16 sin
+verificar, 84 parciales y 10 faltantes.
+
+### Concurrencia de aprobación, fechas y condiciones
+
+Se verificó que una aprobación con condiciones desactualizadas revierte
+los números reservados y que dos sesiones no duplican pasajero, contrato
+individual, cliente, cuenta ni evento al aprobar la misma ficha. La
+numeración automática grupal se registra como parcial porque el código
+grupal se carga explícitamente y queda pendiente validar la serie
+histórica. El contrato firmado conserva las fechas de viaje y la auditoría
+de financiación guarda ambas revisiones con sus importes exactos. Atención
+muestra el cierre como «Viaje finalizado», igual que Mi viaje. La matriz
+queda en 143 verificadas, 13 sin verificar, 85 parciales y 10 faltantes.
+
+### Entradas para la conciliación histórica
+
+El diagnóstico local admite XLS, XLSX y un directorio con los cuatro CSV
+de la plantilla. Las pruebas con archivos ficticios en los tres formatos
+probaron equivalencia de resultados, preservación de ceros a la izquierda
+y conservación de los archivos originales. La prueba aislada de contraste
+en PGlite sigue verificando coincidencias y diferencias en cuentas, cuotas
+y pagos. La carga histórica queda parcial. Se requieren los archivos
+originales y la reconciliación de las identidades y series. La matriz queda
+en 143 verificadas, 13 sin verificar, 86 parciales y 9 faltantes.
+
+### Conciliación histórica sobre una copia local
+
+La CLI verificó con datos ficticios que una copia PGlite restaurada conserva cuotas y cobros. Un cambio de un peso en el segundo vencimiento quedó identificado en el informe JSON. Falta conciliar los originales y verificar el respaldo operativo.
+
+### Fecha de control de Liberados
+
+La API bloquea la confirmación a 61 días de la salida y la habilita
+al llegar a 60 días, con la fecha local de Córdoba. Prueba con contrato
+ficticio en `student-benefits.test.js` (M-03). La matriz de 251 requisitos
+queda en 144 verificadas, 12 sin verificar, 86 parciales y 9 faltantes.
+
+### Historial de cumplimiento en Liberados
+
+Administración puede registrar el cálculo observado. La sección muestra los últimos 50 controles con fecha, operador, versión de regla y métricas. La prueba en Chrome verificó el registro, que repetir el mismo cálculo no crea otra entrada y que reprogramar una salida genera un segundo control sin cambiar el cupo confirmado. Usa la tabla de eventos administrativos existente. Chrome también verificó que Atención puede consultar las dos entradas y recibe 403 al intentar registrar otra, y que un cálculo desactualizado devuelve 409. Dos solicitudes simultáneas del mismo control devolvieron 201 y 200 en PostgreSQL temporal y dejaron una sola entrada nueva. M-05 quedó verificado. P-16 conserva el seguimiento periódico pendiente.
+
+### Pasajeros fuera de plan en Liberados
+
+El panel de Liberados muestra cuántos pasajeros están suspendidos por mora o esperan rehabilitación de Caja. Atención puede desplegar la lista, distinguir los dos estados y abrir la chequera. Chrome comprobó el caso suspendido. La prueba de mora verificó que el pago cambia el estado a rehabilitación pendiente y que rehabilitar al pasajero lo retira de la lista. La cifra usa el mismo cálculo que Atención. Prueba con pagos ficticios y posterior rehabilitación en `student-delinquency.test.js`. Queda definir si esos estados afectan elegibilidad, cumplimiento grupal o asignación de cupos.
+
+En Atención también se comprobó que la cola distingue suspensión y
+rehabilitación pendiente, y retira el caso cuando Caja lo rehabilita (J-08).
+La matriz queda en 145 verificadas, 10 sin verificar, 87 parciales y 9 faltantes.
+
+### Historial de rehabilitaciones en Atención
+
+Chequera y pagos muestra fecha, usuario, motivo y el incumplimiento
+cubierto por cada rehabilitación de Caja. La prueba simula dos
+rehabilitaciones tras anular y reponer un cobro y verifica el historial
+individual. Queda pendiente registrar las transiciones automáticas (J-12).
+La matriz queda en 145 verificadas, 9 sin verificar, 88 parciales y 9 faltantes.
+
+### Baja voluntaria, cobros anteriores y suspensión por mora
+
+Con dos pasajeros ficticios del mismo grupo se verificó que la baja voluntaria
+conserva el pago y su imputación y que la decisión deja constancia del importe
+cobrado (L-08). La suspensión del segundo pasajero conserva su inscripción activa
+y no genera una solicitud de baja (L-14). Chrome aprobó las suites bajas y
+atencion-mora. La matriz queda en 147 verificadas, 7 sin verificar, 88 parciales
+y 9 faltantes.
+
+### Regresión completa en Chrome y documentación del pasajero
+
+Las 22 suites pasaron sobre el mismo código local. La primera corrida
+aprobó 21 de 22. Se repitió admin-workspace con E2E_XLSX_PATH y aprobó
+sus 81 casos, incluida la exportación. El mismo grupo ficticio llegó al
+cierre del viaje con cobranzas, arqueo e historial conservados. Se
+verificó la documentación del pasajero (E-06) con archivos ficticios,
+revisión, visibilidad familiar y permisos de Atención. La matriz conserva
+251 requisitos: 148 verificados, 6 sin verificar, 88 parciales y 9 faltantes.
+
+### Adhesión y financiación en Mi viaje
+
+Chrome verificó una nueva adhesión firmada desde el portal y vinculada al
+contrato correcto (O-03), y la consulta del plan confirmado con sus importes
+y segundo vencimiento (O-06). Pasaron los 20 casos de portal.e2e.js.
+Se actualizaron 27 filas rezagadas de TAREAS-AUDITORIA con la evidencia
+de la matriz, además de registrar estas dos verificaciones. La matriz
+conserva 251 requisitos: 150 verificados, 4 sin verificar, 88 parciales y 9 faltantes.
+
+### Fechas y cobros de Turismo e historial comercial
+
+Chrome verificó que las fechas del paquete aparecen en el detalle público
+y que el filtro incluye la fecha exacta de salida (B-08). Caja verificó
+seña en USD, pago total por QR, filtros y comprobantes de Turismo (B-14).
+La oportunidad conserva el contacto, la reunión y el cierre al recargar
+(C-11). La matriz queda en 153 verificadas, 1 sin verificar, 88 parciales
+y 9 faltantes.
+
+### Reporte operativo
+
+Chrome verificó el reporte de Operaciones con rol de Operaciones y salidas
+ficticias. El reporte agrega ocupación por destino, filtra por colegio,
+identifica documentación pendiente, conserva los filtros al volver desde
+Logística y actualiza el aviso si cambian las fechas. Los importes quedan
+reservados a los perfiles financieros. Pasaron los 3 casos de operaciones.e2e.js.
+La matriz queda en 154 verificadas, 88 parciales y 9 faltantes.
+
+### Reporte diario de Caja y política de reapertura
+
+En Chrome se verificaron los cierres del día de Córdoba, la exclusión de otros
+días, el arqueo por moneda y el CSV con ingresos por unidad y correcciones
+posteriores. Pasaron los 9 casos de Caja (I-15). Para I-13 queda pendiente
+confirmar la autorización y el tratamiento de los movimientos posteriores
+al cierre. La matriz queda en 155 verificadas, 87 parciales y 9 faltantes.
+
+### Conciliación manual de transferencias
+
+Caja verifica importe y moneda, evita duplicar una referencia bancaria y
+registra una sola auditoría ante reintentos. La anulación conserva la
+referencia en el historial y retira el importe del resumen confirmado,
+incluso tras reintentar la conciliación. Pasaron Caja en PostgreSQL temporal
+y PGlite, y los 20 casos de Mi viaje en Chrome, incluido el comprobante
+familiar y el CSV de conciliaciones (I-16). La matriz queda en
+156 verificadas, 86 parciales y 9 faltantes.
+
+### Retiros de efectivo de Caja
+
+El formulario de egresos permite elegir Retiro de efectivo. El retiro
+descuenta efectivo de su moneda y queda identificado en el turno y en el
+arqueo, con referencia y usuario. La migración 0053 asigna Gasto a los
+egresos existentes y conserva la lectura de arqueos anteriores. La prueba
+verifica que un reintento no duplica el retiro y que el tipo no puede
+cambiarse usando el mismo identificador. La matriz queda en 157 verificadas,
+85 parciales y 9 faltantes.
+
+### Desglose de retiros en el reporte de Caja
+
+El reporte diario y su CSV muestran los retiros por moneda como subtotal
+de los egresos. PostgreSQL temporal verificó un período con arqueos
+antiguos, gastos y retiros, incluido el mismo total en distintas páginas.
+Chrome aprobó los nueve casos de Caja y verificó el retiro exportado.
+La matriz conserva 157 verificadas, 85 parciales y 9 faltantes.
+
+### Imputación manual de abonos parciales y anticipados
+
+El selector de Caja muestra el vencimiento y saldo de cada cuota. En Chrome
+se imputó una parte de un cobro ficticio fechado antes del vencimiento,
+se comprobó que solo bajó el saldo de la cuota y que, al anular, se
+restauraron los saldos de la cuota y de la cuenta. Pasaron los nueve
+casos de Caja. G-10 y G-11 siguen parciales hasta confirmar restricciones
+por plan. La matriz conserva 157 verificadas, 85 parciales y 9 faltantes.
+
+### Cupones impresos de la chequera
+
+El PDF conserva su resumen al comienzo y agrega un cupón por cuota con
+fechas, importes pactados, importe aplicado, saldo y contrato. Usa los
+datos de la misma cuenta en Atención y Mi viaje. Se comprobó la descarga
+con roles autorizados, la paginación y los importes con datos ficticios
+(F-17). La matriz queda en 158 verificadas, 84 parciales y 9 faltantes.
+
+### Historial de precios del plan
+
+Administración puede consultar el precio, la versión, la fecha y el autor
+en Planes, cuotas y saldos. La consulta reutiliza los eventos existentes,
+conserva el borrador ante un error y no modifica las cuentas confirmadas.
+En Chrome y PostgreSQL temporal se probaron dos versiones, el reintento,
+el acceso sin sesión y el rechazo del perfil Caja (F-02). La matriz queda
+en 159 verificadas, 83 parciales y 9 faltantes.
+
+### Elección de financiación en la ficha de adhesión
+
+La ficha muestra el importe total configurado junto a cada plan activo
+del contrato, sin inventar importes en planes sin condiciones. En el
+circuito ficticio se cotejaron las tres opciones con la firma grupal y
+se verificó que la cuenta confirmada conserva la opción elegida y su
+precio (F-04). El número de opciones sigue dependiendo del contrato.
+La matriz queda en 160 verificadas, 82 parciales y 9 faltantes.
+
+### Cuota inicial del plan
+
+El editor identifica el concepto de la primera cuota. Se verificó una
+cuota inicial de $40 y una segunda de $60,01 en la cuenta confirmada,
+además del concepto en el primer cupón PDF. El anticipo separado del
+plan sigue pendiente de definición por contrato. La matriz queda en
+161 verificadas, 81 parciales y 9 faltantes.
+
+### Historial completo en el CSV de cuenta individual
+
+El CSV obtiene saldo, cuotas y todos los cobros desde la misma lectura
+de base. Incluye anulaciones, referencias e identificadores, aunque el
+panel solo muestre los 100 registros recientes. Chrome con PostgreSQL
+temporal verificó un pasajero con 101 movimientos adicionales y comprobó
+que se conservan el saldo y los movimientos más antiguos. H-03 queda
+parcial por los cargos, ajustes y bonificaciones aún pendientes. La matriz
+conserva 161 verificadas, 81 parciales y 9 faltantes.
+
+### Liquidaciones y devoluciones en el CSV individual
+
+La exportación incluye la revisión de la baja ejecutada, el saldo
+cancelado, la retención y el estado de la devolución. Si Caja ya la
+registró, se incluye su importe, fecha, medio, referencia y usuario.
+Chrome verificó ambos estados con el mismo pasajero ficticio y el
+cobro original conservado. H-03 sigue parcial por los demás cargos,
+bonificaciones y ajustes. La matriz conserva 161 verificadas, 81 parciales
+y 9 faltantes.
+
+### Créditos de refinanciación en el CSV individual
+
+El archivo identifica la versión de la cuenta y los cobros que se aplicaron
+como crédito. En cada cuota distingue lo arrastrado de una imputación
+directa, conservando el importe total aplicado. Chrome verificó dos cobros
+ficticios, la revisión 2 y el saldo del nuevo plan. La matriz conserva
+161 verificadas, 81 parciales y 9 faltantes.
+
+### Detalle de cuentas en el CSV grupal
+
+El CSV incluye el resumen del contrato y un renglón por cuenta confirmada
+vigente. Comparten una lectura de la base y los mismos criterios de suma.
+Se verificó que el saldo a favor de un pasajero no compensa la deuda de
+otro y que una baja queda fuera del detalle vigente mientras su devolución
+permanece en el resumen. La auditoría conserva 161 verificadas, 81 parciales
+y 9 faltantes.
+
+### Bajas y devoluciones en el detalle del contrato
+
+El CSV grupal detalla cada baja ejecutada con su saldo cancelado y la
+devolución pendiente o registrada, incluida la referencia y el usuario
+de Caja cuando existe. El detalle y el resumen comparten los criterios
+de suma y una lectura consistente de la base. La prueba usa una baja y
+una devolución ficticias. La matriz conserva 161 verificadas, 81 parciales
+y 9 faltantes.
+
+### Directorio de sucursales
+
+Configuración incorpora Sucursales para Administración. El directorio
+permite alta, edición, búsqueda e inactivación y registra la autoría. La
+prueba de navegador comprobó persistencia, filtros, permisos, conflictos
+de edición y duplicados en PostgreSQL temporal. El alta de sucursales
+es un directorio compartido; la asignación de operaciones y turnos se
+definirá cuando exista una regla de negocio. La migración 0054 quedó
+verificada en local. La matriz queda en 162 verificadas, 81 parciales
+y 8 faltantes.
+
+### Buscador del panel por unidad y perfil
+
+El botón de búsqueda consulta los módulos permitidos para la unidad
+activa y abre sus rutas existentes. Chrome verificó un pasajero, un
+proveedor, el cobro exacto de Turismo y que Ventas solo consulta
+Oportunidades y Productos. La regresión del encabezado pasó en
+escritorio y móvil. La matriz queda en 163 verificadas, 81 parciales
+y 7 faltantes.
+
+### Recordatorios internos de Atención
+
+Las notas presenciales admiten una fecha opcional de seguimiento. Atención
+ve los recordatorios programados y un contador de los que requieren
+atención hoy, incluidos vencidos. Se comprobó con datos ficticios que los
+reintentos conservan una sola nota y un solo recordatorio, y que al
+completarlo desaparece de pendientes sin perder la nota. El seguimiento
+sigue siendo presencial. Migración 0055 verificada en local. La matriz
+queda en 164 verificadas, 81 parciales y 6 faltantes.
+
+
+### Selector y navegación por unidad
+
+Chrome y PostgreSQL temporal verificaron el cambio desde el encabezado,
+la persistencia tras recargar y las rutas de ambas unidades. El vendedor
+solo vio su navegación estudiantil y las API mantuvieron sus permisos.
+Se verificaron A-02 y A-03. La matriz conserva 251 requisitos y queda en
+166 verificados en local, 79 parciales y 6 faltantes.
+
+
+### Creación de la cuenta en la aprobación de la ficha
+
+Las 22 pruebas de Atención pasaron en PostgreSQL temporal. La aprobación
+concurrente creó un solo pasajero y una cuenta de 24 cuotas. Un plan
+desactualizado revirtió la transacción. En Chrome se aprobó una ficha,
+se descargó la chequera, Caja cobró y el mismo grupo llegó al cierre del
+viaje. Se corrigió la búsqueda ambigua de la prueba después de incorporar
+el buscador global. E-14 queda verificado y la matriz registra 167
+verificados, 78 parciales y 6 faltantes.
+
+### Precio y condiciones de la refinanciación
+
+El historial muestra quién registró la decisión, la fecha y el cronograma
+autorizado con ambos vencimientos. Las pruebas locales comprobaron que la
+cuenta usa la versión autorizada después de cambiar el catálogo, y que un
+nuevo cobro exige revisar la autorización. K-04 queda verificado. K-09
+conserva pendiente el requisito documental definitivo. La matriz registra
+168 verificados, 77 parciales y 6 faltantes.
+
+### Cobertura del calendario de mora
+
+La configuración por contrato identifica por separado el vencimiento
+impago más antiguo sin cobertura y el próximo vencimiento sin cobertura.
+PostgreSQL temporal comprobó que guardar la regla elimina el aviso cuando
+cubre el plazo. Pasaron los 15 casos de Cuentas en Chrome y las dos pruebas
+de mora. J-11 queda verificado. La matriz registra 169 verificados, 76
+parciales y 6 faltantes. Quedan por confirmar los calendarios reales.
+
+### Precio definido por Ventas
+
+La revisión autorizada de la propuesta conserva el precio en centavos.
+En el circuito de Chrome, Administración copió ese precio al plan,
+guardó dos cuotas que suman exactamente el total, firmó el contrato y
+confirmó una cuenta nueva con la misma financiación. La cuenta previa
+conservó su importe. F-01 queda verificado. La matriz mantiene los 251
+requisitos y pasa a 170 verificados, 75 parciales y 6 faltantes.
+
+### Anticipo de la cuenta estudiantil
+
+En el mismo grupo ficticio, el plan autorizado incluyó una primera
+cuota identificada como anticipo. Caja la cobró antes del vencimiento,
+emitió el recibo y la imputó. La chequera mostró esa cuota pagada y el
+saldo restante exacto. El arqueo y el cierre del viaje volvieron a pasar.
+F-07 queda verificado. Las restricciones de pagos anticipados por plan
+siguen pendientes en G-11. La matriz queda en 171 verificados, 74
+parciales y 6 faltantes.
+
+### Original escrito de una solicitud de baja
+
+Administración incorpora el archivo privado en Documentación. Atención
+puede vincularlo al registrar el pedido escrito y descargarlo desde el
+historial de esa solicitud. Chrome verificó la recuperación del PDF
+original y el rechazo de un archivo de otro pasajero o del cambio a
+visible para la familia. Pasaron Bajas y Documentos. La migración 0057
+se aplicó en local. L-01 queda verificado. La matriz conserva 251
+requisitos, con 172 verificados, 73 parciales y 6 faltantes.
+
+### Valor actualizado del viaje en una baja
+
+Administración consulta el precio confirmado de la cuenta como
+referencia e ingresa el valor actualizado aplicable a la cláusula
+al preparar cada revisión. Chrome comprobó dos valores distintos,
+su historial, la ejecución con autorización y la exportación del valor
+final en centavos exactos. El precio de la cuenta se conserva. L-06
+queda verificado. La matriz registra 173 verificados, 72 parciales y 6
+faltantes.
+
+### Historial de mora
+
+El historial optativo registra el estado observado periódicamente y el
+cambio al imputar o anular un cobro, rehabilitar, refinanciar, ejecutar
+una baja o guardar una nueva vigencia de calendario. PostgreSQL temporal
+verificó la transición por calendario y Chrome verificó el historial de
+la chequera y el circuito financiero. J-12 queda verificado en local.
+La activación sigue pendiente en producción. La matriz conserva 251
+requisitos, con 174 verificados, 71 parciales y 6 faltantes.
+
+### Alertas internas de mora para Atención
+
+Inicio muestra hasta cinco alertas de hoy al habilitar la captura
+automática. Cada pasajero aparece una vez según su último estado
+observado del día. Chrome y PostgreSQL temporal verificaron que el
+aviso desaparece al rehabilitar, vuelve si se anula el cobro y abre
+la chequera correcta. Seguimiento de mora conserva el listado completo
+y Atención registra el contacto presencial. J-06 queda verificado en
+local. La matriz registra 175 verificados, 70 parciales y 6 faltantes.
+
+### Itinerario de Operaciones
+
+La ficha muestra las fechas completas en formato día, mes y año.
+Chrome y PostgreSQL temporal verificaron la ordenación por horario,
+la recuperación de una revisión y la corrección requerida después
+de reprogramar la salida. Se comprobó además la persistencia de
+alojamiento, transporte y coordinación como datos de logística.
+N-11 queda verificado. La matriz registra 176 verificados, 69
+parciales y 6 faltantes.
+
+### Listado operativo del contingente
+
+El control previo exporta a CSV con los filtros de la consulta y las
+mismas reglas de acceso. Chrome y PostgreSQL temporal verificaron la
+descarga de 21 pasajeros ficticios desde una vista paginada y que el
+listado excluye importes financieros. La exportación admite hasta 1.000
+resultados filtrados y pide acotar la búsqueda si se supera ese límite.
+N-12 queda verificado. La matriz registra 177 verificados, 68 parciales
+y 6 faltantes.
+
+### Transporte del contingente
+
+Operaciones puede registrar los vehículos y sus plazas en cada revisión
+de la ficha logística. El panel compara el total con los pasajeros
+activos. Chrome y PostgreSQL temporal verificaron el rechazo de un
+vehículo repetido, el aviso de plazas insuficientes y la conservación
+del valor anterior cuando se edita la capacidad. N-07 queda verificado
+en local. La matriz registra 178 verificados, 67 parciales y 6 faltantes.
+
+### Habitaciones del contingente
+
+La ficha logística registra habitaciones, plazas y asignaciones de
+pasajeros activos de la salida. Chrome y PostgreSQL temporal verificaron
+el rechazo de una habitación sobreocupada y de una duplicación entre
+habitaciones, así como la conservación de la distribución anterior.
+N-09 queda verificado en local con la migración 0064. La matriz registra
+179 verificados, 66 parciales y 6 faltantes.
+
+### Hotelería y reserva del contingente
+
+La migración 0065 registra la referencia y las fechas de alojamiento por revisión de logística. La prueba en Chrome con PostgreSQL temporal comprobó la persistencia, el aviso al reprogramar, el rechazo de fechas fuera de la salida y la descarga privada del comprobante ficticio. Operaciones aprobó 3 de 3 comprobaciones.
+
+180 verificados, 65 parciales y 6 faltantes.
+
+### Coordinadores y accesos de Operaciones
+
+La migración 0066 guarda responsables y acompañantes por revisión de cada salida. Chrome con PostgreSQL temporal verificó la persistencia, el rechazo de duplicados y la conservación de una asignación quitada en el historial. Las rutas de Transporte, Hotelería y Coordinadores llevan a la ficha logística existente y conservan el acceso de retorno.
+
+181 verificados, 64 parciales y 6 faltantes.
+
+El calendario también avisa cuando solo la reserva de alojamiento queda fuera de fecha. Chrome con PostgreSQL temporal verificó el caso al adelantar el regreso y dejar vigentes todas las actividades.
+
+La regresión posterior aprobó `alta-presencial` (5/5, Chrome con PostgreSQL temporal) y `caja` (11/11, Chrome con PGlite). El mismo grupo ficticio conservó las cuentas de sus dos pasajeros y el historial del cierre del viaje. Caja comprobó anulaciones, arqueo por moneda y conservación de diferencias. La cobertura reforzada corresponde a requisitos ya verificados.
+
+### Consultas de Turismo Tradicional
+
+La migración 0067 incorpora el registro y seguimiento de consultas recibidas. Chrome con PostgreSQL temporal verificó el alta desde el menú, la edición con paquete opcional, la búsqueda por texto y estado, y la persistencia al recargar. Ventas estudiantiles recibió 403 y la reserva ficticia conservó su registro.
+
+182 verificados, 64 parciales y 5 faltantes.
+
+### Reporte de reservas de Turismo Tradicional
+
+Reportes → Reservas agrupa reservas y plazas por paquete y estado desde la fuente vigente. Chrome con PostgreSQL temporal verificó el acceso desde el menú, los totales y el filtro sin coincidencias. La verificación amplía la evidencia de Reservas dentro de los 251 requisitos existentes.
+
+La regresión detectó que faltaba indexar la clave foránea del paquete en Consultas. Se incorporó el índice a la migración local 0067. La segunda ejecución de `npm test` dejó 365 pruebas aprobadas, 4 omitidas y 0 fallos.
+
+### Disponibilidad de Turismo Tradicional
+
+La vista del panel consulta cupos del catálogo y plazas de Reservas. Chrome con PostgreSQL temporal verificó el acceso desde el menú, el rechazo de una confirmación que excedía el cupo y la liberación de las plazas al cancelar. Las solicitudes pendientes se muestran por separado. La edición de cupos sigue en el catálogo.
+
+183 verificados, 63 parciales y 5 faltantes.
+
+### Destinos de Turismo Tradicional
+
+La vista agrupa los paquetes turísticos existentes por destino y distingue los activos. Chrome con PostgreSQL temporal verificó el acceso desde el menú, la agrupación que ignora mayúsculas, la exclusión de otros destinos al abrir Disponibilidad y la conservación del destino al filtrar por estado.
+
+184 verificados, 62 parciales y 5 faltantes.
+
+### Próximas salidas de Turismo Tradicional
+
+Chrome con PostgreSQL temporal verificó el orden por fecha, la exclusión de viajes pasados y estudiantiles y el acceso a Reservas con el paquete preseleccionado. Esta vista amplía la cobertura de B-15. El listado nominal de pasajeros sigue pendiente.
+
+### Pasajeros de Turismo Tradicional
+
+La migración local 0068 permite registrar nombres desde Reservas y limita las asignaciones a las plazas reservadas. Los registros anteriores conservan sus plazas con la lista nominal vacía. Chrome con PostgreSQL temporal verificó la distinción entre titular y pasajero, el rechazo al superar plazas y la exclusión de reservas canceladas. Operaciones de Turismo Tradicional queda verificada junto con Próximas salidas y Proveedores.
+
+185 verificados, 61 parciales y 5 faltantes.
+
+### Inicio de Turismo Tradicional
+
+El selector de unidad abre el tablero de Turismo con paquetes activos, consultas y reservas pendientes y próximas salidas. Cada contador abre su pantalla de origen. Chrome con PostgreSQL temporal verificó los conteos, la persistencia de la unidad y el filtro de reservas pendientes. Es una mejora de navegación dentro del alcance existente.
+
+### Clientes y ventas presenciales de Turismo en Caja
+
+El alcance confirmado usa Caja para clientes con cobros y para ventas presenciales. Chrome verificó los accesos de Clientes y Ventas al mismo registro, el historial filtrado, la seña, el pago total y la conservación del arqueo. Las cuatro suites de navegador pasaron. El recorrido integral conservó el mismo grupo ficticio hasta el cierre del viaje. La regresión general aprobó 365 pruebas, con 4 omitidas y 0 fallos.
+
+187 verificados, 59 parciales y 5 faltantes.
+
+### Filtros de colegio y temporada en Operaciones
+
+El reporte permite combinar colegio exacto y temporada del viaje. Chrome con PostgreSQL temporal verificó el conteo del colegio elegido en un contingente compartido y la conservación de ambos filtros al volver de Logística. P-06 y P-07 siguen parciales mientras falta la cobertura comercial.
+
+### Reportes comerciales por colegio y temporada
+
+Comercial combina el filtro exacto de colegio con la temporada de los contratos y permite descargar todos los contratos del filtro en CSV, hasta 10.000. La conversión conserva su cálculo sobre oportunidades cerradas del colegio seleccionado. Chrome verificó el filtro y el contenido descargado. Las 22 pruebas de Atención y Comercial aprobaron, incluido el alcance de vendedor y la exportación independiente de la página visible.
+
+189 verificados, 57 parciales y 5 faltantes.
+
+### Exportación del reporte operativo
+
+El CSV de salidas respeta colegio, temporada, fechas y estado. Incluye cantidades agregadas, sin nombres de pasajeros ni importes, y abarca las páginas del filtro hasta 10.000 salidas. Chrome con PostgreSQL temporal verificó el contenido descargado y la independencia respecto de la página visible. Se agrega a las exportaciones ya verificadas de Comercial, Cartera, Caja y listados operativos.
+
+190 verificados, 56 parciales y 5 faltantes.
+
+### Alertas de mora persistentes
+
+Atención muestra la última observación de cada caso activo aunque corresponda a una jornada anterior. Chrome con PostgreSQL temporal verificó la alerta, su vínculo a la chequera, la rehabilitación y la reaparición tras anular un cobro. Las 40 pruebas de mora y servidor comprobaron calendario hábil, observaciones sin duplicados y el ciclo automático configurable. La cobertura general de alertas y deduplicación sigue parcial.
+
+191 verificados, 55 parciales y 5 faltantes.
+
+### Alertas en la agenda comercial
+
+La agenda distingue las reuniones programadas que ya pasaron y las próximas. Chrome verificó que un vendedor abra una reunión pendiente desde el aviso y que el aviso desaparezca al registrar el resultado. Las oportunidades cerradas quedan fuera de la agenda general y conservan su historial. P-09 sigue parcial hasta verificar la cobertura operativa.
+
+### Alertas de Operaciones
+
+El reporte permite filtrar las salidas activas y abiertas con documentación pendiente, capacidad excedida o fechas logísticas por revisar. El filtro se aplica al resumen, a la navegación y al CSV. Chrome con PostgreSQL temporal verificó la exclusión de una salida sin incidencias y el conjunto exportado por el perfil Operaciones. Se completa P-09 junto con las pruebas de Mora y Comercial.
+
+192 verificados, 54 parciales y 5 faltantes.
+
+### Estado de cuenta compartido con Mi viaje
+
+Chrome con PGlite verificó que el portal y la cuenta interna reflejan el mismo importe tras un cobro ficticio y su anulación. El saldo pasó de $87,67 a $86,44 y volvió a $87,67. El historial familiar conserva el cobro anulado. La suite del portal aprobó 21 de 21 comprobaciones. P-15 sigue parcial mientras falte definir el alcance de una posible emisión programada.
+
+### Divergencia entre liberados proyectados y confirmados
+
+Chrome con PGlite verificó que, al reducir temporalmente el grupo ficticio a un pasajero activo, la proyección pase de uno a cero y el panel muestre la diferencia. El cálculo confirmado y el cupo asignado se conservaron. Al reactivar el grupo ficticio, la alerta desapareció. El seguimiento periódico de P-16 continúa pendiente de definición.
+
+### Concurrencia en Caja y transferencias
+
+La suite de Caja con conexiones independientes a PostgreSQL temporal confirmó que, si dos operadores concilian cobros distintos con la misma referencia bancaria escrita con distintas mayúsculas, solo uno guarda el vínculo. El otro recibe 409. Repetir la conciliación exitosa devuelve el registro original y conserva el operador inicial y un solo evento de auditoría. La evidencia amplía I-16 y P-19.
+
+### Hora de anulación en la cuenta individual
+
+Atención y el CSV muestran la fecha y hora de anulación en horario argentino a partir del evento de auditoría. En una cuenta histórica sin evento, la fecha queda vacía. Chrome con PostgreSQL temporal verificó el movimiento, el motivo, el operador y el momento de anulación en pantalla y en la descarga. H-03 sigue parcial por cargos, bonificaciones y ajustes.
+
+### Anulaciones por período en Cartera
+
+Cartera agrupa los cobros anulados por contrato y moneda usando el día del evento de Auditoría en Argentina. Los importes tienen una sección propia en pantalla y en el CSV de movimientos. Los registros históricos sin evento quedan fuera de ese resumen. Chrome con PostgreSQL temporal verificó dos anulaciones por ARS 110,01 y su exclusión en otro período. Pasaron 15 de 15 comprobaciones de Cuentas. H-03 y P-03 conservan su estado parcial por los restantes tipos de movimientos.
+
+### Segundo vencimiento e imputación parcial
+
+PostgreSQL temporal aprobó 16 pruebas de cuentas y proyección. En la simulación, una cuota ficticia de ARS 40,00 quedó con ARS 30,00 de principal tras imputar ARS 10,00. La lectura aislada proyectó ARS 37,50 y la API operativa conservó el principal de ARS 30,00. La prueba verificó el reintento, la imputación del resto y la restauración tras anular el cobro. F-15 y H-08 siguen parciales hasta confirmar el devengamiento contractual.
+
+### Vista previa de imputaciones parciales y anticipadas
+
+Caja indica si el importe termina de saldar la cuota o deja un remanente. El aviso identifica como anticipado el cobro registrado antes del vencimiento de la cuota elegida. Chrome verificó el remanente de ARS 48.000,00 en Caja y el anticipo completo en el circuito integral con PostgreSQL temporal. Las dos suites aprobaron y el grupo ficticio llegó al cierre del viaje. G-10 y G-11 siguen parciales hasta definir restricciones por plan.
+
+### PDF de liquidación aprobada por revisión
+
+Atención permite descargar un PDF interno de cada revisión aprobada. El documento identifica solicitud, contrato, pasajero, cláusula, importes y responsables. Chrome con PostgreSQL temporal verificó la descarga de la revisión 1 luego de ejecutar la revisión 2 y el rechazo de un pasajero ajeno a la solicitud. PDFKit confirmó los datos de la revisión descargada. La validación de cláusulas reales y fórmulas de retención conserva su estado pendiente.
+
+193 verificados, 53 parciales y 5 faltantes.
+
+### Constancia de refinanciación aplicada
+
+Atención permite descargar un PDF interno que conserva el plan previo, el plan aplicado, los pagos reconocidos, el saldo al refinanciar, la autorización y el cronograma aprobado. Chrome verificó la descarga vinculada a la chequera versión 2 y el rechazo de un pasajero ajeno. PDFKit comprobó los dos planes, los importes y las seis cuotas del caso ficticio. También pasó la descarga de Bajas con el generador compartido.
+
+194 verificados, 52 parciales y 5 faltantes.
+
+### Recibos del portal del tutor
+
+Chrome verificó la descarga del mismo movimiento como confirmado y como anulado. La ruta rechaza la combinación con otro pasajero, requiere sesión del portal y devuelve el PDF con una política que evita su almacenamiento en caché. La suite del portal aprobó 21 de 21 comprobaciones.
+
+195 verificados, 51 parciales y 5 faltantes.
+
+### Contrato firmado y adenda en Mi viaje
+
+El mismo circuito ficticio registró y aprobó el contrato y una adenda. Chrome con PostgreSQL temporal verificó que los documentos no estén disponibles para el tutor antes de publicarlos y que después pueda descargar desde Mi viaje exactamente los PDF cargados. El grupo llegó al cierre del viaje. Se completa O-05.
+
+196 verificados, 50 parciales y 5 faltantes.
+
+### Alta del tutor y recuperación de acceso
+
+Las 15 pruebas de portal en PostgreSQL temporal confirmaron que la invitación se consume una sola vez, la revocación invalida sesiones y enlaces y una nueva invitación restaura el acceso únicamente a los pasajeros vinculados. La reemisión conserva la identidad y registra el operador de ambos enlaces. Se verifica el alcance de alta por invitación individual de O-01.
+
+197 verificados, 49 parciales y 5 faltantes.
+
+### Solicitudes visibles al tutor
+
+El grupo ficticio permitió verificar en Chrome con PostgreSQL temporal que las familias consulten una baja registrada y una refinanciación aplicada, con fecha de registro y último cambio. La vista no expone notas, cláusulas de liquidación ni el nombre de quien autorizó. Las solicitudes se registran presencialmente en Atención. El circuito llegó al cierre del viaje y aprobó 5 de 5 comprobaciones.
+
+198 verificados, 48 parciales y 5 faltantes.
+
+### Tableros y accesos a tareas pendientes
+
+Inicio estudiantil abre la conciliación con los filtros de transferencias estudiantiles pendientes. El enlace de devoluciones dirige a esa sección de Caja y Próximas salidas conserva su vista al navegar. Chrome verificó el filtro, el cambio de estado tras conciliar y la consulta del tablero tradicional desde el selector de unidad. Las dos suites de navegador aprobaron.
+
+199 verificados, 47 parciales y 5 faltantes.
+
+### Contactos de colegios en Comercial
+
+La migración local 0069 vincula referentes al colegio del padrón. Se adoptó edición por Administración y consulta de Ventas limitada a colegios de su cartera. Chrome verificó alta, edición y exclusión de un contacto de otra cartera. El grupo ficticio volvió a completar el circuito en PostgreSQL temporal hasta el cierre del viaje.
+
+200 verificados, 46 parciales y 5 faltantes.
+
+### Asignación de vendedores y consulta de cartera
+
+Chrome verificó C-04 desde Comercial con una oportunidad ficticia. Administración la creó y reasignó, Ventas pudo abrirla según su nueva cartera y la opción de reasignar quedó reservada a Administración. El filtro de Vendedores conservó su ruta y el reporte mostró una oportunidad abierta y una ganada para la misma cuenta.
+
+201 verificados, 45 parciales y 5 faltantes.
+
+### Temporada comercial del contrato
+
+Chrome con PGlite verificó C-10. Los reportes y el CSV toman el año del catálogo antes de la firma. Después de firmar, una corrección del catálogo de 2027 a 2028 mantuvo el contrato en los resultados y totales de 2027. La simulación restauró el dato del catálogo y el mismo grupo completó el cierre del viaje.
+
+202 verificados, 44 parciales y 5 faltantes.
+
+### Destinos en Comercial
+
+El reporte de contratos ganados muestra el destino, permite combinarlo con el colegio y la temporada y agrega el dato al CSV. C-09 se verificó en Chrome y PGlite con una búsqueda que excluye el grupo, otra que lo encuentra y una corrección del catálogo que conserva el destino firmado.
+
+203 verificados, 43 parciales y 5 faltantes.
+
+### Historial del contrato grupal
+
+La cuenta grupal muestra cuándo se registraron el contrato original y las adendas, y quién lo hizo. Para D-16, Chrome verificó la consulta desde Atención con el mismo grupo ficticio. La API conservó una sola adenda al repetir el registro, rechazó una modificación posterior y guardó un evento para la firma y otro para la adenda. El circuito completó el cierre del viaje.
+
+204 verificados, 42 parciales y 5 faltantes.
+
+### Ficha operativa del contrato grupal
+
+Administración puede descargar desde la cuenta grupal un PDF de uso interno con el destino y temporada pactados, las condiciones registradas, los planes y las adendas. Para D-12 se verificó en Chrome la descarga, el 409 antes de registrar la firma y el 403 para Atención. Se revisó visualmente el PDF del grupo ficticio.
+
+205 verificados, 41 parciales y 5 faltantes.
+
+### Resumen de la ficha del pasajero
+
+La ficha de Atención incorpora Resumen con la última adhesión, plan, saldo, salida y estados documentales. Chrome verificó el resumen al recargar, que las pestañas apuntan al mismo pasajero y que Atención conserva sus permisos. E-15 permanece parcial hasta cotejar los accesos desde los demás módulos y la ficha administrativa anterior. D-03 y D-04 requieren confirmar la serie grupal y conciliar los códigos históricos con sus originales.
+
+205 verificados, 41 parciales y 5 faltantes.
+
+### Accesos a la ficha del pasajero
+
+El buscador del panel y el acceso desde el perfil administrativo llegan a Resumen. Caja abre Chequera y pagos y, tras consultar otras pestañas, recupera la búsqueda y la página del listado original. Inscripciones abre al pasajero creado por la aprobación. Chrome verificó la identidad del pasajero y la lectura del mismo documento desde Atención. E-15 permanece parcial porque aún hay consultas en el perfil administrativo anterior que deben concentrarse en la ficha principal.
+
+El padrón administrativo ofrece «Ver ficha» para abrir Resumen y «Gestión administrativa» para abrir la edición existente. Chrome verificó que el mismo pasajero abre desde el padrón, que el vínculo de regreso se conserva al cambiar de pestaña y que el formulario administrativo sigue accesible.
+
+La pestaña «Datos y tutor» ya reúne los datos personales y de contacto, el grupo y las observaciones internas. Chrome cotejó el documento y la fecha de nacimiento ingresados en la adhesión y el correo y CUIL del tutor. Se reutilizaron los registros de personas, responsables, grupos y viajes, sin crear una segunda fuente de datos.
+
+Para Administración, la consulta de pagos de pasajeros estudiantiles con registro vinculado ahora abre «Chequera y pagos» de la ficha principal. Chrome comprobó el saldo, el cobro y el retorno al editor, además del saldo que ve el tutor en Mi viaje. Los perfiles sin acceso a Atención conservan su consulta anterior. E-15 sigue parcial por la duplicación en otras pestañas del perfil administrativo.
+
+Documentación y Acceso a Mi viaje de Administración abren sus pestañas en la ficha principal. Se mantiene la consulta anterior para perfiles sin acceso a Atención y queda pendiente llevar la ficha médica a la misma entrada administrativa con su actualización de estado.
+
+Administración abre también la ficha médica desde la ficha principal. Chrome verificó la consulta al abrir, el PDF oficio, el estado al guardar y la navegación en 390 y 320 px. La prueba retuvo la respuesta de un guardado hasta abrir la ficha de otro pasajero y comprobó que su estado no cambió. El perfil administrativo anterior conserva el editor y queda pendiente consolidar su consulta de datos.
+
+### Ficha principal del pasajero estudiantil
+
+E-15 verificado para los pasajeros vinculados. Administración consulta datos, tutores, chequera, documentos, ficha médica y acceso a Mi viaje desde Atención. Gestión administrativa conserva el editor. Chrome verificó que una corrección se refleja en la ficha principal y que un tutor adicional de un viaje no aparece en otro viaje del mismo pasajero. Los registros sin vínculo y los perfiles sin acceso a Atención conservan su ruta anterior.
+
+206 verificados, 40 parciales y 5 faltantes.
+
+### Importe vigente de los cobros en el estado de cuenta
+
+La chequera explica cómo se muestran las anulaciones. El CSV individual conserva el importe original, el motivo y el operador, y agrega el importe vigente del cobro. El caso ficticio exporta $50,00 de importe original y $0,00 vigentes para un cobro anulado, y $15,00 vigentes para el cobro confirmado. H-03 sigue parcial por los cargos, bonificaciones y ajustes pendientes.
+
+### Filtro de diferencias en cierres de Caja
+
+El informe de cierres permite consultar solo turnos con faltantes o sobrantes de efectivo. Los totales y la exportación usan el mismo filtro. Chrome verificó la inclusión del arqueo ficticio con faltante, la exclusión del arqueo histórico sin comparación y su recuperación al quitar el filtro. Es una consulta sobre arqueos guardados. P-17 sigue pendiente de definir y verificar las automatizaciones de Caja.
+
+Inicio estudiantil muestra el total de cierres con diferencias y abre el informe con el filtro activo. El tablero y el informe usan la misma condición sobre el arqueo guardado. Es una alerta interna de consulta y no cambia los cierres ni el efectivo registrado.
+
+### Separación de las unidades de negocio
+
+A-01 verificado con seis perfiles locales. Productos Estudiantiles y las opciones de Reservas excluyen la categoría de la otra unidad y comparten los viajes mixtos. Chrome verificó que un enlace directo a Reservas devuelve a Ventas a Comercial y que Caja puede cambiar de unidad. Las API también comprobaron los permisos para Productos, Reservas y Disponibilidad.
+
+209 verificados, 37 parciales y 5 faltantes.
+
+### Cuentas y navegación por perfil
+
+Configuración muestra en Roles y permisos las categorías disponibles por perfil y unidad, generadas con las mismas reglas que el menú lateral. Usuarios conserva el listado de cuentas habilitadas y deshabilitadas. La asignación de perfiles y la habilitación se administran en el servidor. A-05 y A-06 permanecen parciales mientras no haya administración de cuentas y roles desde el panel.
+
+### Reintentos independientes en Caja
+
+La apertura y cada egreso conservan identificadores independientes. El identificador de un egreso se reutiliza al reintentar en el mismo turno y se renueva al confirmar. Chrome simuló la pérdida de respuesta al registrar un retiro y al cerrar, comprobó que los formularios conservaron sus datos y verificó un solo retiro y un solo evento de cierre en la base ficticia. La prueba de devolución perdió la respuesta inicial y comprobó el reintento desde el formulario y después del cierre. PostgreSQL temporal conservó una sola devolución y un evento, y rechazó la referencia distinta con 409. P-19 sigue parcial para las demás automatizaciones.
+
+### Recordatorios vencidos en Inicio estudiantil
+
+Inicio y Atención enlazan los recordatorios de hoy y vencidos a la agenda filtrada. Chrome comprobó que una tarea futura queda fuera de la alerta y se puede abrir en Pendientes. Marcar el recordatorio realizado lo retira del contador y conserva su historial. P-18 sigue parcial para las notificaciones programadas.
+
+### Condiciones contractuales al preparar una baja
+
+Atención muestra las condiciones y adendas firmadas del contrato grupal en la pestaña de Baja. También permite abrir el contrato y volver a la solicitud. Chrome probó el contrato ficticio con firma y adenda y el caso sin condiciones firmadas registradas. L-04 permanece parcial hasta cotejar los originales y la aplicación de las cláusulas de liquidación.
+
+
+### Cotejo documental del contrato grupal 60927
+
+Fuente: copia escaneada aportada por el usuario, `CTO Nº 60927 NACIONAL CON LIB.pdf`. Se inspeccionaron las tres páginas renderizadas. El OCR local falló y se usó lectura visual. El documento se mantuvo fuera del repositorio y el cotejo omite datos personales y firmas.
+
+| Referencia | Dato observado | Consecuencia para la implementación |
+|---|---|---|
+| Págs. 1 y 2, carátula y observaciones | Bariloche, temporada 2027, agosto o septiembre, sin fecha exacta de salida en la carátula. El anexo lista contado y 12 o 22 cuotas. | La fecha de corte requiere confirmar salida o quincena aplicable. Las opciones pertenecen a este contrato. |
+| Pág. 2, importes | Contado ARS 2.190.000. Doce cuotas de ARS 204.990 suman ARS 2.459.880. Veintidós cuotas de ARS 134.990 suman ARS 2.969.780, frente al precio final impreso de ARS 2.969.760. | Hay una diferencia de ARS 20 en el plan de 22 cuotas. Confirmar el total o el cronograma pactado antes de habilitar la cuenta. |
+| Pág. 2, Otros Servicios, puntos 8 y 12 | Figura un liberado por cada 10 pasajeros y un cupo extra de tutor acompañante por cada 20. Menciona pago al 100 % y situación del plan 60 días antes del inicio de temporada. | Confirmar el conjunto exacto que cuenta al corte, el redondeo y la fecha operativa. El cupo de acompañante requiere distinguirse del cupo para pasajero. |
+| Pág. 3, Séptima y Octava | Primer período de pago del 1 al 15 y segundo del 16 al 30. Menciona dos cuotas impagas, posible rescisión y reincorporación a tarifa vigente. | Cotejar esa condición por contrato con la regla operativa confirmada de suspensión a diez días hábiles y rehabilitación por Caja. El documento no determina un recargo por segundo vencimiento. |
+| Pág. 3, Décimo Primera | Exige solicitud escrita para la cancelación individual. El texto prevé retenciones de 30 % y 40 % sobre el valor actualizado según días antes de salida, y criterio del operador desde el día 29. Describe un reintegro excepcional del 90 % de lo abonado y un plazo de 15 días para devolver. | Confirmar la fecha aplicable, el tramo exacto, la base de valor actualizado y los comprobantes requeridos. La liquidación existente registra cláusula e importes autorizados. |
+| Pág. 3, Vigésimo Segunda | Prevé cesión de la reserva bajo condiciones y menciona una posible retención de hasta el 10 % del total pagado para cesión posterior al plazo. | Registrar este supuesto por separado de la baja del pasajero antes de automatizar importes. |
+
+El cotejo aporta evidencia para L-04, L-07, L-09, M-06 y M-11. La vigencia de estas condiciones en cada cuenta y las referencias internas entre cláusulas requieren validación. Los estados de verificación se mantienen y las reglas reales siguen desactivadas.
+
+### Referencia de fechas en la liquidación de baja
+
+El borrador indica la fecha programada del contingente y los días corridos desde el registro de la solicitud, usando la fecha local de Córdoba. Chrome verificó tres casos con el mismo pasajero ficticio: sin salida asignada, registro 45 días antes de la salida y registro 5 días después. La fecha permite cotejar la cláusula. La liquidación conserva sus importes manuales y su autorización. L-04 sigue parcial hasta confirmar la fecha aplicable y los tramos contractuales.
+
+### Importe cobrado sin distribuir en una baja
+
+Las revisiones muestran la diferencia entre el cobro original y la suma de la retención y la devolución aprobadas. La cuenta individual exporta esa diferencia en el CSV y conserva el valor después de que Caja registra la entrega. Chrome verificó un caso ficticio de ARS 675.000 cobrados, ARS 20 retenidos, ARS 50 devueltos y ARS 674.930 sin distribuir. La cuenta grupal también muestra el total de retenciones aprobadas y lo cobrado sin distribuir. Su CSV detalla esos importes por cada baja ejecutada. Las suites de Bajas y Cuentas aprobaron en Chrome. La diferencia es informativa. L-07 sigue parcial hasta confirmar cómo se debe tratar ese importe según el contrato.
+
+### Diferencias entre precio acordado y cuotas
+
+El editor de financiación compara en centavos el precio acordado y la suma de las cuotas con primer vencimiento. Indica la diferencia exacta al editar y conserva la validación del servidor. Chrome verificó un excedente ficticio de ARS 20, un faltante de ARS 0,01 y el guardado después de cuadrar los totales. El contrato 60927 sigue pendiente de confirmar con sus condiciones originales.
+
+
+### Previsualización de la nómina del contrato 60927
+
+La CLI admite el modo de solo lectura `listado.csv --padron 60927` con `EAA_XLSX_PATH` apuntando a la biblioteca local. El informe incluye conteos y números de fila. Los nombres, documentos y teléfonos permanecen en el archivo fuente.
+
+Las dos copias del listado aportadas por el usuario son idénticas. Hay 24 filas con documentos distintos. En 23 filas el número individual tiene el prefijo 60927 y un correlativo numérico. La fila 25 contiene una etiqueta en la columna de contrato y requiere revisión antes de reconciliar. El listado no contiene cuotas ni pagos y no se importó. Q-03, Q-04 y Q-06 siguen parciales.
+
+El modo padrón admite agregar `--comparar-copia copia.tar.gz`. Restaura una copia local aislada y coteja documento y contrato individual, con conteos y filas observadas. La prueba con un respaldo ficticio comprobó una coincidencia y dos pasajeros que estaban en la copia pero faltaban en el listado. Queda pendiente el cotejo de la nómina 60927 contra un respaldo autorizado.
+
+Las dos copias locales del listado Nacional con Lib son idénticas byte
+por byte. La versión actual del lector volvió a identificar 24 filas,
+23 contratos compatibles y una observación en la fila 25. Ambas copias
+conservan la misma diferencia. El informe omite nombres y documentos.
+
+### Simulación de segundo vencimiento
+
+Administración puede simular por cuota desde Pagos. Usa las imputaciones actuales y, para el escenario, supone que el recargo pactado se aplica desde el segundo vencimiento si queda saldo. La consulta muestra el pendiente vigente, el recargo simulado y el pendiente simulado. Se corrigió la aceptación de coma decimal al configurar un recargo. Chrome verificó el día anterior y el día del segundo vencimiento con importes ficticios y sin registrar cargos. La regla real de devengamiento sigue pendiente.
+
+### Cambios posteriores a la confirmación de liberados
+
+La cuenta grupal indica qué datos del cálculo cambiaron, aunque la cantidad de liberados siga igual. Chrome verificó un cambio de fecha con un cupo confirmado, un cambio posterior de pasajeros activos y la desaparición del aviso al restaurar los datos de la simulación. La comparación usa las cifras guardadas, sin identificar cambios de personas que dejen iguales todos los totales. M-05 y P-16 siguen parciales para seguimiento periódico.
+
+### Segundo vencimiento después de un cobro y su anulación
+
+Chrome verificó que imputar el total deja la cuota sin recargo simulado y que anular el mismo cobro vuelve a mostrar la diferencia proyectada sin registrarla en la cuenta. El simulador muestra la fecha evaluada y la de segundo vencimiento. La suite de Cuentas aprobó 18 casos con PGlite.
+
+### Diagnóstico local de padrones históricos
+
+El modo padrón puede guardar un informe JSON si falta o se duplica una columna obligatoria. La prueba con un CSV ficticio verificó el diagnóstico antes de restaurar la copia, sin divulgar los valores de entrada. Pasaron las 15 pruebas de previsualización histórica. Q-14 sigue parcial hasta verificar la carga histórica autorizada.
+
+### Reversiones en la conciliación histórica
+
+El cotejo local verifica estado e imputación de cobros confirmados y anulados. La prueba con PGlite confirmó la coincidencia de una anulación, detectó si el archivo la marcaba como confirmada o la omitía y comprobó que la reversión no incrementa lo cobrado. Pasaron las 15 pruebas históricas con archivos ficticios. La conciliación de los originales autorizados sigue pendiente.
+
+Tras refinanciar una cuenta ficticia, el cotejo distinguió las imputaciones de la revisión anterior en dos cobros, uno confirmado y otro anulado. El informe identifica el número de cuota y la revisión de origen para revisar la diferencia. La plantilla admite la columna opcional `cuota_revision_anterior`. El cotejo mantiene la compatibilidad con archivos sin esa columna y señala la revisión cuando difiere. Los pagos confirmados de revisiones anteriores cuentan en lo cobrado y sus imputaciones no se atribuyen a cuotas vigentes. Pasaron las 15 pruebas históricas.
+
+### Conciliación de créditos arrastrados
+
+La plantilla histórica acepta el crédito arrastrado por cuota. El cotejo de una refinanciación ficticia verificó coincidencia de cuotas, cobros y total con los créditos informados. También detectó un crédito omitido y un exceso sobre lo cobrado. Los créditos se aplican a la cuota informada y el saldo total cuenta cada cobro confirmado una sola vez. Pasaron las 15 pruebas históricas.
+
+### Conservación del código grupal tras emitir contratos
+
+El guardado bloquea el código grupal cuando ya identifica contratos individuales. El circuito del grupo ficticio verificó el rechazo del cambio y el guardado de una observación con el código original. La lectura con bloqueo y la escritura se hacen en la misma transacción que valida el grupo. D-03 sigue parcial para la numeración grupal automática.
+
+### Numeración grupal optativa
+
+Administración puede asignar el siguiente código a un contrato sin número desde el editor. La opción usa la serie explícita `contrato_grupal` en la tabla de numeración existente. Se verificó en PostgreSQL temporal el rechazo sin serie y dos altas simultáneas con números consecutivos. Chrome mostró el código nuevo al guardar el borrador. D-03 queda verificado en local. La serie real requiere conciliación antes de habilitarse (D-04).
+
+Configuración → Numeraciones muestra el próximo código grupal y señala si ya está asignado. En el circuito ficticio, una colisión rechazó el alta y mantuvo tanto el contrato existente como el próximo número. D-04 conserva pendiente el cotejo de originales.
+
+### Conciliación histórica de viajes mixtos
+
+El cotejo financiero admite contratos estudiantiles de viajes mixtos, igual que el cotejo del padrón. Con un respaldo ficticio restaurado se verificó una cuenta conciliada y dos cuentas omitidas al declarar completo el contrato. Pasaron las 15 pruebas históricas. El cotejo con los originales autorizados sigue pendiente.
+
+### Bajas en el cotejo histórico
+
+Cuando la cuenta está dada de baja en la copia, el informe identifica esa condición y muestra por separado saldo cancelado, retención y devolución. La prueba ejecutó una baja ficticia y comprobó que registrar su devolución en Caja mueve el importe de pendiente a registrado. El caso queda para revisión si la planilla no trae la liquidación original. Pasaron las 15 pruebas históricas.
+
+### Referencias de cobros históricos
+
+La planilla admite `pago_referencia` para distinguir cobros con igual fecha, importe y medio. El contraste prioriza las coincidencias con referencia explícita y señala las diferencias sin mostrar la referencia en el informe. Pasaron las 15 pruebas con archivos ficticios.
+
+### Conversión en los movimientos de la cuenta individual
+
+Atención muestra la cotización junto al importe recibido. El CSV conserva un detalle de las conversiones por movimiento, con moneda recibida, cotización, importe convertido e importe vigente. La prueba registró USD 1,01 a ARS 1.000,500001 por dólar. La conversión de ARS 1.010,51 se conservó al anular el cobro y el importe vigente pasó a cero. Aprobaron las suites de Liberados, Bajas y Refinanciación.
+
+### Conversión de divisas en el cotejo histórico
+
+La plantilla acepta moneda recibida, importe original y cotización. El cotejo valida el importe en pesos con el mismo redondeo de Caja y distingue diferencias de una millonésima en la cotización aunque el importe en pesos coincida. Las columnas son opcionales para archivos anteriores. Pasaron las 15 pruebas históricas.
+
+### Acreditación bancaria en el estado de cuenta
+
+El CSV de Atención incluye el estado de conciliación y la fecha de acreditación por movimiento. Chrome y PostgreSQL temporal comprobaron los estados pendiente, acreditado y anulado después de la acreditación. El archivo conserva la fecha de la acreditación histórica y no incluye el identificador de la cuenta receptora ni la referencia del extracto. La suite del portal aprobó en PGlite.
+
+### Acreditación de transferencias en el cotejo histórico
+
+Si la planilla informa la fecha de acreditación, el cotejo la compara con Caja. La prueba verificó una transferencia todavía pendiente, la coincidencia al conciliarla, una fecha distinta y la conservación de la acreditación después de anular el cobro. Pasaron las 15 pruebas con datos ficticios.
+
+### Prioridad de seguimiento de mora
+
+Atención puede filtrar la cola por suspensiones previstas dentro de tres días corridos, suspensiones vigentes y rehabilitación pendiente. El filtro usa la fecha calculada con los días hábiles y feriados del contrato. Chrome con PostgreSQL temporal verificó la navegación y la prueba de mora comprobó que el caso deja el filtro de suspensión próxima cuando vence el plazo. P-18 conserva pendiente el alcance de avisos programados.
+
+Inicio de Atención presenta hasta cinco suspensiones próximas cuando la cola filtrada encuentra casos. Cada aviso enlaza al seguimiento del pasajero y el último enlace abre la cola completa del mismo filtro. Chrome verificó el aviso y su navegación con una respuesta simulada. La prueba de calendario comprueba por separado el cambio de estado al alcanzar la suspensión.
+
+### Regresión de respaldo y migraciones
+
+La restauración con PostgreSQL temporal conservó ARS y USD por separado, la cotización original con seis decimales, la acreditación de la transferencia y el arqueo. También se actualizó una copia ficticia desde 0051 hasta 0071. Se comprobaron la conservación de cuentas, arqueos, propuestas autorizadas y solicitudes de baja, la protección por fila de las tablas nuevas cubiertas por la prueba y la compatibilidad de la numeración anterior. Las dos pruebas de respaldo y migración pasaron en PostgreSQL temporal. Q-15 sigue parcial hasta verificar un respaldo operativo.
+
+
+### Originales de numeración y estado de cuenta Belgrano
+
+Se leyeron los Excel originales de la carpeta de trabajo del 04/12 sin modificarlos ni incorporarlos al repositorio.
+
+- **Numeración.** Las 16 hojas, de 2013 a 2028, tienen 1.574 filas numeradas y 1.569 códigos distintos. Los cinco códigos repetidos aparecen en 2023, 2024, 2025 y 2026 y requieren revisión. El código grupal 51826 aparece una vez en 2026. Las series recientes suben de cien en cien y conservan el sufijo de la hoja. Los rangos observados son 50126–55826 para 2026, 60127–67327 para 2027 y 70128–71728 para 2028. El máximo de una hoja describe el archivo. Queda por confirmar cuál es la serie vigente y su próximo número.
+- **Cuenta grupal 51826.** Hay 33 contratos individuales distintos. Sumando las filas de detalle, el importe contratado es 41.216.822,00, los pagos 34.058.456,00 y la deuda total 7.158.366,00. Cada fila cumple importe menos pagos igual a deuda. La columna de vencimientos suma 5.573.986,00 netos, con 6.866.015,00 en valores positivos y 1.292.029,00 en valores negativos absolutos. La columna de cantidad de cuotas vencidas suma 132. La previsualización local con `--estado-grupal 51826` reproduce estos totales e informa la discrepancia de la fila 2 sin emitir datos personales. La fila de totales del archivo figura en cero en las columnas monetarias, por lo que se usó el detalle. Faltan los movimientos individuales para contrastar fechas, medios y anulaciones.
+- **Migración local 0070.** Agrega un incremento configurable a la serie grupal. Los correlativos de cliente y contrato individual conservan el paso uno. El circuito ficticio comprueba que dos altas simultáneas con paso cien conservan el sufijo y que una colisión mantiene el próximo número intacto. La actualización de una copia desde 0051 comprueba que una serie existente conserva su valor y recibe paso uno por defecto. D-04 y la conciliación de saldos operativos siguen pendientes.
+
+
+### Cotejo del contrato Belgrano 51826 con sus dos planillas
+
+Se revisaron las dos páginas escaneadas del contrato, la hoja 2026 del libro de numeración y las 33 filas del estado de cuenta grupal. Se omitieron los datos personales y las firmas.
+
+| Fuente | Dato comprobado | Consecuencia |
+|---|---|---|
+| PDF, pág. 1, carátula y salida | Número 51826, firma fechada el 11/04/2025, temporada 2026, Villa Carlos Paz, cinco noches y 40 pasajeros estimados. Se lee diciembre en la salida. | En este caso el sufijo 26 coincide con la temporada de viaje. La fecha de firma corresponde al año anterior. |
+| Libro de numeración, hoja 2026, fila 19 | El mismo número figura con octubre/noviembre y cinco noches. | La fecha de salida requiere confirmación documental. La diferencia afecta también el corte de liberados. |
+| PDF, pág. 2, observaciones | Contado de 899.990,00, 10 cuotas de 114.990,00 y 20 cuotas de 63.390,00. Los totales son 899.990,00, 1.149.900,00 y 1.267.800,00. | El precio impreso coincide con el total del plan de 20 cuotas. La hoja grupal contiene cinco cuentas por el importe de contado, cinco por el de 10 cuotas y doce por el de 20. Los importes de otras once cuentas requieren cotejo individual. Conservar el importe de cada cuenta. |
+| PDF, pág. 2, otros servicios | Un liberado cada diez pasajeros con pago completo y cuotas al día 60 días antes de la salida. | El dato respalda una regla por contrato. El cálculo requiere confirmar la salida y cotejar quién reúne las condiciones. |
+| PDF, págs. 1–2 | El texto remite al dorso de condiciones generales. Las páginas disponibles no incluyen ese dorso. | Sigue pendiente obtener las condiciones de cancelación y devolución del expediente. |
+
+El contrato firmado, el padrón y la cuenta grupal tienen propósitos distintos. Los 40 pasajeros son un estimado contractual y los 33 son las cuentas incluidas en el archivo disponible. Esto deja pendientes D-04, L-04, L-07, L-09 y la conciliación operativa de los 11 importes que difieren de las opciones impresas. No se cargaron esas condiciones en una cuenta real.
+
+### Validación de la temporada en la serie grupal
+
+La migración local 0071 permite vincular la serie a la temporada del viaje. Con temporada configurada, el siguiente número debe terminar con los dos dígitos del año y el incremento debe conservar ese sufijo. Configuración muestra la temporada. El circuito ficticio comprobó que una serie de 2026 rechaza un alta para un viaje de 2027 sin consumir el número y que una serie de 2027 conserva su sufijo en altas concurrentes. Las configuraciones anteriores conservan su comportamiento hasta que se les asigne una temporada.
+
+### Regresión de chequera, morosidad y cierre en Chrome
+
+El mismo grupo ficticio completó el recorrido en PostgreSQL temporal hasta
+el cierre del viaje, con transferencia conciliada, baja, devolución y arqueo.
+La suite de Cuentas aprobó 18 comprobaciones, incluidas la simulación del
+segundo vencimiento y la anulación de un cobro. En Atención y Mora se retiró
+la respuesta simulada apenas terminó la comprobación del aviso, antes de
+navegar al nuevo filtro. La suite pasó al repetirla con PostgreSQL temporal.
+Se mantienen los estados de los 251 requisitos.
+
+La regresión completa de Chrome con PGlite aprobó 21 de 22 suites en la
+primera ejecución. La restante, Panel administrativo, requería la copia
+local de XLSX. La prueba ahora acepta el mismo módulo local que usan los
+ensayos históricos y coteja el SHA-384 con el del panel. Al repetirla con
+esa configuración aprobó 83 de 83 comprobaciones, incluida la descarga
+Excel. Las 22 suites quedaron verificadas entre ambas ejecuciones.
+
+### Auditoría de exportaciones de Comercial y Operaciones
+
+Se adaptó el registro de exportaciones del PR #84 a las rutas y filtros de
+la rama local. Al entregar los datos para el CSV, el servidor registra el
+reporte, actor, filtros admitidos, cantidad de filas y el momento de la
+consulta. Chrome con PostgreSQL temporal verificó ambas descargas, con
+Administración en Comercial y el perfil Operaciones para salidas.
+El mismo grupo ficticio llegó de nuevo al cierre del viaje. El resto del
+borrador #84 continúa en revisión.
+
+### Integración de las ramas locales del 04/12
+
+La integración incorporó las rutas alternativas de navegación por perfil,
+el vínculo comercial y Liberados para contratos estudiantiles de viajes
+mixtos, y la validación de celdas fijas en los estados grupales históricos.
+La regresión general aprobó 380 pruebas. La prueba de actualización que
+requiere PostgreSQL temporal se ejecuta por separado. La lectura del Excel
+original de Belgrano reprodujo los 33 contratos y la discrepancia de la
+fila de totales. Los archivos originales se mantuvieron fuera del repositorio.
+
+Auditoría muestra el resumen de las exportaciones en Configuración. El
+panel verifica reporte, corte y filtros. La prueba de perfiles confirmó
+que los demás eventos conservan su detalle fuera de la respuesta de la API.
+Pasaron los 83 casos del panel en Chrome y la matriz de permisos HTTP.
+
+El listado nominal de control de salida también deja un evento al
+entregar el CSV. Guarda el identificador de la salida, el operador, el
+filtro de pendientes, la cantidad de filas y el corte. Se omite el texto
+de búsqueda porque puede contener nombres de pasajeros. Chrome y
+PostgreSQL temporal verificaron que consultar el listado o usar un
+filtro inválido no registra una exportación.
+
+La exportación del estado de cuenta individual registra el identificador
+del pasajero, el operador, el corte y la cantidad de filas de datos.
+Chrome con PostgreSQL temporal cotejó la cantidad con el CSV descargado,
+incluidos más de cien movimientos y sus secciones adicionales. Pasaron
+los 18 casos de Cuentas.
+
+El CSV de la cuenta grupal registra el contrato, el operador, el corte y
+el total de filas de datos. Consultar la cuenta sigue siendo una lectura
+sin evento de exportación. Chrome con PostgreSQL temporal comprobó dos
+descargas antes y después de agregar una cuenta y verificó los conteos.
+También pasó la suite de Bajas.
+
+### Inicio estudiantil y agenda comercial
+
+Se adaptaron del PR #84 el indicador de contratos en borrador y las cinco
+próximas reuniones programadas. Sus enlaces reutilizan la lista de
+contratos pendientes y el detalle de la oportunidad. Chrome verificó el
+contador, el enlace comercial y la exclusión de reuniones pasadas o
+canceladas. Con un contrato en borrador por categoría se verificó que el contador y la lista incluyan los estudiantiles y mixtos, y excluyan Turismo Tradicional. Pasaron los 84 casos del panel.
+
+### Consultas en la búsqueda de Turismo Tradicional
+
+Se adaptó la búsqueda de Consultas del PR #84 a la bandeja de la
+migración local 0067. Administración y Agencia pueden abrir la bandeja
+filtrada desde el buscador del panel de Turismo Tradicional. Chrome
+con PostgreSQL temporal encontró la consulta «Familia Núñez ficticia»
+al buscar «Nunez» y comprobó el filtro «Iguazu» en el directorio.
+La prueba conserva la separación de unidades y los permisos de Ventas.
+
+El reporte de Reservas muestra la fecha de corte y exporta los resultados
+filtrados en CSV por paquete, destino y estado, con los totales de reservas
+y plazas. Chrome con PostgreSQL temporal verificó el archivo y su evento
+en Auditoría. El evento conserva los filtros de estado y paquete. El
+texto de búsqueda puede contener nombres o teléfonos y queda fuera.
+
+### Filtros de preparación logística
+
+Se adaptaron los filtros del PR #84 a la última revisión de logística de
+la rama local. Transporte, Hotelería y Coordinadores distinguen las
+salidas con datos registrados y permiten listar las que todavía no los
+tienen. El cálculo reconoce los datos estructurados y el texto de las
+revisiones anteriores. Chrome con PostgreSQL temporal comprobó los tres
+filtros y el regreso desde la ficha logística.
+
+
+### Correcciones locales con agentes aislados
+
+Tres agentes trabajaron desde el commit común aa041e5 en ramas y worktrees
+separados. Se revisaron sus commits antes de incorporarlos a desarrollo.
+Se conservaron los cambios simultáneos presentes en la copia de integración.
+
+- Comercial y Liberados admiten los contratos estudiantiles de viajes mixtos.
+  Las pruebas rechazan el vínculo de un contrato de turismo tradicional y
+  conservan las reglas explícitas del contrato para calcular Liberados.
+- El menú asigna las rutas alternativas al perfil correspondiente. Chrome
+  verificó Atención y Caja con los enlaces de sus áreas y sin errores JavaScript.
+- Caja recupera créditos confirmados disponibles aunque el cobro quede fuera
+  de los cien últimos movimientos. La prueba HTTP cubre reparto parcial,
+  reintento, cuota ajena, agotamiento, anulación y refinanciación. PGlite,
+  PostgreSQL temporal y Chrome verificaron el caso. La suite de Caja aprobó
+  doce comprobaciones en Chrome.
+- La cuenta grupal histórica detecta fórmulas y errores de Excel antes de
+  usar sus resultados. El diagnóstico indica hoja, fila y celda. Las pruebas
+  con XLS y XLSX ficticios conservaron intacta la fuente.
+
+Los 251 requisitos originales se conservan en el mismo orden. La matriz
+mantiene 209 verificados, 37 parciales y 5 faltantes. Estas correcciones
+amplían la evidencia de circuitos existentes. Las reglas comerciales y la
+aceptación de los históricos continúan pendientes.
+
+### Regresión cruzada de los cambios del PR #84
+
+La verificación general aprobó 381 pruebas. La prueba de migraciones
+omitida en la corrida general pasó por separado en PostgreSQL temporal,
+junto con la restauración del respaldo ficticio. En Chrome con
+PostgreSQL temporal pasaron Alta presencial, Operaciones y Directorios.
+El mismo grupo conservó sus cuentas, el arqueo y el cierre. Los estados
+siguen en 209 verificados, 37 parciales y 5 faltantes.
+
+
+### Historial de la lista autorizada de salida
+
+La migración local 0072 adapta la tabla que propuso Franco en el PR #84.
+PostgreSQL temporal verificó que la actualización desde 0051 conserva
+los contingentes y sus datos. La tabla protege el acceso por fila,
+rechaza revisiones duplicadas y exige observación si hay pendientes.
+Las revisiones guardadas son inmutables. La API registra la lista de
+pasajeros activos y su control, sin copiar importes. El circuito en
+PostgreSQL temporal verificó el rechazo de una lista desactualizada, la
+observación obligatoria ante pendientes, el reintento sin duplicación y
+la lectura del historial después del cierre. Chrome verificó en el panel una segunda revisión autorizada y su consulta después de cerrar el mismo viaje. La autorización registra la revisión sin conceder excepciones a los bloqueos de salida.
+
+
+### Integración verificada de créditos y repartos históricos
+
+La columna opcional `pago_imputaciones` de PAGOS permite cotejar el reparto
+explícito de un cobro entre varias cuotas. Sus elementos indican cuota_numero,
+monto decimal como texto y revision_anterior opcional. Al usarla quedan
+vacías cuota_asociada y cuota_revision_anterior. Se admite remanente y se
+rechazan cuotas repetidas dentro de la misma revisión, montos superiores
+al cobro y JSON inválido. La plantilla incluye el formato y sus límites.
+Las 21 pruebas históricas verificaron reparto, orden, revisión anterior,
+anulación y una diferencia de un centavo, con compatibilidad de la fuente
+anterior. La aplicación integral de archivos históricos continúa pendiente.
+
+La copia fija c6c7a4f aprobó 383 pruebas generales, con una omitida de
+migraciones que requiere PostgreSQL temporal. Caja y el recorrido del grupo
+ficticio hasta el cierre aprobaron en Chrome desde esa copia. La nueva demo
+está en http://localhost:54583/admin/#/admin/caja, con acceso libre local y
+datos ficticios en memoria. Chrome verificó la pantalla sin errores JavaScript.
+Los estados de la matriz se conservan. No se agregaron migraciones en esta etapa.
+
+
+Chrome con PostgreSQL temporal verificó que Operaciones puede autorizar
+y Agencia puede consultar la revisión con edición bloqueada por la API.
+Cambiar el apellido de un pasajero después de consultar impide guardar
+esa revisión anterior. Un cambio después de autorizar marca la lista
+guardada como desactualizada y conserva un solo evento de autorización.
+
+Los CSV de Comercial y Operaciones incluyen la misma fecha de corte que
+el evento de exportación. Chrome con PostgreSQL temporal cotejó ambos
+archivos con sus eventos y repitió el cierre del grupo ficticio. La
+regresión general aprobó 383 pruebas. La prueba de actualización,
+omitida en esa corrida, ya pasó por separado con PostgreSQL temporal
+hasta 0072.
+
+La prueba de diseño de escritorio y móvil incorpora el ajuste del PR
+#84 para esperar el panel correspondiente a la ruta nueva antes de
+medirlo. Chrome aprobó los 86 casos del panel, incluidos los anchos de
+320 a 1920 píxeles.
+
+El modo de estado grupal histórico admite `--comparar-copia`. Coteja los
+importes contratado, pagado y pendiente con las cuentas vigentes del
+contrato en una copia restaurada. El informe señala filas y diferencias,
+sin publicar nombres ni números individuales. Los vencimientos de la
+planilla se informan por separado porque su fecha de corte puede diferir
+de la copia. Pasaron 21 pruebas de históricos con un respaldo ficticio.
+
+### Aplicación histórica en una copia local
+
+Se integró la primera etapa del aplicador de la plantilla histórica.
+Solo opera con el entorno de una copia PGlite local. Comprueba la huella
+del lote y concilia antes de confirmar la transacción. Las pruebas
+ficticias cubrieron repartos entre cuotas, cobros anulados, solicitudes
+concurrentes y reversión completa ante un error de datos o de auditoría.
+Pasaron 29 pruebas de históricos en esa etapa. El comando de aplicación en copia local quedó integrado luego y verificó que se pueda restaurar el respaldo generado, leer la chequera y repetir el lote sin cambios en el origen. Pasaron 32 pruebas conjuntas. Queda verificar la importación con un respaldo autorizado y datos operativos.
+
+### Gestión local de cuentas existentes
+
+Administración puede editar el nombre y habilitar o deshabilitar cuentas
+existentes. La modificación queda auditada y revoca la sesión afectada.
+La cuenta principal conserva su acceso administrativo. Los perfiles y
+las credenciales se gestionan en la configuración del servidor.
+Chrome verificó los cinco casos de Usuarios y el circuito integral. Una
+primera ejecución de Panel se interrumpió por «Route is already handled!»
+en Playwright. Al repetirla por separado aprobó los 86 casos. La
+regresión general aprobó 401 pruebas con una omitida por requerir
+PostgreSQL temporal.
+
+Se ajustó la prueba de Pagos para hacer una sola navegación al simular
+la base indisponible y para tolerar peticiones que Chromium ya resolvió
+durante una recarga. Pasaron los 86 casos del panel en la corrida posterior.
+
+En Auditoría, Administración puede consultar la cuenta, el operador y
+si se actualizó el nombre o cambió la habilitación. Chrome verificó la
+deshabilitación y la reactivación, sin mostrar el nombre editado en el
+resumen de auditoría. La asignación de perfiles conserva el origen
+acordado en la configuración del servidor.
+
+### Recuperación de correos de adhesión
+
+La prueba local de recuperación de correo confirmó que un error automático tardío conserva el envío confirmado y que un reenvío manual conserva su propio resultado. Pasaron siete pruebas con PGlite y un proveedor simulado.
+
+La recuperación al iniciar recorre los pendientes recientes en lotes de
+25. La prueba de persistencia verificó que dos fichas con la misma fecha
+se recorren sin repetir ni omitir filas. La ventana y los estados de
+recuperación siguen cubiertos por las siete pruebas locales de correo.
+
+La prueba del recuperador completo simuló 27 fichas. Un error en la
+última ficha del primer lote no interrumpió el segundo lote. El proveedor
+simulado recibió una clave estable por ficha, en el orden esperado.
+Pasaron las ocho pruebas del correo.
+
+### Regresión del grupo ficticio con la recuperación de correo integrada
+
+Chrome y PGlite aprobaron los cinco casos de la suite de alta presencial
+en 01f129e. Se repitieron la propuesta y el contrato, el anticipo, la
+imputación, el arqueo, la transferencia, la refinanciación, la baja con
+devolución, la asignación de un liberado y el cierre del mismo viaje.
+El portal conservó el acceso del tutor a su documentación y comprobante.
+
+Las tres suites de navegador de mora, bajas y refinanciación aprobaron
+sobre a0de137 con datos ficticios. Verificaron la nota presencial de
+Atención con autor, el circuito de autorización y devolución en Caja, y
+la renovación de la autorización de refinanciación tras un nuevo cobro.
+
+La regresión general con puertos locales aprobó 394 pruebas y omitió
+nueve optativas de formatos históricos y actualización de PostgreSQL.
+La prueba HTTP adicional del segundo vencimiento pasó con las 14 pruebas
+de cuentas. Verificó el cambio de importe proyectado en la fecha exacta,
+la validación de fechas y la sesión obligatoria. Después de anular el
+cobro, la simulación conservó intacta la respuesta de la cuenta.
+
+### Regresión optativa de importaciones y migraciones
+
+Se ejecutaron las nueve pruebas omitidas de la regresión general junto
+con las demás pruebas de sus tres archivos. Pasaron las 26 pruebas con
+hojas ficticias, PGlite y PostgreSQL temporal. Los formatos XLS, XLSX y
+CSV dieron la misma conciliación. La copia restaurada conservó chequera,
+comprobantes, arqueo y ficha médica. También pasó la actualización desde
+0051 con datos preexistentes. La conciliación con un respaldo operativo
+autorizado sigue pendiente.
+
+Chrome aprobó también los 18 casos de Cuentas en la rama integrada. Desde
+Pagos, Administración puede abrir la cuenta y simular antes o en la
+segunda fecha. Se cotejó el resultado con la cuota saldada y después de
+anular el cobro. La suite verificó además los CSV de cartera y estados
+individual y grupal, y el cronograma a 320, 390 y 1440 píxeles.
+
+### Arqueos históricos incompletos
+
+El resumen de Caja tolera campos históricos con formato incompatible.
+La pantalla y el CSV conservan el turno y muestran la ausencia de datos,
+sin convertirla en cero. La prueba HTTP pasó con PostgreSQL temporal y
+Chrome aprobó los 12 casos de Caja con PGlite, incluido ese cierre.
+
+PostgreSQL temporal verificó un arqueo con diferencia ausente en pesos y
+un faltante de 25 centavos en dólares. El reporte avisó que había un cierre
+incompleto y conservó el faltante válido en su moneda.
+
+### Aprobación mientras se actualiza el estado del correo
+
+La regresión en PostgreSQL temporal reprodujo un 409 al aprobar una ficha
+si se actualizaba el estado del correo después de abrirla. La versión de
+revisión ahora se calcula sobre los datos de la ficha y su inscripción,
+sin los campos de entrega ni la marca de actualización general de la
+ficha. La prueba modificó el estado de entrega entre lectura y aprobación.
+También se verificó que dos operadores con la misma versión sigan sin
+poder sobrescribir sus revisiones. Pasaron las 23 pruebas de Atención.
+
+La regresión completa en 1d77e26 aprobó 404 pruebas sin fallos ni
+omisiones, con XLSX y PostgreSQL temporal habilitados. Chrome con
+PostgreSQL temporal aprobó también los cinco casos del grupo ficticio
+hasta el cierre del viaje.
+
+El reporte también detecta una moneda esperada que no figura en el
+desglose de diferencias. La prueba HTTP en PostgreSQL temporal verificó el
+aviso y la conservación del faltante válido en otra moneda.
+
+La aplicación histórica en copia local ahora guarda un informe de rechazo
+cuando falla el lote. Se integró el cambio de la rama de diagnósticos.
+Pasaron cinco pruebas con datos ficticios. Verificaron el rechazo del
+segundo pasajero con reversión del lote, la conservación del respaldo de
+origen y del destino preexistente, y un informe sin valores de las celdas.
+
+### Extractos bancarios en una copia histórica
+
+Se integró el cotejo de cuenta, referencia de extracto, fecha, moneda e
+importe acreditado. Los formatos anteriores conservan compatibilidad.
+La comparación de referencias sigue el criterio de Caja. Pasaron 37
+pruebas locales, incluidas la duplicación de extracto con reversión del
+lote, la transferencia anulada y la restauración de la copia. Los
+extractos y respaldos operativos autorizados siguen pendientes.
+
+### Asignación local de perfiles
+
+Se integró la migración 0073 en la rama de desarrollo. Administración
+puede asignar perfiles existentes, consultar su origen y restaurar la
+asignación del servidor. El cambio exige una sesión nueva y deja los
+perfiles anterior y nuevo en Auditoría. Pasaron 12 pruebas HTTP y nueve
+casos de Chrome. También se probó la actualización de una copia con
+cuentas anteriores. Queda confirmar las asignaciones reales de Gerencia
+y Contabilidad y sus atribuciones.
+
+La regresión completa de 1e83705 aprobó 413 pruebas sin fallos ni
+omisiones. Incluyó la actualización de una base temporal desde 0051
+hasta 0073, el perfil anterior en cuentas existentes, la revocación de
+sesiones y las importaciones históricas. La demo local se verificó con
+HTTP 200 en http://localhost:64888/admin/ y datos ficticios.
+
+### Regresión de las suites del PR #83
+
+Se cotejaron las puntas locales conocidas de los PR #83 y #84. El
+formato horario y los ajustes de Panel, Caja, Operaciones y Ficha de
+Franco se incorporaron en 61b52d5. El guion de alta conserva el asistente
+y el recorrido ampliado del grupo. La lista autorizada del PR #84 se
+adaptó con la migración 0072 y una huella que comprueba identidad y estado
+de control, además de pertenencia al contingente.
+
+En 6844b5a, Chrome aprobó Alta presencial (5), Caja (12), Operaciones
+(4) y Ficha (58). El primer intento de Panel aprobó 85 de 86 casos y
+quedó pendiente Excel porque faltaba indicar la biblioteca local.
+Al repetir con la biblioteca indicada, aprobó los 86 casos.
+
+### Regresión completa de navegador
+
+Chrome aprobó las 24 suites de navegador en e4ded79 con datos ficticios,
+PGlite y la biblioteca local de Excel. Se verificó el circuito integral,
+los controles de Caja y Operaciones, los permisos, la documentación y
+el portal familiar, además de los cambios de perfiles.
+
+PostgreSQL temporal verificó que la suspensión por mora conserva el
+contingente, el contrato, el plan y el precio pactado. Tras pagar las
+cuotas vencidas y rehabilitar en Caja, el pasajero recupera el estado al
+día con la misma cuenta. Pasaron dos pruebas de mora y la suite de
+Atención en Chrome. La pérdida contractual de precio o reserva queda
+pendiente de sus reglas específicas.
+
+### Excel en reportes de Comercial y Operaciones
+
+Se incorporó el exportador XLSX del PR #84 al circuito vigente de
+reportes. Conserva el CSV y usa el mismo conjunto filtrado y auditado.
+El archivo Excel contiene la hoja Filtros con la fecha de corte y una
+hoja de datos. Chrome abrió ambos archivos generados, cotejó su contenido
+filtrado y comparó la fecha de corte operativa con el evento guardado.
+Pasaron Comercial y Operaciones. Excel usa la biblioteca que ya carga el
+panel y el CSV sigue disponible si la biblioteca no responde.
+
+El reporte de Reservas de Turismo Tradicional incorporó también el Excel
+del PR #84. Chrome verificó el CSV y el XLSX con el filtro de reservas
+confirmadas, un paquete y dos plazas. El XLSX conservó el estado filtrado
+y la fecha de corte del evento de auditoría. Pasó la suite de Turismo.
+
+La revisión del PR #84 recuperó las hojas de Conversión y Temporadas
+para Comercial y de Destinos para Operaciones. El servidor obtiene
+resúmenes y detalle en una misma lectura y solo carga los agregados
+de exportación cuando se solicita Excel. Chrome comprobó el contenido
+de esas hojas y que los CSV conservaron su formato.
+
+La regresión general de 9b19dab aprobó 414 pruebas sin fallos ni
+omisiones. Chrome con PostgreSQL temporal aprobó los cinco casos del
+grupo ficticio hasta el cierre. La demo actualizada con Excel y los
+resúmenes de reportes abre en http://localhost:54382/admin/ con datos
+ficticios.
+
+### Alta de cuentas administrativas
+
+A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.
+
+### Simulación grupal del segundo vencimiento
+
+J-02 sigue parcial. La simulación usa las imputaciones vigentes y la fecha elegida.
+En Chromium y PostgreSQL temporal dos cuentas proyectaron $0,40 en total,
+con el saldo y el crédito sin imputar intactos. El acceso de Caja recibió 403.
+La contabilización sigue pendiente de la regla contractual.

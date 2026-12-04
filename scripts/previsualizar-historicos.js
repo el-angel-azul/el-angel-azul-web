@@ -1,5 +1,7 @@
-// Diagnóstico local del formato histórico de pasajeros. Solo lee el Excel.
+// Diagnóstico local de archivos históricos. Lee Excel o un directorio CSV.
 const fs=require('node:fs');
+const path=require('node:path');
+const {TextDecoder}=require('node:util');
 
 const schemas={
   PASAJEROS:['contrato_codigo','pasajero_dni','pasajero_tipo_doc','grupo_codigo','viaje_codigo','total_personalizado'],
@@ -8,16 +10,79 @@ const schemas={
   PAGOS:['contrato_codigo','pasajero_dni','pago_fecha','pago_monto','pago_medio','pago_estado','cuota_asociada']
 };
 
+const numberHeaders=['contrato_individual','numero_cliente'];
+const carriedCreditHeader='cuota_credito_arrastrado';
+const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_cotizacion'];
+const accreditationHeader='pago_fecha_acreditacion';
+const bankHeaders=['pago_cuenta_acreditacion','pago_referencia_extracto'];
+const paymentReferenceHeader='pago_referencia';
+const previousRevisionHeader='cuota_revision_anterior';
+const allocationHeader='pago_imputaciones';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
 
 const key=(...parts)=>JSON.stringify(parts);
 const passengerKey=row=>key(row.contrato_codigo,row.pasajero_dni);
 const groupKey=row=>key(row.viaje_codigo,row.grupo_codigo);
+const paymentMedium=value=>value.toLowerCase().replace(/\s+/g,'_');
 const cents=value=>{
   if(!/^\d{1,13}([.,]\d{1,2})?$/.test(value)) return null;
   const [whole,fraction='']=value.split(/[.,]/);
   return BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
 };
+
+function sourceAllocations(row) {
+  if(!row[allocationHeader]) {
+    return row.cuota_asociada ? [{numero:row.cuota_asociada,monto:cents(row.pago_monto)?.toString(),
+      revision:row[previousRevisionHeader]||null}] : [];
+  }
+  if(row.cuota_asociada || row[previousRevisionHeader] || row[allocationHeader].length>100000) return null;
+  let entries;
+  try {entries=JSON.parse(row[allocationHeader]);} catch {return null;}
+  if(!Array.isArray(entries)||entries.length>1000) return null;
+  const allocations=[],seen=new Set();
+  let total=0n;
+  for(const entry of entries) {
+    if(!entry || typeof entry!=='object' || Array.isArray(entry) ||
+       Object.keys(entry).some(field=>!['cuota_numero','monto','revision_anterior'].includes(field))) return null;
+    const number=String(entry.cuota_numero??'');
+    const revision=entry.revision_anterior===undefined ? null : String(entry.revision_anterior);
+    const amount=typeof entry.monto==='string'?cents(entry.monto):null;
+    if(!/^[1-9]\d{0,8}$/.test(number) || (revision!==null&&!/^[1-9]\d{0,8}$/.test(revision)) ||
+       amount===null || amount<=0n || seen.has(key(revision,number))) return null;
+    seen.add(key(revision,number));
+    total+=amount;
+    allocations.push({numero:number,monto:String(amount),revision});
+  }
+  const payment=cents(row.pago_monto);
+  return payment!==null && total<=payment ? allocations : null;
+}
+
+const allocationSignature=rows=>rows.map(row=>key(row.revision??null,String(row.numero),row.monto)).sort().join('|');
+
+function sourceConversion(row) {
+  if(!conversionHeaders.some(field=>row[field])) return null;
+  const currency=row.pago_moneda_recibida?.toUpperCase();
+  const received=cents(row.pago_importe_recibido);
+  const rate=/^(\d{1,9})(?:[.,](\d{1,6}))?$/.exec(row.pago_cotizacion);
+  if(!/^[A-Z]{3}$/.test(currency||'')||currency==='ARS'||!received||received>99_999_999_999n||!rate) return false;
+  const micros=BigInt(rate[1])*1_000_000n+BigInt((rate[2]||'').padEnd(6,'0'));
+  if(!micros||(received*micros+500_000n)/1_000_000n!==cents(row.pago_monto)) return false;
+  return {moneda_recibida:currency,recibido_centavos:String(received),cotizacion_micros:String(micros)};
+}
+
+const bankReferenceKey=value=>String(value??'').toLowerCase();
+
+function sourceAccreditation(row) {
+  const date=row[accreditationHeader]||'';
+  const account=row[bankHeaders[0]]||'',reference=row[bankHeaders[1]]||'';
+  if(!date&&!account&&!reference) return null;
+  const normalized=normalizedDate(date);
+  if(paymentMedium(row.pago_medio)!=='transferencia'||!normalized) return false;
+  // Los archivos anteriores pueden informar únicamente la fecha para cotejarla.
+  if(!account&&!reference) return {fecha_acreditacion:normalized};
+  if([account,reference].some(value=>value.trim().length<2||value.length>120)) return false;
+  return {fecha_acreditacion:normalized,cuenta:account,referencia:reference};
+}
 
 function normalizedDate(value) {
   const match=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
@@ -31,24 +96,168 @@ function cellText(value) {
   return String(value??'').trim();
 }
 
+const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,paymentReferenceHeader,...bankHeaders]);
+const amountHeaders=new Set(['total_personalizado','total_viaje','cuota_monto','cuota_segundo_importe',
+  carriedCreditHeader,'pago_monto','pago_importe_recibido','pago_cotizacion']);
+
+class HistoricalInputError extends Error {
+  constructor(message, location={}) {
+    super(message);
+    this.observation={...location,motivo:message};
+  }
+}
+
+function rosterEntries(rows) {
+  const headers=(rows[0]||[]).map(cellText);
+  const columns=['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'].map(header=>{
+    const position=headers.indexOf(header);
+    if(position<0||headers.lastIndexOf(header)!==position) {
+      throw new HistoricalInputError('Falta una columna del padrón o está duplicada.',{fila:1,columna:header});
+    }
+    return position;
+  });
+  return rows.slice(1).flatMap((row,index)=>{
+    if(!row.some(value=>cellText(value))) return [];
+    const [contract,type,document]=columns.map(column=>cellText(row[column]));
+    return [{fila:index+2,contract,type:type.toUpperCase(),document}];
+  });
+}
+
+function previewRoster(rows,groupCode) {
+  if (!/^\d{1,20}$/.test(groupCode||'')) throw new HistoricalInputError('Indicá el número del contrato grupal.');
+  const entries=rosterEntries(rows);
+  const observations=[];
+  const agreements=new Set(),passengers=new Set();
+  const total=entries.length;
+  let compatible=0;
+  const format=new RegExp('^'+groupCode+'-\\d+$');
+  for(const {fila,contract,type,document} of entries) {
+    const location={fila};
+    if(!format.test(contract)) observations.push({...location,motivo:'El contrato individual no coincide con el grupo informado.'});
+    else compatible++;
+    if(contract && agreements.has(contract)) observations.push({...location,motivo:'Contrato individual repetido.'});
+    if(contract) agreements.add(contract);
+    if(!type||!document) observations.push({...location,motivo:'Falta el tipo o número de documento del pasajero.'});
+    else {
+      const identity=key(type,document);
+      if(passengers.has(identity)) observations.push({...location,motivo:'Documento de pasajero repetido.'});
+      passengers.add(identity);
+    }
+  }
+  return {estado:!total?'sin_datos':observations.length?'requiere_revision':'previsualizado',
+    filas:total,contratos_compatibles:compatible,contratos_distintos:agreements.size,
+    documentos_distintos:passengers.size,observaciones:observations};
+}
+
+async function contrastRoster(rows,groupCode,pool) {
+  const report=previewRoster(rows,groupCode);
+  const entries=rosterEntries(rows);
+  const invalid=new Set(report.observaciones.map(row=>row.fila));
+  const {rows:matches}=await pool.query(`
+    select c.id as contrato_id,pe.tipo_documento as tipo,pe.numero_documento as documento,ci.numero as numero
+    from contratos c join viajes v on v.id=c.viaje_id
+    left join pasajeros p on p.contrato_id=c.id left join personas pe on pe.id=p.persona_id
+    left join contratos_individuales ci on ci.pasajero_id=p.id
+    where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[groupCode]);
+  const groupCount=new Set(matches.map(row=>row.contrato_id)).size;
+  if(groupCount!==1) return {...report,estado:'requiere_revision',contraste:{
+    contrato:groupCount?'ambiguo':'ausente',coincidentes:0,observados:0,omitidos_en_padron:null
+  }};
+  const stored=matches.filter(row=>row.documento!==null);
+  const byDocument=new Map();
+  for(const row of stored) {
+    const identity=key(row.tipo.toUpperCase(),row.documento);
+    if(!byDocument.has(identity)) byDocument.set(identity,[]);
+    byDocument.get(identity).push(row.numero);
+  }
+  const documentCounts=new Map(),contractCounts=new Map();
+  for(const row of entries) {
+    const identity=key(row.type,row.document);
+    documentCounts.set(identity,(documentCounts.get(identity)||0)+1);
+    contractCounts.set(row.contract,(contractCounts.get(row.contract)||0)+1);
+  }
+  const match={contrato:'encontrado',coincidentes:0,observados:0,omitidos_en_padron:stored.filter(row=>
+    !documentCounts.has(key(row.tipo.toUpperCase(),row.documento))).length};
+  for(const row of entries) {
+    const identity=key(row.type,row.document);
+    if(invalid.has(row.fila)||contractCounts.get(row.contract)>1||documentCounts.get(identity)>1) continue;
+    const candidates=byDocument.get(identity)||[];
+    if(candidates.length===1 && candidates[0]===row.contract) {
+      match.coincidentes++;
+      continue;
+    }
+    match.observados++;
+    const motivo=candidates.length>1?'El documento tiene más de un pasajero en la copia.'
+      : !candidates.length?'El pasajero no aparece en este contrato en la copia.'
+      : !candidates[0]?'El pasajero no tiene contrato individual en la copia.'
+      : 'El número de contrato individual difiere en la copia.';
+    report.observaciones.push({fila:row.fila,motivo});
+  }
+  return {...report,estado:report.observaciones.length||match.omitidos_en_padron?'requiere_revision':report.estado,
+    contraste:match};
+}
+
+function readHistoricalInput(file,xlsx) {
+  if(!fs.statSync(file).isDirectory()) {
+    if(!['.xlsx','.xls'].includes(path.extname(file).toLowerCase())) {
+      throw new HistoricalInputError('Elegí un archivo XLSX o XLS, o un directorio con los cuatro CSV.');
+    }
+    return xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
+  }
+  const Sheets={};
+  for(const name of Object.keys(schemas)) {
+    const csvFile=path.join(file,name+'.csv');
+    if(!fs.existsSync(csvFile)) throw new HistoricalInputError(`Falta ${name}.csv en el directorio histórico.`,{hoja:name});
+    const bytes=fs.readFileSync(csvFile);
+    let text;
+    try { text=new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+    catch (_) { throw new HistoricalInputError(`${name}.csv debe estar codificado como UTF-8.`,{hoja:name}); }
+    const header=text.split(/\r?\n/,1)[0];
+    const delimiter=header.includes(';')?';':',';
+    const parsed=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
+    Sheets[name]=parsed.Sheets[parsed.SheetNames[0]];
+  }
+  return {Sheets};
+}
+
+function fixedCell(sheet,xlsx,name,row,column,header,{amount=false}={}) {
+  const address=xlsx.utils.encode_cell({r:row,c:column});
+  const cell=sheet[address];
+  if (cell?.f || cell?.F || cell?.t==='e') {
+    throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`,
+      {hoja:name,fila:row+1,celda:address,columna:header});
+  }
+  if(amount && (cell?.t==='d' || cell?.v instanceof Date)) {
+    throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). El importe tiene formato de fecha.`,
+      {hoja:name,fila:row+1,celda:address,columna:header});
+  }
+  return cell;
+}
+
 function readRows(workbook,xlsx,name) {
   const sheet=workbook.Sheets[name];
-  if(!sheet) throw new Error(`Falta la hoja ${name}.`);
+  if(!sheet) throw new HistoricalInputError(`Falta la hoja ${name}.`,{hoja:name});
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const expected=hasSecond?[...schemas[name],...secondHeaders]:schemas[name];
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
+    .filter(header=>headers.includes(header));
+  const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
     const index=headers.indexOf(header);
-    if(index<0||headers.lastIndexOf(header)!==index) throw new Error(`${name}: columna obligatoria ausente o duplicada (${header}).`);
+    if(index<0||headers.lastIndexOf(header)!==index) throw new HistoricalInputError(`${name}: columna obligatoria ausente o duplicada (${header}).`,{hoja:name,fila:1,columna:header});
     return [header,index];
   });
   return data.flatMap((values,index)=>{
     for (const [header,column] of entries) {
       const address=xlsx.utils.encode_cell({r:index+1,c:column});
-      const cell=sheet[address];
-      if (cell?.f || cell?.F || cell?.t==='e') {
-        throw new Error(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`);
+      const cell=fixedCell(sheet,xlsx,name,index+1,column,header,{amount:amountHeaders.has(header)});
+      if(identifierHeaders.has(header) && cell?.t==='n') {
+        if(!Number.isSafeInteger(cell.v) || cell.v<0 || cell.v>=1e15) {
+          throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`,
+            {hoja:name,fila:index+2,celda:address,columna:header});
+        }
+        if(/^0\d+$/.test(cell.w||'') && Number(cell.w)===cell.v) values[column]=cell.w;
       }
     }
     if(!values.some(value=>String(value).trim())) return [];
@@ -86,6 +295,28 @@ function previewTables(tables) {
 
   const groups=unique(tables.VIAJES_GRUPOS,groupKey,row=>row.viaje_codigo&&row.grupo_codigo);
   const passengers=unique(tables.PASAJEROS,passengerKey,row=>row.contrato_codigo&&/^\d{7,8}$/.test(row.pasajero_dni));
+  const numbered=[...passengers.values()];
+  function flagConflictingAssignments(rows,identifier,owner,motivo) {
+    const assignments=new Map();
+    for(const row of rows) {
+      const number=identifier(row);
+      if(!assignments.has(number)) assignments.set(number,[]);
+      assignments.get(number).push(row);
+    }
+    for(const assigned of assignments.values()) {
+      if(new Set(assigned.map(owner)).size>1) {
+        for(const row of assigned) flag(row,motivo);
+      }
+    }
+  }
+  flagConflictingAssignments(numbered,row=>row.contrato_codigo,groupKey,
+    'Contrato grupal asociado a más de un viaje o grupo');
+  const personKey=row=>key(row.pasajero_tipo_doc.toUpperCase(),row.pasajero_dni);
+  const clients=numbered.filter(row=>row.numero_cliente);
+  flagConflictingAssignments(numbered.filter(row=>row.contrato_individual),
+    row=>row.contrato_individual,passengerKey,'Contrato individual asignado a más de un pasajero');
+  flagConflictingAssignments(clients,row=>row.numero_cliente,personKey,'Número de cliente asignado a más de una persona');
+  flagConflictingAssignments(clients,personKey,row=>row.numero_cliente,'Una persona tiene más de un número de cliente');
   const quotas=unique(tables.CUOTAS,row=>key(passengerKey(row),row.cuota_numero),
     row=>row.contrato_codigo&&row.pasajero_dni&&/^[1-9]\d*$/.test(row.cuota_numero));
   const balances=new Map();
@@ -94,7 +325,7 @@ function previewTables(tables) {
     if(!group) flag(row,'Viaje y grupo sin vínculo inequívoco');
     const contractTotal=cents(row.total_personalizado||group?.total_viaje||'');
     if(contractTotal===null||contractTotal<=0n) flag(row,'Total del pasajero o del grupo inválido');
-    balances.set(id,{row,contractTotal,scheduled:0n,confirmed:0n});
+    balances.set(id,{row,contractTotal,scheduled:0n,confirmed:0n,carried:0n,direct:0n});
   }
   const installments=new Map();
   for(const [id,row] of quotas) {
@@ -112,32 +343,71 @@ function previewTables(tables) {
         flag(row,'Segundo vencimiento o importe inválido');
       }
     }
+    const carried=row[carriedCreditHeader]?cents(row[carriedCreditHeader]):0n;
+    if(carried===null||carried>amount) {
+      flag(row,'El crédito arrastrado debe estar entre cero y el importe de la cuota');
+      continue;
+    }
     balance.scheduled+=amount;
-    installments.set(id,{row,amount,assigned:0n});
+    balance.carried+=carried;
+    installments.set(id,{row,amount,assigned:carried});
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
-    row.pago_medio.toLowerCase(),row.cuota_asociada),row=>row.contrato_codigo&&row.pasajero_dni);
+    paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado,row[previousRevisionHeader]||'',row[paymentReferenceHeader]||'',
+    row[bankHeaders[0]]||'',row[bankHeaders[1]]||''),row=>row.contrato_codigo&&row.pasajero_dni);
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
-    const quota=installments.get(key(passengerKey(row),row.cuota_asociada));
     if(!balance){flag(row,'Pago sin pasajero y contrato vinculados');continue;}
     if(amount===null||amount<=0n||!normalizedDate(row.pago_fecha)||!row.pago_medio||
        !['confirmado','en_revision','anulado','rechazado'].includes(row.pago_estado)){
       flag(row,'Importe, fecha, medio o estado de pago inválido');continue;
     }
-    if(row.cuota_asociada&&!quota) flag(row,'Pago vinculado a una cuota inexistente o ambigua');
+    if(sourceAccreditation(row)===false) {
+      flag(row,'La acreditación requiere una transferencia y fecha válida; al informar cuenta o referencia de extracto, completá los tres datos con cuenta y referencia de 2 a 120 caracteres');
+      continue;
+    }
+    if(sourceConversion(row)===false) {
+      flag(row,'La moneda recibida, el importe y la cotización deben explicar el importe en pesos');
+      continue;
+    }
+    if(row[paymentReferenceHeader]?.length>120) {
+      flag(row,'La referencia de pago supera los 120 caracteres');
+      continue;
+    }
+    const previousRevision=row[previousRevisionHeader];
+    if(previousRevision && (!/^[1-9]\d{0,8}$/.test(previousRevision) || !/^[1-9]\d*$/.test(row.cuota_asociada))) {
+      flag(row,'La imputación anterior requiere una revisión y un número de cuota válidos');
+      continue;
+    }
+    const allocations=sourceAllocations(row);
+    if(allocations===null) {
+      flag(row,'El reparto del cobro requiere una lista JSON de cuotas e importes válidos, sin duplicados ni superar el pago');
+      continue;
+    }
+    for(const allocation of allocations) {
+      if(!allocation.revision && !installments.has(key(passengerKey(row),allocation.numero))) {
+        flag(row,'Pago vinculado a una cuota inexistente o ambigua');
+      }
+    }
     if(row.pago_estado!=='confirmado') continue;
     balance.confirmed+=amount;
-    if(quota) quota.assigned+=amount;
+    for(const allocation of allocations) {
+      const quota=installments.get(key(passengerKey(row),allocation.numero));
+      if(quota&&!allocation.revision) {
+        quota.assigned+=BigInt(allocation.monto);
+        balance.direct+=BigInt(allocation.monto);
+      }
+    }
   }
   for(const {row,amount,assigned} of installments.values()) {
     if(assigned>amount) flag(row,'Los cobros confirmados exceden la cuota');
     if((assigned>=amount)!==(row.cuota_estado==='pagada')) flag(row,'El estado de cuota difiere de los cobros confirmados vinculados');
   }
   const accounts=[];
-  for(const {row,contractTotal,scheduled,confirmed} of balances.values()) {
+  for(const {row,contractTotal,scheduled,confirmed,carried,direct} of balances.values()) {
     if(contractTotal!==null&&scheduled!==contractTotal) flag(row,'La suma de cuotas difiere del total histórico');
+    if(carried+direct>confirmed) flag(row,'Las imputaciones y créditos arrastrados superan los cobros confirmados');
     if(contractTotal!==null&&confirmed>contractTotal) flag(row,'Los cobros superan el total histórico');
     accounts.push({fila:row.fila,total_centavos:contractTotal?.toString()??null,cuotas_centavos:String(scheduled),
       cobrado_centavos:String(confirmed),saldo_centavos:contractTotal===null?null:String(contractTotal-confirmed)});
@@ -160,6 +430,12 @@ function compareSchedule(source,stored) {
       continue;
     }
     storedByNumber.delete(row.cuota_numero);
+    const credit=cents(row[carriedCreditHeader])??0n;
+    if(credit!==BigInt(base.credito_arrastrado)) {
+      differences.push({fila:row.fila,numero:row.cuota_numero,
+        credito_base_centavos:base.credito_arrastrado,
+        estado:Object.hasOwn(row,carriedCreditHeader)?'credito_arrastrado_distinto':'credito_arrastrado_no_informado'});
+    }
     const secondInfo={fila:row.fila,numero:row.cuota_numero,
       fecha_base:base.segundo_vencimiento,importe_base_centavos:base.segundo_importe};
     if(!Object.hasOwn(row,'cuota_segundo_vencimiento')) {
@@ -194,14 +470,32 @@ function comparePayments(source,stored) {
     return match;
   }
   // Reservar primero todas las coincidencias exactas antes de usar cobros equivalentes.
-  for (const row of source) {
+  const ordered=[...source].sort((a,b)=>Boolean(b[paymentReferenceHeader])-Boolean(a[paymentReferenceHeader]));
+  const reservedReferences=new Map();
+  for (const row of ordered) {
     const amount=cents(row.pago_monto)?.toString();
     const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
-      medio:row.pago_medio.toLowerCase().replace(/\s+/g,'_')});
-    const index=remaining.get(id)?.findIndex(item=>row.cuota_asociada
-      ? item.imputaciones.length===1 &&
-        String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
-      : item.imputaciones.length===0);
+      medio:paymentMedium(row.pago_medio)});
+    const reference=row[paymentReferenceHeader];
+    const conversion=sourceConversion(row);
+    const bank=sourceAccreditation(row);
+    if(reference) {
+      if(!reservedReferences.has(id)) reservedReferences.set(id,new Set());
+      reservedReferences.get(id).add(reference);
+    }
+    const index=remaining.get(id)?.findIndex(item=>{
+      if(item.estado!==row.pago_estado) return false;
+      if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==item.acreditacion) return false;
+      if(bank?.cuenta&&(bankReferenceKey(bank.cuenta)!==bankReferenceKey(item.cuenta_acreditacion)||bankReferenceKey(bank.referencia)!==bankReferenceKey(item.referencia_extracto))) return false;
+      if(bank&&(item.acreditacion_monto!==(item.recibido_centavos??amount)||
+        item.acreditacion_moneda!==(item.moneda_recibida??item.moneda))) return false;
+      if(conversion && Object.keys(conversion).some(field=>conversion[field]!==item[field])) return false;
+      if(reference ? item.referencia!==reference : reservedReferences.get(id)?.has(item.referencia)) return false;
+      const expected=sourceAllocations(row);
+      const actual=[...item.imputaciones.map(allocation=>({...allocation,revision:null})),
+        ...item.imputaciones_anteriores.map(allocation=>({...allocation,revision:String(allocation.revision)}))];
+      return expected!==null && allocationSignature(expected)===allocationSignature(actual);
+    });
     if (index>=0) take(id,index);
     else unmatched.push({row,id});
   }
@@ -210,14 +504,65 @@ function comparePayments(source,stored) {
       differences.push({fila:row.fila,estado:'cobro_sin_coincidencia_en_base'});
       continue;
     }
-    const match=take(id,0);
+    const options=remaining.get(id);
+    const reference=row[paymentReferenceHeader];
+    const sameReference=reference?options.findIndex(item=>item.referencia===reference):-1;
+    const available=item=>!reservedReferences.get(id)?.has(item.referencia);
+    const sameStatus=options.findIndex(item=>available(item)&&item.estado===row.pago_estado);
+    const index=sameReference>=0?sameReference:sameStatus>=0?sameStatus:options.findIndex(available);
+    if(index<0) {
+      differences.push({fila:row.fila,estado:reference?'referencia_del_cobro_distinta':'cobro_sin_coincidencia_en_base'});
+      continue;
+    }
+    const match=take(id,index);
+    if(reference && match.referencia!==reference) {
+      differences.push({fila:row.fila,estado:'referencia_del_cobro_distinta'});
+      continue;
+    }
+    if(match.estado!==row.pago_estado) {
+      differences.push({fila:row.fila,estado:'estado_del_cobro_distinto',
+        estado_archivo:row.pago_estado,estado_base:match.estado});
+      continue;
+    }
+    if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==match.acreditacion) {
+      differences.push({fila:row.fila,estado:match.acreditacion?'fecha_de_acreditacion_distinta':'transferencia_sin_acreditar_en_base',
+        fecha_base:match.acreditacion});
+      continue;
+    }
+    const bank=sourceAccreditation(row);
+    if(bank?.cuenta&&(bankReferenceKey(bank.cuenta)!==bankReferenceKey(match.cuenta_acreditacion)||bankReferenceKey(bank.referencia)!==bankReferenceKey(match.referencia_extracto))) {
+      differences.push({fila:row.fila,estado:bankReferenceKey(bank.cuenta)!==bankReferenceKey(match.cuenta_acreditacion)
+        ?'cuenta_de_acreditacion_distinta':'referencia_de_extracto_distinta'});
+      continue;
+    }
+    if(bank&&(match.acreditacion_monto!==(match.recibido_centavos??cents(row.pago_monto)?.toString())||
+      match.acreditacion_moneda!==(match.moneda_recibida??match.moneda))) {
+      differences.push({fila:row.fila,estado:'importe_o_moneda_de_acreditacion_distinto'});
+      continue;
+    }
+    const conversion=sourceConversion(row);
+    if(conversion && Object.keys(conversion).some(field=>conversion[field]!==match[field])) {
+      differences.push({fila:row.fila,estado:'conversion_del_cobro_distinta'});
+      continue;
+    }
+    if (!row[allocationHeader] && !match.imputaciones.length && match.imputaciones_anteriores.length) {
+      differences.push({fila:row.fila,estado:'imputacion_en_revision_anterior',
+        cuota_archivo:row.cuota_asociada||null,
+        ...(row[previousRevisionHeader]?{revision_archivo:row[previousRevisionHeader]}:{}),
+        imputaciones_base:match.imputaciones_anteriores});
+      continue;
+    }
     differences.push({fila:row.fila,estado:'imputacion_distinta',
-      cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones});
+      cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones,
+      ...(row[allocationHeader]?{imputaciones_archivo:sourceAllocations(row),
+        imputaciones_anteriores_base:match.imputaciones_anteriores}:{})});
   }
   for (const rows of remaining.values()) {
     const [row]=rows;
-    differences.push({estado:'cobro_sin_coincidencia_en_archivo',
-      fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,cantidad:rows.length});
+    const byStatus=new Map();
+    for(const item of rows) byStatus.set(item.estado,(byStatus.get(item.estado)||0)+1);
+    for(const [status,count] of byStatus) differences.push({estado:'cobro_sin_coincidencia_en_archivo',
+      fecha_base:row.fecha,monto_base_centavos:row.monto,medio_base:row.medio,estado_base:status,cantidad:count});
   }
   return differences;
 }
@@ -226,7 +571,31 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   if(!/^[A-Z]{3}$/.test(moneda||'')||tipoDocumento!=='DNI') {
     throw new Error('Indicá explícitamente moneda y tipo DNI para contrastar el formato actual.');
   }
-  const tables=readTables(workbook,xlsx);
+  return contrastTables(readTables(workbook,xlsx),client,{moneda,tipoDocumento});
+}
+
+async function findMissingAccounts(client,source) {
+  const {rows}=await client.query(`with origen as (
+    select * from jsonb_to_recordset($1::jsonb) as row(fila integer,codigo text,documento text,tipo text)
+  ), contratos_origen as (
+    select codigo,min(fila) as primera_fila from origen group by codigo
+  )
+  select entrada.primera_fila as fila, count(*)::int as cuentas_ausentes
+  from contratos_origen entrada
+  join contratos c on c.codigo_contrato=entrada.codigo
+  join viajes v on v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
+  join pasajeros p on p.contrato_id=c.id and p.estado<>'baja'
+  join personas pe on pe.id=p.persona_id
+  join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
+  where not exists (
+    select 1 from origen x where x.codigo=entrada.codigo
+      and x.tipo=pe.tipo_documento and x.documento=pe.numero_documento
+  )
+  group by entrada.primera_fila order by entrada.primera_fila`,[JSON.stringify(source)]);
+  return rows;
+}
+
+async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompletos=false}) {
   const report=previewTables(tables);
   const accepted=new Set(report.cuentas.map(row=>row.fila));
   const affected=new Set();
@@ -259,38 +628,62 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   for (const row of tables.PAGOS) {
     const id=passengerKey(row);
     if (alertsBySheet.get('PAGOS')?.has(row.fila)) invalidPayments.add(id);
-    if (row.pago_estado!=='confirmado') continue;
+    if (!['confirmado','anulado'].includes(row.pago_estado)) continue;
     if (!payments.has(id)) payments.set(id,[]);
     payments.get(id).push(row);
   }
-  const keysByRow=new Map(acceptedPassengers.map(row=>[row.fila,passengerKey(row)]));
+  const passengersByRow=new Map(acceptedPassengers.map(row=>[row.fila,row]));
   const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
   const {rows}=await client.query(`
     select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
+      p.grupo_id::text,p.viaje_id::text,g.legacy_id as grupo_legacy,v.legacy_id as viaje_legacy,
+      ci.numero as contrato_individual,ce.numero::text as numero_cliente,
       a.moneda,a.total_centavos::text,coalesce(cobros.pagado,0)::text as pagado,
-      coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos
+      coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos,
+      case when baja.solicitud_id is not null then jsonb_build_object(
+        'saldo_cancelado_centavos',baja.saldo_cancelado_centavos::text,
+        'retencion_centavos',liquidacion.retencion_centavos::text,
+        'devolucion_pendiente_centavos',case when devolucion.solicitud_id is null then baja.devolucion_pendiente_centavos::text else '0' end,
+        'devolucion_registrada_centavos',coalesce(devolucion.monto_centavos,0)::text
+      ) end as baja
     from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
     left join contratos c on c.codigo_contrato=entrada.codigo and exists(
-      select 1 from viajes v where v.id=c.viaje_id and v.categoria='estudiantil'
+      select 1 from viajes v where v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
     )
     left join personas pe on pe.tipo_documento=$2 and pe.numero_documento=entrada.documento
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
+    left join grupos g on g.id=p.grupo_id
+    left join viajes v on v.id=p.viaje_id
+    left join contratos_individuales ci on ci.pasajero_id=p.id
+    left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
+    left join bajas_ejecutadas baja on baja.pasajero_id=p.id
+    left join liquidaciones_baja liquidacion on liquidacion.id=baja.liquidacion_id
+    left join caja_devoluciones devolucion on devolucion.solicitud_id=baja.solicitud_id
     left join lateral (
-      select sum(pm.monto_centavos) as pagado,
-        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,
-          'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
+      select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
+        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'moneda',pm.moneda,'medio',pm.medio,'estado',pm.estado,'referencia',pm.referencia,'acreditacion',acreditacion.fecha_acreditacion::text,
+          'cuenta_acreditacion',acreditacion.cuenta,'referencia_extracto',acreditacion.referencia,
+          'acreditacion_monto',acreditacion.monto_centavos::text,'acreditacion_moneda',acreditacion.moneda,
+          'moneda_recibida',pm.moneda_recibida,'recibido_centavos',pm.recibido_centavos::text,'cotizacion_micros',pm.cotizacion_micros::text,
+          'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb),
+          'imputaciones_anteriores',coalesce(imputadas.anteriores,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
       from pagos_manuales pm
+      left join conciliaciones_transferencia acreditacion on acreditacion.pago_id=pm.id
       left join lateral (
         select jsonb_agg(jsonb_build_object('numero',cuota.numero,'monto',i.monto_centavos::text)
-          order by cuota.numero) as cuotas
+          order by cuota.numero) filter(where cuota.cuenta_id=a.id) as cuotas,
+          jsonb_agg(jsonb_build_object('numero',cuota.numero,'monto',i.monto_centavos::text,'revision',origen.revision_cuenta)
+            order by origen.revision_cuenta,cuota.numero) filter(where cuota.cuenta_id<>a.id) as anteriores
         from imputaciones_pagos i join cuotas_pasajeros cuota on cuota.id=i.cuota_id
-        where i.pago_id=pm.id and cuota.cuenta_id=a.id
+        join cuentas_pasajeros origen on origen.id=cuota.cuenta_id and origen.pasajero_id=p.id
+        where i.pago_id=pm.id
       ) imputadas on true
-      where pm.pasajero_id=p.id and pm.estado='confirmado' and pm.moneda=a.moneda
+      where pm.pasajero_id=p.id and pm.estado in ('confirmado','anulado') and pm.moneda=a.moneda
     ) cobros on true
     left join lateral (
       select jsonb_agg(jsonb_build_object('numero',q.numero,'monto',q.monto_centavos::text,'fecha',q.vencimiento::text,
+        'credito_arrastrado',q.credito_arrastrado_centavos::text,
         'segundo_vencimiento',termino.datos->>'segundo_vencimiento',
         'segundo_importe',case when termino.datos->>'segundo_vencimiento' is not null
           then (q.monto_centavos+(termino.datos->>'recargo_segundo_centavos')::bigint)::text end)
@@ -320,7 +713,28 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
     else if(stored.moneda!==moneda) estado='moneda_distinta';
     else if(stored.total_centavos===source.total_centavos&&stored.pagado===source.cobrado_centavos) estado='totales_coinciden';
     else estado='totales_distintos';
-    const id=keysByRow.get(source.fila);
+    const passenger=passengersByRow.get(source.fila);
+    const id=passengerKey(passenger);
+    const supplied=numberHeaders.filter(header=>passenger[header]);
+    let numeracion;
+    if (matches.length===1&&stored.pasajero&&supplied.length) {
+      const campos=supplied.filter(header=>passenger[header]!==String(stored[header]??''));
+      numeracion=campos.length?{estado:'distinta',campos}:{estado:'coincide'};
+    }
+    let vinculo;
+    if (matches.length===1&&stored.pasajero) {
+      const campos=[];
+      const sinReferencia=[];
+      for(const field of ['grupo','viaje']) {
+        const code=passenger[field+'_codigo'];
+        if(code===stored[field+'_id']||code===stored[field+'_legacy']) continue;
+        if(stored[field+'_legacy']||!stored[field+'_id']) campos.push(field+'_codigo');
+        else sinReferencia.push(field+'_codigo');
+      }
+      vinculo={estado:'coincide'};
+      if(sinReferencia.length) vinculo={estado:'sin_referencia',campos:sinReferencia};
+      if(campos.length) vinculo={estado:'distinto',campos,...(sinReferencia.length?{sin_referencia:sinReferencia}:{})};
+    }
     let cronograma,cobros;
     if (['totales_coinciden','totales_distintos'].includes(estado)) {
       if (invalidSchedule.has(id)) cronograma={estado:'origen_requiere_revision'};
@@ -335,13 +749,16 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
       }
     }
     return {fila:source.fila,estado,...(needsReview.has(source.fila)?{origen_requiere_revision:true}:{}),
-      ...(cronograma?{cronograma,cobros}:{}),
+      ...(cronograma?{cronograma,cobros}:{}),...(numeracion?{numeracion}:{}),...(vinculo?{vinculo}:{}),
+      ...(estado==='cuenta_dada_de_baja'?{baja:stored.baja}:{}),
       ...(estado==='totales_distintos'?{
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};
   });
+  const cuentasAusentes=contratosCompletos?await findMissingAccounts(client,tables.PASAJEROS.filter(row=>row.contrato_codigo)
+    .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}))):[];
   const conciliadas=resultados.filter(row=>row.estado==='totales_coinciden'&&!row.origen_requiere_revision&&
-    row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
+    row.vinculo?.estado==='coincide'&&row.numeracion?.estado!=='distinta'&&row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
   const resumen={
     filas_pasajeros:tables.PASAJEROS.length,
     cuentas_conciliadas:conciliadas,
@@ -350,10 +767,11 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   };
   let estado='sin_datos';
   if(report.estado!=='sin_datos') {
-    const coincide=report.estado==='previsualizado'&&conciliadas===resumen.filas_pasajeros;
+    const coincide=report.estado==='previsualizado'&&conciliadas===resumen.filas_pasajeros&&cuentasAusentes.length===0;
     estado=coincide?'sin_diferencias':'requiere_revision';
   }
-  return {...report,contraste:{estado,moneda,tipo_documento:tipoDocumento,resumen,resultados}};
+  return {...report,contraste:{estado,moneda,tipo_documento:tipoDocumento,resumen,resultados,
+    ...(contratosCompletos?{cuentas_ausentes_en_origen:cuentasAusentes}:{})}};
 }
 
 function templateWorkbook(xlsx) {
@@ -365,17 +783,28 @@ function templateWorkbook(xlsx) {
     ['Ingresá importes numéricos, sin fórmulas, o texto decimal sin separador de miles.'],
     ['Usá fechas de Excel, AAAA-MM-DD o DD/MM/AAAA.'],
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
+    ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
+    ['PAGOS: pago_imputaciones admite una lista JSON explícita con cuota_numero, monto decimal en texto y revision_anterior opcional. Dejá cuota_asociada y cuota_revision_anterior vacías al usarla.'],
+    ['Ejemplo de reparto: [{"cuota_numero":"1","monto":"40,00"},{"cuota_numero":"2","monto":"60,01"}]. Puede quedar un remanente sin imputar. Máximo 1.000 imputaciones y 100.000 caracteres.'],
+    ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
+    ['PAGOS: si hubo conversión, informá moneda recibida, importe recibido y cotización. pago_monto sigue siendo el valor en pesos.'],
+    ['PAGOS: pago_fecha_acreditacion permite cotejar la fecha registrada en Caja para una transferencia.'],
+    ['PAGOS: para aplicar una acreditación a una copia local, completá pago_fecha_acreditacion, pago_cuenta_acreditacion y pago_referencia_extracto. Cuenta y referencia admiten de 2 a 120 caracteres. Copiá esos datos del extracto.'],
+    ['La acreditación conserva moneda e importe del cobro y no crea una sesión de Caja. Cuenta y referencia de extracto identifican una sola acreditación. También se conserva si el cobro fue anulado.'],
+    ['PAGOS: pago_referencia es opcional. Copiala del comprobante para distinguir cobros de igual fecha, importe y medio.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
+    ['CUOTAS: cuota_credito_arrastrado identifica cobros de revisiones anteriores que ya cubren esta cuota.'],
     ['Estados de PAGOS: confirmado, en_revision, anulado, rechazado.'],
     ['Ejemplo ficticio: contrato CON-1, DNI 12345678, cuota 1 por 100,01.']
   ];
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
-    const headers=name==='CUOTAS'?[...requiredHeaders,...secondHeaders]:requiredHeaders;
+    const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
     sheet['!cols']=headers.map(header=>({wch:Math.max(18,header.length+3)}));
     xlsx.utils.book_append_sheet(workbook,sheet,name);
@@ -383,14 +812,185 @@ function templateWorkbook(xlsx) {
   return workbook;
 }
 
+function readGroupedStatement(workbook,xlsx,contract) {
+  if(!/^\d{1,20}$/.test(contract)) throw new HistoricalInputError('Indicá un contrato grupal numérico.');
+  const labels={
+    number:'Contrato|Numero',contratado:'Contrato|Importe',pagado:'Montos|Pagos',
+    deuda:'Montos|Deuda Total',vencido:'Vencidas|Deuda'
+  };
+  const candidates=workbook.SheetNames.map(name=>{
+    const sheet=workbook.Sheets[name];
+    const rows=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
+    return {name,sheet,rows,headers:(rows[0]||[]).map(cellText)};
+  }).filter(({headers})=>Object.values(labels).every(title=>headers.filter(header=>header===title).length===1));
+  if(candidates.length!==1) throw new HistoricalInputError('No se identificó una única hoja de estado de cuenta grupal.');
+  const {name,sheet,rows,headers}=candidates[0];
+  const columns=Object.fromEntries(Object.entries(labels).map(([field,label])=>[field,headers.indexOf(label)]));
+  for(let row=1;row<rows.length;row++) {
+    for(const [field,column] of Object.entries(columns)) {
+      fixedCell(sheet,xlsx,name,row,column,labels[field],{amount:field!=='number'});
+    }
+  }
+  const totals={contratado:0n,pagado:0n,deuda:0n,vencido:0n};
+  const fields=Object.keys(totals);
+  const readAmount=(field,value)=>{
+    const normalized=cellText(value);
+    if(field!=='vencido'||!normalized.startsWith('-')) return cents(normalized);
+    const absolute=cents(normalized.slice(1));
+    return absolute===null?null:-absolute;
+  };
+  const observed=[];
+  const prefix=new RegExp('^'+contract+'-\\d+$');
+  const used=new Set();
+  const entries=[];
+  let overduePositive=0n, overdueNegative=0n;
+  for(const [index,row] of rows.slice(2).entries()) {
+    if(!row.some(value=>cellText(value))) continue;
+    const fila=index+3,code=cellText(row[columns.number]);
+    if(!prefix.test(code)||used.has(code)) {
+      observed.push({fila,motivo:used.has(code)?'Contrato individual repetido.':'El número individual no corresponde al grupo.'});
+      continue;
+    }
+    used.add(code);
+    const amounts=Object.fromEntries(fields.map(field=>[field,readAmount(field,row[columns[field]])]));
+    if(Object.values(amounts).some(value=>value===null)) {
+      observed.push({fila,motivo:'Falta un importe válido en el detalle.'});
+      continue;
+    }
+    if(amounts.contratado-amounts.pagado!==amounts.deuda||amounts.vencido>amounts.deuda) {
+      observed.push({fila,motivo:'Los importes de deuda o vencimiento no cuadran.'});
+    }
+    for(const field of fields) totals[field]+=amounts[field];
+    if(amounts.vencido<0n) overdueNegative-=amounts.vencido;
+    else overduePositive+=amounts.vencido;
+    entries.push({fila,code,amounts});
+  }
+  const declared=rows[1]||[];
+  const differentTotals=fields.filter(field=>cellText(declared[columns[field]])!==''&&
+    readAmount(field,declared[columns[field]])!==totals[field]);
+  if(differentTotals.length) observed.push({fila:2,motivo:'Los totales de la planilla difieren del detalle.',campos:differentTotals});
+  return {entries,report:{
+    estado:observed.length?'requiere_revision':entries.length?'previsualizado':'sin_datos',
+    filas_con_importes:entries.length,totales_centavos:Object.fromEntries(fields.map(field=>[field,String(totals[field])])),
+    vencimientos_centavos:{positivos:String(overduePositive),negativos_absolutos:String(overdueNegative)},
+    observaciones:observed
+  }};
+}
+
+function previewGroupedStatement(workbook,xlsx,contract) {
+  return readGroupedStatement(workbook,xlsx,contract).report;
+}
+
+async function contrastGroupedStatement({entries,report},contract,pool) {
+  const {rows:groups}=await pool.query(`select c.id from contratos c join viajes v on v.id=c.viaje_id
+    where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[contract]);
+  const match={contrato:groups.length===1?'encontrado':groups.length?'ambiguo':'ausente',
+    coincidentes:0,observados:0,omitidos_en_planilla:null};
+  if(groups.length!==1) return {...report,estado:'requiere_revision',contraste:match};
+  const statement=await require('../lib/attention').contractStatement(groups[0].id,{includeAccounts:true,pool});
+  const accounts=new Map(statement.cuentas_detalle
+    .filter(row=>row.contrato_individual).map(row=>[row.contrato_individual,row]));
+  const missing=new Set(entries.map(row=>row.code));
+  match.omitidos_en_planilla=statement.cuentas_detalle.filter(row=>!missing.has(row.contrato_individual)).length;
+  const observations=[...report.observaciones];
+  const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
+  const alcance={campos_cotejados:fields.map(([source])=>source),campos_sin_cotejar:['vencido'],
+    motivo:'El vencido depende de la fecha de corte de la planilla y del historial de imputaciones a esa fecha.'};
+  for(const {fila,code,amounts} of entries) {
+    const account=accounts.get(code);
+    if(!account) {
+      match.observados++;
+      observations.push({fila,motivo:'La cuenta vigente no está en la copia.'});
+      continue;
+    }
+    const differences=fields.filter(([source,target])=>String(amounts[source])!==account[target]).map(([source])=>source);
+    if(differences.length) {
+      match.observados++;
+      observations.push({fila,motivo:'Los importes difieren de la cuenta vigente en la copia.',campos:differences});
+    } else match.coincidentes++;
+  }
+  return {...report,estado:observations.length||match.omitidos_en_planilla?'requiere_revision':'contraste_parcial',
+    observaciones:observations,contraste:match,alcance};
+}
+
+function reportResult(result,file) {
+  const json=JSON.stringify(result,null,2)+'\n';
+  if(file) fs.writeFileSync(file,json,{flag:'wx',mode:0o600});
+  process.stdout.write(json);
+}
+
+function diagnoseInput(read,output) {
+  try {
+    return read();
+  } catch (error) {
+    if(output && error instanceof HistoricalInputError) {
+      reportResult({estado:'entrada_invalida',observaciones:[error.observation]},output);
+    }
+    throw error;
+  }
+}
+
 async function main(){
-  const [file,mode,backup,extra]=process.argv.slice(2);
+  const args=process.argv.slice(2);
+  const outputIndex=args.indexOf('--informe');
+  const output=outputIndex<0?null:args.splice(outputIndex,2)[1];
+  const fullIndex=args.indexOf('--contratos-completos');
+  const contratosCompletos=fullIndex>=0;
+  if(contratosCompletos) args.splice(fullIndex,1);
+  const [file,mode,backup,extra]=args;
+  if(mode==='--estado-grupal') {
+    if(!/\.xlsx?$/i.test(file)||!backup||
+      (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
+      (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
+    }
+    const xlsx=require(process.env.EAA_XLSX_PATH);
+    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file,{cellDates:true}),xlsx,backup),output);
+    let report=parsed.report;
+    if(extra&&parsed.entries.length) {
+      require('./helpers/sin-secretos');
+      const copia=new Blob([fs.readFileSync(args[4])]);
+      const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
+      try {report=await contrastGroupedStatement(parsed,backup,pool);}
+      finally {await pool.close();}
+    }
+    reportResult(report,output);
+    if(report.estado==='requiere_revision') process.exitCode=1;
+    return;
+  }
+  if(mode==='--padron') {
+    if(!file||path.extname(file).toLowerCase()!=='.csv'||!backup||
+      (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
+      (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js listado.csv --padron numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
+    }
+    const xlsx=require(process.env.EAA_XLSX_PATH);
+    const {rows,preview}=diagnoseInput(()=>{
+      let text;
+      try {text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(file));}
+      catch {throw new HistoricalInputError('El padrón debe ser un archivo CSV legible codificado como UTF-8.');}
+      const delimiter=text.split(/\r?\n/,1)[0].includes(';')?';':',';
+      const workbook=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
+      const sheet=workbook.Sheets[workbook.SheetNames[0]];
+      const rows=sheet?xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true}):[];
+      return {rows,preview:previewRoster(rows,backup)};
+    },output);
+    if (!extra || preview.estado==='sin_datos') reportResult(preview,output);
+    else {
+      require('./helpers/sin-secretos');
+      const copia=new Blob([fs.readFileSync(args[4])]);
+      const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
+      try {reportResult(await contrastRoster(rows,backup,pool),output);}
+      finally {await pool.close();}
+    }
+    return;
+  }
   const template=file==='--plantilla';
   const demo=mode==='--comparar-demo';
   const copy=mode==='--comparar-copia';
-  if(!file||extra||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
-      (template&&(demo||copy))||!process.env.EAA_XLSX_PATH) {
-    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx [--comparar-demo | --comparar-copia copia.tar.gz] o --plantilla destino.xlsx');
+  if(!file||extra||(outputIndex>=0&&(!output||output.startsWith('--')||template))||Boolean(backup)!==copy||(template?!mode:(mode&&!demo&&!copy))||
+      (template&&(demo||copy))||(contratosCompletos&&!demo&&!copy)||!process.env.EAA_XLSX_PATH) {
+    throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js archivo.xlsx|archivo.xls|directorio_csv [--comparar-demo | --comparar-copia copia.tar.gz] [--contratos-completos] [--informe resultado.json] o --plantilla destino.xlsx');
   }
   const xlsx=require(process.env.EAA_XLSX_PATH);
   if (template) {
@@ -399,9 +999,9 @@ async function main(){
     fs.writeFileSync(mode,buffer,{flag:'wx'});
     return;
   }
-  const workbook=xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
+  const tables=diagnoseInput(()=>readTables(readHistoricalInput(file,xlsx),xlsx),output);
   if(!demo&&!copy) {
-    console.log(JSON.stringify(preview(workbook,xlsx),null,2));
+    reportResult(previewTables(tables),output);
     return;
   }
   // El contraste abre una instancia aislada de PGlite en memoria.
@@ -414,7 +1014,7 @@ async function main(){
   try {
     db.__test.setPool(pool);
     if (demo) await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
-    console.log(JSON.stringify(await contrastar(workbook,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'}),null,2));
+    reportResult(await contrastTables(tables,pool,{moneda:'ARS',tipoDocumento:'DNI',contratosCompletos}),output);
   } finally {
     await pool.close();
   }
@@ -425,4 +1025,5 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar};
+module.exports={preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
+  normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,previewRoster,contrastRoster,previewGroupedStatement};

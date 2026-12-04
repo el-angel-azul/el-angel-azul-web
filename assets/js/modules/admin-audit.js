@@ -2,7 +2,7 @@ const route='#/admin/configuracion';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label=value=>String(value).replaceAll('_',' ');
 const date=new Intl.DateTimeFormat('es-AR',{
-  timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'
+  timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
 });
 
 export async function mountAdminAudit(root,params) {
@@ -10,7 +10,8 @@ export async function mountAdminAudit(root,params) {
   for(const key of ['entidad','accion','registro','antes']) {
     if(params.get(key)) filters.set(key,params.get(key));
   }
-  root.innerHTML=`<h2>Auditoría</h2>
+  const imports=filters.get('entidad')==='importacion_historica_local';
+  root.innerHTML=`<h2>${imports?'Historial de importaciones locales':'Auditoría'}</h2>
     <form class="at-search">
       <label>Entidad<input name="entidad" maxlength="80" value="${esc(filters.get('entidad'))}" placeholder="Por ejemplo, caja"></label>
       <label>Acción<input name="accion" maxlength="80" value="${esc(filters.get('accion'))}" placeholder="Por ejemplo, cerrar"></label>
@@ -37,9 +38,9 @@ export async function mountAdminAudit(root,params) {
     if(data.siguiente)next.set('antes',data.siguiente);
     result.innerHTML=`${data.eventos.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
       <caption>Eventos registrados</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th>
-      <th scope="col">Entidad</th><th scope="col">Acción</th><th scope="col">Identificador</th></tr></thead>
+      <th scope="col">Entidad</th><th scope="col">Acción</th><th scope="col">Identificador</th><th scope="col">Detalle</th></tr></thead>
       <tbody>${data.eventos.map(row=>`<tr><td>${date.format(new Date(row.created_at))}</td><td>${esc(row.usuario)}</td>
-        <td>${esc(label(row.entidad))}</td><td>${esc(label(row.accion))}</td><td>${esc(row.entidad_id||'—')}</td></tr>`).join('')}</tbody>
+        <td>${esc(label(row.entidad))}</td><td>${esc(label(row.accion))}</td><td>${esc(row.entidad_id||'—')}</td><td>${esc(row.resumen||'—')}</td></tr>`).join('')}</tbody>
       </table></div>`:'<p>No hay eventos con estos filtros.</p>'}
       ${filters.has('antes')?`<a class="at-button at-secondary" href="${esc(route+'?'+start)}">Volver al inicio</a>`:''}
       ${data.siguiente?`<a class="at-button at-secondary" href="${esc(route+'?'+next)}">Ver eventos anteriores</a>`:''}`;

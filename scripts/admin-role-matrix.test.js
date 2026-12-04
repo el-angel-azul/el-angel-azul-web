@@ -36,6 +36,10 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       from generate_series(1,42)`,[record]);
     assert.equal((await fetch(origin+'/api/admin/auditoria')).status,401);
     assert.equal((await fetch(origin+'/api/admin/estado-sistema')).status,401);
+    const template='/api/admin/configuracion/plantillas/medica.pdf';
+    assert.equal((await fetch(origin+template)).status,401);
+    const simulation='/api/admin/finanzas/pasajeros/'+record+'/simular-segundo-vencimiento?fecha=2027-01-20';
+    assert.equal((await fetch(origin+simulation)).status,401);
     const profiles=[
       ['admin','admin'],['agente1','atencion'],['agente2','caja'],
       ['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia']
@@ -49,13 +53,24 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
       const get=path=>fetch(origin+path,{headers});
       assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      assert.equal((await get(simulation)).status,role==='admin'?404:403,role+' simulación');
       const system=await get('/api/admin/estado-sistema');
       assert.equal(system.status,role==='admin'?200:403);
+      const templateResponse=await get(template);
+      assert.equal(templateResponse.status,role==='admin'?200:403);
+      if(role==='admin') {
+        assert.equal(templateResponse.headers.get('content-type'),'application/pdf');
+        assert.equal(templateResponse.headers.get('cache-control'),'no-store, private');
+        assert.equal(Buffer.from(await templateResponse.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+        assert.equal((await get('/api/admin/configuracion/plantillas/ajena.pdf')).status,404);
+      }
       if(role==='admin') {
         assert.deepEqual(await system.json(),{
-          ok:true,base:'conectada',cuentas:profiles.map(([usuario,perfil])=>({usuario,perfil,habilitada:true})),conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0,cobros:0,cierres:0},
-          operacion:{contratos_activos:0,numeracion_clientes:false,contratos_numerados:0,contratos_con_calendario:0},
-          entorno:'pruebas',sesion_horas:8,cuentas_habilitadas:6,correo_configurado:false,firmas_configuradas:false
+          ok:true,base:'conectada',cuentas:profiles.map(([usuario,perfil])=>({usuario,perfil,origen_perfil:'servidor',habilitada:true})),conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0,cobros:0,cierres:0},
+          operacion:{contratos_activos:0,numeracion_clientes:false,numeracion_grupal:null,contratos_numerados:0,contratos_con_calendario:0},
+          entorno:'pruebas',sesion_horas:8,cuentas_habilitadas:6,correo_configurado:false,firmas_configuradas:false,
+          medios_pago:['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'],
+          automatizaciones:{observaciones_mora:false,intervalo_mora_minutos:15,ultima_ejecucion_mora:null}
         });
       }
       const audit='/api/admin/auditoria?entidad=Ficha+medica&registro='+record;
@@ -65,7 +80,8 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
         const {eventos,siguiente}=await first.json();
         assert.equal(eventos.length,40);
         assert.equal(eventos[0].usuario,'Familia');
-        assert.deepEqual(Object.keys(eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','usuario']);
+        assert.deepEqual(Object.keys(eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','resumen','usuario']);
+        assert.ok(eventos.every(event=>event.resumen===null));
         const next=await (await get(audit+'&antes='+siguiente)).json();
         assert.equal(next.eventos.length,2);
         assert.equal(new Set([...eventos,...next.eventos].map(event=>event.id)).size,42);
@@ -78,6 +94,12 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
         const response=await get(path);
         assert.equal(response.status,allowed?200:403,role+' '+path);
       }
+      assert.equal((await get('/api/admin/comercial/productos')).status,
+        ['admin','vendedor'].includes(role)?200:403,role+' productos estudiantiles');
+      assert.equal((await get('/api/admin/turismo/reservas')).status,
+        ['admin','agencia'].includes(role)?200:403,role+' reservas tradicionales');
+      assert.equal((await get('/api/admin/turismo/disponibilidad')).status,
+        ['admin','agencia'].includes(role)?200:403,role+' disponibilidad tradicional');
       const medical='/api/admin/pasajeros/'+record+'/ficha-medica';
       const canReadMedical=role==='admin'||role==='agencia';
       for (const path of [medical,medical+'.pdf']) {

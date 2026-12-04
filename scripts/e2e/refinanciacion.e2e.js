@@ -5,6 +5,7 @@ Object.assign(process.env,{
   EAA_ADMIN_PASSWORD:'Prueba-local-refinanciacion-42'
 });
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
@@ -12,7 +13,9 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run(){
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal()
+    : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -78,6 +81,13 @@ async function run(){
     await apply.getByRole('checkbox').waitFor();
     await attention.reload();
     await attention.getByText('Propuesta autorizada pendiente de aplicar.').waitFor();
+    await attention.getByText(/Decisión registrada por admin el/).waitFor();
+    const termsToggle=attention.getByText('Ver condiciones y cuotas autorizadas',{exact:true});
+    await termsToggle.click();
+    const authorizedTerms=termsToggle.locator('..');
+    assert.equal(await authorizedTerms.locator('tbody tr').count(),6);
+    await authorizedTerms.getByRole('row').filter({hasText:'Cuota 1'})
+      .getByRole('cell',{name:/268[.\s]000/}).waitFor();
     assert.equal(await attention.locator('[data-apply-refinancing]').count(),0);
     await require('../../lib/payments-ledger').create({
       id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:'2027-08-02',
@@ -107,12 +117,38 @@ async function run(){
     await current.getByText('Refinanciada · versión 2').waitFor();
     assert.equal(await current.locator('tbody tr').count(),6);
     assert.match(await current.innerText(),/812[.\s]980/);
+    const ready=attention.waitForEvent('download');
+    await current.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+    const download=await ready;
+    assert.equal(download.suggestedFilename(),'cuenta-individual.csv');
+    const csv=fs.readFileSync(await download.path(),'utf8');
+    assert.match(csv,/"675020,00";"812980,00";"0,00";"0,00";"2"/);
+    assert.match(csv,/"Crédito de pagos anteriores";"Imputación directa"/);
+    assert.match(csv,/"248000,00";"0,00";"Pagada";"248000,00";"0,00"/);
+    const carried=csv.split('\r\n').filter(line=>/;"Sí";"[0-9,]+"$/.test(line));
+    assert.equal(carried.length,2);
+    assert.ok(carried.every(line=>/;"";"";"Sí";"[0-9,]+"$/.test(line)));
+    assert.ok(carried.some(line=>line.includes('Cobro ficticio cuota 1')&&line.endsWith(';"675000,00"')));
+    assert.ok(carried.some(line=>line.includes('Cobro ficticio durante la autorización')&&line.endsWith(';"20,00"')));
+
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales where pasajero_id=$1',[passenger.id])).rows[0].n,2);
     await admin.goto(start);
     await count(toDecide,0);
     await count(toApply,0);
     await admin.getByRole('link',{name:'Refinanciación · Aplicada',exact:true}).click();
     await admin.getByRole('link',{name:'Ver chequera vigente'}).waitFor();
+    const pdfReady=admin.waitForEvent('download');
+    const financingPdf=admin.getByRole('link',{name:'Descargar constancia de refinanciación'});
+    await financingPdf.click();
+    const refinancingDownload=await pdfReady;
+    assert.equal(refinancingDownload.suggestedFilename(),'refinanciacion-v2.pdf');
+    const bytes=require('node:fs').readFileSync(await refinancingDownload.path());
+    assert.equal((await require('pdf-lib').PDFDocument.load(bytes)).getTitle(),'Constancia de refinanciación aplicada');
+    const href=await financingPdf.getAttribute('href');
+    const other=href.replace(passenger.id,require('node:crypto').randomUUID());
+    assert.equal((await admin.context().request.get(origin+other)).status(),404);
+    if(process.env.E2E_SCREENSHOTS) require('node:fs').writeFileSync(process.env.E2E_SCREENSHOTS+'/refinanciacion-v2.pdf',bytes);
+
     assert.deepEqual(errors,[]);
     console.log('ok | El cobro posterior exige renovar la autorización y ambos cobros quedan en la chequera conciliada');
   } finally {

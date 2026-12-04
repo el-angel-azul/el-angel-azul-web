@@ -132,6 +132,9 @@ test('un archivo operativo solo se adjunta y descarga mediante su contingente',a
 test('el contrato firmado conserva producto, suscriptores y financiación tras editar el catálogo',async()=>{
  const path='/api/admin/atencion/contratos/'+contract;
  const subscribers=[{nombre:'Tutor de prueba A',dni:'44111222'},{nombre:'Tutor de prueba B',dni:'44111223'}];
+ await pool.query("update viajes set fecha_salida='2027-02-10',fecha_regreso='2027-02-17' where id=$1",[trip]);
+ assert.equal((await request(path,{revision:0,suscriptores:subscribers,fecha_limite_pago:'2027-02-11'})).status,400);
+
  assert.equal((await request(path,{revision:0,suscriptores:subscribers,fecha_limite_pago:'2027-02-01'})).status,200);
  const {rows:[plan]}=await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio firmado',1) returning id",[contract]);
  const finance=require('../lib/student-accounts');
@@ -150,16 +153,26 @@ test('el contrato firmado conserva producto, suscriptores y financiación tras e
  assert.equal(record.status,201,await record.clone().text());
  assert.equal((await request(path+'/firma',signed)).status,200);
  assert.equal((await request(path+'/firma',{...signed,servicios:'Condiciones distintas'})).status,409);
- await pool.query("update viajes set titulo='Catálogo actualizado',anio=2029 where id=$1",[trip]);
+ await pool.query("update viajes set titulo='Catálogo actualizado',anio=2029,fecha_salida='2029-03-10',fecha_regreso='2029-03-17' where id=$1",[trip]);
  await pool.query("update planes_pago set nombre='Plan actualizado' where id=$1",[plan.id]);
  const changed=(await finance.plans()).find(row=>row.id===plan.id);
  assert.equal(changed.version,financing.version);
  const latest=await finance.configure(plan.id,{version:changed.version,planVersion:changed.planVersion,
   moneda:'ARS',total:'32',cuotas:[{vencimiento:'2027-02-01',monto:'32',concepto:'Cuota actualizada de prueba'}]},'admin');
  assert.equal(latest.total_centavos,'3200');
+ assert.equal(latest.version,financing.version+1);
+ const {rows:versions}=await pool.query(`select detalle from eventos_administrativos
+   where entidad='condiciones_plan' and entidad_id=$1 and accion='configurar'
+   order by (detalle->>'version')::integer`,[plan.id]);
+ assert.deepEqual(versions.map(({detalle})=>[detalle.version,detalle.total_centavos,detalle.cronograma[0].monto_centavos]),
+  [[financing.version,'2000','2000'],[latest.version,'3200','3200']]);
  const result=await (await request(path)).json();
  assert.equal(result.contract.producto,'Catálogo actualizado');
  assert.equal(result.firmado.datos.producto,'Bariloche 2027');
+ assert.equal(result.contract.fecha_salida,'2029-03-10');
+ assert.equal(result.contract.fecha_regreso,'2029-03-17');
+ assert.equal(result.firmado.datos.fecha_salida,'2027-02-10');
+ assert.equal(result.firmado.datos.fecha_regreso,'2027-02-17');
  assert.equal(result.firmado.datos.suscriptores[0].nombre,subscribers[0].nombre);
  assert.equal(result.firmado.datos.fecha_limite_pago,'2027-02-01');
  assert.equal(result.firmado.datos.financiaciones[0].nombre,'Plan ficticio firmado');

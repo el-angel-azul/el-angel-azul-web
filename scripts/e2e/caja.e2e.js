@@ -14,7 +14,9 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run() {
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal()
+    : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -105,9 +107,23 @@ async function run() {
     assert.equal(await collection.getByRole('button').isDisabled(),true);
     assert.equal(await client.getByRole('link',{name:'Ver ficha del pasajero'}).count(),0);
 
-    await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 1000');
-    await desk.getByRole('button',{name:'Abrir Caja'}).click();
+    const opening=desk.locator('[data-cash-action="/abrir"]');
+    const openingEndpoint=origin+'/api/admin/caja/abrir';
+    const loseOpeningResponse=async route=>{
+      assert.equal((await route.fetch()).status(),200);
+      await route.abort();
+    };
+    await page.route(openingEndpoint,loseOpeningResponse,{times:1});
+    await opening.locator('[name="conteo"]').fill('ARS 1000');
+    await opening.getByRole('button',{name:'Abrir Caja'}).click();
+    await opening.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await opening.locator('[name="conteo"]').inputValue(),'ARS 1000');
+    await opening.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    const {rows:[openingCount]}=await pool.query(`select
+      (select count(*)::int from caja_sesiones) as turnos,
+      (select count(*)::int from eventos_administrativos where entidad='caja' and accion='abrir') as aperturas`);
+    assert.deepEqual(openingCount,{turnos:1,aperturas:1});
     assert.equal(await collection.getByRole('button').isEnabled(),true);
     await collection.getByLabel('Importe recibido').fill('100');
     await collection.getByLabel('Concepto').fill('Cobro presencial ficticio');
@@ -168,7 +184,7 @@ async function run() {
     const annul=wrong.locator('[data-annul]');
     await annul.getByLabel('Motivo').fill('Importe de prueba cargado por error');
     await page.route(studentDetail,failedDetail);
-    await annul.getByRole('button',{name:'Guardar'}).click();
+    await annul.getByRole('button',{name:'Confirmar anulación',exact:true}).click();
     await client.getByRole('status').getByText(/Registro anulado.*No pudimos actualizar/).waitFor();
     assert.equal(await collection.getByRole('button').isDisabled(),true);
     await page.unroute(studentDetail,failedDetail);
@@ -312,8 +328,9 @@ async function run() {
 
     const expense=desk.locator('[data-cash-action="/egreso"]');
     await expense.getByLabel('Moneda').selectOption('ARS');
+    await expense.getByLabel('Tipo de egreso').selectOption('retiro');
     await expense.getByLabel('Importe').fill('30');
-    await expense.getByLabel('Concepto').fill('Combustible ficticio');
+    await expense.getByLabel('Concepto').fill('Entrega ficticia de efectivo');
     await expense.getByLabel('Referencia o número de comprobante (opcional)').fill('REC-FICTICIO-011');
     const expenseEndpoint=origin+'/api/admin/caja/egreso';
     await page.route(expenseEndpoint,async route=>{
@@ -322,19 +339,37 @@ async function run() {
     },{times:1});
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await expense.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await expense.getByLabel('Tipo de egreso').inputValue(),'retiro');
     assert.equal(await expense.getByLabel('Importe').inputValue(),'30');
-    assert.equal(await expense.getByLabel('Concepto').inputValue(),'Combustible ficticio');
+    assert.equal(await expense.getByLabel('Concepto').inputValue(),'Entrega ficticia de efectivo');
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await desk.getByText('Egreso guardado.',{exact:true}).waitFor();
-    const activeExpense=desk.getByRole('listitem').filter({hasText:'Combustible ficticio'});
+    const activeExpense=desk.getByRole('listitem').filter({hasText:'Entrega ficticia de efectivo'});
     const expenseMovement=await activeExpense.getByText(/^Movimiento: /).innerText();
     assert.match(expenseMovement,/^Movimiento: [a-f0-9-]{36}$/i);
     const closing=desk.locator('[data-cash-action="/cerrar"]');
     await closing.locator('[name="conteo"]').fill('ARS 1069');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*Falta contar USD/).waitFor();
     await closing.getByRole('button',{name:'Confirmar cierre'}).click();
     await closing.getByRole('alert').getByText('Contá el efectivo en todas las monedas de la caja.').waitFor();
     await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();
     await closing.getByLabel('Observación del cierre (opcional)').fill('= Faltante ficticio de un peso al contar.');
+    const previousForm=await closing.elementHandle();
+    await desk.getByRole('button',{name:'Actualizar Caja',exact:true}).click();
+    await previousForm.waitForElementState('hidden');
+    assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
+    assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),'= Faltante ficticio de un peso al contar.');
+    await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();
+    await page.route(origin+'/api/admin/caja/cerrar',async route=>{
+      const rejected=await route.fetch({postData:{...route.request().postDataJSON(),revisionArqueo:'revision-vencida'}});
+      assert.equal(rejected.status(),409);
+      await route.fulfill({response:rejected});
+    },{times:1});
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await desk.getByRole('status').getByText(/El efectivo esperado cambió/).waitFor();
+    assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
+    assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),'= Faltante ficticio de un peso al contar.');
     const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
     const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});
     await page.route(closingHistoryEndpoint,failedClosingHistory);
@@ -354,10 +389,46 @@ async function run() {
     await page.unroute(closingHistoryEndpoint,failedClosingHistory);
     await desk.getByRole('button',{name:'Reintentar consulta'}).click();
     await desk.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+    const {rows:[closingAudit]}=await pool.query(`
+      select count(*)::int as cantidad from eventos_administrativos
+      where entidad='caja' and accion='cerrar' and entidad_id=(
+        select id from caja_sesiones where arqueo->>'observacion'='= Faltante ficticio de un peso al contar.'
+      )`);
+    assert.equal(closingAudit.cantidad,1);
+    assert.equal((await pool.query(`select count(*)::int as cantidad
+      from caja_egresos where concepto='Entrega ficticia de efectivo'`)).rows[0].cantidad,1);
     const cashHistory=desk.locator('[data-cash-history]');
-    await cashHistory.getByLabel('Desde',{exact:true}).fill(todayInCordoba);
-    await cashHistory.getByLabel('Hasta',{exact:true}).fill(todayInCordoba);
-    await cashHistory.getByRole('button',{name:'Buscar cierres'}).click();
+    const searchClosings=async day=>{
+      await cashHistory.getByLabel('Desde',{exact:true}).fill(day);
+      await cashHistory.getByLabel('Hasta',{exact:true}).fill(day);
+      const response=page.waitForResponse(result=>{
+        const url=new URL(result.url());
+        return url.pathname==='/api/admin/caja/cierres' &&
+          url.searchParams.get('desde')===day && url.searchParams.get('hasta')===day;
+      });
+      await cashHistory.getByRole('button',{name:'Buscar cierres'}).click();
+      const result=await response;
+      assert.equal(result.status(),200);
+      return result.json();
+    };
+    const tomorrow=new Date(todayInCordoba+'T12:00:00Z');
+    tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+    const outside=await searchClosings(tomorrow.toISOString().slice(0,10));
+    assert.deepEqual(outside.cierres,[]);
+    assert.deepEqual(outside.resumen,[]);
+    const currentDay=await searchClosings(todayInCordoba);
+    assert.equal(currentDay.cierres.length,1);
+    assert.deepEqual(currentDay.cierres[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
+    const expensesARS=currentDay.resumen.find(row=>row.moneda==='ARS'&&row.medio==='efectivo');
+    assert.equal(expensesARS.egresos,'3000');
+    assert.equal(expensesARS.retiros,'3000');
+    const summaryTable=cashHistory.getByRole('table',{name:'Totales de los cierres del período',exact:true});
+    try {
+      await summaryTable.getByText('De los cuales, retiros',{exact:true}).waitFor();
+    } catch(error) {
+      console.error('Resultado visible del historial de cierres:',await cashHistory.locator('[data-cash-history-results]').innerText());
+      throw error;
+    }
     const exportPromise=page.waitForEvent('download');
     await desk.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
     const exported=await exportPromise;
@@ -367,8 +438,9 @@ async function run() {
     assert.match(summaryCsv,/"Desglose de ingresos";"USD";"Efectivo";"";"10,00";"Turismo tradicional"/);
     assert.match(summaryCsv,/"Desglose de ingresos";"ARS";"Efectivo";"";"100,00";"Estudiantil"/);
     assert.ok(summaryCsv.includes(`"${todayInCordoba}";"${todayInCordoba}";"Ingresos"`));
+    assert.match(summaryCsv,/"De los cuales, retiros";"ARS";"Efectivo";"";"30,00"/);
     assert.match(summaryCsv,/"Faltantes de efectivo";"ARS";"Efectivo";"1";"1,00"/);
-    assert.doesNotMatch(summaryCsv,/Combustible ficticio|REC-FICTICIO-011/);
+    assert.doesNotMatch(summaryCsv,/Entrega ficticia de efectivo|REC-FICTICIO-011/);
 
     const shift=desk.locator('[data-cash-closed]').first();
     await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
@@ -376,8 +448,8 @@ async function run() {
     await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
     await shift.locator(':scope > summary').click();
     await shift.getByText('Observación del cierre · = Faltante ficticio de un peso al contar.',{exact:true}).waitFor();
-    const expenseRecord=shift.getByRole('listitem').filter({hasText:'Combustible ficticio'});
-    assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
+    const expenseRecord=shift.getByRole('listitem').filter({hasText:'Entrega ficticia de efectivo'});
+    assert.match(await expenseRecord.innerText(),/Retiro · Entrega ficticia de efectivo.*REC-FICTICIO-011.*agente4/s);
     await expenseRecord.getByText(expenseMovement,{exact:true}).waitFor();
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
     assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
@@ -394,6 +466,46 @@ async function run() {
     await shift.getByText(/Estudiantil ·\s*Efectivo · ARS 100,00/).waitFor();
     await shift.getByText(/Turismo tradicional ·\s*Efectivo · USD 10,00/).waitFor();
 
+
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2001-08-03 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-03 15:00Z',
+        'cajero-historico','{"ingresos":{},"devoluciones":"sin registro","contado":null,"diferencia":{"ARS":"sin registro"}}')`);
+    const onlyDifferences=cashHistory.getByLabel('Solo cierres con diferencias');
+    await onlyDifferences.check();
+    const differenceReport=await searchClosings(todayInCordoba);
+    assert.equal(differenceReport.cierres.length,1);
+    assert.equal(differenceReport.cierres[0].arqueo.diferencia.ARS,'-100');
+    const filteredDownload=page.waitForEvent('download');
+    await cashHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
+    assert.match(fs.readFileSync(await (await filteredDownload).path(),'utf8'),/Filtro: solo cierres con diferencias/);
+    const filteredLegacy=await searchClosings('2001-08-03');
+    assert.equal(filteredLegacy.cierres.length,0);
+    assert.equal(filteredLegacy.incompletos,0);
+    await cashHistory.getByText('No hay cierres con diferencias para estas fechas.',{exact:true}).waitFor();
+    await onlyDifferences.uncheck();
+    const legacy=await searchClosings('2001-08-03');
+    assert.equal(legacy.cierres.length,1);
+    assert.equal(legacy.incompletos,1);
+    await cashHistory.getByText(/Totales calculados.*Cierres con datos incompletos: 1/).waitFor();
+    const legacySummary=page.waitForEvent('download');
+    await cashHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
+    assert.match(fs.readFileSync(await (await legacySummary).path(),'utf8'),/"Cierres con datos incompletos";"";"";"1";""/);
+    const legacyShift=cashHistory.locator('[data-cash-closed]').filter({hasText:'cajero-historico'});
+    await legacyShift.locator('summary').click();
+    await legacyShift.getByText('Sin registro de ingresos.',{exact:true}).waitFor();
+    assert.deepEqual(await legacyShift.locator('tbody td').allTextContents(),['5,00','Sin registro','Sin registro','Sin registro']);
+    const legacyDownload=page.waitForEvent('download');
+    await legacyShift.getByRole('button',{name:'Descargar arqueo del turno en CSV'}).click();
+    assert.match(fs.readFileSync(await (await legacyDownload).path(),'utf8'),/"ARS";"5,00";"";"";""/);
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2001-08-04 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-04 15:00Z',
+        'cajero-historico','{"ingresos":[],"egresos":[],"devoluciones":[],"esperado":{"ARS":"500"},"contado":{},"diferencia":{"ARS":"0"}}')`);
+    const missingCount=await searchClosings('2001-08-04');
+    assert.equal(missingCount.cierres.length,1);
+    assert.equal(missingCount.incompletos,1);
+    await cashHistory.getByText(/Cierres con datos incompletos: 1/).waitFor();
+    await searchClosings(todayInCordoba);
+    console.log('ok | El cierre histórico conserva sin registro los importes ausentes en pantalla y CSV');
 
     const {actual,historial}=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.equal(actual,null);
@@ -444,6 +556,7 @@ async function run() {
     assert.equal(await amount.evaluate(node=>node===document.activeElement),true);
     assert.equal(await overdue.count(),1);
     await amount.fill('200000');
+    await allocation.locator('[data-allocation-preview]').getByText(/Imputación parcial.*48[.\s]000/).waitFor();
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.locator('.at-notice').filter({hasText:'Cobros sin imputar'}).getByText(/48[.\s]000/).waitFor();
     await overdue.getByRole('cell',{name:/48[.\s]000/}).waitFor();
@@ -469,6 +582,19 @@ async function run() {
     });
     assert.equal(adminLogin.status(),200);
     const adminPage=await adminContext.newPage();
+    await adminPage.goto(origin+'/admin/#/admin');
+    const differencesLink=adminPage.getByRole('link',{name:'Cierres de Caja con diferencias',exact:true});
+    await differencesLink.locator('..').getByText('1',{exact:true}).waitFor();
+    const filteredReport=adminPage.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.pathname==='/api/admin/caja/cierres' && url.searchParams.get('diferencia')==='1';
+    });
+    await differencesLink.click();
+    assert.equal((await filteredReport).status(),200);
+    const dashboardHistory=adminPage.locator('[data-cash-history][open]');
+    assert.equal(await dashboardHistory.getByLabel('Solo cierres con diferencias').isChecked(),true);
+    await dashboardHistory.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
+
     const brunoId=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
     const unauthorized=await adminContext.request.post(origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar',{
       headers:{Origin:origin},data:{motivo:'Intento ficticio con perfil administrativo'}
@@ -517,13 +643,21 @@ async function run() {
     await correct.getByLabel('Motivo').fill('Corrección ficticia posterior al cierre');
     const confirmation=correct.getByLabel(/Confirmo que fue un error/);
     assert.equal(await confirmation.evaluate(input=>input.validity.valueMissing),true);
-    await correct.getByRole('button',{name:'Guardar'}).click();
+    await correct.getByRole('button',{name:'Confirmar anulación',exact:true}).click();
     assert.equal(await correct.count(),1);
     await confirmation.check();
-    await correct.getByRole('button',{name:'Guardar'}).click();
+    await correct.getByRole('button',{name:'Confirmar anulación',exact:true}).click();
     await original.locator('summary').filter({hasText:'Anulado'}).waitFor();
     await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
     await desk.getByText(/Corrección ficticia posterior al cierre.*agente4/).waitFor();
+    const correctionItem=desk.getByRole('listitem').filter({hasText:'Corrección ficticia posterior al cierre'});
+    const correctionReceipt=correctionItem.getByRole('link',{name:'Descargar comprobante anulado'});
+    const receiptPath=await correctionReceipt.getAttribute('href');
+    assert.equal(receiptPath,'/api/admin/pagos/'+studentMovement+'/comprobante.pdf');
+    const correctedPdf=await context.request.get(origin+receiptPath);
+    assert.equal(correctedPdf.status(),200);
+    assert.equal(correctedPdf.headers()['content-type'],'application/pdf');
+    assert.equal((await correctedPdf.body()).subarray(0,5).toString(),'%PDF-');
     const after=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
     assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
@@ -541,6 +675,10 @@ async function run() {
     await adminPage.goto(cashURL.href);
     await adminPage.getByRole('link',{name:'Ver ficha del pasajero'}).click();
     await adminPage.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
+    const passengerQuery=new URLSearchParams(new URL(adminPage.url()).hash.split('?')[1]);
+    assert.equal(passengerQuery.get('id'),cashQuery.get('id'));
+    await adminPage.getByRole('link',{name:'Resumen',exact:true}).click();
+    await adminPage.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
     await adminPage.getByRole('link',{name:'Datos y tutor',exact:true}).click();
     await adminPage.getByRole('link',{name:'Chequera y pagos',exact:true}).click();
     await adminPage.getByRole('link',{name:'Abrir en Caja'}).click();
@@ -608,7 +746,12 @@ async function run() {
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
+    const futureQuota=beforeExtra.cuotas.find(row=>BigInt(row.pendiente_centavos)>500n);
+    assert.ok(futureQuota);
+    const priorDay=new Date(futureQuota.vencimiento+'T12:00:00Z');
+    priorDay.setUTCDate(priorDay.getUTCDate()-1);
     const extraPayment=client.locator('[data-collect]');
+    await extraPayment.getByLabel('Fecha',{exact:true}).fill(priorDay.toISOString().slice(0,10));
     await extraPayment.getByLabel('Importe recibido').fill(entered);
     await extraPayment.getByLabel('Concepto').fill('Pago ficticio con excedente');
     await extraPayment.getByRole('button',{name:'Guardar'}).click();
@@ -624,11 +767,28 @@ async function run() {
     });
     await adminPage.goto(origin+attentionPath);
     await adminPage.getByText(/Saldo a favor:.*5,00/).waitFor();
+    const earlyAllocation=client.locator('[data-allocate]');
+    const extraCredit=earlyAllocation.getByLabel('Cobro disponible');
+    await extraCredit.selectOption({label:await extraCredit.locator('option').filter({hasText:'Pago ficticio con excedente'}).textContent()});
+    const targetQuota=earlyAllocation.locator('[name=cuotaId]');
+    await targetQuota.selectOption(futureQuota.id);
+    const dueLabel=futureQuota.vencimiento.split('-').reverse().join('/');
+    assert.match(await targetQuota.locator('option:checked').innerText(),new RegExp(dueLabel));
+    await earlyAllocation.getByLabel('Importe en pesos').fill('5');
+    const allocationResponse=page.waitForResponse(response=>response.url().endsWith('/api/admin/finanzas/imputaciones'));
+    await earlyAllocation.getByRole('button',{name:'Guardar'}).click();
+    const allocationResult=await allocationResponse;
+    assert.equal(allocationResult.status(),201,await allocationResult.text());
+    await client.locator('[data-account-status]').filter({hasText:'Cuota actualizada.'}).waitFor();
+    const applied=await accounts.summary(passengerId);
+    assert.equal(applied.saldo_centavos,credited.saldo_centavos);
+    assert.equal(applied.cuotas.find(row=>row.id===futureQuota.id).pendiente_centavos,
+      String(BigInt(futureQuota.pendiente_centavos)-500n));
     const surplusReceipt=client.locator('details').filter({hasText:'Pago ficticio con excedente'});
     await surplusReceipt.locator('summary').click();
     const cancelSurplus=surplusReceipt.locator('[data-annul]');
     await cancelSurplus.getByLabel('Motivo').fill('Anulación ficticia del cobro con excedente');
-    await cancelSurplus.getByRole('button',{name:'Guardar'}).click();
+    await cancelSurplus.getByRole('button',{name:'Confirmar anulación',exact:true}).click();
     await surplusReceipt.locator('summary').filter({hasText:'Anulado'}).waitFor();
     assert.equal(await client.getByText(/Saldo a favor:/).count(),0);
     const saldoOriginal=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'})
@@ -642,10 +802,112 @@ async function run() {
     const afterAnnul=await accounts.summary(passengerId);
     assert.equal(afterAnnul.saldo_centavos,beforeExtra.saldo_centavos);
     assert.equal(afterAnnul.sin_imputar_centavos,beforeExtra.sin_imputar_centavos);
-    await adminContext.close();
+    assert.equal(afterAnnul.cuotas.find(row=>row.id===futureQuota.id).pendiente_centavos,futureQuota.pendiente_centavos);
     console.log('ok | Anular el excedente restaura la misma deuda en Caja y Atención y conserva el cobro');
+    await pool.query(`insert into pagos_manuales
+      (id,pasajero_id,fecha,monto_centavos,medio,concepto,referencia,actor_username)
+      select gen_random_uuid(),$1,'2027-01-01'::date+n,100,'transferencia','Prueba de paginación',
+        'PAG-TRANSFER-'||n,'admin' from generate_series(1,101) n`,[passengerId]);
+    await page.goto(origin+'/admin/#/admin/caja?panel=transferencias');
+    await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-');
+    await page.getByLabel('Estado de la transferencia').selectOption('pendiente');
+    await page.getByRole('button',{name:'Buscar transferencias'}).click();
+    const transfers=page.getByRole('table',{name:/Transferencias pendientes primero/});
+    await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
+    await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).waitFor();
+    const pendingTotals=page.getByRole('table',{name:'Totales pendientes de conciliación de la búsqueda'});
+    assert.deepEqual(await pendingTotals.locator('tbody td').allTextContents(),['ARS','101','101,00']);
+    assert.equal(await transfers.locator('tbody tr').count(),1);
+    assert.equal(await page.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
+    await page.getByRole('button',{name:'Página anterior',exact:true}).click();
+    await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
+    const delayedPage='**/api/admin/caja/transferencias?*offset=100';
+    let releasePage;
+    const pageGate=new Promise(resolve=>{releasePage=resolve;});
+    await page.route(delayedPage,async route=>{
+      await pageGate;
+      await route.continue();
+    },{times:1});
+    try {
+      const requested=page.waitForRequest(delayedPage,{timeout:8000});
+      await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
+      await requested;
+      await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-101');
+      await page.getByRole('button',{name:'Buscar transferencias'}).click();
+      await pendingTotals.getByRole('cell',{name:'1,00',exact:true}).waitFor();
+      const oldResponse=page.waitForResponse(delayedPage,{timeout:8000});
+      releasePage();
+      await (await oldResponse).finished();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).inputValue(),'PAG-TRANSFER-101');
+      assert.equal(await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).count(),0);
+    } finally {
+      releasePage();
+    }
+    console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');
+    const oldCredit=(await require('../../lib/payments-ledger').create({
+      id:require('node:crypto').randomUUID(),pasajeroId:passengerId,fecha:'2000-01-01',monto:'7.00',
+      medio:'efectivo',concepto:'Crédito antiguo fuera del historial'
+    },'admin')).pago;
+    await page.goto(origin+'/admin/#/admin/caja?'+new URLSearchParams({id:passengerId}));
+    const oldAllocation=client.locator('[data-allocate]');
+    const availablePayments=oldAllocation.getByLabel('Cobro disponible');
+    await availablePayments.locator('option').filter({hasText:'Crédito antiguo fuera del historial'}).waitFor({state:'attached'});
+    assert.equal(await client.locator('details > summary').filter({hasText:'Crédito antiguo fuera del historial'}).count(),0);
+    await availablePayments.selectOption(oldCredit.id);
+    await oldAllocation.locator('[name=cuotaId]').selectOption(futureQuota.id);
+    await oldAllocation.getByLabel('Importe en pesos').fill('2');
+    await oldAllocation.locator('[data-allocation-preview]').getByText(/Imputación parcial/).waitFor();
+    await oldAllocation.getByRole('button',{name:'Guardar'}).click();
+    await client.getByText('Cuota actualizada.',{exact:true}).waitFor();
+    const remainingCredit=availablePayments.locator('option').filter({hasText:'Crédito antiguo fuera del historial'});
+    assert.match(await remainingCredit.innerText(),/5,00/);
+    const {rows:oldAllocations}=await pool.query('select monto_centavos::text from imputaciones_pagos where pago_id=$1',[oldCredit.id]);
+    assert.deepEqual(oldAllocations,[{monto_centavos:'200'}]);
+    console.log('ok | Caja imputa parcialmente un crédito antiguo fuera de los últimos cien cobros');
+    const accountsPath='/admin/#/admin/configuracion?vista=cuentas-financieras';
+    await adminPage.goto(origin+accountsPath);
+    await adminPage.getByRole('link',{name:'Consultar totales conciliados'}).click();
+    await adminPage.getByText('Todavía no hay transferencias conciliadas.',{exact:true}).waitFor();
+    const {rows:[transfer]}=await pool.query("select id from pagos_manuales where referencia='PAG-TRANSFER-101'");
+    await require('../../lib/cash-register').reconcile({
+      pagoId:transfer.id,cuenta:'Cuenta ficticia de Caja',referencia:'PRUEBA-CUENTAS-101',
+      moneda:'ARS',monto:'1',fechaAcreditacion:'2027-04-13'
+    },'admin');
+    await adminPage.reload();
+    const accountsTable=adminPage.getByRole('table',{name:'Transferencias conciliadas por cuenta'});
+    await accountsTable.getByText('Cuenta ficticia de Caja',{exact:true}).waitFor();
+    assert.deepEqual(await accountsTable.locator('tbody td').allTextContents(),['Cuenta ficticia de Caja','ARS','1','1,00']);
+    await adminPage.getByRole('link',{name:'Abrir conciliaciones en Caja'}).click();
+    await adminPage.getByText('Totales conciliados por cuenta',{exact:true}).waitFor();
+    await adminContext.close();
+    console.log('ok | Configuración reutiliza los totales conciliados por cuenta de Caja');
+    const tourismCorrectionHistory=await context.request.get(tourismCharge+'?q=REC-TUR-11');
+    assert.equal(tourismCorrectionHistory.status(),200);
+    const tourismPayment=(await tourismCorrectionHistory.json()).pagos.find(row=>row.id===movement);
+    assert.equal(tourismPayment.caja_cerrada,true);
+    const tourismCorrection=await context.request.post(tourismCharge+'/'+movement+'/anular',{
+      headers:{Origin:origin},data:{motivo:'Corrección ficticia de seña de Turismo',
+        version:tourismPayment._version,correccionSinDevolucion:true}
+    });
+    assert.equal(tourismCorrection.status(),200,await tourismCorrection.text());
+    await page.goto(origin+'/admin/#/admin/caja?unidad=turismo');
+    await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
+    const tourismCorrectionItem=desk.getByRole('listitem').filter({hasText:'Corrección ficticia de seña de Turismo'});
+    const tourismCorrectedReceipt=tourismCorrectionItem.getByRole('link',{name:'Descargar comprobante anulado'});
+    assert.equal(await tourismCorrectedReceipt.getAttribute('href'),tourismReceipt);
+    const tourismDownload=page.waitForEvent('download');
+    await tourismCorrectedReceipt.click();
+    const tourismPdf=await tourismDownload;
+    assert.equal(tourismPdf.suggestedFilename(),'comprobante-'+movement+'.pdf');
+    assert.equal(fs.readFileSync(await tourismPdf.path()).subarray(0,5).toString(),'%PDF-');
+    assert.equal((await context.request.get(origin+'/api/admin/pagos/'+movement+'/comprobante.pdf')).status(),404);
+    const afterTourismCorrection=await (await context.request.get(origin+'/api/admin/caja')).json();
+    assert.deepEqual(afterTourismCorrection.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
+    console.log('ok | Turismo descarga el comprobante de su corrección sin alterar el arqueo');
     assert.deepEqual(errors,[]);
-    console.log('9/9 aprobados; solo PGlite.');
+    console.log('14/14 aprobados; '+(process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal.':'PGlite.'));
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

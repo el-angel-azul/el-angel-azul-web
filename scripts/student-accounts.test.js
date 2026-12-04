@@ -1,5 +1,6 @@
 const test=require('node:test');const assert=require('node:assert/strict');const crypto=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-cuentas-local-42'});
+const {summaryWithClient}=require('../lib/student-accounts');
 const db=require('../lib/db');const {crearPoolLocal}=require('./helpers/pglite-pool');const {createAppServer}=require('../server');
 let pool,server,base,cookie,plan;
 const planId='11111111-2222-4333-8444-555555555555';let account;
@@ -8,11 +9,14 @@ async function request(path,data,session=cookie,origin=base){path=path.replace(/
 async function write(sheet,row){const r=await request('/api/google-sheets',{sheet,rows:[row],expectedVersions:{[row.id]:null}});assert.equal((await r.json()).ok,true,sheet);}
 async function plans(){const r=await request('/api/admin/finanzas/planes');assert.equal(r.status,200);return (await r.json()).planes;}
 async function summary(id='pax-cuenta'){const r=await request('/api/admin/finanzas/pasajeros/'+id);assert.equal(r.status,200);return r.json();}
-const conditions=()=>({version:plan.version,planVersion:plan.planVersion,moneda:'ARS',total:'100.01',condiciones:'Condiciones ficticias, sin recargos ni intereses.',cuotas:[{concepto:'Inscripción de prueba',vencimiento:'2027-01-10',monto:'40.00'},{concepto:'Saldo de prueba',vencimiento:'2027-02-10',monto:'60.01'}]});
+const conditions=()=>({version:plan.version,planVersion:plan.planVersion,moneda:'ARS',total:'100.01',condiciones:'Condiciones ficticias, sin recargos ni intereses.',cuotas:[{concepto:'Inscripción de prueba',vencimiento:'2027-01-10',monto:'40.00',segundoVencimiento:'2027-01-20',recargoSegundo:'7.50'},{concepto:'Saldo de prueba',vencimiento:'2027-02-10',monto:'60.01'}]});
 const confirm=()=>({planId,version:plan.version,planVersion:plan.planVersion});
 async function payment(pax,monto){const r=await request('/api/admin/pagos',{id:crypto.randomUUID(),pasajeroId:passengerIds[pax]||pax,fecha:'2026-11-27',monto,medio:'transferencia',concepto:'Prueba local',referencia:''});assert.equal(r.status,201);return (await r.json()).pago;}
 async function allocation(pago,cuota,monto,id=crypto.randomUUID()){return request('/api/admin/finanzas/imputaciones',{id,pagoId:pago.id,cuotaId:cuota.id,monto});}
-test.before(async()=>{pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;const r=await request('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD},null);cookie=r.headers.get('set-cookie').split(';')[0];
+test.before(async()=>{
+ pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+  ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
+db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;const r=await request('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD},null);cookie=r.headers.get('set-cookie').split(';')[0];
  const school=(await pool.query("insert into colegios(nombre) values ('Colegio ficticio cuentas') returning id")).rows[0].id;
  await write('GRUPOS',{id:'grupo-cuenta',colegio_id:school,nivel:'Secundaria',viaje:'Bariloche 2027',curso:'5°',division:'A',estado:'Activo'});
  await write('CONTRATOS',{id:'contrato-cuenta',grupo_id:'grupo-cuenta',codigo_contrato:'PRUEBA-CUENTAS',estado:'Activo'});
@@ -41,6 +45,50 @@ test('confirmar crea la cuenta y las cuotas exactas una sola vez, sin asignar pa
  const data=await summary();assert.equal(data.cuotas.length,2);assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[1].monto_centavos,'6001');assert.equal((await summary('otro-pax')).cuenta,null);
  assert.equal((await pool.query('select count(*)::int as n from cuentas_pasajeros')).rows[0].n,1);
 });
+test('chequera, mora y cartera comparten el corte del primer vencimiento',async t=>{
+ const delinquency=require('../lib/student-delinquency');
+ const day=t.mock.method(delinquency,'todayInCordoba',()=> '2027-01-10');
+ const report=async()=>{
+  const response=await request('/api/admin/finanzas/cartera?q=PRUEBA-CUENTAS&desde=2027-01-01&hasta=2027-02-28');
+  assert.equal(response.status,200);
+  return response.json();
+ };
+ for(const [date,estado,atraso,proximas] of [
+  ['2027-01-10','pendiente','0','10001'],
+  ['2027-01-11','vencida','4000','6001'],
+  ['2027-01-20','vencida','4000','6001']
+ ]) {
+  day.mock.mockImplementation(()=>date);
+  const individual=await summary();
+  const portfolio=await report();
+  const [row]=portfolio.filas;
+  assert.equal(portfolio.fecha,date);
+  assert.equal(individual.cuotas[0].estado,estado,date);
+  assert.equal(individual.mora.vencido_centavos,atraso,date);
+  assert.equal(row.vencido,atraso,date);
+  assert.equal(row.proyectado,proximas,date);
+  assert.equal(row.saldo,individual.saldo_centavos,date);
+  assert.equal(row.saldo,'10001',date);
+  assert.equal(individual.cuotas[0].segundo_importe_centavos,'4750',date);
+ }
+});
+test('la proyección por cuota conserva los saldos originales y queda fuera de la API activa',async()=>{
+ const passengerId=passengerIds['pax-cuenta'];
+ const projected=await summaryWithClient(pool,passengerId,'2027-01-18',{
+  secondDueEffectiveOnByInstallment:new Map([[1,'2027-01-17']])
+ });
+ assert.equal(projected.saldo_centavos,'10001');
+ assert.deepEqual(projected.cuotas[0].proyeccion_segundo_vencimiento,{
+  pendiente_base_centavos:'4000',
+  recargo_proyectado_centavos:'750',
+  pendiente_proyectado_centavos:'4750'
+ });
+ assert.equal(projected.cuotas[1].proyeccion_segundo_vencimiento,undefined);
+ const current=await summary();
+ assert.equal(current.saldo_centavos,projected.saldo_centavos);
+ assert.equal(current.cuotas[0].proyeccion_segundo_vencimiento,undefined);
+ assert.equal(current.cuotas[0].segundo_importe_centavos,'4750');
+});
 test('editar el plan no cambia deudas confirmadas y la base impide reescribir su historial',async()=>{
  const result=await request('/api/admin/finanzas/planes/'+planId,{...conditions(),total:'120',cuotas:[{concepto:'A',vencimiento:'2027-03-01',monto:'60'},{concepto:'B',vencimiento:'2027-04-01',monto:'60'}]});assert.equal(result.status,200);plan=(await result.json()).plan;
  assert.equal((await summary()).cuenta.total_centavos,'10001');assert.equal((await summary()).cuenta.plan_version,1);
@@ -48,13 +96,53 @@ test('editar el plan no cambia deudas confirmadas y la base impide reescribir su
  await assert.rejects(pool.query('delete from cuotas_pasajeros where cuenta_id=$1',[account.id]),/historial/);
 });
 test('cobros actualizan saldo; imputación manual es idempotente y no acepta otra persona ni sobreasignación',async()=>{
+ const project=async()=>summaryWithClient(pool,passengerIds['pax-cuenta'],'2027-01-21',{
+  secondDueEffectiveOnByInstallment:new Map([[1,'2027-01-21']])
+ });
+ const opening=await project();
+ assert.equal(opening.cuotas[0].proyeccion_segundo_vencimiento.pendiente_proyectado_centavos,'4750');
  const p=await payment('pax-cuenta','50');const other=await payment('otro-pax','100');let data=await summary();assert.equal(data.pagado_centavos,'5000');assert.equal(data.saldo_centavos,'5001');assert.equal(data.sin_imputar_centavos,'5000');assert.equal(data.cuotas[0].imputado_centavos,'0');
  assert.equal((await allocation(other,data.cuotas[0],'1')).status,400);
- const id=crypto.randomUUID();assert.equal((await allocation(p,data.cuotas[0],'40',id)).status,201);assert.equal((await allocation(p,data.cuotas[0],'40',id)).status,200);
+ const partialId=crypto.randomUUID();
+ assert.equal((await allocation(p,data.cuotas[0],'10',partialId)).status,201);
+ assert.equal((await allocation(p,data.cuotas[0],'10',partialId)).status,200);
+ const partial=await project();
+ assert.equal(partial.cuotas[0].pendiente_centavos,'3000');
+ assert.deepEqual(partial.cuotas[0].proyeccion_segundo_vencimiento,{
+  pendiente_base_centavos:'3000',recargo_proyectado_centavos:'750',pendiente_proyectado_centavos:'3750'
+ });
+ assert.equal(partial.saldo_centavos,'5001');
+ assert.equal((await summary()).cuotas[0].pendiente_centavos,'3000');
+ const id=crypto.randomUUID();
+ assert.equal((await allocation(p,data.cuotas[0],'30',id)).status,201);
+ assert.equal((await allocation(p,data.cuotas[0],'30',id)).status,200);
+ const assigned=await project();
+ assert.equal(assigned.saldo_centavos,'5001');
+ assert.deepEqual(assigned.cuotas[0].proyeccion_segundo_vencimiento,{
+  pendiente_base_centavos:'0',recargo_proyectado_centavos:'0',pendiente_proyectado_centavos:'0'
+ });
  assert.equal((await allocation(p,data.cuotas[1],'11')).status,409);
  assert.equal((await allocation(p,data.cuotas[1],'10')).status,201);data=await summary();assert.equal(data.cuotas[0].estado,'pagada');assert.equal(data.cuotas[1].pendiente_centavos,'5001');assert.equal(data.sin_imputar_centavos,'0');
  const current=(await (await request('/api/admin/pagos')).json()).pagos.find(row=>row.id===p.id);assert.equal((await request('/api/admin/pagos/'+p.id+'/anular',{version:current._version,motivo:'Anulación de prueba'})).status,200);
- data=await summary();assert.equal(data.pagado_centavos,'0');assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[0].imputado_centavos,'0');assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos')).rows[0].n,2);
+ data=await summary();assert.equal(data.pagado_centavos,'0');assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[0].imputado_centavos,'0');assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos')).rows[0].n,3);
+ const reversed=await project();
+ assert.equal(reversed.saldo_centavos,opening.saldo_centavos);
+ assert.equal(reversed.cuotas[0].pendiente_centavos,'4000');
+ assert.deepEqual(reversed.cuotas[0].proyeccion_segundo_vencimiento,opening.cuotas[0].proyeccion_segundo_vencimiento);
+ assert.equal(data.cuotas[0].proyeccion_segundo_vencimiento,undefined);
+
+ const simulation='/api/admin/finanzas/pasajeros/pax-cuenta/simular-segundo-vencimiento';
+ assert.equal((await request(simulation+'?fecha=2027-01-20',null,null)).status,401);
+ assert.equal((await request(simulation+'?fecha=2027-02-30')).status,400);
+ for(const [date,extra,total] of [['2027-01-19','0','4000'],['2027-01-20','750','4750']]){
+  const response=await request(simulation+'?fecha='+date);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).cuotas,[{
+   numero:1,segundo_vencimiento:'2027-01-20',pendiente_base_centavos:'4000',
+   recargo_proyectado_centavos:extra,pendiente_proyectado_centavos:total
+  }]);
+ }
+ assert.deepEqual(await summary(),data);
 });
 test('un saldo a favor se distingue de deuda; concurrencia no imputa dos veces el mismo importe disponible',async()=>{
  const p=await payment('pax-cuenta','120');let data=await summary();assert.equal(data.saldo_centavos,'0');assert.equal(data.saldo_favor_centavos,'1999');
@@ -111,6 +199,8 @@ test('cartera separa el período de cobros de los saldos y proyecciones actuales
  const outside=await (await request(path+'?desde=2025-01-01&hasta=2025-01-02')).json();
  assert.equal(outside.filas[0].cobrado,'0');
  assert.equal(outside.filas[0].saldo,report.saldo);
+ assert.equal(outside.filas[0].por_vencer,report.proyectado);
+ assert.equal(outside.filas[0].proyectado,'0');
  assert.deepEqual(outside.proyeccionMensual,[]);
  assert.deepEqual((await (await request(path+'?q=sin-coincidencias')).json()).filas,[]);
 });
@@ -126,8 +216,19 @@ test('el filtro de cartera limita las cuentas, cuotas y cobros consultados',asyn
    where legacy_id=$1 returning id`,[passengerIds['otro-pax'],group.id,second.id,secondPlan.id]);
  const accounts=require('../lib/student-accounts');
  const before=(await accounts.plans()).find(row=>row.id===secondPlan.id);
- const after=await accounts.configure(secondPlan.id,{...conditions(),version:before.version,planVersion:before.planVersion},'admin');
- await accounts.confirm(other.id,{planId:secondPlan.id,version:after.version,planVersion:after.planVersion},'admin');
+ await accounts.configure(secondPlan.id,{...conditions(),version:before.version,planVersion:before.planVersion},'admin');
+ // Simula un cronograma anterior con fecha secundaria y sin diferencia registrada.
+ await pool.query(`update condiciones_planes set cronograma=cronograma #- '{0,recargo_segundo_centavos}'
+   where plan_id=$1`,[secondPlan.id]);
+ const saved=(await accounts.plans()).find(row=>row.id===secondPlan.id);
+ await accounts.confirm(other.id,{planId:secondPlan.id,version:saved.version,planVersion:saved.planVersion},'admin');
+ const legacy=await summary(other.id);
+ assert.equal(legacy.cuotas[0].segundo_vencimiento,'2027-01-20');
+ assert.equal(legacy.cuotas[0].recargo_segundo_centavos,'0');
+ assert.equal(legacy.cuotas[0].segundo_importe_centavos,legacy.cuotas[0].monto_centavos);
+ assert.equal(legacy.cuenta.total_centavos,'10001');
+ assert.equal(legacy.pagado_centavos,'10000');
+ assert.equal(legacy.saldo_centavos,'1');
  assert.equal((await accounts.list()).length,2);
  const activated=[];
  db.__test.setPool({...pool,async connect(){

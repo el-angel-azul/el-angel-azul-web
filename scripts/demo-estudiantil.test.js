@@ -28,7 +28,9 @@ test('Villa Carlos Paz: tres planes exactos, pago imputado, total grupal y preci
     const statement = await attention.contractStatement(contract.id);
     assert.deepEqual(statement, {
       codigo_contrato: '66727', cuentas: 3, total: '444600000',
-      pagado: '67500000', pendiente: '377100000', favor: '0'
+      pagado: '67500000', pendiente: '377100000', favor: '0', sin_imputar: '0',
+      bajas_ejecutadas: 0, saldo_cancelado_por_bajas: '0', devoluciones_pendientes: '0', devoluciones_registradas: '0',
+      retenciones_por_bajas: '0', cobrado_sin_distribuir_por_bajas: '0'
     });
     const {rows} = await attention.passengers(new URLSearchParams({q:'66727'}));
     const ordered = rows.sort((a,b) => a.contrato_individual.localeCompare(b.contrato_individual));

@@ -146,6 +146,7 @@ test("la demo de Cartera vincula un cobro ficticio de Caja con la chequera", asy
     const portfolio = await read("/api/admin/finanzas/cartera?q=LOCAL-001");
     const [contract] = portfolio.filas;
     assert.equal(contract.sin_imputar, "2500");
+    assert.equal(contract.pendiente_acreditar, "2500");
     assert.equal(contract.saldo, "117500");
     const list = await read("/api/admin/atencion/pasajeros?pendiente=imputacion&contrato=" + contract.id);
     assert.equal(list.contrato, "LOCAL-001");
@@ -161,5 +162,21 @@ test("la demo de Cartera vincula un cobro ficticio de Caja con la chequera", asy
     assert.equal(cash.historial.length, 2);
     const closing = cash.historial.find(row => row.id === payment.caja_sesion_id);
     assert.deepEqual(closing.arqueo.diferencia, { ARS: "0" });
+    const filters=new URLSearchParams({contrato:contract.id,unidad:'estudiantil',estado:'pendiente',
+      cobradoDesde:portfolio.desde,cobradoHasta:portfolio.hasta});
+    const pending=await read('/api/admin/caja/transferencias?'+filters);
+    assert.equal(pending.contrato,'LOCAL-001');
+    assert.deepEqual(pending.transferencias.map(row=>row.id),[payment.id]);
+    const reconciled=await fetch(local.base+'/api/admin/caja/conciliar',{
+      method:'POST',headers:{Origin:local.base,'Content-Type':'application/json'},
+      body:JSON.stringify({pagoId:payment.id,cuenta:'Banco de prueba',referencia:'DEMO-CONCILIACION',
+        moneda:'ARS',monto:'25',fechaAcreditacion:payment.fecha})
+    });
+    assert.equal(reconciled.status,200);
+    assert.deepEqual((await read('/api/admin/caja/transferencias?'+filters)).transferencias,[]);
+    const [updated]=(await read('/api/admin/finanzas/cartera?q=LOCAL-001')).filas;
+    assert.equal(updated.pendiente_acreditar,'0');
+    assert.equal(updated.cobrado,contract.cobrado);
+    assert.equal(updated.saldo,contract.saldo);
   } finally { await local.close(); }
 });

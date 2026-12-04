@@ -93,7 +93,7 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
  const pdf=await request(booklet);
  assert.equal(pdf.status,200);
  assert.equal(pdf.headers.get('cache-control'),'no-store');
- assert.equal((await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer())).getPageCount(),2);
+ assert.equal((await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer())).getPageCount(),8);
  assert.equal((await request(booklet,null,null)).status,401);
  assert.equal((await request(booklet,null,agency)).status,403);
  assert.equal((await review({...approval(),version:(await get('/fichas/'+fichaId)).version,estado:'observada',nota:'No cambiar'})).status,409);
@@ -499,6 +499,9 @@ test('el reporte separa conversión, contratos ganados e inscriptos y limita cad
  assert.deepEqual(report.contratos.map(row=>[row.codigo_contrato,row.pasajeros_esperados,row.inscriptos]),
   [['66727',25,0],['66728',25,0]]);
  assert.deepEqual((await read('?vendedor=admin',seller)).contratos,[]);
+ assert.deepEqual((await read('?colegio='+randomUUID()+'&exportar=1',seller)).contratos,[]);
+ const exported=await read('?colegio='+school+'&temporada=2027&offset=40&exportar=1',seller);
+ assert.deepEqual(exported.contratos.map(row=>row.codigo_contrato),['66727','66728']);
  assert.ok((await read('',admin)).vendedores.some(row=>row.vendedor==='admin'));
  assert.equal((await request(root+'/reportes?temporada=inválida',null,seller)).status,400);
  assert.equal((await request(root+'/reportes',null,agency)).status,403);
@@ -565,6 +568,8 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
    join inscripciones i on i.id=f.inscripcion_id where f.pasajero_numero_documento=$1`,[documento]);
  assert.equal(form.viaje_id,trip);
  const snapshot=await get('/fichas/'+form.id);
+ await db.setFichaEmailResultado(form.id,{estado:'enviado'});
+ assert.equal((await get('/fichas/'+form.id)).version,snapshot.version);
  const approved=await request(`/api/admin/atencion/fichas/${form.id}/revision`,{...approval(),version:snapshot.version});
  assert.equal(approved.status,200,await approved.clone().text());
  const {pasajeroId}=await approved.json();
@@ -581,4 +586,66 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
  assert.deepEqual((await get('/pasajeros?q=45996991')).rows,[]);
  assert.equal((await request(`/api/admin/atencion/pasajeros/${tourist.id}`,null,admin)).status,404);
  assert.equal((await request(`/api/admin/caja/pasajeros/${tourist.id}`,null,admin)).status,404);
+});
+
+test('una aprobación simultánea y un intento fallido consumen un solo correlativo',async()=>{
+ const documento='45222199';
+ const {rows:[enrollment]}=await pool.query('select inscripcion_codigo from contratos where id=$1',[contract]);
+ const submitted=await request('/api/public/fichas',{
+  ...fixture({colegioId:school,planPagoId:plan,documento}),inscripcionCodigo:enrollment.inscripcion_codigo
+ },null);
+ assert.equal(submitted.status,201,await submitted.clone().text());
+ const {rows:[form]}=await pool.query(`select f.id,i.persona_id from fichas_adhesion f
+   join inscripciones i on i.id=f.inscripcion_id where f.pasajero_numero_documento=$1`,[documento]);
+ const path='/api/admin/atencion/fichas/'+form.id+'/revision';
+ const snapshot=await get('/fichas/'+form.id);
+ const body={...approval(),version:snapshot.version};
+ const keys=['cliente','contrato:'+contract];
+ const counters=async()=>Object.fromEntries((await pool.query(
+  'select clave,siguiente::text from numeracion_estudiantil where clave=any($1::text[])',[keys]
+ )).rows.map(row=>[row.clave,row.siguiente]));
+ const assigned=async()=>(await pool.query(`select p.id,ci.numero,ce.numero::text as cliente,
+    (select count(*)::int from cuotas_pasajeros q where q.cuenta_id=ca.id) as cuotas
+   from pasajeros p
+   left join contratos_individuales ci on ci.pasajero_id=p.id
+   left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
+   left join cuentas_pasajeros_vigentes ca on ca.pasajero_id=p.id
+   where p.persona_id=$1 and p.viaje_id=$2`,[form.persona_id,trip])).rows;
+ const before=await counters();
+ const stale=await request(path,{...body,planCondicionesVersion:configured.version+1},admin);
+ assert.equal(stale.status,409);
+ assert.deepEqual(await counters(),before);
+ assert.deepEqual(await assigned(),[]);
+ const attempts=await Promise.all([request(path,body,cookie),request(path,body,admin)]);
+ assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);
+ const success=await attempts.find(r=>r.status===200).json();
+ assert.deepEqual(await assigned(),[{
+  id:success.pasajeroId,numero:'66727-'+before[keys[1]].padStart(2,'0'),cliente:before.cliente,cuotas:24
+ }]);
+ assert.deepEqual(await counters(),Object.fromEntries(keys.map(key=>[key,String(BigInt(before[key])+1n)])));
+ const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+   where entidad_id=$1 and accion='aprobada'`,[form.id]);
+ assert.equal(audit.n,1);
+});
+
+
+test('Comercial vincula contratos estudiantiles de viajes mixtos y excluye turismo tradicional',async()=>{
+ const root='/api/admin/comercial',id=randomUUID();
+ const created=[];
+ for(const category of ['mixto','turismo']) {
+  const {rows:[journey]}=await pool.query("insert into viajes(categoria,destino,titulo) values($1,'Prueba mixta','Recorrido ficticio') returning id",[category]);
+  const {rows:[cohort]}=await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5','M') returning id",[journey.id,school]);
+  const {rows:[agreement]}=await pool.query("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,$3,'activo') returning id",[journey.id,cohort.id,'MIXTO-'+randomUUID()]);
+  created.push(agreement.id);
+ }
+ assert.equal((await request(root,{id,colegioId:school,titulo:'Oportunidad mixta ficticia',detalle:'Contacto de prueba'},seller)).status,201);
+ const path=root+'/'+id;
+ const {oportunidad}=await (await request(path,null,seller)).json();
+ assert.ok(oportunidad.contratos_disponibles.some(row=>row.id===created[0]));
+ assert.ok(!oportunidad.contratos_disponibles.some(row=>row.id===created[1]));
+ const won={id:randomUUID(),version:1,tipo:'ganada',detalle:'Aceptación presencial ficticia',contratoId:created[1]};
+ assert.equal((await request(path,won,seller)).status,409);
+ const linked=await request(path,{...won,contratoId:created[0]},seller);
+ assert.equal(linked.status,201,await linked.clone().text());
+ assert.equal((await (await request(path,null,seller)).json()).oportunidad.estado,'ganada');
 });

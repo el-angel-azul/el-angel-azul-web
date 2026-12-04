@@ -5,23 +5,25 @@ const attention = require('../../lib/attention');
 const ledger = require('../../lib/payments-ledger');
 const fixture = require('./ficha-ficticia');
 
-async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date()}={}) {
+async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date(), structure=null,writeContractTerms,writePlanConditions}={}) {
   const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
-  const school = await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
-  const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
+  const school = structure?.school ?? await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
+  const trip = structure?.trip ?? await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
     values('demo-vcp','estudiantil','Primaria','Villa Carlos Paz 2027','Villa Carlos Paz Primaria 2027',2027,'activo','2027-09-15','2027-09-20') returning id`);
-  const group = await first(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division,pasajeros_esperados)
+  const group = structure?.group ?? await first(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division,pasajeros_esperados)
     values('demo-vcp-grupo',$1,$2,'6°','A',4) returning id`, [trip.id, school.id]);
-  const contract = await first(`insert into contratos(legacy_id,codigo_contrato,viaje_id,grupo_id,estado)
+  const contract = structure?.contract ?? await first(`insert into contratos(legacy_id,codigo_contrato,viaje_id,grupo_id,estado)
     values('demo-vcp-contrato','66727',$1,$2,'activo') returning id,inscripcion_codigo`, [trip.id, group.id]);
   await pool.query("insert into numeracion_estudiantil(clave,siguiente) values('cliente',43187),($1,1)", ['contrato:' + contract.id]);
 
-  await require('../../lib/group-contract').save(contract.id, {
+  const terms={
     revision:0, fecha_limite_pago:'2027-08-31', suscriptores:[
       {nombre:'Ana Suscriptora de Prueba',dni:'99006701'},
       {nombre:'Luis Suscriptor de Prueba',dni:'99006702'}
     ]
-  }, 'admin');
+  };
+  if(writeContractTerms) await writeContractTerms(contract.id,terms);
+  else await require('../../lib/group-contract').save(contract.id,terms,'admin');
 
   let demoDeparture;
   if (withDeparture) {
@@ -41,10 +43,10 @@ async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,
   },'admin');
   const configured = [];
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
-    const plan = await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);
+    const plan = structure?.plans?.get(count) ?? await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);
     const current = (await accounts.plans()).find(row => row.id === plan.id);
     const delinquencyPlan = withDelinquency && count === 6;
-    configured.push(await accounts.configure(plan.id, {
+    const conditions={
       version: current.version, planVersion: current.planVersion, moneda: 'ARS', total: String(count * amount),
       condiciones: delinquencyPlan
         ? 'Demostración de mora con una cuota vencida y cinco por vencer.'
@@ -56,7 +58,9 @@ async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,
         recargoSegundo: '20000', // Valor exclusivamente ficticio del escenario local.
         monto: String(amount)
       }))
-    }, 'admin'));
+    };
+    configured.push(await (writePlanConditions
+      ? writePlanConditions(plan.id,conditions) : accounts.configure(plan.id,conditions,'admin')));
   }
 
   const context = await db.contextoInscripcion({codigo: contract.inscripcion_codigo});

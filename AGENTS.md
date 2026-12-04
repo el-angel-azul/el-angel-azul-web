@@ -87,3 +87,22 @@ componentes y datos de cada pantalla. Mostrá como pendiente todo
 submódulo que todavía carezca de un flujo operativo. Verificá en Chrome
 el selector, las categorías, la ruta activa, los breadcrumbs y el
 estado del menú después de recargar.
+
+## Cierre de la auditoría integral
+
+Usar la [auditoría vigente](docs/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md),
+la [línea base](docs/auditoria-inicial/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md)
+y el [registro de tareas](docs/TAREAS-AUDITORIA.md). Mantener las 251
+filas y cerrar cada tarea con el escenario y la evidencia dentro de su
+alcance. Para integridad financiera, distinguir principal, proyección,
+cargo confirmado e imputación. La fecha de activación de un segundo
+importe requiere una regla por contrato aprobada.
+
+## Trabajo en paralelo
+
+Consultar [coordinación de equipos](docs/COORDINACION-EQUIPOS.md) y el
+[progreso de Codex](docs/PROGRESO-CODEX.md). Franco registra su trabajo en
+[progreso de Claude Code](docs/PROGRESO-CLAUDE.md). El responsable principal
+de cada requisito y archivo compartido figura en la coordinación. Consolidar
+evidencia en la auditoría y reservar los números de migración antes de usar
+un identificador nuevo.

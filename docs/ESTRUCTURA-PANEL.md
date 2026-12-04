@@ -22,6 +22,10 @@ En pantallas pequeñas el menú empieza plegado.
 | Tradicional | Reportes | Ventas, Reservas, Cobranzas |
 | Compartida | Configuración | Usuarios, Roles y permisos, Sucursales, Numeraciones, Medios de pago, Cuentas financieras, Reglas de negocio, Plantillas documentales, Automatizaciones, Integraciones, Importaciones, Auditoría |
 
+El encabezado incluye **Buscar en el panel**. Los resultados pertenecen a la
+unidad activa y al perfil de quien consulta. Cada resultado enlaza con la
+pantalla que administra ese registro.
+
 ## Destinos existentes
 
 - **Comercial.** La agenda, las propuestas y el informe por vendedor
@@ -49,17 +53,21 @@ En pantallas pequeñas el menú empieza plegado.
   Proveedores mantiene el directorio de contactos y servicios.
 - **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
   llevan a la información disponible en Estado del sistema. Las
-  asignaciones de perfiles siguen en la configuración del servidor.
-  Auditoría conserva su consulta y filtros.
+  asignaciones existentes se pueden administrar desde Usuarios y volver al perfil
+  del servidor.
+  Sucursales permite cargar, editar e inactivar domicilios y contactos.
+  Auditoría conserva su consulta y filtros. Importaciones abre el historial
+  de lotes aplicados en una copia local con sus totales agregados.
+  Cuentas financieras administra el catálogo bancario y permite consultar
+  los importes conciliados por cuenta y moneda desde la fuente de Caja. Plantillas documentales permite
+  descargar los modelos vigentes de adhesión y ficha médica.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
-  consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
-- **Configuración.** Pantallas para sucursales, medios de pago, cuentas
-  financieras, plantillas documentales, automatizaciones e importaciones.
+- **Configuración.** Edición de medios de pago,
+  edición de plantillas documentales, automatizaciones y aplicación de importaciones.
   Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
 
 La definición de navegación está en

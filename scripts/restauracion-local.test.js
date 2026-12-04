@@ -10,10 +10,14 @@ const portal=require('../lib/passenger-portal');
 const ledger=require('../lib/payments-ledger');
 const cash=require('../lib/cash-register');
 const medical=require('../lib/medical-record');
+const attention=require('../lib/attention');
+const adminUsers=require('../lib/admin-users');
+const {todayInCordoba}=require('../lib/student-delinquency');
 const {generate}=require('../lib/payment-receipt');
 
 test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica',async()=>{
-  const origen=await crearPoolLocal();
+  const native=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
+  const origen=native?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
   let restaurado;
   try {
     db.__test.setPool(origen);
@@ -24,7 +28,24 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
       id:randomUUID(),pasajeroId,fecha:'2027-07-10',monto:'50',medio:'efectivo',
       concepto:'Cobro ficticio de restauración',cajaSesionId:turno.id
     },'admin');
-    const cierre=await cash.close({sesionId:turno.id,contado:{ARS:'149'}},'admin');
+    const {pago:transferencia}=await ledger.create({
+      id:randomUUID(),pasajeroId,fecha:'2027-07-10',monto:'25',medio:'transferencia',
+      concepto:'Transferencia ficticia de restauración',cajaSesionId:turno.id
+    },'admin');
+    const datosBancarios={
+      pagoId:transferencia.id,cuenta:'BANCO-FICTICIO',referencia:'RESTAURACION-001',
+      moneda:'ARS',monto:'25',fechaAcreditacion:'2027-07-10'
+    };
+    await cash.reconcile(datosBancarios,'admin');
+    const conciliaciones=await cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
+    assert.equal(conciliaciones.transferencias.length,1);
+    assert.equal(conciliaciones.resumen[0].centavos,'2500');
+    const {pago:conversion}=await ledger.create({
+      id:randomUUID(),pasajeroId,fecha:'2027-07-10',monto:'1.01',moneda:'USD',medio:'efectivo',
+      cotizacion:'1000.500001',cotizacionConfirmada:true,concepto:'Conversión ficticia de restauración',cajaSesionId:turno.id
+    },'admin');
+    const exportBefore=await attention.accountExport(pasajeroId);
+    const cierre=await cash.close({sesionId:turno.id,contado:{ARS:'149',USD:'1.01'}},'admin');
     const cuenta=await accounts.summary(pasajeroId,'2027-07-10');
     const {destinatarios}=await portal.targets(pasajeroId);
     const tutor=destinatarios.find(row=>row.tipo==='responsable');
@@ -45,18 +66,53 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
         condiciones:['asma'],vacunaAntitetanica:'no_sabe',autorizaciones:{atencionUrgencia:true}
       }
     },{admin:'admin'});
-    const copia=await origen.copiaLocal();
-
-    restaurado=await crearPoolLocal({copia});
+    const pendingNote={id:randomUUID(),texto:'Seguimiento ficticio pendiente',recordarEl:todayInCordoba()};
+    const completedNote={...pendingNote,id:randomUUID(),texto:'Seguimiento ficticio realizado'};
+    for(const note of [pendingNote,completedNote]) {
+      await attention.addNote('pasajeros',pasajeroId,note,'admin');
+    }
+    await attention.completeReminder(completedNote.id,'admin');
+    const configuredUser={usuario:'agente2',nombre:'Caja ficticia',perfil:'caja',configurada:true};
+    const assignedUser=await adminUsers.save('agente2',{
+      nombre:'Agente ficticio de respaldo',activo:true,perfil:'vendedor',version:null
+    },configuredUser,'admin');
+    restaurado=native?origen.restoreCopy():await crearPoolLocal({copia:await origen.copiaLocal()});
     db.__test.setPool(restaurado);
+    assert.deepEqual(await adminUsers.read('agente2',configuredUser),assignedUser.cuenta);
+    const restoredUser=await adminUsers.save('agente2',{
+      nombre:assignedUser.cuenta.nombre,activo:true,perfil:null,version:assignedUser.cuenta.version
+    },configuredUser,'admin');
+    assert.equal(restoredUser.cuenta.perfil,'caja');
+    assert.deepEqual(await adminUsers.read('agente2',configuredUser,origen),assignedUser.cuenta);
     assert.deepEqual(await accounts.summary(pasajeroId,'2027-07-10'),cuenta);
+    const pending=await attention.reminders(new URLSearchParams());
+    const completed=await attention.reminders(new URLSearchParams({estado:'realizados'}));
+    assert.equal(pending.rows.find(row=>row.nota_id===pendingNote.id).texto,pendingNote.texto);
+    assert.equal(completed.rows.find(row=>row.nota_id===completedNote.id).completado_por,'admin');
+    await attention.completeReminder(pendingNote.id,'admin');
+    assert.equal((await origen.query('select completado_en from atencion_recordatorios where nota_id=$1',
+      [pendingNote.id])).rows[0].completado_en,null);
     const estado=await cash.status();
     assert.equal(estado.actual,null);
     assert.deepEqual(estado.historial[0].arqueo,cierre.arqueo);
-    assert.deepEqual(estado.historial[0].arqueo.diferencia,{ARS:'-100'});
+    assert.deepEqual(estado.historial[0].arqueo.diferencia,{ARS:'-100',USD:'0'});
+    const restoredExport=await attention.accountExport(pasajeroId);
+    assert.deepEqual(restoredExport.pagos,exportBefore.pagos);
+    const converted=restoredExport.pagos.find(row=>row.id===conversion.id);
+    assert.deepEqual([converted.moneda_recibida,converted.recibido_centavos,converted.cotizacion_micros,
+      converted.monto_centavos],['USD','101','1000500001','101051']);
+    assert.equal(restoredExport.pagos.find(row=>row.id===transferencia.id).acreditacion,'2027-07-10');
     const movimiento=await ledger.receipt(pago.id);
     assert.equal(movimiento.caja_sesion_id,turno.id);
     assert.equal(Buffer.from(await generate(movimiento)).subarray(0,5).toString(),'%PDF-');
+    const movimientosRestaurados=()=>cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
+    assert.deepEqual(await movimientosRestaurados(),conciliaciones);
+    assert.equal((await cash.reconcile(datosBancarios,'admin')).pago_id,transferencia.id);
+    assert.deepEqual(await movimientosRestaurados(),conciliaciones);
+    const {rows:[eventosTransferencia]}=await restaurado.query(`
+      select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='conciliar_transferencia'`,[transferencia.id]);
+    assert.equal(eventosTransferencia.n,1);
     const identidad=await portal.session(sesion);
     assert.equal(identidad.responsable_id,tutor.id);
     await portal.owns(identidad,pasajeroId);
@@ -75,7 +131,122 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     ]);
 
   } finally {
-    await restaurado?.close();
+    if(!native) await restaurado?.close();
     await origen.close();
+  }
+});
+
+test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',{
+  skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
+},async()=>{
+  const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
+  try {
+    const schemaInventory=require('node:fs').readFileSync(
+      require('node:path').join(__dirname,'../docs/COTEJO-ESQUEMA-0052-0076.sql'),'utf8');
+    const readInventory=async()=>{
+      const client=await pool.connect();
+      try {
+        await client.query('begin read only');
+        return (await client.query(schemaInventory)).rows;
+      } finally {
+        try { await client.query('rollback'); }
+        finally { client.release(); }
+      }
+    };
+    const initialInventory=await readInventory();
+    assert.equal(new Set(initialInventory.map(row=>row.version)).size,25);
+    assert.ok(initialInventory.every(row=>!row.presente));
+    db.__test.setPool(pool);
+    await seedStudentDemo(pool,{withDeparture:true});
+    const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
+    const note={id:randomUUID(),texto:'Nota ficticia anterior a los recordatorios'};
+    await attention.addNote('pasajeros',id,note,'admin');
+    const shift=randomUUID(),expense=randomUUID();
+    const arqueo={contado:{ARS:'9000'},esperado:{ARS:'9000'},diferencia:{ARS:'0'}};
+    await pool.query(`insert into caja_sesiones(id,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values($1,'admin','{"ARS":"10000"}',now(),'admin',$2)`,[shift,JSON.stringify(arqueo)]);
+    await pool.query(`insert into caja_egresos(id,sesion_id,moneda,monto_centavos,concepto,actor)
+      values($1,$2,'ARS',1000,'Gasto ficticio anterior al cambio','admin')`,[expense,shift]);
+    const oldAccount=await accounts.summary(id);
+    const {rows:[departure]}=await pool.query('select id,activo from contingentes');
+
+    const quoteId=randomUUID(),opportunityId=randomUUID();
+    await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor,estado)
+      select $1,id,'Propuesta anterior a la migración','agente3','propuesta' from colegios limit 1`,[opportunityId]);
+    await pool.query(`insert into propuestas_comerciales(id,oportunidad_id,revision,titulo,alcance,condiciones,vigente_hasta,creada_por)
+      values($1,$2,1,'Presupuesto anterior','Viaje ficticio','Precio escrito original','2099-12-31','agente3')`,
+      [quoteId,opportunityId]);
+    await pool.query(`insert into autorizaciones_propuestas_comerciales(propuesta_id,autorizada_por)
+      values($1,'admin')`,[quoteId]);
+
+    const oldRequestId=randomUUID();
+    const {rows:[oldRequest]}=await pool.query(`insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por)
+      values($1,$2,'escrito','Solicitud escrita ficticia previa','admin') returning *`,[oldRequestId,id]);
+
+    const {rows:[oldLiquidation]}=await pool.query(`insert into liquidaciones_baja
+      (id,solicitud_id,revision,clausula,valor_viaje_centavos,retencion_centavos,devolucion_centavos,
+       cobrado_centavos,saldo_centavos,preparada_por)
+      values($1,$2,1,'Cláusula ficticia anterior',10000,0,0,0,10000,'admin') returning *`,
+      [randomUUID(),oldRequestId]);
+    await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
+    await pool.migrate();
+    const finalInventory=await readInventory();
+    assert.deepEqual(finalInventory,initialInventory.map(row=>({...row,presente:true})));
+    const {rows:[migratedLiquidation]}=await pool.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id]);
+    assert.deepEqual(migratedLiquidation,{
+      ...oldLiquidation,salida_al_preparar:null,dias_hasta_salida_al_preparar:null
+    });
+    const {rows:[sequence]}=await pool.query("select siguiente::text,paso,temporada_grupal from numeracion_estudiantil where clave='contrato_grupal'");
+    assert.deepEqual(sequence,{siguiente:'67527',paso:1,temporada_grupal:null});
+    await assert.rejects(pool.query("update numeracion_estudiantil set paso=100 where clave='cliente'"),{code:'23514'});
+    await assert.rejects(pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2026 where clave='contrato_grupal'"),{code:'23514'});
+    await pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2027 where clave='contrato_grupal'");
+    assert.deepEqual(await accounts.summary(id),oldAccount);
+    const {rows:[migratedRequest]}=await pool.query('select * from solicitudes_baja where id=$1',[oldRequestId]);
+    assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null});
+    const commercial=require('../lib/student-commercial');
+    const seller={user:'agente3',role:'ventas'};
+    const [legacyQuote]=await commercial.proposals(opportunityId,seller);
+    assert.equal(legacyQuote.id,quoteId);
+    assert.equal(legacyQuote.condiciones,'Precio escrito original');
+    assert.equal(legacyQuote.autorizada_por,'admin');
+    assert.equal(legacyQuote.precio_pasajero_centavos,null);
+    const offer={id:randomUUID(),revision:1,titulo:'Presupuesto revisado',alcance:'Viaje ficticio',
+      condiciones:'Precio revisado',vigenteHasta:'2099-12-31',precioPasajero:'100,01'};
+    assert.equal((await commercial.saveProposal(opportunityId,offer,seller)).creada,true);
+    const [newQuote,recoveredQuote]=await commercial.proposals(opportunityId,seller);
+    assert.equal(newQuote.precio_pasajero_centavos,'10001');
+    assert.deepEqual(recoveredQuote,legacyQuote);
+    const {rows:[oldShift]}=await pool.query('select arqueo from caja_sesiones where id=$1',[shift]);
+    assert.deepEqual(oldShift.arqueo,arqueo);
+    const {rows:[oldExpense]}=await pool.query('select tipo,monto_centavos::text from caja_egresos where id=$1',[expense]);
+    assert.deepEqual(oldExpense,{tipo:'gasto',monto_centavos:'1000'});
+    const {rows:[oldDeparture]}=await pool.query('select id,activo,cerrado_at,cerrado_por from contingentes');
+    assert.deepEqual(oldDeparture,{...departure,cerrado_at:null,cerrado_por:null});
+    const authorize=(listId,pending,note)=>pool.query(`insert into autorizaciones_lista_contingente
+      (id,contingente_id,revision,pasajeros,pendientes,observaciones,actor)
+      values($1,$2,1,$3::jsonb,$4,$5,'admin')`,
+      [listId,departure.id,JSON.stringify([{id,control:'requiere_revision'}]),pending,note]);
+    await assert.rejects(authorize(randomUUID(),2,'Revisar documentación'),{code:'23514'});
+    await assert.rejects(authorize(randomUUID(),1,''),{code:'23514'});
+    const listId=randomUUID();
+    await authorize(listId,1,'Revisar documentación');
+    await assert.rejects(authorize(randomUUID(),1,'Duplicado'),{code:'23505'});
+    await assert.rejects(pool.query("update autorizaciones_lista_contingente set pendientes=0 where id=$1",[listId]));
+    await assert.rejects(pool.query("delete from autorizaciones_lista_contingente where id=$1",[listId]));
+    assert.ok((await attention.notes('pasajeros',id,new URLSearchParams())).rows.some(row=>row.id===note.id));
+    assert.deepEqual((await attention.reminders(new URLSearchParams())).rows,[]);
+    const {rows:tables}=await pool.query(`select relname,relrowsecurity from pg_class
+      where oid in ('public.sucursales'::regclass,'public.atencion_recordatorios'::regclass,
+        'public.consultas_turismo'::regclass,'public.contactos_colegios'::regclass,
+        'public.autorizaciones_lista_contingente'::regclass)
+      order by relname`);
+    assert.deepEqual(tables,[
+      {relname:'atencion_recordatorios',relrowsecurity:true},{relname:'autorizaciones_lista_contingente',relrowsecurity:true},
+      {relname:'consultas_turismo',relrowsecurity:true},
+      {relname:'contactos_colegios',relrowsecurity:true},{relname:'sucursales',relrowsecurity:true}
+    ]);
+  } finally {
+    await pool.close();
   }
 });

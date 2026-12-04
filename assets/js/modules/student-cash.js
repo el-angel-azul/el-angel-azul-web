@@ -1,12 +1,13 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=21';
-import {mountTourismCash} from './tourism-cash.js?v=28';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=22';
+import {mountTourismCash} from './tourism-cash.js?v=29';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
 const label={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(cents,code='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:code}).format(Number(cents)/100);
-const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'});
+const localDateTime=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
+const dueDate=value=>escape(value.split('-').reverse().join('/'));
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
 const link=params=>route+'?'+new URLSearchParams(params);
 const paymentForm=(title,body,{label="Guardar",danger=false}={})=>`<fieldset class="admin-payment-fields"><legend>${title}</legend>${body}
@@ -60,7 +61,6 @@ function pendingInstallments(data,canAllocate) {
   if (!data.plan || data.baja) return '';
   const pending=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
   if (!pending.length) return '<p>No hay cuotas pendientes.</p>';
-  const dueDate=value=>escape(value.split('-').reverse().join('/'));
   return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Cuotas pendientes">
     <table><caption>Cuotas pendientes</caption><thead><tr>
       <th scope="col">Cuota</th><th scope="col">Primer vencimiento</th><th scope="col">Segundo vencimiento pactado</th>
@@ -73,18 +73,19 @@ function pendingInstallments(data,canAllocate) {
       ${canAllocate?`<td><button class="at-button at-secondary" type="button" data-allocate-quota="${escape(row.id)}"
         aria-label="Imputar a la cuota ${escape(row.numero)}">Imputar</button></td>`:''}
     </tr>`).join('')}</tbody></table>
-    ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe muestra lo pactado. El saldo refleja las cuotas y los movimientos registrados.</p>':''}
+    ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe es informativo. Para cobrar, usá el saldo de la cuota y los movimientos registrados.</p>':''}
   </div>`;
 }
 
 function allocations(data) {
-  const credits=data.pagos.filter(row=>row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n);
+  const credits=(data.creditos??data.pagos).filter(row=>row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n);
   const dues=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
   if (!credits.length || !dues.length || data.baja || data.pasajero.estado!=='activo') return '';
   return `<form data-allocate class="admin-pasajeros-form">${paymentForm('Imputar un cobro a una cuota',`
     <label>Cobro disponible<select name="pagoId">${credits.map(row=>`<option value="${escape(row.id)}">${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.disponible_centavos,row.moneda)}</option>`).join('')}</select></label>
-    <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${money(row.pendiente_centavos)}</option>`).join('')}</select></label>
-    <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>`)}</form>`;
+    <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${row.estado==='vencida'?'Vencida':'Vence'} ${dueDate(row.vencimiento)} · ${money(row.pendiente_centavos,data.moneda)}</option>`).join('')}</select></label>
+    <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>
+    <p class="admin-payment-wide" data-allocation-preview aria-live="polite">El importe se aplica a la cuota elegida.</p>`)}</form>`;
 }
 
 export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate}) {
@@ -137,7 +138,11 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     if (button) button.disabled=!sessionId;
     const notice=client.querySelector('[data-session-notice]');
     if (notice) notice.textContent=sessionId?'':'Abrí Caja antes de cobrar.';
-  },{panel:params.get('panel'),transferQuery:params.get('transferencia')||''});
+  },{panel:params.get('panel'),transferQuery:params.get('transferencia')||'',
+    transferState:params.get('estado')||'',transferUnit:params.get('unidadTransferencia')||'',
+    transferContract:params.get('contratoTransferencia')||'',receivedFrom:params.get('cobradoDesde')||'',
+    receivedUntil:params.get('cobradoHasta')||'',returnPortfolio:params.get('volverCartera')||'',
+    onlyDifferences:params.get('diferencia')==='1'});
   const id=params.get('id');
   if (id) {
     async function refreshAfterChange(message, savedForm) {
@@ -229,6 +234,30 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         return refreshAfterChange('Cobro registrado.',collection);
       });
       const allocation=client.querySelector('[data-allocate]');
+      const previewAllocation=()=>{
+        const preview=allocation.querySelector('[data-allocation-preview]');
+        const quota=data.cuotas.find(row=>row.id===allocation.elements.cuotaId.value);
+        const credit=(data.creditos??data.pagos).find(row=>row.id===allocation.elements.pagoId.value);
+        const amount=allocation.elements.monto.value.trim();
+        const parsed=/^(\d{1,9})(?:[,.](\d{1,2}))?$/.exec(amount);
+        if(!parsed||!quota||!credit){
+          preview.textContent='El importe se aplica a la cuota elegida.';
+          return;
+        }
+        const cents=BigInt(parsed[1])*100n+BigInt((parsed[2]||'').padEnd(2,'0'));
+        const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
+        if(cents<=0n||cents>due||cents>available){
+          preview.textContent='Ingresá un importe dentro del saldo de la cuota y del cobro disponible.';
+          return;
+        }
+        const timing=credit.fecha<quota.vencimiento?' anticipada':'';
+        const balance=due-cents;
+        preview.textContent=balance>0n
+          ? `Imputación parcial${timing}. Quedan ${money(balance,data.moneda)} en esta cuota.`
+          : `Imputación completa${timing}. La cuota queda saldada.`;
+      };
+      allocation?.addEventListener('input',previewAllocation);
+      allocation?.addEventListener('change',previewAllocation);
       if (focusAllocation) {
         focusAllocation=false;
         if (allocation) allocation.elements.pagoId.focus();
@@ -237,11 +266,12 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       for (const button of client.querySelectorAll('[data-allocate-quota]')) {
         button.onclick=()=>{
           const quota=data.cuotas.find(row=>row.id===button.dataset.allocateQuota);
-          const credit=data.pagos.find(row=>row.id===allocation.elements.pagoId.value);
+          const credit=(data.creditos??data.pagos).find(row=>row.id===allocation.elements.pagoId.value);
           const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
           const amount=(due<available?due:available).toString().padStart(3,'0');
           allocation.elements.cuotaId.value=quota.id;
           allocation.elements.monto.value=amount.slice(0,-2)+','+amount.slice(-2);
+          previewAllocation();
           allocation.elements.monto.focus();
         };
       }
