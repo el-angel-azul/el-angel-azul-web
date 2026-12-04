@@ -295,6 +295,14 @@ async function run(){
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 3'}).waitFor();
     assert.equal(await bookingWarning.count(),0);
+    // Cambiar solo el regreso deja válidas las actividades y desactualiza la reserva.
+    await pool.query('update contingentes set fecha_regreso=fecha_regreso-1 where id=$1',[departure.id]);
+    await operations.getByRole('link',{name:'Volver a salidas'}).click();
+    await departureRow.getByText('Revisar fechas',{exact:true}).waitFor();
+    await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
+    await bookingWarning.waitFor();
+    assert.equal(await outOfRange.count(),0);
+    await pool.query('update contingentes set fecha_regreso=$2 where id=$1',[departure.id,rescheduled.fecha_regreso]);
     assert.equal(await outOfRange.count(),0);
     await operations.getByText(/Revisión 2 · agente4/).waitFor();
     console.log('ok | Logística guarda itinerario, persiste y conserva ambas revisiones');

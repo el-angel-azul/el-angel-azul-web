@@ -703,3 +703,5 @@ La migración 0065 registra la referencia y las fechas de alojamiento por revisi
 La migración 0066 guarda responsables y acompañantes por revisión de cada salida. Chrome con PostgreSQL temporal verificó la persistencia, el rechazo de duplicados y la conservación de una asignación quitada en el historial. Las rutas de Transporte, Hotelería y Coordinadores llevan a la ficha logística existente y conservan el acceso de retorno.
 
 181 verificados, 64 parciales y 6 faltantes.
+
+El calendario también avisa cuando solo la reserva de alojamiento queda fuera de fecha. Chrome con PostgreSQL temporal verificó el caso al adelantar el regreso y dejar vigentes todas las actividades.
