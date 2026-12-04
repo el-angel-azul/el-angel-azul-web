@@ -989,6 +989,11 @@ Las dos copias del listado aportadas por el usuario son idénticas. Hay 24 filas
 
 El modo padrón admite agregar `--comparar-copia copia.tar.gz`. Restaura una copia local aislada y coteja documento y contrato individual, con conteos y filas observadas. La prueba con un respaldo ficticio comprobó una coincidencia y dos pasajeros que estaban en la copia pero faltaban en el listado. Queda pendiente el cotejo de la nómina 60927 contra un respaldo autorizado.
 
+Las dos copias locales del listado Nacional con Lib son idénticas byte
+por byte. La versión actual del lector volvió a identificar 24 filas,
+23 contratos compatibles y una observación en la fila 25. Ambas copias
+conservan la misma diferencia. El informe omite nombres y documentos.
+
 ### Simulación de segundo vencimiento
 
 Administración puede simular por cuota desde Pagos. Usa las imputaciones actuales y, para el escenario, supone que el recargo pactado se aplica desde el segundo vencimiento si queda saldo. La consulta muestra el pendiente vigente, el recargo simulado y el pendiente simulado. Se corrigió la aceptación de coma decimal al configurar un recargo. Chrome verificó el día anterior y el día del segundo vencimiento con importes ficticios y sin registrar cargos. La regla real de devengamiento sigue pendiente.
