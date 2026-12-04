@@ -7262,7 +7262,7 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete() });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canRehabilitate: adminSession?.role === "caja" });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');

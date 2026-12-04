@@ -999,3 +999,7 @@ Cambiar la fecha limpia el resultado anterior e invalida cualquier respuesta
 que siga en camino. Chromium verificó con una respuesta demorada que el
 panel solo muestra el cálculo de la fecha enviada de nuevo y conserva el
 saldo vigente. Pasaron los 20 escenarios de Cuentas con PostgreSQL temporal.
+
+### Permisos de rehabilitación visibles en Chequera
+
+El panel de Pagos de Administración muestra que la rehabilitación queda pendiente en Caja. La acción coincide con el permiso exigido por la API. Aprobaron los 21 casos de Cuentas y 14 de Caja en Chromium con PostgreSQL temporal.

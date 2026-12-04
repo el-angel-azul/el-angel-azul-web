@@ -12,7 +12,7 @@
     catch (_) { throw Error('No recibimos la confirmación del servidor. Conservamos los datos: revisá la conexión y volvé a intentar.'); }
     const payload=await response.json();if(!response.ok || !payload.ok){const error=Error(payload.error || 'No pudimos consultar la cuenta. Volvé a intentar.');error.status=response.status;throw error;}return payload;
   }
-  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false}={}){
+  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false,canRehabilitate=false}={}){
     if(!root)return;
     let plans=[],passengers=[],ticket=0;
     const notice=(node,error)=>{node.textContent=error.message||error;node.setAttribute('role',error instanceof Error?'alert':'status');node.classList.toggle('admin-form-error',error instanceof Error);if(error.status===401)onSessionLost();};
@@ -21,7 +21,7 @@
       const [p,pax]=await Promise.all([request('/api/admin/finanzas/planes'),request('/api/google-sheets?sheet=PASAJEROS')]);
       if(!root.isConnected)return;
       plans=p.planes;passengers=pax.rows;
-    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora});return;}
+    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora,canRehabilitate});return;}
     if(initialPassenger)memory.passengerId=initialPassenger;
     const contracts = [...new Map(plans.map(plan=>[plan.contrato_id,plan.codigo_contrato])).entries()];
     root.innerHTML=`<h2>Planes, cuotas y saldos</h2><p>Configurá las condiciones acordadas y confirmá la cuenta de cada pasajero. Los cobros sin imputar reducen el saldo general; cada cuota se cancela al asignarle un pago.</p>
@@ -196,11 +196,12 @@
         result.innerHTML=`${data.baja?`<p role="status">Cuenta cerrada por baja. Saldo dado de baja: ${money(data.baja.saldo_cancelado_centavos)}. ${data.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(data.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(data.baja.devolucion_pendiente_centavos)}.</p>`:''}<dl class="admin-account-totals"><div><dt>Precio confirmado</dt><dd>${escape(money(data.cuenta.total_centavos))}</dd></div><div><dt>Cobros confirmados</dt><dd>${escape(money(data.pagado_centavos))}</dd></div><div><dt>Saldo pendiente</dt><dd data-account-balance>${escape(money(data.saldo_centavos))}</dd></div>${Number(data.saldo_favor_centavos)>0?`<div><dt>Saldo a favor</dt><dd>${escape(money(data.saldo_favor_centavos))}</dd></div>`:''}<div><dt>Cobros sin imputar</dt><dd>${escape(money(data.sin_imputar_centavos))}</dd></div></dl>
           ${data.mora?.estado === 'suspendido' ? `<p role="status"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}.</p>` : ''}
           ${data.mora?.estado === 'calendario_incompleto' ? '<p>Falta cobertura de feriados para calcular la suspensión.</p>' : ''}
-          ${data.mora?.estado === 'pendiente_rehabilitacion' ? `<form data-mora-rehabilitate class="admin-pasajeros-form">
+          ${data.mora?.estado === 'pendiente_rehabilitacion' ? (canRehabilitate ? `<form data-mora-rehabilitate class="admin-pasajeros-form">
             <p>Las cuotas vencidas están pagadas. Caja debe rehabilitar el viaje.</p>
             <fieldset><label>Motivo de rehabilitación<input name="motivo" required minlength="3" maxlength="500"></label>
             <button type="submit" class="admin-pasajeros-primary">Rehabilitar viaje</button></fieldset>
-            <p data-mora-message role="status"></p></form>` : ''}
+            <p data-mora-message role="status"></p></form>` :
+            '<p role="status">Las cuotas vencidas están pagadas. La rehabilitación queda pendiente en Caja.</p>') : ''}
           <p>Condiciones del plan, versión ${data.cuenta.plan_version}. Confirmó: ${escape(data.cuenta.actor_username)}.</p>${data.cuenta.condiciones?`<details><summary>Ver condiciones confirmadas</summary><p class="admin-account-terms">${escape(data.cuenta.condiciones)}</p></details>`:''}
           <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table admin-account-table"><caption>Cuotas del pasajero</caption><thead><tr><th>Cuota</th><th>Primer vencimiento</th><th>Importe</th><th>Segundo vencimiento</th><th>Imputado</th><th>Pendiente</th><th>Estado</th></tr></thead><tbody>${data.cuotas.map(row=>`<tr><td>${row.numero} · ${escape(row.concepto)}</td><td>${escape(row.vencimiento.split('-').reverse().join('/'))}</td><td>${escape(money(row.monto_centavos))}</td><td>${row.segundo_vencimiento ? escape(row.segundo_vencimiento.split("-").reverse().join("/")+" · "+money(row.segundo_importe_centavos)) : "Sin 2.º vencimiento"}</td><td>${escape(money(row.imputado_centavos))}</td><td>${escape(money(row.pendiente_centavos))}</td><td>${escape({pagada:'Pagada',pendiente:'Pendiente',vencida:'Vencida',cancelada:'Cancelada por baja'}[row.estado])}</td></tr>`).join('')}</tbody></table></div>
           ${canConfigureMora&&!data.baja&&data.cuotas.some(row=>row.segundo_vencimiento)?`<details>

@@ -94,6 +94,21 @@ async function seed(context){
   await widget.locator('[data-account-balance]').getByText(/100,01/).waitFor();
   assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
  });
+ await caso('Administración ve la rehabilitación pendiente sin un botón de Caja',async()=>{
+  const endpoint='**/api/admin/finanzas/pasajeros/*';
+  await page.route(endpoint,async route=>{
+   const response=await route.fetch();
+   const data=await response.json();
+   await route.fulfill({response,json:{...data,mora:{estado:'pendiente_rehabilitacion'}}});
+  },{times:1});
+  const refresh=widget.getByRole('button',{name:'Actualizar cuenta',exact:true});
+  await refresh.click();
+  const notice=widget.getByRole('status').filter({hasText:'La rehabilitación queda pendiente en Caja.'});
+  await notice.waitFor();
+  assert.equal(await widget.getByRole('button',{name:'Rehabilitar viaje'}).count(),0);
+  await refresh.click();
+  await notice.waitFor({state:'hidden'});
+ });
  await caso('La cuota inicial tiene nombre e importe propios en la cuenta confirmada',async()=>{
   const table=widget.locator('.admin-account-table');
   const initial=table.getByRole('row').filter({hasText:'Cuota inicial'});
