@@ -189,9 +189,13 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
     root.querySelector('[data-transfer-export]')?.addEventListener('click',()=>{
       const scope=[filters.get('desde')||'',filters.get('hasta')||'',
         unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];
+      const byContract=filters.has('contrato');
+      const contractScope=byContract?[csvText(contrato),filters.get('cobradoDesde')||'',filters.get('cobradoHasta')||'']:[];
+      const contractHeaders=byContract?['Contrato','Cobros desde','Cobros hasta']:[];
       downloadCsv('totales-transferencias-conciliadas.csv',[
-        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total','Estado filtrado'],
-        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos),states.find(([value])=>value===state)?.[1]||''])
+        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total','Estado filtrado',...contractHeaders],
+        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos),
+          states.find(([value])=>value===state)?.[1]||'',...contractScope])
       ]);
     });
     root.querySelector('[data-transfer-search]').onsubmit=event=>{

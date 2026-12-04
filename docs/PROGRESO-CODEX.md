@@ -1019,3 +1019,10 @@ conserva los filtros originales. Chromium registró la conciliación
 desde el formulario de Caja, comprobó que la transferencia desapareció
 de la lista pendiente y volvió al mismo informe con el total cobrado
 intacto. Pasaron 22 casos de Cuentas y 14 de Caja en PostgreSQL temporal.
+
+### Contexto del CSV de conciliaciones
+
+El CSV de totales conciliados identifica el contrato y el período
+de cobro cuando Caja se abrió con ese alcance desde Cartera. Chromium
+cotejó que el CSV contiene el contrato correcto, una sola transferencia y
+el importe exacto conciliado. Pasaron 22 casos de Cuentas y 14 de Caja.

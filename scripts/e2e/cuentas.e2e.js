@@ -542,6 +542,15 @@ async function seed(context){
   await reconciliation.getByRole('button',{name:'Guardar conciliación'}).click();
   await transfers.getByRole('status').getByText('Transferencia conciliada.',{exact:true}).waitFor();
   await transfers.getByText('No hay transferencias con esa búsqueda.',{exact:true}).waitFor();
+  await transfers.getByLabel('Estado de la transferencia').selectOption('conciliada');
+  await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
+  await transfers.getByText('Totales conciliados por cuenta',{exact:true}).click();
+  const reconciliationExport=page.waitForEvent('download');
+  await transfers.getByRole('button',{name:'Descargar totales conciliados en CSV'}).click();
+  const reconciliationCsv=fs.readFileSync(await (await reconciliationExport).path(),'utf8').split('\r\n');
+  assert.ok(reconciliationCsv[0].endsWith(';"Contrato";"Cobros desde";"Cobros hasta"'));
+  assert.ok(reconciliationCsv[1].endsWith(`;"Banco ficticio";"ARS";"1";"17,25";"Conciliada";"CUENTAS-UI-001";"${date}";"${date}"`));
+  assert.equal(reconciliationCsv.length,2);
   await transfers.getByRole('link',{name:'Volver a Cartera',exact:true}).click();
   await page.waitForURL(url=>{
    const original=new URLSearchParams(new URL(portfolioUrl).hash.split('?')[1]);
