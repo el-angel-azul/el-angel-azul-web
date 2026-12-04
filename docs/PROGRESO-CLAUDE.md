@@ -5,7 +5,8 @@ Rama: `fran/panel-comercial-operaciones`. Coordinación en
 
 ## Cola de trabajo
 
-Workflow vigente: [plan de pendientes](superpowers/plans/2026-12-04-equipo-b-pendientes.md).
+Workflow vigente: [plan de pendientes](superpowers/plans/2026-12-04-equipo-b-pendientes.md)
+y [deploy y pendientes](superpowers/plans/2026-12-04-deploy-y-pendientes.md).
 Mientras la matriz de 251 funcionalidades no esté publicada, la cola sale del
 [estructura del panel](ESTRUCTURA-PANEL.md) (submódulos pendientes) y de la
 auditoría del 04/12 contra el plan maestro.
@@ -106,3 +107,8 @@ auditoría del 04/12 contra el plan maestro.
   Atención). El destino alternativo ahora se muestra solo al perfil dueño de
   ese módulo; Atención deja de ver la unidad Tradicional, que no podía usar.
   374/374 Node, 23/23 Chrome.
+- 04/12: revisión de la rama antes del deploy (permisos, SQL con parámetros,
+  escape en pantalla, mismo origen en POST). Se corrigió `sameIds`, que
+  reordenaba la lista en cada comparación. Deploy no hecho: el conector de
+  Supabase no ve la base oficial y 0053/0054 no están confirmadas con A; pasos
+  en el workflow de deploy. 375/375 Node.
