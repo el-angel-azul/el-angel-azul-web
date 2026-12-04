@@ -263,3 +263,15 @@ autenticadas del panel. La prueba comprobó el UUID del producto en el
 contrato, su vínculo con el colegio y que no se generó un viaje duplicado.
 Las opciones de financiación y la numeración de partida todavía se
 preparan con datos ficticios. El recorrido ampliado pasó en Chrome.
+
+### Cartera y recibos del mismo pasajero
+
+Cartera distingue los saldos vigentes por contrato del intervalo de
+próximos vencimientos. El total de cuotas por vencer incluye las que
+vencen hoy y permanece estable al filtrar fechas. Los pagos sin imputar
+reducen el saldo general, mientras que cada cuota conserva su pendiente
+hasta la imputación. Chrome verificó los importes con la proyección
+mensual y el caso de un período vacío. Atención descarga el mismo recibo
+que Caja y el portal para el pasajero del circuito. Quedan 133
+funcionalidades verificadas, 21 implementadas sin verificar, 87 parciales
+y 10 faltantes. La matriz conserva sus 251 filas.

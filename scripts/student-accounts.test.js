@@ -129,6 +129,8 @@ test('cartera separa el período de cobros de los saldos y proyecciones actuales
  const outside=await (await request(path+'?desde=2025-01-01&hasta=2025-01-02')).json();
  assert.equal(outside.filas[0].cobrado,'0');
  assert.equal(outside.filas[0].saldo,report.saldo);
+ assert.equal(outside.filas[0].por_vencer,report.proyectado);
+ assert.equal(outside.filas[0].proyectado,'0');
  assert.deepEqual(outside.proyeccionMensual,[]);
  assert.deepEqual((await (await request(path+'?q=sin-coincidencias')).json()).filas,[]);
 });

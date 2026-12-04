@@ -56,3 +56,11 @@ repetir el registro no lo duplique y comprueba que conserva propuesta,
 producto, dos suscriptores y tres planes. Después vuelve a habilitar el
 mismo enlace de inscripción y recorre el alta, Caja y cierre de viaje.
 Chrome pasó la suite integrada.
+
+### Cartera y recibos
+
+Se distingue deuda vencida, total de cuotas por vencer y próximas cuotas
+del período. Los documentos de Caja, Atención y Mi viaje corresponden al
+mismo cobro y contrato individual en el recorrido integrado. Pasaron
+358 pruebas Node y las suites dirigidas Cuentas y Alta presencial. Los
+requisitos H-05, H-13, H-14 y H-15 se verificaron localmente.

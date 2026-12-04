@@ -51,15 +51,15 @@ export async function mountPortfolio(root,params) {
         <label>Hasta<input name="hasta" type="date" required value="${esc(data.hasta)}"></label>
         <button type="submit" class="admin-pasajeros-primary admin-filter-button">Filtrar</button>
       </form>
-      <p>Cobros confirmados y próximas cuotas pendientes dentro del período. Los saldos y las cuotas vencidas corresponden al ${esc(data.fecha)}.</p>
+      <p>Cobros confirmados y próximas cuotas pendientes dentro del período. Los saldos, las cuotas vencidas y el total por vencer corresponden al ${esc(data.fecha)}.</p>
       ${data.filas.some(row=>BigInt(row.sin_imputar||0)>0n)?'<p>Los cobros sin imputar ya se descontaron del saldo actual. Las cuotas conservan su importe pendiente hasta que Caja asigne el cobro.</p>':''}
-      ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+      ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cartera por contrato">
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
-        <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Próximas cuotas del período</th></tr></thead>
+        <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
         <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
-          <td>${money(row.vencido,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
+          <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}
       <h2>Refinanciaciones, devoluciones y liberados</h2>${financialEvents(data.movimientos)}`;

@@ -309,10 +309,14 @@ async function run(){
     const portalPdf=await portal.request.get(origin+portalReceiptPath);
     assert.equal(portalPdf.status(),200);
     const portalBytes=await portalPdf.body();
+    const attentionReceipt=await context.request.get(origin+'/api/admin/atencion/pasajeros/'+
+      approved.pasajero_id+'/pagos/'+receiptPath.split('/').at(-2)+'/comprobante.pdf');
+    assert.equal(attentionReceipt.status(),200);
+    const attentionBytes=await attentionReceipt.body();
     assert.equal(portalBytes.subarray(0,5).toString(),'%PDF-');
     const {PDFDocument,decodePDFRawStream}=require('pdf-lib');
     const contractLine=Buffer.from('Contrato individual: '+collecting.contrato_individual,'latin1').toString('hex').toUpperCase();
-    for(const bytes of [cashBytes,portalBytes]) {
+    for(const bytes of [cashBytes,portalBytes,attentionBytes]) {
       const pdf=await PDFDocument.load(bytes);
       const page=pdf.getPage(0);
       const streams=page.node.Contents().asArray();

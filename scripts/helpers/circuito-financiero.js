@@ -27,6 +27,16 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
   assert.equal(previous.mora.estado, 'suspendido');
   assert.equal(previous.cuotas[0].segundo_importe_centavos, '26800000');
   assert.equal(previous.cuotas[0].pendiente_centavos, '24800000');
+  const emptyPeriod = (Number(today.slice(0,4))+10) + '-01-01';
+  const reportPath = base + '/finanzas/cartera?q=66727&desde=' + emptyPeriod + '&hasta=' + emptyPeriod;
+  await call(attention, reportPath, undefined, 403);
+  const { filas: [portfolio], proyeccionMensual } = await call(admin, reportPath);
+  assert.equal(portfolio.codigo_contrato, '66727');
+  assert.ok(BigInt(portfolio.vencido) >= 24800000n);
+  assert.ok(BigInt(portfolio.por_vencer) >= 124000000n);
+  assert.equal(portfolio.proyectado, '0');
+  assert.deepEqual(proyeccionMensual, []);
+
 
   const sessionId = randomUUID();
   await call(cashier, cash + '/abrir', { id: sessionId, inicial: { ARS: '50' } });

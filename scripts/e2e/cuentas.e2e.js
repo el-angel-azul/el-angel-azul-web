@@ -107,6 +107,11 @@ async function seed(context){
   await january.waitFor({state:'hidden'});
   await forecast.getByRole('row').filter({hasText:'febrero'}).getByRole('cell',{name:'ARS 60,01',exact:true}).waitFor();
   assert.equal(await forecast.locator('tbody tr').count(),1);
+  const portfolio=page.getByRole('table',{name:'Cartera por contrato'});
+  await portfolio.getByRole('columnheader',{name:'Total por vencer'}).waitFor();
+  const contract=portfolio.getByRole('row').filter({hasText:'CUENTAS-UI-001'});
+  assert.deepEqual((await contract.getByRole('cell').allTextContents()).slice(-3),
+    ['ARS 0,00','ARS 100,01','ARS 60,01']);
   const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
   await require('../../lib/payments-ledger').create({
    id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-01-20`,
