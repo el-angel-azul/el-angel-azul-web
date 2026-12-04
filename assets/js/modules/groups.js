@@ -13,11 +13,11 @@
   }
 
   function normalizeGroup(group = {}) {
-    const nivel = group.nivel || "Secundaria";
-    const viaje = group.viaje || "Bariloche 2026";
-    const colegio = group.colegio || "Colegio pendiente";
-    const curso = group.curso || "5to";
-    const division = group.division || "A";
+    const nivel = group.nivel || "";
+    const viaje = group.viaje || "";
+    const colegio = group.colegio || "";
+    const curso = group.curso || "";
+    const division = group.division || "";
     return {
       id: group.id || groupId(nivel, viaje, colegio, curso, division),
       nombre: group.nombre || `${colegio} - ${curso} ${division} - ${viaje}`,
