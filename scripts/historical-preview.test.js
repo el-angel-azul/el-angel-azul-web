@@ -20,6 +20,17 @@ const workbook=()=>({Sheets:{
 }});
 const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFGH'[c]}${r+1}`}};
 
+test('un importe con formato de fecha se rechaza antes de procesar los cobros',()=>{
+  const input=workbook();
+  input.Sheets.PAGOS.D2={t:'d',v:new Date('2026-02-25')};
+  assert.throws(()=>preview(input,xlsx),error=>{
+    assert.equal(error.observation.celda,'D2');
+    assert.equal(error.observation.columna,'pago_monto');
+    assert.match(error.message,/El importe tiene formato de fecha/);
+    return true;
+  });
+});
+
 test('la acreditación histórica admite fecha heredada y exige cuenta y extracto completos cuando se informan',()=>{
   const input=workbook();
   input.Sheets.PAGOS[0].push('pago_fecha_acreditacion','pago_cuenta_acreditacion','pago_referencia_extracto');
@@ -114,6 +125,17 @@ test('el diagnóstico del estado grupal identifica errores de XLS y XLSX sin pub
     ]);
     assert.doesNotMatch(run.stdout,/Identidad ficticia reservada|51826-01/);
     assert.deepEqual(fs.readFileSync(source),original);
+
+    sheet.E3={t:'n',v:80,z:'yyyy-mm-dd'};
+    fs.writeFileSync(source,lib.write(book,{type:'buffer',bookType}));
+    const datedSource=fs.readFileSync(source);
+    const datedOutput=path.join(directory,extension+'-fecha.json');
+    const datedRun=spawnSync(process.execPath,[path.join(__dirname,'previsualizar-historicos.js'),source,
+      '--estado-grupal','51826','--informe',datedOutput],{encoding:'utf8',timeout:30000});
+    assert.equal(datedRun.status,1,datedRun.stderr);
+    assert.match(datedRun.stderr,/E3.*El importe tiene formato de fecha/);
+    assert.equal(JSON.parse(fs.readFileSync(datedOutput,'utf8')).estado,'entrada_invalida');
+    assert.deepEqual(fs.readFileSync(source),datedSource);
   }
 });
 

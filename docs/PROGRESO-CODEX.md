@@ -1399,3 +1399,9 @@ La lectura de XLS y XLSX exige texto para identificadores de más de
 quince dígitos, incluidas las referencias de pagos. Los ensayos con
 archivos ficticios conservaron las referencias textuales completas y
 las numéricas de quince dígitos.
+
+### Fechas en celdas de importe histórico
+
+El lector detecta fechas en columnas monetarias y registra la celda sin
+mostrar su valor. Se comprobó la hoja de cobros y el estado grupal con
+archivos ficticios XLS y XLSX. Pasaron 24 pruebas de previsualización.

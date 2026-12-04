@@ -97,6 +97,8 @@ function cellText(value) {
 }
 
 const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,paymentReferenceHeader,...bankHeaders]);
+const amountHeaders=new Set(['total_personalizado','total_viaje','cuota_monto','cuota_segundo_importe',
+  carriedCreditHeader,'pago_monto','pago_importe_recibido','pago_cotizacion']);
 
 class HistoricalInputError extends Error {
   constructor(message, location={}) {
@@ -213,11 +215,15 @@ function readHistoricalInput(file,xlsx) {
   return {Sheets};
 }
 
-function fixedCell(sheet,xlsx,name,row,column,header) {
+function fixedCell(sheet,xlsx,name,row,column,header,{amount=false}={}) {
   const address=xlsx.utils.encode_cell({r:row,c:column});
   const cell=sheet[address];
   if (cell?.f || cell?.F || cell?.t==='e') {
     throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`,
+      {hoja:name,fila:row+1,celda:address,columna:header});
+  }
+  if(amount && (cell?.t==='d' || cell?.v instanceof Date)) {
+    throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). El importe tiene formato de fecha.`,
       {hoja:name,fila:row+1,celda:address,columna:header});
   }
   return cell;
@@ -240,7 +246,7 @@ function readRows(workbook,xlsx,name) {
   return data.flatMap((values,index)=>{
     for (const [header,column] of entries) {
       const address=xlsx.utils.encode_cell({r:index+1,c:column});
-      const cell=fixedCell(sheet,xlsx,name,index+1,column,header);
+      const cell=fixedCell(sheet,xlsx,name,index+1,column,header,{amount:amountHeaders.has(header)});
       if(identifierHeaders.has(header) && cell?.t==='n') {
         if(!Number.isSafeInteger(cell.v) || cell.v<0 || cell.v>=1e15) {
           throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`,
@@ -817,7 +823,7 @@ function readGroupedStatement(workbook,xlsx,contract) {
   const columns=Object.fromEntries(Object.entries(labels).map(([field,label])=>[field,headers.indexOf(label)]));
   for(let row=1;row<rows.length;row++) {
     for(const [field,column] of Object.entries(columns)) {
-      fixedCell(sheet,xlsx,name,row,column,labels[field]);
+      fixedCell(sheet,xlsx,name,row,column,labels[field],{amount:field!=='number'});
     }
   }
   const totals={contratado:0n,pagado:0n,deuda:0n,vencido:0n};
@@ -932,7 +938,7 @@ async function main(){
       throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
-    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file),xlsx,backup),output);
+    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file,{cellDates:true}),xlsx,backup),output);
     let report=parsed.report;
     if(extra&&parsed.entries.length) {
       require('./helpers/sin-secretos');
