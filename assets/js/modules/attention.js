@@ -2,7 +2,12 @@
 (() => {
   const API='/api/admin/atencion', BASE='/admin/#/admin/atencion';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const money=(v,c='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:c}).format(Number(v||0)/100);
+  const money=(value,currency='ARS')=>{
+    const cents=BigInt(value||0);
+    const magnitude=cents<0n?-cents:cents;
+    const decimal=`${cents<0n?'-':''}${magnitude/100n}.${String(magnitude%100n).padStart(2,'0')}`;
+    return new Intl.NumberFormat('es-AR',{style:'currency',currency}).format(decimal);
+  };
   const exchangeRate = (micros, group = true) => new Intl.NumberFormat('es-AR',{
     useGrouping:group,minimumFractionDigits:2,maximumFractionDigits:6
   }).format(Number(micros)/1_000_000);

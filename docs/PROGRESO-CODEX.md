@@ -1375,3 +1375,11 @@ Auditoría muestra el nombre del informe, la revisión autorizada, las filas
 y el corte. El identificador y el operador constan en sus columnas.
 Chromium verificó el resumen de una revisión ficticia con 1.001 filas y
 que los campos internos quedan fuera del detalle. Pasaron 87 casos del panel.
+
+### Precisión de centavos en Atención
+
+La pantalla formatea los centavos como texto decimal exacto. En Chromium
+se comprobó que el total grupal conserva un centavo que se perdía con
+la conversión previa a número. Pasaron los 23 casos de Cuentas con
+PostgreSQL temporal. La prueba de interfaz usó una respuesta ficticia
+para simular un agregado por encima del rango seguro de JavaScript.

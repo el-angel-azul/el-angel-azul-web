@@ -470,6 +470,15 @@ async function seed(context){
   const invalidDate = await context.request.get(simulationEndpoint + `?fecha=${testYear}-02-30`);
   assert.equal(invalidDate.status(), 400);
   assert.deepEqual(await readFinancialCounts(), financialCounts);
+  // A consolidated total can exceed the safe integer range even when single accounts do not.
+  await page.route('**/api/admin/finanzas/contratos/*/simular-segundo-vencimiento?*',route=>route.fulfill({
+    json:{ok:true,cuotas_con_recargo:2,principal_centavos:'9007199254740993',
+      recargo_centavos:'40',pendiente_proyectado_centavos:'9007199254741033'}
+  }),{times:1});
+  await simulate.click();
+  await result.getByText(/90\.071\.992\.547\.409,93/).waitFor();
+  await result.getByText(/90\.071\.992\.547\.410,33/).waitFor();
+
 
   const updatedGroup=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
