@@ -914,3 +914,7 @@ Se integró el catálogo bancario de la rama paralela con la migración
 a totales conciliados conserva la consulta de Caja y su historial.
 Pasaron la prueba HTTP y las suites de Cuentas bancarias y Caja en
 Chrome. La migración se aplicó únicamente en entornos ficticios locales.
+
+### Alta de cuentas administrativas
+
+A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.

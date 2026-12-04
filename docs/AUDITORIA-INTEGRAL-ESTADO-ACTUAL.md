@@ -1474,3 +1474,7 @@ omisiones. Chrome con PostgreSQL temporal aprobó los cinco casos del
 grupo ficticio hasta el cierre. La demo actualizada con Excel y los
 resúmenes de reportes abre en http://localhost:54382/admin/ con datos
 ficticios.
+
+### Alta de cuentas administrativas
+
+A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.
