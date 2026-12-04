@@ -925,7 +925,7 @@ async function handleAdminAuth(req, res, url) {
     const token = crypto.randomBytes(32).toString("base64url");
     const session = {
       user: username,
-      role: user.role,
+      role: metadata?.perfil || user.role,
       label: metadata?.nombre || user.label,
       metadataVersion:metadata?.version ?? null,
       createdAt: Date.now(),
@@ -1694,7 +1694,9 @@ async function handleCommercial(req,res,url) {
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   const base='/api/admin/comercial';
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
-  const sellers=Object.keys(ADMIN_USERS).filter(user=>['admin','vendedor'].includes(ADMIN_USERS[user].role));
+  const sellers=(await adminUsers.list(configuredAdminUsers()))
+    .filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil))
+    .map(account=>account.usuario);
   try {
     const meetingPath=/^\/([a-f0-9-]{36})\/reuniones(?:\/([a-f0-9-]{36}))?$/i.exec(url.pathname.slice(base.length));
     if (meetingPath?.slice(1).some(value=>value && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)))
@@ -1966,7 +1968,7 @@ function createAppServer() {
       if(storedSession && POSTGRES_MIGRATION_ENABLED && url.pathname.startsWith('/api/')) {
         const configured=configuredAdminUser(storedSession.user);
         const metadata=configured && await adminUsers.read(storedSession.user,configured);
-        if(!metadata || !metadata.activo || metadata.version!==storedSession.metadataVersion) {
+        if(!metadata || !metadata.activo || metadata.version!==storedSession.metadataVersion || metadata.perfil!==storedSession.role) {
           adminSessions.delete(storedSession.token);
         }
       }
@@ -2059,6 +2061,7 @@ function createAppServer() {
         const configured=configuredAdminUsers();
         const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
         const cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
+          origen_perfil:account.origen_perfil || 'servidor',
           habilitada:account.configurada && account.activo!==false}));
         return json(res,200,{ok:true,base,conteos,cuentas,operacion,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',

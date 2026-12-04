@@ -19,14 +19,14 @@ export async function mount(root,{onSessionLost}={}) {
   };
   function render(message='') {
     root.innerHTML=`<div class="admin-pasajeros-table-head">
-      <p>Administrá los nombres y la habilitación de las cuentas. Las claves y los perfiles se configuran en el servidor.</p>
+      <p>Administrá los nombres, la habilitación y los perfiles de las cuentas. Las claves se configuran en el servidor.</p>
       <button type="button" class="admin-secondary-action" data-users-refresh>Actualizar cuentas</button></div>
       <p data-users-message role="status">${escape(message)}</p>
       <div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Listado de cuentas"><table class="admin-pasajeros-table admin-users-table">
         <caption class="sr-only">Cuentas del panel</caption><thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th>
         <th scope="col">Perfil</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
         <tbody>${accounts.map(account=>`<tr><th scope="row">${escape(account.usuario)}</th>
-          <td>${escape(account.nombre)}</td><td>${escape(roles[account.perfil]||account.perfil)}</td>
+          <td>${escape(account.nombre)}</td><td>${escape(roles[account.perfil]||account.perfil)}<br><small>${account.origen_perfil==='panel'?'Definido en el panel':'Configuración del servidor'}</small></td>
           <td>${account.activo&&account.configurada?'Habilitada':!account.activo?'Deshabilitada':'Pendiente de clave en el servidor'}</td>
           <td><button type="button" class="admin-secondary-action" data-user-edit="${escape(account.usuario)}" aria-label="Editar cuenta ${escape(account.usuario)}">Editar</button></td></tr>`).join('')}</tbody>
       </table></div><div data-users-form></div>`;
@@ -42,6 +42,10 @@ export async function mount(root,{onSessionLost}={}) {
       <h3>Editar cuenta ${escape(editing.usuario)}</h3>
       <p>Al guardar cambios se cierran las sesiones de esta cuenta.</p>
       <fieldset><label>Nombre<input name="nombre" value="${escape(editing.nombre)}" required minlength="2" maxlength="120" autocomplete="off"></label>
+      ${editing.usuario!=='admin'?`<label>Perfil<select name="perfil">
+        <option value="" ${editing.perfil_asignado===null?'selected':''}>Usar perfil del servidor (${escape(roles[editing.perfil_servidor]||editing.perfil_servidor)})</option>
+        ${Object.entries(roles).filter(([value])=>value!=='admin').map(([value,label])=>`<option value="${value}" ${editing.perfil_asignado===value?'selected':''}>${escape(label)}</option>`).join('')}
+      </select></label>`:''}
       <label><input name="activo" type="checkbox" ${editing.activo?'checked':''} ${editing.usuario==='admin'?'disabled':''}> Cuenta habilitada</label>
       ${editing.usuario==='admin'?'<p>Administración debe permanecer habilitada.</p>':''}
       <div class="admin-pasajeros-form-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar cuenta</button>
@@ -55,6 +59,7 @@ export async function mount(root,{onSessionLost}={}) {
       const fieldset=form.querySelector('fieldset');
       if(fieldset.disabled) return;
       const data={nombre:form.elements.nombre.value,activo:form.elements.activo.checked,version:editing.version};
+      if(form.elements.perfil) data.perfil=form.elements.perfil.value || null;
       const account=editing;
       fieldset.disabled=true;
       try {

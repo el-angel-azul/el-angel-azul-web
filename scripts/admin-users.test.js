@@ -42,7 +42,7 @@ test('solo Administración consulta y edita las seis cuentas sin publicar creden
   assert.equal(data.cuentas.find(row=>row.usuario==='agente4').configurada,false);
   assert.equal(data.cuentas.find(row=>row.usuario==='agente1').version,null);
   assert.equal(data.cuentas.find(row=>row.usuario==='agente1').nombre,'Agente 1');
-  for(const row of data.cuentas) assert.deepEqual(Object.keys(row).sort(),['usuario','nombre','perfil','configurada','activo','version'].sort());
+  for(const row of data.cuentas) assert.deepEqual(Object.keys(row).sort(),['usuario','nombre','perfil','perfil_servidor','perfil_asignado','origen_perfil','configurada','activo','version'].sort());
   for(const username of ['agente1','agente2','agente3']) {
     const cookie=await login(username);
     assert.equal((await request('/api/admin/usuarios',undefined,cookie)).status,403);
@@ -60,7 +60,7 @@ test('solo Administración consulta y edita las seis cuentas sin publicar creden
 test('editar metadatos revoca la sesión y conserva el rol del entorno, con auditoría atómica',async()=>{
   const cookie=await login('agente2');
   const before=await account('agente2');
-  const response=await save(before,{nombre:'Caja ficticia',perfil:'admin'});
+  const response=await save(before,{nombre:'Caja ficticia'});
   assert.equal(response.status,200);
   const result=await response.json();
   assert.equal(result.cambiada,true);

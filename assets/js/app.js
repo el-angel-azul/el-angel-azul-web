@@ -3332,13 +3332,13 @@
           }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
           users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-            <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Estado</th></tr></thead>
+            <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
-              <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
+              <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (!settingsView || settingsView==="usuarios") {
-            const userManagement=await import("./modules/admin-users.js?v=1");
+            const userManagement=await import("./modules/admin-users.js?v=2");
             if(!system.isConnected) return;
             await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
           }
