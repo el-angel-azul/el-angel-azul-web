@@ -1203,3 +1203,9 @@ del cálculo bajo el bloqueo del turno, Caja conserva el conteo y la
 observación, vuelve a consultar y pide confirmación. Chromium y
 PostgreSQL temporal verificaron el 409, el borrador recuperado y el
 reintento idempotente si se pierde la respuesta al cierre.
+
+El botón «Actualizar Caja» conserva el conteo y la observación del turno
+en curso antes del primer intento de cierre. Chromium verificó el
+reemplazo del formulario, la recuperación de ambos campos y el nuevo
+cálculo preliminar. La suite de alta presencial también completó de
+nuevo el viaje del mismo grupo ficticio en PostgreSQL temporal.

@@ -573,6 +573,9 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       for (const form of root.querySelectorAll('[data-cash-action]')) {
         if (form.dataset.cashAction==='/cerrar') {
           const preview=form.querySelector('[data-cash-count-preview]');
+          form.oninput=()=>{
+            closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
+          };
           form.elements.conteo.addEventListener('input',()=>{
             preview.textContent='';
             if (!form.elements.conteo.value.trim()) return;
