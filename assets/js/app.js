@@ -3305,7 +3305,7 @@
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
-              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a></article>
+              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a>${view==="reglas"?'<a href="#/admin/pagos?vista=reglas-mora">Abrir reglas de mora por contrato</a>':""}</article>
             </div>
           </section>
           <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
@@ -7366,7 +7366,7 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canRehabilitate: adminSession?.role === "caja" });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), openMoraRules: currentHashParams().get("vista") === "reglas-mora", canRehabilitate: adminSession?.role === "caja" });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');

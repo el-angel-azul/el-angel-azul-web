@@ -314,12 +314,12 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       else overdueIds.push(passenger.id);
     }
     const batches=[];
-    let paymentBatches=0;
+    const paymentBatches=[];
     db.__test.setPool({...pool,async connect(){
       const client=await pool.connect();
       return {...client,query(sql,params){
         if(sql.includes('where q.cuenta_id=any')) batches.push(params[0].length);
-        if(sql.includes('group by pm.pasajero_id')) paymentBatches++;
+        if(sql.includes('join pagos_manuales pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
         return client.query(sql,params);
       }};
     }});
@@ -329,7 +329,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       assert.equal(page.next,null);
       assert.equal(Object.hasOwn(page.rows[0],'cuenta'),false);
       assert.deepEqual(batches,[20,3]);
-      assert.equal(paymentBatches,2);
+      assert.deepEqual(paymentBatches,[20,3]);
     } finally {db.__test.setPool(pool);}
     const limited=new URLSearchParams({q:'Prueba paginación',limite:'1'});
     const firstPage=await attention.delinquencyQueue(limited,{today:'2024-06-20'});
