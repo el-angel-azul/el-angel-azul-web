@@ -1322,3 +1322,11 @@ La prueba del recuperador completo simuló 27 fichas. Un error en la
 última ficha del primer lote no interrumpió el segundo lote. El proveedor
 simulado recibió una clave estable por ficha, en el orden esperado.
 Pasaron las ocho pruebas del correo.
+
+### Regresión del grupo ficticio con la recuperación de correo integrada
+
+Chrome y PGlite aprobaron los cinco casos de la suite de alta presencial
+en 01f129e. Se repitieron la propuesta y el contrato, el anticipo, la
+imputación, el arqueo, la transferencia, la refinanciación, la baja con
+devolución, la asignación de un liberado y el cierre del mismo viaje.
+El portal conservó el acceso del tutor a su documentación y comprobante.
