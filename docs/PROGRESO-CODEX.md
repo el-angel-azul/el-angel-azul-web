@@ -1035,3 +1035,7 @@ Administración en modo local y datos ficticios. La comprobación HTTP
 cotejó los bytes del módulo de Cartera con el archivo de la revisión
 y verificó la sesión, la base local y la lectura del contrato LOCAL-001.
 La copia anterior y sus procesos permanecen disponibles.
+
+### Fecha de salida conservada por revisión de baja
+
+0076 conserva la salida programada y los días corridos desde la solicitud al preparar cada liquidación. Una prueba reprogramó el viaje entre dos revisiones y corroboró ambos valores sin reescribir el historial. Pasaron Bajas y el circuito integral en Chromium y PostgreSQL temporal, además de la restauración de una liquidación previa. La regla de cálculo comercial sigue pendiente de validación.

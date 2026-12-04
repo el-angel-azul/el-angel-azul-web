@@ -888,6 +888,11 @@
     const overdue = () => account.cuotas.filter(q=>q.estado==='vencida').reduce((sum,q)=>sum+BigInt(q.pendiente_centavos),0n);
     const currentAccount = () => account.cuenta ? dl([['Pagado',money(account.pagado_centavos)],['Saldo vigente',money(account.saldo_centavos)],['Cuotas vencidas',money(overdue())],['Saldo a favor',money(account.saldo_favor_centavos)]]) : '<p>El pasajero todavía no tiene una cuenta confirmada.</p>';
     const asDecimal = cents => cents==null ? '' : (Number(cents)/100).toFixed(2);
+    const recordedDeparture=item=>item.salida_al_preparar
+      ? `<p>Salida al preparar la revisión: ${date(item.salida_al_preparar)} · ${item.dias_hasta_salida_al_preparar>=0
+        ? `${item.dias_hasta_salida_al_preparar} días desde la solicitud hasta la salida`
+        : `Solicitud registrada ${Math.abs(item.dias_hasta_salida_al_preparar)} días después de la salida`}</p>`
+      : '';
     function liquidation(row){
       const revisions = row.liquidaciones || [];
       const previous = revisions[0];
@@ -897,6 +902,7 @@
       return `<details ${previous?'open':''}><summary>Liquidación de baja${previous?' · revisión '+previous.revision:''}</summary>
         ${previous?`<p><strong>Revisión ${previous.revision} · ${previous.aprobada_en?'Aprobada':'Borrador'}</strong> · ${date(previous.preparada_en)} · ${esc(previous.preparada_por)}</p>
           <p>Cláusula aplicable: ${esc(previous.clausula)}</p>
+          ${recordedDeparture(previous)}
           ${dl([['Valor actualizado del viaje',money(previous.valor_viaje_centavos)],['Cobrado al preparar',money(previous.cobrado_centavos)],
             ['Saldo al preparar',money(previous.saldo_centavos)],['Retención prevista',money(previous.retencion_centavos)],
             ['Devolución prevista',money(previous.devolucion_centavos)],['Cobrado sin distribuir',money(unallocatedWithdrawal(previous))]])}
@@ -917,7 +923,7 @@
           ${stale?'<p class="at-notice">La cuenta cambió desde esta revisión. Prepará una nueva antes de usar sus importes.</p>':''}
           ${revisions.length>1?`<details><summary>Revisiones anteriores</summary><ul>
             ${revisions.slice(1).map(item=>`<li>Revisión ${item.revision} · ${date(item.preparada_en)} · ${esc(item.preparada_por)}
-              <p>${esc(item.clausula)}</p><p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)} · Cobrado sin distribuir ${money(unallocatedWithdrawal(item))}</p>
+              <p>${esc(item.clausula)}</p>${recordedDeparture(item)}<p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)} · Cobrado sin distribuir ${money(unallocatedWithdrawal(item))}</p>
               ${item.aprobada_en?`<p>Autorizó: ${esc(item.autoridad)} · Registró: ${esc(item.aprobada_por)} · ${date(item.aprobada_en)}</p>${download(item)}`:'<p>Borrador</p>'}</li>`).join('')}
           </ul></details>`:''}`:''}
         ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>

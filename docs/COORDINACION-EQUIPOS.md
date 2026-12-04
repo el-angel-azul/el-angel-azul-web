@@ -392,3 +392,5 @@ apunta a main. El PR #84 sigue en borrador en db7e98f y apunta a la rama
 del #83. Ambas puntas coinciden con las revisadas localmente y no tienen
 hilos de revisión en línea. El cotejo de las adaptaciones de ambos PR y
 las cinco suites relacionadas con #83 están registrados en la auditoría.
+
+Codex reservó 0076 para registrar el contexto de fechas de las liquidaciones de baja. La migración no reconstruye fechas para liquidaciones anteriores. Verificada únicamente en PostgreSQL temporal.

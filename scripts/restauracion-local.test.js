@@ -168,8 +168,17 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     const {rows:[oldRequest]}=await pool.query(`insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por)
       values($1,$2,'escrito','Solicitud escrita ficticia previa','admin') returning *`,[oldRequestId,id]);
 
+    const {rows:[oldLiquidation]}=await pool.query(`insert into liquidaciones_baja
+      (id,solicitud_id,revision,clausula,valor_viaje_centavos,retencion_centavos,devolucion_centavos,
+       cobrado_centavos,saldo_centavos,preparada_por)
+      values($1,$2,1,'Cláusula ficticia anterior',10000,0,0,0,10000,'admin') returning *`,
+      [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
     await pool.migrate();
+    const {rows:[migratedLiquidation]}=await pool.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id]);
+    assert.deepEqual(migratedLiquidation,{
+      ...oldLiquidation,salida_al_preparar:null,dias_hasta_salida_al_preparar:null
+    });
     const {rows:[sequence]}=await pool.query("select siguiente::text,paso,temporada_grupal from numeracion_estudiantil where clave='contrato_grupal'");
     assert.deepEqual(sequence,{siguiente:'67527',paso:1,temporada_grupal:null});
     await assert.rejects(pool.query("update numeracion_estudiantil set paso=100 where clave='cliente'"),{code:'23514'});

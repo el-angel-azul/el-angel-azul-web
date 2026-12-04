@@ -142,6 +142,11 @@ async function run(){
     await approval.getByRole('checkbox').check();
     await approval.getByRole('button').click();
     await admin.locator('[data-withdrawal-final="ejecutar"]').waitFor();
+    await admin.getByText(/Salida al preparar la revisión:.*Solicitud registrada 5 días después de la salida/).waitFor();
+    await pool.query('update contingentes set fecha_salida=fecha_salida+50 where id=$1',[departure.id]);
+    await admin.reload();
+    await timing.getByText(/45 días corridos desde el registro hasta la salida/).waitFor();
+    await admin.getByText(/Salida al preparar la revisión:.*Solicitud registrada 5 días después de la salida/).waitFor();
     await draft.locator('[name=clausula]').fill('Cláusula ficticia revisada para la baja.');
     await draft.locator('[name=valorViaje]').fill('1460000,25');
     await draft.getByRole('button',{name:'Guardar borrador'}).click();
@@ -152,6 +157,11 @@ async function run(){
     await execution.getByRole('checkbox').check();
     await execution.getByRole('button').click();
     await admin.getByRole('status').filter({hasText:'Baja ejecutada.'}).waitFor();
+    await admin.getByText(/Salida al preparar la revisión:.*45 días desde la solicitud hasta la salida/).waitFor();
+    const {rows:timelines}=await pool.query(`select revision,dias_hasta_salida_al_preparar
+      from liquidaciones_baja where solicitud_id=$1 order by revision`,[request.id]);
+    assert.deepEqual(timelines,[{revision:1,dias_hasta_salida_al_preparar:-5},{revision:2,dias_hasta_salida_al_preparar:45}]);
+
 
     const after=await accounts.summary(passenger.id);
     assert.equal(after.pagado_centavos,prior.pagado_centavos);
