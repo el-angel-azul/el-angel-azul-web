@@ -568,3 +568,11 @@ filtro exacto por identificador y conserva el período. La búsqueda
 sigue disponible dentro del colegio. Chrome y PostgreSQL temporal
 comprobaron el enlace, la exclusión de un identificador ajeno y
 el regreso a todos los colegios. Pasaron los 15 casos de Cuentas.
+
+### Totales de la cartera filtrada
+
+La cartera muestra totales exactos por moneda para el conjunto filtrado.
+Se separan los cobros del período, el saldo actual, las cuotas vencidas,
+el total por vencer y las cuotas próximas del período. Chrome verificó
+los importes al combinar colegio, temporada y fechas. Pasaron los 15
+casos de Cuentas.

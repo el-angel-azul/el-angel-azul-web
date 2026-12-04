@@ -14,6 +14,21 @@ function contractLink(row,schoolLink) {
     <small>${schoolLink&&row.colegio_id?`<a href="${esc(schoolLink(row.colegio_id))}">${esc(row.colegio)}</a>`:esc(row.colegio||row.titulo)}</small>`;
 }
 
+function portfolioTotals(rows) {
+  const aggregate=new Map();
+  const amountFields=['cobrado','saldo','vencido','por_vencer','proyectado'];
+  for(const row of rows) {
+    const totals=aggregate.get(row.moneda)||{cuentas:0,con_vencidas:0};
+    totals.cuentas+=row.cuentas;
+    totals.con_vencidas+=row.con_vencidas;
+    for(const field of amountFields) totals[field]=(totals[field]||0n)+BigInt(row[field]);
+    aggregate.set(row.moneda,totals);
+  }
+  return `<tfoot>${[...aggregate].sort(([a],[b])=>a.localeCompare(b)).map(([currency,total])=>`<tr>
+    <th scope="row">Total filtrado</th><td>${esc(currency)}</td><td>${total.cuentas}</td><td>${total.con_vencidas}</td>
+    ${amountFields.map(field=>`<td>${money(total[field],currency)}</td>`).join('')}</tr>`).join('')}</tfoot>`;
+}
+
 function monthlyForecast(rows) {
   if (!rows.length) return '<p>No hay cuotas próximas pendientes en el período.</p>';
   const month=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -71,6 +86,7 @@ export async function mountPortfolio(root,params) {
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
+        ${portfolioTotals(data.filas)}
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}
       <h2>Refinanciaciones, devoluciones y liberados</h2>${financialEvents(data.movimientos)}`;

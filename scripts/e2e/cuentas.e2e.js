@@ -156,6 +156,9 @@ async function seed(context){
     ['ARS 0,00','ARS 100,01','ARS 60,01']);
   await contract.getByRole('link',{name:'Colegio de prueba cuentas',exact:true}).click();
   await page.getByText(/Colegio seleccionado · Colegio de prueba cuentas/).waitFor();
+  const filteredTotal=portfolio.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Total filtrado'})});
+  assert.deepEqual(await filteredTotal.getByRole('cell').allTextContents(),
+    ['ARS','1','0','ARS 0,00','ARS 100,01','ARS 0,00','ARS 100,01','ARS 60,01']);
   const schoolParams=new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
   assert.match(schoolParams.get('colegio'),/^[a-f0-9-]{36}$/);
   assert.equal(schoolParams.get('desde'),`${testYear}-02-01`);
