@@ -828,3 +828,10 @@ Medianas hasta el encabezado visible: Caja 4 ms, Seguimiento de mora
 33 respuestas de API sin errores y ningún error de JavaScript. La
 medición cubre la transición del panel, no la carga completa de cada
 tabla ni la latencia de Hostinger.
+
+En una segunda corrida de Chrome con la misma demo, cada cambio esperó
+una respuesta 200 de su API y la aparición del formulario de apertura,
+la tabla o estado vacío de Mora, o la lista de salidas. Las medianas de
+siete cambios por sector fueron 10,4 ms para Caja, 12,5 ms para Mora y
+11,7 ms para Operaciones. Los máximos fueron 27,3, 14,5 y 13,9 ms. Son
+corridas independientes sobre una base en memoria con pocos registros.
