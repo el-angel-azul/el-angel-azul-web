@@ -1388,3 +1388,9 @@ hasta el cierre del viaje.
 El reporte también detecta una moneda esperada que no figura en el
 desglose de diferencias. La prueba HTTP en PostgreSQL temporal verificó el
 aviso y la conservación del faltante válido en otra moneda.
+
+La aplicación histórica en copia local ahora guarda un informe de rechazo
+cuando falla el lote. Se integró el cambio de la rama de diagnósticos.
+Pasaron cinco pruebas con datos ficticios. Verificaron el rechazo del
+segundo pasajero con reversión del lote, la conservación del respaldo de
+origen y del destino preexistente, y un informe sin valores de las celdas.
