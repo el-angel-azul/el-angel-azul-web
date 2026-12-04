@@ -10,7 +10,7 @@ La web pública, el panel y el portal comparten un backend Node y una base Postg
 
 - Rama `agustin/nucleo-estudiantil`. El árbol estaba limpio al iniciar. `origin/main` y la rama local apuntaban a `c3b40e2` después de `git fetch --prune`. Última entrega: alta presencial guiada.
 - Hostinger devolvió HTTP 200 en `/`, `/admin/` y `/api/public/colegios`. `/api/google-sheets?sheet=CONFIG` devolvió 401 sin sesión. SHA-256 de `assets/js/app.js` y `assets/css/adhesion.css` idénticos al checkout. Los tiempos de una muestra fueron 0,38 s, 0,34 s, 1,29 s y 0,29 s. Son tiempos HTTP, sin medición de navegación autenticada.
-- Frontend SPA en JavaScript y CSS, rutas hash y entradas HTML separadas. Backend Node HTTP en `server.js`, módulos en `lib/`, cliente `pg`, PDFs con pdf-lib. Local usa PGlite y datos ficticios. La producción usa Supabase y Hostinger según configuración histórica. La rama de desarrollo contiene migraciones de 0001 a 0071. La consulta histórica de historial al proyecto `kfjtvazbcaypzuethxav` respondió `MCP error -32600: You do not have permission to perform this action`. Identidad efectiva del enlace de producción, migraciones aplicadas, RLS efectiva, volumen real y backups remotos siguen sin verificar.
+- Frontend SPA en JavaScript y CSS, rutas hash y entradas HTML separadas. Backend Node HTTP en `server.js`, módulos en `lib/`, cliente `pg`, PDFs con pdf-lib. Local usa PGlite y datos ficticios. La producción usa Supabase y Hostinger según configuración histórica. La rama de desarrollo contiene migraciones de 0001 a 0072. La consulta histórica de historial al proyecto `kfjtvazbcaypzuethxav` respondió `MCP error -32600: You do not have permission to perform this action`. Identidad efectiva del enlace de producción, migraciones aplicadas, RLS efectiva, volumen real y backups remotos siguen sin verificar.
 - PR abiertos por GitHub: #25, #38, #64, #70–76, #78, #80 y #82. PR integrados: #1–7, #9–24, #26–32, #34–37, #39, #63, #65–69, #77, #79 y #81.
 - `git cherry origin/main` encuentra equivalencia de parches en `agustin/ficha-medica-oficio` y `fix/migracion-supabase-segura`. Quedan commits sin equivalente en `agustin/home-carrusel-azul`, `agustin/inicio-sin-panel-fotos`, `agustin/integracion-franco-hostinger`, `agustin/publicacion-pr63`, `agustin/registro-publicacion-admin`, `feat/ficha-estabilizacion`, `feat/publica-experiencia` y las siete ramas `fran/` de ficha o tutor. Un parche distinto puede haber sido reimplementado. La lista no acredita funcionalidades ausentes. Ejemplos a comparar antes de integrar: foco al abrir ficha (#78), recorte de firma (#75), comprobante (#74) y conservación de borrador (#71).
 - Objetivo vigente: conectar las dos unidades y cerrar el circuito estudiantil manteniendo trazabilidad. Próxima tarea: reproducir y resolver las divergencias observadas de navegador y validar las reglas financieras con documentos originales.
@@ -1218,3 +1218,13 @@ junto con la restauración del respaldo ficticio. En Chrome con
 PostgreSQL temporal pasaron Alta presencial, Operaciones y Directorios.
 El mismo grupo conservó sus cuentas, el arqueo y el cierre. Los estados
 siguen en 209 verificados, 37 parciales y 5 faltantes.
+
+
+### Historial de la lista autorizada de salida
+
+La migración local 0072 adapta la tabla que propuso Franco en el PR #84.
+PostgreSQL temporal verificó que la actualización desde 0051 conserva
+los contingentes y sus datos. La tabla protege el acceso por fila,
+rechaza revisiones duplicadas y exige observación si hay pendientes.
+Las revisiones guardadas son inmutables. La ruta y el control del panel
+todavía están pendientes de integración.

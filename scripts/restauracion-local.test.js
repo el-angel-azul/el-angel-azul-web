@@ -186,14 +186,27 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     assert.deepEqual(oldExpense,{tipo:'gasto',monto_centavos:'1000'});
     const {rows:[oldDeparture]}=await pool.query('select id,activo,cerrado_at,cerrado_por from contingentes');
     assert.deepEqual(oldDeparture,{...departure,cerrado_at:null,cerrado_por:null});
+    const authorize=(listId,pending,note)=>pool.query(`insert into autorizaciones_lista_contingente
+      (id,contingente_id,revision,pasajeros,pendientes,observaciones,actor)
+      values($1,$2,1,$3::jsonb,$4,$5,'admin')`,
+      [listId,departure.id,JSON.stringify([{id,control:'requiere_revision'}]),pending,note]);
+    await assert.rejects(authorize(randomUUID(),2,'Revisar documentación'),{code:'23514'});
+    await assert.rejects(authorize(randomUUID(),1,''),{code:'23514'});
+    const listId=randomUUID();
+    await authorize(listId,1,'Revisar documentación');
+    await assert.rejects(authorize(randomUUID(),1,'Duplicado'),{code:'23505'});
+    await assert.rejects(pool.query("update autorizaciones_lista_contingente set pendientes=0 where id=$1",[listId]));
+    await assert.rejects(pool.query("delete from autorizaciones_lista_contingente where id=$1",[listId]));
     assert.ok((await attention.notes('pasajeros',id,new URLSearchParams())).rows.some(row=>row.id===note.id));
     assert.deepEqual((await attention.reminders(new URLSearchParams())).rows,[]);
     const {rows:tables}=await pool.query(`select relname,relrowsecurity from pg_class
       where oid in ('public.sucursales'::regclass,'public.atencion_recordatorios'::regclass,
-        'public.consultas_turismo'::regclass,'public.contactos_colegios'::regclass)
+        'public.consultas_turismo'::regclass,'public.contactos_colegios'::regclass,
+        'public.autorizaciones_lista_contingente'::regclass)
       order by relname`);
     assert.deepEqual(tables,[
-      {relname:'atencion_recordatorios',relrowsecurity:true},{relname:'consultas_turismo',relrowsecurity:true},
+      {relname:'atencion_recordatorios',relrowsecurity:true},{relname:'autorizaciones_lista_contingente',relrowsecurity:true},
+      {relname:'consultas_turismo',relrowsecurity:true},
       {relname:'contactos_colegios',relrowsecurity:true},{relname:'sucursales',relrowsecurity:true}
     ]);
   } finally {
