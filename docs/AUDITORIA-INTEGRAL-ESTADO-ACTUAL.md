@@ -146,16 +146,16 @@ El mapa representa relaciones operativas principales. La nulabilidad y las clave
 |---|---|---|
 | P0 condicional | Si el contrato exige cobrar el segundo importe, la deuda base puede quedar subestimada. | `lib/student-accounts.js:92–99`. Confirmar devengamiento e implementar un único asiento idempotente con pruebas multirol. |
 | P0 de verificación | Esquema, políticas y restauración remota sin cotejar. | Error de permisos de Supabase. Conseguir inspección autorizada de metadatos y ensayo de restauración en copia ficticia. |
-| P1 | Circuito de anulación en Caja no terminó en navegador. | `scripts/e2e/caja.e2e.js:171`. Reproducir y distinguir selector obsoleto de bloqueo real con captura y respuesta de API. |
+| Verificado en local | Anulación en Caja y conservación del historial. | La suite de Caja y la regresión del grupo ficticio verificaron cobros, reversión y arqueo. |
 | P1 | Suspensión y pérdida contractual ambiguas. | 0028, 0050 y reglas informadas. Confirmar ambas transiciones con Gerencia y probar deuda, reserva y viaje. |
-| P1 | El resumen filtrado de Operaciones devolvió cero celdas en el escenario esperado. | La suite falla en `scripts/e2e/operaciones.e2e.js:60`. Reproducir el filtro con carga terminada y cotejar el agregado antes de habilitar el control previo. |
+| Verificado en local | Resumen filtrado de Operaciones y cierre del viaje. | La suite de Operaciones verificó el resumen por destino y colegio. La prueba integral llegó al cierre del mismo contingente. |
 | P2 | Alta guiada y Configuración tienen pruebas desalineadas con el recorrido visible. | Selectores de plan y “Consultar auditoría” en las suites. Rehacer las comprobaciones a través del menú y validar la ruta efectiva. |
 | P2 | Histórico, cierres operativos y secciones de configuración incompletos. | Matriz Q/N/A y pendientes sin ruta. Validar fuentes originales y construir los tramos faltantes una vez confirmados. |
 | P3 | Rendimiento de navegación sin línea base autenticada. | Solo muestra inicial HTTP. Medir latencias por pantalla y solicitudes repetidas con datos ficticios comparables. |
 
 ## 14. Funciones faltantes
 
-La [matriz](AUDITORIA-MATRIZ.md) registra una fila por requisito. Abarca el cierre integral de viajes, las pantallas de Configuración sin ruta, Consultas y reporte de Reservas en Tradicional, la pérdida del plan según contrato, la incorporación histórica y automatizaciones que requieren reglas y pruebas adicionales.
+La [matriz](AUDITORIA-MATRIZ.md) registra una fila por requisito. Los cinco requisitos sin implementar son reapertura autorizada de Caja, pérdida del precio congelado, pérdida de reserva, automatización de recargos y automatización de Caja. Los requisitos parciales siguen detallados en la matriz. El cierre integral de viajes, Consultas y el reporte de Reservas cuentan con pruebas locales registradas en esta auditoría.
 
 ## 15. Plan de finalización
 
