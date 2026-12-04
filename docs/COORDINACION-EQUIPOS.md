@@ -1,0 +1,71 @@
+# Coordinación entre equipos
+
+Registro compartido del desarrollo en paralelo. Cada equipo edita solo su
+columna o sus filas. Si un cambio afecta al otro equipo, se anota en
+«Cambios que afectan al otro equipo» antes de mergear.
+
+## Equipos y alcance
+
+| Equipo | Persona / agente | Alcance principal | Progreso |
+|---|---|---|---|
+| A | Agustín / Codex | Núcleo contractual, administrativo y financiero: contratos, suscriptores, numeración, adhesiones, pasajeros, financiación, cuotas, chequeras, cobranzas, caja, conciliación, mora, refinanciación, bajas, liberados, migración financiera | [PROGRESO-CODEX.md](PROGRESO-CODEX.md) |
+| B | Franco / Claude Code | Panel, menú y navegación, unidades de negocio, dashboard, comercial (colegios, reuniones, vendedores, oportunidades, propuestas, productos), destinos y temporadas, turismo tradicional, operaciones (calendario, contingentes, transporte, hotelería, coordinadores, itinerarios, documentación, control previo, cierre), portal del tutor, reportes, buscador global, diseño y pruebas de navegador | [PROGRESO-CLAUDE.md](PROGRESO-CLAUDE.md) |
+
+Compartido, con responsable por archivo antes de tocarlo: base de datos,
+autenticación, usuarios, roles y permisos, configuración, auditoría,
+servicios y componentes comunes, contratos de API, automatizaciones,
+seguridad, integración y pruebas integrales.
+
+## Bloqueos abiertos
+
+| Fecha | Equipo | Bloqueo | Necesita |
+|---|---|---|---|
+| 04/12 | B | La matriz de 251 funcionalidades (`docs/AUDITORIA-MATRIZ.md`, `docs/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md`, `docs/TAREAS-AUDITORIA.md`), la migración 0052, el cierre del viaje y el grupo ficticio completo no están en ninguna rama publicada | Que A publique su rama de trabajo para asignar responsable a cada funcionalidad. Mientras tanto B toma solo tareas de su alcance sin migraciones |
+
+## Ramas y PR activos
+
+| Equipo | Rama | PR | Contenido |
+|---|---|---|---|
+| B | `fran/e2e-suites-rotas` | #83 | Arregla las 5 suites de navegador rotas en main (22/22) |
+| B | `fran/panel-comercial-operaciones` | — | Trabajo del equipo B. Parte de la rama del #83 |
+| A | `codex/nucleo-contractual-financiero` | — | Propuesta; a confirmar por A |
+
+## Migraciones reservadas
+
+Última migración publicada en main: `0051_reservas_y_proveedores_turismo.sql`.
+
+| Número | Equipo | Tema | Estado |
+|---|---|---|---|
+| 0052 | A | Sin publicar (mencionada en el plan de desarrollo paralelo) | Reservada por A |
+
+B reserva números en esta tabla antes de crear una migración y no usa uno
+ya anotado.
+
+## Archivos compartidos y responsable
+
+| Archivo | Responsable principal | Regla |
+|---|---|---|
+| `server.js` | Compartido | Agregar rutas en bloques propios; no reordenar ni reformatear rutas del otro equipo |
+| `assets/js/app.js` | Compartido | Cambios mínimos; la lógica nueva va en `assets/js/modules/` |
+| `supabase/migrations/` | A (financieras y contractuales), B (comercial y operaciones) | Reservar número arriba |
+| `lib/academic.js`, `assets/js/modules/academic.js` | B | Operaciones y calendario |
+| `assets/js/modules/admin-navigation.js` | B | Menú y unidades |
+| `lib/student-*.js`, `lib/cash-register.js`, `lib/payments-ledger.js` | A | B solo consume |
+| `scripts/e2e/` | Cada suite pertenece al equipo del módulo que prueba | Al cambiar una interfaz, actualizar su suite en el mismo PR |
+
+## Contratos de integración
+
+B no calcula saldos, mora, liberados ni habilitación financiera: consume lo
+que A expone. Mientras A publica sus servicios, B usa los existentes:
+
+| Dato | Servicio actual | Consumido por B en |
+|---|---|---|
+| Estado de habilitación para viajar | `departureControl` en `lib/academic.js` (lee el estado del pasajero) | Control previo al viaje |
+| Saldos y cartera | `/api/admin/...` de cartera (A) | Reportes financieros |
+
+## Cambios que afectan al otro equipo
+
+| Fecha | Equipo | Cambio | Impacto |
+|---|---|---|---|
+| 04/12 | B | #83: horas del panel con `hourCycle:'h23'` en 8 módulos (incluye Caja y Atención) y guarda en `frontend-regression.test.js` | Formateadores nuevos con `timeStyle` deben fijar `hourCycle` |
+| 04/12 | B | #83: suites `caja`, `bajas`, `alta-presencial` actualizadas a la interfaz actual | Al cambiar esas pantallas, actualizar la suite en el mismo PR |
