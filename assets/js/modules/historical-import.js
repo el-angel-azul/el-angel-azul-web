@@ -88,7 +88,7 @@ export async function mountHistoricalImport(root) {
       </div><p>Podés elegir un Excel o los cuatro CSV de la plantilla. Cada archivo admite hasta 8 MiB y la copia hasta 16 MiB.</p>
       <p>Si dejás la copia vacía, se toma una instantánea de la demo local. Para reintentar, elegí la copia descargada y conservá el lote y la planilla.</p>
       <p>El contrato, grupo, viaje y plan deben existir. El total y calendario deben coincidir con la planilla.</p>
-      <label><input name="crearPasajeros" type="checkbox"> Crear pasajeros faltantes solo en la copia del ensayo</label>
+      <label class="admin-import-optin"><input name="crearPasajeros" type="checkbox"><span>Crear pasajeros faltantes solo en la copia del ensayo</span></label>
       <p>Dejalo desmarcado para exigir pasajeros existentes. Para crear uno, completá nombre, estado activo, plan_id y pasajero_numeracion = sin_numeracion en la plantilla. El apellido se conserva tal como lo informás. No se generan números comerciales ni se modifican identidades existentes.</p>
       <div class="admin-payment-actions"><button type="submit" class="admin-primary-action">Ensayar en una copia</button></div>
     </fieldset></form><p data-import-status role="status"></p><div data-import-results></div><section data-import-success hidden></section>`;
