@@ -1267,3 +1267,10 @@ tras actualizar el formulario usa el estado del elemento y evita
 evaluar código incompatible con la política de contenido. Pasaron
 ambas suites localmente con la misma configuración de datos en
 memoria que usa GitHub.
+
+El segundo navegador de GitHub aprobó Cuentas bancarias y llegó al
+informe de cierres en Caja. La API devolvió el retiro esperado, pero
+la prueba agotó la espera del encabezado de retiros. El informe
+declara el alcance de los encabezados y la prueba verifica el texto
+visible dentro de la tabla nombrada, además del importe exacto en CSV.
+La suite de Caja pasó localmente.

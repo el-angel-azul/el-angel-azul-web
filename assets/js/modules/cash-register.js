@@ -369,7 +369,7 @@ function closedSummary(rows) {
   if (!rows.length) return '';
   return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
     <caption>Totales de los cierres del período</caption>
-    <thead><tr><th>Moneda</th><th>Medio</th><th>Ingresos</th><th>Egresos</th><th>De los cuales, retiros</th><th>Devoluciones</th></tr></thead>
+    <thead><tr><th scope="col">Moneda</th><th scope="col">Medio</th><th scope="col">Ingresos</th><th scope="col">Egresos</th><th scope="col">De los cuales, retiros</th><th scope="col">Devoluciones</th></tr></thead>
     <tbody>${rows.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${escape(means[row.medio] || row.medio)}</td>
       <td>${amount(row.ingresos)}</td><td>${amount(row.egresos)}</td><td>${amount(row.retiros ?? 0)}</td><td>${amount(row.devoluciones)}</td></tr>`).join('')}</tbody>
   </table></div>`;

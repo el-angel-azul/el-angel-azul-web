@@ -422,7 +422,13 @@ async function run() {
     const expensesARS=currentDay.resumen.find(row=>row.moneda==='ARS'&&row.medio==='efectivo');
     assert.equal(expensesARS.egresos,'3000');
     assert.equal(expensesARS.retiros,'3000');
-    await desk.getByRole('columnheader',{name:'De los cuales, retiros'}).waitFor();
+    const summaryTable=cashHistory.getByRole('table',{name:'Totales de los cierres del período',exact:true});
+    try {
+      await summaryTable.getByText('De los cuales, retiros',{exact:true}).waitFor();
+    } catch(error) {
+      console.error('Resultado visible del historial de cierres:',await cashHistory.locator('[data-cash-history-results]').innerText());
+      throw error;
+    }
     const exportPromise=page.waitForEvent('download');
     await desk.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
     const exported=await exportPromise;
