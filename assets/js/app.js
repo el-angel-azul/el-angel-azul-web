@@ -9423,7 +9423,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           const directoryView = currentHashParams().get("vista");
-          if ((path === "/admin/comercial" && directoryView === "productos") ||
+          if ((path === "/admin/comercial" && ["productos","contactos"].includes(directoryView)) ||
               (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros","inicio"].includes(directoryView))) {
             const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);

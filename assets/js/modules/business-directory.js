@@ -34,6 +34,14 @@ const modules = {
       ['confirmadas','Plazas confirmadas'],['pendientes','Plazas pendientes'],['disponibles','Plazas restantes']],
     states:['a_confirmar','disponible','sin_cupo','fuera_catalogo']
   },
+  contactos: {
+    title:'Contactos de colegios',item:'contacto',path:'/admin/comercial',
+    intro:'Consultá los referentes por colegio y sus datos de contacto.',
+    fields:[['colegio_id','Colegio','school',true],['nombre','Nombre del referente',150,true],['cargo','Cargo',100],
+      ['telefono','Teléfono','tel'],['email','Correo','email']],
+    columns:[['nombre','Referente'],['colegio','Colegio'],['cargo','Cargo'],['telefono','Teléfono'],['email','Correo']],
+    states:['activo','inactivo']
+  },
   productos: {
     title:'Productos estudiantiles', item:'producto', path:'/admin/comercial',
     intro:'Consultá y administrá los viajes que usan los contratos y contingentes estudiantiles.',
@@ -82,9 +90,9 @@ function field([key,label,type,required], row, packages) {
   const value = row?.[key] ?? (key==='plazas'?1:'');
   const attributes = `name="${key}" ${required?'required':''}`;
   let control;
-  if (type==='package') {
-    const previous = row && value && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:row.paquete+' (inactivo)'}] : [];
-    control = `<select ${attributes}>${option('',required?'Elegí un paquete':'Sin paquete definido',value)}${[...previous,...packages].map(pack=>option(pack.id,pack.titulo,value)).join('')}</select>`;
+  if (type==='package'||type==='school') {
+    const previous = row && value && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:(type==='school'?row.colegio:row.paquete)+' (inactivo)'}] : [];
+    control = `<select ${attributes}>${option('',type==='school'?'Elegí un colegio':required?'Elegí un paquete':'Sin paquete definido',value)}${[...previous,...packages].map(pack=>option(pack.id,pack.titulo,value)).join('')}</select>`;
   } else if (type==='notes') {
     control = `<textarea ${attributes} maxlength="1000" rows="3">${esc(value)}</textarea>`;
   } else {

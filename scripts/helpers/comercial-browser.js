@@ -143,6 +143,33 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   assert.match(csv,/"66727";"[^"]+";"agente3";"2027"/);
   assert.equal(csv.split('\r\n').length,2);
   assert.match(seller.url(),/colegio=/);
+  await admin.goto(origin+'/admin/#/admin/comercial');
+  await admin.getByRole('link',{name:'Contactos de colegios'}).click();
+  const directory=admin.locator('[data-business-directory]');
+  await directory.getByRole('button',{name:'Crear contacto'}).click();
+  const contact=directory.locator('[data-directory-form]');
+  await contact.getByLabel('Colegio').selectOption(selectedSchool);
+  await contact.getByLabel('Nombre del referente').fill('Referente escolar ficticio');
+  await contact.getByLabel('Cargo').fill('Secretaría');
+  await contact.getByLabel('Teléfono').fill('3794000042');
+  await contact.getByRole('button',{name:'Guardar',exact:true}).click();
+  await directory.getByText('Cambios guardados.',{exact:true}).waitFor();
+  await directory.getByRole('button',{name:'Editar Referente escolar ficticio'}).click();
+  await contact.getByLabel('Correo').fill('referente@example.com');
+  await contact.getByRole('button',{name:'Guardar',exact:true}).click();
+  await directory.getByText('referente@example.com',{exact:true}).waitFor();
+
+  const {rows:[otherSchool]}=await pool.query("insert into colegios(nombre) values ('Otro colegio de contactos ficticio') returning id");
+  await pool.query(`insert into contactos_colegios(id,colegio_id,nombre,email,estado)
+    values(gen_random_uuid(),$1,'Referente de otra cartera','otro@example.com','activo')`,[otherSchool.id]);
+  await seller.goto(origin+'/admin/#/admin/comercial?vista=contactos');
+  const sellerDirectory=seller.locator('[data-business-directory]');
+  await sellerDirectory.getByText('Referente escolar ficticio',{exact:true}).waitFor();
+  assert.equal(await sellerDirectory.getByText('Referente de otra cartera',{exact:true}).count(),0);
+  assert.equal(await sellerDirectory.getByRole('button',{name:/Crear|Editar/}).count(),0);
+  const refused=await seller.context().request.post(origin+'/api/admin/comercial/contactos',{headers:{Origin:origin},data:{}});
+  assert.equal(refused.status(),403);
+  console.log('ok | Comercial consulta los referentes del colegio dentro de la cartera asignada');
   assert.deepEqual(errors, []);
   console.log('ok | El cierre conserva el vínculo entre contrato y propuesta y aparece en reportes');
 }

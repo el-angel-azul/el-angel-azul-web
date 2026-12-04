@@ -254,7 +254,7 @@ export async function mountCommercial(root,renderShell) {
   const view=params.get('vista')||'';
   const titles={reuniones:'Reuniones informativas',propuestas:'Propuestas comerciales'};
   const {rows,next,vendedores}=await request('?'+new URLSearchParams({q,estado:state,offset}));
-  if (!show(`<div class="at-page-head"><h1>${escape(Object.hasOwn(titles,view)?titles[view]:'Comercial estudiantil')}</h1><a class="at-button at-secondary" href="${link({vista:'reportes'})}">Reportes comerciales</a></div>
+  if (!show(`<div class="at-page-head"><h1>${escape(Object.hasOwn(titles,view)?titles[view]:'Comercial estudiantil')}</h1><div class="at-actions"><a class="at-button at-secondary" href="${link({vista:'contactos'})}">Contactos de colegios</a><a class="at-button at-secondary" href="${link({vista:'reportes'})}">Reportes comerciales</a></div></div>
     <details class="at-section" data-meeting-agenda ${view==='reuniones'?'open':''}><summary>Agenda de reuniones</summary>
       <div data-meeting-agenda-content></div>
     </details>

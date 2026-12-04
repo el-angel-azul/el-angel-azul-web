@@ -853,3 +853,9 @@ El grupo ficticio permitió verificar en Chrome con PostgreSQL temporal que las 
 Inicio estudiantil abre la conciliación con los filtros de transferencias estudiantiles pendientes. El enlace de devoluciones dirige a esa sección de Caja y Próximas salidas conserva su vista al navegar. Chrome verificó el filtro, el cambio de estado tras conciliar y la consulta del tablero tradicional desde el selector de unidad. Las dos suites de navegador aprobaron.
 
 199 verificados, 47 parciales y 5 faltantes.
+
+### Contactos de colegios en Comercial
+
+La migración local 0069 vincula referentes al colegio del padrón. Se adoptó edición por Administración y consulta de Ventas limitada a colegios de su cartera. Chrome verificó alta, edición y exclusión de un contacto de otra cartera. El grupo ficticio volvió a completar el circuito en PostgreSQL temporal hasta el cierre del viaje.
+
+200 verificados, 46 parciales y 5 faltantes.
