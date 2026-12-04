@@ -119,7 +119,7 @@ export async function mountPortfolio(root,params) {
             status.textContent='Exportación preparada.';
           }
         } catch(error) {
-          if(button.isConnected) status.textContent=error.message;
+          if(button.isConnected) status.textContent=error instanceof TypeError?'No pudimos completar la consulta. Revisá la conexión.':error.message;
         } finally {
           button.disabled=false;
         }
@@ -172,7 +172,16 @@ export async function mountPortfolio(root,params) {
     if(root.isConnected) {
       const status=root.querySelector('[role=status]');
       status.setAttribute('role','alert');
-      status.textContent=error.message;
+      status.textContent=error instanceof TypeError?'No pudimos completar la consulta. Revisá la conexión.':error.message;
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.className='admin-secondary-action';
+      retry.textContent='Reintentar consulta';
+      retry.onclick=()=>void mountPortfolio(root,filters);
+      const reset=document.createElement('a');
+      reset.href=route+'?informe=cartera';
+      reset.textContent='Restablecer filtros';
+      status.after(retry,' ',reset);
     }
   }
 }

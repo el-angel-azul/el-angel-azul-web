@@ -940,3 +940,7 @@ A-09 conserva la verificación de la base, los conteos y las reglas cuando falla
 ### Vencimientos mensuales exportables
 
 P-03 permite descargar los próximos vencimientos por mes y moneda con los filtros vigentes de Cartera. La exportación registra operador, período y número de filas en Auditoría. Chromium y PostgreSQL temporal aprobaron los 18 casos de Cuentas, incluido el cotejo del importe exacto, el período y la cantidad de filas de la descarga.
+
+### Recuperación de Cartera
+
+P-03 recupera fallas de consulta con los filtros vigentes. Los enlaces con períodos inválidos ofrecen restablecerlos. Chromium y PostgreSQL temporal aprobaron 19 casos de Cuentas, incluida la recuperación de la consulta y el reintento de la descarga mensual con trazabilidad en Auditoría.

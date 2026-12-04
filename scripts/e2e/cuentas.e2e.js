@@ -179,6 +179,28 @@ async function seed(context){
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
   await page.setViewportSize({width,height:960});await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const geometry=await widget.evaluate(node=>({pageOverflow:document.documentElement.scrollWidth>innerWidth+1,small:[...node.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).length,cut:[...node.querySelectorAll('input,select')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1);}).map(n=>n.name)}));assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));assert.equal(geometry.small,0,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await widget.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cuentas-'+width+'.png')});}
  });
+ await caso('La cartera recupera la consulta sin perder los filtros',async()=>{
+  const filtered=base+'/admin/#/admin/pagos?'+new URLSearchParams({
+   informe:'cartera',q:'CUENTAS-UI-001',desde:`${testYear}-02-01`,hasta:`${testYear}-02-28`
+  });
+  const endpoint='**/api/admin/finanzas/cartera?*';
+  await page.route(endpoint,request=>request.abort());
+  try {
+   await page.goto(filtered);
+   await page.getByRole('button',{name:'Reintentar consulta'}).waitFor();
+   await page.getByRole('alert').filter({hasText:'No pudimos completar la consulta. Revisá la conexión.'}).waitFor();
+  } finally {
+   await page.unroute(endpoint);
+  }
+  await page.getByRole('button',{name:'Reintentar consulta'}).click();
+  await page.getByRole('table',{name:'Próximos vencimientos por mes'}).getByText('ARS 60,01').waitFor();
+  assert.equal(page.url(),filtered);
+  await page.goto(filtered.replace(`desde=${testYear}-02-01`,`desde=${testYear}-03-01`));
+  await page.getByRole('alert').getByText('Revisá el período y el filtro del reporte.').waitFor();
+  await page.getByRole('link',{name:'Restablecer filtros'}).click();
+  await page.getByRole('button',{name:'Filtrar',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Contrato, colegio o destino').inputValue(),'');
+ });
  await caso('La cartera desglosa próximos vencimientos por mes y respeta el período',async()=>{
   await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
    informe:'cartera',q:'CUENTAS-UI-001',desde:`${testYear}-01-01`,hasta:`${testYear}-02-28`
@@ -298,6 +320,15 @@ async function seed(context){
   assert.ok(portfolio.includes(`"CUENTAS-UI-001";"'=1+1; ""ficticio"""`));
   assert.ok(portfolio.includes('"85,01";"0,00";"0,00";"85,01";"60,01"'));
   assert.ok(portfolio.includes(`"${testYear}-02-01";"${testYear}-02-28"`));
+  const interruptedExport='**/api/admin/finanzas/cartera?*exportar=vencimientos';
+  await page.route(interruptedExport,request=>request.abort());
+  try {
+   await page.getByRole('button',{name:'Exportar próximos vencimientos en CSV',exact:true}).click();
+   await page.getByRole('status').filter({hasText:'No pudimos completar la consulta. Revisá la conexión.'}).waitFor();
+   assert.equal(await page.getByLabel('Desde',{exact:true}).inputValue(),`${testYear}-02-01`);
+  } finally {
+   await page.unroute(interruptedExport);
+  }
   const forecast=await exportCsv('Exportar próximos vencimientos en CSV','vencimientos-cartera-estudiantil.csv');
   assert.ok(forecast.includes('"Mes";"Moneda";"Cuotas";"Pendiente"'));
   assert.ok(forecast.includes(`"${testYear}-02-01";"${testYear}-02-28";"${testYear}-02";"ARS";"1";"60,01"`));
