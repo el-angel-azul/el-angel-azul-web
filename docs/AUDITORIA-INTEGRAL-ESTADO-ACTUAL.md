@@ -1183,3 +1183,29 @@ salidas con datos registrados y permiten listar las que todavía no los
 tienen. El cálculo reconoce los datos estructurados y el texto de las
 revisiones anteriores. Chrome con PostgreSQL temporal comprobó los tres
 filtros y el regreso desde la ficha logística.
+
+
+### Correcciones locales con agentes aislados
+
+Tres agentes trabajaron desde el commit común aa041e5 en ramas y worktrees
+separados. Se revisaron sus commits antes de incorporarlos a desarrollo.
+Se conservaron los cambios simultáneos presentes en la copia de integración.
+
+- Comercial y Liberados admiten los contratos estudiantiles de viajes mixtos.
+  Las pruebas rechazan el vínculo de un contrato de turismo tradicional y
+  conservan las reglas explícitas del contrato para calcular Liberados.
+- El menú asigna las rutas alternativas al perfil correspondiente. Chrome
+  verificó Atención y Caja con los enlaces de sus áreas y sin errores JavaScript.
+- Caja recupera créditos confirmados disponibles aunque el cobro quede fuera
+  de los cien últimos movimientos. La prueba HTTP cubre reparto parcial,
+  reintento, cuota ajena, agotamiento, anulación y refinanciación. PGlite,
+  PostgreSQL temporal y Chrome verificaron el caso. La suite de Caja aprobó
+  doce comprobaciones en Chrome.
+- La cuenta grupal histórica detecta fórmulas y errores de Excel antes de
+  usar sus resultados. El diagnóstico indica hoja, fila y celda. Las pruebas
+  con XLS y XLSX ficticios conservaron intacta la fuente.
+
+Los 251 requisitos originales se conservan en el mismo orden. La matriz
+mantiene 209 verificados, 37 parciales y 5 faltantes. Estas correcciones
+amplían la evidencia de circuitos existentes. Las reglas comerciales y la
+aceptación de los históricos continúan pendientes.

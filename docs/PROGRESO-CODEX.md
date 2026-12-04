@@ -749,3 +749,29 @@ La corrida de Chrome aprobó 20 suites. El panel se repitió con la biblioteca d
 ### Regresión después de numeración, cotejo y avisos de Atención
 
 Aprobaron 373 pruebas generales con PostgreSQL temporal y la biblioteca local de Excel. La corrida de Chrome aprobó 21 suites y encontró una lectura durante el redibujado del reporte de Operaciones. La prueba ahora espera la fila filtrada y lee sus tres celdas juntas. Operaciones aprobó al repetirse en PostgreSQL temporal, por lo que las 22 suites tienen una ejecución aprobada en esta etapa. La restauración ampliada también aprobó por separado. Los 209 requisitos verificados, 37 parciales y 5 faltantes siguen registrados en la matriz.
+
+
+### Correcciones locales con agentes aislados
+
+Tres agentes trabajaron desde el commit común aa041e5 en ramas y worktrees
+separados. Se revisaron sus commits antes de incorporarlos a desarrollo.
+Se conservaron los cambios simultáneos presentes en la copia de integración.
+
+- Comercial y Liberados admiten los contratos estudiantiles de viajes mixtos.
+  Las pruebas rechazan el vínculo de un contrato de turismo tradicional y
+  conservan las reglas explícitas del contrato para calcular Liberados.
+- El menú asigna las rutas alternativas al perfil correspondiente. Chrome
+  verificó Atención y Caja con los enlaces de sus áreas y sin errores JavaScript.
+- Caja recupera créditos confirmados disponibles aunque el cobro quede fuera
+  de los cien últimos movimientos. La prueba HTTP cubre reparto parcial,
+  reintento, cuota ajena, agotamiento, anulación y refinanciación. PGlite,
+  PostgreSQL temporal y Chrome verificaron el caso. La suite de Caja aprobó
+  doce comprobaciones en Chrome.
+- La cuenta grupal histórica detecta fórmulas y errores de Excel antes de
+  usar sus resultados. El diagnóstico indica hoja, fila y celda. Las pruebas
+  con XLS y XLSX ficticios conservaron intacta la fuente.
+
+Los 251 requisitos originales se conservan en el mismo orden. La matriz
+mantiene 209 verificados, 37 parciales y 5 faltantes. Estas correcciones
+amplían la evidencia de circuitos existentes. Las reglas comerciales y la
+aceptación de los históricos continúan pendientes.
