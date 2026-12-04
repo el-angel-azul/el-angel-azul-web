@@ -46,6 +46,9 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     await pool.query("update pasajeros set estado='pendiente' where id=$1",[pax[1]]);
     assert.equal((await attention.overview()).cuentas_con_vencidas,1);
     await pool.query("update pasajeros set estado='activo' where id=$1",[pax[1]]);
+    const withoutCalendar=await delinquency.calendarOverview(contract.id);
+    assert.equal(withoutCalendar.vencido_mas_antiguo_sin_cobertura,'2024-06-03');
+    assert.equal(withoutCalendar.proximo_vencimiento_sin_cobertura,null);
     const beforePolicy=(await inspectDeparture()).find(row=>row.id===pax[0]);
     assert.equal(beforePolicy.control,'requiere_revision');
     assert.equal(beforePolicy.estado_financiero,'sin_regla');
@@ -53,6 +56,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(beforePolicy.motivos_control.includes('caja'),false);
     const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
     await delinquency.configure(contract.id,settings,'admin');
+    assert.equal((await delinquency.calendarOverview(contract.id)).vencido_mas_antiguo_sin_cobertura,null);
     await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);
     const warning=(await accounts.summary(pax[0],'2024-06-18')).mora;
     assert.equal(warning.estado,'cuotas_vencidas');

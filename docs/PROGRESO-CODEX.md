@@ -441,3 +441,12 @@ requiere intervención indica «Rehabilitación pendiente de Caja».
 Chrome y PostgreSQL temporal verificaron el pago de la cuota vencida,
 el cambio de estado y la reversión del cobro ficticio. Se amplió la
 evidencia de J-08; los avisos automáticos siguen pendientes.
+
+### Cobertura del calendario de mora
+
+La configuración por contrato identifica por separado el vencimiento
+impago más antiguo sin cobertura y el próximo vencimiento sin cobertura.
+PostgreSQL temporal comprobó que guardar la regla elimina el aviso cuando
+cubre el plazo. Pasaron los 15 casos de Cuentas en Chrome y las dos pruebas
+de mora. J-11 queda verificado. La matriz registra 169 verificados, 76
+parciales y 6 faltantes. Quedan por confirmar los calendarios reales.

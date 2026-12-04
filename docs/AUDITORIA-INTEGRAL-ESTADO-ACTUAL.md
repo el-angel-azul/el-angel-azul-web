@@ -585,3 +585,12 @@ cuenta usa la versión autorizada después de cambiar el catálogo, y que un
 nuevo cobro exige revisar la autorización. K-04 queda verificado. K-09
 conserva pendiente el requisito documental definitivo. La matriz registra
 168 verificados, 77 parciales y 6 faltantes.
+
+### Cobertura del calendario de mora
+
+La configuración por contrato identifica por separado el vencimiento
+impago más antiguo sin cobertura y el próximo vencimiento sin cobertura.
+PostgreSQL temporal comprobó que guardar la regla elimina el aviso cuando
+cubre el plazo. Pasaron los 15 casos de Cuentas en Chrome y las dos pruebas
+de mora. J-11 queda verificado. La matriz registra 169 verificados, 76
+parciales y 6 faltantes. Quedan por confirmar los calendarios reales.
