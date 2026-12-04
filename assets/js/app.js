@@ -2776,6 +2776,7 @@
       function adminContratoFromGroup(group = {}, now = "") {
         return {
           id: adminContratoId(group),
+          borradorGrupo: true,
           codigo_contrato: adminContratoCodigo(group),
           colegio_id: adminColegioId(group),
           colegio_nombre: group.colegio || "",
@@ -2947,6 +2948,7 @@
         return adminContratosDemo.map((contract) => ({
           id: contract.id || "",
           codigo_contrato: contract.codigo_contrato || contract.codigoContrato || "",
+          ...(contract.generar_codigo === "1" ? { generar_codigo:"1" } : {}),
           colegio_id: contract.colegio_id || contract.colegioId || "",
           colegio_nombre: contract.colegio_nombre || contract.colegioNombre || "",
           grupo_id: contract.grupo_id || contract.grupoId || "",
@@ -5906,8 +5908,11 @@ ${renderTutorReviewForm(tutor)}
               <form class="admin-contrato-form" data-admin-contrato-edit-form>
                 <label>
                   <span>Código de contrato</span>
-                  <input name="codigo_contrato" value="${escapeHtml(contract.codigo_contrato || "")}" placeholder="Ej: EAA-2026-001" required>
+                  <input name="codigo_contrato" value="${escapeHtml(contract.codigo_contrato || "")}" placeholder="Ej: EAA-2026-001" ${contract.codigo_contrato ? "required" : ""}>
                 </label>
+                ${(contract.borradorGrupo || !contract.codigo_contrato) && adminCanDelete() ? `<label class="admin-contrato-numeracion">
+                  <input type="checkbox" name="generar_codigo" value="1"> Usar la numeración automática
+                </label>` : ""}
                 <label>
                   <span>Estado</span>
                   <select name="estado" required>
@@ -5963,15 +5968,16 @@ ${renderTutorReviewForm(tutor)}
         if (index < 0) return;
         const current = adminContratosDemo[index];
         const formData = new FormData(form);
-        const codigo = String(formData.get("codigo_contrato") || "").trim();
+        const automatico = formData.get("generar_codigo") === "1";
+        const codigo = automatico ? "" : String(formData.get("codigo_contrato") || "").trim();
         const estado = String(formData.get("estado") || "Borrador").trim();
         const observaciones = String(formData.get("observaciones") || "").trim();
-        if (!codigo) {
+        if (!codigo && !automatico) {
           adminContratosEditError = "Cargá el código de contrato antes de guardar.";
           restoreAdminForm(renderAdminContratos, "[data-admin-contrato-edit-form]", formData);
           return;
         }
-        const duplicatedCodigo = adminContratosDemo.some((contract, idx) => idx !== index && contract.codigo_contrato === codigo);
+        const duplicatedCodigo = adminContratosDemo.some((contract, idx) => idx !== index && codigo && contract.codigo_contrato === codigo);
         if (duplicatedCodigo) {
           adminContratosEditError = "Ya existe otro contrato con ese código. El código de contrato debe ser único.";
           restoreAdminForm(renderAdminContratos, "[data-admin-contrato-edit-form]", formData);
@@ -5982,6 +5988,7 @@ ${renderTutorReviewForm(tutor)}
         adminContratosDemo[index] = {
           ...current,
           codigo_contrato: codigo,
+          ...(automatico ? {generar_codigo:"1"} : {}),
           estado,
           observaciones,
           updated_at: now
@@ -5993,6 +6000,10 @@ ${renderTutorReviewForm(tutor)}
           adminContratosEditError = googleSheetsSyncState.message;
           if (currentPath() === "/admin/contratos") restoreAdminForm(renderAdminContratos, "[data-admin-contrato-edit-form]", formData);
           return;
+        }
+        if (automatico) {
+          delete adminContratosDemo[index].generar_codigo;
+          await hydrateGoogleSheetsData(true);
         }
         adminContratosEditId = "";
         adminContratosEditError = "";

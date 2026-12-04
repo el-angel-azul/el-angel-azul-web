@@ -794,7 +794,11 @@ async function handleSheets(req, res, url) {
       return json(res, 413, { ok: false, error: "Demasiadas eliminaciones para una sola escritura" });
     }
 
-    rows = sanitizeRows(rows, SCHEMA[sheet]);
+    const autoNumber = sheet === "CONTRATOS" && rows.some(row => row?.generar_codigo === "1");
+    if (autoNumber && (!POSTGRES_MIGRATION_ENABLED || adminSession?.role !== "admin")) {
+      return json(res, 403, { ok: false, error: "Solo Administración puede generar códigos de contrato grupal." });
+    }
+    rows = sanitizeRows(rows, autoNumber ? [...SCHEMA[sheet], "generar_codigo"] : SCHEMA[sheet]);
     deleteIds = sanitizeDeleteIds(deleteIds);
     // Permisos: el rol agencia crea y edita, pero solo el administrador elimina registros
     // (grupos, contratos, pasajeros, planes, viajes de Turismo, etc.). La baja de un colegio

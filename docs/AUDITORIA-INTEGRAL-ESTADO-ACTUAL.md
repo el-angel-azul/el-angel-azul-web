@@ -934,7 +934,7 @@ Inicio estudiantil muestra el total de cierres con diferencias y abre el informe
 
 A-01 verificado con seis perfiles locales. Productos Estudiantiles y las opciones de Reservas excluyen la categoría de la otra unidad y comparten los viajes mixtos. Chrome verificó que un enlace directo a Reservas devuelve a Ventas a Comercial y que Caja puede cambiar de unidad. Las API también comprobaron los permisos para Productos, Reservas y Disponibilidad.
 
-208 verificados, 38 parciales y 5 faltantes.
+209 verificados, 37 parciales y 5 faltantes.
 
 ### Cuentas y navegación por perfil
 
@@ -1018,3 +1018,7 @@ La plantilla histórica acepta el crédito arrastrado por cuota. El cotejo de un
 ### Conservación del código grupal tras emitir contratos
 
 El guardado bloquea el código grupal cuando ya identifica contratos individuales. El circuito del grupo ficticio verificó el rechazo del cambio y el guardado de una observación con el código original. La lectura con bloqueo y la escritura se hacen en la misma transacción que valida el grupo. D-03 sigue parcial para la numeración grupal automática.
+
+### Numeración grupal optativa
+
+Administración puede asignar el siguiente código a un contrato sin número desde el editor. La opción usa la serie explícita `contrato_grupal` en la tabla de numeración existente. Se verificó en PostgreSQL temporal el rechazo sin serie y dos altas simultáneas con números consecutivos. Chrome mostró el código nuevo al guardar el borrador. D-03 queda verificado en local. La serie real requiere conciliación antes de habilitarse (D-04).

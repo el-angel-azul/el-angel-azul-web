@@ -47,7 +47,22 @@ async function run(){
       destino:'Villa Carlos Paz 2027',nivel:'Primaria',anio:2027,estado:'activo'});
     await save('GRUPOS',{id:'demo-vcp-grupo',colegio_id:schoolId,nivel:'Primaria',
       viaje:'Villa Carlos Paz 2027',curso:'6°',division:'A',pasajeros_esperados:4,estado:'Activo'});
-    await save('CONTRATOS',{id:'demo-vcp-contrato',grupo_id:'demo-vcp-grupo',codigo_contrato:'66727',estado:'Activo'});
+    const automaticContract={id:'demo-vcp-contrato',grupo_id:'demo-vcp-grupo',generar_codigo:'1',estado:'Activo'};
+    const withoutSeries=await post('/api/google-sheets',{sheet:'CONTRATOS',rows:[automaticContract],
+      expectedVersions:{[automaticContract.id]:null}});
+    assert.equal(withoutSeries.ok,false);
+    assert.match(withoutSeries.error,/serie de contratos grupales/);
+    await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',66727)");
+    await save('CONTRATOS',automaticContract);
+    const sequentialIds=['prueba-serie-1','prueba-serie-2'];
+    await Promise.all(sequentialIds.map(id=>save('CONTRATOS',{...automaticContract,id,estado:'Borrador'})));
+    const {rows:numberedContracts}=await pool.query('select legacy_id,codigo_contrato from contratos where legacy_id=any($1) order by codigo_contrato',[sequentialIds]);
+    assert.deepEqual(numberedContracts.map(row=>row.codigo_contrato),['66728','66729']);
+    for(const row of numberedContracts) {
+      const stored=(await db.listContratosAdmin()).find(contract=>contract.id===row.legacy_id);
+      await post('/api/google-sheets',{sheet:'CONTRATOS',deleteIds:[stored.id],
+        expectedVersions:{[stored.id]:require('../../lib/admin-write').version(stored)}});
+    }
     const {rows:[created]}=await pool.query(`select g.id as grupo_id,c.id as contrato_id,c.viaje_id,c.inscripcion_codigo
       from contratos c join grupos g on g.id=c.grupo_id
       where c.codigo_contrato='66727' and g.colegio_id=$1`,[schoolId]);
@@ -820,6 +835,19 @@ async function run(){
     const lines=require('node:fs').readFileSync(await report.path(),'utf8').trim().split('\r\n');
     assert.equal(lines.length,2);
     assert.match(lines[1],/"66727";[^\r\n]*;"0";"0";"1";"0,00";"25,00";"4";"1"$/);
+    const draftId='prueba-contrato-sin-codigo';
+    const blankContract=await adminContext.request.post(origin+'/api/google-sheets',{headers:{Origin:origin},data:{
+      sheet:'CONTRATOS',rows:[{id:draftId,grupo_id:'demo-vcp-grupo',estado:'Borrador'}],expectedVersions:{[draftId]:null}
+    }});
+    assert.equal((await blankContract.json()).ok,true);
+    await legacyPage.goto(origin+'/admin/#/admin/contratos');
+    await legacyPage.reload();
+    const draftRow=legacyPage.getByRole('row').filter({hasText:draftId});
+    await draftRow.locator('[data-admin-contrato-edit]').click();
+    const numberEditor=legacyPage.getByRole('dialog',{name:'Editar contrato'});
+    await numberEditor.getByRole('checkbox',{name:'Usar la numeración automática'}).check();
+    await numberEditor.getByRole('button',{name:'Guardar cambios'}).click();
+    await draftRow.getByText('66730',{exact:true}).waitFor();
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
     console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);
