@@ -450,6 +450,12 @@ async function seed(context){
   await accounts.confirm(other.id,{planId,version:plan.version,planVersion:plan.planVersion},'admin');
   await require('../../lib/payments-ledger').create({id:require('node:crypto').randomUUID(),
     pasajeroId:other.id,fecha:`${testYear}-01-25`,medio:'efectivo',monto:'125',concepto:'Saldo a favor ficticio'},'admin');
+  const readFinancialCounts = async () => (await pool.query(`select
+    (select count(*) from cuotas_pasajeros)::int as cuotas,
+    (select count(*) from pagos_manuales)::int as cobros,
+    (select count(*) from imputaciones_pagos)::int as imputaciones,
+    (select count(*) from eventos_administrativos)::int as eventos`)).rows[0];
+  const financialCounts = await readFinancialCounts();
   await page.reload();
   await page.getByText(/Cobros sin imputar a cuotas: .*125,00/).waitFor();
   await page.getByText('Simular segundo vencimiento del grupo',{exact:true}).click();
@@ -458,6 +464,13 @@ async function seed(context){
   await result.getByText(/205,41/).waitFor();
   assert.match(await result.innerText(),/Cuotas con recargo simulado\s+2/);
   assert.match(await result.innerText(),/Recargo simulado\s+\$\s*0,40/);
+  const contractId = new URL(page.url().split('#')[1], base).searchParams.get('id');
+  assert.ok(contractId);
+  const simulationEndpoint = base + `/api/admin/finanzas/contratos/${contractId}/simular-segundo-vencimiento`;
+  const invalidDate = await context.request.get(simulationEndpoint + `?fecha=${testYear}-02-30`);
+  assert.equal(invalidDate.status(), 400);
+  assert.deepEqual(await readFinancialCounts(), financialCounts);
+
   const updatedGroup=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
   assert.ok(updatedGroup.includes('"CUENTAS-UI-001";"ARS";"2";"220,01";"140,00";"85,01";"5,00"'));
   assert.ok(updatedGroup.includes('"Dos cuotas configuradas";"1";"ARS";"120,00";"125,00";"0,00";"5,00";"125,00"'));

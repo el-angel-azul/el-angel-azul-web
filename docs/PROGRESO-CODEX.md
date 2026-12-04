@@ -1305,3 +1305,7 @@ consultar la simulación administrativa.
 La revisión `8e1da5e` aprobó 428 pruebas de código y las 26 suites de
 navegador. El recorrido conservó el mismo grupo ficticio hasta el cierre
 del viaje. El recargo grupal permaneció en simulación.
+
+Cuentas en Chromium y PostgreSQL temporal aprobó los 23 casos.
+La simulación grupal rechazó una fecha de calendario inválida con 400
+y conservó los conteos de cuotas, cobros, imputaciones y eventos.
