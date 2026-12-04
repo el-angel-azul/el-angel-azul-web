@@ -1065,3 +1065,13 @@ Chromium verificó el cambio mientras una respuesta de pasajeros estaba
 demorada. La siguiente consulta mostró su propio resultado y el enlace
 del pasajero siguió abriendo la ficha correcta. Pasó la suite del
 directorio en PostgreSQL temporal.
+
+### Regresión integrada hasta la migración 0076
+
+La revisión de código 2141854 aprobó las 427 pruebas de `npm run check`
+sin omisiones y las 26 suites de Chromium. La prueba del grupo único pasó
+en PostgreSQL temporal con conciliación, refinanciación, baja, devolución,
+arqueo, Liberados y cierre. La secuencia local conserva las 76 migraciones.
+La matriz mantiene 210 requisitos verificados, 36 parciales y cinco sin
+implementar. Los 41 abiertos tienen su decisión o insumo enlazados en
+[Decisiones pendientes](DECISIONES-PENDIENTES.md).
