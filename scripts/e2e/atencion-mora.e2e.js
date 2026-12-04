@@ -223,7 +223,12 @@ async function run(){
     await chequera.getByText('Rehabilitaciones registradas por Caja',{exact:true}).click();
     await chequera.getByRole('row').filter({hasText:'Rehabilitación ficticia con cuota identificada'})
       .getByText(`Cuota ${overdue.numero} · ${localized(overdue.vencimiento)}`,{exact:true}).waitFor();
-    await ledger.annul(pago.id,{version:pago._version,motivo:'Anulación de pago ficticio'},'admin');
+    const annulment={version:pago._version,motivo:'Anulación de pago ficticio'};
+    await ledger.annul(pago.id,annulment,'admin');
+    await ledger.annul(pago.id,annulment,'admin');
+    const {rows:afterAnnulment}=await pool.query(
+      'select estado from historial_estados_mora where pasajero_id=$1 order by id',[id]);
+    assert.deepEqual(afterAnnulment.map(row=>row.estado),['suspendido','pendiente_rehabilitacion','al_dia','suspendido']);
     await page.reload();
     const annulled=page.getByRole('row').filter({hasText:'Pago ficticio de cuota vencida'});
     await annulled.getByText('Anulación de pago ficticio · admin',{exact:true}).waitFor();
