@@ -903,3 +903,5 @@ El buscador del panel y el acceso desde el perfil administrativo llegan a Resume
 El padrón administrativo ofrece «Ver ficha» para abrir Resumen y «Gestión administrativa» para abrir la edición existente. Chrome verificó que el mismo pasajero abre desde el padrón, que el vínculo de regreso se conserva al cambiar de pestaña y que el formulario administrativo sigue accesible.
 
 La pestaña «Datos y tutor» ya reúne los datos personales y de contacto, el grupo y las observaciones internas. Chrome cotejó el documento y la fecha de nacimiento ingresados en la adhesión y el correo y CUIL del tutor. Se reutilizaron los registros de personas, responsables, grupos y viajes, sin crear una segunda fuente de datos.
+
+Para Administración, la consulta de pagos de pasajeros estudiantiles con registro vinculado ahora abre «Chequera y pagos» de la ficha principal. Chrome comprobó el saldo, el cobro y el retorno al editor, además del saldo que ve el tutor en Mi viaje. Los perfiles sin acceso a Atención conservan su consulta anterior. E-15 sigue parcial por la duplicación en otras pestañas del perfil administrativo.

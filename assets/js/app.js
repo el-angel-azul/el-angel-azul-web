@@ -5195,7 +5195,12 @@ ${renderTutorReviewForm(tutor)}
                 <p>${escapeHtml(passenger.observaciones || "Sin observaciones internas.")}</p>
               </article>
 `;
-        const pagosHtml = `
+        const paymentsHref = adminCanDelete() && passenger.pasajeroUuid
+          ? adminRouteHref("/admin/atencion?" + new URLSearchParams({
+            vista: "pasajeros", id: passenger.pasajeroUuid, seccion: "cuenta", origen: "padron"
+          }))
+          : "";
+        const pagosHtml = paymentsHref ? "" : `
               <article>
                 <span>Pagos</span>
                 <strong>${escapeHtml(payment.estadoPago)}</strong>
@@ -5221,7 +5226,7 @@ ${renderTutorReviewForm(tutor)}
 `;
         const tabs = [
           { id: "datos", label: "Datos" },
-          { id: "pagos", label: "Pagos" },
+          ...(!paymentsHref ? [{ id: "pagos", label: "Pagos" }] : []),
           { id: "documentos", label: "Documentos" },
           { id: "medica", label: "Ficha médica" },
           ...(adminCanDelete() ? [{ id: "acceso", label: "Acceso" }] : [])
@@ -5239,6 +5244,7 @@ ${renderTutorReviewForm(tutor)}
               </div>
               <div class="admin-pasajeros-profile-actions">
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid,seccion:"resumen"}))}">Abrir en Atención</a>` : ""}
+                ${paymentsHref ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(paymentsHref)}">Consultar chequera y pagos</a>` : ""}
                 ${passenger.pasajeroUuid ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/configuracion?${escapeHtml(new URLSearchParams({vista:"auditoria",registro:passenger.pasajeroUuid}))}">Ver auditoría</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
@@ -5259,7 +5265,7 @@ ${renderTutorReviewForm(tutor)}
             </div>
 
             ${panel("datos", datosHtml)}
-            ${panel("pagos", pagosHtml)}
+            ${!paymentsHref ? panel("pagos", pagosHtml) : ""}
             ${panel("documentos", documentosHtml)}
             ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`)}
             ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}

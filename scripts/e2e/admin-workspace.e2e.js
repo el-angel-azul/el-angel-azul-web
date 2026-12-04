@@ -341,10 +341,10 @@ async function capture(page,name) {
     await dashboard.getByText(/Sin turno:.*12\.500,50/).waitFor();
     await dashboard.getByText(/En turnos de Caja:.*0,00/).waitFor();
     await page.reload();await page.locator('[data-payment-profile]').first().click();
-    await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.locator('[data-pax-tab="pagos"]').click();
-    assert.match(await page.locator('.admin-main').innerText(),/12\.500,50/);
-    assert.match(await page.locator('.admin-main').innerText(),/Cuota de prueba/);
-    await page.getByRole('link',{name:'Registrar pago en Caja'}).click();
+    await page.getByRole('link',{name:'Consultar chequera y pagos'}).click();
+    const paymentHistory=page.getByRole('row').filter({hasText:'Cuota de prueba'});
+    await paymentHistory.getByText(/12\.500,50/).waitFor();
+    await page.getByRole('link',{name:'Abrir en Caja'}).click();
     await page.locator('[data-cash-client]').getByRole('heading',{level:1}).waitFor();
     const {rows:[paymentRow]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
     assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'),paymentRow.pasajero_id);
