@@ -86,6 +86,28 @@ async function run(){
     const {contrato:enrollment}=await enrollmentBefore.json();
     const paused=await post(enrollmentPath,{version:enrollment._version,abierta:false});
     assert.equal(paused.contrato.enlace_habilitado,false);
+    const finance=await setup.newPage();
+    await finance.goto(origin+'/admin/#/admin/pagos');
+    await finance.locator('.admin-account-plans summary').click();
+    await finance.locator('[data-account-plan]').selectOption(plans.get(2).id);
+    const editor=finance.locator('[data-account-conditions]');
+    const total=editor.locator('[name="total"]');
+    const beforeQuote=await total.inputValue();
+    assert.notEqual(beforeQuote,'1488000.25');
+    await editor.getByRole('button',{name:'Usar precio de la propuesta'}).click();
+    assert.equal(await total.inputValue(),'1488000.25');
+    const {planes:verifiedPlans}=await (await setup.request.get(origin+'/api/admin/finanzas/planes')).json();
+    assert.equal(verifiedPlans.find(plan=>plan.id===plans.get(2).id).precio_propuesta_centavos,'148800025');
+    assert.equal(verifiedPlans.find(plan=>plan.id===plans.get(2).id).total_centavos,'135000000');
+    await editor.locator('[name="monto_0"]').fill('744000.12');
+    await editor.locator('[name="monto_1"]').fill('744000.13');
+    await editor.getByRole('button',{name:'Guardar condiciones del plan'}).click();
+    await editor.getByText('Condiciones guardadas.',{exact:false}).waitFor();
+    const {rows:[oldAccount]}=await pool.query(`select a.total_centavos::text
+      from cuentas_pasajeros_vigentes a join pasajeros p on p.id=a.pasajero_id
+      join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701'`);
+    assert.equal(oldAccount.total_centavos,'135000000');
+    await finance.close();
     const objects=new Map();
     require('../../lib/documents').__test.setStorage({
       configured:()=>true,put:async(key,bytes)=>objects.set(key,Buffer.from(bytes)),
@@ -117,22 +139,9 @@ async function run(){
     assert.equal(signedSnapshot.datos.fecha_limite_pago,'2027-06-30');
     assert.equal(signedSnapshot.datos.suscriptores.length,2);
     assert.equal(signedSnapshot.datos.financiaciones.length,3);
+    assert.equal(signedSnapshot.datos.financiaciones.find(plan=>plan.id===plans.get(2).id).total_centavos,'148800025');
     assert.ok(signedSnapshot.datos.propuesta_id);
     assert.equal(signedSnapshot.datos.precio_propuesta_centavos,'148800025');
-    const finance=await setup.newPage();
-    await finance.goto(origin+'/admin/#/admin/pagos');
-    await finance.locator('.admin-account-plans summary').click();
-    await finance.locator('[data-account-plan]').selectOption(plans.get(2).id);
-    const editor=finance.locator('[data-account-conditions]');
-    const total=editor.locator('[name="total"]');
-    const beforeQuote=await total.inputValue();
-    assert.notEqual(beforeQuote,'1488000.25');
-    await editor.getByRole('button',{name:'Usar precio de la propuesta'}).click();
-    assert.equal(await total.inputValue(),'1488000.25');
-    const {planes:verifiedPlans}=await (await setup.request.get(origin+'/api/admin/finanzas/planes')).json();
-    assert.equal(verifiedPlans.find(plan=>plan.id===plans.get(2).id).precio_propuesta_centavos,'148800025');
-    assert.equal(verifiedPlans.find(plan=>plan.id===plans.get(2).id).total_centavos,'135000000');
-    await finance.close();
     const enabled=await post(enrollmentPath,{version:paused.contrato._version,abierta:true});
     assert.equal(enabled.contrato.enlace_habilitado,true);
     assert.equal(enabled.contrato.inscripcion_codigo,created.inscripcion_codigo);
@@ -197,8 +206,8 @@ async function run(){
       const optionText=await option.locator('..').innerText();
       assert.ok(optionText.includes(price),optionText);
     }
-    const chosenPlanId=await enabledPlans.first().inputValue();
-    await enabledPlans.first().check();
+    const chosenPlanId=plans.get(2).id;
+    await enabledPlans.and(form.locator(`[value="${chosenPlanId}"]`)).check();
     await form.locator('[data-ficha-signature-text]').fill('María Prueba');
     await form.locator('[name="aceptaCondiciones"]').check();
     await form.locator('[type="submit"]').click();
@@ -279,6 +288,8 @@ async function run(){
     assert.equal(approved.plan_id,chosenPlanId);
     const chosenAccount=await require('../../lib/student-accounts').summary(approved.pasajero_id);
     assert.equal(chosenAccount.cuenta.total_centavos,signedPlans.get(chosenPlanId).total_centavos);
+    assert.equal(chosenAccount.cuenta.total_centavos,'148800025');
+    assert.deepEqual(chosenAccount.cuotas.map(row=>row.monto_centavos),['74400012','74400013']);
     const booklet=page.getByRole('link',{name:'Descargar chequera en PDF'});
     const bookletPath=await booklet.getAttribute('href');
     const downloadBooklet=page.waitForEvent('download');

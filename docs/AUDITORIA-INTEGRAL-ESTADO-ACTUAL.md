@@ -594,3 +594,12 @@ PostgreSQL temporal comprobó que guardar la regla elimina el aviso cuando
 cubre el plazo. Pasaron los 15 casos de Cuentas en Chrome y las dos pruebas
 de mora. J-11 queda verificado. La matriz registra 169 verificados, 76
 parciales y 6 faltantes. Quedan por confirmar los calendarios reales.
+
+### Precio definido por Ventas
+
+La revisión autorizada de la propuesta conserva el precio en centavos.
+En el circuito de Chrome, Administración copió ese precio al plan,
+guardó dos cuotas que suman exactamente el total, firmó el contrato y
+confirmó una cuenta nueva con la misma financiación. La cuenta previa
+conservó su importe. F-01 queda verificado. La matriz mantiene los 251
+requisitos y pasa a 170 verificados, 75 parciales y 6 faltantes.
