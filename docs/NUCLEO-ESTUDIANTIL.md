@@ -123,6 +123,26 @@ marca asignaciones incompatibles aunque se ejecute sin una copia de la base.
 node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json
 ```
 
+### Aplicar una plantilla histórica en una copia local
+
+Para ensayar el lote a partir de un respaldo PGlite, indicá una plantilla
+validada, un identificador de lote y un destino nuevo:
+
+```sh
+EAA_XLSX_PATH=/ruta/a/node_modules/xlsx node scripts/aplicar-historicos-local.js \
+  historicos.xlsx --copia origen.tar.gz --lote ensayo-01 \
+  --salida conciliada.tar.gz --informe conciliacion.json
+```
+
+El programa restaura el respaldo en local, concilia el lote en una
+transacción y publica un respaldo nuevo solo si termina correctamente.
+El origen se conserva. El informe contiene conteos y, ante un rechazo,
+filas de revisión en la salida del comando. El ensayo admite datos
+encuadrados en la plantilla: los pasajeros deben existir en la copia y
+sus planes asignados tienen que coincidir con los importes y fechas.
+Las acreditaciones y los créditos de revisiones previas requieren una
+conciliación específica.
+
 ### Practicar la recuperación de una aprobación incompleta
 
 Con `PORT=0 npm run dev -- --libre --aprobacion-parcial`, abrí Atención

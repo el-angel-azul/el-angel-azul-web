@@ -1285,5 +1285,4 @@ Solo opera con el entorno de una copia PGlite local. Comprueba la huella
 del lote y concilia antes de confirmar la transacción. Las pruebas
 ficticias cubrieron repartos entre cuotas, cobros anulados, solicitudes
 concurrentes y reversión completa ante un error de datos o de auditoría.
-Pasaron 29 pruebas de históricos. Queda conectar su ejecución desde la
-herramienta de importación y verificarla con un respaldo autorizado.
+Pasaron 29 pruebas de históricos en esa etapa. El comando de aplicación en copia local quedó integrado luego y verificó que se pueda restaurar el respaldo generado, leer la chequera y repetir el lote sin cambios en el origen. Pasaron 32 pruebas conjuntas. Queda verificar la importación con un respaldo autorizado y datos operativos.
