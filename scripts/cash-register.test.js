@@ -165,9 +165,16 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const close = {sesionId:sessionId,contado:{ARS:'170',USD:'15.46'},observacion:' Diferencia ficticia al contar. '};
     assert.equal((await call(root+'/cerrar',{...close,observacion:'x'.repeat(501)})).status,400);
 
-    assert.equal((await call(root+'/cerrar',close)).status,200);
-    assert.equal((await call(root+'/cerrar',close)).status,200);
+    const closeAttempts=await Promise.all([
+      call(root+'/cerrar',close),
+      call(root+'/cerrar',{...close,contado:{USD:'15.46',ARS:'170.00'}})
+    ]);
+    assert.deepEqual(closeAttempts.map(response=>response.status),[200,200]);
+    const [firstClose,repeatedClose]=await Promise.all(closeAttempts.map(response=>response.json()));
+    assert.deepEqual(repeatedClose.registro,firstClose.registro);
+    assert.ok(firstClose.registro.cerrada_en);
     assert.equal((await call(root+'/cerrar',{...close,observacion:'Otro cierre'})).status,409);
+    assert.equal((await call(root+'/cerrar',{...close,contado:{ARS:'170.01',USD:'15.46'}})).status,409);
     assert.equal((await current()),null);
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,monto:'5.56'})).status,409);

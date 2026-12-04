@@ -399,3 +399,11 @@ motivo, omite los valores de la hoja y conserva el código de salida 1.
 Pasaron las diez pruebas de previsualización y conciliación ficticia,
 incluidas XLS, XLSX y CSV. Q-14 sigue parcial hasta verificar los originales
 y una carga autorizada.
+
+### Cierre de Caja bajo solicitudes simultáneas
+
+En PostgreSQL temporal, dos solicitudes equivalentes devolvieron el
+mismo arqueo y dejaron un único evento de cierre. Cambiar el conteo o la
+observación en el reintento devolvió 409. También pasó la carrera entre
+cobro y cierre y los nueve casos de Caja en Chrome, incluida la pérdida
+de la respuesta del cierre. Se amplió la evidencia de I-09.
