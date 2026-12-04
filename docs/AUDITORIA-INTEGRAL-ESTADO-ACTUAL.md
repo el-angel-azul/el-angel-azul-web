@@ -899,3 +899,5 @@ La ficha de Atención incorpora Resumen con la última adhesión, plan, saldo, s
 ### Accesos a la ficha del pasajero
 
 El buscador del panel y el acceso desde el perfil administrativo llegan a Resumen. Caja abre Chequera y pagos y, tras consultar otras pestañas, recupera la búsqueda y la página del listado original. Inscripciones abre al pasajero creado por la aprobación. Chrome verificó la identidad del pasajero y la lectura del mismo documento desde Atención. E-15 permanece parcial porque aún hay consultas en el perfil administrativo anterior que deben concentrarse en la ficha principal.
+
+El padrón administrativo ofrece «Ver ficha» para abrir Resumen y «Gestión administrativa» para abrir la edición existente. Chrome verificó que el mismo pasajero abre desde el padrón, que el vínculo de regreso se conserva al cambiar de pestaña y que el formulario administrativo sigue accesible.

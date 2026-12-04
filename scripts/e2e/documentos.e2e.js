@@ -68,5 +68,17 @@ async function caso(name,run){try{await run();results.push(['ok',name]);}catch(e
   await result.click();
   await page.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
  });
+ await caso('El padrón abre la ficha principal y conserva el acceso a edición',async()=>{
+  await page.goto(base+'/admin/#/admin/pasajeros');
+  const passengerRow=page.getByRole('row').filter({hasText:'45111220'});
+  await passengerRow.getByRole('link',{name:'Ver ficha',exact:true}).click();
+  await page.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'),pax[0]);
+  await page.getByRole('link',{name:'Datos y tutor',exact:true}).click();
+  await page.getByRole('link',{name:'Padrón de pasajeros',exact:true}).click();
+  await passengerRow.getByRole('button',{name:'Gestión administrativa',exact:true}).click();
+  await page.getByRole('button',{name:'Editar ficha',exact:true}).click();
+  await page.locator('[data-admin-pasajeros-edit-form]').waitFor();
+ });
  assert.deepEqual(errors,[]);console.log(`${results.filter(row=>row[0]==='ok').length}/${results.length} aprobados; solo PGlite y objetos ficticios.`);if(results.some(row=>row[0]!=='ok'))process.exitCode=1;
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});

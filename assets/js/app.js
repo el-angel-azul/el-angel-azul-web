@@ -4944,6 +4944,11 @@ ${renderTutorReviewForm(tutor)}
       function renderAdminPasajerosTableRows(rows) {
         return rows.length ? rows.map(({ group, passenger, payment }) => {
           const isSelected = passengerPaymentKey(passenger,group) === adminPasajerosSelectedKey;
+          const centralProfile = adminCanDelete() && passenger.pasajeroUuid
+            ? adminRouteHref("/admin/atencion?" + new URLSearchParams({
+              vista: "pasajeros", id: passenger.pasajeroUuid, seccion: "resumen", origen: "padron"
+            }))
+            : "";
           return `
             <tr class="${isSelected ? "is-selected" : ""}">
               <td class="admin-pasajeros-passenger-cell">
@@ -4965,8 +4970,9 @@ ${renderTutorReviewForm(tutor)}
               <td><span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">${escapeHtml(passenger.documentacion)}</span></td>
               <td><span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado)}</span></td>
               <td>
+                ${centralProfile ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralProfile)}">Ver ficha</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-profile="${escapeHtml(passenger.dni || "")}" data-admin-pasajeros-record="${escapeHtml(passengerPaymentKey(passenger,group))}">
-                  ${isSelected ? "Ficha abierta" : "Ver ficha"}
+                  ${centralProfile ? "Gestión administrativa" : isSelected ? "Ficha abierta" : "Ver ficha"}
                 </button>
               </td>
             </tr>
