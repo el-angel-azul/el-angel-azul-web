@@ -113,7 +113,7 @@ test('la chequera PDF descarga solo la cuenta confirmada del pasajero propio',as
  assert.match(pdf.headers.get('content-disposition'),/attachment; filename="chequera.pdf"/);
  const parsed=await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer());
  assert.equal(parsed.getTitle(),'Chequera de cuotas');
- assert.equal(parsed.getPageCount(),1);
+ assert.equal(parsed.getPageCount(),2);
 });
 if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') test('el portal conserva el mismo saldo e historial si Caja confirma otro cobro entre las lecturas',async()=>{
  const url=`/api/portal/pasajeros/${pax[0]}/cuenta?incluir=pagos`;

@@ -93,7 +93,7 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
  const pdf=await request(booklet);
  assert.equal(pdf.status,200);
  assert.equal(pdf.headers.get('cache-control'),'no-store');
- assert.equal((await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer())).getPageCount(),2);
+ assert.equal((await require('pdf-lib').PDFDocument.load(await pdf.arrayBuffer())).getPageCount(),8);
  assert.equal((await request(booklet,null,null)).status,401);
  assert.equal((await request(booklet,null,agency)).status,403);
  assert.equal((await review({...approval(),version:(await get('/fichas/'+fichaId)).version,estado:'observada',nota:'No cambiar'})).status,409);

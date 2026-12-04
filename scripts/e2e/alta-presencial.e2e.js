@@ -253,7 +253,10 @@ async function run(){
     const bookletPath=await booklet.getAttribute('href');
     const downloadBooklet=page.waitForEvent('download');
     await booklet.click();
-    assert.equal((await downloadBooklet).suggestedFilename(),'chequera.pdf');
+    const bookletFile=await downloadBooklet;
+    assert.equal(bookletFile.suggestedFilename(),'chequera.pdf');
+    const bookletPdf=await require('pdf-lib').PDFDocument.load(require('node:fs').readFileSync(await bookletFile.path()));
+    assert.ok(bookletPdf.getPageCount()>1);
     const {rows:[counts]}=await pool.query(`select
       (select count(*)::int from contratos_individuales where pasajero_id=$1) as contratos,
       (select count(*)::int from pagos_manuales where pasajero_id=$1) as cobros`,[approved.pasajero_id]);

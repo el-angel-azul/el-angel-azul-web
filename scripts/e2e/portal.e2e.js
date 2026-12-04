@@ -59,7 +59,8 @@ async function seed(context){
   await client.getByRole('link',{name:'Descargar chequera en PDF'}).click();
   const download=await downloaded;
   assert.equal(download.suggestedFilename(),'chequera.pdf');
-  assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
+  const pdf=await require('pdf-lib').PDFDocument.load(fs.readFileSync(await download.path()));
+  assert.equal(pdf.getPageCount(),2);
  });
  await caso('El tutor inicia y firma otra adhesión para el mismo grupo desde Mi viaje',async()=>{
   await pool.query("update pasajeros set estado='activo' where id=$1",[pax[0]]);

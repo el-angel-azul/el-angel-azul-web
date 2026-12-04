@@ -446,3 +446,11 @@ se comprobó que solo bajó el saldo de la cuota y que, al anular, se
 restauraron los saldos de la cuota y de la cuenta. Pasaron los nueve
 casos de Caja. G-10 y G-11 siguen parciales hasta confirmar restricciones
 por plan. La matriz conserva 157 verificadas, 85 parciales y 9 faltantes.
+
+### Cupones impresos de la chequera
+
+El PDF conserva su resumen al comienzo y agrega un cupón por cuota con
+fechas, importes pactados, importe aplicado, saldo y contrato. Usa los
+datos de la misma cuenta en Atención y Mi viaje. Se comprobó la descarga
+con roles autorizados, la paginación y los importes con datos ficticios
+(F-17). La matriz queda en 158 verificadas, 84 parciales y 9 faltantes.
