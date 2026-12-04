@@ -14,6 +14,7 @@ const numberHeaders=['contrato_individual','numero_cliente'];
 const carriedCreditHeader='cuota_credito_arrastrado';
 const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_cotizacion'];
 const accreditationHeader='pago_fecha_acreditacion';
+const bankHeaders=['pago_cuenta_acreditacion','pago_referencia_extracto'];
 const paymentReferenceHeader='pago_referencia';
 const previousRevisionHeader='cuota_revision_anterior';
 const allocationHeader='pago_imputaciones';
@@ -69,6 +70,18 @@ function sourceConversion(row) {
   return {moneda_recibida:currency,recibido_centavos:String(received),cotizacion_micros:String(micros)};
 }
 
+function sourceAccreditation(row) {
+  const date=row[accreditationHeader]||'';
+  const account=row[bankHeaders[0]]||'',reference=row[bankHeaders[1]]||'';
+  if(!date&&!account&&!reference) return null;
+  const normalized=normalizedDate(date);
+  if(paymentMedium(row.pago_medio)!=='transferencia'||!normalized) return false;
+  // Los archivos anteriores pueden informar únicamente la fecha para cotejarla.
+  if(!account&&!reference) return {fecha_acreditacion:normalized};
+  if([account,reference].some(value=>value.trim().length<2||value.length>120)) return false;
+  return {fecha_acreditacion:normalized,cuenta:account,referencia:reference};
+}
+
 function normalizedDate(value) {
   const match=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
   const iso=match?`${match[3]}-${match[2]}-${match[1]}`:value;
@@ -81,7 +94,7 @@ function cellText(value) {
   return String(value??'').trim();
 }
 
-const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders]);
+const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,...bankHeaders]);
 
 class HistoricalInputError extends Error {
   constructor(message, location={}) {
@@ -214,7 +227,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -327,7 +340,8 @@ function previewTables(tables) {
     installments.set(id,{row,amount,assigned:carried});
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
-    paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado,row[previousRevisionHeader]||'',row[paymentReferenceHeader]||''),row=>row.contrato_codigo&&row.pasajero_dni);
+    paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado,row[previousRevisionHeader]||'',row[paymentReferenceHeader]||'',
+    row[bankHeaders[0]]||'',row[bankHeaders[1]]||''),row=>row.contrato_codigo&&row.pasajero_dni);
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
@@ -336,9 +350,8 @@ function previewTables(tables) {
        !['confirmado','en_revision','anulado','rechazado'].includes(row.pago_estado)){
       flag(row,'Importe, fecha, medio o estado de pago inválido');continue;
     }
-    if(row[accreditationHeader] &&
-       (paymentMedium(row.pago_medio)!=='transferencia'||!normalizedDate(row[accreditationHeader]))) {
-      flag(row,'La fecha de acreditación solo se informa para una transferencia y debe ser válida');
+    if(sourceAccreditation(row)===false) {
+      flag(row,'La acreditación requiere una transferencia y fecha válida; al informar cuenta o referencia de extracto, completá los tres datos con cuenta y referencia de 2 a 120 caracteres');
       continue;
     }
     if(sourceConversion(row)===false) {
@@ -452,6 +465,7 @@ function comparePayments(source,stored) {
       medio:paymentMedium(row.pago_medio)});
     const reference=row[paymentReferenceHeader];
     const conversion=sourceConversion(row);
+    const bank=sourceAccreditation(row);
     if(reference) {
       if(!reservedReferences.has(id)) reservedReferences.set(id,new Set());
       reservedReferences.get(id).add(reference);
@@ -459,6 +473,9 @@ function comparePayments(source,stored) {
     const index=remaining.get(id)?.findIndex(item=>{
       if(item.estado!==row.pago_estado) return false;
       if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==item.acreditacion) return false;
+      if(bank?.cuenta&&(bank.cuenta!==item.cuenta_acreditacion||bank.referencia!==item.referencia_extracto)) return false;
+      if(bank&&(item.acreditacion_monto!==(item.recibido_centavos??amount)||
+        item.acreditacion_moneda!==(item.moneda_recibida??item.moneda))) return false;
       if(conversion && Object.keys(conversion).some(field=>conversion[field]!==item[field])) return false;
       if(reference ? item.referencia!==reference : reservedReferences.get(id)?.has(item.referencia)) return false;
       const expected=sourceAllocations(row);
@@ -497,6 +514,17 @@ function comparePayments(source,stored) {
     if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==match.acreditacion) {
       differences.push({fila:row.fila,estado:match.acreditacion?'fecha_de_acreditacion_distinta':'transferencia_sin_acreditar_en_base',
         fecha_base:match.acreditacion});
+      continue;
+    }
+    const bank=sourceAccreditation(row);
+    if(bank?.cuenta&&(bank.cuenta!==match.cuenta_acreditacion||bank.referencia!==match.referencia_extracto)) {
+      differences.push({fila:row.fila,estado:bank.cuenta!==match.cuenta_acreditacion
+        ?'cuenta_de_acreditacion_distinta':'referencia_de_extracto_distinta'});
+      continue;
+    }
+    if(bank&&(match.acreditacion_monto!==(match.recibido_centavos??cents(row.pago_monto)?.toString())||
+      match.acreditacion_moneda!==(match.moneda_recibida??match.moneda))) {
+      differences.push({fila:row.fila,estado:'importe_o_moneda_de_acreditacion_distinto'});
       continue;
     }
     const conversion=sourceConversion(row);
@@ -621,7 +649,9 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join caja_devoluciones devolucion on devolucion.solicitud_id=baja.solicitud_id
     left join lateral (
       select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
-        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,'referencia',pm.referencia,'acreditacion',acreditacion.fecha_acreditacion::text,
+        jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'moneda',pm.moneda,'medio',pm.medio,'estado',pm.estado,'referencia',pm.referencia,'acreditacion',acreditacion.fecha_acreditacion::text,
+          'cuenta_acreditacion',acreditacion.cuenta,'referencia_extracto',acreditacion.referencia,
+          'acreditacion_monto',acreditacion.monto_centavos::text,'acreditacion_moneda',acreditacion.moneda,
           'moneda_recibida',pm.moneda_recibida,'recibido_centavos',pm.recibido_centavos::text,'cotizacion_micros',pm.cotizacion_micros::text,
           'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb),
           'imputaciones_anteriores',coalesce(imputadas.anteriores,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
@@ -747,6 +777,8 @@ function templateWorkbook(xlsx) {
     ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
     ['PAGOS: si hubo conversión, informá moneda recibida, importe recibido y cotización. pago_monto sigue siendo el valor en pesos.'],
     ['PAGOS: pago_fecha_acreditacion permite cotejar la fecha registrada en Caja para una transferencia.'],
+    ['PAGOS: para aplicar una acreditación a una copia local, completá pago_fecha_acreditacion, pago_cuenta_acreditacion y pago_referencia_extracto. Cuenta y referencia admiten de 2 a 120 caracteres. Copiá esos datos del extracto.'],
+    ['La acreditación conserva moneda e importe del cobro y no crea una sesión de Caja. Cuenta y referencia de extracto identifican una sola acreditación. También se conserva si el cobro fue anulado.'],
     ['PAGOS: pago_referencia es opcional. Copiala del comprobante para distinguir cobros de igual fecha, importe y medio.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
@@ -757,7 +789,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...conversionHeaders]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
@@ -979,4 +1011,4 @@ if(require.main===module) main().catch(error=>{
 });
 
 module.exports={preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
-  normalizedDate,cents,sourceAllocations,sourceConversion,previewRoster,contrastRoster,previewGroupedStatement};
+  normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,previewRoster,contrastRoster,previewGroupedStatement};

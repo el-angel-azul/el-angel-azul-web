@@ -85,6 +85,61 @@ test('dos reintentos simultáneos del mismo lote conservan un solo asiento de ap
   } finally {await pool.close();}
 });
 
+test('importa la acreditación explícita y conserva la transferencia anulada con efecto cero',async()=>{
+  const {pool}=await fixture();
+  try {
+    const tables=source();
+    Object.assign(tables.PAGOS[0],{pago_medio:'Transferencia',pago_referencia:'Comprobante original ficticio',
+      pago_fecha_acreditacion:'2026-12-02',pago_cuenta_acreditacion:'Cuenta reservada ficticia',pago_referencia_extracto:'EXTRACTO-001'});
+    Object.assign(tables.PAGOS[1],{pago_fecha_acreditacion:'2026-11-30',
+      pago_cuenta_acreditacion:'Cuenta reservada ficticia',pago_referencia_extracto:'EXTRACTO-ANULADO'});
+    assert.equal((await apply(pool,tables)).reaplicado,false);
+    const {rows}=await pool.query(`select p.estado,p.referencia,p.caja_sesion_id,c.cuenta,c.referencia as extracto,
+      c.moneda,c.monto_centavos::text,c.fecha_acreditacion::text,c.actor
+      from pagos_manuales p join conciliaciones_transferencia c on c.pago_id=p.id order by p.fecha`);
+    assert.deepEqual(rows,[
+      {estado:'anulado',referencia:'',caja_sesion_id:null,cuenta:'Cuenta reservada ficticia',extracto:'EXTRACTO-ANULADO',
+        moneda:'ARS',monto_centavos:'1000',fecha_acreditacion:'2026-11-30',actor:'importacion_historica_local'},
+      {estado:'confirmado',referencia:'Comprobante original ficticio',caja_sesion_id:null,cuenta:'Cuenta reservada ficticia',extracto:'EXTRACTO-001',
+        moneda:'ARS',monto_centavos:'10001',fecha_acreditacion:'2026-12-02',actor:'importacion_historica_local'}
+    ]);
+    const {rows:[paid]}=await pool.query("select sum(monto_centavos) filter(where estado='confirmado')::text as total from pagos_manuales");
+    assert.equal(paid.total,'10001');
+    assert.equal((await apply(pool,tables)).reaplicado,true);
+    const {rows:[count]}=await pool.query('select count(*)::int as n from conciliaciones_transferencia');
+    assert.equal(count.n,2);
+    const modified=structuredClone(tables);
+    modified.PAGOS[0].pago_referencia_extracto='OTRO-EXTRACTO';
+    await assert.rejects(apply(pool,modified),error=>error.statusCode===409&&/otra fuente/.test(error.message));
+    const {contrastTables}=require('./previsualizar-historicos');
+    const report=await contrastTables(modified,pool,{moneda:'ARS',tipoDocumento:'DNI'});
+    assert.deepEqual(report.contraste.resultados[0].cobros.diferencias,[{fila:2,estado:'referencia_de_extracto_distinta'}]);
+    assert.doesNotMatch(JSON.stringify(report),/Cuenta reservada|EXTRACTO-001|OTRO-EXTRACTO/);
+    await pool.query("update conciliaciones_transferencia set monto_centavos=monto_centavos+1 where referencia='EXTRACTO-001'");
+    await assert.rejects(apply(pool,tables),error=>/conciliación posterior/.test(error.message));
+  } finally {await pool.close();}
+});
+
+test('un extracto repetido revierte todo el lote y una fecha errónea no crea asientos',async()=>{
+  const {pool}=await fixture();
+  try {
+    const tables=source();
+    for(const payment of tables.PAGOS) Object.assign(payment,{
+      pago_medio:'Transferencia',pago_fecha_acreditacion:'2026-12-02',
+      pago_cuenta_acreditacion:'Cuenta ficticia duplicada',pago_referencia_extracto:'EXTRACTO-UNICO'
+    });
+    await assert.rejects(apply(pool,tables),error=>error.code==='EAA_HISTORICAL_IMPORT');
+    assert.deepEqual(await counts(pool),{cuentas:0,cuotas:0,cobros:0,imputaciones:0,lotes:0});
+    assert.equal((await pool.query('select count(*)::int as n from conciliaciones_transferencia')).rows[0].n,0);
+    tables.PAGOS[0].pago_referencia_extracto='EXTRACTO-CORREGIDO';
+    tables.PAGOS[0].pago_fecha_acreditacion='2026-02-30';
+    await assert.rejects(apply(pool,tables),error=>error.statusCode===400);
+    assert.equal((await counts(pool)).cuentas,0);
+    tables.PAGOS[0].pago_fecha_acreditacion='2026-12-02';
+    assert.equal((await apply(pool,tables)).reaplicado,false);
+  } finally {await pool.close();}
+});
+
 test('rechaza diferencias de identidad y calendario sin crear cuenta ni cobros',async()=>{
   const {pool}=await fixture();
   try {
