@@ -795,3 +795,7 @@ Chrome con PGlite verificó que, al reducir temporalmente el grupo ficticio a un
 ### Concurrencia en Caja y transferencias
 
 La suite de Caja con conexiones independientes a PostgreSQL temporal confirmó que, si dos operadores concilian cobros distintos con la misma referencia bancaria escrita con distintas mayúsculas, solo uno guarda el vínculo. El otro recibe 409. Repetir la conciliación exitosa devuelve el registro original y conserva el operador inicial y un solo evento de auditoría. La evidencia amplía I-16 y P-19.
+
+### Hora de anulación en la cuenta individual
+
+Atención y el CSV muestran la fecha y hora de anulación en horario argentino a partir del evento de auditoría. En una cuenta histórica sin evento, la fecha queda vacía. Chrome con PostgreSQL temporal verificó el movimiento, el motivo, el operador y el momento de anulación en pantalla y en la descarga. H-03 sigue parcial por cargos, bonificaciones y ajustes.

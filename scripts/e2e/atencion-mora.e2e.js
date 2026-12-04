@@ -248,10 +248,13 @@ async function run(){
     await page.reload();
     const annulled=page.getByRole('row').filter({hasText:'Pago ficticio de cuota vencida'});
     await annulled.getByText('Anulación de pago ficticio · admin',{exact:true}).waitFor();
+    await annulled.getByText(/Anulado el .* a las \d{2}:\d{2}/).waitFor();
     const download=page.waitForEvent('download');
     await page.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
     const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');
     assert.match(csv,/"Motivo de anulación";"Anulado por"/);
+    assert.match(csv,/"Anulado por";"Fecha y hora de anulación \(Argentina\)"/);
+    assert.match(csv,/"Anulación de pago ficticio";"admin";"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"/);
     assert.match(csv,/"Pago ficticio de cuota vencida";[^\r\n]*"Anulado";[^\r\n]*"Anulación de pago ficticio";"admin"/);
     const familyPayments=await ledger.passengerHistory(pool,id);
     assert.ok(familyPayments.every(row=>!Object.hasOwn(row,'motivo_anulacion')&&!Object.hasOwn(row,'anulado_por')));
