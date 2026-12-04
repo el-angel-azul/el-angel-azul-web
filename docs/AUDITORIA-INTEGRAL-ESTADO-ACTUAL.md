@@ -1270,3 +1270,10 @@ La prueba de diseño de escritorio y móvil incorpora el ajuste del PR
 #84 para esperar el panel correspondiente a la ruta nueva antes de
 medirlo. Chrome aprobó los 86 casos del panel, incluidos los anchos de
 320 a 1920 píxeles.
+
+El modo de estado grupal histórico admite `--comparar-copia`. Coteja los
+importes contratado, pagado y pendiente con las cuentas vigentes del
+contrato en una copia restaurada. El informe señala filas y diferencias,
+sin publicar nombres ni números individuales. Los vencimientos de la
+planilla se informan por separado porque su fecha de corte puede diferir
+de la copia. Pasaron 21 pruebas de históricos con un respaldo ficticio.

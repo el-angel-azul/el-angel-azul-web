@@ -766,6 +766,29 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
  assert.deepEqual(JSON.parse(rosterRun.stdout).contraste,{coincidentes:1,observados:0,omitidos_en_padron:2});
  assert.doesNotMatch(rosterRun.stdout,/45996701|66727-01/);
 
+ const groupFile=path.join(directory,'estado-grupal.xlsx');
+ const groupBook=lib.utils.book_new();
+ lib.utils.book_append_sheet(groupBook,lib.utils.aoa_to_sheet([
+  ['Contrato|Numero','Nombre reservado','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],
+  [],
+  ['66727-01','Persona ficticia reservada',1350000,675000,675000,0],
+  ['66727-02','Persona ficticia reservada',999,100,899,0],
+  ['66727-99','Persona ficticia reservada',100,0,100,0]
+ ]),'Cuenta');
+ lib.writeFile(groupBook,groupFile);
+ const originalGroup=fs.readFileSync(groupFile);
+ const groupRun=spawnSync(process.execPath,[cli,groupFile,'--estado-grupal','66727','--comparar-copia',backup],{
+  encoding:'utf8',timeout:30000
+ });
+ assert.equal(groupRun.status,1,groupRun.stderr);
+ const groupReport=JSON.parse(groupRun.stdout);
+ assert.deepEqual(groupReport.contraste,{contrato:'encontrado',coincidentes:1,observados:2,omitidos_en_planilla:1});
+ assert.deepEqual(groupReport.observaciones.map(({fila,campos})=>[fila,campos]),[
+  [4,['contratado','pagado','deuda']],[5,undefined]
+ ]);
+ assert.doesNotMatch(groupRun.stdout,/Persona ficticia reservada|66727-0[12]|66727-99/);
+ assert.deepEqual(fs.readFileSync(groupFile),originalGroup);
+
  writeSource();
  const cleanOutput=path.join(directory,'sin-diferencias.json');
  const clean=run(cleanOutput);
