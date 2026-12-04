@@ -168,7 +168,7 @@ async function run() {
     const annul=wrong.locator('[data-annul]');
     await annul.getByLabel('Motivo').fill('Importe de prueba cargado por error');
     await page.route(studentDetail,failedDetail);
-    await annul.getByRole('button',{name:'Guardar'}).click();
+    await annul.getByRole('button',{name:'Confirmar anulación'}).click();
     await client.getByRole('status').getByText(/Registro anulado.*No pudimos actualizar/).waitFor();
     assert.equal(await collection.getByRole('button').isDisabled(),true);
     await page.unroute(studentDetail,failedDetail);
@@ -517,10 +517,10 @@ async function run() {
     await correct.getByLabel('Motivo').fill('Corrección ficticia posterior al cierre');
     const confirmation=correct.getByLabel(/Confirmo que fue un error/);
     assert.equal(await confirmation.evaluate(input=>input.validity.valueMissing),true);
-    await correct.getByRole('button',{name:'Guardar'}).click();
+    await correct.getByRole('button',{name:'Confirmar anulación'}).click();
     assert.equal(await correct.count(),1);
     await confirmation.check();
-    await correct.getByRole('button',{name:'Guardar'}).click();
+    await correct.getByRole('button',{name:'Confirmar anulación'}).click();
     await original.locator('summary').filter({hasText:'Anulado'}).waitFor();
     await desk.getByText('Correcciones posteriores al cierre',{exact:true}).click();
     await desk.getByText(/Corrección ficticia posterior al cierre.*agente4/).waitFor();
@@ -628,7 +628,7 @@ async function run() {
     await surplusReceipt.locator('summary').click();
     const cancelSurplus=surplusReceipt.locator('[data-annul]');
     await cancelSurplus.getByLabel('Motivo').fill('Anulación ficticia del cobro con excedente');
-    await cancelSurplus.getByRole('button',{name:'Guardar'}).click();
+    await cancelSurplus.getByRole('button',{name:'Confirmar anulación'}).click();
     await surplusReceipt.locator('summary').filter({hasText:'Anulado'}).waitFor();
     assert.equal(await client.getByText(/Saldo a favor:/).count(),0);
     const saldoOriginal=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'})
