@@ -110,6 +110,10 @@ en la copia y no figuran en la planilla. El informe indica la primera fila
 del contrato en la hoja PASAJEROS y la cantidad ausente, sin publicar
 documentos ni identificadores de pasajeros.
 
+En PASAJEROS podés incluir las columnas opcionales `contrato_individual` y
+`numero_cliente`. Conservá la numeración original como texto. El contraste
+informa qué campo difiere, sin publicar los identificadores.
+
 ```sh
 node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json
 ```

@@ -10,6 +10,7 @@ const schemas={
   PAGOS:['contrato_codigo','pasajero_dni','pago_fecha','pago_monto','pago_medio','pago_estado','cuota_asociada']
 };
 
+const numberHeaders=['contrato_individual','numero_cliente'];
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
 
 const key=(...parts)=>JSON.stringify(parts);
@@ -34,7 +35,7 @@ function cellText(value) {
   return String(value??'').trim();
 }
 
-const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo']);
+const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders]);
 
 class HistoricalInputError extends Error {
   constructor(message, location={}) {
@@ -72,7 +73,8 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const expected=hasSecond?[...schemas[name],...secondHeaders]:schemas[name];
+  const optional=name==='PASAJEROS'?numberHeaders.filter(header=>headers.includes(header)):[];
+  const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
     const index=headers.indexOf(header);
     if(index<0||headers.lastIndexOf(header)!==index) throw new HistoricalInputError(`${name}: columna obligatoria ausente o duplicada (${header}).`,{hoja:name,fila:1,columna:header});
@@ -330,10 +332,11 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     if (!payments.has(id)) payments.set(id,[]);
     payments.get(id).push(row);
   }
-  const keysByRow=new Map(acceptedPassengers.map(row=>[row.fila,passengerKey(row)]));
+  const passengersByRow=new Map(acceptedPassengers.map(row=>[row.fila,row]));
   const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
   const {rows}=await client.query(`
     select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
+      ci.numero as contrato_individual,ce.numero::text as numero_cliente,
       a.moneda,a.total_centavos::text,coalesce(cobros.pagado,0)::text as pagado,
       coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos
     from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
@@ -342,6 +345,8 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     )
     left join personas pe on pe.tipo_documento=$2 and pe.numero_documento=entrada.documento
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
+    left join contratos_individuales ci on ci.pasajero_id=p.id
+    left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
     left join lateral (
       select sum(pm.monto_centavos) as pagado,
@@ -387,7 +392,14 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     else if(stored.moneda!==moneda) estado='moneda_distinta';
     else if(stored.total_centavos===source.total_centavos&&stored.pagado===source.cobrado_centavos) estado='totales_coinciden';
     else estado='totales_distintos';
-    const id=keysByRow.get(source.fila);
+    const passenger=passengersByRow.get(source.fila);
+    const id=passengerKey(passenger);
+    const supplied=numberHeaders.filter(header=>passenger[header]);
+    let numeracion;
+    if (matches.length===1&&stored.pasajero&&supplied.length) {
+      const campos=supplied.filter(header=>passenger[header]!==String(stored[header]??''));
+      numeracion=campos.length?{estado:'distinta',campos}:{estado:'coincide'};
+    }
     let cronograma,cobros;
     if (['totales_coinciden','totales_distintos'].includes(estado)) {
       if (invalidSchedule.has(id)) cronograma={estado:'origen_requiere_revision'};
@@ -402,7 +414,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
       }
     }
     return {fila:source.fila,estado,...(needsReview.has(source.fila)?{origen_requiere_revision:true}:{}),
-      ...(cronograma?{cronograma,cobros}:{}),
+      ...(cronograma?{cronograma,cobros}:{}),...(numeracion?{numeracion}:{}),
       ...(estado==='totales_distintos'?{
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};
@@ -410,7 +422,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
   const cuentasAusentes=contratosCompletos?await findMissingAccounts(client,tables.PASAJEROS.filter(row=>row.contrato_codigo)
     .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}))):[];
   const conciliadas=resultados.filter(row=>row.estado==='totales_coinciden'&&!row.origen_requiere_revision&&
-    row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
+    row.numeracion?.estado!=='distinta'&&row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
   const resumen={
     filas_pasajeros:tables.PASAJEROS.length,
     cuentas_conciliadas:conciliadas,
