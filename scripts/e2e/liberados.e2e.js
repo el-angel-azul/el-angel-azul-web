@@ -2,6 +2,7 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
+  EAA_AGENTE2_PASSWORD:'Prueba-local-agencia-42',
   EAA_ADMIN_PASSWORD:'Prueba-local-liberados-42'
 });
 const assert=require('node:assert/strict');
@@ -98,6 +99,18 @@ async function run(){
     await attention.getByRole('link',{name:'Pagos más recientes',exact:true}).click();
     await attention.getByRole('row').filter({hasText:'Movimiento de paginación 100'}).waitFor();
     assert.equal(await attention.getByRole('row').filter({hasText:'Cobro ficticio cuota 1'}).count(),0);
+    const passengerId=new URLSearchParams(new URL(attention.url()).hash.split('?')[1]).get('id');
+    const detail=origin+'/api/admin/atencion/pasajeros/'+passengerId;
+    const request=attention.context().request;
+    assert.equal((await request.get(detail+'?offset=-1')).status(),400);
+    const agency=await session('agente2',process.env.EAA_AGENTE2_PASSWORD);
+    assert.equal((await agency.context().request.get(detail+'?offset=100')).status(),403);
+    assert.equal((await agency.context().request.get(detail+'/cuenta-exportacion')).status(),403);
+    const downloaded=attention.waitForEvent('download');
+    await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
+    const csv=require('node:fs').readFileSync(await (await downloaded).path(),'utf8');
+    assert.match(csv,/Cobro ficticio cuota 1/);
+    assert.equal(csv.split('\r\n').filter(line=>line.includes('Movimiento de paginación ')).length,100);
     assert.deepEqual(errors,[]);
     console.log('ok | Administración confirma y asigna el cupo, y Atención lo consulta desde la ficha');
   } finally {
