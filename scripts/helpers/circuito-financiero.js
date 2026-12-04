@@ -154,6 +154,7 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
     assert.equal(group[total], String(accounts.reduce((sum, account) => sum + BigInt(account[field]), 0n)));
   }
   console.log('ok | El grupo concilia una transferencia, refinancia, registra baja y devolución, arquea y asigna un liberado');
+  return {leaving,overdue};
 }
 
 module.exports = { exerciseFinance };

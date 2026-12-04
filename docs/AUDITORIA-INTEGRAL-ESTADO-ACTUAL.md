@@ -841,3 +841,9 @@ El mismo circuito ficticio registró y aprobó el contrato y una adenda. Chrome 
 Las 15 pruebas de portal en PostgreSQL temporal confirmaron que la invitación se consume una sola vez, la revocación invalida sesiones y enlaces y una nueva invitación restaura el acceso únicamente a los pasajeros vinculados. La reemisión conserva la identidad y registra el operador de ambos enlaces. Se verifica el alcance de alta por invitación individual de O-01.
 
 197 verificados, 49 parciales y 5 faltantes.
+
+### Solicitudes visibles al tutor
+
+El grupo ficticio permitió verificar en Chrome con PostgreSQL temporal que las familias consulten una baja registrada y una refinanciación aplicada, con fecha de registro y último cambio. La vista no expone notas, cláusulas de liquidación ni el nombre de quien autorizó. Las solicitudes se registran presencialmente en Atención. El circuito llegó al cierre del viaje y aprobó 5 de 5 comprobaciones.
+
+198 verificados, 48 parciales y 5 faltantes.

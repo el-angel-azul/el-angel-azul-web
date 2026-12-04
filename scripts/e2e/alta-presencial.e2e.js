@@ -607,8 +607,35 @@ async function run(){
       fechaSalida:new Date(Date.now()-7*86400000).toISOString().slice(0,10),
       fechaRegreso:new Date(Date.now()-2*86400000).toISOString().slice(0,10),activo:true,capacidad:4};
     process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
-    await exerciseFinance({pool,origin,admin:adminContext,attention:context,cashier,
+    const {leaving,overdue}=await exerciseFinance({pool,origin,admin:adminContext,attention:context,cashier,
       contractId:group.contrato_id,departureDate:draft.fechaSalida});
+    for(const [passengerId,expected] of [[leaving,'Baja registrada'],[overdue,'Aplicada al plan']]){
+      const accessPath=origin+'/api/admin/portal/pasajeros/'+passengerId;
+      const targets=await adminContext.request.get(accessPath);
+      assert.equal(targets.status(),200);
+      const recipient=(await targets.json()).destinatarios.find(row=>row.tipo==='responsable');
+      assert.ok(recipient);
+      const invited=await adminContext.request.post(accessPath+'/invitar',{
+        headers:{Origin:origin},data:{tipo:'responsable',destinatarioId:recipient.id,canalVerificado:true}
+      });
+      assert.equal(invited.status(),201);
+      const guardianContext=await browser.newContext();
+      try {
+        await guardianContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+        const guardianPage=await guardianContext.newPage();
+        guardianPage.setDefaultTimeout(8000);
+        await guardianPage.goto(origin+(await invited.json()).enlace);
+        await guardianPage.locator('[data-portal-passenger]').selectOption(passengerId);
+        const requests=guardianPage.locator('[data-portal-requests]');
+        await requests.getByText(new RegExp(expected)).waitFor();
+        const visible=await requests.innerText();
+        assert.match(visible,/Registrada el .*Último cambio el/);
+        assert.doesNotMatch(visible,/Autoriza la baja de prueba|Importes exclusivamente ficticios|Dueño ficticio/);
+      } finally {
+        await guardianContext.close();
+      }
+    }
+    console.log('ok | Mi viaje muestra el estado de las solicitudes sin exponer notas internas');
     await cashier.close();
     const {registro:departure}=await postAcademic('/contingentes',draft,201);
     const academicBefore=await getAcademic();
