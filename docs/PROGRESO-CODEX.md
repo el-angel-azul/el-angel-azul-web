@@ -677,3 +677,9 @@ En la regresión de navegador, 21 suites aprobaron en la primera pasada.
 La única pendiente fue `admin-workspace` por la configuración XLSX.
 Su repetición con la biblioteca correcta aprobó los 81 casos, lo que
 acredita las 22 suites sobre el mismo código en dos ejecuciones.
+
+### Reintento sobre un cierre histórico
+
+Un cierre antiguo sin efectivo contado devuelve el conflicto de Caja ya
+cerrada y conserva el arqueo histórico. La prueba de Caja en PostgreSQL
+temporal verificó ese caso y el reintento simultáneo de un cierre vigente.

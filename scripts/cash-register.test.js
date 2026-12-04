@@ -218,6 +218,16 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'11'}})).status,200);
     assert.deepEqual((await current()).esperado,{ARS:'1100'});
 
+    const legacyShift=randomUUID();
+    await pool.query(`insert into caja_sesiones(id,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values($1,'admin','{}',now(),'admin','{"diferencia":{"ARS":"0"}}')`,[legacyShift]);
+    const legacyClose=await call(root+'/cerrar',{sesionId:legacyShift,contado:{ARS:'0'}});
+    assert.equal(legacyClose.status,409);
+    assert.equal((await legacyClose.json()).error,'La caja ya fue cerrada. Consultá su arqueo.');
+    assert.deepEqual((await pool.query('select arqueo from caja_sesiones where id=$1',[legacyShift])).rows[0].arqueo,
+      {diferencia:{ARS:'0'}});
+    await pool.query('delete from caja_sesiones where id=$1',[legacyShift]);
+
     const cierres = root+'/cierres';
     assert.equal((await call(cierres,undefined,'')).status,401);
     for (const query of ['?desde=2027-02-30','?desde=2027-08-02&hasta=2027-08-01','?pagina=0']) {
