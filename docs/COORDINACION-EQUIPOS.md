@@ -57,12 +57,14 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 - La propuesta 0053 guarda una lista autorizada y su revisión. El cierre
   local 0052 registra el cierre del contingente. Hay que comprobar juntos
   ambos flujos y el control previo del grupo ficticio. El 0053 local es para Caja.
-- La propuesta 0054 incorpora Consultas. Desarrollo ya usa 0067 para esa
-  bandeja y sus estados. Su buscador y tablero deben adaptarse al contrato
-  vigente de Consultas. El 0054 local es para Sucursales.
-- La auditoría de exportaciones es un cambio separado de las migraciones.
-  Hay que cotejar sus puntos de registro con las exportaciones de Comercial
-  y Operaciones de desarrollo y verificar autor, filtros y fecha de corte.
+- La bandeja local de Consultas usa 0067 y el Inicio de Turismo muestra sus
+  pendientes. El buscador del PR #84 se adaptó a ese flujo en `35aa587`.
+  El 0054 local corresponde a Sucursales.
+- Ya se adaptaron el Inicio estudiantil (`991e108`), el filtro de preparación
+  logística (`ae46cd4`), las exportaciones de Comercial y Operaciones
+  (`3dafe7f`), su resumen en Auditoría (`be13c49`) y el CSV de Reservas
+  (`9f87608`). Las verificaciones por módulo constan en la
+  [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
 ### Migraciones y bloqueos
 

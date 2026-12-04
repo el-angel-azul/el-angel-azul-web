@@ -1209,3 +1209,12 @@ Los 251 requisitos originales se conservan en el mismo orden. La matriz
 mantiene 209 verificados, 37 parciales y 5 faltantes. Estas correcciones
 amplían la evidencia de circuitos existentes. Las reglas comerciales y la
 aceptación de los históricos continúan pendientes.
+
+### Regresión cruzada de los cambios del PR #84
+
+La verificación general aprobó 381 pruebas. La prueba de migraciones
+omitida en la corrida general pasó por separado en PostgreSQL temporal,
+junto con la restauración del respaldo ficticio. En Chrome con
+PostgreSQL temporal pasaron Alta presencial, Operaciones y Directorios.
+El mismo grupo conservó sus cuentas, el arqueo y el cierre. Los estados
+siguen en 209 verificados, 37 parciales y 5 faltantes.
