@@ -48,6 +48,7 @@ test('catálogo de cuentas bancarias: permisos, versiones, filtros, auditoría e
     assert.equal(created.moneda,'ARS');
     assert.ok(created.version);
     assert.equal((await request({...input,id:randomUUID(),nombre:' CUENTA FICTICIA PRINCIPAL '})).status,409);
+    assert.equal((await request({...input,id:randomUUID(),nombre:'Cuenta  ficticia\tprincipal'})).status,409);
     assert.equal((await request({...input,id:randomUUID(),moneda:'USD'})).status,201);
     response=await request(null,{query:'?q=FICTICIA&moneda=ars&estado=activa'});
     let listed=await response.json();
