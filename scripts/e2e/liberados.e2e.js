@@ -76,6 +76,21 @@ async function run(){
     const dates=await benefits.locator('dl').evaluateAll(tables=>tables.map(table=>table.querySelector('dd').textContent));
     assert.equal(dates.length,2);
     assert.notEqual(dates[0],dates[1]);
+    const {rows:otherPassengers}=await pool.query(`select p.id from pasajeros p
+      join personas per on per.id=p.persona_id where p.contrato_id=$1 and p.estado='activo' and per.nombre<>'Lucía'`,[contract.id]);
+    const otherIds=otherPassengers.map(row=>row.id);
+    assert.ok(otherIds.length);
+    await pool.query("update pasajeros set estado='pendiente' where id=any($1::uuid[])",[otherIds]);
+    await admin.reload();
+    await benefits.getByRole('status').filter({hasText:/proyección actual es de\s+0 y el cálculo confirmado es de 1/i}).waitFor();
+    await benefits.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
+    const {rows:[preserved]}=await pool.query('select cantidad from confirmaciones_liberados where contrato_id=$1',[contract.id]);
+    assert.equal(preserved.cantidad,1);
+    await pool.query("update pasajeros set estado='activo' where id=any($1::uuid[])",[otherIds]);
+    await admin.reload();
+    await benefits.getByText('Liberados proyectados:',{exact:false}).waitFor();
+    assert.equal(await benefits.getByText(/Revisá el cambio antes de realizar nuevas asignaciones/).count(),0);
+
 
     const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
     await attention.goto(path);

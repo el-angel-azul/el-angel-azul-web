@@ -787,3 +787,7 @@ El reporte permite filtrar las salidas activas y abiertas con documentación pen
 ### Estado de cuenta compartido con Mi viaje
 
 Chrome con PGlite verificó que el portal y la cuenta interna reflejan el mismo importe tras un cobro ficticio y su anulación. El saldo pasó de $87,67 a $86,44 y volvió a $87,67. El historial familiar conserva el cobro anulado. La suite del portal aprobó 21 de 21 comprobaciones. P-15 sigue parcial mientras falte definir el alcance de una posible emisión programada.
+
+### Divergencia entre liberados proyectados y confirmados
+
+Chrome con PGlite verificó que, al reducir temporalmente el grupo ficticio a un pasajero activo, la proyección pase de uno a cero y el panel muestre la diferencia. El cálculo confirmado y el cupo asignado se conservaron. Al reactivar el grupo ficticio, la alerta desapareció. El seguimiento periódico de P-16 continúa pendiente de definición.
