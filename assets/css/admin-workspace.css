@@ -387,7 +387,7 @@ body[data-app-entry="admin"] .admin-accounts :is(input,select,textarea) { width:
 body[data-app-entry="admin"] .admin-accounts summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 600; }
 body[data-app-entry="admin"] .admin-account-passenger { padding-top: 24px; border-top: 1px solid var(--admin-line); display: grid; gap: 16px; }
 body[data-app-entry="admin"] .admin-account-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: end; }
-body[data-app-entry="admin"] .admin-import-optin { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+body[data-app-entry="admin"] [data-historical-import] label.admin-import-optin { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 body[data-app-entry="admin"] .admin-import-optin input[type="checkbox"] { width: 20px; height: 20px; min-height: 20px; flex: 0 0 20px; margin: 2px 0 0; }
 body[data-app-entry="admin"] .admin-account-schedule { display: grid; gap: 16px; }
 body[data-app-entry="admin"] .admin-account-schedule-row { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--admin-line); }
