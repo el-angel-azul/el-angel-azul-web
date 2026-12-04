@@ -1182,3 +1182,12 @@ informativo y señalan el saldo vigente. La regresión de portal verificó
 en una cuota ficticia que se muestra el segundo importe de $65,00 y se
 conserva el saldo de cuenta de $87,67 después del cobro ya registrado.
 Pasaron las tres suites de portal, Caja y cuentas en Chromium.
+
+### Datos faltantes en el arqueo
+
+El informe de cierres señala como incompleto un turno histórico sin
+conteo, saldo esperado o diferencia por moneda, incluso cuando otro
+campo contiene cero. Un cierre nuevo registra esperado cero para una
+moneda encontrada recién al contar y conserva el sobrante. Se verificó
+el histórico en Chromium y PostgreSQL temporal y el cierre nuevo por API
+en un escenario con un cobro simultáneo.

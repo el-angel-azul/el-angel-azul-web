@@ -434,14 +434,16 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const [receipt,closing] = await Promise.all([
       call(collect,incoming,cashier),
       call(root+'/cerrar',{
-        sesionId:activeSession,contado:Object.fromEntries(Object.keys(beforeClose).map(code=>[code,'0']))
+        sesionId:activeSession,contado:{...Object.fromEntries(Object.keys(beforeClose).map(code=>[code,'0'])),EUR:'2'}
       },cashier)
     ]);
     assert.equal(closing.status,200,await closing.clone().text());
     assert.ok([201,409].includes(receipt.status),await receipt.clone().text());
     const booked = receipt.status===201;
     const {rows:[stored]} = await pool.query('select arqueo from caja_sesiones where id=$1',[activeSession]);
-    assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n))});
+    assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n)),EUR:'0'});
+    assert.equal(stored.arqueo.contado.EUR,'200');
+    assert.equal(stored.arqueo.diferencia.EUR,'200');
     assert.equal((await pool.query('select id from pagos_manuales where id=$1',[incoming.id])).rowCount,booked?1:0);
 
     await pool.query(`with nuevas_personas as (

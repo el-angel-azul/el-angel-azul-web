@@ -474,6 +474,13 @@ async function run() {
     const legacyDownload=page.waitForEvent('download');
     await legacyShift.getByRole('button',{name:'Descargar arqueo del turno en CSV'}).click();
     assert.match(fs.readFileSync(await (await legacyDownload).path(),'utf8'),/"ARS";"5,00";"";"";""/);
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2001-08-04 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-04 15:00Z',
+        'cajero-historico','{"ingresos":[],"egresos":[],"devoluciones":[],"esperado":{"ARS":"500"},"contado":{},"diferencia":{"ARS":"0"}}')`);
+    const missingCount=await searchClosings('2001-08-04');
+    assert.equal(missingCount.cierres.length,1);
+    assert.equal(missingCount.incompletos,1);
+    await cashHistory.getByText(/Cierres con datos incompletos: 1/).waitFor();
     await searchClosings(todayInCordoba);
     console.log('ok | El cierre histórico conserva sin registro los importes ausentes en pantalla y CSV');
 
