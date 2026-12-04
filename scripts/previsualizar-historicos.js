@@ -35,21 +35,28 @@ function cellText(value) {
 
 const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo']);
 
+class HistoricalInputError extends Error {
+  constructor(message, location={}) {
+    super(message);
+    this.observation={...location,motivo:message};
+  }
+}
+
 function readHistoricalInput(file,xlsx) {
   if(!fs.statSync(file).isDirectory()) {
     if(!['.xlsx','.xls'].includes(path.extname(file).toLowerCase())) {
-      throw new Error('Elegí un archivo XLSX o XLS, o un directorio con los cuatro CSV.');
+      throw new HistoricalInputError('Elegí un archivo XLSX o XLS, o un directorio con los cuatro CSV.');
     }
     return xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
   }
   const Sheets={};
   for(const name of Object.keys(schemas)) {
     const csvFile=path.join(file,name+'.csv');
-    if(!fs.existsSync(csvFile)) throw new Error(`Falta ${name}.csv en el directorio histórico.`);
+    if(!fs.existsSync(csvFile)) throw new HistoricalInputError(`Falta ${name}.csv en el directorio histórico.`,{hoja:name});
     const bytes=fs.readFileSync(csvFile);
     let text;
     try { text=new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
-    catch (_) { throw new Error(`${name}.csv debe estar codificado como UTF-8.`); }
+    catch (_) { throw new HistoricalInputError(`${name}.csv debe estar codificado como UTF-8.`,{hoja:name}); }
     const header=text.split(/\r?\n/,1)[0];
     const delimiter=header.includes(';')?';':',';
     const parsed=xlsx.read(text,{type:'string',raw:true,FS:delimiter});
@@ -60,14 +67,14 @@ function readHistoricalInput(file,xlsx) {
 
 function readRows(workbook,xlsx,name) {
   const sheet=workbook.Sheets[name];
-  if(!sheet) throw new Error(`Falta la hoja ${name}.`);
+  if(!sheet) throw new HistoricalInputError(`Falta la hoja ${name}.`,{hoja:name});
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
   const expected=hasSecond?[...schemas[name],...secondHeaders]:schemas[name];
   const entries=expected.map(header=>{
     const index=headers.indexOf(header);
-    if(index<0||headers.lastIndexOf(header)!==index) throw new Error(`${name}: columna obligatoria ausente o duplicada (${header}).`);
+    if(index<0||headers.lastIndexOf(header)!==index) throw new HistoricalInputError(`${name}: columna obligatoria ausente o duplicada (${header}).`,{hoja:name,fila:1,columna:header});
     return [header,index];
   });
   return data.flatMap((values,index)=>{
@@ -75,11 +82,13 @@ function readRows(workbook,xlsx,name) {
       const address=xlsx.utils.encode_cell({r:index+1,c:column});
       const cell=sheet[address];
       if (cell?.f || cell?.F || cell?.t==='e') {
-        throw new Error(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`);
+        throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`,
+          {hoja:name,fila:index+2,celda:address,columna:header});
       }
       if(identifierHeaders.has(header) && cell?.t==='n') {
         if(!Number.isSafeInteger(cell.v) || cell.v<0) {
-          throw new Error(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`);
+          throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`,
+            {hoja:name,fila:index+2,celda:address,columna:header});
         }
         if(/^0\d+$/.test(cell.w||'') && Number(cell.w)===cell.v) values[column]=cell.w;
       }
@@ -259,7 +268,10 @@ async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
   if(!/^[A-Z]{3}$/.test(moneda||'')||tipoDocumento!=='DNI') {
     throw new Error('Indicá explícitamente moneda y tipo DNI para contrastar el formato actual.');
   }
-  const tables=readTables(workbook,xlsx);
+  return contrastTables(readTables(workbook,xlsx),client,{moneda,tipoDocumento});
+}
+
+async function contrastTables(tables,client,{moneda,tipoDocumento}) {
   const report=previewTables(tables);
   const accepted=new Set(report.cuentas.map(row=>row.fila));
   const affected=new Set();
@@ -441,9 +453,17 @@ async function main(){
     fs.writeFileSync(mode,buffer,{flag:'wx'});
     return;
   }
-  const workbook=readHistoricalInput(file,xlsx);
+  let tables;
+  try {
+    tables=readTables(readHistoricalInput(file,xlsx),xlsx);
+  } catch (error) {
+    if(output && error instanceof HistoricalInputError) {
+      reportResult({estado:'entrada_invalida',observaciones:[error.observation]},output);
+    }
+    throw error;
+  }
   if(!demo&&!copy) {
-    reportResult(preview(workbook,xlsx),output);
+    reportResult(previewTables(tables),output);
     return;
   }
   // El contraste abre una instancia aislada de PGlite en memoria.
@@ -456,7 +476,7 @@ async function main(){
   try {
     db.__test.setPool(pool);
     if (demo) await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
-    reportResult(await contrastar(workbook,xlsx,pool,{moneda:'ARS',tipoDocumento:'DNI'}),output);
+    reportResult(await contrastTables(tables,pool,{moneda:'ARS',tipoDocumento:'DNI'}),output);
   } finally {
     await pool.close();
   }

@@ -314,3 +314,41 @@ test('la CLI concilia una copia restaurada y guarda las diferencias sin sobrescr
  assert.ok(fs.readFileSync(backup).equals(originalBackup));
  assert.ok(fs.readFileSync(file).equals(changedInput));
 });
+
+test('la CLI guarda el error de una celda sin abrir la copia ni publicar valores de la hoja',{
+ skip:!process.env.EAA_XLSX_PATH
+},t=>{
+ const fs=require('node:fs');
+ const os=require('node:os');
+ const path=require('node:path');
+ const {spawnSync}=require('node:child_process');
+ const lib=require(process.env.EAA_XLSX_PATH);
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-entrada-invalida-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const book=lib.utils.book_new();
+ for(const [name,rows] of Object.entries(workbook().Sheets)) {
+  lib.utils.book_append_sheet(book,lib.utils.aoa_to_sheet(rows),name);
+ }
+ book.Sheets.PAGOS.D2={t:'n',v:424242.42,f:'424242.42'};
+ const file=path.join(directory,'historico.xlsx');
+ lib.writeFile(book,file);
+ const source=fs.readFileSync(file);
+ const output=path.join(directory,'errores.json');
+ const absentBackup=path.join(directory,'copia-ausente.tar.gz');
+ const cli=path.join(__dirname,'previsualizar-historicos.js');
+ const args=[cli,file,'--comparar-copia',absentBackup,'--informe',output];
+ const run=()=>spawnSync(process.execPath,args,{encoding:'utf8',timeout:30000});
+ const result=run();
+ assert.equal(result.status,1);
+ assert.match(result.stderr,/PAGOS: revisá la celda D2/);
+ const saved=fs.readFileSync(output,'utf8');
+ assert.equal(result.stdout,saved);
+ assert.deepEqual(JSON.parse(saved),{estado:'entrada_invalida',observaciones:[{
+  hoja:'PAGOS',fila:2,celda:'D2',columna:'pago_monto',
+  motivo:'PAGOS: revisá la celda D2 (pago_monto). Se requiere un valor fijo sin errores.'
+ }]});
+ assert.doesNotMatch(saved,/424242/);
+ assert.equal(run().status,1);
+ assert.equal(fs.readFileSync(output,'utf8'),saved);
+ assert.deepEqual(fs.readFileSync(file),source);
+});

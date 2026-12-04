@@ -390,3 +390,12 @@ se descargó la chequera, Caja cobró y el mismo grupo llegó al cierre del
 viaje. Se corrigió la búsqueda ambigua de la prueba después de incorporar
 el buscador global. E-14 queda verificado y la matriz registra 167
 verificados, 78 parciales y 6 faltantes.
+
+### Informes de errores de migración histórica
+
+La CLI valida la estructura del archivo antes de abrir la copia local.
+Con `--informe` guarda el primer error estructural con su ubicación y
+motivo, omite los valores de la hoja y conserva el código de salida 1.
+Pasaron las diez pruebas de previsualización y conciliación ficticia,
+incluidas XLS, XLSX y CSV. Q-14 sigue parcial hasta verificar los originales
+y una carga autorizada.

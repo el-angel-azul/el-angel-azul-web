@@ -101,6 +101,9 @@ la copia en memoria y conserva los archivos de entrada. Agregá
 `--informe resultado.json` para guardar el mismo diagnóstico que se muestra
 en la terminal. El archivo se crea con permisos de lectura y escritura solo
 para su propietario y debe tener un nombre que todavía no exista.
+Ante un error estructural, el informe registra `entrada_invalida` con
+la ubicación disponible y el motivo. La herramienta termina con código 1
+antes de abrir la copia local.
 
 ```sh
 node scripts/previsualizar-historicos.js historicos.xls --comparar-copia copia.tar.gz --informe resultado.json
