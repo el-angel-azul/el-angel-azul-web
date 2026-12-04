@@ -745,3 +745,9 @@ La migración local 0068 permite registrar nombres desde Reservas y limita las a
 ### Inicio de Turismo Tradicional
 
 El selector de unidad abre el tablero de Turismo con paquetes activos, consultas y reservas pendientes y próximas salidas. Cada contador abre su pantalla de origen. Chrome con PostgreSQL temporal verificó los conteos, la persistencia de la unidad y el filtro de reservas pendientes. Es una mejora de navegación dentro del alcance existente.
+
+### Clientes y ventas presenciales de Turismo en Caja
+
+El alcance confirmado usa Caja para clientes con cobros y para ventas presenciales. Chrome verificó los accesos de Clientes y Ventas al mismo registro, el historial filtrado, la seña, el pago total y la conservación del arqueo. Las cuatro suites de navegador pasaron. El recorrido integral conservó el mismo grupo ficticio hasta el cierre del viaje. La regresión general aprobó 365 pruebas, con 4 omitidas y 0 fallos.
+
+187 verificados, 59 parciales y 5 faltantes.
