@@ -1308,3 +1308,7 @@ si se actualizó el nombre o cambió la habilitación. Chrome verificó la
 deshabilitación y la reactivación, sin mostrar el nombre editado en el
 resumen de auditoría. La asignación de perfiles conserva el origen
 acordado en la configuración del servidor.
+
+### Recuperación de correos de adhesión
+
+La prueba local de recuperación de correo confirmó que un error automático tardío conserva el envío confirmado y que un reenvío manual conserva su propio resultado. Pasaron siete pruebas con PGlite y un proveedor simulado.

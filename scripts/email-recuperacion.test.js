@@ -15,5 +15,18 @@ test('activar correo no recupera fichas sin configurar, errores, envíos confirm
   }
   assert.deepEqual((await db.listFichaEmailsPendientes()).map(row=>row.id),[ids[5],ids[1]]);
   assert.deepEqual((await db.listFichaEmailsPendientes(1)).map(row=>row.id),[ids[5]]);
+
+  const recoveredId = ids[5];
+  await db.setFichaEmailResultado(recoveredId, { estado: "enviado" });
+  await db.setFichaEmailResultado(recoveredId, { estado: "error", error: "Respuesta tardía" });
+  const [confirmed] = await db.listFichasAdmin(recoveredId);
+  assert.equal(confirmed.email_estado, "enviado");
+  assert.equal(confirmed.email_error, "");
+  assert.deepEqual((await db.listFichaEmailsPendientes()).map(row=>row.id),[ids[1]]);
+
+  await db.setFichaEmailResultado(recoveredId, { estado: "error", error: "Error de reenvío", reenvio: true });
+  const [resend] = await db.listFichasAdmin(recoveredId);
+  assert.equal(resend.email_estado, "error");
+  assert.equal(resend.email_error, "Error de reenvío");
  } finally {await pool.close();}
 });
