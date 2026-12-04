@@ -401,6 +401,14 @@ async function run(){
     assert.ok(reportCsv.includes('"Otro colegio ficticio";"'+season+'"'));
     assert.match(reportCsv,/"1";"1";"Ficha cargada";"Activa"/);
     assert.doesNotMatch(reportCsv,/Otra salida de prueba|Lucía|Bruno/);
+    const {rows:[exportEvent]}=await pool.query(`select actor_username,detalle from eventos_administrativos
+      where entidad='reporte' and accion='exportar' order by id desc limit 1`);
+    assert.equal(exportEvent.actor_username,'agente4');
+    assert.equal(exportEvent.detalle.reporte,'operativo');
+    assert.equal(exportEvent.detalle.filas,1);
+    assert.equal(exportEvent.detalle.filtros.colegio,secondSchool.id);
+    assert.equal(exportEvent.detalle.filtros.temporada,season);
+    assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
     const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
     assert.equal(fullReport.status(),200);
     assert.ok((await fullReport.json()).salidas.some(row=>row.nombre==='Otra salida de prueba'));

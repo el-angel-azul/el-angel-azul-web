@@ -1367,6 +1367,16 @@ async function handleAdminPayments(req, res, url) {
   }
 }
 
+async function auditReportExport(reporte,params,session,filas,keys,corte) {
+  const filtros=Object.fromEntries(keys.flatMap(key=>{
+    const value=params.get(key);
+    return value?[[key,value]]:[];
+  }));
+  await db.getPool().query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
+    values('reporte','exportar',$1,$2::jsonb)`,
+    [session.user,JSON.stringify({reporte,filtros,filas,corte})]);
+}
+
 async function handleAcademic(req,res,url) {
   const session=currentAdminSession(req);
   if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para administrar promociones y salidas."});
@@ -1374,8 +1384,15 @@ async function handleAcademic(req,res,url) {
   if(req.method==="POST" && requireSameOrigin(req,res))return;
   try {
     if(url.pathname==="/api/admin/academico" && req.method==="GET")return json(res,200,{ok:true,...await academic.metadata()});
-    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET")
-      return json(res,200,{ok:true,...await academic.departureDirectory(url.searchParams)});
+    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET") {
+      const corte=new Date().toISOString();
+      const report=await academic.departureDirectory(url.searchParams);
+      if (url.searchParams.get('exportar')==='1') {
+        await auditReportExport('operativo',url.searchParams,session,report.salidas.length,
+          ['q','estado','desde','hasta','colegio','temporada','alertas'],corte);
+      }
+      return json(res,200,{ok:true,...report});
+    }
     const logistics=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/logistica$/.exec(url.pathname);
     if (logistics) {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a logística."});
@@ -1632,8 +1649,15 @@ async function handleCommercial(req,res,url) {
       const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
       return json(res,result.creada?201:200,{ok:true,...result});
     }
-    if (req.method==='GET' && url.pathname===base+'/reportes')
-      return json(res,200,{ok:true,...await commercial.report(url.searchParams,session),filtroVendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && url.pathname===base+'/reportes') {
+      const corte=new Date().toISOString();
+      const report=await commercial.report(url.searchParams,session);
+      if (url.searchParams.get('exportar')==='1') {
+        await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
+          ['vendedor','colegio','temporada','destino','q'],corte);
+      }
+      return json(res,200,{ok:true,...report,filtroVendedores:session.role==='admin'?sellers:[]});
+    }
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)

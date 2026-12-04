@@ -171,6 +171,17 @@ async function run(){
       await commercialReport.getByRole('link',{name:'66727',exact:true}).waitFor();
       const seasons=commercialReport.getByRole('region',{name:'Contratos ganados por temporada'});
       await seasons.getByRole('row',{name:/2027 1 1/}).waitFor();
+      const download=commercialReport.waitForEvent('download');
+      await commercialReport.getByRole('button',{name:'Exportar contratos filtrados'}).click();
+      await download;
+      const {rows:[exportEvent]}=await pool.query(`select actor_username,detalle from eventos_administrativos
+        where entidad='reporte' and accion='exportar' order by id desc limit 1`);
+      assert.equal(exportEvent.actor_username,'admin');
+      assert.equal(exportEvent.detalle.reporte,'comercial');
+      assert.equal(exportEvent.detalle.filas,1);
+      assert.equal(exportEvent.detalle.filtros.temporada,'2027');
+      assert.equal(exportEvent.detalle.filtros.destino,'Villa Carlos Paz');
+      assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
     } finally {
       await pool.query('update viajes set anio=2027,destino=$2 where id=$1',[productId,signedSnapshot.datos.destino]);
       await commercialReport.close();

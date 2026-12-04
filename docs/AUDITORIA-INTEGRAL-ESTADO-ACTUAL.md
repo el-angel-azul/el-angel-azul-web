@@ -1107,3 +1107,13 @@ local de XLSX. La prueba ahora acepta el mismo módulo local que usan los
 ensayos históricos y coteja el SHA-384 con el del panel. Al repetirla con
 esa configuración aprobó 83 de 83 comprobaciones, incluida la descarga
 Excel. Las 22 suites quedaron verificadas entre ambas ejecuciones.
+
+### Auditoría de exportaciones de Comercial y Operaciones
+
+Se adaptó el registro de exportaciones del PR #84 a las rutas y filtros de
+la rama local. Al entregar los datos para el CSV, el servidor registra el
+reporte, actor, filtros admitidos, cantidad de filas y el momento de la
+consulta. Chrome con PostgreSQL temporal verificó ambas descargas, con
+Administración en Comercial y el perfil Operaciones para salidas.
+El mismo grupo ficticio llegó de nuevo al cierre del viaje. El resto del
+borrador #84 continúa en revisión.
