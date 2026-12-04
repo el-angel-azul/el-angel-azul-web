@@ -713,3 +713,7 @@ La regresión posterior aprobó `alta-presencial` (5/5, Chrome con PostgreSQL te
 La migración 0067 incorpora el registro y seguimiento de consultas recibidas. Chrome con PostgreSQL temporal verificó el alta desde el menú, la edición con paquete opcional, la búsqueda por texto y estado, y la persistencia al recargar. Ventas estudiantiles recibió 403 y la reserva ficticia conservó su registro.
 
 182 verificados, 64 parciales y 5 faltantes.
+
+### Reporte de reservas de Turismo Tradicional
+
+Reportes → Reservas agrupa reservas y plazas por paquete y estado desde la fuente vigente. Chrome con PostgreSQL temporal verificó el acceso desde el menú, los totales y el filtro sin coincidencias. La verificación amplía la evidencia de Reservas dentro de los 251 requisitos existentes.

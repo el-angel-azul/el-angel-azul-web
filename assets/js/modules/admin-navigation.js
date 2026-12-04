@@ -90,7 +90,7 @@ export const navigation = {
     ]],
     ['reportes', 'Reportes', 'reports', [
       ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes'],
-      ['Reservas'],
+      ['Reservas', '/admin/turismo?vista=reservas&informe=1', general],
       ['Cobranzas', '/admin/caja?unidad=turismo&panel=cierres', cash]
     ]]
   ]

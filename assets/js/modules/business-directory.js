@@ -77,17 +77,20 @@ async function request(url, body) {
 }
 
 export async function mountBusinessDirectory(root, kind, params) {
-  const config = modules[kind];
+  const report = kind==='reservas' && params.get('informe')==='1';
+  const config = report ? {...modules.reservas,title:'Reporte de reservas',
+    intro:'Consultá la cantidad de reservas y plazas por paquete y estado.',
+    columns:[['paquete','Paquete'],['reservas','Reservas'],['plazas','Plazas']]} : modules[kind];
   const endpoint = '/api'+config.path+'/'+kind;
   const filters = Object.fromEntries(['q','estado','offset'].filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
-  const href = values => '#'+config.path+'?'+new URLSearchParams({vista:kind,...values});
+  const href = values => '#'+config.path+'?'+new URLSearchParams({vista:kind,...(report?{informe:'1'}:{}),...values});
   const heading = `<header class="at-page-head"><div><h1>${config.title}</h1><p>${config.intro}</p></div></header>`;
   const offset = Number(filters.offset || 0);
 
   async function load(message='') {
     root.innerHTML = heading+'<p role="status">Cargando registros…</p>';
     let data;
-    try { data = await request(endpoint+'?'+new URLSearchParams(filters)); }
+    try { data = await request(endpoint+'?'+new URLSearchParams({...filters,...(report?{informe:'1'}:{})})); }
     catch (error) {
       if (!root.isConnected) return;
       root.innerHTML = heading+'<p role="alert"></p><button class="at-button at-secondary" type="button">Volver a consultar</button>';
@@ -101,12 +104,13 @@ export async function mountBusinessDirectory(root, kind, params) {
     root.innerHTML = heading+`
       <p role="status">${esc(message)}</p>
       <form class="at-search" data-directory-filter>
-        <label>Buscar<input type="search" name="q" maxlength="100" value="${esc(filters.q)}"></label>
+        <label>${report?'Buscar cliente o teléfono':'Buscar'}<input type="search" name="q" maxlength="100" value="${esc(filters.q)}"></label>
         <label>Estado<select name="estado">${option('','Todos',filters.estado||'')}${config.states.map(state=>option(state,labels[state],filters.estado)).join('')}</select></label>
         <button class="at-button admin-filter-button" type="submit">Filtrar</button>
         ${canCreate?`<button class="admin-action-primary" type="button" data-directory-create>Crear ${config.item}</button>`:''}
       </form>
       ${canWrite&&kind==='reservas'&&!canCreate?'<p>Activá un paquete en el catálogo antes de crear una reserva.</p>':''}
+      ${report&&rows.length?`<p>Totales del filtro: <strong>${data.totalReservas}</strong> reservas y <strong>${data.totalPlazas}</strong> plazas.</p>`:''}
       <div data-directory-editor></div>
       ${rows.length?`<div class="at-table-scroll" tabindex="0" role="region" aria-label="${config.title}">
         <table><thead><tr>${config.columns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th scope="col">Estado</th>${canWrite?'<th scope="col">Acciones</th>':''}</tr></thead>

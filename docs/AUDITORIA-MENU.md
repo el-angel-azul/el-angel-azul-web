@@ -116,7 +116,7 @@ Fuente: `assets/js/modules/admin-navigation.js`. Las rutas indicadas se navegan 
 | Entrada | Ruta preferida | Roles declarados | Alternativa |
 |---|---|---|---|
 | Ventas | /admin/turismo?vista=cobranzas&seccion=reportes | admin, agencia | /admin/caja?unidad=turismo&seccion=reportes |
-| Reservas | Pendiente | — | — |
+| Reservas | /admin/turismo?vista=reservas&informe=1 | admin, agencia | — |
 | Cobranzas | /admin/caja?unidad=turismo&panel=cierres | admin, agencia, caja | — |
 
 ## compartida
