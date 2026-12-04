@@ -88,8 +88,10 @@ async function run() {
     await filter.getByLabel('Nombre, banco o referencia').fill('corregida');
     await filter.getByLabel('Moneda',{exact:true}).fill('ARS');
     await filter.getByLabel('Estado',{exact:true}).selectOption('activa');
+    const previousRow=await row.elementHandle();
     await filter.getByRole('button',{name:'Buscar',exact:true}).click();
     await page.waitForURL(/q=corregida/);
+    await previousRow.waitForElementState('hidden');
     await row.getByText('Activa',{exact:true}).waitFor();
     assert.equal(await root.locator('tbody tr').count(),1);
     if(process.env.E2E_SCREENSHOTS) await page.screenshot({path:join(process.env.E2E_SCREENSHOTS,'eaa-cuentas-bancarias-1440.png'),fullPage:true});

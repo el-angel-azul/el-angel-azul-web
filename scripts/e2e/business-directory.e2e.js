@@ -389,6 +389,17 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.deepEqual(queries.sort(),['/api/admin/comercial','/api/admin/comercial/productos']);
     await sellerSearch.press('Escape');
     await sellerSearch.waitFor({state:'hidden'});
+    await sellerPage.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+    await sellerSearch.getByRole('searchbox').fill('Córdoba');
+    await sellerSearch.getByRole('button',{name:'Buscar',exact:true}).click();
+    await sellerSearch.getByRole('link',{name:'Córdoba prueba',exact:true}).click();
+    await sellerPage.waitForURL(url=>{
+      const [route,query]=url.hash.slice(1).split('?');
+      const params=new URLSearchParams(query);
+      return route==='/admin/comercial'&&params.get('vista')==='productos'&&params.get('q')==='Córdoba';
+    });
+    await sellerPage.getByRole('heading',{name:'Productos estudiantiles',exact:true}).waitFor();
+    await sellerPage.getByText('Córdoba prueba',{exact:true}).waitFor();
     console.log('ok | El buscador abre registros y limita las consultas a la unidad y al perfil');
 
   } finally {
