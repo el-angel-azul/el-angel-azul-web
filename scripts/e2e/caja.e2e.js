@@ -425,8 +425,14 @@ async function run() {
         'cajero-historico','{"ingresos":null,"devoluciones":null,"contado":null,"diferencia":null}')`);
     const legacy=await searchClosings('2001-08-03');
     assert.equal(legacy.cierres.length,1);
+    assert.equal(legacy.incompletos,1);
+    await cashHistory.getByText(/Totales calculados.*Cierres con datos incompletos: 1/).waitFor();
+    const legacySummary=page.waitForEvent('download');
+    await cashHistory.getByRole('button',{name:'Descargar resumen de cierres en CSV'}).click();
+    assert.match(fs.readFileSync(await (await legacySummary).path(),'utf8'),/"Cierres con datos incompletos";"";"";"1";""/);
     const legacyShift=cashHistory.locator('[data-cash-closed]').filter({hasText:'cajero-historico'});
     await legacyShift.locator('summary').click();
+    await legacyShift.getByText('Sin registro de ingresos.',{exact:true}).waitFor();
     assert.deepEqual(await legacyShift.locator('tbody td').allTextContents(),['5,00','Sin registro','Sin registro','Sin registro']);
     const legacyDownload=page.waitForEvent('download');
     await legacyShift.getByRole('button',{name:'Descargar arqueo del turno en CSV'}).click();

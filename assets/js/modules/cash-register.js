@@ -310,10 +310,10 @@ function closedSession(session,index) {
     <button type="button" class="admin-pasajeros-secondary" data-cash-shift-export="${index}">Descargar arqueo del turno en CSV</button>
     ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
 
-    <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
+    <h4>Ingresos</h4>${arqueo.ingresos == null ? '<p>Sin registro de ingresos.</p>' : `<ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>`}
     ${incomeByUnit(arqueo.ingresosPorUnidad)}
-    <h4>Egresos</h4>${expenseList(arqueo.egresos)}
-    <h4>Devoluciones</h4>${refundList(arqueo.devoluciones)}
+    <h4>Egresos</h4>${arqueo.egresos == null ? '<p>Sin registro de egresos.</p>' : expenseList(arqueo.egresos)}
+    <h4>Devoluciones</h4>${arqueo.devoluciones == null ? '<p>Sin registro de devoluciones.</p>' : refundList(arqueo.devoluciones)}
   </details>`;
 }
 
@@ -359,9 +359,10 @@ function exportShift(session) {
   ]);
 }
 
-function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections) {
+function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections, incompletos) {
   const range=[query.get('desde')||'',query.get('hasta')||''];
   const rows=[
+    ...(incompletos ? [['Cierres con datos incompletos','','',incompletos,'']] : []),
     ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['De los cuales, retiros',row.retiros ?? 0],['Devoluciones',row.devoluciones]]
       .map(([type,value])=>[type,csvCurrency(row.moneda),means[row.medio]||'Otro','',csvMoney(value)])),
     ...ingresosPorUnidad.map(row=>['Desglose de ingresos',csvCurrency(row.moneda),
@@ -389,14 +390,14 @@ function bindHistory(panel) {
     try {
       const query = new URLSearchParams(filters);
       query.set('pagina',page);
-      const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones} = await request('/cierres?'+query);
-      const hasSummary=resumen.length||arqueos.length||correcciones.length;
-      results.innerHTML = `${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones,incompletos} = await request('/cierres?'+query);
+      const hasSummary=resumen.length||arqueos.length||correcciones.length||incompletos;
+      results.innerHTML = `${incompletos ? `<p>Totales calculados con los datos disponibles. Cierres con datos incompletos: ${incompletos}.</p>` : ''}${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
       results.querySelector('[data-cash-history-export]')?.addEventListener('click',
-        ()=>exportClosingSummary(query,resumen,ingresosPorUnidad,arqueos,correcciones));
+        ()=>exportClosingSummary(query,resumen,ingresosPorUnidad,arqueos,correcciones,incompletos));
       for(const button of results.querySelectorAll('[data-cash-shift-export]')) {
         button.addEventListener('click',()=>exportShift(cierres[Number(button.dataset.cashShiftExport)]));
       }
