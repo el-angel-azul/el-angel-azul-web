@@ -33,6 +33,20 @@ Para el cierre operativo nuevo quedan por confirmar la delegación a
 Operaciones y las condiciones de una eventual reapertura. Cerrar un viaje
 no liquida saldos ni corrige documentación de manera automática.
 
+## Precio y reserva en el contrato 60927
+
+La regla operativa confirmada suspende el viaje al vencer el plazo de
+diez días hábiles. Caja rehabilita al pasajero tras el pago de las
+cuotas vencidas, sin recargo y con la misma inscripción. La prueba local
+comprobó que se conservan el precio y el lugar en el contingente.
+
+Las cláusulas Séptima y Octava del contrato 60927 mencionan dos cuotas
+impagas, posible rescisión y reincorporación a tarifa vigente. Queda
+por confirmar cuándo se aplica esa condición, quién registra la
+decisión y cómo se reconoce lo ya cobrado. La posibilidad de cesión de
+reserva de la cláusula Vigésimo Segunda también requiere su propia
+confirmación. [Cotejo documental](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md#cotejo-documental-del-contrato-grupal-60927).
+
 ## Requisitos sin implementar
 
 | Matriz | Confirmación necesaria | Evidencia funcional requerida |

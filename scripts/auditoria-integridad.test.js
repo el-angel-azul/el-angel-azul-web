@@ -58,3 +58,28 @@ test('la auditoría conserva los 251 requisitos y los estados coinciden con el r
     if (status !== 'COMPLETA Y VERIFICADA') assert.ok(tasks.has(id), id + ' sin seguimiento');
   }
 });
+
+
+test('cada requisito pendiente conserva su decisión o insumo para avanzar', () => {
+  const current=matrix('AUDITORIA-MATRIZ.md');
+  const pending=[...current].filter(([,row])=>row.status!=='COMPLETA Y VERIFICADA').map(([id])=>id);
+  const decisions=rows('DECISIONES-PENDIENTES.md');
+  const heading=decisions.indexOf('## Dependencias para cerrar la auditoría');
+  assert.notEqual(heading,-1);
+  const referenced=new Set();
+  for(const line of decisions.slice(heading+1)) {
+    if(!line.startsWith('| ')) continue;
+    const [, , ids]=line.split('|');
+    for(const match of ids.matchAll(/([A-Z])-(\d{2})(?: a ([A-Z])-(\d{2}))?/g)){
+      const [,area,first,endArea=area,last=first]=match;
+      assert.equal(endArea,area,line);
+      assert.ok(Number(last)>=Number(first),line);
+      for(let number=Number(first);number<=Number(last);number++){
+        const id=area+'-'+String(number).padStart(2,'0');
+        assert.ok(current.has(id),id+' no existe en la matriz');
+        referenced.add(id);
+      }
+    }
+  }
+  assert.deepEqual([...referenced].sort(),pending.sort());
+});
