@@ -1007,3 +1007,7 @@ El panel de Pagos de Administración muestra que la rehabilitación queda pendie
 ### Transferencias pendientes de acreditar en Cartera
 
 Cartera muestra y exporta el importe de las transferencias registradas en el período que siguen pendientes de acreditar. La consulta enlaza a Conciliaciones de Caja. Chromium y PostgreSQL temporal comprobaron el importe antes y después de conciliar el cobro ficticio. El total cobrado se conserva. Pasaron los 22 casos de Cuentas.
+
+### De Cartera a las transferencias pendientes del contrato
+
+El importe por acreditar enlaza a Conciliaciones con contrato, unidad, estado pendiente y período de cobro. Caja conserva ese alcance al buscar, paginar o conciliar. Chromium verificó que el enlace aísla el cobro del período. Pasaron 22 casos de Cuentas y 14 de Caja en PostgreSQL temporal.

@@ -522,6 +522,17 @@ async function seed(context){
   const csv=fs.readFileSync(await (await exportEvent).path(),'utf8').split('\r\n');
   assert.ok(csv[0].endsWith(';"Transferencias por acreditar en el período"'));
   assert.ok(csv[1].endsWith(';"17,25"'));
+  const portfolioUrl=page.url();
+  await page.getByRole('link',{name:'Transferencias por acreditar: ARS 17,25',exact:true}).click();
+  const transfers=page.locator('[data-cash-transfers]');
+  await transfers.getByText('CUENTAS-UI-001',{exact:true}).waitFor();
+  await transfers.getByRole('row').filter({hasText:'ARS 17,25'}).waitFor();
+  assert.equal(await transfers.getByRole('table',{name:/Transferencias pendientes primero/}).locator('tbody tr').count(),1);
+  assert.equal(await transfers.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
+  await transfers.getByRole('button',{name:'Buscar transferencias'}).click();
+  await transfers.getByRole('row').filter({hasText:'ARS 17,25'}).waitFor();
+  assert.equal(await transfers.getByRole('table',{name:/Transferencias pendientes primero/}).locator('tbody tr').count(),1);
+  await page.goto(portfolioUrl);
   await require('../../lib/cash-register').reconcile({pagoId:pago.id,cuenta:'Banco ficticio',
    referencia:'EXTRACTO-FICTICIO-CARTERA',moneda:'ARS',monto:'17.25',fechaAcreditacion:date},'admin');
   await page.reload();
