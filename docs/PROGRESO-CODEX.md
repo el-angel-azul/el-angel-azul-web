@@ -980,3 +980,11 @@ sus 14 escenarios.
 ### Actualización de cuentas bancarias con conciliaciones previas
 
 La prueba bancaria crea un cobro y su conciliación en el esquema 0074. Después de aplicar 0075, coteja íntegramente la fila original y comprueba que el catálogo nace vacío. Pasaron PostgreSQL temporal y PGlite. La comprobación corresponde a datos ficticios locales.
+
+### Perfiles e identidades durante una actualización
+
+Las pruebas de 0073 y 0074 usan ahora el esquema previo real de cada
+migración tanto en PostgreSQL temporal como en PGlite. Eliminamos de la
+prueba de PGlite la simulación que borraba una columna de un esquema
+actualizado. Pasaron 12 pruebas en PGlite y 14 en PostgreSQL temporal,
+incluidas la restauración y la actualización desde 0051 hasta 0075.

@@ -131,11 +131,8 @@ test('un cambio de perfil persistido fuera del servidor de la sesión invalida s
 
 test('la migración preserva metadatos previos y el esquema anterior permite ingresar con el perfil del servidor',async()=>{
   const prior=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
-    ? await require('./helpers/postgres-local').crearPostgresLocal({hasta:72}) : await require('./helpers/pglite-pool').crearPoolLocal();
+    ? await require('./helpers/postgres-local').crearPostgresLocal({hasta:72}) : await require('./helpers/pglite-pool').crearPoolLocal({hasta:72});
   try {
-    if(process.env.EAA_TEST_POSTGRES_LOCAL!=='1') {
-      await prior.query('alter table admin_usuarios drop column perfil_asignado');
-    }
     db.__test.setPool(prior);
     await prior.query("insert into admin_usuarios(username,nombre,rol,activo) values('agente2','Caja anterior','agencia',true)");
     const configured={usuario:'agente2',nombre:'Agente 2',perfil:'caja',configurada:true};
@@ -148,11 +145,7 @@ test('la migración preserva metadatos previos y el esquema anterior permite ing
     const changed=await users.save('agente2',{nombre:'Caja anterior corregida',activo:true,version:row.version},configured,'admin');
     await assert.rejects(users.save('agente2',{nombre:changed.cuenta.nombre,activo:true,version:changed.cuenta.version,perfil:'vendedor'},configured,'admin'),error=>error.statusCode===503);
     const before=await prior.query('select username,nombre,rol,activo,updated_at::text as version from admin_usuarios order by username');
-    if(prior.migrate) await prior.migrate();
-    else {
-      const migration=require('node:fs').readFileSync(require('node:path').join(__dirname,'../supabase/migrations/0073_perfiles_administrativos.sql'),'utf8');
-      for(const statement of migration.split(';').filter(value=>value.trim())) await prior.query(statement);
-    }
+    await prior.migrate(73);
     assert.deepEqual((await prior.query('select username,nombre,rol,activo,updated_at::text as version from admin_usuarios order by username')).rows,before.rows);
     assert.equal((await users.read('agente2',configured)).perfil,'caja');
     const assigned=await users.save('agente2',{nombre:changed.cuenta.nombre,activo:true,version:changed.cuenta.version,perfil:'vendedor'},configured,'admin');
