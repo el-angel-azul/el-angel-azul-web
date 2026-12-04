@@ -4,6 +4,7 @@ Object.assign(process.env,{
   EAA_ADMIN_PASSWORD:'Prueba-bancos-Chrome-local-42',EAA_AGENTE1_PASSWORD:'Prueba-agencia-bancos-Chrome-42'
 });
 const assert=require('node:assert/strict');
+const {join}=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const db=require('../../lib/db');
@@ -91,9 +92,9 @@ async function run() {
     await page.waitForURL(/q=corregida/);
     await row.getByText('Activa',{exact:true}).waitFor();
     assert.equal(await root.locator('tbody tr').count(),1);
-    await page.screenshot({path:'/private/tmp/eaa-cuentas-bancarias-1440.png',fullPage:true});
+    if(process.env.E2E_SCREENSHOTS) await page.screenshot({path:join(process.env.E2E_SCREENSHOTS,'eaa-cuentas-bancarias-1440.png'),fullPage:true});
     await page.setViewportSize({width:390,height:844});
-    await page.screenshot({path:'/private/tmp/eaa-cuentas-bancarias-390.png',fullPage:true});
+    if(process.env.E2E_SCREENSHOTS) await page.screenshot({path:join(process.env.E2E_SCREENSHOTS,'eaa-cuentas-bancarias-390.png'),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
     console.log('ok | Filtros persistentes y composición legible en escritorio y celular');
     const agency=await browser.newContext();
