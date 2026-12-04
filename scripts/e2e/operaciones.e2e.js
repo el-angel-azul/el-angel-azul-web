@@ -200,6 +200,16 @@ async function run(){
     await form.getByLabel('Referencia de la reserva').fill('RES-ALOJ-FICTICIA');
     await form.getByLabel('Ingreso al alojamiento').fill(departure.fecha_salida);
     await form.getByLabel('Egreso del alojamiento').fill(departure.fecha_regreso);
+    await form.getByRole('button',{name:'Agregar coordinador'}).click();
+    const coordinator=form.locator('[data-coordinator-row]').first();
+    await coordinator.getByLabel('Nombre del coordinador').fill('María Coordinadora Ficticia');
+    await coordinator.getByLabel('Rol del coordinador').selectOption('responsable');
+    await form.getByRole('button',{name:'Agregar coordinador'}).click();
+    const assistant=form.locator('[data-coordinator-row]').last();
+    await assistant.getByLabel('Nombre del coordinador').fill('María Coordinadora Ficticia');
+    await form.getByRole('button',{name:'Guardar logística'}).click();
+    await form.getByRole('alert').getByText('Cada coordinador puede figurar una sola vez.').waitFor();
+    await assistant.getByLabel('Nombre del coordinador').fill('Juan Coordinador Ficticio');
     await form.getByLabel('Coordinación',{exact:true}).fill('Coordinadora ficticia de la salida');
     await form.getByRole('button',{name:'Agregar actividad'}).click();
     const activity=form.locator('[data-itinerary-row]').first();
@@ -217,6 +227,8 @@ async function run(){
     await operations.getByText('Encuentro ficticio',{exact:false}).waitFor();
     const liveLogistics=operations.getByRole('region',{name:'Logística vigente'});
     await liveLogistics.getByText(/RES-ALOJ-FICTICIA/).waitFor();
+    await liveLogistics.getByText('María Coordinadora Ficticia · Responsable',{exact:true}).waitFor();
+    await liveLogistics.getByText('Juan Coordinador Ficticio · Acompañante',{exact:true}).waitFor();
     await liveLogistics.getByText('Hotel de prueba',{exact:true}).waitFor();
     await liveLogistics.getByText('Proveedor · Empresa ficticia de transporte',{exact:true}).waitFor();
     await liveLogistics.getByText('Proveedor · Hotel ficticio del catálogo',{exact:true}).waitFor();
@@ -236,10 +248,13 @@ async function run(){
     await form.getByRole('textbox',{name:'Transporte',exact:true}).fill('Segundo vehículo ficticio');
     await vehicle.getByLabel('Plazas del vehículo').fill('4');
     await assignees.selectOption(roomPassengers[0].id);
+    await assistant.getByRole('button',{name:'Quitar coordinador'}).click();
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 2'}).waitFor();
     await operations.getByText(/Revisión 1 · agente4/).click();
     await operations.getByText('Ómnibus ficticio',{exact:true}).waitFor();
+    await operations.getByText('Juan Coordinador Ficticio · Acompañante',{exact:true}).waitFor();
+    assert.equal(await liveLogistics.getByText(/Juan Coordinador/).count(),0);
     await liveLogistics.getByText('4 plazas registradas para 3 pasajeros activos.',{exact:true}).waitFor();
     await liveLogistics.getByText('Unidad 37 ficticia · 4 plazas',{exact:true}).waitFor();
     await roomSummary.getByText(/1 de 2 plazas/).waitFor();
@@ -326,6 +341,15 @@ async function run(){
     const entireCsv=fs.readFileSync(await (await entireDownload).path(),'utf8');
     assert.equal(entireCsv.split(/\r?\n/).length,22);
     assert.doesNotMatch(entireCsv,/Bruno|Lucía|Sofía/);
+    for(const [section,title] of [['transporte','Transporte'],['hoteleria','Hotelería'],['coordinadores','Coordinadores']]){
+      await page.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion='+section);
+      await operations.getByRole('heading',{name:title,exact:true}).waitFor();
+      const row=operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'});
+      await row.getByRole('link',{name:'Logística',exact:true}).click();
+      await operations.getByRole('region',{name:'Logística vigente'}).waitFor();
+      await operations.getByRole('link',{name:'Volver a salidas'}).click();
+      await operations.getByRole('heading',{name:title,exact:true}).waitFor();
+    }
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
     console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);

@@ -697,3 +697,9 @@ N-09 queda verificado en local con la migración 0064. La matriz registra
 La migración 0065 registra la referencia y las fechas de alojamiento por revisión de logística. La prueba en Chrome con PostgreSQL temporal comprobó la persistencia, el aviso al reprogramar, el rechazo de fechas fuera de la salida y la descarga privada del comprobante ficticio. Operaciones aprobó 3 de 3 comprobaciones.
 
 180 verificados, 65 parciales y 6 faltantes.
+
+### Coordinadores y accesos de Operaciones
+
+La migración 0066 guarda responsables y acompañantes por revisión de cada salida. Chrome con PostgreSQL temporal verificó la persistencia, el rechazo de duplicados y la conservación de una asignación quitada en el historial. Las rutas de Transporte, Hotelería y Coordinadores llevan a la ficha logística existente y conservan el acceso de retorno.
+
+181 verificados, 64 parciales y 6 faltantes.

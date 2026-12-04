@@ -60,9 +60,9 @@ export const navigation = {
       ['Calendario de viajes', calendar, operations],
       ['Próximas salidas', calendar + '?estado=proximas', operations],
       ['Contingentes', calendar + '?estado=todas', operations],
-      ['Transporte'],
-      ['Hotelería'],
-      ['Coordinadores'],
+      ['Transporte', calendar + '?seccion=transporte', operations],
+      ['Hotelería', calendar + '?seccion=hoteleria', operations],
+      ['Coordinadores', calendar + '?seccion=coordinadores', operations],
       ['Control previo al viaje', calendar + '?seccion=control', operations]
     ]],
     ['reportes', 'Reportes', 'reports', [
@@ -139,7 +139,7 @@ export function activeDestination(categories, path, params) {
   const current = new URLSearchParams([...new URLSearchParams(fallback), ...params]);
   if (canonical === '/admin/atencion' && !current.has('vista')) current.set('vista','inicio');
   if (canonical === '/admin/operaciones' && current.get('seccion') === 'logistica' &&
-      ['control','reporte'].includes(current.get('origen'))) current.set('seccion',current.get('origen'));
+      ['control','reporte','transporte','hoteleria','coordinadores'].includes(current.get('origen'))) current.set('seccion',current.get('origen'));
   if (canonical === '/admin/atencion' && current.get('vista') === 'pasajeros' &&
       current.get('lista') === 'cuenta') current.set('seccion','cuenta');
   if (!current.has('seccion') && ((canonical === '/admin/turismo' && current.get('vista') === 'cobranzas') ||

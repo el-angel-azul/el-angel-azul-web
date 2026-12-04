@@ -276,9 +276,22 @@
       <div><button type="button" data-remove-room>Quitar habitación</button></div></fieldset>`;
   }
 
+  function coordinatorRow(row={}) {
+    return `<fieldset class="academic-fields" data-coordinator-row><legend>Coordinador</legend>
+      ${label('Nombre del coordinador',input('coordinadorNombre',row.nombre,'required maxlength="120"'))}
+      ${label('Rol del coordinador',`<select name="coordinadorRol">
+        ${option('acompanante','Acompañante',row.rol)}${option('responsable','Responsable',row.rol)}
+      </select>`)}
+      <div><button type="button" data-remove-coordinator>Quitar coordinador</button></div>
+    </fieldset>`;
+  }
+
   function readLogistics(revision) {
     return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>
       ${revision['proveedor_'+key+'_nombre']?`<p>Proveedor · ${escape(revision['proveedor_'+key+'_nombre'])}</p>`:''}`).join('')}
+      <h3>Coordinadores asignados</h3>${revision.coordinadores?.length?'<ul>'+revision.coordinadores.map(row=>
+        `<li>${escape(row.nombre)} · ${row.rol==='responsable'?'Responsable':'Acompañante'}</li>`).join('')+'</ul>':
+        '<p>Sin coordinadores asignados.</p>'}
       <h3>Vehículos</h3>${revision.vehiculos?.length ? `<ul>${revision.vehiculos.map(row=>`<li>${escape(row.identificacion)} · ${escape(row.plazas)} plazas</li>`).join('')}</ul>` : '<p>Sin vehículos registrados.</p>'}
       ${revision.reserva_alojamiento?`<h3>Reserva de alojamiento</h3>
         <p>${escape(revision.reserva_alojamiento.referencia)} · Ingreso ${calendarDate(revision.reserva_alojamiento.ingreso)}
@@ -327,6 +340,8 @@
               ${label('Ingreso al alojamiento',input('reservaIngreso',latest?.reserva_alojamiento?.ingreso,'type="date"'))}
               ${label('Egreso del alojamiento',input('reservaEgreso',latest?.reserva_alojamiento?.egreso,'type="date"'))}
             </fieldset>
+            <div class="academic-actions"><button type="button" data-add-coordinator>Agregar coordinador</button></div>
+            <div data-coordinators class="academic-actions">${(latest?.coordinadores||[]).map(coordinatorRow).join('')}</div>
             <div class="academic-actions"><button type="button" data-add-room>Agregar habitación</button></div>
             <div data-rooms class="academic-actions">${(latest?.habitaciones||[]).map(room=>roomRow(pasajeros,room)).join('')}</div>
             <div class="academic-actions"><button type="button" data-add-itinerary>Agregar actividad</button></div>
@@ -349,6 +364,13 @@
         vehicles.lastElementChild.querySelector('input').focus();
       };
       vehicles.onclick=event=>event.target.closest('[data-remove-vehicle]')?.closest('[data-vehicle-row]').remove();
+      const coordinators=form.querySelector('[data-coordinators]');
+      form.querySelector('[data-add-coordinator]').onclick=()=>{
+        if(coordinators.children.length>=30){form.querySelector('[role=alert]').textContent='Se admiten hasta 30 coordinadores.';return;}
+        coordinators.insertAdjacentHTML('beforeend',coordinatorRow());
+        coordinators.lastElementChild.querySelector('input').focus();
+      };
+      coordinators.onclick=event=>event.target.closest('[data-remove-coordinator]')?.closest('[data-coordinator-row]').remove();
       const rooms=form.querySelector('[data-rooms]');
       form.querySelector('[data-add-room]').onclick=()=>{
         if(rooms.children.length>=100){form.querySelector('[role=alert]').textContent='Se admiten hasta 100 habitaciones.';return;}
@@ -380,6 +402,8 @@
           })),
           vehiculos:[...vehicles.children].map(item=>({identificacion:item.querySelector('[name=identificacion]').value,
             plazas:item.querySelector('[name=plazas]').valueAsNumber})),
+          coordinadores:[...coordinators.children].map(item=>({nombre:item.querySelector('[name=coordinadorNombre]').value,
+            rol:item.querySelector('[name=coordinadorRol]').value})),
           habitaciones:[...rooms.children].map(item=>({identificacion:item.querySelector('[name=habitacion]').value,
             plazas:item.querySelector('[name=plazasHabitacion]').valueAsNumber,
             pasajeros:[...item.querySelector('[name=ocupantes]').selectedOptions].map(option=>option.value)})),
@@ -404,7 +428,8 @@
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
     const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
-    if (['control','reporte'].includes(section)) calendarFilters.set('seccion',section);
+    const logisticsSections=new Map([['transporte','Transporte'],['hoteleria','Hotelería'],['coordinadores','Coordinadores']]);
+    if (['control','reporte'].includes(section)||logisticsSections.has(section)) calendarFilters.set('seccion',section);
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
@@ -419,8 +444,8 @@
       if (!root.isConnected) return;
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
-      const sectionTitle=section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
-        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas';
+      const sectionTitle=logisticsSections.get(section)??(section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
+        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas');
       root.innerHTML=`<h1>${sectionTitle}</h1>
         <form class="academic-toolbar academic-calendar-toolbar">
           ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
