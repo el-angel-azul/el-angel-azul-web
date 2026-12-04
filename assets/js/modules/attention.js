@@ -869,6 +869,11 @@
         ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
           <legend>${previous?'Preparar nueva revisión':'Preparar borrador de liquidación'}</legend>
           <label>Cláusula aplicable<textarea name="clausula" required minlength="3" maxlength="2000" rows="3">${esc(previous?.clausula)}</textarea></label>
+          ${row.salida_programada?`<p data-withdrawal-timing>Salida programada: ${date(row.salida_programada)} ·
+            ${row.dias_entre_registro_y_salida>=0?`${row.dias_entre_registro_y_salida} días corridos desde el registro hasta la salida`:
+              `Solicitud registrada ${Math.abs(row.dias_entre_registro_y_salida)} días corridos después de la salida`}.
+            Verificá la fecha aplicable según la cláusula.</p>`:
+              '<p data-withdrawal-timing>El pasajero no tiene una salida programada. Consultá el contrato para verificar el plazo aplicable.</p>'}
           <p>Precio confirmado de la cuenta · ${money(account.cuenta.total_centavos)}. Ingresá el valor actualizado que corresponde a la cláusula.</p>
           <label>Valor actualizado del viaje (ARS)<input name="valorViaje" inputmode="decimal" value="${asDecimal(previous?.valor_viaje_centavos)}" required></label>
           <label>Retención prevista sobre lo cobrado (ARS)<input name="retencion" inputmode="decimal" value="${asDecimal(previous?.retencion_centavos)}" required></label>

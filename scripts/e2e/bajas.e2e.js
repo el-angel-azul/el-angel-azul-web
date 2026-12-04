@@ -107,6 +107,22 @@ async function run(){
     await admin.getByText(/Pagado al decidir:.*675[.\s]000/).waitFor();
     await admin.getByText('Liquidación de baja',{exact:true}).click();
     const draft=admin.locator('[data-withdrawal-draft]');
+    const timing=draft.locator('[data-withdrawal-timing]');
+    await timing.getByText(/no tiene una salida programada/).waitFor();
+    const {rows:[departure]}=await pool.query(`insert into contingentes(viaje_id,nombre,fecha_salida)
+      select p.viaje_id,'Salida ficticia para baja',
+        (s.registrada_en at time zone 'America/Argentina/Cordoba')::date+45
+      from solicitudes_baja s join pasajeros p on p.id=s.pasajero_id where s.id=$1 returning id`,[request.id]);
+    await pool.query(`insert into contingente_grupos(contingente_id,grupo_id,viaje_id)
+      select $1,grupo_id,viaje_id from pasajeros where id=$2`,[departure.id,passenger.id]);
+    await pool.query('update pasajeros set contingente_id=$1 where id=$2',[departure.id,passenger.id]);
+    await admin.reload();
+    await admin.getByText('Liquidación de baja',{exact:true}).click();
+    await timing.getByText(/45 días corridos desde el registro hasta la salida/).waitFor();
+    await pool.query('update contingentes set fecha_salida=fecha_salida-50 where id=$1',[departure.id]);
+    await admin.reload();
+    await admin.getByText('Liquidación de baja',{exact:true}).click();
+    await timing.getByText(/Solicitud registrada 5 días corridos después de la salida/).waitFor();
     await draft.locator('[name=clausula]').fill('Cláusula ficticia para verificar la baja.');
     await draft.locator('[name=valorViaje]').fill('1350000');
     await draft.locator('[name=retencion]').fill('675000');

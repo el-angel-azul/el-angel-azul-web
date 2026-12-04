@@ -968,6 +968,10 @@ Fuente: copia escaneada aportada por el usuario, `CTO Nº 60927 NACIONAL CON LIB
 
 El cotejo aporta evidencia para L-04, L-07, L-09, M-06 y M-11. La vigencia de estas condiciones en cada cuenta y las referencias internas entre cláusulas requieren validación. Los estados de verificación se mantienen y las reglas reales siguen desactivadas.
 
+### Referencia de fechas en la liquidación de baja
+
+El borrador indica la fecha programada del contingente y los días corridos desde el registro de la solicitud, usando la fecha local de Córdoba. Chrome verificó tres casos con el mismo pasajero ficticio: sin salida asignada, registro 45 días antes de la salida y registro 5 días después. La fecha permite cotejar la cláusula. La liquidación conserva sus importes manuales y su autorización. L-04 sigue parcial hasta confirmar la fecha aplicable y los tramos contractuales.
+
 ### Diferencias entre precio acordado y cuotas
 
 El editor de financiación compara en centavos el precio acordado y la suma de las cuotas con primer vencimiento. Indica la diferencia exacta al editar y conserva la validación del servidor. Chrome verificó un excedente ficticio de ARS 20, un faltante de ARS 0,01 y el guardado después de cuadrar los totales. El contrato 60927 sigue pendiente de confirmar con sus condiciones originales.
