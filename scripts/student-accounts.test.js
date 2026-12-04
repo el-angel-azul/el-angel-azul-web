@@ -13,7 +13,10 @@ const conditions=()=>({version:plan.version,planVersion:plan.planVersion,moneda:
 const confirm=()=>({planId,version:plan.version,planVersion:plan.planVersion});
 async function payment(pax,monto){const r=await request('/api/admin/pagos',{id:crypto.randomUUID(),pasajeroId:passengerIds[pax]||pax,fecha:'2026-11-27',monto,medio:'transferencia',concepto:'Prueba local',referencia:''});assert.equal(r.status,201);return (await r.json()).pago;}
 async function allocation(pago,cuota,monto,id=crypto.randomUUID()){return request('/api/admin/finanzas/imputaciones',{id,pagoId:pago.id,cuotaId:cuota.id,monto});}
-test.before(async()=>{pool=await crearPoolLocal();db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;const r=await request('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD},null);cookie=r.headers.get('set-cookie').split(';')[0];
+test.before(async()=>{
+ pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+  ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
+db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;const r=await request('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD},null);cookie=r.headers.get('set-cookie').split(';')[0];
  const school=(await pool.query("insert into colegios(nombre) values ('Colegio ficticio cuentas') returning id")).rows[0].id;
  await write('GRUPOS',{id:'grupo-cuenta',colegio_id:school,nivel:'Secundaria',viaje:'Bariloche 2027',curso:'5°',division:'A',estado:'Activo'});
  await write('CONTRATOS',{id:'contrato-cuenta',grupo_id:'grupo-cuenta',codigo_contrato:'PRUEBA-CUENTAS',estado:'Activo'});
@@ -73,7 +76,19 @@ test('cobros actualizan saldo; imputación manual es idempotente y no acepta otr
  assert.equal(opening.cuotas[0].proyeccion_segundo_vencimiento.pendiente_proyectado_centavos,'4750');
  const p=await payment('pax-cuenta','50');const other=await payment('otro-pax','100');let data=await summary();assert.equal(data.pagado_centavos,'5000');assert.equal(data.saldo_centavos,'5001');assert.equal(data.sin_imputar_centavos,'5000');assert.equal(data.cuotas[0].imputado_centavos,'0');
  assert.equal((await allocation(other,data.cuotas[0],'1')).status,400);
- const id=crypto.randomUUID();assert.equal((await allocation(p,data.cuotas[0],'40',id)).status,201);assert.equal((await allocation(p,data.cuotas[0],'40',id)).status,200);
+ const partialId=crypto.randomUUID();
+ assert.equal((await allocation(p,data.cuotas[0],'10',partialId)).status,201);
+ assert.equal((await allocation(p,data.cuotas[0],'10',partialId)).status,200);
+ const partial=await project();
+ assert.equal(partial.cuotas[0].pendiente_centavos,'3000');
+ assert.deepEqual(partial.cuotas[0].proyeccion_segundo_vencimiento,{
+  pendiente_base_centavos:'3000',recargo_proyectado_centavos:'750',pendiente_proyectado_centavos:'3750'
+ });
+ assert.equal(partial.saldo_centavos,'5001');
+ assert.equal((await summary()).cuotas[0].pendiente_centavos,'3000');
+ const id=crypto.randomUUID();
+ assert.equal((await allocation(p,data.cuotas[0],'30',id)).status,201);
+ assert.equal((await allocation(p,data.cuotas[0],'30',id)).status,200);
  const assigned=await project();
  assert.equal(assigned.saldo_centavos,'5001');
  assert.deepEqual(assigned.cuotas[0].proyeccion_segundo_vencimiento,{
@@ -82,7 +97,7 @@ test('cobros actualizan saldo; imputación manual es idempotente y no acepta otr
  assert.equal((await allocation(p,data.cuotas[1],'11')).status,409);
  assert.equal((await allocation(p,data.cuotas[1],'10')).status,201);data=await summary();assert.equal(data.cuotas[0].estado,'pagada');assert.equal(data.cuotas[1].pendiente_centavos,'5001');assert.equal(data.sin_imputar_centavos,'0');
  const current=(await (await request('/api/admin/pagos')).json()).pagos.find(row=>row.id===p.id);assert.equal((await request('/api/admin/pagos/'+p.id+'/anular',{version:current._version,motivo:'Anulación de prueba'})).status,200);
- data=await summary();assert.equal(data.pagado_centavos,'0');assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[0].imputado_centavos,'0');assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos')).rows[0].n,2);
+ data=await summary();assert.equal(data.pagado_centavos,'0');assert.equal(data.saldo_centavos,'10001');assert.equal(data.cuotas[0].imputado_centavos,'0');assert.equal((await pool.query('select count(*)::int as n from imputaciones_pagos')).rows[0].n,3);
  const reversed=await project();
  assert.equal(reversed.saldo_centavos,opening.saldo_centavos);
  assert.equal(reversed.cuotas[0].pendiente_centavos,'4000');

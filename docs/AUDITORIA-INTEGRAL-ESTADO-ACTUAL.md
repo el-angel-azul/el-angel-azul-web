@@ -803,3 +803,7 @@ Atención y el CSV muestran la fecha y hora de anulación en horario argentino a
 ### Anulaciones por período en Cartera
 
 Cartera agrupa los cobros anulados por contrato y moneda usando el día del evento de Auditoría en Argentina. Los importes tienen una sección propia en pantalla y en el CSV de movimientos. Los registros históricos sin evento quedan fuera de ese resumen. Chrome con PostgreSQL temporal verificó dos anulaciones por ARS 110,01 y su exclusión en otro período. Pasaron 15 de 15 comprobaciones de Cuentas. H-03 y P-03 conservan su estado parcial por los restantes tipos de movimientos.
+
+### Segundo vencimiento e imputación parcial
+
+PostgreSQL temporal aprobó 16 pruebas de cuentas y proyección. En la simulación, una cuota ficticia de ARS 40,00 quedó con ARS 30,00 de principal tras imputar ARS 10,00. La lectura aislada proyectó ARS 37,50 y la API operativa conservó el principal de ARS 30,00. La prueba verificó el reintento, la imputación del resto y la restauración tras anular el cobro. F-15 y H-08 siguen parciales hasta confirmar el devengamiento contractual.
