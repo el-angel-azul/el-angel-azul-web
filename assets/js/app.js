@@ -9421,7 +9421,7 @@ ${renderTutorReviewForm(tutor)}
           const directoryView = currentHashParams().get("vista");
           if (["/admin/turismo","/admin-turismo"].includes(path) &&
               ["resumen","destinos","disponibilidad","salidas","informe-reservas"].includes(directoryView)) {
-            const [{mountTourismOverview}] = await Promise.all([import("./modules/tourism-overview.js?v=2"), loadAttentionResources()]);
+            const [{mountTourismOverview}] = await Promise.all([import("./modules/tourism-overview.js?v=3"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
             root.innerHTML = renderAdminShell("turismo", '<section class="admin-turismo-panel attention" data-tourism-overview></section>');

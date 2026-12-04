@@ -22,6 +22,7 @@ test.before(async()=>{
   await seedStudentDemo(pool,{withDeparture:true});
   const {rows:[pack]}=await pool.query(`insert into viajes(categoria,titulo,destino,estado) values('turismo','Paquete ficticio Iguazú','Iguazú','activo') returning id`);
   await pool.query(`insert into reservas_turismo(id,paquete_id,cliente,telefono,plazas,estado) values($1,$2,'Clienta Sofía Turismo','3794000000',2,'pendiente')`,[crypto.randomUUID(),pack.id]);
+  await pool.query(`insert into consultas_turismo(id,paquete_id,cliente,telefono,mensaje,estado) values($1,$2,'Consultante Iñaki Turismo','3794000002','Pregunta por fechas','nueva')`,[crypto.randomUUID(),pack.id]);
   const {rows:[school]}=await pool.query("select id from colegios where nombre='Colegio ficticio Villa Carlos Paz'");
   await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor) values($1,$2,'Oportunidad ficticia Villa Carlos Paz','agente5')`,[crypto.randomUUID(),school.id]);
   await pool.query(`insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor) values($1,$2,'Oportunidad ajena Villa Carlos Paz','agente1')`,[crypto.randomUUID(),school.id]);
@@ -52,10 +53,14 @@ test('contratos, salidas, oportunidades y reservas enlazan a su pantalla',async(
   assert.ok(places.comercial.some(row=>row.titulo==='Oportunidad ficticia Villa Carlos Paz'));
   assert.ok(places.comercial.every(row=>row.enlace.startsWith('#/admin/comercial?q=')));
   assert.deepEqual((await groups('clienta sofia','admin')).reservas.map(row=>row.titulo),['Clienta Sofía Turismo']);
+  assert.deepEqual((await groups('Iñaki','admin')).consultas.map(row=>row.titulo),['Consultante Iñaki Turismo'],'la ñ escrita también encuentra');
+  const inquiries=(await groups('inaki','admin')).consultas;
+  assert.deepEqual(inquiries.map(row=>[row.titulo,row.detalle]),[['Consultante Iñaki Turismo','Paquete ficticio Iguazú · Nueva']]);
+  assert.equal(inquiries[0].enlace,'#/admin/turismo?vista=consultas&q=Consultante+I%C3%B1aki+Turismo');
 });
 
 test('cada perfil ve solo los grupos de los módulos a los que ya accede',async()=>{
-  const visible={admin:['comercial','contratos','pasajeros','reservas','salidas'],agencia:['pasajeros','reservas','salidas'],
+  const visible={admin:['comercial','consultas','contratos','pasajeros','reservas','salidas'],agencia:['consultas','pasajeros','reservas','salidas'],
     atencion:['contratos','pasajeros'],caja:['pasajeros'],operaciones:['salidas'],vendedor:['comercial']};
   for (const [role,expected] of Object.entries(visible)) {
     const r=await search('villa carlos',role);assert.equal(r.status,200,role);
@@ -68,5 +73,5 @@ test('cada perfil ve solo los grupos de los módulos a los que ya accede',async(
 test('el buscador exige sesión y una consulta de 2 a 100 caracteres',async()=>{
   assert.equal((await search('sofia',null)).status,401);
   for (const q of ['','a','x'.repeat(101)]) assert.equal((await search(q,'admin')).status,400,JSON.stringify(q));
-  assert.deepEqual((await groups('sin coincidencias ficticias','admin')),{comercial:[],contratos:[],pasajeros:[],reservas:[],salidas:[]});
+  assert.deepEqual((await groups('sin coincidencias ficticias','admin')),{comercial:[],consultas:[],contratos:[],pasajeros:[],reservas:[],salidas:[]});
 });

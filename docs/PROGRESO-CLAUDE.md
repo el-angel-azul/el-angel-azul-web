@@ -24,6 +24,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-10 | Auditoría: resumen de cada exportación | Hecho | `report-export.test.js`, `admin-workspace.e2e.js` |
 | B-11 | Lista autorizada de cada salida (migración 0053, a confirmar con A) | Hecho en rama | `departure-list.test.js`, `operaciones.e2e.js` 6/6 |
 | B-12 | Consultas del Turismo Tradicional (migración 0054, a confirmar con A) | Hecho en rama | `tourism-inquiries.test.js`, `business-directory.e2e.js` |
+| B-13 | Consultas en el buscador global y en el Dashboard del tradicional; la ñ en el buscador | Hecho | `global-search.test.js`, `tourism-overview.test.js` |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -91,3 +92,8 @@ auditoría del 04/12 contra el plan maestro.
   reservas y proveedores, con versión optimista. «Consultas» del menú deja de
   ser texto. La búsqueda del directorio ahora ignora tildes en los tres
   recursos. 372/372 Node, 23/23 Chrome.
+- 04/12: B-13. El buscador global suma el grupo «Consultas de Turismo
+  Tradicional» (admin y agencia) y el Dashboard general del tradicional la
+  tarjeta «Consultas nuevas». Corrige un error de B-04: la consulta se
+  normaliza en JS (la ñ queda «n») pero el `translate` de SQL no plegaba la
+  ñ, así que un nombre con ñ nunca se encontraba. 372/372 Node, 23/23 Chrome.

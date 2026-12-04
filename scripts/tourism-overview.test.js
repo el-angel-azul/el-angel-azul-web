@@ -30,6 +30,8 @@ test('el resumen de Turismo Tradicional deriva disponibilidad, destinos y reserv
   await pack('Producto estudiantil','Bariloche',{categoria:'estudiantil'});
   await reserve(iguazu,3,'confirmada');await reserve(iguazu,2,'pendiente');await reserve(iguazu,4,'cancelada');
   await reserve(iguazu2,4,'confirmada');await reserve(salta,1,'pendiente');
+  for (const estado of ['nueva','nueva','en_curso','descartada']) await pool.query(`insert into consultas_turismo(id,cliente,telefono,mensaje,estado)
+    values($1,'Consultante ficticio','3794000000','Pregunta ficticia',$2)`,[crypto.randomUUID(),estado]);
 
   const admin=await login('admin',process.env.EAA_ADMIN_PASSWORD);
   const response=await get('/api/admin/turismo/resumen',admin);
@@ -40,7 +42,7 @@ test('el resumen de Turismo Tradicional deriva disponibilidad, destinos y reserv
   assert.deepEqual([byId[iguazu].confirmadas,byId[iguazu].pendientes,byId[iguazu].libres],[3,2,7],'las canceladas no ocupan plazas');
   assert.deepEqual([byId[iguazu2].libres,byId[salta].libres],[0,null],'sin cupo cargado no se inventa disponibilidad');
   assert.deepEqual(destinos,[{destino:'Iguazú',paquetes:2,confirmadas:7,pendientes:2},{destino:'Salta',paquetes:1,confirmadas:0,pendientes:1}]);
-  assert.deepEqual(totales,{paquetes:3,proximas_salidas:1,reservas_pendientes:2,plazas_confirmadas:7,paquetes_sin_cupo_definido:1});
+  assert.deepEqual(totales,{paquetes:3,proximas_salidas:1,reservas_pendientes:2,plazas_confirmadas:7,paquetes_sin_cupo_definido:1,consultas_nuevas:2});
 
   assert.equal((await get('/api/admin/turismo/resumen',null)).status,401);
   assert.equal((await get('/api/admin/turismo/resumen',await login('agente1',process.env.EAA_AGENTE1_PASSWORD))).status,200);

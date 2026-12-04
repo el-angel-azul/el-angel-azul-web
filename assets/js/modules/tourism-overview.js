@@ -21,6 +21,7 @@ const views = {
     render: ({totales}) => `<div class="admin-settings-grid">
       <article><small>Paquetes activos</small><strong>${totales.paquetes}</strong><a href="#/admin/turismo?vista=disponibilidad">Ver disponibilidad</a></article>
       <article><small>Próximas salidas</small><strong>${totales.proximas_salidas}</strong><a href="#/admin/turismo?vista=salidas">Ver salidas</a></article>
+      <article><small>Consultas nuevas</small><strong>${totales.consultas_nuevas}</strong><a href="#/admin/turismo?vista=consultas&amp;estado=nueva">Ver consultas</a></article>
       <article><small>Reservas pendientes</small><strong>${totales.reservas_pendientes}</strong><a href="#/admin/turismo?vista=reservas&amp;estado=pendiente">Ver reservas</a></article>
       <article><small>Plazas confirmadas</small><strong>${totales.plazas_confirmadas}</strong><a href="#/admin/turismo?vista=informe-reservas">Ver reporte</a></article>
       <article><small>Paquetes sin cupo definido</small><strong>${totales.paquetes_sin_cupo_definido}</strong><a href="#/admin/turismo">Abrir catálogo</a></article>
