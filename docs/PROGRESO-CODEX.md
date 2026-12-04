@@ -475,3 +475,14 @@ la matriz y ahora coinciden con el reparto. Se incorporó evidencia de
 Liberados y de los recordatorios de Atención. La revisión conserva 169
 verificados, 76 parciales y 6 faltantes. La regresión general local
 aprobó 365 pruebas con PostgreSQL temporal.
+
+### Regresión de navegador de la rama integrada
+
+Las 22 suites de Chrome aprobaron en el código de `fcf2129`, con PGlite
+o PostgreSQL temporal según la suite y con datos ficticios. Se volvió a
+recorrer el mismo grupo desde Comercial hasta el cierre del viaje,
+incluidos el arqueo, la conciliación, la refinanciación, la baja y
+devolución, Liberados y el recibo en Mi viaje. Las adaptaciones del
+PR #83 permanecen en el commit local `61b52d5` y sus escenarios
+continúan pasando. La matriz conserva 169 verificados, 76 parciales
+y 6 faltantes.
