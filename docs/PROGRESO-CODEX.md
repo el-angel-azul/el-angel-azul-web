@@ -918,3 +918,9 @@ Chrome. La migración se aplicó únicamente en entornos ficticios locales.
 ### Alta de cuentas administrativas
 
 A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.
+
+### Regresión del panel y del recorrido estudiantil
+
+La rama de desarrollo aprobó 424 pruebas sin omisiones y 26 de 26 suites de Chromium. La suite de alta presencial recorrió el mismo grupo ficticio desde Comercial hasta el cierre del viaje con PostgreSQL temporal. Verificó transferencia conciliada, refinanciación, baja, devolución, arqueo y Liberados. La CLI verificó carga histórica en XLS, XLSX y CSV con restauración de chequera e idempotencia.
+
+El repositorio conserva 75 migraciones consecutivas y las 251 filas de auditoría. Hay 210 verificadas, 36 parciales y 5 faltantes. Permanecen pendientes las reglas y los originales documentados en DECISIONES-PENDIENTES.md. El segundo vencimiento sigue disponible en simulación. La activación contable de recargos requiere aprobación de la regla contractual.
