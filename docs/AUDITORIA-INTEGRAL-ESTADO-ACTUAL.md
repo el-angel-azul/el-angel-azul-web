@@ -1342,3 +1342,13 @@ La prueba HTTP adicional del segundo vencimiento pasó con las 14 pruebas
 de cuentas. Verificó el cambio de importe proyectado en la fecha exacta,
 la validación de fechas y la sesión obligatoria. Después de anular el
 cobro, la simulación conservó intacta la respuesta de la cuenta.
+
+### Regresión optativa de importaciones y migraciones
+
+Se ejecutaron las nueve pruebas omitidas de la regresión general junto
+con las demás pruebas de sus tres archivos. Pasaron las 26 pruebas con
+hojas ficticias, PGlite y PostgreSQL temporal. Los formatos XLS, XLSX y
+CSV dieron la misma conciliación. La copia restaurada conservó chequera,
+comprobantes, arqueo y ficha médica. También pasó la actualización desde
+0051 con datos preexistentes. La conciliación con un respaldo operativo
+autorizado sigue pendiente.
