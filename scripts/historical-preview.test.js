@@ -297,6 +297,85 @@ test('la previsualización admite celdas numéricas y fechas de Excel',()=>{
   assert.deepEqual(report.observaciones,[]);
 });
 
+test('XLS y XLSX conservan el día civil de ambos calendarios al cotejar desde CLI en husos distintos',{
+  skip:!process.env.EAA_XLSX_PATH
+},async t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const {spawnSync}=require('node:child_process');
+  const {createHash}=require('node:crypto');
+  const lib=require(process.env.EAA_XLSX_PATH);
+  const historical=require('./previsualizar-historicos');
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-calendarios-cli-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  const pool=await require('./helpers/pglite-pool').crearPoolLocal();
+  try {
+    const fixture=await require('./helpers/local-import-fixture').seedLocalImportTarget(pool);
+    const bookFor=()=>{
+      const book=lib.utils.book_new();
+      for(const [name,rows] of Object.entries(fixture.tables)) lib.utils.book_append_sheet(book,lib.utils.aoa_to_sheet(rows),name);
+      return book;
+    };
+    const tables=historical.readTables(bookFor(),lib);
+    const huella=createHash('sha256').update(JSON.stringify(tables)).digest('hex');
+    await require('./helpers/aplicar-historicos-db').applyHistoricalTables(pool,tables,{lote:'fechas-ficticias',huella});
+    const backup=path.join(directory,'copia.tar.gz');
+    const originalBackup=Buffer.from(await(await pool.copiaLocal()).arrayBuffer());
+    fs.writeFileSync(backup,originalBackup);
+    const dates=[['CUOTAS','E2','2027-06-10'],['CUOTAS','G2','2027-06-20'],
+      ['CUOTAS','E3','2027-07-10'],['PAGOS','C2','2027-06-01'],['PAGOS','C3','2027-06-02']];
+    for(const [extension,bookType] of [['xlsx','xlsx'],['xls','biff8']]) {
+      for(const system of [1900,1904]) {
+        const book=bookFor();
+        book.Workbook={WBProps:{date1904:system===1904}};
+        for(const [sheet,address,day] of dates) {
+          const serial=(Date.parse(day+'T00:00:00.000Z')-Date.UTC(1899,11,30))/86400000-(system===1904?1462:0);
+          book.Sheets[sheet][address]={t:'n',v:serial,z:'dd/mm/yyyy'};
+        }
+        book.Sheets.PASAJEROS.B2={t:'n',v:990070,z:'00000000'};
+        const file=path.join(directory,'calendario-'+system+'.'+extension);
+        fs.writeFileSync(file,lib.write(book,{type:'buffer',bookType}));
+        const original=fs.readFileSync(file);
+        const decoded=historical.readHistoricalInput(file,lib);
+        assert.equal(decoded.Sheets.PASAJEROS.B2.w,'00990070');
+        assert.equal(decoded.Sheets.PASAJEROS.B2.t,'n');
+        for(const [sheet,address,day] of dates) assert.equal(decoded.Sheets[sheet][address].v,day);
+        for(const zone of ['UTC','Asia/Tokyo']) {
+          const report=path.join(directory,extension+'-'+system+'-'+zone.replace('/','-')+'.json');
+          const run=spawnSync(process.execPath,[path.join(__dirname,'previsualizar-historicos.js'),file,
+            '--comparar-copia',backup,'--informe',report],{encoding:'utf8',timeout:30000,env:{...process.env,TZ:zone}});
+          assert.equal(run.status,0,run.stderr);
+          assert.equal(run.stdout,fs.readFileSync(report,'utf8'));
+          const result=JSON.parse(run.stdout);
+          assert.equal(result.estado,'previsualizado',extension+' '+system+' '+zone);
+          assert.equal(result.contraste.estado,'sin_diferencias',extension+' '+system+' '+zone);
+          assert.deepEqual(result.contraste.resultados[0].cronograma,{estado:'coincide'});
+          assert.deepEqual(result.contraste.resultados[0].cobros,{estado:'coincide'});
+          assert.doesNotMatch(run.stdout,/00990070|Ensayo reservado/);
+          assert.equal(fs.readFileSync(file).equals(original),true);
+          assert.equal(fs.readFileSync(backup).equals(originalBackup),true);
+        }
+      }
+    }
+
+    const formula=bookFor();
+    lib.utils.sheet_set_array_formula(formula.Sheets.CUOTAS,'E2:E3','DATE(2027,6,10)');
+    formula.Sheets.CUOTAS.E2.v=46548;formula.Sheets.CUOTAS.E2.z='dd/mm/yyyy';
+    const formulaFile=path.join(directory,'formula.xlsx');
+    fs.writeFileSync(formulaFile,lib.write(formula,{type:'buffer',bookType:'xlsx'}));
+    const decoded=historical.readHistoricalInput(formulaFile,lib);
+    assert.equal(decoded.Sheets.CUOTAS.E2.f,'DATE(2027,6,10)');
+    assert.equal(decoded.Sheets.CUOTAS.E2.F,'E2:E3');
+    assert.throws(()=>historical.preview(decoded,lib),/CUOTAS: revisá la celda E2/);
+    const invalid=bookFor();
+    invalid.Sheets.CUOTAS.E2={t:'n',v:60,z:'dd/mm/yyyy'};
+    const invalidFile=path.join(directory,'fecha-invalida.xlsx');
+    fs.writeFileSync(invalidFile,lib.write(invalid,{type:'buffer',bookType:'xlsx'}));
+    assert.throws(()=>historical.readHistoricalInput(invalidFile,lib),error=>{
+      assert.equal(error.observation.celda,'E2');assert.equal(error.observation.fila,2);return true;
+    });
+  } finally {await pool.close();}
+});
+
 test('duplicados, vínculos inválidos y diferencias se señalan en su hoja y fila',()=>{
   const input=workbook();
   input.Sheets.PAGOS.push([...input.Sheets.PAGOS[1]],['CON-2','12345678','25/02/2026','20','Efectivo','confirmado','1']);

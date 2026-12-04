@@ -195,7 +195,23 @@ function readHistoricalInput(file,xlsx) {
     if(!['.xlsx','.xls'].includes(path.extname(file).toLowerCase())) {
       throw new HistoricalInputError('Elegí un archivo XLSX o XLS, o un directorio con los cuatro CSV.');
     }
-    return xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:true});
+    const workbook=xlsx.read(fs.readFileSync(file),{type:'buffer',cellDates:false,cellText:true,cellNF:true});
+    const date1904=Boolean(workbook.Workbook?.WBProps?.date1904);
+    for(const name of Object.keys(schemas)) {
+      const sheet=workbook.Sheets[name];
+      for(const [address,cell] of Object.entries(sheet||{})) {
+        if(address.startsWith('!')||cell.t!=='n'||!cell.z||cell.f||cell.F||!xlsx.SSF.is_date(cell.z)) continue;
+        const date=xlsx.SSF.parse_date_code(cell.v,{date1904});
+        const iso=date?String(date.y).padStart(4,'0')+'-'+String(date.m).padStart(2,'0')+'-'+String(date.d).padStart(2,'0'):'';
+        if(!normalizedDate(iso)) {
+          throw new HistoricalInputError(`${name}: revisá la fecha de Excel de la celda ${address}.`,
+            {hoja:name,fila:xlsx.utils.decode_cell(address).r+1,celda:address});
+        }
+        // El serial representa un día civil. Evitar el desplazamiento por huso horario.
+        cell.t='s';cell.v=iso;
+      }
+    }
+    return workbook;
   }
   const Sheets={};
   for(const name of Object.keys(schemas)) {
