@@ -1075,3 +1075,12 @@ arqueo, Liberados y cierre. La secuencia local conserva las 76 migraciones.
 La matriz mantiene 210 requisitos verificados, 36 parciales y cinco sin
 implementar. Los 41 abiertos tienen su decisión o insumo enlazados en
 [Decisiones pendientes](DECISIONES-PENDIENTES.md).
+
+### Última ejecución de observaciones de mora
+
+Configuración muestra la última ejecución terminada de las observaciones
+automáticas en la instancia que responde, con los conteos y el resultado.
+La información se reinicia con el proceso. Iniciar el observador dos veces
+en la misma instancia conserva un solo temporizador. Pasaron las 39
+pruebas de rutas y perfiles, el caso específico de arranque duplicado y
+41 escenarios del panel en Chromium, incluida una ejecución local real.

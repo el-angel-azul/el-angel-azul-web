@@ -791,6 +791,12 @@ async function capture(page,name) {
       await page.getByRole('button',{name:'Actualizar estado'}).click();
       await state.getByText('Configurada',{exact:true}).waitFor();
       await page.getByText('Cada 15 minutos',{exact:true}).waitFor();
+      await page.getByText('Sin ejecuciones terminadas en esta instancia.',{exact:true}).waitFor();
+      await require('../../server').__test.startDelinquencyObservations(server,{databaseEnabled:true});
+      await page.getByRole('button',{name:'Actualizar estado'}).click();
+      await page.locator('[data-system-field="ultima-observacion-mora"]').getByText(
+        /Última ejecución en esta instancia:.*Completada.*consultadas.*registradas.*0 con error/s
+      ).waitFor();
       await page.getByRole('link',{name:'Consultar seguimiento de mora'}).click();
       await page.getByRole('heading',{name:'Seguimiento de mora',exact:true}).waitFor();
     } finally {

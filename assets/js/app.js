@@ -3235,7 +3235,7 @@
               ${view==="medios-pago"?`<article><h3>Medios de pago</h3><p>Opciones disponibles al registrar cobros en Caja.</p>
                 <ul data-system-payment-means aria-live="polite"></ul><a href="#/admin/caja?seccion=cobranzas">Abrir cobranzas en Caja</a></article>`:""}
               <article><small>Observación automática de mora</small><strong data-system-field="observaciones-mora">—</strong>
-                <small data-system-field="intervalo-mora"></small><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
+                <small data-system-field="intervalo-mora"></small><small data-system-field="ultima-observacion-mora"></small><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
@@ -3310,6 +3310,14 @@
           const observations=data.automatizaciones;
           field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
           field("intervalo-mora",observations?.observaciones_mora?`Cada ${observations.intervalo_mora_minutos} minutos`:"");
+          const last=observations?.ultima_ejecucion_mora;
+          const runStatus={completa:"Completada",parcial:"Con observaciones pendientes",fallida:"Fallida"};
+          const timestamp=last?.fecha && new Intl.DateTimeFormat("es-AR",{
+            dateStyle:"short",timeStyle:"short",hourCycle:"h23",timeZone:"America/Argentina/Cordoba"
+          }).format(new Date(last.fecha));
+          field("ultima-observacion-mora",last?`Última ejecución en esta instancia: ${timestamp} · ${runStatus[last.estado]}
+            ${last.estado==="fallida"?"":` · ${last.observadas} consultadas, ${last.registradas} registradas, ${last.errores} con error`}`
+            :observations?.observaciones_mora?"Sin ejecuciones terminadas en esta instancia.":"");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
           const paymentMeans=system.querySelector("[data-system-payment-means]");
           if(paymentMeans) {

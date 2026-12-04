@@ -1991,7 +1991,7 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
 }
 
 function createAppServer() {
-  return http.createServer(async (req, res) => {
+  const server=http.createServer(async (req, res) => {
     res.req = req;
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     try {
@@ -2132,7 +2132,8 @@ function createAppServer() {
           medios_pago:paymentsLedger.MEDIOS,
           automatizaciones:{
             observaciones_mora:POSTGRES_MIGRATION_ENABLED && studentAccounts.automaticDelinquencyHistory(),
-            intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000
+            intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000,
+            ultima_ejecucion_mora:delinquencyObservationStatus.get(server)?.ultima ?? null
           }
         });
       }
@@ -2295,12 +2296,16 @@ function createAppServer() {
       return json(res, status, { ok: false, error: message });
     }
   });
+  return server;
 }
 
+const delinquencyObservationStatus=new WeakMap();
 const MORA_OBSERVATION_INTERVAL_MS=15*60*1000;
 
 function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION_ENABLED}={}) {
-  if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory()) return;
+  if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory() || delinquencyObservationStatus.has(server)) return;
+  const state={ultima:null};
+  delinquencyObservationStatus.set(server,state);
   let running=false;
   let stopped=false;
   const run=async()=>{
@@ -2308,8 +2313,12 @@ function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION
     running=true;
     try {
       const result=await studentAccounts.observeDelinquency({shouldStop:()=>stopped});
+      if(!stopped) state.ultima={fecha:new Date().toISOString(),
+        estado:result.errores?'parcial':'completa',observadas:result.observados||0,registradas:result.registrados||0,
+        errores:result.errores||0};
       if(result.errores) console.error("Observaciones de mora pendientes de reintento",result.errores);
     } catch(error) {
+      if(!stopped) state.ultima={fecha:new Date().toISOString(),estado:"fallida"};
       console.error("Error al registrar observaciones de mora",safeErrorForLog(error));
     } finally {
       running=false;
@@ -2317,7 +2326,7 @@ function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION
   };
   const timer=setInterval(run,MORA_OBSERVATION_INTERVAL_MS).unref();
   server.once("close",()=>{stopped=true;clearInterval(timer);});
-  void run();
+  return run();
 }
 
 // Algunos hosts cargan el Entry file mediante un wrapper en vez de ejecutar
@@ -2342,6 +2351,7 @@ module.exports = {
     safeErrorForLog,
     recuperarCorreosPendientes,
     startDelinquencyObservations,
+    delinquencyObservationStatus,
     clientIp,
     readBody,
     proxyHops

@@ -600,12 +600,16 @@ test("el historial automático de mora respeta la configuración y evita pasadas
   assert.equal(capture.mock.callCount(),0);
 
   __test.startDelinquencyObservations(server,{databaseEnabled:true});
+  __test.startDelinquencyObservations(server,{databaseEnabled:true});
   assert.equal(timer.mock.callCount(),1);
   assert.equal(capture.mock.callCount(),1);
   await tick();
   assert.equal(capture.mock.callCount(),1);
-  finish({errores:0});
+  finish({observados:3,registrados:1,errores:0});
   await Promise.resolve();
+  const last=__test.delinquencyObservationStatus.get(server).ultima;
+  assert.ok(Number.isFinite(Date.parse(last.fecha)));
+  assert.deepEqual({...last,fecha:null},{fecha:null,estado:'completa',observadas:3,registradas:1,errores:0});
   const secondPass=tick();
   assert.equal(capture.mock.callCount(),2);
   assert.equal(stopping(),false);
@@ -614,6 +618,7 @@ test("el historial automático de mora respeta la configuración y evita pasadas
   assert.equal(clear.mock.callCount(),1);
   finish({errores:0});
   await secondPass;
+  assert.deepEqual(__test.delinquencyObservationStatus.get(server).ultima,last);
   await tick();
   assert.equal(capture.mock.callCount(),2);
 });
