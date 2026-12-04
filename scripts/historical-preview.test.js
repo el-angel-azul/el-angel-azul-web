@@ -644,6 +644,10 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     transferRow[accountColumn]='Cuenta ficticia';
     transferRow[bankReferenceColumn]='BANCO-FICTICIO-13';
     assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    transferRow[accountColumn]='CUENTA FICTICIA';
+    transferRow[bankReferenceColumn]='banco-ficticio-13';
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    transferRow[bankReferenceColumn]='BANCO-FICTICIO-13';
     transferRow[accountColumn]='Cuenta ajena reservada';
     const wrongAccount=(await check()).contraste.resultados[0].cobros;
     assert.deepEqual(wrongAccount.diferencias,[{fila:4,estado:'cuenta_de_acreditacion_distinta'}]);
