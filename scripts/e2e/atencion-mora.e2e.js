@@ -210,6 +210,8 @@ async function run(){
     });
     assert.equal((await accounts.summary(id)).mora.estado,'al_dia');
     assert.deepEqual(await observe(),{ok:true,registrado:false,estado:'al_dia'});
+    const beforeAnnulment=await context.request.get(origin+'/api/admin/atencion/inicio');
+    assert.ok(!(await beforeAnnulment.json()).alertas_mora.some(alert=>alert.id===id));
     const {rows:transitions}=await pool.query('select estado,datos from historial_estados_mora where pasajero_id=$1 order by id',[id]);
     assert.deepEqual(transitions.map(row=>row.estado),['suspendido','pendiente_rehabilitacion','al_dia']);
     assert.deepEqual(transitions[0].datos.cuota_incumplimiento,mora.cuota_incumplimiento);
@@ -229,6 +231,15 @@ async function run(){
     const {rows:afterAnnulment}=await pool.query(
       'select estado from historial_estados_mora where pasajero_id=$1 order by id',[id]);
     assert.deepEqual(afterAnnulment.map(row=>row.estado),['suspendido','pendiente_rehabilitacion','al_dia','suspendido']);
+    const alertsPage=await context.newPage();
+    await alertsPage.goto(origin+'/admin/#/admin/atencion?vista=inicio');
+    const alerts=alertsPage.getByRole('region',{name:'Alertas de mora de hoy'});
+    const renewedAlert=alerts.getByRole('listitem').filter({hasText:'Bruno'});
+    await renewedAlert.getByText(/Suspendido por mora/).waitFor();
+    assert.equal(await renewedAlert.count(),1);
+    await renewedAlert.getByRole('link',{name:/Bruno/}).click();
+    await alertsPage.locator('[data-chequera]').getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    await alertsPage.close();
     await page.reload();
     const annulled=page.getByRole('row').filter({hasText:'Pago ficticio de cuota vencida'});
     await annulled.getByText('Anulación de pago ficticio · admin',{exact:true}).waitFor();

@@ -643,3 +643,13 @@ verificó la transición por calendario y Chrome verificó el historial de
 la chequera y el circuito financiero. J-12 queda verificado en local.
 La activación sigue pendiente en producción. La matriz conserva 251
 requisitos, con 174 verificados, 71 parciales y 6 faltantes.
+
+### Alertas internas de mora para Atención
+
+Inicio muestra hasta cinco alertas de hoy al habilitar la captura
+automática. Cada pasajero aparece una vez según su último estado
+observado del día. Chrome y PostgreSQL temporal verificaron que el
+aviso desaparece al rehabilitar, vuelve si se anula el cobro y abre
+la chequera correcta. Seguimiento de mora conserva el listado completo
+y Atención registra el contacto presencial. J-06 queda verificado en
+local. La matriz registra 175 verificados, 70 parciales y 6 faltantes.
