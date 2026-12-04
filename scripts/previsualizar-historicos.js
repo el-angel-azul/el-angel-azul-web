@@ -11,6 +11,7 @@ const schemas={
 };
 
 const numberHeaders=['contrato_individual','numero_cliente'];
+const previousRevisionHeader='cuota_revision_anterior';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
 
 const key=(...parts)=>JSON.stringify(parts);
@@ -158,7 +159,8 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=name==='PASAJEROS'?numberHeaders.filter(header=>headers.includes(header)):[];
+  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[previousRevisionHeader]:[])
+    .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
     const index=headers.indexOf(header);
@@ -268,7 +270,7 @@ function previewTables(tables) {
     installments.set(id,{row,amount,assigned:0n});
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
-    paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado),row=>row.contrato_codigo&&row.pasajero_dni);
+    paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado,row[previousRevisionHeader]||''),row=>row.contrato_codigo&&row.pasajero_dni);
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
@@ -278,10 +280,15 @@ function previewTables(tables) {
        !['confirmado','en_revision','anulado','rechazado'].includes(row.pago_estado)){
       flag(row,'Importe, fecha, medio o estado de pago inválido');continue;
     }
-    if(row.cuota_asociada&&!quota) flag(row,'Pago vinculado a una cuota inexistente o ambigua');
+    const previousRevision=row[previousRevisionHeader];
+    if(previousRevision && (!/^[1-9]\d{0,8}$/.test(previousRevision) || !/^[1-9]\d*$/.test(row.cuota_asociada))) {
+      flag(row,'La imputación anterior requiere una revisión y un número de cuota válidos');
+      continue;
+    }
+    if(row.cuota_asociada&&!quota&&!previousRevision) flag(row,'Pago vinculado a una cuota inexistente o ambigua');
     if(row.pago_estado!=='confirmado') continue;
     balance.confirmed+=amount;
-    if(quota) quota.assigned+=amount;
+    if(quota&&!previousRevision) quota.assigned+=amount;
   }
   for(const {row,amount,assigned} of installments.values()) {
     if(assigned>amount) flag(row,'Los cobros confirmados exceden la cuota');
@@ -350,10 +357,14 @@ function comparePayments(source,stored) {
     const amount=cents(row.pago_monto)?.toString();
     const id=signature({fecha:normalizedDate(row.pago_fecha),monto:amount,
       medio:paymentMedium(row.pago_medio)});
-    const index=remaining.get(id)?.findIndex(item=>item.estado===row.pago_estado && (row.cuota_asociada
-      ? item.imputaciones.length===1 &&
-        String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
-      : item.imputaciones.length===0 && !item.imputaciones_anteriores.length));
+    const revision=row[previousRevisionHeader];
+    const index=remaining.get(id)?.findIndex(item=>{
+      if(item.estado!==row.pago_estado) return false;
+      if(!row.cuota_asociada) return !item.imputaciones.length && !item.imputaciones_anteriores.length;
+      const [allocation,...others]=revision?item.imputaciones_anteriores:item.imputaciones;
+      return Boolean(allocation && !others.length && String(allocation.numero)===row.cuota_asociada &&
+        allocation.monto===amount && (!revision || String(allocation.revision)===revision));
+    });
     if (index>=0) take(id,index);
     else unmatched.push({row,id});
   }
@@ -371,7 +382,9 @@ function comparePayments(source,stored) {
     }
     if (!match.imputaciones.length && match.imputaciones_anteriores.length) {
       differences.push({fila:row.fila,estado:'imputacion_en_revision_anterior',
-        cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones_anteriores});
+        cuota_archivo:row.cuota_asociada||null,
+        ...(row[previousRevisionHeader]?{revision_archivo:row[previousRevisionHeader]}:{}),
+        imputaciones_base:match.imputaciones_anteriores});
       continue;
     }
     differences.push({fila:row.fila,estado:'imputacion_distinta',
@@ -590,6 +603,7 @@ function templateWorkbook(xlsx) {
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
     ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
+    ['PAGOS: completá cuota_revision_anterior solo si la cuota pertenece a una revisión previa de la cuenta.'],
     ['Estados de CUOTAS: pagada, en_revision, pendiente, vencida.'],
     ['Segundo vencimiento: completá fecha e importe juntos o dejá las dos celdas vacías.'],
     ['Estados de PAGOS: confirmado, en_revision, anulado, rechazado.'],
@@ -598,7 +612,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:secondHeaders,PASAJEROS:numberHeaders};
+  const optionalHeaders={CUOTAS:secondHeaders,PASAJEROS:numberHeaders,PAGOS:[previousRevisionHeader]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);

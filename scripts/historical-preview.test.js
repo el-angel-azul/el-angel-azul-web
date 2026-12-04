@@ -321,6 +321,18 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       fila:3,estado:'imputacion_en_revision_anterior',cuota_archivo:'2',
       imputaciones_base:[{numero:2,monto:'3500',revision:1}]
     }]);
+    input.Sheets.PAGOS[0].push('cuota_revision_anterior');
+    input.Sheets.PAGOS[1].push('1');
+    annulled.push('1');
+    input.Sheets.CUOTAS[1][5]='pendiente';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros,{estado:'coincide'});
+    annulled[7]='2';
+    assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[{
+      fila:3,estado:'imputacion_en_revision_anterior',cuota_archivo:'2',revision_archivo:'2',
+      imputaciones_base:[{numero:2,monto:'3500',revision:1}]
+    }]);
+    annulled[7]='0';
+    assert.ok((await check()).observaciones.some(row=>row.hoja==='PAGOS'&&row.fila===3&&/revisión/.test(row.motivo)));
   } finally {
     await pool.close();
   }
