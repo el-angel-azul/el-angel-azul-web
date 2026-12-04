@@ -751,3 +751,7 @@ El selector de unidad abre el tablero de Turismo con paquetes activos, consultas
 El alcance confirmado usa Caja para clientes con cobros y para ventas presenciales. Chrome verificó los accesos de Clientes y Ventas al mismo registro, el historial filtrado, la seña, el pago total y la conservación del arqueo. Las cuatro suites de navegador pasaron. El recorrido integral conservó el mismo grupo ficticio hasta el cierre del viaje. La regresión general aprobó 365 pruebas, con 4 omitidas y 0 fallos.
 
 187 verificados, 59 parciales y 5 faltantes.
+
+### Filtros de colegio y temporada en Operaciones
+
+El reporte permite combinar colegio exacto y temporada del viaje. Chrome con PostgreSQL temporal verificó el conteo del colegio elegido en un contingente compartido y la conservación de ambos filtros al volver de Logística. P-06 y P-07 siguen parciales mientras falta la cobertura comercial.

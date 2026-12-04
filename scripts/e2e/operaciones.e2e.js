@@ -358,6 +358,33 @@ async function run(){
       await operations.getByRole('link',{name:'Volver a salidas'}).click();
       await operations.getByRole('heading',{name:title,exact:true}).waitFor();
     }
+    const {rows:[secondSchool]}=await pool.query("insert into colegios(nombre) values ('Otro colegio ficticio') returning id");
+    await pool.query(`with datos as (
+      select viaje_id from contingentes where id=$1
+    ), nuevo as (
+      insert into grupos(viaje_id,colegio_id,curso,division) select viaje_id,$2,'6°','B' from datos returning id,viaje_id
+    ), vinculo as (
+      insert into contingente_grupos(contingente_id,grupo_id,viaje_id) select $1,id,viaje_id from nuevo
+    ), persona as (
+      insert into personas(nombre,apellido,numero_documento) values ('Otro','Pasajero ficticio','97999999') returning id
+    )
+    insert into pasajeros(persona_id,viaje_id,grupo_id,contingente_id,estado)
+      select persona.id,nuevo.viaje_id,nuevo.id,$1,'activo' from persona cross join nuevo`,[departure.id,secondSchool.id]);
+    await page.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion=reporte');
+    await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
+    await operations.getByLabel('Colegio',{exact:true}).selectOption(secondSchool.id);
+    const season=await operations.getByLabel('Temporada',{exact:true}).locator('option').last().getAttribute('value');
+    assert.ok(season);
+    await operations.getByLabel('Temporada',{exact:true}).selectOption(season);
+    await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
+    await departureRow.getByText('Pasajeros del colegio',{exact:true}).waitFor();
+    await departureRow.getByText('1 activo',{exact:true}).waitFor();
+    assert.equal(await operations.getByRole('heading',{name:'Otra salida de prueba'}).count(),0);
+    await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
+    await operations.getByRole('link',{name:'Volver a salidas'}).click();
+    await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
+    assert.equal(await operations.getByLabel('Colegio',{exact:true}).inputValue(),secondSchool.id);
+    assert.equal(await operations.getByLabel('Temporada',{exact:true}).inputValue(),season);
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
     console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);

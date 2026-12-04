@@ -424,7 +424,7 @@
 
   async function mountOperations(root,params,{canEdit=false,canClose=false}={}) {
     const calendarFilters=new URLSearchParams();
-    for (const key of ['q','estado','desde','hasta','offset']) {
+    for (const key of ['q','estado','desde','hasta','colegio','temporada','offset']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
     const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
@@ -440,7 +440,7 @@
     for (const [key,value] of calendarFilters) if (key!=='seccion') filters.set(key,value);
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
-      const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
+      const {salidas,siguiente,destinos,colegios=[],temporadas=[]}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
@@ -450,11 +450,14 @@
         <form class="academic-toolbar academic-calendar-toolbar">
           ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
+          ${section==='reporte'?
+            label('Colegio',select('colegio',colegios.map(row=>({id:row.id,label:row.nombre})),filters.get('colegio'),'Todos los colegios','Colegio'))+
+            label('Temporada',select('temporada',temporadas.map(row=>({id:String(row.anio),label:row.anio})),filters.get('temporada'),'Todas las temporadas','Temporada')):''}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
-            ${['q','desde','hasta'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
+            ${['q','desde','hasta','colegio','temporada'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
         ${destinos.length?`<div class="admin-pasajeros-table-wrap academic-destination-summary"><table class="admin-pasajeros-table">
@@ -473,8 +476,8 @@
               <dl>
                 <div><dt>Salida</dt><dd>${calendarDate(row.fecha_salida)}</dd></div>
                 <div><dt>Regreso</dt><dd>${calendarDate(row.fecha_regreso)}</dd></div>
-                <div><dt>Ocupación</dt><dd>${row.activos} activos · ${row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas'}
-                 ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
+                <div><dt>${filters.get('colegio')?'Pasajeros del colegio':'Ocupación'}</dt><dd>${row.activos} ${row.activos===1?'activo':'activos'}${filters.get('colegio')?'': ' · '+(row.capacidad===null?'Capacidad sin definir':row.capacidad+' plazas')}
+                 ${!filters.get('colegio')&&row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
                 <div><dt>Documentación pendiente</dt><dd>${row.pendientes}</dd></div>
                 <div><dt>Logística</dt><dd>${escape(logisticsStatus[row.logistica])}</dd></div>
               </dl>
