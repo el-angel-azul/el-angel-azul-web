@@ -1026,3 +1026,12 @@ El CSV de totales conciliados identifica el contrato y el período
 de cobro cuando Caja se abrió con ese alcance desde Cartera. Chromium
 cotejó que el CSV contiene el contrato correcto, una sola transferencia y
 el importe exacto conciliado. Pasaron 22 casos de Cuentas y 14 de Caja.
+
+### Copia de revisión disponible en local
+
+La revisión ad519c2 quedó copiada en `el-angel-azul-revision-local`
+dentro del espacio de trabajo. Se inició el panel con el perfil de
+Administración en modo local y datos ficticios. La comprobación HTTP
+cotejó los bytes del módulo de Cartera con el archivo de la revisión
+y verificó la sesión, la base local y la lectura del contrato LOCAL-001.
+La copia anterior y sus procesos permanecen disponibles.
