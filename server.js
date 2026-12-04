@@ -1132,12 +1132,20 @@ async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false } = {})
 async function recuperarCorreosPendientes() {
   if (!email.correoConfigurado()) return;
   try {
-    const pendientes = await db.listFichaEmailsPendientes(25);
-    for (const ficha of pendientes) {
-      await procesarCorreoFicha(ficha.id, `ficha-${ficha.id}`);
+    const batchSize = 25;
+    let cursor = null;
+    let processed = 0;
+    while (true) {
+      const pendientes = await db.listFichaEmailsPendientes(batchSize, cursor);
+      for (const ficha of pendientes) {
+        await procesarCorreoFicha(ficha.id, `ficha-${ficha.id}`);
+      }
+      processed += pendientes.length;
+      if (pendientes.length < batchSize) break;
+      cursor = pendientes.at(-1);
     }
-    if (pendientes.length) {
-      console.log(`Correos pendientes procesados al iniciar: ${pendientes.length}`);
+    if (processed) {
+      console.log(`Correos pendientes procesados al iniciar: ${processed}`);
     }
   } catch (error) {
     // El sitio debe seguir disponible aunque la recuperación de correo falle.

@@ -16,6 +16,13 @@ test('activar correo no recupera fichas sin configurar, errores, envíos confirm
   assert.deepEqual((await db.listFichaEmailsPendientes()).map(row=>row.id),[ids[5],ids[1]]);
   assert.deepEqual((await db.listFichaEmailsPendientes(1)).map(row=>row.id),[ids[5]]);
 
+  await pool.query("update fichas_adhesion set created_at=(select created_at from fichas_adhesion where id=$1) where id=$2", [ids[5], ids[1]]);
+  const [first] = await db.listFichaEmailsPendientes(1);
+  const [second] = await db.listFichaEmailsPendientes(1, first);
+  assert.deepEqual([first.id, second.id], [ids[1], ids[5]].sort());
+  assert.equal(first.cursor_fecha, second.cursor_fecha);
+  assert.deepEqual(await db.listFichaEmailsPendientes(1, second), []);
+
   const recoveredId = ids[5];
   await db.setFichaEmailResultado(recoveredId, { estado: "enviado" });
   await db.setFichaEmailResultado(recoveredId, { estado: "error", error: "Respuesta tardía" });

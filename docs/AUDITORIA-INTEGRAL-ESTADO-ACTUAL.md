@@ -1312,3 +1312,8 @@ acordado en la configuración del servidor.
 ### Recuperación de correos de adhesión
 
 La prueba local de recuperación de correo confirmó que un error automático tardío conserva el envío confirmado y que un reenvío manual conserva su propio resultado. Pasaron siete pruebas con PGlite y un proveedor simulado.
+
+La recuperación al iniciar recorre los pendientes recientes en lotes de
+25. La prueba de persistencia verificó que dos fichas con la misma fecha
+se recorren sin repetir ni omitir filas. La ventana y los estados de
+recuperación siguen cubiertos por las siete pruebas locales de correo.
