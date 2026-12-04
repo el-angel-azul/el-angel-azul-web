@@ -2556,7 +2556,9 @@
         });
         if (adminMenuFocusTarget === location.hash) {
           adminMenuFocusTarget = null;
-          requestAnimationFrame(focusContent);
+          requestAnimationFrame(() => {
+            if (!content?.contains(document.activeElement)) focusContent();
+          });
         }
         const sidebar = document.querySelector(".admin-business-sidebar");
         adminMenuViewport?.abort();

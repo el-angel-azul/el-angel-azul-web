@@ -354,3 +354,12 @@ la persistencia tras recargar y las rutas de ambas unidades. El vendedor
 solo vio su navegación estudiantil y las API mantuvieron sus permisos.
 Se verificaron A-02 y A-03. La matriz conserva 251 requisitos y queda en
 166 verificados en local, 79 parciales y 6 faltantes.
+
+### Ventas presenciales de Turismo Tradicional
+
+- Chrome reprodujo un cambio de foco al entrar desde el menú. El encabezado
+  del contenido ahora cede el foco si la pantalla ya lo asignó.
+- Clientes, Ventas y Pagos abren sus secciones del mismo registro de Caja.
+  La suite de Caja cubrió seña, pago total, paquete de catálogo y descripción
+  manual. Los requisitos B-11 y B-13 conservan evidencia verificable y el
+  alcance de módulos independientes sigue pendiente de confirmación.

@@ -139,6 +139,24 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await tourismHistory.getByText('Movimiento: '+movement,{exact:true}).waitFor();
     assert.equal(await page.locator('[data-tourism-filter] [name=q]').inputValue(),'Movimiento: '+movement);
 
+    const tourismMenu=menu.locator('[data-admin-category=ventas]');
+    for (const [label,section,focus] of [
+      ['Clientes','clientes','[data-tourism-clients] summary'],
+      ['Ventas','ventas','[data-tourism-history-title]'],
+      ['Pagos','pagos','[data-tourism-payment-title]']
+    ]) {
+      const group=await tourismMenu.evaluate(node=>node.open);
+      if (!group) await tourismMenu.locator('summary').click();
+      const link=tourismMenu.getByRole('link',{name:label,exact:true});
+      await link.click();
+      await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('seccion')===section);
+      await page.locator(focus+':focus').waitFor();
+      assert.equal(await link.getAttribute('aria-current'),'page');
+    }
+    await tourismHistory.getByRole('row').filter({hasText:'Cliente ficticio buscable'}).waitFor();
+    assert.equal(await pool.query('select count(*)::int as n from pagos_manuales').then(result=>result.rows[0].n),1);
+    console.log('ok | Clientes, Ventas y Pagos abren el mismo registro de Caja en su sección correspondiente');
+
     await require('../helpers/demo-estudiantil').seedStudentDemo(pool);
     await page.locator('[data-admin-unit=estudiantil]').click();
     await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
