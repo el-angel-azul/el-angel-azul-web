@@ -12,6 +12,7 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
   await require('../helpers/demo-estudiantil').seedStudentDemo(pool);
   const {rows:[passenger]}=await pool.query("select p.id from pasajeros p join personas per on per.id=p.persona_id where per.nombre='Bruno'");
   const id=passenger.id;
+  const upperId=id.toUpperCase();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:950}});
@@ -48,16 +49,54 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
   const values=await page.evaluate(()=>Object.entries(sessionStorage).filter(([key])=>key.startsWith('eaa-attention-note:')));
   assert.deepEqual(values,[[key,operation]],'El storage contiene solo el nonce opaco, sin texto, fecha ni datos de familia');
   await page.goto(base+'/admin/#/admin/atencion?vista=inicio');await page.getByRole('heading',{name:'Solicitudes',exact:true}).waitFor();
-  await page.goto(url);await notes.getByText(/Hay un guardado sin confirmar/).waitFor();
+  await page.goto(url.replace(id,upperId));await notes.getByText(/Hay un guardado sin confirmar/).waitFor();
   await page.reload();await form.getByRole('button',{name:'Reintentar guardado',exact:true}).waitFor();
   await fill();let retryId;
-  const retry=page.waitForRequest(request=>request.url()===endpoint&&request.method()==='POST');
+  let blockedRetries=0;
+  const countBlockedRetry=request=>{if(request.url().toLowerCase()===endpoint.toLowerCase()&&request.method()==='POST')blockedRetries++;};
+  page.on('request',countBlockedRetry);
+  await page.evaluate(()=>{
+    window.noteGetOriginal=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(){throw new DOMException('Lectura bloqueada','SecurityError');};
+  });
+  await form.getByRole('button',{name:'Reintentar guardado',exact:true}).click();
+  await notes.getByText(/No pudimos conservar el intento en el almacenamiento del sitio.*No enviamos la nota/).waitFor();
+  assert.equal(blockedRetries,0,'Un intento ya guardado no debe enviar POST si no puede leerse el nonce');
+  assert.equal(await form.locator('[name=texto]').inputValue(),text);
+  await page.evaluate(()=>{Storage.prototype.getItem=window.noteGetOriginal;delete window.noteGetOriginal;});
+  page.off('request',countBlockedRetry);
+  const retry=page.waitForRequest(request=>request.url().toLowerCase()===endpoint.toLowerCase()&&request.method()==='POST');
   await form.getByRole('button',{name:'Reintentar guardado',exact:true}).click();retryId=(await retry).postDataJSON().id;
   assert.equal(retryId,operation);
   await notes.getByText('Se recuperó la nota ya guardada. No se duplicó el recordatorio.',{exact:true}).waitFor();
   assert.equal(await stored(),null);await assertSingle(operation);
   assert.equal(await notes.locator('[data-note-id="'+operation+'"]').count(),1);
-  console.log('ok | Respuesta perdida, cambio de sector y recarga reutilizan UUID; una nota, recordatorio y auditoría');
+  await page.goto(url);await page.reload();await form.getByRole('button',{name:'Guardar nota',exact:true}).waitFor();
+  console.log('ok | Respuesta perdida, cambio de sector, UUID destino mayúsculo y recarga reutilizan UUID; una nota, recordatorio y auditoría');
+
+  const reloadedText='PRUEBA ficticia: respuesta perdida antes de bloquear la lectura al montar.';
+  await fill(reloadedText);const reloadedOperation=await loseResponse();
+  await page.route('**/assets/js/modules/attention.js*',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:`window.noteReloadGetOriginal=Storage.prototype.getItem;
+      Storage.prototype.getItem=function(){throw new DOMException('Lectura bloqueada al montar','SecurityError');};
+      `+await response.text()});
+  },{times:1});
+  await page.reload();await form.getByRole('button',{name:'Guardar nota',exact:true}).waitFor();
+  let blockedAfterReload=0;
+  const countReload=request=>{if(request.url().toLowerCase()===endpoint.toLowerCase()&&request.method()==='POST')blockedAfterReload++;};
+  page.on('request',countReload);
+  await fill(reloadedText);await form.getByRole('button',{name:'Guardar nota',exact:true}).click();
+  await notes.getByText(/No pudimos conservar el intento en el almacenamiento del sitio.*No enviamos la nota/).waitFor();
+  assert.equal(blockedAfterReload,0);
+  await page.evaluate(()=>{Storage.prototype.getItem=window.noteReloadGetOriginal;delete window.noteReloadGetOriginal;});
+  assert.equal(await stored(),reloadedOperation,'El intento original debe seguir persistido, sin sobrescritura');
+  const recoveredRequest=page.waitForRequest(request=>request.url().toLowerCase()===endpoint.toLowerCase()&&request.method()==='POST');
+  await form.getByRole('button',{name:'Reintentar guardado',exact:true}).click();
+  assert.equal((await recoveredRequest).postDataJSON().id,reloadedOperation);
+  await notes.getByText('Se recuperó la nota ya guardada. No se duplicó el recordatorio.',{exact:true}).waitFor();
+  page.off('request',countReload);assert.equal(blockedAfterReload,1);await assertSingle(reloadedOperation);
+  console.log('ok | Recarga con lectura bloqueada conserva el nonce durable anterior y lo adopta al restablecer storage, sin duplicados');
 
   const original='PRUEBA ficticia: nota original pendiente de confirmación.';
   await fill(original);const changedOperation=await loseResponse();
@@ -109,6 +148,58 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
   assert.equal(await form.getByRole('button',{name:'Reintentar guardado',exact:true}).count(),0);
   assert.deepEqual(errors,[]);
   console.log('ok | Cambio de actor, guardas del servidor y logout conservan autoría y aíslan los nonces');
+
+  let blockedPosts=0;
+  const countPosts=request=>{if(request.url().toLowerCase()===endpoint.toLowerCase()&&request.method()==='POST')blockedPosts++;};
+  page.on('request',countPosts);
+  const protectedText='PRUEBA ficticia: texto conservado con almacenamiento bloqueado.';
+  await fill(protectedText);
+  await page.evaluate(()=>{
+    window.noteStorageOriginal={setItem:Storage.prototype.setItem,getItem:Storage.prototype.getItem};
+    Storage.prototype.setItem=function(){throw new DOMException('Almacenamiento bloqueado','SecurityError');};
+    Storage.prototype.getItem=function(){throw new DOMException('Almacenamiento bloqueado','SecurityError');};
+  });
+  await form.getByRole('button',{name:'Guardar nota',exact:true}).click();
+  await notes.getByText(/No pudimos conservar el intento en el almacenamiento del sitio.*No enviamos la nota/).waitFor();
+  assert.equal(blockedPosts,0);assert.equal(await form.locator('[name=texto]').inputValue(),protectedText);
+  assert.equal(await form.locator('[name=recordarEl]').inputValue(),date);
+  await form.getByRole('button',{name:'Reintentar guardado',exact:true}).click();
+  assert.equal(blockedPosts,0);
+  await page.evaluate(()=>{
+    Storage.prototype.setItem=window.noteStorageOriginal.setItem;
+    Storage.prototype.getItem=window.noteStorageOriginal.getItem;
+    delete window.noteStorageOriginal;
+  });
+  await form.getByRole('button',{name:'Reintentar guardado',exact:true}).click();
+  await notes.getByText('Nota guardada. El historial quedó actualizado.',{exact:true}).waitFor();
+  assert.equal(blockedPosts,1);
+  const {rows:[restored]}=await pool.query('select id from atencion_seguimientos where texto=$1',[protectedText]);
+  await assertSingle(restored.id);
+  console.log('ok | Storage bloqueado impide todo POST y conserva texto/fecha; restablecerlo guarda exactamente una nota');
+
+  const {rows:[pending]}=await pool.query("select id from fichas_adhesion where pasajero_nombre='Mateo'");
+  const fichaUrl=base+'/admin/#/admin/atencion?vista=fichas&id='+pending.id;
+  await page.goto(fichaUrl);await page.locator('[data-at-review]').waitFor();
+  await page.route(base+'/api/admin/atencion/fichas/'+pending.id+'/revision',route=>route.fulfill({status:409,json:{ok:false,error:'La ficha cambió en esta prueba ficticia.'}}),{times:1});
+  await page.getByRole('button',{name:'Guardar revisión',exact:true}).click();
+  await page.getByRole('button',{name:'Actualizar ficha y plan',exact:true}).click();
+  await form.getByRole('button',{name:'Guardar nota',exact:true}).waitFor();
+  await fill('PRUEBA ficticia: seguimiento después de actualizar la ficha.');
+  await form.getByRole('button',{name:'Guardar nota',exact:true}).click();
+  await notes.getByText('Nota guardada. El historial quedó actualizado.',{exact:true}).waitFor();
+  const previousNotesForm=await form.elementHandle();
+  const savedRevision=page.waitForResponse(response=>response.url().endsWith('/fichas/'+pending.id+'/revision')&&response.request().method()==='POST');
+  await page.getByRole('button',{name:'Guardar revisión',exact:true}).click();
+  assert.equal((await savedRevision).status(),200);
+  await previousNotesForm.waitForElementState('hidden');
+  await form.getByRole('button',{name:'Guardar nota',exact:true}).waitFor();
+  await fill('PRUEBA ficticia: seguimiento después de guardar la revisión.');
+  await form.getByRole('button',{name:'Guardar nota',exact:true}).click();
+  await notes.getByText('Nota guardada. El historial quedó actualizado.',{exact:true}).waitFor();
+  const {rows:afterReview}=await pool.query("select actor_username from atencion_seguimientos where ficha_id=$1 order by created_at",[pending.id]);
+  assert.deepEqual(afterReview.map(row=>row.actor_username),['admin','admin']);
+  console.log('ok | Actualizar ficha ante409 y guardar revisión conservan actor y permiten notas durables');
+  assert.deepEqual(errors,[]);
   await context.close();
  } finally {await browser?.close();if(server.listening)await new Promise(resolve=>server.close(resolve));await pool.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

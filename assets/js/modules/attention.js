@@ -77,7 +77,7 @@
   }
   function noteAttemptKey(actor,kind,id) {
     return /^[a-z][a-z0-9_]{2,31}$/.test(actor||'')&&['fichas','pasajeros'].includes(kind)&&validNoteId(id)
-      ? NOTE_ATTEMPT_PREFIX+actor+':'+kind+':'+id : null;
+      ? NOTE_ATTEMPT_PREFIX+actor+':'+kind+':'+id.toLowerCase() : null;
   }
   function readNoteAttempt(key) {
     if(!key) return null;
@@ -88,11 +88,20 @@
     } catch { /* El formulario sigue disponible. */ }
     return null;
   }
-  function writeNoteAttempt(key,id) {
-    if(!key) return;
-    noteAttempts.set(key,id);
-    try {sessionStorage.setItem(key,id);} catch { /* El UUID sigue en memoria. */ }
+  function writeNoteAttempt(key,preferredId) {
+    if(!key) return null;
+    try {
+      // Leer primero: una lectura bloqueada al montar no significa que no
+      // exista un guardado anterior. Nunca reemplazar ese UUID al recuperarla.
+      const previous=sessionStorage.getItem(key);
+      const id=validNoteId(previous)?previous:preferredId;
+      sessionStorage.setItem(key,id);
+      if(sessionStorage.getItem(key)!==id) return null;
+      noteAttempts.set(key,id);
+      return id;
+    } catch { return null; }
   }
+
   function removeNoteAttempt(key,id) {
     if(!key||readNoteAttempt(key)!==id) return;
     noteAttempts.delete(key);
@@ -107,6 +116,7 @@
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
   async function mount(root,renderShell,{canManagePassenger=false,reviewDraft=null,actor=''}={}){if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
+    if(validNoteId(params.get('id'))) params.set('id',params.get('id').toLowerCase());
     const listParams=Object.fromEntries(['q','estado','pendiente','contrato','offset','seccion']
       .filter(key=>params.has(key)).map(key=>[key,params.get(key)]));
     const passengerList = {...listParams};
@@ -416,7 +426,7 @@
               message.textContent='';
               try {
                 await request(endpoint+suffix,{...values,revision:contract.revision,confirmada:values.confirmada==='on'});
-                if (active()) await mount(root,renderShell,{canManagePassenger});
+                if (active()) await mount(root,renderShell,{canManagePassenger,actor});
               } catch(error) { message.textContent=error.message; }
               finally { button.disabled=false; }
             };
@@ -437,7 +447,7 @@
                 const saved=await request(endpoint,{revision,fecha_limite_pago:values.get('fecha_limite_pago'),
                   suscriptores:subscribers.map((_,i)=>Object.fromEntries(fields.map(([key])=>[key,values.get(key+i)])))});
                 revision=saved.revision;
-                await mount(root,renderShell,{canManagePassenger});
+                await mount(root,renderShell,{canManagePassenger,actor});
                 const current=root.querySelector('[data-group-feedback]');
                 if(current) current.textContent='Contrato actualizado.';
               } catch(error) { feedback.textContent=error.message; }
@@ -510,7 +520,7 @@
           }
           estado.onchange=updateFields;
           refresh.onclick=()=>mount(root,renderShell,{
-            canManagePassenger,reviewDraft:{id,estado:estado.value,nota:nota.value}
+            canManagePassenger,actor,reviewDraft:{id,estado:estado.value,nota:nota.value}
           });
           form.onsubmit=async event=>{
             event.preventDefault();
@@ -523,7 +533,7 @@
                 familiaConfirmo:familiaConfirmo.checked,identidadConfirmada:identidadConfirmada?.checked||false,
                 planCondicionesVersion:plan?.version,planVersion:plan?.planVersion
               });
-              if(active()) await mount(root,renderShell,{canManagePassenger});
+              if(active()) await mount(root,renderShell,{canManagePassenger,actor});
             } catch(error) {
               if(!active()) return;
               message.textContent=error.message;
@@ -1194,7 +1204,13 @@
       updateAttempt();
       form.onsubmit=async e=>{
         e.preventDefault();if(saving||blocked) return;
-        noteId??=crypto.randomUUID();writeNoteAttempt(key,noteId);
+        noteId??=crypto.randomUUID();
+        const confirmedId=writeNoteAttempt(key,noteId);
+        if(!confirmedId) {
+          notice.textContent='No pudimos conservar el intento en el almacenamiento del sitio. No enviamos la nota. Habilitá el almacenamiento y reintentá; el texto y el recordatorio siguen en este formulario.';
+          notice.setAttribute('role','alert');updateAttempt();return;
+        }
+        noteId=confirmedId;
         const operation=noteId;
         const input={id:operation,texto:form.elements.texto.value,recordarEl:form.elements.recordarEl.value};
         saving=true;updateAttempt();form.elements.texto.disabled=true;form.elements.recordarEl.disabled=true;
