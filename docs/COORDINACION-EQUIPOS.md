@@ -33,6 +33,8 @@ Los cambios compatibles del #83 se incorporan en desarrollo. Los cuatro archivos
 
 ### Migraciones y bloqueos
 
+- `0053_tipo_egreso_caja.sql` agrega los tipos gasto y retiro al registro de egresos. Verificada solo en bases locales.
+
 - `0052_cierre_contingentes.sql` reservada para el cierre de Operaciones. Agrega fecha y autor del cierre a `public.contingentes` y una restricción de consistencia. Depende del esquema hasta 0051. Verificada en PGlite. Sigue pendiente en producción. Franco es responsable del flujo operativo y Codex coordina la secuencia de migración.
 - Parámetros de recargo, pérdida contractual del plan, retenciones históricas y política de reapertura se confirman con el negocio. Mantener recargos y cancelaciones automáticas desactivados sobre cuentas reales.
 - Los originales históricos y la lectura de metadatos de Supabase oficial siguen pendientes. No se modifica la base real ni se despliega en este trabajo.
@@ -184,7 +186,7 @@ Los identificadores se basan en la sección y posición de la matriz integral. L
 | I-03 | Caja | Caja activa | Codex | COMPLETA Y VERIFICADA | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Comprobar caja activa con datos ficticios y permisos del flujo | caja; cash-register.test.js |
 | I-04 | Caja | Ingresos | Codex | COMPLETA Y VERIFICADA | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Comprobar ingresos con datos ficticios y permisos del flujo | caja; cash-register.test.js |
 | I-05 | Caja | Egresos | Codex | COMPLETA Y VERIFICADA | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Comprobar egresos con datos ficticios y permisos del flujo | caja; cash-register.test.js |
-| I-06 | Caja | Retiros | Codex | PARCIAL | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Retiros comprobada con datos ficticios y roles correspondientes | caja; cash-register.test.js |
+| I-06 | Caja | Retiros | Codex | COMPLETA Y VERIFICADA | P0 | 0022, 0049, 0053 · caja_egresos | /admin/caja · lib/cash-register.js | Retiros comprobada con datos ficticios y roles correspondientes | caja.e2e.js; cash-register.test.js · Retiro de efectivo identificado en el turno y en su arqueo, con referencia, actor e importe por moneda |
 | I-07 | Caja | Efectivo | Codex | COMPLETA Y VERIFICADA | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Comprobar efectivo con datos ficticios y permisos del flujo | caja; cash-register.test.js |
 | I-08 | Caja | Medios electrónicos | Codex | COMPLETA Y VERIFICADA | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Comprobar medios electrónicos con datos ficticios y permisos del flujo | caja; cash-register.test.js |
 | I-09 | Caja | Cierre | Codex | COMPLETA Y VERIFICADA | P0 | 0022–0027, 0033–0034, 0049 · caja_sesiones, caja_egresos, correcciones_caja | /admin/caja · lib/cash-register.js | Comprobar cierre con datos ficticios y permisos del flujo | caja; cash-register.test.js |

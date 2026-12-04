@@ -419,3 +419,13 @@ incluso tras reintentar la conciliación. Pasaron Caja en PostgreSQL temporal
 y PGlite, y los 20 casos de Mi viaje en Chrome, incluido el comprobante
 familiar y el CSV de conciliaciones (I-16). La matriz queda en
 156 verificadas, 86 parciales y 9 faltantes.
+
+### Retiros de efectivo de Caja
+
+El formulario de egresos permite elegir Retiro de efectivo. El retiro
+descuenta efectivo de su moneda y queda identificado en el turno y en el
+arqueo, con referencia y usuario. La migración 0053 asigna Gasto a los
+egresos existentes y conserva la lectura de arqueos anteriores. La prueba
+verifica que un reintento no duplica el retiro y que el tipo no puede
+cambiarse usando el mismo identificador. La matriz queda en 157 verificadas,
+85 parciales y 9 faltantes.

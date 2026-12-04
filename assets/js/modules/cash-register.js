@@ -258,7 +258,7 @@ function cashCountTable(initial, expected, closing) {
 
 function expenseList(rows) {
   if (!rows?.length) return '<p>Todavía no hay egresos.</p>';
-  return `<ul>${rows.map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}
+  return `<ul>${rows.map(row=>`<li>${row.tipo==='retiro' ? 'Retiro · ' : ''}${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}
     ${row.referencia ? ` · Ref. ${escape(row.referencia)}` : ''}
     ${row.actor ? ` · ${escape(row.actor)}` : ''}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}
     ${row.id ? `<div>Movimiento: ${escape(row.id)}</div>` : ''}</li>`).join('')}</ul>`;
@@ -415,6 +415,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           ${expenseList(actual.egresos)}
           <form data-cash-action="/egreso" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Registrar egreso</legend>
+            <label>Tipo de egreso<select name="tipo"><option value="gasto">Gasto</option><option value="retiro">Retiro de efectivo</option></select></label>
             <label>Moneda<select name="moneda" required>${Object.keys(actual.esperado).map(code=>`<option>${escape(code)}</option>`).join('')}</select></label>
             <label>Importe<input name="monto" inputmode="decimal" required></label>
             <label>Concepto<input name="concepto" minlength="3" maxlength="200" required></label>

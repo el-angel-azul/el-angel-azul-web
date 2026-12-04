@@ -148,6 +148,8 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
 
     const expense = {id:randomUUID(),sesionId:sessionId,moneda:'USD',monto:'5.55',concepto:'Gasto operativo ficticio'};
     assert.equal((await call(root+'/egreso',expense)).status,200);
+    assert.equal((await call(root+'/egreso',{...expense,tipo:'retiro'})).status,409);
+    assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),tipo:'otro'})).status,400);
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),monto:'50'})).status,409);
     assert.deepEqual((await current()).esperado,{ARS:'17006',USD:'1546'});

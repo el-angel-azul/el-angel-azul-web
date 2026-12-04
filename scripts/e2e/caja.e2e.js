@@ -312,8 +312,9 @@ async function run() {
 
     const expense=desk.locator('[data-cash-action="/egreso"]');
     await expense.getByLabel('Moneda').selectOption('ARS');
+    await expense.getByLabel('Tipo de egreso').selectOption('retiro');
     await expense.getByLabel('Importe').fill('30');
-    await expense.getByLabel('Concepto').fill('Combustible ficticio');
+    await expense.getByLabel('Concepto').fill('Entrega ficticia de efectivo');
     await expense.getByLabel('Referencia o número de comprobante (opcional)').fill('REC-FICTICIO-011');
     const expenseEndpoint=origin+'/api/admin/caja/egreso';
     await page.route(expenseEndpoint,async route=>{
@@ -322,11 +323,12 @@ async function run() {
     },{times:1});
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await expense.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await expense.getByLabel('Tipo de egreso').inputValue(),'retiro');
     assert.equal(await expense.getByLabel('Importe').inputValue(),'30');
-    assert.equal(await expense.getByLabel('Concepto').inputValue(),'Combustible ficticio');
+    assert.equal(await expense.getByLabel('Concepto').inputValue(),'Entrega ficticia de efectivo');
     await expense.getByRole('button',{name:'Guardar egreso'}).click();
     await desk.getByText('Egreso guardado.',{exact:true}).waitFor();
-    const activeExpense=desk.getByRole('listitem').filter({hasText:'Combustible ficticio'});
+    const activeExpense=desk.getByRole('listitem').filter({hasText:'Entrega ficticia de efectivo'});
     const expenseMovement=await activeExpense.getByText(/^Movimiento: /).innerText();
     assert.match(expenseMovement,/^Movimiento: [a-f0-9-]{36}$/i);
     const closing=desk.locator('[data-cash-action="/cerrar"]');
@@ -386,7 +388,7 @@ async function run() {
     assert.match(summaryCsv,/"Desglose de ingresos";"ARS";"Efectivo";"";"100,00";"Estudiantil"/);
     assert.ok(summaryCsv.includes(`"${todayInCordoba}";"${todayInCordoba}";"Ingresos"`));
     assert.match(summaryCsv,/"Faltantes de efectivo";"ARS";"Efectivo";"1";"1,00"/);
-    assert.doesNotMatch(summaryCsv,/Combustible ficticio|REC-FICTICIO-011/);
+    assert.doesNotMatch(summaryCsv,/Entrega ficticia de efectivo|REC-FICTICIO-011/);
 
     const shift=desk.locator('[data-cash-closed]').first();
     await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
@@ -394,8 +396,8 @@ async function run() {
     await desk.getByText('Ingresos por unidad del período',{exact:true}).click();
     await shift.locator(':scope > summary').click();
     await shift.getByText('Observación del cierre · = Faltante ficticio de un peso al contar.',{exact:true}).waitFor();
-    const expenseRecord=shift.getByRole('listitem').filter({hasText:'Combustible ficticio'});
-    assert.match(await expenseRecord.innerText(),/REC-FICTICIO-011.*agente4/s);
+    const expenseRecord=shift.getByRole('listitem').filter({hasText:'Entrega ficticia de efectivo'});
+    assert.match(await expenseRecord.innerText(),/Retiro · Entrega ficticia de efectivo.*REC-FICTICIO-011.*agente4/s);
     await expenseRecord.getByText(expenseMovement,{exact:true}).waitFor();
     const ars=shift.getByRole('table',{name:'Arqueo del turno'}).getByRole('row').filter({hasText:'ARS'});
     assert.deepEqual(await ars.getByRole('cell').allTextContents(),['1.000,00','1.070,00','1.069,00','-1,00']);
