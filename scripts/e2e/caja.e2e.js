@@ -698,12 +698,14 @@ async function run() {
         'PAG-TRANSFER-'||n,'admin' from generate_series(1,101) n`,[passengerId]);
     await page.goto(origin+'/admin/#/admin/caja?panel=transferencias');
     await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-');
+    await page.getByLabel('Estado de la transferencia').selectOption('pendiente');
     await page.getByRole('button',{name:'Buscar transferencias'}).click();
     const transfers=page.getByRole('table',{name:/Transferencias pendientes primero/});
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).waitFor();
     assert.equal(await transfers.locator('tbody tr').count(),1);
+    assert.equal(await page.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
     await page.getByRole('button',{name:'Página anterior',exact:true}).click();
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
     console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');

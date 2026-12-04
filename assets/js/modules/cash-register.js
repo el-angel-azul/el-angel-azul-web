@@ -78,6 +78,8 @@ function counts(form) {
 async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
   const search=filters.get('q')||'';
   const offset=Number(filters.get('offset')||0);
+  const state=filters.get('estado')||'';
+  const states=[['','Todos los estados'],['pendiente','Pendiente de conciliación'],['conciliada','Conciliada'],['anulada','Anulada']];
   if (!root.isConnected) return;
   try {
     const {transferencias,resumen,siguiente} = await request('/transferencias?'+filters);
@@ -90,6 +92,8 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
           <option value="estudiantil" ${filters.get('unidad')==='estudiantil'?'selected':''}>Estudiantil</option>
           <option value="turismo" ${filters.get('unidad')==='turismo'?'selected':''}>Turismo tradicional</option>
         </select></label>
+        <label>Estado de la transferencia<select name="estado">${states.map(([value,label])=>
+          `<option value="${value}" ${value===state?'selected':''}>${label}</option>`).join('')}</select></label>
         <label>Acreditadas desde<input name="desde" type="date" value="${escape(filters.get('desde')||'')}"></label>
         <label>Acreditadas hasta<input name="hasta" type="date" value="${escape(filters.get('hasta')||'')}"></label>
         <button type="submit" class="at-button admin-filter-button">Buscar transferencias</button>
@@ -125,7 +129,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
                   <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
-        </table></div>` : search||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}
+        </table></div>` : search||state||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}
       ${offset>0||siguiente!=null?`<nav class="at-pagination" aria-label="Páginas de transferencias">
         ${offset>0?`<button type="button" class="admin-pasajeros-secondary" data-transfer-page="${Math.max(0,offset-100)}">Página anterior</button>`:''}
         ${siguiente!=null?`<button type="button" class="admin-pasajeros-secondary" data-transfer-page="${siguiente}">Página siguiente</button>`:''}
@@ -142,8 +146,8 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       const scope=[filters.get('desde')||'',filters.get('hasta')||'',
         unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];
       downloadCsv('totales-transferencias-conciliadas.csv',[
-        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total'],
-        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos)])
+        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total','Estado filtrado'],
+        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos),states.find(([value])=>value===state)?.[1]||''])
       ]);
     });
     root.querySelector('[data-transfer-search]').onsubmit=event=>{
