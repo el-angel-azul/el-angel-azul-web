@@ -615,3 +615,11 @@ cobros confirmados. Si se reemplaza un cobro por otro del mismo importe,
 Atención muestra que la cuenta cambió y la API exige revisar la
 autorización. Las solicitudes anteriores conservan el control por
 importes. Pasaron Refinanciación y el circuito de alta presencial.
+
+### Ensayo de actualización desde 0051
+
+PostgreSQL temporal aplicó 0052 a 0055 sobre una base con datos
+ficticios ya existentes en 0051. La prueba conservó una cuenta con
+cuotas, una nota de Atención, una salida y el arqueo de un turno
+cerrado. El egreso anterior se mantuvo clasificado como gasto y
+las tablas nuevas de Sucursales y Recordatorios tienen RLS habilitada.

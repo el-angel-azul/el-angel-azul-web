@@ -4,7 +4,7 @@ const {mkdtempSync,readdirSync,readFileSync,rmSync}=require('node:fs');
 const {join}=require('node:path');
 const {Pool}=require('pg');
 
-async function crearPostgresLocal() {
+async function crearPostgresLocal({hasta=Infinity}={}) {
   // Ruta corta para respetar el máximo de longitud de los sockets Unix.
   const workspace=mkdtempSync('/tmp/eaa-pg-');
   const data=join(workspace,'data');
@@ -31,9 +31,15 @@ async function crearPostgresLocal() {
       create table storage.buckets (id text primary key, name text, public boolean,
         file_size_limit bigint, allowed_mime_types text[])`);
     const migrations=join(__dirname,'../../supabase/migrations');
-    for (const name of readdirSync(migrations).filter(file=>file.endsWith('.sql')).sort()) {
-      await pool.query(readFileSync(join(migrations,name),'utf8'));
+    const files=readdirSync(migrations).filter(file=>file.endsWith('.sql')).sort();
+    let applied=0;
+    async function migrate(limit=Infinity) {
+      while (applied<files.length&&Number(files[applied].split('_')[0])<=limit) {
+        await pool.query(readFileSync(join(migrations,files[applied]),'utf8'));
+        applied++;
+      }
     }
+    await migrate(hasta);
     function restoreCopy() {
       const database='eaa_restored_'+(restoredPools.length+1);
       const file=join(workspace,database+'.dump');
@@ -45,7 +51,7 @@ async function crearPostgresLocal() {
       restoredPools.push(restored);
       return restored;
     }
-    return {query:pool.query.bind(pool),connect:pool.connect.bind(pool),on:pool.on.bind(pool),close,restoreCopy};
+    return {query:pool.query.bind(pool),connect:pool.connect.bind(pool),on:pool.on.bind(pool),close,restoreCopy,migrate};
   } catch (error) {
     await close();
     throw error;

@@ -113,3 +113,43 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     await origen.close();
   }
 });
+
+test('0052 a 0055 conservan datos que ya existían en 0051',{
+  skip:process.env.EAA_TEST_POSTGRES_LOCAL!=='1'
+},async()=>{
+  const pool=await require('./helpers/postgres-local').crearPostgresLocal({hasta:51});
+  try {
+    db.__test.setPool(pool);
+    await seedStudentDemo(pool,{withDeparture:true});
+    const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
+    const note={id:randomUUID(),texto:'Nota ficticia anterior a los recordatorios'};
+    await attention.addNote('pasajeros',id,note,'admin');
+    const shift=randomUUID(),expense=randomUUID();
+    const arqueo={contado:{ARS:'9000'},esperado:{ARS:'9000'},diferencia:{ARS:'0'}};
+    await pool.query(`insert into caja_sesiones(id,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values($1,'admin','{"ARS":"10000"}',now(),'admin',$2)`,[shift,JSON.stringify(arqueo)]);
+    await pool.query(`insert into caja_egresos(id,sesion_id,moneda,monto_centavos,concepto,actor)
+      values($1,$2,'ARS',1000,'Gasto ficticio anterior al cambio','admin')`,[expense,shift]);
+    const oldAccount=await accounts.summary(id);
+    const {rows:[departure]}=await pool.query('select id,activo from contingentes');
+
+    await pool.migrate();
+    assert.deepEqual(await accounts.summary(id),oldAccount);
+    const {rows:[oldShift]}=await pool.query('select arqueo from caja_sesiones where id=$1',[shift]);
+    assert.deepEqual(oldShift.arqueo,arqueo);
+    const {rows:[oldExpense]}=await pool.query('select tipo,monto_centavos::text from caja_egresos where id=$1',[expense]);
+    assert.deepEqual(oldExpense,{tipo:'gasto',monto_centavos:'1000'});
+    const {rows:[oldDeparture]}=await pool.query('select id,activo,cerrado_at,cerrado_por from contingentes');
+    assert.deepEqual(oldDeparture,{...departure,cerrado_at:null,cerrado_por:null});
+    assert.ok((await attention.notes('pasajeros',id,new URLSearchParams())).rows.some(row=>row.id===note.id));
+    assert.deepEqual((await attention.reminders(new URLSearchParams())).rows,[]);
+    const {rows:tables}=await pool.query(`select relname,relrowsecurity from pg_class
+      where oid in ('public.sucursales'::regclass,'public.atencion_recordatorios'::regclass)
+      order by relname`);
+    assert.deepEqual(tables,[
+      {relname:'atencion_recordatorios',relrowsecurity:true},{relname:'sucursales',relrowsecurity:true}
+    ]);
+  } finally {
+    await pool.close();
+  }
+});
