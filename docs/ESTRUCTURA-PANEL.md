@@ -40,7 +40,9 @@ En pantallas pequeñas el menú empieza plegado.
   revisa su cuenta. Para liberados se elige el contrato existente.
 - **Operaciones.** Calendario, próximas salidas, contingentes,
   control e informe usan el listado operativo y las fichas de cada
-  salida. La logística por contingente sigue disponible.
+  salida. Transporte, Hotelería y Coordinadores muestran el dato
+  vigente de la ficha logística de cada salida y filtran las que no
+  lo tienen cargado. La logística se sigue editando por contingente.
 - **Tradicional.** El selector abre el catálogo existente o Cobranzas
   cuando se entra como Caja. Los accesos de clientes, ventas y reportes
   muestran el registro presencial, sus cobros y los importes por paquete.
@@ -54,8 +56,6 @@ En pantallas pequeñas el menú empieza plegado.
 
 ## Submódulos pendientes
 
-- **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
-  se registran por salida.
 - **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
   consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
 - **Configuración.** Pantallas para sucursales, medios de pago, cuentas

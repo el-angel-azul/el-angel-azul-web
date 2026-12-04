@@ -202,7 +202,29 @@ async function run(){
     assert.equal(stored.visible_familia,false);
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
-    console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
+
+    const {rows:[latest]}=await pool.query(`select transporte,alojamiento,coordinacion from logistica_contingentes
+      where contingente_id=$1 order by revision desc limit 1`,[departure.id]);
+    for (const [section,title,field,menu] of [['transporte','Transporte','transporte','Transporte'],
+      ['hoteleria','Hotelería','alojamiento','Hotelería'],['coordinadores','Coordinadores','coordinacion','Coordinadores']]) {
+      assert.equal(await page.locator(`.admin-sidebar a[href="#/admin/operaciones?seccion=${section}"]`).count(),1,menu+' en el menú');
+      await page.goto(origin+`/admin/#/admin/operaciones?seccion=${section}&estado=todas`);
+      await operations.getByRole('heading',{name:title,level:1}).waitFor();
+      const card=operations.locator('.academic-calendar-departure').filter({hasText:'Salida ficticia Villa Carlos Paz'});
+      const value=card.locator(`dt:text-is("${title}") + dd`);
+      assert.equal(await value.innerText(),latest[field]||'Sin cargar');
+      const other=operations.locator('.academic-calendar-departure').filter({hasText:'Otra salida de prueba'});
+      assert.equal(await other.locator(`dt:text-is("${title}") + dd`).innerText(),'Sin cargar');
+      await operations.getByLabel(`Solo salidas sin ${title.toLowerCase()} cargado`).check();
+      await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
+      await card.waitFor({state:latest[field]?'hidden':'visible'});
+      await other.waitFor();
+      assert.match(page.url(),new RegExp(`sin=${field}`));
+      assert.match(page.url(),new RegExp(`seccion=${section}`));
+    }
+    assert.deepEqual(errors,[]);
+    console.log('ok | Transporte, Hotelería y Coordinadores muestran el dato vigente y filtran lo que falta');
+    console.log(`4/4 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

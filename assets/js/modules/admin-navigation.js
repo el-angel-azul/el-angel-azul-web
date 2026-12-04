@@ -60,9 +60,9 @@ export const navigation = {
       ['Calendario de viajes', calendar, operations],
       ['Próximas salidas', calendar + '?estado=proximas', operations],
       ['Contingentes', calendar + '?estado=todas', operations],
-      ['Transporte'],
-      ['Hotelería'],
-      ['Coordinadores'],
+      ['Transporte', calendar + '?seccion=transporte', operations],
+      ['Hotelería', calendar + '?seccion=hoteleria', operations],
+      ['Coordinadores', calendar + '?seccion=coordinadores', operations],
       ['Control previo al viaje', calendar + '?seccion=control', operations]
     ]],
     ['reportes', 'Reportes', 'reports', [

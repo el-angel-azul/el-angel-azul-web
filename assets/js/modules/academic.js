@@ -287,11 +287,14 @@
 
   async function mountOperations(root,params,{canEdit=false}={}) {
     const calendarFilters=new URLSearchParams();
-    for (const key of ['q','estado','desde','hasta','offset']) {
+    for (const key of ['q','estado','desde','hasta','offset','sin']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
     const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
-    if (['control','reporte'].includes(section)) calendarFilters.set('seccion',section);
+    if (['control','reporte','transporte','hoteleria','coordinadores'].includes(section)) calendarFilters.set('seccion',section);
+    // Vistas transversales de logística: el dato vigente de cada salida y las que todavía no lo tienen.
+    const [logisticsField,logisticsTitle]={transporte:['transporte','Transporte'],hoteleria:['alojamiento','Hotelería'],
+      coordinadores:['coordinacion','Coordinadores']}[section]||[];
     const departure=params.get('salida');
     if (departure) {
       if (params.get('seccion')==='logistica') return mountLogistics(root,departure,canEdit,calendarFilters);
@@ -299,21 +302,24 @@
       return;
     }
     const filters=new URLSearchParams({q:'',estado:'proximas',desde:'',hasta:'',offset:'0'});
+    if (!logisticsField) calendarFilters.delete('sin');
     for (const [key,value] of calendarFilters) if (key!=='seccion') filters.set(key,value);
+    if (!filters.get('sin')) filters.delete('sin');
     root.innerHTML='<h1>Operaciones</h1><p role="status">Consultando salidas…</p>';
     try {
       const {salidas,siguiente,destinos}=await request('/salidas?'+filters);
       if (!root.isConnected) return;
       const logisticsStatus={sin_ficha:'Sin ficha',revisar_fechas:'Revisar fechas',cargada:'Ficha cargada'};
       const previous=Math.max(0,Number(filters.get('offset'))-20);
-      const sectionTitle=section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
-        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas';
+      const sectionTitle=logisticsTitle||(section==='control'?'Control previo al viaje':section==='reporte'?'Reporte operativo'
+        :params.get('estado')==='todas'?'Contingentes':params.get('estado')==='proximas'?'Próximas salidas':'Calendario de salidas');
       root.innerHTML=`<h1>${sectionTitle}</h1>
         <form class="academic-toolbar academic-calendar-toolbar">
           ${label('Buscar viaje, salida o colegio',input('q',filters.get('q'),'type="search" maxlength="100"'))}
           ${label('Estado',select('estado',[{id:'proximas',label:'Próximas'},{id:'todas',label:'Todas'},{id:'inactivas',label:'Inactivas'}],filters.get('estado')))}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
+          ${logisticsField?`<label class="academic-calendar-missing"><input type="checkbox" name="sin" value="${logisticsField}" ${filters.get('sin')===logisticsField?'checked':''}> Solo salidas sin ${logisticsTitle.toLowerCase()} cargado</label>`:''}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
             ${['q','desde','hasta'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
@@ -339,6 +345,7 @@
                  ${row.capacidad!==null&&row.activos>row.capacidad?'<strong>Capacidad excedida</strong>':''}</dd></div>
                 <div><dt>Documentación pendiente</dt><dd>${row.pendientes}</dd></div>
                 <div><dt>Logística</dt><dd>${escape(logisticsStatus[row.logistica])}</dd></div>
+                ${logisticsField?`<div><dt>${logisticsTitle}</dt><dd>${escape(row[logisticsField]||'Sin cargar')}</dd></div>`:''}
               </dl>
               <div class="academic-calendar-actions">
                 <a class="admin-action-primary" href="${escape(url)}">Ver salida</a>

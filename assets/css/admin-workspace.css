@@ -1071,6 +1071,14 @@ body[data-app-entry="admin"] .academic-calendar-toolbar {
   border-radius: 12px;
   background: var(--admin-wash);
 }
+body[data-app-entry="admin"] .academic-calendar-toolbar .academic-calendar-missing {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+}
 body[data-app-entry="admin"] .academic-calendar-actions {
   grid-column: 1 / -1;
   display: flex;
