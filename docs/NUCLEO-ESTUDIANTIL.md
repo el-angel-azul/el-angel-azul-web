@@ -66,9 +66,10 @@ npm run test:e2e -- caja atencion-mora bajas refinanciacion portal
 ```
 
 Sin nombres, `npm run test:e2e` ejecuta todos los archivos de
-`scripts/e2e`. La suite `admin-workspace` requiere `E2E_XLSX_PATH`,
-la ruta local de `xlsx@0.18.5/dist/xlsx.full.min.js`, el archivo que carga
-el panel y cuyo SHA-384 figura en `admin/index.html`. Los escenarios
+`scripts/e2e`. Para `admin-workspace`, usá `EAA_XLSX_PATH` con la ruta del
+módulo local de XLSX o `E2E_XLSX_PATH` con la ruta directa de
+`xlsx@0.18.5/dist/xlsx.full.min.js`. La prueba verifica su SHA-384 contra
+el que figura en `admin/index.html`. Los escenarios
 abren servidores propios en loopback.
 
 ### Concurrencia de Atención, Caja, ficha médica y portal en PostgreSQL local

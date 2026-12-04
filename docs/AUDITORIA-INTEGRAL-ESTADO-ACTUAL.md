@@ -1100,3 +1100,10 @@ segundo vencimiento y la anulación de un cobro. En Atención y Mora se retiró
 la respuesta simulada apenas terminó la comprobación del aviso, antes de
 navegar al nuevo filtro. La suite pasó al repetirla con PostgreSQL temporal.
 Se mantienen los estados de los 251 requisitos.
+
+La regresión completa de Chrome con PGlite aprobó 21 de 22 suites en la
+primera ejecución. La restante, Panel administrativo, requería la copia
+local de XLSX. La prueba ahora acepta el mismo módulo local que usan los
+ensayos históricos y coteja el SHA-384 con el del panel. Al repetirla con
+esa configuración aprobó 83 de 83 comprobaciones, incluida la descarga
+Excel. Las 22 suites quedaron verificadas entre ambas ejecuciones.
