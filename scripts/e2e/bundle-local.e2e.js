@@ -39,9 +39,10 @@ const bundle=require('../helpers/local-bundle');
   const exportDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia local con documentos',exact:true}).click();
   const download=await exportDownload;assert.equal(download.suggestedFilename(),'copia-local.eaa-local.gz');
   const backup=path.join(directory,'copia.eaa-local.gz');await download.saveAs(backup);const backupBytes=fs.readFileSync(backup);
+  const renamedBackup=path.join(directory,'copia-con-otro-nombre.out.gz');fs.writeFileSync(renamedBackup,backupBytes);
   await page.getByLabel('Identificador de lote').fill('bundle-chrome-ficticio');
   await page.getByLabel('Planilla histórica').setInputFiles(source);
-  await page.getByLabel('Copia PGlite opcional').setInputFiles(backup);
+  await page.getByLabel('Copia PGlite opcional').setInputFiles(renamedBackup);
   await page.getByRole('button',{name:'Ensayar en una copia',exact:true}).click();
   await page.getByRole('button',{name:'Descargar copia del ensayo',exact:true}).waitFor();
   const resultDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia del ensayo',exact:true}).click();
@@ -71,5 +72,22 @@ const bundle=require('../helpers/local-bundle');
   for(const width of [1440,390]){await page.setViewportSize({width,height:1100});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);}
   assert.deepEqual(fs.readFileSync(file),fileBytes);assert.deepEqual(errors,[]);
   console.log('ok | Otra sesión local abre la cuenta y descarga el mismo PDF sin sembrar, migrar ni usar red externa');
+  await page.goto(origin+'/admin/#/admin/configuracion?vista=importaciones');
+  await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
+  let release,ready;const captured=new Promise(resolve=>{ready=resolve;});
+  const exportURL=origin+'/api/admin/importaciones/local/copia';
+  await page.route(exportURL,async route=>{
+   const response=await route.fetch();ready();
+   await new Promise(resolve=>{release=resolve;});
+   await route.fulfill({response});
+  });
+  let lateDownloads=0;page.on('download',()=>{lateDownloads++;});
+  await page.getByRole('button',{name:'Descargar copia local con documentos',exact:true}).click();await captured;
+  await page.locator('[data-admin-logout]').click();
+  await page.getByRole('button',{name:'Ingresar al panel',exact:true}).waitFor();
+  const lateResponse=page.waitForResponse(response=>response.url()===exportURL);release();await(await lateResponse).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(lateDownloads,0);assert.deepEqual(errors,[]);
+  console.log('ok | Cerrar sesión durante una exportación evita la descarga privada de una respuesta tardía');
  } finally {child?.kill('SIGTERM');await browser?.close();await new Promise(resolve=>server.close(resolve));db.__test.setPool(null);await pool.close();fs.rmSync(directory,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

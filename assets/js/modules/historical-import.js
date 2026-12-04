@@ -1,5 +1,6 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const names=['PASAJEROS','VIAJES_GRUPOS','CUOTAS','PAGOS'];
+const mounts=new WeakMap();
 
 function download(blob,name) {
   const url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -67,6 +68,8 @@ async function readSheets(files,limits) {
 }
 
 export async function mountHistoricalImport(root) {
+  const token=Symbol(),view=location.hash;mounts.set(root,token);
+  const active=()=>root.isConnected&&mounts.get(root)===token&&location.hash===view;
   root.innerHTML='<h2>Importaciones</h2><p role="status">Consultando el entorno local…</p>';
   let config;
   try {
@@ -74,10 +77,10 @@ export async function mountHistoricalImport(root) {
     config=await response.json();
     if(!response.ok) throw new Error(config.error||'No pudimos consultar Importaciones.');
   } catch(error) {
-    if(root.isConnected) root.innerHTML='<h2>Importaciones</h2><p role="alert">'+escape(error.message)+'</p>';
+    if(active()) root.innerHTML='<h2>Importaciones</h2><p role="alert">'+escape(error.message)+'</p>';
     return;
   }
-  if(!root.isConnected) return;
+  if(!active()) return;
   root.innerHTML=`<h2>Importaciones</h2><h3>Ensayo local</h3><p>${escape(config.mensaje)}</p>
     <div class="admin-payment-actions"><button type="button" class="admin-secondary-action" data-import-template>Descargar plantilla Excel</button>${config.paqueteCompleto?'<button type="button" class="admin-secondary-action" data-import-export>Descargar copia local con documentos</button>':''}<a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria&entidad=importacion_historica_local&accion=aplicar">Ver lotes aplicados</a></div>
     <form data-import-form><fieldset ${config.disponible?'':'disabled'}>
@@ -103,9 +106,10 @@ export async function mountHistoricalImport(root) {
     try {
       const response=await fetch('/api/admin/importaciones/local/copia',{cache:'no-store'});
       if(!response.ok) {const data=await response.json();throw new Error(data.error||'No pudimos preparar la copia local.');}
-      download(await response.blob(),'copia-local.eaa-local.gz');
-      if(root.isConnected) status.textContent='Copia local descargada. Conservá el archivo para restaurar la base y sus documentos compatibles.';
-    } catch(error) {if(root.isConnected) status.textContent=error instanceof TypeError?'No pudimos conectar. Volvé a intentar la descarga.':error.message;}
+      const blob=await response.blob();if(!active()) return;
+      download(blob,'copia-local.eaa-local.gz');
+      status.textContent='Copia local descargada. Conservá el archivo para restaurar la base y sus documentos compatibles.';
+    } catch(error) {if(active()) status.textContent=error instanceof TypeError?'No pudimos conectar. Volvé a intentar la descarga.':error.message;}
     finally {exportButton.disabled=false;}
   };
   root.querySelector('[data-import-template]').onclick=()=>{
@@ -138,7 +142,7 @@ export async function mountHistoricalImport(root) {
       status.textContent='Ensayando la aplicación y conciliando los resultados…';
       const response=await fetch('/api/admin/importaciones/local/ensayar',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const data=await response.json();
-      if(!root.isConnected) return;
+      if(!active()) return;
       const {copiaBase64,paqueteBase64,...diagnostic}=data;
       status.textContent=data.ok?'El ensayo terminó y la conciliación coincide. Descargá la copia para revisarla.':data.error||(data.estado==='sin_datos'?'La planilla está vacía. Completá los registros antes de ensayar.':'La planilla tiene observaciones para revisar.');
       const diagnosticDownload=(container,label)=>{
@@ -163,7 +167,7 @@ export async function mountHistoricalImport(root) {
         diagnosticDownload(results.querySelector('.admin-payment-actions'),'Descargar diagnóstico del intento');
       }
     } catch(error) {
-      if(root.isConnected) status.textContent=error instanceof TypeError?'No pudimos conectar con el servidor. Revisá la conexión y volvé a intentar.':error.message;
+      if(active()) status.textContent=error instanceof TypeError?'No pudimos conectar con el servidor. Revisá la conexión y volvé a intentar.':error.message;
     } finally {running=false;fieldset.disabled=!config.disponible;}
   });
 }

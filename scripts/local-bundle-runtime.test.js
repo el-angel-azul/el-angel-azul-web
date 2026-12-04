@@ -58,6 +58,8 @@ test('ensayo desde paquete preserva documentos y base abierta; replay no duplica
  const input={lote:'bundle-http-ficticio',hojas:fixture.hojas,paqueteBase64:bytes.toString('base64')};
  const response=await request('/api/admin/importaciones/local/ensayar',input);assert.equal(response.status,200);
  const result=await response.json();assert.equal(result.ok,true);assert.equal(result.cuentas,1);assert.equal(result.copiaBase64,undefined);
+  const detected=await request('/api/admin/importaciones/local/ensayar',{lote:'bundle-detectado',hojas:fixture.hojas,copiaBase64:bytes.toString('base64')});
+  const detectedResult=await detected.json();assert.equal(detected.status,200);assert.equal(detectedResult.ok,true);assert.equal(typeof detectedResult.paqueteBase64,'string');
  const {paqueteBase64,...diagnostic}=result;assert.doesNotMatch(JSON.stringify(diagnostic),/Archivo ficticio|privados|PDF ficticio/);
  const restored=await bundle.restoreLocalBundle(Buffer.from(paqueteBase64,'base64'));
  try {
