@@ -656,6 +656,10 @@
       ['Pasajeros activos',String(calculation.activos)],['Sin cuenta confirmada',String(calculation.sin_cuenta)],
       ['Pago total',String(calculation.pagados)],['Con atrasos detectados',String(calculation.con_atrasos)],
       ['Fuera de plan por mora',String(calculation.fuera_de_plan ?? 'Sin datos')],
+      ...(Object.hasOwn(calculation,'suspendidos_por_mora')?[
+        ['Suspendidos por mora',String(calculation.suspendidos_por_mora)],
+        ['Rehabilitación pendiente de Caja',String(calculation.pendientes_rehabilitacion)]
+      ]:[]),
       ['Elegibles según la regla',String(calculation.elegibles)],['Cumplimiento grupal',calculation.cumple_grupo?'Cumple':'No cumple']
     ]);
     const changedInputs=f&&p?[
@@ -665,6 +669,8 @@
       ['pagados','pasajeros con pago total'],
       ['con_atrasos','pasajeros con atrasos'],
       ['fuera_de_plan','pasajeros fuera de plan'],
+      ['suspendidos_por_mora','pasajeros suspendidos por mora'],
+      ['pendientes_rehabilitacion','rehabilitaciones pendientes de Caja'],
       ['elegibles','pasajeros elegibles'],
       ['cumple_grupo','cumplimiento grupal']
     ].filter(([key])=>Object.hasOwn(f.control,key)&&p[key]!==f.control[key]).map(([,title])=>title):[];

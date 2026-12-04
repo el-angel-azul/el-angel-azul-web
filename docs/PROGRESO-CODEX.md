@@ -1162,3 +1162,9 @@ pendiente, el panel actualiza Liberados al intentar registrar el control,
 enfoca el aviso y pide revisar los datos. Chromium con PostgreSQL
 temporal verificó el nuevo estado y comprobó que el intento anterior
 no agregó una entrada al historial ni modificó el cupo confirmado.
+
+Los controles nuevos guardan por separado los totales de suspendidos
+por mora y de pasajeros pendientes de rehabilitación. Se conservan los
+controles anteriores con el total agregado. Chromium con PostgreSQL
+temporal confirmó que registrar el control actualizado agrega una
+observación al historial aunque el total fuera de plan permanezca igual.
