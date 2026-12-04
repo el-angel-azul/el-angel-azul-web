@@ -1468,3 +1468,9 @@ para Comercial y de Destinos para Operaciones. El servidor obtiene
 resúmenes y detalle en una misma lectura y solo carga los agregados
 de exportación cuando se solicita Excel. Chrome comprobó el contenido
 de esas hojas y que los CSV conservaron su formato.
+
+La regresión general de 9b19dab aprobó 414 pruebas sin fallos ni
+omisiones. Chrome con PostgreSQL temporal aprobó los cinco casos del
+grupo ficticio hasta el cierre. La demo actualizada con Excel y los
+resúmenes de reportes abre en http://localhost:54382/admin/ con datos
+ficticios.
