@@ -829,3 +829,9 @@ Atención permite descargar un PDF interno que conserva el plan previo, el plan 
 Chrome verificó la descarga del mismo movimiento como confirmado y como anulado. La ruta rechaza la combinación con otro pasajero, requiere sesión del portal y devuelve el PDF con una política que evita su almacenamiento en caché. La suite del portal aprobó 21 de 21 comprobaciones.
 
 195 verificados, 51 parciales y 5 faltantes.
+
+### Contrato firmado y adenda en Mi viaje
+
+El mismo circuito ficticio registró y aprobó el contrato y una adenda. Chrome con PostgreSQL temporal verificó que los documentos no estén disponibles para el tutor antes de publicarlos y que después pueda descargar desde Mi viaje exactamente los PDF cargados. El grupo llegó al cierre del viaje. Se completa O-05.
+
+196 verificados, 50 parciales y 5 faltantes.

@@ -116,9 +116,10 @@ async function run(){
     });
     const contractPdf=await require('pdf-lib').PDFDocument.create();
     contractPdf.addPage().drawText('Contrato firmado ficticio del grupo 66727');
+    const contractBytes=Buffer.from(await contractPdf.save());
     const {documento}=await post('/api/admin/documentos/contratos/'+created.contrato_id,{
       id:randomUUID(),nombre:'Contrato ficticio 66727.pdf',mime:'application/pdf',tipo:'contrato_firmado',
-      contenidoBase64:Buffer.from(await contractPdf.save()).toString('base64')
+      contenidoBase64:contractBytes.toString('base64')
     },201);
     const signaturePath='/api/admin/atencion/contratos/'+created.contrato_id+'/firma';
     const signature={documentoId:documento.id,fechaFirma:'2026-01-01',revision:1,confirmada:true,
@@ -143,6 +144,20 @@ async function run(){
     assert.equal(signedSnapshot.datos.financiaciones.find(plan=>plan.id===plans.get(2).id).total_centavos,'148800025');
     assert.ok(signedSnapshot.datos.propuesta_id);
     assert.equal(signedSnapshot.datos.precio_propuesta_centavos,'148800025');
+    const addendumPdf=await require('pdf-lib').PDFDocument.create();
+    addendumPdf.addPage().drawText('Adenda ficticia de horario para el contrato 66727');
+    const addendumBytes=Buffer.from(await addendumPdf.save());
+    const {documento:addendum}=await post('/api/admin/documentos/contratos/'+created.contrato_id,{
+      id:randomUUID(),nombre:'Adenda ficticia 66727.pdf',mime:'application/pdf',tipo:'adenda_firmada',
+      contenidoBase64:addendumBytes.toString('base64')
+    },201);
+    await post('/api/admin/documentos/'+addendum.id+'/revisar',{
+      version:addendum._version,estado:'aprobado',visibleFamilia:false,observaciones:''
+    });
+    await post('/api/admin/atencion/contratos/'+created.contrato_id+'/adendas',{
+      documentoId:addendum.id,fechaFirma:'2026-01-02',confirmada:true,resumen:'Cambio ficticio de horario'
+    },201);
+
     const enabled=await post(enrollmentPath,{version:paused.contrato._version,abierta:true});
     assert.equal(enabled.contrato.enlace_habilitado,true);
     assert.equal(enabled.contrato.inscripcion_codigo,created.inscripcion_codigo);
@@ -385,6 +400,33 @@ async function run(){
     await family.getByText('Ver información del viaje',{exact:true}).click();
     await family.getByText(collecting.contrato_individual,{exact:true}).waitFor();
     await family.locator('[data-portal-account]').getByText(approved.plan_nombre,{exact:true}).waitFor();
+    const contractSection=family.locator('[data-portal-contract]');
+    await contractSection.getByText('La agencia todavía no publicó el contrato firmado para este viaje.').waitFor();
+    const hiddenAddendum=origin+'/api/portal/pasajeros/'+approved.pasajero_id+'/documentos/'+addendum.id+'/archivo';
+    assert.equal((await portal.request.get(hiddenAddendum)).status(),404);
+    const inventory=await adminContext.request.get(origin+'/api/admin/documentos/contratos/'+created.contrato_id);
+    assert.equal(inventory.status(),200);
+    const {documentos:contractFiles}=await inventory.json();
+    for(const file of contractFiles.filter(row=>[documento.id,addendum.id].includes(row.id))){
+      const published=await adminContext.request.post(origin+'/api/admin/documentos/'+file.id+'/revisar',{
+        headers:{Origin:origin},data:{version:file._version,estado:'aprobado',visibleFamilia:true,observaciones:''}
+      });
+      assert.equal(published.status(),200,await published.text());
+    }
+    await family.reload();
+    await family.locator('[data-portal-passenger]').selectOption(approved.pasajero_id);
+    for(const [title,expected] of [
+      ['Descargar contrato firmado',contractBytes],
+      ['Descargar adenda 1',addendumBytes]
+    ]){
+      const ready=family.waitForEvent('download');
+      await contractSection.getByRole('link',{name:title,exact:true}).click();
+      const file=await ready;
+      const bytes=require('node:fs').readFileSync(await file.path());
+      assert.deepEqual(bytes,expected);
+    }
+    console.log('ok | Mi viaje habilita las descargas del contrato y la adenda solo después de publicarlos');
+
     const paymentRow=family.getByRole('row').filter({hasText:'Primer cobro de alta presencial'});
     const portalReceiptPath=await paymentRow.getByRole('link',{name:'Descargar PDF'}).getAttribute('href');
     assert.equal(portalReceiptPath.split('/').slice(-2).join('/'),receiptPath.split('/').slice(-2).join('/'));
