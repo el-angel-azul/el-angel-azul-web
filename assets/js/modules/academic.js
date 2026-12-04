@@ -233,7 +233,7 @@
   function readLogistics(revision) {
     return `${logisticsFields.map(([key,title])=>`<h3>${title}</h3><p class="academic-logistics-text">${escape(revision[key]||'Sin registrar')}</p>`).join('')}
       <h3>Itinerario</h3>${revision.itinerario.length?`<ol>${revision.itinerario.map(row=>
-        `<li>${escape(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
+        `<li>${calendarDate(row.fecha)}${row.hora?' · '+escape(row.hora):''} · ${escape(row.actividad)}</li>`).join('')}</ol>`:'<p>Sin actividades registradas.</p>'}`;
   }
 
   async function mountLogistics(root,departure,canEdit,calendarFilters,message='') {
@@ -248,7 +248,7 @@
       root.innerHTML=`<nav class="academic-tabs" aria-label="Vista de la salida">
         <a href="${escape(calendar)}">Volver a salidas</a><a href="${escape(control)}">Control previo</a></nav>
         <h1>Ficha logística</h1><p>${escape(salida.titulo)} · ${escape(salida.nombre)}
-          · ${escape(salida.fecha_salida||'Fecha por confirmar')}${salida.fecha_regreso?' al '+escape(salida.fecha_regreso):''}</p>
+          · ${calendarDate(salida.fecha_salida)}${salida.fecha_regreso?' al '+calendarDate(salida.fecha_regreso):''}</p>
         <p role="status">${escape(message)}</p>
         ${fueraDeFecha?`<p class="at-notice" role="status">${fueraDeFecha===1?'Hay 1 actividad fuera de las fechas de la salida.':`Hay ${fueraDeFecha} actividades fuera de las fechas de la salida.`} Revisá el itinerario vigente.</p>`:''}
         ${latest?`<section aria-label="Logística vigente"><h2>Revisión ${latest.revision}</h2>${readLogistics(latest)}</section>`:'<p>Todavía no hay una ficha logística.</p>'}

@@ -653,3 +653,13 @@ aviso desaparece al rehabilitar, vuelve si se anula el cobro y abre
 la chequera correcta. Seguimiento de mora conserva el listado completo
 y Atención registra el contacto presencial. J-06 queda verificado en
 local. La matriz registra 175 verificados, 70 parciales y 6 faltantes.
+
+### Itinerario de Operaciones
+
+La ficha muestra las fechas completas en formato día, mes y año.
+Chrome y PostgreSQL temporal verificaron la ordenación por horario,
+la recuperación de una revisión y la corrección requerida después
+de reprogramar la salida. Se comprobó además la persistencia de
+alojamiento, transporte y coordinación como datos de logística.
+N-11 queda verificado. La matriz registra 176 verificados, 69
+parciales y 6 faltantes.

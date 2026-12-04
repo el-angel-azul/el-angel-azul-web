@@ -153,15 +153,29 @@ async function run(){
     const form=operations.locator('[data-logistics]');
     await form.getByLabel('Transporte',{exact:true}).fill('Ómnibus ficticio');
     await form.getByLabel('Alojamiento',{exact:true}).fill('Hotel de prueba');
+    await form.getByLabel('Coordinación',{exact:true}).fill('Coordinadora ficticia de la salida');
     await form.getByRole('button',{name:'Agregar actividad'}).click();
-    const activity=form.locator('[data-itinerary-row]');
+    const activity=form.locator('[data-itinerary-row]').first();
     await activity.getByLabel('Fecha',{exact:true}).fill(departure.fecha_salida);
     await activity.getByLabel('Hora local · opcional').fill('07:30');
     await activity.getByLabel('Actividad o punto de encuentro').fill('Encuentro ficticio');
+    await form.getByRole('button',{name:'Agregar actividad'}).click();
+    const earlier=form.locator('[data-itinerary-row]').last();
+    await earlier.getByLabel('Fecha',{exact:true}).fill(departure.fecha_salida);
+    await earlier.getByLabel('Hora local · opcional').fill('06:45');
+    await earlier.getByLabel('Actividad o punto de encuentro').fill('Control de equipaje ficticio');
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 1'}).waitFor();
     await page.reload();
     await operations.getByText('Encuentro ficticio',{exact:false}).waitFor();
+    const liveLogistics=operations.getByRole('region',{name:'Logística vigente'});
+    await liveLogistics.getByText('Hotel de prueba',{exact:true}).waitFor();
+    await liveLogistics.getByText('Coordinadora ficticia de la salida',{exact:true}).waitFor();
+    const rowsAtDeparture=liveLogistics.getByRole('listitem');
+    const displayDate=departure.fecha_salida.split('-').reverse().join('/');
+    assert.deepEqual(await rowsAtDeparture.allTextContents(),[
+      displayDate+' · 06:45 · Control de equipaje ficticio',displayDate+' · 07:30 · Encuentro ficticio'
+    ]);
     await operations.getByText('Editar logística',{exact:true}).click();
     await form.getByRole('textbox',{name:'Transporte',exact:true}).fill('Segundo vehículo ficticio');
     await form.getByRole('button',{name:'Guardar logística'}).click();
@@ -180,12 +194,13 @@ async function run(){
     assert.equal(await operations.locator('select[name=estado]').inputValue(),'todas');
     assert.equal(await operations.getByRole('heading',{name:'Otra salida de prueba'}).count(),0);
     await departureRow.getByRole('link',{name:'Logística',exact:true}).click();
-    const outOfRange=operations.getByText('Hay 1 actividad fuera de las fechas de la salida.',{exact:false});
+    const outOfRange=operations.getByText('Hay 2 actividades fuera de las fechas de la salida.',{exact:false});
     await outOfRange.waitFor();
     await operations.getByText('Editar logística',{exact:true}).click();
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await form.getByRole('alert').getByText('El itinerario debe quedar dentro de las fechas de la salida.').waitFor();
     await activity.getByLabel('Fecha',{exact:true}).fill(rescheduled.fecha_salida);
+    await earlier.getByLabel('Fecha',{exact:true}).fill(rescheduled.fecha_salida);
     await form.getByRole('button',{name:'Guardar logística'}).click();
     await operations.getByRole('heading',{name:'Revisión 3'}).waitFor();
     assert.equal(await outOfRange.count(),0);
