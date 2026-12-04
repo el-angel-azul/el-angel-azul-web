@@ -7,6 +7,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 
 | Quién | Rama | Paso | Archivos que toca | Actualizado |
 |---|---|---|---|---|
+| Fran (Claude Code) | `fran/admin-ver-ficha-foco` (desde `main`) | Admin: test e2e de «Ver ficha» (vista y foco al detalle, ISSUE-003). El fix ya entró con el panel lateral (`897ea93`). PR abierto | `scripts/e2e/admin-workspace.e2e.js` | 02/12 |
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
 | Fran (Claude Code) | `fran/inicio-aldena` | Paso 8: rediseño del inicio inspirado en la web de referencia (Agustín dio su OK sobre el PR #8) | `index.html`, `assets/css/home.css`, `assets/css/public-experience.css`, `assets/js/modules/home-motion.js`, `renderHome` en `assets/js/app.js` | 27/11 |
 | Agustín (Codex) | `agustin/atencion-interfaz` | Atención y Administración Estudiantil, alcance aprobado | Servidor en PR #79; interfaz y acceso local en PR #80, validación 296/296. Atención renumerada a 0019; 0018 reservada para ficha médica de Fran (PR #81). Archivos: app.js, módulo attention.js, attention.css, dev-local.js y test de límite de cuotas. Sin rediseño público, Caja ni base oficial | 02/12 |
