@@ -20,6 +20,38 @@ const workbook=()=>({Sheets:{
 }});
 const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFGH'[c]}${r+1}`}};
 
+test('un importe con formato de fecha se rechaza antes de procesar los cobros',()=>{
+  const input=workbook();
+  input.Sheets.PAGOS.D2={t:'d',v:new Date('2026-02-25')};
+  assert.throws(()=>preview(input,xlsx),error=>{
+    assert.equal(error.observation.celda,'D2');
+    assert.equal(error.observation.columna,'pago_monto');
+    assert.match(error.message,/El importe tiene formato de fecha/);
+    return true;
+  });
+});
+
+test('el lector civil conserva el rechazo preciso de importes con formato fecha en XLS y XLSX',{
+  skip:!process.env.EAA_XLSX_PATH
+},t=>{
+  const lib=require(process.env.EAA_XLSX_PATH),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const {readHistoricalInput}=require('./previsualizar-historicos');
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-importe-fecha-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  for(const [extension,bookType] of [['xlsx','xlsx'],['xls','biff8']]) {
+    const book=lib.utils.book_new();
+    for(const [name,rows] of Object.entries(workbook().Sheets))lib.utils.book_append_sheet(book,lib.utils.aoa_to_sheet(rows),name);
+    book.Sheets.PAGOS.D2={t:'n',v:80,z:'yyyy-mm-dd'};
+    const file=path.join(directory,'fuente.'+extension);fs.writeFileSync(file,lib.write(book,{type:'buffer',bookType}));
+    const original=fs.readFileSync(file);
+    assert.throws(()=>preview(readHistoricalInput(file,lib),lib),error=>{
+      assert.equal(error.observation.celda,'D2');assert.equal(error.observation.columna,'pago_monto');
+      assert.match(error.message,/El importe tiene formato de fecha/);return true;
+    });
+    assert.deepEqual(fs.readFileSync(file),original);
+  }
+});
+
 test('la acreditación histórica admite fecha heredada y exige cuenta y extracto completos cuando se informan',()=>{
   const input=workbook();
   input.Sheets.PAGOS[0].push('pago_fecha_acreditacion','pago_cuenta_acreditacion','pago_referencia_extracto');
@@ -114,6 +146,17 @@ test('el diagnóstico del estado grupal identifica errores de XLS y XLSX sin pub
     ]);
     assert.doesNotMatch(run.stdout,/Identidad ficticia reservada|51826-01/);
     assert.deepEqual(fs.readFileSync(source),original);
+
+    sheet.E3={t:'n',v:80,z:'yyyy-mm-dd'};
+    fs.writeFileSync(source,lib.write(book,{type:'buffer',bookType}));
+    const datedSource=fs.readFileSync(source);
+    const datedOutput=path.join(directory,extension+'-fecha.json');
+    const datedRun=spawnSync(process.execPath,[path.join(__dirname,'previsualizar-historicos.js'),source,
+      '--estado-grupal','51826','--informe',datedOutput],{encoding:'utf8',timeout:30000});
+    assert.equal(datedRun.status,1,datedRun.stderr);
+    assert.match(datedRun.stderr,/E3.*El importe tiene formato de fecha/);
+    assert.equal(JSON.parse(fs.readFileSync(datedOutput,'utf8')).estado,'entrada_invalida');
+    assert.deepEqual(fs.readFileSync(source),datedSource);
   }
 });
 
@@ -456,7 +499,7 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       ['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'],
       ['66727-01','DNI','45996701'],['66727-99','DNI','45996702'],['66727-04','DNI','45999998']
     ],'66727',pool);
-    assert.deepEqual(roster.contraste,{coincidentes:1,observados:2,omitidos_en_padron:1});
+    assert.deepEqual(roster.contraste,{contrato:'encontrado',coincidentes:1,observados:2,omitidos_en_padron:1});
     assert.deepEqual(roster.observaciones.map(issue=>issue.fila),[3,4]);
     assert.doesNotMatch(JSON.stringify(roster),/45996701|45999998|66727-99/);
     const input=workbook();
@@ -779,6 +822,29 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
   }
 });
 
+test('XLS y XLSX exigen texto para referencias bancarias de más de quince dígitos',{
+ skip:!process.env.EAA_XLSX_PATH
+},()=>{
+ const lib=require(process.env.EAA_XLSX_PATH);
+ const {readTables}=require('./previsualizar-historicos');
+ for(const bookType of ['xls','xlsx']) {
+  const book=lib.utils.book_new();
+  for(const [name,rows] of Object.entries(workbook().Sheets)) {
+   if(name==='PAGOS') {
+    rows[0].push('pago_referencia');
+    rows[1].push(1234567890123456);
+   }
+   lib.utils.book_append_sheet(book,lib.utils.aoa_to_sheet(rows),name);
+  }
+  const roundTrip=()=>lib.read(lib.write(book,{type:'buffer',bookType}),{type:'buffer'});
+  assert.throws(()=>readTables(roundTrip(),lib),/PAGOS: revisá la celda H2 \(pago_referencia\).*como texto/);
+  book.Sheets.PAGOS.H2={t:'s',v:'1234567890123456'};
+  assert.equal(readTables(roundTrip(),lib).PAGOS[0].pago_referencia,'1234567890123456');
+  book.Sheets.PAGOS.H2={t:'n',v:123456789012345};
+  assert.equal(readTables(roundTrip(),lib).PAGOS[0].pago_referencia,'123456789012345');
+ }
+});
+
 test('los identificadores numéricos con máscara conservan los ceros a la izquierda',()=>{
  const input=workbook();
  input.Sheets.PASAJEROS[1][1]=123456;
@@ -856,10 +922,13 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
  const pool=await crearPoolLocal();
  const backup=path.join(directory,'ficticio.tar.gz');
+ let cleanAccounts;
  try {
   db.__test.setPool(pool);
   await seedStudentDemo(pool);
   await pool.query("update viajes set categoria='mixto' where legacy_id='demo-vcp'");
+  const {rows:[contract]}=await pool.query("select id from contratos where codigo_contrato='66727'");
+  cleanAccounts=(await require('../lib/attention').contractStatement(contract.id,{includeAccounts:true,pool})).cuentas_detalle;
   fs.writeFileSync(backup,Buffer.from(await (await pool.copiaLocal()).arrayBuffer()));
  } finally {
   await pool.close();
@@ -889,7 +958,7 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
   encoding:'utf8',timeout:30000
  });
  assert.equal(rosterRun.status,0,rosterRun.stderr);
- assert.deepEqual(JSON.parse(rosterRun.stdout).contraste,{coincidentes:1,observados:0,omitidos_en_padron:2});
+ assert.deepEqual(JSON.parse(rosterRun.stdout).contraste,{contrato:'encontrado',coincidentes:1,observados:0,omitidos_en_padron:2});
  assert.doesNotMatch(rosterRun.stdout,/45996701|66727-01/);
 
  const groupFile=path.join(directory,'estado-grupal.xlsx');
@@ -909,11 +978,29 @@ test('la CLI concilia el circuito estudiantil de un viaje mixto en una copia res
  assert.equal(groupRun.status,1,groupRun.stderr);
  const groupReport=JSON.parse(groupRun.stdout);
  assert.deepEqual(groupReport.contraste,{contrato:'encontrado',coincidentes:1,observados:2,omitidos_en_planilla:1});
+ assert.deepEqual(groupReport.alcance.campos_cotejados,['contratado','pagado','deuda']);
+ assert.deepEqual(groupReport.alcance.campos_sin_cotejar,['vencido']);
  assert.deepEqual(groupReport.observaciones.map(({fila,campos})=>[fila,campos]),[
   [4,['contratado','pagado','deuda']],[5,undefined]
  ]);
  assert.doesNotMatch(groupRun.stdout,/Persona ficticia reservada|66727-0[12]|66727-99/);
  assert.deepEqual(fs.readFileSync(groupFile),originalGroup);
+ const cleanGroupBook=lib.utils.book_new();
+ lib.utils.book_append_sheet(cleanGroupBook,lib.utils.aoa_to_sheet([
+  ['Contrato|Numero','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],[],
+  ...cleanAccounts.map(row=>[row.contrato_individual,...[row.total,row.pagado,row.pendiente].map(cents=>Number(cents)/100),0])
+ ]),'Cuenta');
+ const cleanGroupFile=path.join(directory,'estado-grupal-coincidente.xlsx');
+ lib.writeFile(cleanGroupBook,cleanGroupFile);
+ const cleanGroupRun=spawnSync(process.execPath,[cli,cleanGroupFile,'--estado-grupal','66727','--comparar-copia',backup],{
+  encoding:'utf8',timeout:30000
+ });
+ assert.equal(cleanGroupRun.status,0,cleanGroupRun.stderr);
+ const cleanGroupReport=JSON.parse(cleanGroupRun.stdout);
+ assert.equal(cleanGroupReport.estado,'contraste_parcial');
+ assert.equal(cleanGroupReport.contraste.coincidentes,cleanAccounts.length);
+ assert.deepEqual(cleanGroupReport.alcance.campos_sin_cotejar,['vencido']);
+
 
  writeSource();
  const cleanOutput=path.join(directory,'sin-diferencias.json');
@@ -1035,4 +1122,20 @@ test('previsualiza el padrón por contrato y conserva solo los números de fila 
   });
   assert.doesNotMatch(JSON.stringify(result),/00004521|Nombre ficticio/);
   assert.throws(()=>previewRoster(rows,'09.*'),/Indicá el número del contrato grupal/);
+});
+
+
+test('el padrón distingue contrato ausente, ambiguo y existente sin pasajeros',async()=>{
+ const {contrastRoster}=require('./previsualizar-historicos');
+ const rows=[['Contrato','Pasajero|Tipo Doc.','Pasajero|Documento'],['60927-01','DNI','00004521']];
+ const empty=id=>({contrato_id:id,tipo:null,documento:null,numero:null});
+ for(const [stored,state] of [[[],'ausente'],[[empty('a'),empty('b')],'ambiguo'],[[empty('a')],'encontrado']]){
+  const result=await contrastRoster(rows,'60927',{async query(){return {rows:stored};}});
+  assert.equal(result.estado,'requiere_revision');
+  assert.equal(result.contraste.contrato,state);
+  assert.equal(result.contraste.coincidentes,0);
+  assert.equal(result.contraste.observados,state==='encontrado'?1:0);
+  assert.equal(result.contraste.omitidos_en_padron,state==='encontrado'?0:null);
+  assert.doesNotMatch(JSON.stringify(result),/00004521|60927-01/);
+ }
 });

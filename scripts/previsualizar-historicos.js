@@ -116,7 +116,9 @@ function cellText(value) {
   return String(value??'').trim();
 }
 
-const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,...bankHeaders]);
+const identifierHeaders=new Set(['contrato_codigo','pasajero_dni','grupo_codigo','viaje_codigo',...numberHeaders,paymentReferenceHeader,...bankHeaders]);
+const amountHeaders=new Set(['total_personalizado','total_viaje','cuota_monto','cuota_segundo_importe',
+  carriedCreditHeader,'pago_monto','pago_importe_recibido','pago_cotizacion']);
 
 class HistoricalInputError extends Error {
   constructor(message, location={}) {
@@ -171,12 +173,17 @@ async function contrastRoster(rows,groupCode,pool) {
   const report=previewRoster(rows,groupCode);
   const entries=rosterEntries(rows);
   const invalid=new Set(report.observaciones.map(row=>row.fila));
-  const {rows:stored}=await pool.query(`
-    select pe.tipo_documento as tipo,pe.numero_documento as documento,ci.numero as numero
+  const {rows:matches}=await pool.query(`
+    select c.id as contrato_id,pe.tipo_documento as tipo,pe.numero_documento as documento,ci.numero as numero
     from contratos c join viajes v on v.id=c.viaje_id
-    join pasajeros p on p.contrato_id=c.id join personas pe on pe.id=p.persona_id
+    left join pasajeros p on p.contrato_id=c.id left join personas pe on pe.id=p.persona_id
     left join contratos_individuales ci on ci.pasajero_id=p.id
     where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[groupCode]);
+  const groupCount=new Set(matches.map(row=>row.contrato_id)).size;
+  if(groupCount!==1) return {...report,estado:'requiere_revision',contraste:{
+    contrato:groupCount?'ambiguo':'ausente',coincidentes:0,observados:0,omitidos_en_padron:null
+  }};
+  const stored=matches.filter(row=>row.documento!==null);
   const byDocument=new Map();
   for(const row of stored) {
     const identity=key(row.tipo.toUpperCase(),row.documento);
@@ -189,7 +196,7 @@ async function contrastRoster(rows,groupCode,pool) {
     documentCounts.set(identity,(documentCounts.get(identity)||0)+1);
     contractCounts.set(row.contract,(contractCounts.get(row.contract)||0)+1);
   }
-  const match={coincidentes:0,observados:0,omitidos_en_padron:stored.filter(row=>
+  const match={contrato:'encontrado',coincidentes:0,observados:0,omitidos_en_padron:stored.filter(row=>
     !documentCounts.has(key(row.tipo.toUpperCase(),row.documento))).length};
   for(const row of entries) {
     const identity=key(row.type,row.document);
@@ -249,11 +256,17 @@ function readHistoricalInput(file,xlsx) {
   return {Sheets};
 }
 
-function fixedCell(sheet,xlsx,name,row,column,header) {
+function fixedCell(sheet,xlsx,name,row,column,header,{amount=false}={}) {
   const address=xlsx.utils.encode_cell({r:row,c:column});
   const cell=sheet[address];
   if (cell?.f || cell?.F || cell?.t==='e') {
     throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`,
+      {hoja:name,fila:row+1,celda:address,columna:header});
+  }
+  const numericDateFormat=cell?.z&&xlsx.SSF?.is_date?.(cell.z)&&
+    (cell.t==='n'||(cell.t==='s'&&normalizedDate(cell.v)));
+  if(amount && (cell?.t==='d' || cell?.v instanceof Date || numericDateFormat)) {
+    throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). El importe tiene formato de fecha.`,
       {hoja:name,fila:row+1,celda:address,columna:header});
   }
   return cell;
@@ -276,9 +289,9 @@ function readRows(workbook,xlsx,name) {
   return data.flatMap((values,index)=>{
     for (const [header,column] of entries) {
       const address=xlsx.utils.encode_cell({r:index+1,c:column});
-      const cell=fixedCell(sheet,xlsx,name,index+1,column,header);
+      const cell=fixedCell(sheet,xlsx,name,index+1,column,header,{amount:amountHeaders.has(header)});
       if(identifierHeaders.has(header) && cell?.t==='n') {
-        if(!Number.isSafeInteger(cell.v) || cell.v<0) {
+        if(!Number.isSafeInteger(cell.v) || cell.v<0 || cell.v>=1e15) {
           throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`,
             {hoja:name,fila:index+2,celda:address,columna:header});
         }
@@ -857,7 +870,7 @@ function readGroupedStatement(workbook,xlsx,contract) {
   const columns=Object.fromEntries(Object.entries(labels).map(([field,label])=>[field,headers.indexOf(label)]));
   for(let row=1;row<rows.length;row++) {
     for(const [field,column] of Object.entries(columns)) {
-      fixedCell(sheet,xlsx,name,row,column,labels[field]);
+      fixedCell(sheet,xlsx,name,row,column,labels[field],{amount:field!=='number'});
     }
   }
   const totals={contratado:0n,pagado:0n,deuda:0n,vencido:0n};
@@ -922,6 +935,9 @@ async function contrastGroupedStatement({entries,report},contract,pool) {
   const missing=new Set(entries.map(row=>row.code));
   match.omitidos_en_planilla=statement.cuentas_detalle.filter(row=>!missing.has(row.contrato_individual)).length;
   const observations=[...report.observaciones];
+  const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
+  const alcance={campos_cotejados:fields.map(([source])=>source),campos_sin_cotejar:['vencido'],
+    motivo:'El vencido depende de la fecha de corte de la planilla y del historial de imputaciones a esa fecha.'};
   for(const {fila,code,amounts} of entries) {
     const account=accounts.get(code);
     if(!account) {
@@ -929,15 +945,14 @@ async function contrastGroupedStatement({entries,report},contract,pool) {
       observations.push({fila,motivo:'La cuenta vigente no está en la copia.'});
       continue;
     }
-    const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
     const differences=fields.filter(([source,target])=>String(amounts[source])!==account[target]).map(([source])=>source);
     if(differences.length) {
       match.observados++;
       observations.push({fila,motivo:'Los importes difieren de la cuenta vigente en la copia.',campos:differences});
     } else match.coincidentes++;
   }
-  return {...report,estado:observations.length||match.omitidos_en_planilla?'requiere_revision':'contrastado',
-    observaciones:observations,contraste:match};
+  return {...report,estado:observations.length||match.omitidos_en_planilla?'requiere_revision':'contraste_parcial',
+    observaciones:observations,contraste:match,alcance};
 }
 
 function reportResult(result,file) {
@@ -972,7 +987,7 @@ async function main(){
       throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
-    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file),xlsx,backup),output);
+    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file,{cellDates:true}),xlsx,backup),output);
     let report=parsed.report;
     if(extra&&parsed.entries.length) {
       require('./helpers/sin-secretos');
