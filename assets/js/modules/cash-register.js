@@ -57,7 +57,7 @@ async function request(action, body) {
     ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'No se pudo consultar Caja.');
+  if (!response.ok) throw Object.assign(new Error(data.error || 'No se pudo consultar Caja.'),{status:response.status});
   return data;
 }
 
@@ -474,6 +474,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
   const heading = '<h2>Caja</h2>';
   let openingId = crypto.randomUUID();
   let expenseAttempt = null;
+  let closingDraft = null;
   let saving = false;
   async function refresh(message = '') {
     if (!root.isConnected) return;
@@ -592,6 +593,11 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
               // Un renglón incompleto se puede corregir sin interrumpir el conteo.
             }
           });
+          if (closingDraft?.id===actual.id) {
+            form.elements.conteo.value=closingDraft.conteo;
+            form.elements.observacion.value=closingDraft.observacion;
+            form.elements.conteo.dispatchEvent(new Event('input'));
+          }
         }
         form.onsubmit = async event => {
           event.preventDefault();
@@ -603,7 +609,10 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           try {
             let body;
             if (action === '/abrir') body = {id:openingId,inicial:counts(form)};
-            if (action === '/cerrar') body = {sesionId:actual.id,contado:counts(form),observacion:form.elements.observacion.value};
+            if (action === '/cerrar') {
+              closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
+              body={sesionId:actual.id,contado:counts(form),observacion:closingDraft.observacion,revisionArqueo:actual.revision_arqueo};
+            }
             if (action === '/egreso') {
               if (expenseAttempt?.sessionId !== actual.id) {
                 expenseAttempt = {sessionId:actual.id,id:crypto.randomUUID()};
@@ -623,10 +632,14 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             await request(action,body);
             if (action === '/abrir') openingId = crypto.randomUUID();
             if (action === '/egreso') expenseAttempt = null;
+            if (action === '/cerrar') closingDraft = null;
             await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
             if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;
           } catch (failure) {
-            error.textContent = failure.message;
+            if (action==='/cerrar'&&failure.status===409) {
+              await refresh(failure.message);
+              root.querySelector('[data-cash-action="/cerrar"] [name="conteo"]')?.focus();
+            } else error.textContent = failure.message;
           } finally {
             saving = false;
             fieldsets.forEach(fieldset=>{fieldset.disabled=false;});

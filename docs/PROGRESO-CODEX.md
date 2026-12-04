@@ -1197,3 +1197,9 @@ Chromium con PostgreSQL temporal verificó el faltante de ARS, el aviso
 de USD sin contar y el resultado sin diferencia de USD una vez ingresado
 el conteo. El servidor sigue recalculando contra los movimientos
 registrados cuando el cajero confirma el cierre.
+
+El cierre del panel envía la revisión del efectivo esperado. Si difiere
+del cálculo bajo el bloqueo del turno, Caja conserva el conteo y la
+observación, vuelve a consultar y pide confirmación. Chromium y
+PostgreSQL temporal verificaron el 409, el borrador recuperado y el
+reintento idempotente si se pierde la respuesta al cierre.

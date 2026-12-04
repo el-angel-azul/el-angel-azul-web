@@ -355,6 +355,15 @@ async function run() {
     await closing.locator('[name="conteo"]').fill('ARS 1069\nUSD 10');
     await closing.getByRole('status').getByText(/ARS faltante 1,00.*USD sin diferencia/).waitFor();
     await closing.getByLabel('Observación del cierre (opcional)').fill('= Faltante ficticio de un peso al contar.');
+    await page.route(origin+'/api/admin/caja/cerrar',async route=>{
+      const rejected=await route.fetch({postData:{...route.request().postDataJSON(),revisionArqueo:'revision-vencida'}});
+      assert.equal(rejected.status(),409);
+      await route.fulfill({response:rejected});
+    },{times:1});
+    await closing.getByRole('button',{name:'Confirmar cierre'}).click();
+    await desk.getByRole('status').getByText(/El efectivo esperado cambió/).waitFor();
+    assert.equal(await closing.locator('[name="conteo"]').inputValue(),'ARS 1069\nUSD 10');
+    assert.equal(await closing.getByLabel('Observación del cierre (opcional)').inputValue(),'= Faltante ficticio de un peso al contar.');
     const closingHistoryEndpoint=origin+'/api/admin/caja/cierres?*';
     const failedClosingHistory=route=>route.fulfill({status:503,json:{error:'Cierres temporalmente no disponibles'}});
     await page.route(closingHistoryEndpoint,failedClosingHistory);
