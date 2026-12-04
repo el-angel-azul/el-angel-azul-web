@@ -127,6 +127,7 @@ async function showReport(params,show,content) {
     try {
       const query=new URLSearchParams(filters);
       query.set('exportar','1');
+      if(exportButton.dataset.commercialExport==='xlsx') query.set('resumen','1');
       const [result,csv]=await Promise.all([request('/reportes?'+query),import('/assets/js/modules/financial-csv.js')]);
       if(!exportButton.isConnected) return;
       const columns=['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino'];
@@ -136,7 +137,17 @@ async function showReport(params,show,content) {
         const {downloadReport}=await import('./report-export.js');
         if(!exportButton.isConnected) return;
         downloadReport('contratos_comerciales',{titulo:'Contratos comerciales',corte:result.corte,
-          filtros:Object.entries(result.filtros||{})},[{nombre:'Contratos',columnas:columns,filas:rows}]);
+          filtros:Object.entries(result.filtros||{})},[
+          {nombre:'Conversión',columnas:['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
+            filas:result.vendedores.map(row=>{
+              const closed=row.ganadas+row.perdidas;
+              return [row.vendedor,row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
+                closed?(row.ganadas/closed).toLocaleString('es-AR',{style:'percent',maximumFractionDigits:1}):'—'];
+            })},
+          {nombre:'Temporadas',columnas:['Temporada','Contratos','Colegios'],
+            filas:result.temporadas.map(row=>[row.temporada||'Sin temporada',row.contratos,row.colegios])},
+          {nombre:'Contratos',columnas:columns,filas:rows}
+        ]);
       } else csv.downloadCsv('contratos-comerciales.csv',[
         [...columns,'Fecha de corte','Filtros aplicados'],
         ...rows.map(row=>[...row,result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))

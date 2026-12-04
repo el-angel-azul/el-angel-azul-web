@@ -572,6 +572,7 @@
         try {
           const query=new URLSearchParams(filters);
           query.set('exportar','1');
+          if(exportButton.dataset.exportDepartures==='xlsx') query.set('resumen','1');
           const [result,csv]=await Promise.all([request('/salidas?'+query),import('/assets/js/modules/financial-csv.js')]);
           if(!exportButton.isConnected) return;
           const columns=['Salida','Viaje','Destino','Colegio filtrado','Temporada','Fecha de salida','Fecha de regreso',
@@ -583,7 +584,11 @@
             const {downloadReport}=await import('./report-export.js');
             if(!exportButton.isConnected) return;
             downloadReport('reporte_operativo',{titulo:'Reporte operativo',corte:result.corte,
-              filtros:Object.entries(result.filtros||{})},[{nombre:'Salidas',columnas:columns,filas:rows}]);
+              filtros:Object.entries(result.filtros||{})},[
+              {nombre:'Salidas',columnas:columns,filas:rows},
+              {nombre:'Destinos',columnas:['Destino','Salidas','Pasajeros activos'],
+                filas:result.destinos.map(row=>[row.destino,row.salidas,row.activos])}
+            ]);
           } else csv.downloadCsv('reporte-operativo.csv',[
             [...columns,'Fecha de corte','Filtros aplicados'],
             ...rows.map(row=>[...row,result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))

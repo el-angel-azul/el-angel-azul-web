@@ -1462,3 +1462,9 @@ El reporte de Reservas de Turismo Tradicional incorporó también el Excel
 del PR #84. Chrome verificó el CSV y el XLSX con el filtro de reservas
 confirmadas, un paquete y dos plazas. El XLSX conservó el estado filtrado
 y la fecha de corte del evento de auditoría. Pasó la suite de Turismo.
+
+La revisión del PR #84 recuperó las hojas de Conversión y Temporadas
+para Comercial y de Destinos para Operaciones. El servidor obtiene
+resúmenes y detalle en una misma lectura y solo carga los agregados
+de exportación cuando se solicita Excel. Chrome comprobó el contenido
+de esas hojas y que los CSV conservaron su formato.

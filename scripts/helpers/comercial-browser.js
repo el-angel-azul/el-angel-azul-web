@@ -159,12 +159,16 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
     await seller.getByRole('button',{name:'Exportar contratos a Excel',exact:true}).click();
     const workbook=require(process.env.EAA_XLSX_PATH);
     const book=workbook.readFile(await (await ready).path());
-    assert.deepEqual(book.SheetNames,['Filtros','Contratos']);
+    assert.deepEqual(book.SheetNames,['Filtros','Conversión','Temporadas','Contratos']);
     const filters=workbook.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
     assert.ok(filters.some(([key,value])=>key==='colegio'&&value===selectedSchool));
     const rows=workbook.utils.sheet_to_json(book.Sheets.Contratos,{header:1});
     assert.equal(rows.length,2);
     assert.equal(rows[1][0],'66727');
+    const conversion=workbook.utils.sheet_to_json(book.Sheets['Conversión'],{header:1});
+    assert.ok(conversion.some(row=>row[0]==='agente3'&&row[3]>=1));
+    const seasons=workbook.utils.sheet_to_json(book.Sheets.Temporadas,{header:1});
+    assert.ok(seasons.some(row=>String(row[0])==='2027'&&row[1]===1));
   }
   assert.match(seller.url(),/colegio=/);
   await admin.goto(origin+'/admin/#/admin/comercial');

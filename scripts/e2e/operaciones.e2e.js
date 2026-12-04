@@ -439,7 +439,7 @@ async function run(){
       await operations.getByRole('button',{name:'Exportar salidas a Excel',exact:true}).click();
       const workbook=require(process.env.EAA_XLSX_PATH);
       const book=workbook.readFile(await (await workbookReady).path());
-      assert.deepEqual(book.SheetNames,['Filtros','Salidas']);
+      assert.deepEqual(book.SheetNames,['Filtros','Salidas','Destinos']);
       const filters=workbook.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
       const {rows:[event]}=await pool.query(`select detalle from eventos_administrativos
         where entidad='reporte' and accion='exportar' order by id desc limit 1`);
@@ -450,6 +450,9 @@ async function run(){
       const rows=workbook.utils.sheet_to_json(book.Sheets.Salidas,{header:1});
       assert.equal(rows.length,2);
       assert.deepEqual(rows[1].slice(7,9),[1,1]);
+      const destinations=workbook.utils.sheet_to_json(book.Sheets.Destinos,{header:1});
+      assert.equal(destinations.length,2);
+      assert.deepEqual(destinations[1].slice(1),[1,1]);
     }
     const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
     assert.equal(fullReport.status(),200);
