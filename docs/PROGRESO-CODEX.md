@@ -1254,3 +1254,8 @@ suites de Chromium, incluida la prueba del mismo grupo hasta el cierre.
 Se publicó la rama de desarrollo y se abrió el [PR #85 en borrador](https://github.com/el-angel-azul/el-angel-azul-web/pull/85)
 para revisar esa revisión. GitHub confirmó que está abierto y sin
 integrar. La copia local de demostración sigue en `c76876d`.
+
+La revisión del PR #85 arrancó también desde el entorno local, con
+el perfil Administración y datos ficticios. La comprobación de código
+de GitHub aprobó en Node 22 para el SHA `ee306c1`. La verificación
+de navegador en GitHub sigue su propia ejecución.
