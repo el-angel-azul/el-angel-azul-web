@@ -499,6 +499,9 @@ test('el reporte separa conversión, contratos ganados e inscriptos y limita cad
  assert.deepEqual(report.contratos.map(row=>[row.codigo_contrato,row.pasajeros_esperados,row.inscriptos]),
   [['66727',25,0],['66728',25,0]]);
  assert.deepEqual((await read('?vendedor=admin',seller)).contratos,[]);
+ assert.deepEqual((await read('?colegio='+randomUUID()+'&exportar=1',seller)).contratos,[]);
+ const exported=await read('?colegio='+school+'&temporada=2027&offset=40&exportar=1',seller);
+ assert.deepEqual(exported.contratos.map(row=>row.codigo_contrato),['66727','66728']);
  assert.ok((await read('',admin)).vendedores.some(row=>row.vendedor==='admin'));
  assert.equal((await request(root+'/reportes?temporada=inválida',null,seller)).status,400);
  assert.equal((await request(root+'/reportes',null,agency)).status,403);

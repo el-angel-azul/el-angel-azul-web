@@ -95,14 +95,15 @@ function reportTable(title,headings,rows) {
 
 async function showReport(params,show,content) {
   const filters=new URLSearchParams({vista:'reportes',q:params.get('q')||'',vendedor:params.get('vendedor')||'',
-    temporada:params.get('temporada')||'',offset:params.get('offset')||'0'});
-  const {vendedores,temporadas,contratos,next,filtroVendedores}=await request('/reportes?'+filters);
+    temporada:params.get('temporada')||'',colegio:params.get('colegio')||'',offset:params.get('offset')||'0'});
+  const {vendedores,temporadas,contratos,next,filtroVendedores,colegios=[]}=await request('/reportes?'+filters);
   const offset=Number(filters.get('offset'));
   const reportSection=params.get('seccion')==='vendedores'?{seccion:'vendedores'}:{};
   const page=nextOffset=>escape(link({...Object.fromEntries(filters),...reportSection,offset:nextOffset}));
   if (!show(`<a class="at-back" href="${route}">Volver a Comercial</a><h1>${reportSection.seccion?'Vendedores':'Reportes comerciales'}</h1>
     <form class="at-search"><label>Buscar colegio, oportunidad o contrato<input type="search" name="q" maxlength="100" value="${escape(filters.get('q'))}"></label>
       ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,v])],filters.get('vendedor'))}</select></label>`:''}
+      <label>Colegio<select name="colegio" aria-label="Colegio exacto">${options([['','Todos'],...colegios.map(row=>[row.id,row.nombre])],filters.get('colegio'))}</select></label>
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
       <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
     <p>La conversión se calcula sobre oportunidades cerradas. El filtro de temporada se aplica a los contratos ganados.</p>
@@ -114,8 +115,26 @@ async function showReport(params,show,content) {
     ${reportTable('Contratos por colegio',['Contrato','Colegio','Vendedor','Temporada','Estimados del grupo','Inscriptos activos'],
       contratos.map(row=>[`<a href="${escape(link({id:row.id}))}">${escape(row.codigo_contrato||row.titulo)}</a>`,escape(row.colegio),
         escape(row.vendedor),escape(row.temporada||'Sin temporada'),row.pasajeros_esperados??'—',row.inscriptos]))}
+    ${contratos.length?'<button class="at-button at-secondary" type="button" data-commercial-export>Exportar contratos filtrados</button><p role="status" data-commercial-export-status></p>':''}
     ${offset?`<a class="at-button at-secondary" href="${page(Math.max(0,offset-40))}">Anterior</a>`:''}
     ${next===null?'':`<a class="at-button at-secondary" href="${page(next)}">Siguiente</a>`}`)) return;
+  const exportButton=content.querySelector('[data-commercial-export]');
+  if(exportButton) exportButton.onclick=async()=>{
+    const status=content.querySelector('[data-commercial-export-status]');
+    exportButton.disabled=true;
+    status.textContent='Preparando la exportación…';
+    try {
+      const query=new URLSearchParams(filters);
+      query.set('exportar','1');
+      const [result,csv]=await Promise.all([request('/reportes?'+query),import('/assets/js/modules/financial-csv.js')]);
+      if(!exportButton.isConnected) return;
+      csv.downloadCsv('contratos-comerciales.csv',[['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos'],
+        ...result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada,
+          row.pasajeros_esperados,row.inscriptos].map(csv.csvText))]);
+      status.textContent='Exportación preparada.';
+    } catch(error){status.textContent=error.message;}
+    finally{exportButton.disabled=false;}
+  };
   content.querySelector('form').onsubmit=event=>{
     event.preventDefault();
     location.hash=link({vista:'reportes',...reportSection,...Object.fromEntries(new FormData(event.currentTarget))});

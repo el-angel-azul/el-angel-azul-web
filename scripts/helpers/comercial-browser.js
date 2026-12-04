@@ -115,6 +115,24 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   assert.ok(history.some(row=>row.tipo==='reunion'&&row.actor==='agente3'));
   await seller.goto(origin + '/admin/#/admin/comercial?vista=reportes');
   await seller.getByRole('link', { name: '66727' }).waitFor();
+  const schoolFilter=seller.getByLabel('Colegio exacto');
+  const selectedSchool=await schoolFilter.locator('option').last().getAttribute('value');
+  assert.ok(selectedSchool);
+  await schoolFilter.selectOption(selectedSchool);
+  await seller.locator('[name=temporada]').fill('2099');
+  await seller.getByRole('button',{name:'Filtrar',exact:true}).click();
+  await seller.getByRole('link',{name:'66727'}).waitFor({state:'hidden'});
+  await seller.locator('[name=temporada]').fill('2027');
+  await seller.getByRole('button',{name:'Filtrar',exact:true}).click();
+  await seller.getByRole('link',{name:'66727'}).waitFor();
+  assert.equal(await schoolFilter.inputValue(),selectedSchool);
+  const downloadReady=seller.waitForEvent('download');
+  await seller.getByRole('button',{name:'Exportar contratos filtrados',exact:true}).click();
+  const download=await downloadReady;
+  const csv=require('node:fs').readFileSync(await download.path(),'utf8');
+  assert.match(csv,/"66727";"[^"]+";"agente3";"2027"/);
+  assert.equal(csv.split('\r\n').length,2);
+  assert.match(seller.url(),/colegio=/);
   assert.deepEqual(errors, []);
   console.log('ok | El cierre conserva el vínculo entre contrato y propuesta y aparece en reportes');
 }

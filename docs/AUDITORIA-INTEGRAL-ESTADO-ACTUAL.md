@@ -755,3 +755,9 @@ El alcance confirmado usa Caja para clientes con cobros y para ventas presencial
 ### Filtros de colegio y temporada en Operaciones
 
 El reporte permite combinar colegio exacto y temporada del viaje. Chrome con PostgreSQL temporal verificó el conteo del colegio elegido en un contingente compartido y la conservación de ambos filtros al volver de Logística. P-06 y P-07 siguen parciales mientras falta la cobertura comercial.
+
+### Reportes comerciales por colegio y temporada
+
+Comercial combina el filtro exacto de colegio con la temporada de los contratos y permite descargar todos los contratos del filtro en CSV, hasta 10.000. La conversión conserva su cálculo sobre oportunidades cerradas del colegio seleccionado. Chrome verificó el filtro y el contenido descargado. Las 22 pruebas de Atención y Comercial aprobaron, incluido el alcance de vendedor y la exportación independiente de la página visible.
+
+189 verificados, 57 parciales y 5 faltantes.
