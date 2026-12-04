@@ -74,7 +74,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const beforeSuspension=await attention.delinquencyQueue(upcoming,{today:'2024-06-18'});
     assert.equal(beforeSuspension.rows.find(row=>row.id===pax[0]).proxima_suspension,'2024-06-19');
     assert.equal((await attention.delinquencyQueue(upcoming,{today:'2024-06-19'})).rows.some(row=>row.id===pax[0]),false);
-    assert.equal((await accounts.summary(pax[0],'2024-06-19')).mora.estado,'suspendido');
+    const suspended=await accounts.summary(pax[0],'2024-06-19');
+    assert.equal(suspended.mora.estado,'suspendido');
+    assert.equal(suspended.cuenta.total_centavos,'10000');
+    assert.equal(suspended.saldo_centavos,'10000');
+    const passengerAssignment=()=>row('select plan_pago_id,contrato_id,contingente_id,estado from pasajeros where id=$1',[pax[0]]);
+    const assignment={plan_pago_id:plan.id,contrato_id:contract.id,contingente_id:departure.id,estado:'activo'};
+    assert.deepEqual(await passengerAssignment(),assignment);
     await benefits.configure(contract.id,{revision:0,cadaPasajeros:1,diasControl:60,porcentajeGrupal:0,
       pagoTotal:false,puntualidad:false,sinAtrasos:false,referencia:'Regla ficticia de prueba'},'admin');
     let ruleReads=0;
@@ -146,7 +152,11 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const concurrent = await Promise.allSettled([0,1].map(()=>accounts.rehabilitate(pax[0],{motivo:'Cuotas vencidas verificadas'},'admin')));
     assert.deepEqual((await benefits.read(contract.id)).fueraDePlan.map(row=>row.id),[pax[1]]);
     assert.equal(concurrent.filter(result=>result.status==='fulfilled').length,1);
-    assert.equal((await accounts.summary(pax[0])).mora.estado,'al_dia');
+    const reinstated=await accounts.summary(pax[0]);
+    assert.equal(reinstated.mora.estado,'al_dia');
+    assert.equal(reinstated.cuenta.id,suspended.cuenta.id);
+    assert.equal(reinstated.cuenta.total_centavos,suspended.cuenta.total_centavos);
+    assert.deepEqual(await passengerAssignment(),assignment);
     assert.deepEqual(await queue('99000100'),[]);
     assert.equal((await portal.account(identity,pax[0])).mora.estado,'al_dia');
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'sin_bloqueo_registrado');

@@ -1440,3 +1440,10 @@ Chrome aprobó las 24 suites de navegador en e4ded79 con datos ficticios,
 PGlite y la biblioteca local de Excel. Se verificó el circuito integral,
 los controles de Caja y Operaciones, los permisos, la documentación y
 el portal familiar, además de los cambios de perfiles.
+
+PostgreSQL temporal verificó que la suspensión por mora conserva el
+contingente, el contrato, el plan y el precio pactado. Tras pagar las
+cuotas vencidas y rehabilitar en Caja, el pasajero recupera el estado al
+día con la misma cuenta. Pasaron dos pruebas de mora y la suite de
+Atención en Chrome. La pérdida contractual de precio o reserva queda
+pendiente de sus reglas específicas.
