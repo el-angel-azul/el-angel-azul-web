@@ -1168,3 +1168,9 @@ por mora y de pasajeros pendientes de rehabilitación. Se conservan los
 controles anteriores con el total agregado. Chromium con PostgreSQL
 temporal confirmó que registrar el control actualizado agrega una
 observación al historial aunque el total fuera de plan permanezca igual.
+
+En la revisión `43731f6`, las suites `alta-presencial` y `liberados`
+aprobaron juntas en Chromium con PostgreSQL temporal. El circuito
+conservó el vínculo entre propuesta y contrato y cerró el viaje del
+mismo grupo con sus cuentas, mientras la prueba de Liberados confirmó
+el registro de la transición de suspensión a rehabilitación pendiente.
