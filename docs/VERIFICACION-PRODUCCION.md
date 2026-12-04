@@ -71,8 +71,10 @@ de publicar, hay que reconciliar el historial y el esquema efectivo con
 una copia autorizada. La consulta del panel fue de solo lectura.
 
 El [inventario de solo lectura](COTEJO-ESQUEMA-0052-0076.sql) devuelve
-33 objetos esperados, agrupados por migración. Se probó en PostgreSQL
-temporal: los 33 estaban ausentes en 0051 y presentes en 0076. El
-resultado orienta el cotejo, pero la presencia de un objeto no acredita
-restricciones, permisos, transformaciones ni el registro de la migración.
+61 comprobaciones agrupadas por migración. Incluye tablas, columnas,
+índices válidos, restricciones validadas y RLS habilitado. PostgreSQL
+temporal confirmó que todas pasan en 0076 y detectó tres diferencias
+introducidas en esa copia: un índice eliminado, una restricción retirada
+y RLS deshabilitado. Queda cotejar las definiciones de las políticas,
+los privilegios, las transformaciones y el registro de migraciones.
 La consulta del inventario completo en el proyecto oficial está pendiente.
