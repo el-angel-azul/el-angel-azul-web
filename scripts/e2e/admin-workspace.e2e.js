@@ -47,7 +47,22 @@ async function seed(context) {
   assert.equal(r.status(),201,await r.text());
 }
 async function checkLayout(page, width) {
-  const data=await page.locator('.admin-layout').evaluate(el=>{
+  // Algunas rutas (Pasajeros) vuelven a dibujar el shell al recibir datos: si el nodo medido
+  // quedó desconectado mide 0×0, así que se vuelve a resolver hasta medir uno conectado.
+  let data;
+  for(const limit=Date.now()+5000;;) {
+    data=await measureLayout(page);
+    if(data.connected||Date.now()>limit) break;
+  }
+  assert.ok(data.connected,'El panel se siguió redibujando durante 5 s');
+  assert.ok(data.scroll<=data.viewport+1,JSON.stringify(data));
+  assert.deepEqual(data.small,[],'Botones de menos de 44px');
+  assert.deepEqual(data.cut,[],'Texto cortado dentro del botón');
+  assert.deepEqual(data.metrics,[],'Importes cortados en el resumen');
+  if(width>=1440) assert.ok(data.main>width*.7,'El contenido no aprovecha el ancho '+JSON.stringify({main:data.main,outer:data.outer,viewport:data.viewport}));
+}
+function measureLayout(page) {
+  return page.locator('.admin-layout').evaluate(el=>{
     const visible=n=>n.getClientRects().length>0;
     const buttons=[...el.querySelectorAll('button')].filter(visible);
     const small=buttons.filter(b=>b.getBoundingClientRect().height<43.5).map(b=>b.textContent.trim());
@@ -55,13 +70,8 @@ async function checkLayout(page, width) {
     const metrics=[...el.querySelectorAll('.admin-payment-dashboard strong')].filter(visible).filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.textContent.trim());
     const outer=el.getBoundingClientRect();
     const main=el.querySelector('.admin-main').getBoundingClientRect();
-    return {viewport:innerWidth,scroll:document.documentElement.scrollWidth,small,cut,metrics,main:main.width,outer:outer.width};
+    return {connected:el.isConnected,viewport:innerWidth,scroll:document.documentElement.scrollWidth,small,cut,metrics,main:main.width,outer:outer.width};
   });
-  assert.ok(data.scroll<=data.viewport+1,JSON.stringify(data));
-  assert.deepEqual(data.small,[],'Botones de menos de 44px');
-  assert.deepEqual(data.cut,[],'Texto cortado dentro del botón');
-  assert.deepEqual(data.metrics,[],'Importes cortados en el resumen');
-  if(width>=1440) assert.ok(data.main>width*.7,'El contenido no aprovecha el ancho');
 }
 async function capture(page,name) {
   if(!process.env.E2E_SCREENSHOTS) return;
@@ -205,7 +215,7 @@ async function capture(page,name) {
     await finances.locator('summary').click();
     await finances.getByRole('link',{name:'Caja',exact:true}).press('Enter');
     await page.getByRole('heading',{name:'Buscar pasajero para cobrar'}).waitFor();
-    await page.waitForFunction(()=>document.activeElement.classList.contains('admin-main'));
+    await page.locator('.admin-main:focus').waitFor();
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     assert.equal(await page.getByRole('main').count(),1);
   });
@@ -598,8 +608,8 @@ async function capture(page,name) {
     await passengerEvents.getByRole('cell',{name:passenger.pasajero_uuid,exact:true}).first().waitFor();
     assert.ok((await passengerEvents.locator('tbody tr').allTextContents()).every(text=>text.includes(passenger.pasajero_uuid)));
 
-    await page.goto(base+'/admin/#/admin/configuracion');
-    await page.getByRole('link',{name:'Consultar auditoría'}).click();
+    // b097faa retiró el acceso desde Estado del sistema: la auditoría es la ruta del menú Configuración → Auditoría.
+    await page.goto(base+'/admin/#/admin/configuracion?vista=auditoria');
     await page.getByRole('heading',{name:'Auditoría',exact:true}).waitFor();
     await page.getByLabel('Entidad',{exact:true}).fill('colegios');
     await page.getByRole('button',{name:'Buscar cambios'}).click();
