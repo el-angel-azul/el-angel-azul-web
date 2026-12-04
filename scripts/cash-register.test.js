@@ -363,16 +363,27 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const sharedBankReference={...bank,referencia:'MOV-COMPETIDO-003',fechaAcreditacion:before.fecha};
     const competing=await Promise.all([
       call(root+'/conciliar',{...sharedBankReference,pagoId:currentPayment.id,monto:'25.56'},cashier),
-      call(root+'/conciliar',{...sharedBankReference,pagoId:concurrentTourismId,monto:'30'})
+      call(root+'/conciliar',{...sharedBankReference,pagoId:concurrentTourismId,monto:'30',
+        cuenta:sharedBankReference.cuenta.toUpperCase(),referencia:sharedBankReference.referencia.toLowerCase()})
     ]);
     assert.deepEqual(competing.map(response=>response.status).sort(),[200,409]);
     assert.match((await competing.find(response=>response.status===409).json()).error,/referencia bancaria ya está conciliada/);
     const {rows:bankLinks}=await pool.query(`select c.pago_id,c.actor from conciliaciones_transferencia c
       join eventos_administrativos e on e.entidad_id=c.pago_id and e.actor_username=c.actor
-      where c.referencia=$1 and e.accion='conciliar_transferencia'`,[sharedBankReference.referencia]);
+      where lower(c.referencia)=lower($1) and e.accion='conciliar_transferencia'`,[sharedBankReference.referencia]);
     assert.deepEqual(bankLinks,[competing[0].status===200
       ?{pago_id:currentPayment.id,actor:'agente4'}
       :{pago_id:concurrentTourismId,actor:'admin'}]);
+    const winner=competing[0].status===200?{pagoId:currentPayment.id,monto:'25.56'}:
+      {pagoId:concurrentTourismId,monto:'30'};
+    const retry=await call(root+'/conciliar',{...sharedBankReference,...winner},cashier);
+    assert.equal(retry.status,200);
+    const {rows:[verifiedBank]}=await pool.query(`select c.pago_id,c.actor,count(e.id)::int as eventos
+      from conciliaciones_transferencia c join eventos_administrativos e on e.entidad_id=c.pago_id
+      where lower(c.referencia)=lower($1) and e.accion='conciliar_transferencia' group by c.pago_id,c.actor`,
+      [sharedBankReference.referencia]);
+    assert.deepEqual(verifiedBank,{...bankLinks[0],eventos:1});
+
 
     const {rows:[withoutAccount]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,estado)
       select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,'activo' from fichas_adhesion f

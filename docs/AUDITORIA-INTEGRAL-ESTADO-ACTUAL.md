@@ -791,3 +791,7 @@ Chrome con PGlite verificó que el portal y la cuenta interna reflejan el mismo 
 ### Divergencia entre liberados proyectados y confirmados
 
 Chrome con PGlite verificó que, al reducir temporalmente el grupo ficticio a un pasajero activo, la proyección pase de uno a cero y el panel muestre la diferencia. El cálculo confirmado y el cupo asignado se conservaron. Al reactivar el grupo ficticio, la alerta desapareció. El seguimiento periódico de P-16 continúa pendiente de definición.
+
+### Concurrencia en Caja y transferencias
+
+La suite de Caja con conexiones independientes a PostgreSQL temporal confirmó que, si dos operadores concilian cobros distintos con la misma referencia bancaria escrita con distintas mayúsculas, solo uno guarda el vínculo. El otro recibe 409. Repetir la conciliación exitosa devuelve el registro original y conserva el operador inicial y un solo evento de auditoría. La evidencia amplía I-16 y P-19.
