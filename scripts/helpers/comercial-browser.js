@@ -46,7 +46,7 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await proposal.locator('[name=vigenteHasta]').fill(day);
   await proposal.locator('[name=alcance]').fill('Viaje ficticio a Villa Carlos Paz.');
   const proposedTerms='Condiciones comerciales ficticias.';
-  await proposal.getByLabel('Precio por pasajero (ARS)').fill('1488000,25');
+  await proposal.getByLabel('Precio por pasajero (ARS)').fill('1500000');
   await proposal.locator('[name=condiciones]').fill(proposedTerms);
   const proposalPath=url=>url.pathname.endsWith('/propuestas');
   const dropConfirmation=async route=>{
@@ -59,14 +59,22 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await proposal.getByRole('alert').getByText(/No recibimos la confirmación/).waitFor();
   assert.equal(await proposal.locator('[name=alcance]').inputValue(),'Viaje ficticio a Villa Carlos Paz.');
   assert.equal(await proposal.locator('[name=condiciones]').inputValue(),proposedTerms);
-  assert.equal(await proposal.getByLabel('Precio por pasajero (ARS)').inputValue(),'1488000,25');
+  assert.equal(await proposal.getByLabel('Precio por pasajero (ARS)').inputValue(),'1500000');
   await seller.unroute(proposalPath,dropConfirmation);
   await proposal.getByRole('button', { name: 'Guardar versión' }).click();
   await seller.locator('[data-commercial-print]').getByText(/Pendiente de autorización/).waitFor();
   assert.equal(await seller.getByRole('button', { name: 'Imprimir propuesta' }).count(), 0);
-  const proposalUrl = seller.url();
+  const firstProposalUrl = seller.url();
   assert.deepEqual((await pool.query('select condiciones,creada_por,precio_pasajero_centavos::text from propuestas_comerciales')).rows,
-    [{condiciones:proposedTerms,creada_por:'agente3',precio_pasajero_centavos:'148800025'}]);
+    [{condiciones:proposedTerms,creada_por:'agente3',precio_pasajero_centavos:'150000000'}]);
+
+  await seller.getByRole('link',{name:'Volver a la oportunidad'}).click();
+  await seller.getByText('Preparar nueva versión',{exact:true}).click();
+  assert.equal(await proposal.getByLabel('Precio por pasajero (ARS)').inputValue(),'1500000,00');
+  await proposal.getByLabel('Precio por pasajero (ARS)').fill('1488000,25');
+  await proposal.getByRole('button',{name:'Guardar versión'}).click();
+  await seller.locator('[data-commercial-print]').getByText(/Versión 2/).waitFor();
+  const proposalUrl=seller.url();
 
   const admin = await openSession('admin', adminPassword);
   await admin.goto(opportunityUrl);
@@ -79,10 +87,16 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await seller.reload();
   await seller.getByRole('button', { name: 'Imprimir propuesta' }).waitFor();
   await seller.locator('[data-commercial-print]').getByText(proposedTerms,{exact:true}).waitFor();
-  await seller.getByText('Precio por pasajero · ARS 1488000,25',{exact:true}).waitFor();
+  await seller.getByText('Precio por pasajero · ARS 1.488.000,25',{exact:true}).waitFor();
   console.log('ok | Administración autoriza la propuesta y Ventas puede imprimirla');
 
   await seller.getByRole('link', { name: 'Volver a la oportunidad' }).click();
+  const proposalHistory=seller.locator('[data-commercial-proposals]');
+  await proposalHistory.locator('p').filter({hasText:/Versión 1[\s\S]*ARS 1\.500\.000,00/}).waitFor();
+  await proposalHistory.locator('p').filter({hasText:/Versión 2[\s\S]*ARS 1\.488\.000,25/}).waitFor();
+  await seller.goto(firstProposalUrl);
+  await seller.getByText('Precio por pasajero · ARS 1.500.000,00',{exact:true}).waitFor();
+  await seller.getByRole('link',{name:'Volver a la oportunidad'}).click();
   const activity = seller.locator('[data-activity]');
   await activity.locator('[name=tipo]').selectOption('ganada');
   await activity.locator('[name=contratoId]').selectOption({ label: await activity.locator('[name=contratoId] option').filter({ hasText: '66727' }).textContent() });

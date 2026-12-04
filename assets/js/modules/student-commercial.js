@@ -6,6 +6,7 @@ const states={contacto:'Contacto',reunion:'Reunión',propuesta:'Propuesta',ganad
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const options=(entries,current='')=>entries.map(([value,label])=>`<option value="${escape(value)}" ${value===current?'selected':''}>${escape(label)}</option>`).join('');
 const link=values=>route+'?'+new URLSearchParams(values);
+const price=value=>new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)/100);
 const date=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
 
 async function request(path,body) {
@@ -66,7 +67,7 @@ function proposalSection(opportunity,rows,canAuthorize) {
   const closed=['ganada','perdida'].includes(opportunity.estado);
   return `<section class="at-section" data-commercial-proposals><h2>Propuestas</h2>
     ${rows.map(row=>`<p><a href="${escape(link({id:opportunity.id,propuesta:row.id}))}">Versión ${row.revision} · ${escape(row.titulo)}</a>
-      · ${escape(proposalStatus(row,latest))}${opportunity.propuesta_cierre_id===row.id?' · Vinculada al contrato':''}</p>`).join('')||'<p>Todavía no hay propuestas.</p>'}
+      · ${escape(proposalStatus(row,latest))}${row.precio_pasajero_centavos ? ` · ARS ${price(row.precio_pasajero_centavos)} por pasajero` : ''}${opportunity.propuesta_cierre_id===row.id?' · Vinculada al contrato':''}</p>`).join('')||'<p>Todavía no hay propuestas.</p>'}
     ${!closed&&canAuthorize&&latest?.vigente&&!latest.autorizada_en?`<form data-proposal-approval>
       <label><input name="confirmada" type="checkbox" required> Confirmo que revisé la versión ${latest.revision}.</label>
       <button type="submit" class="admin-pasajeros-primary">Autorizar propuesta</button><p role="alert"></p>
@@ -146,7 +147,7 @@ export async function mountCommercial(root,renderShell) {
           <p>Versión ${proposal.revision} · ${escape(proposalStatus(proposal,propuestas[0]))}</p>
           <p>Vigente hasta el ${escape(proposal.vigente_hasta.split('-').reverse().join('/'))}.</p>
           <h2>Viaje y servicios</h2><p class="at-commercial-text">${escape(proposal.alcance)}</p>
-          ${proposal.precio_pasajero_centavos ? `<p>Precio por pasajero · ARS ${escape(csvMoney(proposal.precio_pasajero_centavos))}</p>` : ''}
+          ${proposal.precio_pasajero_centavos ? `<p>Precio por pasajero · ARS ${escape(price(proposal.precio_pasajero_centavos))}</p>` : ''}
           <h2>Condiciones comerciales</h2><p class="at-commercial-text">${escape(proposal.condiciones)}</p>
           ${proposal.autorizada_en?`<p>Autorizada el ${escape(date(proposal.autorizada_en))}</p>`:''}
         </article>
