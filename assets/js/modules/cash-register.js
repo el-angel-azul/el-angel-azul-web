@@ -77,9 +77,10 @@ function counts(form) {
 
 async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
   const search=filters.get('q')||'';
+  const offset=Number(filters.get('offset')||0);
   if (!root.isConnected) return;
   try {
-    const {transferencias,resumen} = await request('/transferencias?'+filters);
+    const {transferencias,resumen,siguiente} = await request('/transferencias?'+filters);
     if (!root.isConnected) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
@@ -105,7 +106,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         </table></div><button type="button" class="admin-pasajeros-secondary" data-transfer-export>Descargar totales conciliados en CSV</button></details>`:''}
       ${filters.get('desde')||filters.get('hasta')?'<p>El rango muestra transferencias con fecha de acreditación registrada.</p>':''}
       ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-        <caption>Transferencias pendientes primero, hasta 100 movimientos</caption>
+        <caption>Transferencias pendientes primero, hasta 100 movimientos por página</caption>
         <thead><tr><th>Cobro</th><th>Importe recibido</th><th>Estado</th><th>Extracto bancario</th></tr></thead>
         <tbody>${transferencias.map(row=>`<tr>
           <td>${escape(row.detalle)}<span>${row.unidad === 'turismo' ? 'Turismo tradicional' : 'Estudiantil'} · ${escape(row.fecha.split('-').reverse().join('/'))}</span>
@@ -124,7 +125,19 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
                   <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
-        </table></div>` : search||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
+        </table></div>` : search||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}
+      ${offset>0||siguiente!=null?`<nav class="at-pagination" aria-label="Páginas de transferencias">
+        ${offset>0?`<button type="button" class="admin-pasajeros-secondary" data-transfer-page="${Math.max(0,offset-100)}">Página anterior</button>`:''}
+        ${siguiente!=null?`<button type="button" class="admin-pasajeros-secondary" data-transfer-page="${siguiente}">Página siguiente</button>`:''}
+      </nav>`:''}`;
+    for(const button of root.querySelectorAll('[data-transfer-page]')) {
+      button.onclick=()=>{
+        const next=new URLSearchParams(filters);
+        next.set('offset',button.dataset.transferPage);
+        root.querySelectorAll('[data-transfer-page]').forEach(control=>{control.disabled=true;});
+        void showTransfers(root,'',next);
+      };
+    }
     root.querySelector('[data-transfer-export]')?.addEventListener('click',()=>{
       const scope=[filters.get('desde')||'',filters.get('hasta')||'',
         unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];

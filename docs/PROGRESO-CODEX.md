@@ -537,3 +537,11 @@ contrato seleccionado. El enlace general también usa el identificador
 del contrato como filtro. Chrome comprobó que aparece la cuenta con un
 cobro pendiente de asignar, que la cuenta ya imputada queda fuera y que
 el resultado abre su chequera. Pasaron los 15 casos de Cuentas.
+
+### Historial paginado de transferencias
+
+Caja puede revisar transferencias más allá de los primeros 100
+movimientos. Se conservan los filtros al avanzar y volver. Los totales
+conciliados siguen calculándose sobre toda la búsqueda. La prueba
+de Chrome cargó 101 transferencias ficticias y verificó ambas páginas.
+Pasaron los diez casos de Caja.

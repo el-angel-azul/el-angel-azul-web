@@ -692,8 +692,23 @@ async function run() {
     assert.equal(afterAnnul.cuotas.find(row=>row.id===futureQuota.id).pendiente_centavos,futureQuota.pendiente_centavos);
     await adminContext.close();
     console.log('ok | Anular el excedente restaura la misma deuda en Caja y Atención y conserva el cobro');
+    await pool.query(`insert into pagos_manuales
+      (id,pasajero_id,fecha,monto_centavos,medio,concepto,referencia,actor_username)
+      select gen_random_uuid(),$1,'2027-01-01'::date+n,100,'transferencia','Prueba de paginación',
+        'PAG-TRANSFER-'||n,'admin' from generate_series(1,101) n`,[passengerId]);
+    await page.goto(origin+'/admin/#/admin/caja?panel=transferencias');
+    await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-');
+    await page.getByRole('button',{name:'Buscar transferencias'}).click();
+    const transfers=page.getByRole('table',{name:/Transferencias pendientes primero/});
+    await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
+    await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).waitFor();
+    assert.equal(await transfers.locator('tbody tr').count(),1);
+    await page.getByRole('button',{name:'Página anterior',exact:true}).click();
+    await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
+    console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');
     assert.deepEqual(errors,[]);
-    console.log('9/9 aprobados; solo PGlite.');
+    console.log('10/10 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));
