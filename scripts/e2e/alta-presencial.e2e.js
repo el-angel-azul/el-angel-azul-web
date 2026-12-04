@@ -576,8 +576,10 @@ async function run(){
 
     const {rows:[assignment]}=await pool.query(`select c.inscripcion_codigo,g.colegio_id
       from contratos c join grupos g on c.grupo_id=g.id where c.codigo_contrato='66727'`);
+    const onlinePlanId=plans.get(6).id;
+    assert.notEqual(onlinePlanId,approved.plan_id);
     const toCorrect={
-      ...fixture({colegioId:assignment.colegio_id,planPagoId:approved.plan_id,documento:'45996709'}),
+      ...fixture({colegioId:assignment.colegio_id,planPagoId:onlinePlanId,documento:'45996709'}),
       nivel:'Primaria',grado:'6°',destino:'Villa Carlos Paz',inscripcionCodigo:assignment.inscripcion_codigo
     };
     const send=data=>context.request.post(origin+'/api/public/fichas',{headers:{Origin:origin},data});
@@ -696,6 +698,37 @@ async function run(){
     assert.equal(newFicha.estado_revision,'aprobada');
     assert.ok(newFicha.pasajero_id);
     assert.equal(newFicha.domicilio_numero,'321');
+    const onlineAccount=await require('../../lib/student-accounts').summary(newFicha.pasajero_id);
+    assert.equal(onlineAccount.cuenta.contrato_id,chosenAccount.cuenta.contrato_id);
+    assert.equal(onlineAccount.cuenta.plan_id,onlinePlanId);
+    assert.equal(onlineAccount.cuenta.total_centavos,signedPlans.get(onlinePlanId).total_centavos);
+    assert.equal(onlineAccount.cuotas.length,6);
+    const approvedIds=[approved.pasajero_id,newFicha.pasajero_id];
+    const readIdentifiers=()=>Promise.all(approvedIds.map(async id=>{
+      const response=await context.request.get(origin+'/api/admin/atencion/pasajeros/'+id);
+      assert.equal(response.status(),200);
+      const {pasajero}=await response.json();
+      assert.equal(pasajero.codigo_contrato,'66727');
+      assert.match(pasajero.numero_cliente,/^[0-9]+$/);
+      assert.match(pasajero.contrato_individual,/^66727-[0-9]{2,}$/);
+      return {cliente:pasajero.numero_cliente,contrato:pasajero.contrato_individual};
+    }));
+    const approvedIdentifiers=await readIdentifiers();
+    assert.notEqual(approvedIdentifiers[0].cliente,approvedIdentifiers[1].cliente);
+    assert.notEqual(approvedIdentifiers[0].contrato,approvedIdentifiers[1].contrato);
+    await legacyPage.getByRole('link',{name:'Abrir pasajero'}).click();
+    await legacyPage.getByRole('link',{name:'Chequera y pagos',exact:true}).click();
+    const secondDownload=legacyPage.waitForEvent('download');
+    await legacyPage.getByRole('link',{name:'Descargar chequera en PDF'}).click();
+    const onlineBooklet=await secondDownload;
+    assert.equal(onlineBooklet.suggestedFilename(),'chequera.pdf');
+    const onlinePdf=await PDFDocument.load(require('node:fs').readFileSync(await onlineBooklet.path()));
+    assert.equal(bookletPdf.getPageCount(),2);
+    assert.equal(onlinePdf.getPageCount(),3);
+    const lastCouponPage=onlinePdf.getPage(2);
+    const onlineCoupons=lastCouponPage.node.Contents().asArray()
+      .map(ref=>Buffer.from(decodePDFRawStream(onlinePdf.context.lookup(ref)).decode()).toString()).join('');
+    assert.ok(onlineCoupons.includes(Buffer.from('Cupón 6 · ','latin1').toString('hex').toUpperCase()));
     assert.equal(oldFicha.pasajero_nombre,'Lucía');
     assert.equal(newFicha.pasajero_nombre,'Lucía María');
     const {rows:[registered]}=await pool.query(`select pe.nombre,pe.nacimiento::text from pasajeros p
@@ -787,6 +820,10 @@ async function run(){
     assert.equal((await postAcademic(listPath,approval)).creada,false);
     assert.equal((await getAcademic(listPath)).vigente,true);
     assert.ok(firstApproval.autorizacion.pasajeros.every(row=>!Object.hasOwn(row,'saldo_centavos')));
+    const logisticsPath='/contingentes/'+departure.id+'/logistica';
+    const logisticsRevision={id:randomUUID(),revision:0,transporte:'Traslado ficticio',
+      alojamiento:'',coordinacion:'',itinerario:[]};
+    assert.equal((await postAcademic(logisticsPath,logisticsRevision,201)).creada,true);
     const closePath='/contingentes/'+departure.id+'/cierre';
     await postAcademic(closePath,{confirmado:false},400);
     assert.equal((await context.request.post(origin+academic+closePath,{
@@ -826,6 +863,13 @@ async function run(){
     const closed=await getAcademic(controlPath);
     assert.equal(closed.salida.activo,false);
     assert.equal(closed.salida.cerrado_at,committedClose.salida.cerrado_at);
+    assert.deepEqual(await readIdentifiers(),approvedIdentifiers);
+    const {rows:closedAccounts}=await pool.query(`select pasajero_id,plan_id,total_centavos::text
+      from cuentas_pasajeros_vigentes where pasajero_id=any($1::uuid[])`,
+    [[approved.pasajero_id,newFicha.pasajero_id]]);
+    const actualPlans=new Map(closedAccounts.map(({pasajero_id,plan_id,total_centavos})=>[pasajero_id,[plan_id,total_centavos]]));
+    assert.deepEqual(actualPlans.get(approved.pasajero_id),[chosenPlanId,chosenAccount.cuenta.total_centavos]);
+    assert.deepEqual(actualPlans.get(newFicha.pasajero_id),[onlinePlanId,onlineAccount.cuenta.total_centavos]);
     const closedList=await getAcademic(listPath);
     assert.deepEqual(closedList.autorizacion.pasajeros,firstApproval.autorizacion.pasajeros);
     assert.equal(closedList.autorizacion.revision,2);
@@ -849,6 +893,58 @@ async function run(){
     await postAcademic('/pasajeros/'+approved.pasajero_id,{
       version:passengerAfter._version,contingenteId:null
     },409);
+    assert.equal((await postAcademic(logisticsPath,logisticsRevision)).creada,false);
+    await postAcademic(logisticsPath,{...logisticsRevision,id:randomUUID(),revision:1,
+      transporte:'Cambio posterior al cierre'},409);
+    const preservedLogistics=await getAcademic(logisticsPath);
+    assert.deepEqual(preservedLogistics.revisiones.map(({revision,transporte})=>[revision,transporte]),
+      [[1,'Traslado ficticio']]);
+    await legacyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&seccion=logistica&salida='+departure.id);
+    await legacyPage.getByText('Viaje finalizado. La ficha logística queda disponible para consulta.').waitFor();
+    assert.equal(await legacyPage.locator('[data-logistics]').count(),0);
+    await legacyPage.getByRole('link',{name:'Control previo',exact:true}).click();
+    await legacyPage.getByText(/Viaje cerrado/).waitFor();
+    const groupPath='/grupos/'+group.id;
+    const linkedGroup=(await getAcademic()).grupos.find(row=>row.id===group.id);
+    const linkChange={version:linkedGroup._version,promocionId:null};
+    await postAcademic(groupPath,{...linkChange,contingentes:[]},409);
+    const {registro:emptyDeparture}=await postAcademic('/contingentes',{
+      ...draft,id:randomUUID(),nombre:'Salida cerrada sin grupos'
+    },201);
+    const emptyClose='/contingentes/'+emptyDeparture.id+'/cierre';
+    const [firstClose,secondClose]=await Promise.all([
+      postAcademic(emptyClose,{confirmado:true}),postAcademic(emptyClose,{confirmado:true})
+    ]);
+    assert.ok(firstClose.cerrado_at);
+    assert.deepEqual(secondClose,firstClose);
+    const {rows:[emptyAudit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='cerrar_viaje'`,[emptyDeparture.id]);
+    assert.equal(emptyAudit.n,1);
+    const {rows:[traditional]}=await pool.query(`insert into viajes(categoria,destino,titulo,estado)
+      values('turismo','Destino ficticio tradicional','Producto ficticio tradicional','activo') returning id`);
+    const {rows:[traditionalDeparture]}=await pool.query(`insert into contingentes
+      (viaje_id,nombre,fecha_salida,fecha_regreso,activo)
+      values($1,'Salida tradicional ficticia',$2,$3,true) returning id`,
+    [traditional.id,draft.fechaSalida,draft.fechaRegreso]);
+    await postAcademic('/contingentes/'+traditionalDeparture.id+'/cierre',{confirmado:true},404);
+    const {rows:[traditionalState]}=await pool.query('select activo,cerrado_at from contingentes where id=$1',
+      [traditionalDeparture.id]);
+    assert.deepEqual(traditionalState,{activo:true,cerrado_at:null});
+    await postAcademic(groupPath,{...linkChange,contingentes:[departure.id,emptyDeparture.id]},409);
+    const retainedGroup=(await getAcademic()).grupos.find(row=>row.id===group.id);
+    assert.deepEqual(retainedGroup.contingentes,[departure.id]);
+    assert.equal(retainedGroup._version,linkedGroup._version);
+    await legacyPage.goto(origin+'/admin/#/admin/grupos');
+    const organization=legacyPage.locator('[data-academic-admin]');
+    await organization.getByRole('button',{name:'Vincular grupos'}).click();
+    await organization.locator('select[name=registro]').selectOption(group.id);
+    const closedLink=organization.getByRole('checkbox',{name:/Cerrada/});
+    await closedLink.waitFor();
+    assert.equal(await closedLink.isChecked(),true);
+    assert.equal(await closedLink.isDisabled(),true);
+    assert.equal(await organization.getByText('Salida cerrada sin grupos',{exact:false}).count(),0);
+    await legacyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&salida='+departure.id);
+    await legacyPage.getByText(/Viaje cerrado/).waitFor();
     const portalAfter=await portal.request.get(origin+'/api/portal/me');
     assert.equal(portalAfter.status(),200);
     const completed=(await portalAfter.json()).pasajeros.find(row=>row.id===approved.pasajero_id);
