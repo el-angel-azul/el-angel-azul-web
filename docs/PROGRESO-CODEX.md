@@ -820,3 +820,11 @@ mediciones por versión, alternando el orden tras un calentamiento, dieron
 medianas de 32,3 ms antes y 8,5 ms después. Las respuestas coincidieron
 íntegramente. La medición abarca la función de listado, sin red HTTP ni
 renderizado del navegador. Solo la cuenta de la demo tenía financiación.
+
+Chrome en la copia local a7d40f3, a 1440 × 900 y con la sesión ya abierta,
+midió siete cambios de ruta por sector después de una vuelta inicial.
+Medianas hasta el encabezado visible: Caja 4 ms, Seguimiento de mora
+27 ms y Reporte operativo 26 ms. Máximos: 7, 28 y 28 ms. Se observaron
+33 respuestas de API sin errores y ningún error de JavaScript. La
+medición cubre la transición del panel, no la carga completa de cada
+tabla ni la latencia de Hostinger.
