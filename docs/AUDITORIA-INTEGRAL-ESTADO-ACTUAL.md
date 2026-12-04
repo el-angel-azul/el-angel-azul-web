@@ -1413,3 +1413,9 @@ perfiles anterior y nuevo en Auditoría. Pasaron 12 pruebas HTTP y nueve
 casos de Chrome. También se probó la actualización de una copia con
 cuentas anteriores. Queda confirmar las asignaciones reales de Gerencia
 y Contabilidad y sus atribuciones.
+
+La regresión completa de 1e83705 aprobó 413 pruebas sin fallos ni
+omisiones. Incluyó la actualización de una base temporal desde 0051
+hasta 0073, el perfil anterior en cuentas existentes, la revocación de
+sesiones y las importaciones históricas. La demo local se verificó con
+HTTP 200 en http://localhost:64888/admin/ y datos ficticios.
