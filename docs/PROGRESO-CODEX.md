@@ -590,3 +590,12 @@ El listado de Atención reutiliza el calendario para todos los pasajeros
 de un contrato dentro de la misma consulta. PostgreSQL temporal confirmó
 una única lectura de reglas al evaluar dos cuentas, con ambos casos
 presentes en el resultado.
+
+### Regresión después de los cambios de Cartera, Caja y Atención
+
+La regresión detectó que la prueba de Villa Carlos Paz esperaba la
+respuesta de cuenta grupal anterior. La expectativa ahora verifica
+también el importe sin imputar. Pasaron 365 pruebas de la regresión
+general y los cinco casos del circuito de alta presencial en Chrome
+y PostgreSQL temporal. Se actualizó la evidencia de movimientos,
+conciliaciones y reportes en la matriz. Se conservan 251 requisitos.
