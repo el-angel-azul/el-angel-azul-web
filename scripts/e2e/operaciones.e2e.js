@@ -53,6 +53,14 @@ async function run(){
     const operations=page.locator('[data-operations]');
     await operations.getByRole('heading',{name:'Reporte operativo',exact:true}).waitFor();
     await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
+    await operations.getByRole('heading',{name:'Otra salida de prueba',exact:true}).waitFor();
+    const alertFilter=operations.getByRole('checkbox',{name:'Solo salidas con alertas'});
+    await alertFilter.check();
+    await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
+    await operations.getByRole('heading',{name:'Otra salida de prueba',exact:true}).waitFor({state:'hidden'});
+    await operations.getByText('Capacidad excedida',{exact:true}).waitFor();
+    assert.equal(await alertFilter.isChecked(),true);
+    await alertFilter.uncheck();
     await operations.getByRole('searchbox',{name:'Buscar viaje, salida o colegio'}).fill('san jose');
     await operations.getByRole('button',{name:'Filtrar',exact:true}).click();
     await operations.getByRole('heading',{name:'Salida ficticia Villa Carlos Paz',exact:true}).waitFor();
@@ -395,6 +403,10 @@ async function run(){
     const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
     assert.equal(fullReport.status(),200);
     assert.ok((await fullReport.json()).salidas.some(row=>row.nombre==='Otra salida de prueba'));
+    const alertsReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&alertas=1&exportar=1');
+    assert.equal(alertsReport.status(),200);
+    assert.deepEqual((await alertsReport.json()).salidas.map(row=>row.id),[departure.id]);
+
 
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');

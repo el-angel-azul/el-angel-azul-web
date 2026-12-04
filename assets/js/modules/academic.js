@@ -424,7 +424,7 @@
 
   async function mountOperations(root,params,{canEdit=false,canClose=false}={}) {
     const calendarFilters=new URLSearchParams();
-    for (const key of ['q','estado','desde','hasta','colegio','temporada','offset']) {
+    for (const key of ['q','estado','desde','hasta','colegio','temporada','alertas','offset']) {
       if (params.has(key)) calendarFilters.set(key,params.get(key));
     }
     const section=params.get('seccion')==='logistica'?params.get('origen'):params.get('seccion');
@@ -455,10 +455,11 @@
             label('Temporada',select('temporada',temporadas.map(row=>({id:String(row.anio),label:row.anio})),filters.get('temporada'),'Todas las temporadas','Temporada')):''}
           ${label('Desde',input('desde',filters.get('desde'),'type="date"'))}
           ${label('Hasta',input('hasta',filters.get('hasta'),'type="date"'))}
+          ${section==='reporte'?label('Solo salidas con alertas',`<input type="checkbox" name="alertas" aria-label="Solo salidas con alertas" value="1" ${filters.get('alertas')==='1'?'checked':''}>`):''}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
             ${section==='reporte'&&salidas.length?'<button class="admin-secondary-action" type="button" data-export-departures>Exportar salidas filtradas</button>':''}
-            ${['q','desde','hasta','colegio','temporada'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
+            ${['q','desde','hasta','colegio','temporada','alertas'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
         ${section==='reporte'?'<p role="status" data-export-feedback></p>':''}

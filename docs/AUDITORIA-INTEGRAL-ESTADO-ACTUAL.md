@@ -777,3 +777,9 @@ Atención muestra la última observación de cada caso activo aunque corresponda
 ### Alertas en la agenda comercial
 
 La agenda distingue las reuniones programadas que ya pasaron y las próximas. Chrome verificó que un vendedor abra una reunión pendiente desde el aviso y que el aviso desaparezca al registrar el resultado. Las oportunidades cerradas quedan fuera de la agenda general y conservan su historial. P-09 sigue parcial hasta verificar la cobertura operativa.
+
+### Alertas de Operaciones
+
+El reporte permite filtrar las salidas activas y abiertas con documentación pendiente, capacidad excedida o fechas logísticas por revisar. El filtro se aplica al resumen, a la navegación y al CSV. Chrome con PostgreSQL temporal verificó la exclusión de una salida sin incidencias y el conjunto exportado por el perfil Operaciones. Se completa P-09 junto con las pruebas de Mora y Comercial.
+
+192 verificados, 54 parciales y 5 faltantes.
