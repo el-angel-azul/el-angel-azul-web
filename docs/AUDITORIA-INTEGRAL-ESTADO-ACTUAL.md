@@ -1478,3 +1478,10 @@ ficticios.
 ### Alta de cuentas administrativas
 
 A-05 pasa a verificado. La migración 0074 conserva las cuentas existentes y habilita el alta desde Configuración. PostgreSQL local aprobó 20 pruebas y Chromium aprobó las 3 suites de cuentas y perfiles. La auditoría conserva sus 251 requisitos: 210 verificados, 36 parciales y 5 faltantes.
+
+### Simulación grupal del segundo vencimiento
+
+J-02 sigue parcial. La simulación usa las imputaciones vigentes y la fecha elegida.
+En Chromium y PostgreSQL temporal dos cuentas proyectaron $0,40 en total,
+con el saldo y el crédito sin imputar intactos. El acceso de Caja recibió 403.
+La contabilización sigue pendiente de la regla contractual.
