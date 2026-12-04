@@ -70,6 +70,8 @@ function sourceConversion(row) {
   return {moneda_recibida:currency,recibido_centavos:String(received),cotizacion_micros:String(micros)};
 }
 
+const bankReferenceKey=value=>String(value??'').toLowerCase();
+
 function sourceAccreditation(row) {
   const date=row[accreditationHeader]||'';
   const account=row[bankHeaders[0]]||'',reference=row[bankHeaders[1]]||'';
@@ -473,7 +475,7 @@ function comparePayments(source,stored) {
     const index=remaining.get(id)?.findIndex(item=>{
       if(item.estado!==row.pago_estado) return false;
       if(row[accreditationHeader] && normalizedDate(row[accreditationHeader])!==item.acreditacion) return false;
-      if(bank?.cuenta&&(bank.cuenta!==item.cuenta_acreditacion||bank.referencia!==item.referencia_extracto)) return false;
+      if(bank?.cuenta&&(bankReferenceKey(bank.cuenta)!==bankReferenceKey(item.cuenta_acreditacion)||bankReferenceKey(bank.referencia)!==bankReferenceKey(item.referencia_extracto))) return false;
       if(bank&&(item.acreditacion_monto!==(item.recibido_centavos??amount)||
         item.acreditacion_moneda!==(item.moneda_recibida??item.moneda))) return false;
       if(conversion && Object.keys(conversion).some(field=>conversion[field]!==item[field])) return false;
@@ -517,8 +519,8 @@ function comparePayments(source,stored) {
       continue;
     }
     const bank=sourceAccreditation(row);
-    if(bank?.cuenta&&(bank.cuenta!==match.cuenta_acreditacion||bank.referencia!==match.referencia_extracto)) {
-      differences.push({fila:row.fila,estado:bank.cuenta!==match.cuenta_acreditacion
+    if(bank?.cuenta&&(bankReferenceKey(bank.cuenta)!==bankReferenceKey(match.cuenta_acreditacion)||bankReferenceKey(bank.referencia)!==bankReferenceKey(match.referencia_extracto))) {
+      differences.push({fila:row.fila,estado:bankReferenceKey(bank.cuenta)!==bankReferenceKey(match.cuenta_acreditacion)
         ?'cuenta_de_acreditacion_distinta':'referencia_de_extracto_distinta'});
       continue;
     }
