@@ -433,3 +433,19 @@ hilos de revisión en línea. El cotejo de las adaptaciones de ambos PR y
 las cinco suites relacionadas con #83 están registrados en la auditoría.
 
 La cuarta etapa integró el alta de identidades (0074), el catálogo bancario (0075) y la prueba integral de los tres formatos históricos. A-05 quedó verificada en local. Las cuentas del dueño, las fuentes originales y la definición de los perfiles adicionales conservan sus pasos de configuración y aceptación.
+
+
+### Quinta etapa local paralela en curso
+
+Base de código 1064dfb. La documentación consolidada quedó en d823a12.
+La demo de entrega usa una copia fija y no recibe cambios en caliente.
+
+| Agente | Rama o alcance | Archivos reservados |
+|---|---|---|
+| Históricos | agustin/importaciones-panel-local | API y UI de ensayo histórico local, adaptador de copia y pruebas; enlaces mínimos en server.js, app.js y admin-navigation.js |
+| Administración | Revisión de pendientes, solo lectura | Ningún archivo reservado para edición hasta acordar tarea independiente |
+| Finanzas | Revisión de pendientes, solo lectura | Ningún archivo reservado para edición hasta acordar tarea independiente |
+| Coordinación | agustin/paralelo-etapa2 | Documentación, integración revisada y demo congelada |
+
+Cada aporte se integra después de revisar su diff y sus pruebas. No se
+sobrescriben worktrees ajenos ni se modifican main, Hostinger o datos reales.

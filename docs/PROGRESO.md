@@ -1,8 +1,8 @@
 # Seguimiento del sistema estudiantil
 
-Rama local de integración `agustin/integracion-pr83-circuito`, basada en el trabajo de `agustin/nucleo-estudiantil`. Se usan PGlite y PostgreSQL temporal con datos ficticios.
+Entrega consolidada en `agustin/paralelo-etapa2`, que conserva los cambios integrados de `agustin/integracion-pr83-circuito` y `agustin/nucleo-estudiantil`. Se usan PGlite y PostgreSQL temporal con datos ficticios.
 
-La auditoría de 251 requisitos registra 210 verificados en local, 36 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome y el ensayo de actualización local desde 0051 conservó la información hasta 0071. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
+La auditoría de 251 requisitos registra 210 verificados en local, 36 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome. Las migraciones 0001–0075 se verificaron solo en bases ficticias locales; la actualización y restauración se ensayaron sin datos reales. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
 Fuentes: [auditoría del prompt maestro](superpowers/plans/2026-12-02-auditoria-prompt-maestro.md)
 y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 
@@ -20,7 +20,7 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 | Portal del tutor | Viaje, varias personas vinculadas, contrato publicado, chequera, recibos, documentos y solicitudes probadas en Chrome | Probar avisos externos si se habilita el correo |
 | Operaciones | Calendario, contingentes, ocupación, logística y control documental probados con perfil operativo | Validación con el equipo antes de una salida real |
 | Reportes | Comercial, cartera, cierres y salidas con datos de los registros vigentes | Comparar cifras y criterios de negocio con fuentes reales |
-| Usuarios y auditoría | Edición de cuentas existentes, asignación de perfiles efectivos y trazabilidad de operaciones | Definir accesos separados de Gerencia y Administración y Contabilidad |
+| Usuarios y auditoría | Alta de identidades, edición y habilitación de cuentas, perfiles efectivos y trazabilidad. Las claves permanecen en el entorno | Definir accesos separados de Gerencia y Administración y Contabilidad |
 | Automatizaciones | Avisos de mora en panel y portal. Correo preparado | Validar remitente y DNS antes de habilitar envíos |
 | Importación histórica | Padrón de colegios con herramienta local. Los históricos financieros requieren revisión | Validar fuente, identidad, correlativos y saldos |
 | Documentación y entrega | Objetivo, reglas, arquitectura y seguimiento versionados | Contrastar los criterios de aceptación al cerrar cada pendiente |
@@ -33,14 +33,13 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
   financiación configurada, con guardados separados de pasajero y ficha.
   Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
   sin plan, con asignación incompleta o con aprobación parcial.
-- La verificación integral más reciente cubrió las 350 pruebas de Node y
-  las 21 suites de Chrome sobre `2b467b1`. Se abrió una demo nueva de esa
-  rama y se comprobó en Chrome que Atención muestra la aprobación incompleta
-  de Alicia y que Mi viaje pide el enlace individual. Para reproducirla,
-  usar `PORT=0 npm run dev -- --libre --nucleo --mora --aprobacion-parcial`.
-  El comando informa la dirección local y los casos ficticios disponibles.
-  La evidencia y su alcance están en
-  [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
+- Entrega congelada en `d823a12`, copia `/private/tmp/eaa-demo-entrega-local`.
+  Demo: http://localhost:57161/admin/, acceso libre y datos ficticios.
+  Usuarios y Cuentas financieras se comprobaron en Chrome sin errores de
+  página. La regresión del código consolidado aprobó 423 pruebas generales
+  (una omitida, cubierta por el ensayo separado), 22 pruebas de PostgreSQL
+  temporal y 26 suites de Chrome. Los originales de otros worktrees se
+  conservan. La siguiente implementación se prueba en copias separadas.
 
 - Verificado con casos ficticios: aprobación web y presencial, cuenta y
   chequera, comprobantes, Caja con arqueo, acceso del tutor y control de
