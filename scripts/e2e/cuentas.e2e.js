@@ -152,6 +152,18 @@ async function seed(context){
   const contract=portfolio.getByRole('row').filter({hasText:'CUENTAS-UI-001'});
   assert.deepEqual((await contract.getByRole('cell').allTextContents()).slice(-3),
     ['ARS 0,00','ARS 100,01','ARS 60,01']);
+  await contract.getByRole('link',{name:'Colegio de prueba cuentas',exact:true}).click();
+  await page.getByText(/Colegio seleccionado · Colegio de prueba cuentas/).waitFor();
+  const schoolParams=new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
+  assert.match(schoolParams.get('colegio'),/^[a-f0-9-]{36}$/);
+  assert.equal(schoolParams.get('desde'),`${testYear}-02-01`);
+  assert.equal(schoolParams.has('q'),false);
+  const otherSchool=require('node:crypto').randomUUID();
+  const wrongSchool=await page.request.get(base+'/api/admin/finanzas/cartera?colegio='+otherSchool);
+  assert.equal(wrongSchool.status(),200);
+  assert.deepEqual((await wrongSchool.json()).filas,[]);
+  await page.getByRole('link',{name:'Ver todos los colegios'}).click();
+  await portfolio.getByRole('link',{name:'Colegio de prueba cuentas',exact:true}).waitFor();
   const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
   await require('../../lib/payments-ledger').create({
    id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-01-20`,
@@ -184,7 +196,7 @@ async function seed(context){
   await payment.locator('summary').click();
   await payment.getByRole('link',{name:'Ver conciliación bancaria'}).click();
   const transfers=page.locator('[data-cash-transfers][open]');
-  const transferRows=transfers.locator('tbody tr');
+  const transferRows=transfers.getByRole('table',{name:/Transferencias pendientes primero/}).locator('tbody tr');
   await transferRows.first().waitFor();
   assert.equal(await transferRows.count(),1);
   assert.equal(await transfers.getByRole('searchbox').inputValue(),new URLSearchParams(page.url().split('?').at(-1)).get('transferencia'));

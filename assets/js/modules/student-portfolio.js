@@ -9,9 +9,9 @@ function money(value,code) {
   return esc(`${code} ${whole},${String(cents%100n).padStart(2,'0')}`);
 }
 
-function contractLink(row) {
+function contractLink(row,schoolLink) {
   return `<a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.id})}">${esc(row.codigo_contrato)}</a>
-    <small>${esc(row.colegio||row.titulo)}</small>`;
+    <small>${schoolLink&&row.colegio_id?`<a href="${esc(schoolLink(row.colegio_id))}">${esc(row.colegio)}</a>`:esc(row.colegio||row.titulo)}</small>`;
 }
 
 function monthlyForecast(rows) {
@@ -39,15 +39,21 @@ function financialEvents(rows) {
 
 export async function mountPortfolio(root,params) {
   const filters=new URLSearchParams();
-  for(const key of ['q','desde','hasta']) if(params.get(key)) filters.set(key,params.get(key));
+  for(const key of ['q','desde','hasta','colegio']) if(params.get(key)) filters.set(key,params.get(key));
   root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1><p role="status">Consultando cuentas…</p>`;
   try {
     const response=await fetch('/api/admin/finanzas/cartera?'+filters,{cache:'no-store'});
     const data=await response.json();
     if(!response.ok) throw new Error(data.error||'No pudimos consultar la cartera.');
     if(!root.isConnected) return;
+    const schoolLink=id=>route+'?'+new URLSearchParams({
+      informe:'cartera',desde:data.desde,hasta:data.hasta,...(id?{colegio:id}:{})
+    });
+    const school=filters.get('colegio');
     root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1>
+      ${school?`<p>Colegio seleccionado${data.filas[0]?.colegio?' · '+esc(data.filas[0].colegio):''}. <a href="${esc(schoolLink())}">Ver todos los colegios</a></p>`:''}
       <form class="academic-toolbar">
+        ${school?`<input type="hidden" name="colegio" value="${esc(school)}">`:''}
         <label>Contrato, colegio o destino<input name="q" type="search" maxlength="100" value="${esc(filters.get('q'))}"></label>
         <label>Desde<input name="desde" type="date" required value="${esc(data.desde)}"></label>
         <label>Hasta<input name="hasta" type="date" required value="${esc(data.hasta)}"></label>
@@ -59,7 +65,7 @@ export async function mountPortfolio(root,params) {
       ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cartera por contrato">
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
         <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
-        <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
+        <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas}</td>
           <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>

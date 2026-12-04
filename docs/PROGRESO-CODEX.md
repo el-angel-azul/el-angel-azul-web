@@ -560,3 +560,11 @@ el 19 de junio de 2024 conserva sus diez días hábiles aunque el calendario
 siguiente defina otro plazo. Se excluyen los feriados consecutivos y el
 fin de semana. Al 5 de julio todavía admite pago dentro del plazo y el
 6 pasa a suspendida si sigue impaga.
+
+### Cartera financiera por colegio
+
+El nombre del colegio abre la cartera del establecimiento con un
+filtro exacto por identificador y conserva el período. La búsqueda
+sigue disponible dentro del colegio. Chrome y PostgreSQL temporal
+comprobaron el enlace, la exclusión de un identificador ajeno y
+el regreso a todos los colegios. Pasaron los 15 casos de Cuentas.
