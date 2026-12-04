@@ -40,3 +40,10 @@ como preparación de datos los suscriptores, la numeración inicial y las
 opciones de financiación. La siguiente etapa debe convertir esos
 preparativos en operaciones verificadas del escenario cuando exista una
 ruta de alta confirmada.
+
+### Suscriptores y financiación por API
+
+Los dos suscriptores, las tres opciones de financiación y sus cronogramas
+ya se guardan desde las rutas autenticadas en la misma prueba. El
+circuito pasó de nuevo. La numeración inicial sigue usando un correlativo
+ficticio, ya que en operación depende del Excel histórico.

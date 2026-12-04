@@ -53,11 +53,20 @@ async function run(){
       where c.codigo_contrato='66727' and g.colegio_id=$1`,[schoolId]);
     assert.equal(created.viaje_id,productId);
     assert.equal((await pool.query('select count(*)::int as n from viajes')).rows[0].n,1);
+    const plans=new Map();
+    for(const cuotas of [2,6,12]) {
+      const id=randomUUID();
+      await save('PLANES_PAGO',{id,contrato_id:'demo-vcp-contrato',nombre:cuotas+' cuotas',cuotas,activo:'TRUE'});
+      plans.set(cuotas,{id});
+    }
     await seedStudentDemo(pool,{withDelinquency:true,structure:{
       school:{id:schoolId},trip:{id:productId},group:{id:created.grupo_id},
-      contract:{id:created.contrato_id,inscripcion_codigo:created.inscripcion_codigo}
-    }});
-    await pool.query("update datos_contrato_grupal set fecha_limite_pago='2027-06-30'");
+      contract:{id:created.contrato_id,inscripcion_codigo:created.inscripcion_codigo},plans
+    },
+      writeContractTerms:(id,terms)=>post('/api/admin/atencion/contratos/'+id,
+        {...terms,fecha_limite_pago:'2027-06-30'}),
+      writePlanConditions:async(id,terms)=>(await post('/api/admin/finanzas/planes/'+id,terms)).plan
+    });
     await setup.close();
     await exerciseCommercial({
       pool,origin,browser,
