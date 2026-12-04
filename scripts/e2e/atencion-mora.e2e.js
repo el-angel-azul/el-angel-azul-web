@@ -86,6 +86,20 @@ async function run(){
     await page.route(queueEndpoint,soon);
     await page.reload();
     await row.getByText('Suspensión prevista mañana',{exact:true}).waitFor();
+    await page.route('**/api/admin/atencion/mora?estado=proxima',async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,json:{ok:true,rows:[{
+        id:contract.contrato_id,nombre:'Pasajero de prueba',apellido:'Aviso ficticio',proxima_suspension:'2027-06-11'
+      }]}});
+    });
+    const queueUrl=page.url();
+    await page.goto(origin+'/admin/#/admin/atencion?vista=inicio');
+    const upcomingAlerts=page.getByRole('region',{name:'Suspensiones próximas'});
+    await upcomingAlerts.getByRole('link',{name:'Aviso ficticio, Pasajero de prueba'}).waitFor();
+    await upcomingAlerts.getByRole('link',{name:'Ver suspensiones previstas en los próximos 3 días'}).click();
+    await page.waitForURL(/vista=mora&estado=proxima/);
+    await page.unroute('**/api/admin/atencion/mora?estado=proxima');
+    await page.goto(queueUrl);
     await page.unroute(queueEndpoint,soon);
     await page.reload();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
