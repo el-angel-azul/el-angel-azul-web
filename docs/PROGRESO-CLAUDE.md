@@ -19,6 +19,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-06 | Reportes comerciales y operativos: exportación a Excel con fecha de corte y filtros | Hecho | `report-export.test.js`, `comercial.e2e.js`, `operaciones.e2e.js` 5/5 |
 | B-07 | Dashboard general: contratos por completar y próximas reuniones | Hecho | `student-dashboard.test.js`, `admin-workspace.e2e.js` 82/82 |
 | B-08 | Auditoría de las exportaciones de reportes | Hecho | `report-export.test.js` 3/3 |
+| B-09 | Turismo Tradicional: exportar el reporte de reservas | Hecho | `tourism-overview.test.js`, `business-directory.e2e.js` |
 | B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
@@ -62,3 +63,9 @@ auditoría del 04/12 contra el plan maestro.
   exportación no se entrega. Sin migración. 365/365 Node, 23/23 Chrome.
   Pendiente compartido: la exportación de Pasajeros (`app.js`) se arma en el
   navegador y no queda registrada.
+- 04/12: B-09. El reporte «Reservas» del tradicional (Reportes) muestra la
+  fecha de corte y exporta a Excel (paquetes y destinos). `GET
+  /api/admin/turismo/resumen?exportar=1` registra `reporte/exportar` con
+  `turismo_reservas`. La pantalla de Auditoría lista el evento pero no muestra
+  su detalle (filtros, filas, corte), que queda en la base. Sin migración.
+  366/366 Node, 23/23 Chrome.

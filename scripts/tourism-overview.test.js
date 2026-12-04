@@ -46,3 +46,15 @@ test('el resumen de Turismo Tradicional deriva disponibilidad, destinos y reserv
   assert.equal((await get('/api/admin/turismo/resumen',await login('agente1',process.env.EAA_AGENTE1_PASSWORD))).status,200);
   assert.equal((await get('/api/admin/turismo/resumen',await login('agente4',process.env.EAA_AGENTE4_PASSWORD))).status,403);
 });
+
+test('el reporte de reservas informa su fecha de corte y registra cada exportación',async()=>{
+  const admin=await login('admin',process.env.EAA_ADMIN_PASSWORD);
+  const view=await (await get('/api/admin/turismo/resumen',admin)).json();
+  assert.ok(Math.abs(Date.now()-Date.parse(view.corte))<60000,'fecha de corte: '+view.corte);
+  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='reporte'")).rows[0].n,0,'mirar no registra');
+  const exported=await (await get('/api/admin/turismo/resumen?exportar=1',admin)).json();
+  const {rows}=await pool.query("select accion,actor_username,detalle from eventos_administrativos where entidad='reporte'");
+  assert.deepEqual(rows,[{accion:'exportar',actor_username:'admin',
+    detalle:{reporte:'turismo_reservas',filtros:{},filas:exported.paquetes.length,corte:exported.corte}}]);
+  assert.equal((await get('/api/admin/turismo/resumen?exportar=si',admin)).status,400);
+});

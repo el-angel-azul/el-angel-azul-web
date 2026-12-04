@@ -116,6 +116,26 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       await page.setViewportSize({width:1440,height:900});
     }
     console.log('ok | Dashboard, destinos, disponibilidad, próximas salidas y reporte de reservas del tradicional');
+
+    assert.ok(process.env.E2E_XLSX_PATH,'Indicá la copia local verificada de la biblioteca existente con E2E_XLSX_PATH');
+    const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    await context.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
+    await page.reload();
+    const report=page.locator('[data-tourism-overview]');
+    await report.getByText(/^Datos al \d/).waitFor();
+    const download=page.waitForEvent('download');
+    await report.getByRole('button',{name:'Exportar a Excel'}).click();
+    const exportFile=await download;
+    assert.match(exportFile.suggestedFilename(),/^EAA_reservas_turismo_\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const xlsx=require(process.env.E2E_XLSX_PATH);
+    const book=xlsx.read(require('node:fs').readFileSync(await exportFile.path()),{type:'buffer'});
+    assert.deepEqual(book.SheetNames,['Filtros','Paquetes','Destinos']);
+    assert.equal(xlsx.utils.sheet_to_json(book.Sheets.Filtros,{header:1})[1][0],'Fecha de corte');
+    const [row]=xlsx.utils.sheet_to_json(book.Sheets.Paquetes);
+    assert.deepEqual([row.Paquete,row.Cupo,row.Confirmadas,row.Pendientes,row.Libres],['Paquete ficticio Iguazú',2,2,2,0]);
+    const {rows:[logged]}=await pool.query("select actor_username,detalle->>'reporte' as reporte from eventos_administrativos where entidad='reporte'");
+    assert.deepEqual(logged,{actor_username:'admin',reporte:'turismo_reservas'});
+    console.log('ok | El reporte de reservas del tradicional exporta a Excel y queda registrado');
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));

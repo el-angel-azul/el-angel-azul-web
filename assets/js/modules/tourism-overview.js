@@ -1,5 +1,6 @@
 // Vistas de consulta del Turismo Tradicional. Leen /api/admin/turismo/resumen, que deriva
 // todo de los paquetes activos del catálogo y sus reservas; acá no se calcula nada nuevo.
+import {cutoffText, downloadReport} from './report-export.js?v=1';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const availability = {a_confirmar:'Por confirmar', disponible:'Disponible', sin_cupo:'Sin cupo'};
@@ -57,6 +58,7 @@ const views = {
     title: 'Reservas',
     intro: 'Plazas reservadas por paquete activo. Las canceladas no se cuentan.',
     empty: 'No hay paquetes activos.',
+    exportable: true,
     render: ({paquetes}) => paquetes.length && `${table('Plazas reservadas por paquete',
       ['Paquete','Destino','Confirmadas','Pendientes'],
       paquetes.map(row => [row.titulo,row.destino,row.confirmadas,row.pendientes]))}
@@ -65,6 +67,27 @@ const views = {
 };
 
 export const overviewViews = Object.keys(views);
+
+// Exporta lo vigente al momento del clic; el servidor registra la exportación en la auditoría.
+function bindExport(button) {
+  const message = button.nextElementSibling;
+  button.onclick = async () => {
+    button.disabled = true;
+    message.textContent = '';
+    try {
+      const response = await fetch('/api/admin/turismo/resumen?exportar=1', {cache:'no-store'});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No pudimos preparar la exportación.');
+      downloadReport('reservas_turismo', {titulo:'Reservas de Turismo Tradicional', corte:data.corte,
+        filtros:[['Alcance','Paquetes activos; las reservas canceladas no se cuentan']]}, [
+        {nombre:'Paquetes', columnas:['Paquete','Destino','Salida','Cupo','Confirmadas','Pendientes','Libres'],
+          filas:data.paquetes.map(row => [row.titulo,row.destino,date(row.fecha_salida),row.cupos ?? 'Sin definir',row.confirmadas,row.pendientes,row.libres ?? 'Sin definir'])},
+        {nombre:'Destinos', columnas:['Destino','Paquetes','Confirmadas','Pendientes'],
+          filas:data.destinos.map(row => [row.destino,row.paquetes,row.confirmadas,row.pendientes])}]);
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
+  };
+}
 
 export async function mountTourismOverview(root, view) {
   const config = views[view];
@@ -75,7 +98,10 @@ export async function mountTourismOverview(root, view) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'No pudimos consultar el resumen.');
     if (!root.isConnected) return;
-    root.innerHTML = heading + (config.render(data) || `<div class="at-empty"><p>${config.empty}</p></div>`);
+    const exportBar = config.exportable ? `<div class="admin-report-export"><p>${esc(cutoffText(data.corte))}</p>
+      <button type="button" class="admin-secondary-action" data-report-export>Exportar a Excel</button><p role="alert"></p></div>` : '';
+    root.innerHTML = heading + exportBar + (config.render(data) || `<div class="at-empty"><p>${config.empty}</p></div>`);
+    if (config.exportable) bindExport(root.querySelector('[data-report-export]'));
   } catch (error) {
     if (!root.isConnected) return;
     root.innerHTML = heading + '<p role="alert"></p>';

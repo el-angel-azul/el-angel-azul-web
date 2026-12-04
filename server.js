@@ -1779,7 +1779,14 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   try {
-    if (kind==='resumen') return req.method==='GET' ? json(res,200,{ok:true,...await businessDirectory.overview()}) : json(res,405,{ok:false,error:'Método no permitido.'});
+    if (kind==='resumen') {
+      if (req.method!=='GET') return json(res,405,{ok:false,error:'Método no permitido.'});
+      const exporting=url.searchParams.get('exportar')||'';
+      if (!['','1'].includes(exporting)) return json(res,400,{ok:false,error:'Revisá la exportación del reporte.'});
+      const result=await businessDirectory.overview();
+      if (exporting) await logReportExport('turismo_reservas',new URLSearchParams(),session,result.paquetes.length,result.corte);
+      return json(res,200,{ok:true,...result});
+    }
     if (req.method==='GET') return json(res,200,{ok:true,canWrite,...await businessDirectory.list(kind,url.searchParams)});
     if (req.method==='POST') {
       await businessDirectory.save(kind,await readJsonBody(req,10000),session.user);
