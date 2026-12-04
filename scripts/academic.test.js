@@ -163,3 +163,32 @@ test('el filtro documental se aplica antes de paginar el contingente',async()=>{
  assert.ok(found.every(row=>row.apellido%3!==0 && row.motivos_control.includes('documentacion') &&
    row.saldo_centavos===null && row.vencido_centavos===null));
 });
+
+
+test('la lista autorizada incluye más de mil pasajeros activos sin ampliar la exportación',async()=>{
+ const departure=await save('contingentes',{viajeId:trips[0],nombre:'Contingente ficticio de lista completa',activo:true});
+ await pool.query('insert into contingente_grupos(contingente_id,grupo_id,viaje_id) values($1,$2,$3)',
+  [departure.id,groups[0],trips[0]]);
+ await pool.query(`with people as (
+    insert into personas(nombre,numero_documento)
+    select 'Pasajero ficticio '||i,(47000000+i)::text from generate_series(1,1002) as i
+    returning id,numero_documento
+  ) insert into pasajeros(persona_id,viaje_id,grupo_id,contingente_id,estado)
+    select id,$1,$2,$3,case when numero_documento='47001002' then 'baja' else 'activo' end from people`,
+  [trips[0],groups[0],departure.id]);
+ const path='/api/admin/academico/contingentes/'+departure.id;
+ const firstPage=await request(path+'/control');
+ assert.equal(firstPage.status,200);
+ assert.equal((await firstPage.json()).pasajeros.length,20);
+ assert.equal((await request(path+'/control?exportar=1')).status,400);
+ const list=await request(path+'/lista');
+ assert.equal(list.status,200,await list.clone().text());
+ const {actual,huella}=await list.json();
+ assert.equal(actual.length,1001);
+ assert.equal(new Set(actual.map(person=>person.id)).size,1001);
+ assert.ok(!actual.some(person=>person.nombre==='Pasajero ficticio 1002'));
+ const result=await request(path+'/lista',{id:crypto.randomUUID(),revision:0,huella,
+  confirmada:true,observaciones:'Control de contingente ficticio.'},operations);
+ assert.equal(result.status,201,await result.clone().text());
+ assert.deepEqual((await result.json()).autorizacion.pasajeros,actual);
+});

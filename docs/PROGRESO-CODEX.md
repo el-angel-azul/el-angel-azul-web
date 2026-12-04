@@ -1345,3 +1345,10 @@ de tareas conservan la evidencia de segunda fecha y cierre.
 La regresión de navegador de `5bfef56` aprobó las 26 suites. La
 verificación adicional del acceso de Ventas a Productos desde el
 buscador también pasó en Chromium, en la suite de Directorio.
+
+### Listas de salidas con más de mil pasajeros
+
+La lista autorizada consulta el contingente activo completo. El control
+en pantalla conserva su paginación y la descarga su límite de 1.000.
+Pasaron 15 casos de la API académica con PGlite y los 4 de Operaciones
+en Chromium y PostgreSQL temporal.
