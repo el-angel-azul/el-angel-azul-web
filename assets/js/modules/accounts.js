@@ -40,7 +40,7 @@
       editor.innerHTML=`<form data-account-conditions><fieldset><div class="admin-account-form-grid"><label>Precio acordado (ARS)<input name="total" inputmode="decimal" value="${escape(draft.total)}" required></label><p>${plan.cuotas} cuotas. Ingresá cada importe y fecha según el acuerdo.</p></div>
         ${plan.precio_propuesta_centavos ? `<p>Precio de la propuesta autorizada · ${money(plan.precio_propuesta_centavos)}</p><button type="button" data-copy-proposal-price>Usar precio de la propuesta</button>` : ''}
         <div class="admin-account-schedule">${draft.cuotas.map((row,index)=>`<div class="admin-account-schedule-row"><label>${index===0?'Concepto de la primera cuota':'Concepto '+(index+1)}<input name="concepto_${index}" value="${escape(row.concepto)}" ${index===0?'placeholder="Ej.: Cuota inicial"':''} maxlength="200" required></label><label>Primer vencimiento ${index+1}<input type="date" name="vencimiento_${index}" value="${escape(row.vencimiento)}" required></label><label>Importe ${index+1} (ARS)<input name="monto_${index}" inputmode="decimal" value="${escape(row.monto)}" required></label><label>Segundo vencimiento ${index+1} (opcional)<input type="date" name="segundo_${index}" value="${escape(row.segundoVencimiento)}"></label><label>Recargo del segundo vencimiento ${index+1} (ARS)<input name="recargo_${index}" inputmode="decimal" value="${escape(row.recargoSegundo)}"></label></div>`).join('')}</div>
-        <p data-plan-deadline role="status" hidden></p><label>Condiciones acordadas<textarea name="condiciones" maxlength="10000" rows="3">${escape(draft.condiciones)}</textarea></label><p>La suma debe coincidir con el precio. El segundo vencimiento es opcional. Su recargo pactado se muestra aparte del saldo registrado.</p><div class="admin-payment-actions"><button type="submit" class="admin-pasajeros-primary">Guardar condiciones del plan</button><button type="button" data-account-plan-reload>Descartar edición y recargar</button></div></fieldset><p data-account-condition-message></p></form>
+        <p data-plan-deadline role="status" hidden></p><p data-plan-balance role="status"></p><label>Condiciones acordadas<textarea name="condiciones" maxlength="10000" rows="3">${escape(draft.condiciones)}</textarea></label><p>La suma debe coincidir con el precio. El segundo vencimiento es opcional. Su recargo pactado se muestra aparte del saldo registrado.</p><div class="admin-payment-actions"><button type="submit" class="admin-pasajeros-primary">Guardar condiciones del plan</button><button type="button" data-account-plan-reload>Descartar edición y recargar</button></div></fieldset><p data-account-condition-message></p></form>
         <details data-account-history><summary>Historial de precios del plan</summary><div data-price-history></div></details>`;
       const history=editor.querySelector('[data-account-history]');
       const historyPanel=history.querySelector('[data-price-history]');
@@ -71,8 +71,27 @@
         deadlineNotice.textContent=!deadline?'':'Fecha límite del contrato: '+deadline.split('-').reverse().join('/')+
           (latest>deadline?'. El último vencimiento del plan ('+latest.split('-').reverse().join('/')+') es posterior.':'.');
       };
-      const updateDraft=()=>{remember();reflectDeadline();};
+      const balance=form.querySelector('[data-plan-balance]');
+      const asCents=value=>{
+        const [whole,fraction='']=amount(value).split('.');
+        return BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
+      };
+      const reflectBalance=()=>{
+        try {
+          const total=asCents(draft.total);
+          const sum=draft.cuotas.reduce((subtotal,row)=>subtotal+asCents(row.monto),0n);
+          const difference=sum-total;
+          balance.textContent='Suma de cuotas: '+money(sum)+'. '+(difference===0n
+            ? 'Coincide con el precio acordado.'
+            : difference>0n ? 'Excede el precio acordado en '+money(difference)+'.'
+              : 'Faltan '+money(-difference)+' para completar el precio acordado.');
+        } catch {
+          balance.textContent='Completá el precio y los importes de todas las cuotas para comparar los totales.';
+        }
+      };
+      const updateDraft=()=>{remember();reflectDeadline();reflectBalance();};
       reflectDeadline();
+      reflectBalance();
       const copyPrice=form.querySelector('[data-copy-proposal-price]');
       if(copyPrice) copyPrice.onclick=()=>{
         form.elements.total.value=decimal(plan.precio_propuesta_centavos);

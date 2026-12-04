@@ -30,6 +30,17 @@ async function seed(context){
  await caso('Configurar plan: los errores conservan campos y el guardado habilita la confirmación',async()=>{
   await widget.locator('.admin-account-plans summary').click();await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('100,01');for(const [i,date,monto] of [[0,`${testYear}-01-10`,'40'],[1,`${testYear}-02-10`,'60,01']]){await form.locator(`[name="vencimiento_${i}"]`).fill(date);await form.locator(`[name="monto_${i}"]`).fill(monto);}await form.locator('[name="condiciones"]').fill('Condiciones de prueba <img src=x onerror=window.__cuentaXss=1>');
   await form.getByLabel('Concepto de la primera cuota').fill('Cuota inicial');
+  const balance=form.locator('[data-plan-balance]');
+  await balance.getByText(/Coincide con el precio acordado/).waitFor();
+  await form.locator('[name="monto_1"]').fill('80,01');
+  await balance.getByText(/Excede el precio acordado en .*20,00/).waitFor();
+  await form.locator('[type="submit"]').click();
+  await form.getByRole('alert').getByText(/La suma de las cuotas debe coincidir/).waitFor();
+  assert.equal(await form.locator('[name="monto_1"]').inputValue(),'80,01');
+  await form.locator('[name="monto_1"]').fill('60');
+  await balance.getByText(/Faltan .*0,01 para completar/).waitFor();
+  await form.locator('[name="monto_1"]').fill('60,01');
+  await balance.getByText(/Coincide con el precio acordado/).waitFor();
   const warning=form.locator('[data-plan-deadline]');
   assert.ok((await warning.innerText()).includes(`Fecha límite del contrato: 15/02/${testYear}`));
   await form.locator('[name="segundo_1"]').fill(`${testYear}-02-16`);
