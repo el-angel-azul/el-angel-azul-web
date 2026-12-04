@@ -36,6 +36,8 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       from generate_series(1,42)`,[record]);
     assert.equal((await fetch(origin+'/api/admin/auditoria')).status,401);
     assert.equal((await fetch(origin+'/api/admin/estado-sistema')).status,401);
+    const simulation='/api/admin/finanzas/pasajeros/'+record+'/simular-segundo-vencimiento?fecha=2027-01-20';
+    assert.equal((await fetch(origin+simulation)).status,401);
     const profiles=[
       ['admin','admin'],['agente1','atencion'],['agente2','caja'],
       ['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia']
@@ -49,6 +51,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
       const get=path=>fetch(origin+path,{headers});
       assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      assert.equal((await get(simulation)).status,role==='admin'?404:403,role+' simulación');
       const system=await get('/api/admin/estado-sistema');
       assert.equal(system.status,role==='admin'?200:403);
       if(role==='admin') {
