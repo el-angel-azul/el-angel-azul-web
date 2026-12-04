@@ -89,11 +89,13 @@ export async function mountPortfolio(root,params) {
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
         <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
         <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas?`<a href="#/admin/atencion?${esc(new URLSearchParams({vista:'mora',contrato:row.id}))}">${row.con_vencidas}<span class="sr-only"> con cuotas vencidas del contrato ${esc(row.codigo_contrato)}</span></a>`:'0'}</td>
-          <td>${money(row.cobrado,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
+          <td>${money(row.cobrado,row.moneda)}
+          ${BigInt(row.pendiente_acreditar||0)>0n? `<small>Transferencias por acreditar: ${money(row.pendiente_acreditar,row.moneda)}</small>`:''}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
         ${portfolioTotals(data.filas)}
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
+      ${data.filas.some(row=>BigInt(row.pendiente_acreditar||0)>0n)?'<p>El total cobrado incluye transferencias registradas cuya acreditación todavía está pendiente. <a href="#/admin/caja?panel=transferencias">Abrir conciliaciones en Caja</a></p>':''}
       ${monthlyForecast(data.proyeccionMensual||[])}
       ${data.proyeccionMensual?.length?'<button type="button" class="admin-secondary-action" data-export-forecast>Exportar próximos vencimientos en CSV</button>':''}
       ${data.anulaciones?.length?`<h2>Anulaciones registradas en el período</h2>
@@ -135,10 +137,10 @@ export async function mountPortfolio(root,params) {
     bindExport('[data-export-portfolio]','cartera',data=>{
       downloadCsv('cartera-estudiantil.csv',[
         ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
-          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje'],
+          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje','Transferencias por acreditar en el período'],
         ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
           csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
-          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??''])
+          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??'',csvMoney(row.pendiente_acreditar)])
       ]);
     });
     bindExport('[data-export-forecast]','vencimientos',report=>{

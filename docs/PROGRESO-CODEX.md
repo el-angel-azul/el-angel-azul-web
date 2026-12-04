@@ -1003,3 +1003,7 @@ saldo vigente. Pasaron los 20 escenarios de Cuentas con PostgreSQL temporal.
 ### Permisos de rehabilitación visibles en Chequera
 
 El panel de Pagos de Administración muestra que la rehabilitación queda pendiente en Caja. La acción coincide con el permiso exigido por la API. Aprobaron los 21 casos de Cuentas y 14 de Caja en Chromium con PostgreSQL temporal.
+
+### Transferencias pendientes de acreditar en Cartera
+
+Cartera muestra y exporta el importe de las transferencias registradas en el período que siguen pendientes de acreditar. La consulta enlaza a Conciliaciones de Caja. Chromium y PostgreSQL temporal comprobaron el importe antes y después de conciliar el cobro ficticio. El total cobrado se conserva. Pasaron los 22 casos de Cuentas.

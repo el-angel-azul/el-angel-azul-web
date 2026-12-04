@@ -504,5 +504,30 @@ async function seed(context){
   assert.ok(csv.includes(`"CUENTAS-UI-001";"${pago.id}";"${date}";"${date}";"Corrección de caja cerrada";"ARS";"1010,51";"USD";"1,01";"1000,500001"`));
   assert.equal(csv.split('\r\n').filter(line=>line.includes(pago.id)).length,1);
  });
+ await caso('Cartera distingue las transferencias por acreditar de su total cobrado',async()=>{
+  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
+  const date=`${testYear}-01-21`;
+  const {pago}=await require('../../lib/payments-ledger').create({
+   id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:date,
+   monto:'17.25',medio:'transferencia',concepto:'Conciliación ficticia de Cartera'
+  },'admin');
+  await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
+   informe:'cartera',q:'CUENTAS-UI-001',desde:date,hasta:date
+  }));
+  const pending=page.getByText('Transferencias por acreditar: ARS 17,25',{exact:true});
+  await pending.waitFor();
+  await page.getByRole('link',{name:'Abrir conciliaciones en Caja'}).waitFor();
+  const exportEvent=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar cartera en CSV',exact:true}).click();
+  const csv=fs.readFileSync(await (await exportEvent).path(),'utf8').split('\r\n');
+  assert.ok(csv[0].endsWith(';"Transferencias por acreditar en el período"'));
+  assert.ok(csv[1].endsWith(';"17,25"'));
+  await require('../../lib/cash-register').reconcile({pagoId:pago.id,cuenta:'Banco ficticio',
+   referencia:'EXTRACTO-FICTICIO-CARTERA',moneda:'ARS',monto:'17.25',fechaAcreditacion:date},'admin');
+  await page.reload();
+  const table=page.getByRole('table',{name:'Cartera por contrato'});
+  await table.getByRole('row').filter({hasText:'CUENTAS-UI-001'}).getByText('ARS 17,25',{exact:true}).waitFor();
+  assert.equal(await pending.count(),0);
+ });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
