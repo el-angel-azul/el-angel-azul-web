@@ -659,3 +659,8 @@ cuentas vigentes omitidas si el padrón se declara completo.
 Pasaron las 13 pruebas históricas sobre el commit `a4e8acb`.
 La conciliación de originales autorizados sigue pendiente en Q-01 a Q-10
 y Q-13 a Q-15.
+
+La regresión general del mismo código aprobó 367 pruebas. El caso
+condicionado a PostgreSQL nativo se ejecutó después con el clúster
+temporal, junto con la prueba de restauración. Pasaron ambas y quedó
+verificada la conservación de datos de 0051 al aplicar 0052–0055.
