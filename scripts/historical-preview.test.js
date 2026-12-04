@@ -197,11 +197,15 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     const passengerHeaders=input.Sheets.PASAJEROS[0];
     passengerHeaders.push('contrato_individual','numero_cliente');
     original.push('66727-01','43187');
-    const annulled=['66727','45996701','11/07/2027','35','Efectivo','anulado',''];
+    const annulled=['66727','45996701','11/07/2027','35','Efectivo','anulado','2'];
     const {rows:[reversal]}=await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username)
       select gen_random_uuid(),p.id,'2027-07-11',3500,'efectivo','Cobro ficticio por anular','admin'
-      from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701' returning id`);
+      from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701' returning id,pasajero_id`);
     const ledger=require('../lib/payments-ledger');
+    const accounts=require('../lib/student-accounts');
+    const {cuotas:originalInstallments}=await accounts.summary(reversal.pasajero_id);
+    await accounts.allocate({id:require('node:crypto').randomUUID(),pagoId:reversal.id,
+      cuotaId:originalInstallments[1].id,monto:'35'},'admin');
     const reversalDetail=(await ledger.list()).find(row=>row.id===reversal.id);
     await ledger.annul(reversal.id,{motivo:'Prueba de conciliación',version:reversalDetail._version},'admin');
     input.Sheets.PAGOS.push(annulled);
@@ -296,6 +300,27 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     original[2]='Pasaporte';
     assert.equal((await check()).contraste.resultados[0].estado,'tipo_documento_no_contrastado');
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,2);
+    // La copia guarda el número de cuota, pero la planilla no identifica su revisión.
+    original[2]='DNI';
+    input.Sheets.PAGOS[1][3]='675000';
+    const refinancing=require('../lib/student-refinancing');
+    const requestId=require('node:crypto').randomUUID();
+    await refinancing.create(reversal.pasajero_id,{id:requestId,motivo:'Refinanciación ficticia'},'admin');
+    const {oferta}=await refinancing.read(reversal.pasajero_id,{includeOffer:true});
+    const plan=oferta.planes.find(row=>row.nombre==='6 cuotas');
+    await refinancing.decide(reversal.pasajero_id,requestId,{
+      estado:'autorizada',confirmada:true,autoridad:'Dueño ficticio',decision:'Plan aprobado para la prueba',
+      planId:plan.id,huella:plan.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos
+    },'admin');
+    await refinancing.apply(reversal.pasajero_id,requestId,{confirmada:true},'admin');
+    const revised=(await check()).contraste.resultados[0];
+    assert.deepEqual(revised.cobros.diferencias,[{
+      fila:2,estado:'imputacion_en_revision_anterior',cuota_archivo:'1',
+      imputaciones_base:[{numero:1,monto:'67500000',revision:1}]
+    },{
+      fila:3,estado:'imputacion_en_revision_anterior',cuota_archivo:'2',
+      imputaciones_base:[{numero:2,monto:'3500',revision:1}]
+    }]);
   } finally {
     await pool.close();
   }

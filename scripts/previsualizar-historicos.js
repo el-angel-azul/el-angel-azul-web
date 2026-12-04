@@ -353,7 +353,7 @@ function comparePayments(source,stored) {
     const index=remaining.get(id)?.findIndex(item=>item.estado===row.pago_estado && (row.cuota_asociada
       ? item.imputaciones.length===1 &&
         String(item.imputaciones[0].numero)===row.cuota_asociada && item.imputaciones[0].monto===amount
-      : item.imputaciones.length===0));
+      : item.imputaciones.length===0 && !item.imputaciones_anteriores.length));
     if (index>=0) take(id,index);
     else unmatched.push({row,id});
   }
@@ -367,6 +367,11 @@ function comparePayments(source,stored) {
     if(sameStatus<0) {
       differences.push({fila:row.fila,estado:'estado_del_cobro_distinto',
         estado_archivo:row.pago_estado,estado_base:match.estado});
+      continue;
+    }
+    if (!match.imputaciones.length && match.imputaciones_anteriores.length) {
+      differences.push({fila:row.fila,estado:'imputacion_en_revision_anterior',
+        cuota_archivo:row.cuota_asociada||null,imputaciones_base:match.imputaciones_anteriores});
       continue;
     }
     differences.push({fila:row.fila,estado:'imputacion_distinta',
@@ -469,13 +474,17 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join lateral (
       select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
         jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,
-          'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
+          'imputaciones',coalesce(imputadas.cuotas,'[]'::jsonb),
+          'imputaciones_anteriores',coalesce(imputadas.anteriores,'[]'::jsonb)) order by pm.fecha,pm.id) as movimientos
       from pagos_manuales pm
       left join lateral (
         select jsonb_agg(jsonb_build_object('numero',cuota.numero,'monto',i.monto_centavos::text)
-          order by cuota.numero) as cuotas
+          order by cuota.numero) filter(where cuota.cuenta_id=a.id) as cuotas,
+          jsonb_agg(jsonb_build_object('numero',cuota.numero,'monto',i.monto_centavos::text,'revision',origen.revision_cuenta)
+            order by origen.revision_cuenta,cuota.numero) filter(where cuota.cuenta_id<>a.id) as anteriores
         from imputaciones_pagos i join cuotas_pasajeros cuota on cuota.id=i.cuota_id
-        where i.pago_id=pm.id and cuota.cuenta_id=a.id
+        join cuentas_pasajeros origen on origen.id=cuota.cuenta_id and origen.pasajero_id=p.id
+        where i.pago_id=pm.id
       ) imputadas on true
       where pm.pasajero_id=p.id and pm.estado in ('confirmado','anulado') and pm.moneda=a.moneda
     ) cobros on true
