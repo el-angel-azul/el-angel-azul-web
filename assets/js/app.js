@@ -3230,6 +3230,8 @@
               <article><small>Duración de la sesión</small><strong data-system-field="sesion">—</strong></article>
               <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
+              <article><small>Observación automática de mora</small><strong data-system-field="observaciones-mora">—</strong>
+                <small data-system-field="intervalo-mora"></small><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
@@ -3258,7 +3260,7 @@
         const view = currentHashParams().get("vista");
         const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
           numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-system-field="calendario-mora"]',
-          integraciones:'[data-system-field="correo"]'};
+          integraciones:'[data-system-field="correo"]', automatizaciones:'[data-system-field="observaciones-mora"]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
         const target = selector && document.querySelector(selector);
         if (target?.matches("[data-admin-settings-accounts]")) {
@@ -3301,6 +3303,9 @@
           field("sesion",data.sesion_horas+" horas");
           field("cuentas",String(data.cuentas_habilitadas));
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
+          const observations=data.automatizaciones;
+          field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
+          field("intervalo-mora",observations?.observaciones_mora?`Cada ${observations.intervalo_mora_minutos} minutos`:"");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
           if (data.operacion) {
             const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados, contratos_con_calendario } = data.operacion;

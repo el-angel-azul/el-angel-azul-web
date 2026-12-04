@@ -105,7 +105,7 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
   ['Cuentas financieras'],
   ['Reglas de negocio', settings + '?vista=reglas', admin],
   ['Plantillas documentales'],
-  ['Automatizaciones'],
+  ['Automatizaciones', settings + '?vista=automatizaciones', admin],
   ['Integraciones', settings + '?vista=integraciones', admin],
   ['Importaciones'],
   ['Auditoría', settings + '?vista=auditoria', admin]

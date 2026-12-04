@@ -719,6 +719,24 @@ async function capture(page,name) {
     await contracts.getByText('INICIO-MIXTO',{exact:true}).waitFor();
     assert.doesNotMatch(await contracts.innerText(),/INICIO-TURISMO/);
   });
+  await caso('Automatizaciones muestra la configuración efectiva de las observaciones de mora',async()=>{
+    const previous=process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
+    delete process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
+    try {
+      await page.goto(base+'/admin/#/admin/configuracion?vista=automatizaciones');
+      const state=page.locator('[data-system-field="observaciones-mora"]');
+      await state.getByText('Desactivada',{exact:true}).waitFor();
+      process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
+      await page.getByRole('button',{name:'Actualizar estado'}).click();
+      await state.getByText('Configurada',{exact:true}).waitFor();
+      await page.getByText('Cada 15 minutos',{exact:true}).waitFor();
+      await page.getByRole('link',{name:'Consultar seguimiento de mora'}).click();
+      await page.getByRole('heading',{name:'Seguimiento de mora',exact:true}).waitFor();
+    } finally {
+      if(previous===undefined) delete process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
+      else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
+    }
+  });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);
     const p=await agent.newPage();await p.goto(base+'/#/admin/turismo');await p.locator('.admin-main').waitFor();

@@ -2010,7 +2010,11 @@ function createAppServer() {
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
           cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
           correo_configurado:email.correoConfigurado(),
-          firmas_configuradas:storage.storageConfigurado()
+          firmas_configuradas:storage.storageConfigurado(),
+          automatizaciones:{
+            observaciones_mora:POSTGRES_MIGRATION_ENABLED && studentAccounts.automaticDelinquencyHistory(),
+            intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000
+          }
         });
       }
       if (url.pathname==='/api/admin/auditoria' && req.method==='GET') {
@@ -2174,8 +2178,10 @@ function createAppServer() {
   });
 }
 
+const MORA_OBSERVATION_INTERVAL_MS=15*60*1000;
+
 function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION_ENABLED}={}) {
-  if (!databaseEnabled || process.env.EAA_MORA_HISTORIAL_AUTOMATICO !== "true") return;
+  if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory()) return;
   let running=false;
   let stopped=false;
   const run=async()=>{
@@ -2190,7 +2196,7 @@ function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION
       running=false;
     }
   };
-  const timer=setInterval(run,15*60*1000).unref();
+  const timer=setInterval(run,MORA_OBSERVATION_INTERVAL_MS).unref();
   server.once("close",()=>{stopped=true;clearInterval(timer);});
   void run();
 }
