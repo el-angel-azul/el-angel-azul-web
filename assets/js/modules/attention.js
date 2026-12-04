@@ -559,7 +559,8 @@
       `: '<p>Este contrato aún no tiene una regla de liberados.</p>'}
       ${f?`<p>${asignaciones.length} de ${f.cantidad} cupos asignados.</p>
         ${asignaciones.length?table(['Cupo','Pasajero','Referencia','Asignado por'],asignaciones.map(a=>`<tr>
-          <td>${a.cupo}</td><td><a href="${link('pasajeros',{id:a.pasajero_id})}">${esc(a.apellido)}, ${esc(a.nombre)}</a></td>
+          <td>${a.cupo}</td><td><a href="${link('pasajeros',{id:a.pasajero_id})}">${esc(a.apellido)}, ${esc(a.nombre)}</a>
+          <small><a href="${link('pasajeros',{id:a.pasajero_id,seccion:'cuenta'})}">Ver estado de cuenta<span class="sr-only"> de ${esc(a.nombre)} ${esc(a.apellido)}</span></a></small></td>
           <td>${esc(a.referencia)}</td><td>${esc(a.actor)} · ${date(a.asignada_en)}</td></tr>`)):''}
         ${editable&&candidatos.length?`<form data-benefit-assign class="admin-pasajeros-form">
           <label>Pasajero<select name="pasajeroId" required><option value="">Elegí un pasajero</option>

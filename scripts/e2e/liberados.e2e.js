@@ -81,7 +81,10 @@ async function run(){
     const readOnly=attention.locator('[data-group-benefits]');
     await readOnly.getByText('1 de 1 cupos asignados.',{exact:true}).waitFor();
     assert.equal(await readOnly.locator('form').count(),0);
-    await readOnly.getByRole('link',{name:/Lucía/}).click();
+    await readOnly.getByRole('link',{name:/Ver estado de cuenta de Lucía/}).click();
+    await attention.getByRole('heading',{name:'Chequera del pasajero'}).waitFor();
+    await attention.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();
+    await attention.getByRole('row').filter({hasText:'Cobro ficticio cuota 1'}).waitFor();
     await attention.getByText(/Liberado · cupo 1 del contrato 66727/).waitFor();
     assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,1);
     assert.deepEqual(errors,[]);

@@ -458,3 +458,10 @@ del cálculo confirmado. Si un registro anterior carece del conteo de
 pasajeros fuera de plan, se muestra «Sin datos». Chrome comprobó que
 reprogramar una salida cambia la proyección y conserva el cálculo, el cupo
 y la asignación. La evidencia queda en M-05.
+
+### Cuenta del pasajero con cupo liberado
+
+Atención puede abrir la chequera y los pagos de un pasajero desde su
+asignación en Liberados. Chrome comprobó el vínculo al cobro original
+y que la asignación conserva un único movimiento registrado. M-11
+sigue parcial hasta definir el tratamiento financiero del beneficio.
