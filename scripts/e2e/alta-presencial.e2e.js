@@ -257,7 +257,7 @@ async function run(){
     await formPage.getByRole('link',{name:'Completar mi ficha de adhesión'}).click();
     const form=formPage.locator('[data-ficha-adhesion-form]');
     const document='45996705';
-    const data=fixture({documento:document});
+    const data={...fixture({documento:document}),pasajeroNacimiento:'2015-03-14'};
     for(let step=1;step<=3;step++) {
       await formPage.getByText(new RegExp('Paso '+step+' de 4')).waitFor();
       for(const [name,value] of Object.entries(data)) {
@@ -267,7 +267,7 @@ async function run(){
         if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
         else await field.fill(String(value));
       }
-      for(const [name,value] of Object.entries({pasajeroNacimiento:'2015-03-14',responsableNacimiento:data.responsableNacimiento})) {
+      for(const [name,value] of Object.entries({pasajeroNacimiento:data.pasajeroNacimiento,responsableNacimiento:data.responsableNacimiento})) {
         const [year,month,day]=value.split('-');
         const group=form.locator(`[data-dob-group="${name}"]:visible`);
         if(!await group.count()) continue;
@@ -373,6 +373,16 @@ async function run(){
       assert.equal(new URLSearchParams(target.split('?')[1]).get('id'),approvedPassengerId);
     }
     assert.equal(await passengerTabs.getByRole('link',{name:'Acceso a Mi viaje'}).count(),0);
+    await passengerTabs.getByRole('link',{name:'Datos y tutor',exact:true}).click();
+    const personal=page.locator('section').filter({has:page.getByRole('heading',{name:'Datos personales',exact:true})});
+    await personal.getByText('DNI '+document,{exact:true}).waitFor();
+    const birthDate=new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeZone:'America/Argentina/Cordoba'})
+      .format(new Date(data.pasajeroNacimiento+'T12:00:00Z'));
+    await personal.getByText(birthDate,{exact:true}).waitFor();
+    const tutors=page.locator('section').filter({has:page.getByRole('heading',{name:'Tutores vinculados',exact:true})});
+    await tutors.getByText(data.responsableCuilCuit,{exact:true}).waitFor();
+    await tutors.getByText(data.responsableEmail,{exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Observaciones internas'}).waitFor();
     console.log('ok | El resumen y las pestañas conservan el mismo pasajero y sus permisos');
     await page.getByRole('link',{name:'Contrato e inscripción'}).click();
     await page.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
