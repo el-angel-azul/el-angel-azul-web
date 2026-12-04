@@ -275,3 +275,13 @@ mensual y el caso de un período vacío. Atención descarga el mismo recibo
 que Caja y el portal para el pasajero del circuito. Quedan 133
 funcionalidades verificadas, 21 implementadas sin verificar, 87 parciales
 y 10 faltantes. La matriz conserva sus 251 filas.
+
+### Exportación de estados de cuenta
+
+Se agregó CSV para la cartera filtrada, la cuenta grupal y la individual.
+Se probaron el período, los importes, los pagos visibles y el tratamiento
+del texto en las celdas. La exportación individual conserva el alcance
+de la vista, con cuotas y los últimos movimientos visibles; no incluye
+DNI, nombres de pasajeros ni documentación privada. Se reutiliza el
+exportador de Caja y su regresión pasó. La matriz queda en 134 verificadas,
+21 sin verificar, 86 parciales y 10 faltantes.

@@ -1,3 +1,5 @@
+import { csvMoney, csvText, downloadCsv } from './financial-csv.js';
+
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
 }[char]));
@@ -126,7 +128,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
     root.querySelector('[data-transfer-export]')?.addEventListener('click',()=>{
       const scope=[filters.get('desde')||'',filters.get('hasta')||'',
         unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];
-      downloadCashCsv('totales-transferencias-conciliadas.csv',[
+      downloadCsv('totales-transferencias-conciliadas.csv',[
         ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total'],
         ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos)])
       ]);
@@ -317,22 +319,6 @@ function closingDifferences(arqueos, corrections) {
 }
 
 const csvCurrency=value=>/^[A-Z]{3}$/.test(value)?value:'';
-const csvMoney=value=>amount(value).replaceAll('.','');
-const csvText=value=>{
-  const text=String(value??'');
-  return /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(text) ? "'"+text : text;
-};
-
-function downloadCashCsv(filename, sheet) {
-  const csv=sheet.map(row=>row.map(cell=>`"${String(cell).replaceAll('"','""')}"`).join(';')).join('\r\n');
-  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
-  const download=document.createElement('a');
-  download.href=url;
-  download.download=filename;
-  download.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
 function exportShift(session) {
   const {inicial,arqueo}=session;
   const rows=cashCurrencies(inicial,arqueo.esperado,arqueo).map(code=>[
@@ -341,7 +327,7 @@ function exportShift(session) {
     csvMoney(arqueo.contado[code]),csvMoney(arqueo.diferencia[code]),
     csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion)
   ]);
-  downloadCashCsv('arqueo-caja-'+session.id+'.csv',[
+  downloadCsv('arqueo-caja-'+session.id+'.csv',[
     ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre'],
     ...rows
   ]);
@@ -358,7 +344,7 @@ function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, correc
       .map(([type,value])=>[type,csvCurrency(row.moneda),'Efectivo',row.cierres,csvMoney(value)])),
     ...corrections.map(row=>['Anulaciones posteriores',csvCurrency(row.moneda),means[row.medio]||'Otro',row.cantidad,csvMoney(row.centavos)])
   ];
-  downloadCashCsv('resumen-cierres-caja.csv',[
+  downloadCsv('resumen-cierres-caja.csv',[
     ['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe','Unidad'],
     ...rows.map(row=>[...range,...row.slice(0,5),row[5]||''])
   ]);

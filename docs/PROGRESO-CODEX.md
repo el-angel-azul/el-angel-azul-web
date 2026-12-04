@@ -64,3 +64,10 @@ del período. Los documentos de Caja, Atención y Mi viaje corresponden al
 mismo cobro y contrato individual en el recorrido integrado. Pasaron
 358 pruebas Node y las suites dirigidas Cuentas y Alta presencial. Los
 requisitos H-05, H-13, H-14 y H-15 se verificaron localmente.
+
+### Exportación financiera H-17
+
+Atención exporta la cuenta grupal y el detalle individual con cuotas y
+pagos recientes. Cartera exporta los resultados del filtro vigente.
+Los tres CSV preservan los centavos y se verificaron en Chrome. El
+exportador compartido se reutiliza desde Caja y su suite pasó.

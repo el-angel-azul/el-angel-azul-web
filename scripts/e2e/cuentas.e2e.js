@@ -172,5 +172,36 @@ async function seed(context){
   assert.equal(await page.getByRole('searchbox').inputValue(),'');
   await page.getByText('0 resultados en esta página',{exact:true}).waitFor();
  });
+ await caso('Exporta la cartera filtrada y ambos estados de cuenta con importes exactos',async()=>{
+  async function exportCsv(button,filename) {
+   const requested=page.waitForEvent('download');
+   await page.getByRole('button',{name:button,exact:true}).click();
+   const download=await requested;
+   assert.equal(download.suggestedFilename(),filename);
+   const csv=fs.readFileSync(await download.path(),'utf8');
+   assert.equal(csv.charCodeAt(0),0xFEFF);
+   assert.doesNotMatch(csv,/45111222|González de Prueba/);
+   return csv;
+  }
+
+  const {rows:[passenger]}=await pool.query('select id,contrato_id from pasajeros where legacy_id=$1',[paxId]);
+  await pool.query("update colegios set nombre=$1 where nombre='Colegio de prueba cuentas'",['=1+1; "ficticio"']);
+  await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
+   informe:'cartera',q:'CUENTAS-UI-001',desde:`${testYear}-02-01`,hasta:`${testYear}-02-28`
+  }));
+  const portfolio=await exportCsv('Exportar cartera en CSV','cartera-estudiantil.csv');
+  assert.ok(portfolio.includes(`"CUENTAS-UI-001";"'=1+1; ""ficticio"""`));
+  assert.ok(portfolio.includes('"85,01";"0,00";"0,00";"85,01";"60,01"'));
+  assert.ok(portfolio.includes(`"${testYear}-02-01";"${testYear}-02-28"`));
+
+  await page.goto(base+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+passenger.contrato_id);
+  const group=await exportCsv('Exportar cuenta grupal en CSV','cuenta-grupal.csv');
+  assert.ok(group.includes('"CUENTAS-UI-001";"ARS";"1";"100,01";"15,00";"85,01";"0,00"'));
+  await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);
+  const individual=await exportCsv('Exportar cuenta individual en CSV','cuenta-individual.csv');
+  assert.ok(individual.includes('"100,01";"15,00";"85,01";"0,00";"0,00"'));
+  assert.ok(individual.includes('"15,00";"25,00";"Pendiente"'));
+  assert.ok(individual.includes('"Pago ficticio sin imputar";"ARS";"15,00";"Confirmado"'));
+ });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});

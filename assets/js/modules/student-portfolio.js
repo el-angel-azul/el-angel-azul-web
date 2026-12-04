@@ -1,3 +1,5 @@
+import { csvMoney, csvText, downloadCsv } from './financial-csv.js';
+
 const route='#/admin/pagos';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -51,6 +53,7 @@ export async function mountPortfolio(root,params) {
         <label>Hasta<input name="hasta" type="date" required value="${esc(data.hasta)}"></label>
         <button type="submit" class="admin-pasajeros-primary admin-filter-button">Filtrar</button>
       </form>
+      ${data.filas.length?'<button type="button" class="admin-secondary-action" data-export-portfolio>Exportar cartera en CSV</button>':''}
       <p>Cobros confirmados y próximas cuotas pendientes dentro del período. Los saldos, las cuotas vencidas y el total por vencer corresponden al ${esc(data.fecha)}.</p>
       ${data.filas.some(row=>BigInt(row.sin_imputar||0)>0n)?'<p>Los cobros sin imputar ya se descontaron del saldo actual. Las cuotas conservan su importe pendiente hasta que Caja asigne el cobro.</p>':''}
       ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cartera por contrato">
@@ -63,6 +66,15 @@ export async function mountPortfolio(root,params) {
       </table></div>` :'<p>No hay cuentas ni cobros para estos filtros.</p>'}
       ${monthlyForecast(data.proyeccionMensual||[])}
       <h2>Refinanciaciones, devoluciones y liberados</h2>${financialEvents(data.movimientos)}`;
+    root.querySelector('[data-export-portfolio]')?.addEventListener('click',()=>{
+      downloadCsv('cartera-estudiantil.csv',[
+        ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
+          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período'],
+        ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
+          csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
+          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney)])
+      ]);
+    });
     root.querySelector('form').onsubmit=event=>{
       event.preventDefault();
       const values=new URLSearchParams(new FormData(event.currentTarget));
