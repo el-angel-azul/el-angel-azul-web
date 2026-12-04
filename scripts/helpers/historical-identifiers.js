@@ -38,6 +38,38 @@ function validateHistoricalIdentifiers(source) {
   }
   return {entradas:source.entradas.length,individuales:individuals.size};
 }
+// review normal bloquea ficha/inscripción, referencias compartidas y persona
+// antes de assign(). Bloquear TODO el lote antes del primer contador evita
+// personaP2→contador / contador→personaP2 entre importación y aprobación.
+async function lockTargets(client,source) {
+  const sheets=source.entradas.filter(e=>e.individual).map(e=>e.individual.fichaId.toLowerCase()).sort();
+  if(sheets.length) {
+    const {rows}=await client.query(`select f.id from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
+      where f.id=any($1::uuid[]) order by f.id for update of f,i`,[sheets]);
+    if(rows.length!==sheets.length)throw fail();
+  }
+  const entries=[...source.entradas].sort((a,b)=>a.contratoCodigo.localeCompare(b.contratoCodigo)||a.dni.localeCompare(b.dni));
+  for(const e of entries) {
+    const {rows}=await client.query(`select c.id from contratos c join grupos g on g.id=c.grupo_id
+      join viajes v on v.id=c.viaje_id where c.codigo_contrato=$1 and g.id=$2 and v.id=$3
+      and g.viaje_id=v.id for share of c,g,v`,[e.contratoCodigo,e.grupoId,e.viajeId]);
+    if(rows.length!==1)throw fail();
+  }
+  const documents=[...new Set(entries.map(e=>e.dni))];
+  const {rows:people}=await client.query(`select id from personas where tipo_documento='DNI'
+    and numero_documento=any($1::text[]) order by id for update`,[documents]);
+  if(people.length!==documents.length)throw fail();
+  const passengers=[];
+  for(const e of entries) {
+    const {rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id
+      join contratos c on c.id=p.contrato_id where pe.tipo_documento='DNI'
+      and pe.numero_documento=$1 and c.codigo_contrato=$2`,[e.dni,e.contratoCodigo]);
+    if(rows.length!==1)throw fail();
+    passengers.push(rows[0].id);
+  }
+  const {rows}=await client.query('select id from pasajeros where id=any($1::uuid[]) order by id for update',[passengers.sort()]);
+  if(rows.length!==passengers.length)throw fail();
+}
 async function target(client,entry,{replay=false}={}) {
   const {rows}=await client.query(`select p.id as pasajero_id,p.persona_id,p.contrato_id,p.grupo_id,p.viaje_id,
     pe.tipo_documento,pe.numero_documento,pe.nombre,pe.apellido,pe.nacimiento::text,c.codigo_contrato,
@@ -45,7 +77,7 @@ async function target(client,entry,{replay=false}={}) {
     from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
     join grupos g on g.id=p.grupo_id join viajes v on v.id=p.viaje_id
     where pe.tipo_documento='DNI' and pe.numero_documento=$1 and c.codigo_contrato=$2
-      and v.categoria in ('estudiantil','mixto') for update of p,pe,c,g,v`,[entry.dni,entry.contratoCodigo]);
+      and v.categoria in ('estudiantil','mixto')`,[entry.dni,entry.contratoCodigo]);
   const p=rows[0];
   if(rows.length!==1||p.grupo_id!==entry.grupoId.toLowerCase()||p.viaje_id!==entry.viajeId.toLowerCase()||
     p.grupo_id!==p.contrato_grupo||p.viaje_id!==p.contrato_viaje||p.viaje_id!==p.grupo_viaje)throw fail();
@@ -54,7 +86,7 @@ async function target(client,entry,{replay=false}={}) {
       f.pasajero_nombre,f.pasajero_apellido,f.pasajero_nacimiento::text,
       i.id as inscripcion_id,i.persona_id,i.pasajero_id,i.contrato_id,i.grupo_id,i.viaje_id,i.estado
       from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
-      where f.id=$1 for update of f,i`,[entry.individual.fichaId]);
+      where f.id=$1`,[entry.individual.fichaId]);
     const f=fichas[0];
     if(!f||f.estado_revision!=='aprobada'||f.estado==='cancelada'||f.estado==='duplicada'||
       f.pasajero_tipo_documento!=='DNI'||f.pasajero_numero_documento!==entry.dni||f.persona_id!==p.persona_id||
@@ -107,6 +139,7 @@ async function applyHistoricalIdentifiers(client,source,{lote}={}) {
       if(e.individual)for(const key of ['individual:'+e.individual.numero,'ficha:'+e.individual.fichaId.toLowerCase()])keys.add(key);
     }
     for(const key of [...keys].sort())await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':'+key]);
+    await lockTargets(client,source);
     const {rows:prior}=await client.query(`select actor_username,detalle from eventos_administrativos
       where entidad=$1 and entidad_id=$2 and accion='aplicar' order by id`,[ACTOR,batchId(lote)]);
     if(prior.length) {

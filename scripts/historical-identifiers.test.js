@@ -126,6 +126,15 @@ test('conflictos de serie/ficha/propiedad y error tardío revierten el lote sin 
     try {
       await client.query('begin');await client.query("insert into config(clave,valor) values('prueba_numeracion_caller','conservar')");
       await assert.rejects(apply(client,bad,{lote:'rollback-tardio'}),{code:'EAA_HISTORICAL_IDENTIFIERS'});
+      await client.query("create function rechazo_numeracion_ficticia() returns trigger language plpgsql as $$ begin raise exception 'Fallo ficticio tardío' using errcode='23514'; end $$");
+      await client.query('create trigger rechazo_numeracion_ficticia before insert on contratos_individuales for each row execute function rechazo_numeracion_ficticia()');
+      let inserted=false;
+      await assert.rejects(apply(observe(client,[],async sql=>{if(sql.startsWith('insert into clientes_estudiantiles'))inserted=true;}),source,
+        {lote:'rollback-tardio'}),{code:'EAA_HISTORICAL_IDENTIFIERS'});
+      assert.equal(inserted,true,'el fallo debe ocurrir después de haber insertado el cliente');
+      assert.equal((await client.query('select count(*)::int as n from clientes_estudiantiles')).rows[0].n,0);
+      await client.query('drop trigger rechazo_numeracion_ficticia on contratos_individuales');
+      await client.query('drop function rechazo_numeracion_ficticia()');
       assert.equal((await client.query("select valor from config where clave='prueba_numeracion_caller'")).rows[0].valor,'conservar');
       await client.query('commit');
     }finally{client.release();}
@@ -181,4 +190,80 @@ test('PostgreSQL: mismo lote y número concurrente esperan sin duplicar ni avanz
     assert.equal((await pool.query('select count(*)::int as n from contratos_individuales')).rows[0].n,1);
     assert.deepEqual((await pool.query('select clave,siguiente::text from numeracion_estudiantil order by clave')).rows.map(r=>r.siguiente).sort(),['50','50000']);
   }finally{await pool.close();}
+});
+
+async function pendingForExistingPassenger(pool,source) {
+  const db=require('../lib/db');db.__test.setPool(pool);
+  const {rows:[p]}=await pool.query(`select p.id,p.persona_id,p.contrato_id,p.plan_pago_id,g.colegio_id,c.inscripcion_codigo
+    from pasajeros p join personas pe on pe.id=p.persona_id join grupos g on g.id=p.grupo_id
+    join contratos c on c.id=p.contrato_id where pe.numero_documento='00990070'`);
+  const pending=await db.insertFichaPublica({...require('./helpers/ficha-ficticia')({colegioId:p.colegio_id,
+    planPagoId:p.plan_pago_id,documento:'00990070'}),pasajeroNombre:'Pasajero ficticio',pasajeroApellido:'Ensayo reservado'},
+    await db.contextoInscripcion({codigo:p.inscripcion_codigo}));
+  return {...p,fichaId:pending.id,source:{...clone(source.entradas[0]),dni:'00990070',numeroCliente:'43001',
+    individual:{numero:'70027-08',correlativo:'8',fichaId:pending.id}}};
+}
+const observe=(client,codes,after)=>({query:async(sql,args)=>{
+  try {const result=await client.query(sql,args);await after?.(sql,result);return result;}
+  catch(error){codes.push(error.code);throw error;}
+},release(){}});
+
+test('PostgreSQL: lote de varios pasajeros no invierte persona→contador de assign normal',{skip:!native,timeout:30000},async()=>{
+  const pool=await createPool();let a,b,pending;
+  try {
+    const {source}=await seed(pool);await series(pool,source);const target=await pendingForExistingPassenger(pool,source);
+    delete source.entradas[0].individual;const second=clone(target.source);delete second.individual;source.entradas.push(second);
+    a=await pool.connect();b=await pool.connect();const codes=[];
+    const aPid=(await a.query('select pg_backend_pid() as pid')).rows[0].pid;
+    const bPid=(await b.query('select pg_backend_pid() as pid')).rows[0].pid;
+    await a.query('begin');await b.query('begin');
+    await b.query('select id from personas where id=$1 for update',[target.persona_id]);
+    pending=apply(observe(a,codes),source,{lote:'contra-assign-normal'}).then(value=>({value}),error=>({error}));
+    await waitBlocked(pool,aPid,bPid);
+    let normalError;
+    try {
+      await require('../lib/student-identifiers').assign(observe(b,codes),{id:target.fichaId,
+        contrato_id:target.contrato_id,persona_id:target.persona_id},target.id,'70027','admin');
+    }catch(error){normalError=error;}
+    await b.query('rollback');const result=await pending;
+    assert.deepEqual(codes.filter(code=>code==='40P01'),[],'no debe existir ciclo persona/contador');
+    assert.ifError(normalError);assert.ifError(result.error);await a.query('commit');
+    assert.equal(result.value.clientes_creados,2);
+    assert.equal((await pool.query('select count(*)::int as n from contratos_individuales')).rows[0].n,0);
+    assert.deepEqual((await pool.query('select siguiente::text from numeracion_estudiantil order by clave')).rows.map(r=>r.siguiente).sort(),['50','50000']);
+  }finally{
+    if(b)await b.query('rollback').catch(()=>{});if(pending)await pending;if(a)await a.query('rollback').catch(()=>{});
+    a?.release();b?.release();await pool.close();
+  }
+});
+
+test('PostgreSQL: review normal conserva orden ficha→referencias→persona frente al ensayo',{skip:!native,timeout:30000},async()=>{
+  const pool=await createPool();let a,b,pending,reviewing,releaseReview;
+  try {
+    const {source}=await seed(pool);await series(pool,source);const target=await pendingForExistingPassenger(pool,source);
+    source.entradas=[target.source];
+    const attention=require('../lib/attention'),db=require('../lib/db');const detail=await attention.ficha(target.fichaId);
+    a=await pool.connect();b=await pool.connect();const codes=[];
+    const aPid=(await a.query('select pg_backend_pid() as pid')).rows[0].pid;
+    const bPid=(await b.query('select pg_backend_pid() as pid')).rows[0].pid;
+    let locked;const lockedPromise=new Promise(resolve=>{locked=resolve;});
+    const gate=new Promise(resolve=>{releaseReview=resolve;});
+    const normal=observe(b,codes,async sql=>{if(sql.includes('for update of f,i')){locked();await gate;}});
+    db.__test.setPool({connect:async()=>normal});
+    reviewing=attention.review(target.fichaId,{estado:'aprobada',version:detail.version,familiaConfirmo:true,
+      planCondicionesVersion:detail.plan.version,planVersion:detail.plan.planVersion},'admin').then(value=>({value}),error=>({error}));
+    await lockedPromise;await a.query('begin');
+    pending=apply(observe(a,codes),source,{lote:'contra-review-normal'}).then(value=>({value}),error=>({error}));
+    await waitBlocked(pool,aPid,bPid);releaseReview();
+    const reviewed=await reviewing,result=await pending;
+    assert.deepEqual(codes.filter(code=>code==='40P01'),[],'no debe existir ciclo ficha/persona o ficha/contrato');
+    assert.equal(reviewed.error?.statusCode,409,'review rechaza el pasajero existente sin sobrescribirlo');
+    assert.equal(result.error?.code,'EAA_HISTORICAL_IDENTIFIERS','la ficha aún pendiente no se acepta como aprobada');
+    await a.query('rollback');db.__test.setPool(pool);
+    assert.equal((await pool.query('select estado_revision from fichas_adhesion where id=$1',[target.fichaId])).rows[0].estado_revision,'pendiente');
+    assert.equal((await pool.query('select count(*)::int as n from clientes_estudiantiles')).rows[0].n,0);
+  }finally{
+    releaseReview?.();if(reviewing)await reviewing;if(b)await b.query('rollback').catch(()=>{});
+    if(pending)await pending;if(a)await a.query('rollback').catch(()=>{});a?.release();b?.release();await pool.close();
+  }
 });
