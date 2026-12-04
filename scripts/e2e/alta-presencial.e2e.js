@@ -164,6 +164,10 @@ async function run(){
     assert.equal(forged.status(),401);
     await unauthenticated.close();
 
+    await page.goto(origin+'/admin/#/admin/atencion?'+new URLSearchParams({vista:'cuenta-grupal',id:created.contrato_id}));
+    const quotedPrice=page.getByText('Precio de la propuesta al registrar la firma',{exact:true}).locator('..');
+    await quotedPrice.getByText(new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(1488000.25),
+      {exact:true}).waitFor();
     await page.goto(origin+'/admin/#/admin/atencion?vista=alta');
     await page.getByRole('searchbox').fill('66727');
     const nextPage=context.waitForEvent('page');

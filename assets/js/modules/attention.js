@@ -204,6 +204,7 @@
           const signed=info.firmado;
           const signedBody=signed?`<p>Firmado el ${date(signed.fecha_firma)}. Registrado por ${esc(signed.registrado_por)}.</p>
             ${dl([['Colegio acordado',signed.datos.colegio],['Producto acordado',signed.datos.producto],['Temporada',signed.datos.temporada],['Vendedor',signed.datos.vendedor],
+              ...(signed.datos.precio_propuesta_centavos ? [['Precio de la propuesta al registrar la firma',money(signed.datos.precio_propuesta_centavos)]] : []),
               ['Salida acordada',date(signed.datos.fecha_salida)],['Regreso acordado',date(signed.datos.fecha_regreso)],
               ['Fecha límite de pago',date(signed.datos.fecha_limite_pago?.slice(0,10))],
               ...signed.datos.suscriptores.map((person,index)=>['Suscriptor '+(index+1),person.nombre])])}

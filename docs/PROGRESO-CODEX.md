@@ -691,3 +691,8 @@ propuesta ficticia previamente autorizada. La revisión original conservó
 sus condiciones y su autorización. Ventas pudo crear una segunda revisión
 con precio en centavos. La cuenta confirmada, su arqueo histórico y los
 demás datos de la prueba de actualización conservaron sus valores.
+
+La regresión general del commit `29b9bbc` pasó 369 pruebas sin omisiones,
+con los clústeres PostgreSQL temporales habilitados. La prueba de Alta
+presencial en Chrome verificó además que Atención puede consultar el
+importe registrado al firmar el contrato grupal del mismo escenario.
