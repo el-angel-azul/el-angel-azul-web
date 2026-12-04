@@ -14,7 +14,8 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 
 async function run(){
-  const pool=await crearPoolLocal();
+  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
+    ? await require('../helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
   const server=createAppServer();
   let browser;
@@ -210,6 +211,18 @@ async function run(){
     await refund.locator('[name=solicitudId]').selectOption({index:1});
     await refund.locator('[name=referencia]').fill('DEV-FICTICIA-01');
     await refund.getByRole('checkbox').check();
+    const refundEndpoint=origin+'/api/admin/caja/devoluciones';
+    let firstRefund;
+    await cashier.route(refundEndpoint,async route=>{
+      firstRefund=route.request().postDataJSON();
+      assert.equal((await route.fetch()).status(),200);
+      await route.abort();
+    },{times:1});
+    await refund.getByRole('button',{name:'Guardar devolución'}).click();
+    await refund.getByRole('alert').filter({hasText:/\S/}).waitFor();
+    assert.equal(await refund.locator('[name=referencia]').inputValue(),'DEV-FICTICIA-01');
+    assert.equal(await refund.locator('[name=solicitudId]').inputValue(),request.id);
+    assert.equal(await refund.getByRole('checkbox').isChecked(),true);
     await refund.getByRole('button',{name:'Guardar devolución'}).click();
     await desk.getByText(/DEV-FICTICIA-01.*agente4/).waitFor();
     await desk.getByRole('table',{name:'Efectivo del turno'}).getByRole('cell',{name:'50,00',exact:true}).waitFor();
@@ -220,6 +233,16 @@ async function run(){
     const {rows:[shift]}=await pool.query('select arqueo from caja_sesiones where cerrada_en is not null');
     assert.deepEqual(shift.arqueo.diferencia,{ARS:'0'});
     assert.equal(shift.arqueo.devoluciones[0].referencia,'DEV-FICTICIA-01');
+    const retry=await cashier.request.post(refundEndpoint,{headers:{Origin:origin},data:firstRefund});
+    assert.equal(retry.status(),200);
+    const conflicting=await cashier.request.post(refundEndpoint,{
+      headers:{Origin:origin},data:{...firstRefund,referencia:'DEV-FICTICIA-DISTINTA'}
+    });
+    assert.equal(conflicting.status(),409);
+    const {rows:[refundAudit]}=await pool.query(`select count(*)::int as cantidad from eventos_administrativos
+      where accion='registrar_devolucion' and detalle->>'solicitud_id'=$1`,[request.id]);
+    assert.equal(refundAudit.cantidad,1);
+    assert.equal(shift.arqueo.devoluciones.length,1);
     const closed=desk.locator('[data-cash-closed]').first();
     await closed.locator(':scope > summary').click();
     await closed.getByText(/Caja abierta el .* por agente4/).waitFor();

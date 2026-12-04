@@ -942,7 +942,7 @@ Configuración muestra en Roles y permisos las categorías disponibles por perfi
 
 ### Reintentos independientes en Caja
 
-La apertura y cada egreso conservan identificadores independientes. El identificador de un egreso se reutiliza al reintentar en el mismo turno y se renueva al confirmar. Chrome simuló la pérdida de respuesta al registrar un retiro y al cerrar, comprobó que los formularios conservaron sus datos y verificó un solo retiro y un solo evento de cierre en la base ficticia. P-19 sigue parcial para las demás automatizaciones.
+La apertura y cada egreso conservan identificadores independientes. El identificador de un egreso se reutiliza al reintentar en el mismo turno y se renueva al confirmar. Chrome simuló la pérdida de respuesta al registrar un retiro y al cerrar, comprobó que los formularios conservaron sus datos y verificó un solo retiro y un solo evento de cierre en la base ficticia. La prueba de devolución perdió la respuesta inicial y comprobó el reintento desde el formulario y después del cierre. PostgreSQL temporal conservó una sola devolución y un evento, y rechazó la referencia distinta con 409. P-19 sigue parcial para las demás automatizaciones.
 
 ### Recordatorios vencidos en Inicio estudiantil
 
