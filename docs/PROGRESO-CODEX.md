@@ -849,3 +849,9 @@ los formatos históricos y el PostgreSQL temporal habilitados. La
 automatización de Caja sigue a la espera de elegir entre el resumen
 diario para Administración y un aviso interno por turno sin cerrar, o
 definir otra tarea. El arqueo permanece a cargo del cajero.
+
+La restauración con PostgreSQL temporal preservó la asignación de perfil
+y la versión de la cuenta administrativa ficticia. Al quitar la asignación
+en la copia, recuperó su perfil configurado en el servidor y el origen
+conservó su perfil anterior. Pasaron las dos pruebas de restauración y
+migración.

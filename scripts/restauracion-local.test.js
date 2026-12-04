@@ -11,6 +11,7 @@ const ledger=require('../lib/payments-ledger');
 const cash=require('../lib/cash-register');
 const medical=require('../lib/medical-record');
 const attention=require('../lib/attention');
+const adminUsers=require('../lib/admin-users');
 const {todayInCordoba}=require('../lib/student-delinquency');
 const {generate}=require('../lib/payment-receipt');
 
@@ -71,8 +72,18 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
       await attention.addNote('pasajeros',pasajeroId,note,'admin');
     }
     await attention.completeReminder(completedNote.id,'admin');
+    const configuredUser={usuario:'agente2',nombre:'Caja ficticia',perfil:'caja',configurada:true};
+    const assignedUser=await adminUsers.save('agente2',{
+      nombre:'Agente ficticio de respaldo',activo:true,perfil:'vendedor',version:null
+    },configuredUser,'admin');
     restaurado=native?origen.restoreCopy():await crearPoolLocal({copia:await origen.copiaLocal()});
     db.__test.setPool(restaurado);
+    assert.deepEqual(await adminUsers.read('agente2',configuredUser),assignedUser.cuenta);
+    const restoredUser=await adminUsers.save('agente2',{
+      nombre:assignedUser.cuenta.nombre,activo:true,perfil:null,version:assignedUser.cuenta.version
+    },configuredUser,'admin');
+    assert.equal(restoredUser.cuenta.perfil,'caja');
+    assert.deepEqual(await adminUsers.read('agente2',configuredUser,origen),assignedUser.cuenta);
     assert.deepEqual(await accounts.summary(pasajeroId,'2027-07-10'),cuenta);
     const pending=await attention.reminders(new URLSearchParams());
     const completed=await attention.reminders(new URLSearchParams({estado:'realizados'}));
