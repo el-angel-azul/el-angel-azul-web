@@ -1099,8 +1099,8 @@ const MAX_FICHA_BODY_BYTES = 400_000;
 // Genera el PDF y envía el correo de una ficha ya guardada. Nunca lanza: el
 // resultado queda en fichas_adhesion.email_estado para verlo en el admin.
 // El PDF espera la firma como data URL: si está en Storage se descarga acá.
-async function conFirmaEmbebida(fila) {
-  const bytes = await storage.bytesFirma(fila.firma_data_url);
+async function conFirmaEmbebida(fila,signatureReader=storage) {
+  const bytes = await signatureReader.bytesFirma(fila.firma_data_url);
   fila.firma_data_url = bytes ? `data:image/png;base64,${bytes.toString("base64")}` : "";
   return fila;
 }
@@ -1112,7 +1112,7 @@ function conFirmaPorUrl(filas) {
   ));
 }
 
-async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false } = {}) {
+async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false, signatureReader=storage } = {}) {
   try {
     if (!email.correoConfigurado()) {
       await db.setFichaEmailResultado(id, { estado: "sin_configurar", reenvio });
@@ -1120,7 +1120,7 @@ async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false } = {})
     }
     const [fila] = await db.listFichasAdmin(id);
     if (!fila) return;
-    await conFirmaEmbebida(fila);
+    await conFirmaEmbebida(fila,signatureReader);
     const pdf = await fichaPdf.generarPdfFicha(fila);
     await email.enviarCorreoFicha(fila, pdf, idempotencyKey ? { idempotencyKey } : {});
     await db.setFichaEmailResultado(id, { estado: "enviado", reenvio });
@@ -1158,7 +1158,7 @@ async function recuperarCorreosPendientes() {
   }
 }
 
-async function handlePublicFicha(req, res) {
+async function handlePublicFicha(req, res,signatureReader=storage) {
   if (requireSameOrigin(req, res)) return;
   const ip = clientIp(req);
   if (fichaSubmitRateLimited(ip)) {
@@ -1245,7 +1245,7 @@ async function handlePublicFicha(req, res) {
     emailDestino: email.enmascararEmail(validacion.datos.responsableEmail),
     emailEstado: email.correoConfigurado() ? "pendiente" : "sin_configurar"
   });
-  setImmediate(() => procesarCorreoFicha(guardada.id));
+  setImmediate(() => procesarCorreoFicha(guardada.id,undefined,{signatureReader}));
 }
 
 async function handlePublicFichaTutor(req, res) {
@@ -1272,7 +1272,7 @@ async function handlePublicFichaTutor(req, res) {
 
 // /api/admin/fichas/:id/pdf y /api/admin/fichas/:id/reenviar-correo.
 // Devuelve false si la ruta no es de este handler.
-async function handleAdminFicha(req, res, url) {
+async function handleAdminFicha(req, res, url,signatureReader=storage) {
   const match = /^\/api\/admin\/fichas\/([^/]+)\/(pdf|reenviar-correo|firma)$/.exec(url.pathname);
   if (!match) return false;
   if (!currentAdminSession(req)) {
@@ -1290,7 +1290,7 @@ async function handleAdminFicha(req, res, url) {
       json(res, 404, { ok: false, error: "Ficha no encontrada." });
       return true;
     }
-    const pdf = await fichaPdf.generarPdfFicha(await conFirmaEmbebida(fila));
+    const pdf = await fichaPdf.generarPdfFicha(await conFirmaEmbebida(fila,signatureReader));
     res.writeHead(200, {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${fichaPdf.nombreArchivoPdf(fila)}"`,
@@ -1302,7 +1302,7 @@ async function handleAdminFicha(req, res, url) {
   }
   if (accion === "firma" && req.method === "GET") {
     const [fila] = await db.listFichasAdmin(id);
-    const bytes = fila && await storage.bytesFirma(fila.firma_data_url);
+    const bytes = fila && await signatureReader.bytesFirma(fila.firma_data_url);
     if (!bytes) {
       json(res, 404, { ok: false, error: "Firma no encontrada." });
       return true;
@@ -1320,7 +1320,7 @@ async function handleAdminFicha(req, res, url) {
           const [fila]=await db.listFichasAdmin(id);
           if(!fila) throw Object.assign(new Error('Ficha no encontrada.'),{statusCode:404});
           if(!enabled) return {hash:null};
-          await conFirmaEmbebida(fila);
+          await conFirmaEmbebida(fila,signatureReader);
           const pdf=await fichaPdf.generarPdfFicha(fila);
           const hash=crypto.createHash('sha256').update(JSON.stringify(email.armarCorreoFicha(fila,pdf))).digest('hex');
           return {fila,pdf,hash};
@@ -1575,7 +1575,7 @@ function portalCookie(token,req) {
   const age=token?passengerPortal.SESSION_SECONDS:0;
   return `${passengerPortal.COOKIE}=${token}; HttpOnly; ${isHttpsRequest(req)?"Secure; ":""}SameSite=Strict; Path=/api/portal; Max-Age=${age}`;
 }
-async function handlePassengerPortal(req,res,url) {
+async function handlePassengerPortal(req,res,url,signatureReader=storage) {
   if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"El portal privado todavía no está habilitado."});
   const adminRoute = url.pathname.startsWith("/api/admin/portal/");
   const admin = adminRoute ? currentAdminSession(req) : null;
@@ -1621,7 +1621,7 @@ async function handlePassengerPortal(req,res,url) {
       if(resource[2]==="pagos")return json(res,200,{ok:true,pagos:await passengerPortal.payments(identity,resource[1])});
       const id=await passengerPortal.fichaId(identity,resource[1]);const [row]=await db.listFichasAdmin(id);
       if(!row)return json(res,404,{ok:false,error:"Ficha no encontrada."});
-      const pdf=await fichaPdf.generarPdfFicha(await conFirmaEmbebida(row));
+      const pdf=await fichaPdf.generarPdfFicha(await conFirmaEmbebida(row,signatureReader));
       res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="${fichaPdf.nombreArchivoPdf(row)}"`,"Cache-Control":"no-store",...securityHeaders(req)});return res.end(Buffer.from(pdf));
     }
     return json(res,405,{ok:false,error:"Método no permitido"});
@@ -2054,7 +2054,13 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
 }
 
 function createAppServer({localBundleStorage}={}) {
-  if(process.env.NODE_ENV!=='test') localBundleStorage=undefined;
+  const local=process.env.NODE_ENV==='test';
+  if(!local) localBundleStorage=undefined;
+  // Un reader por instancia: otra demo no reemplaza sus objetos privados y
+  // una firma ausente en local nunca intenta consultar un servicio real.
+  const signatureReader=local?storage.createLocalSignatureReader(
+    require('./scripts/helpers/local-bundle').isMemoryStorage(localBundleStorage)?localBundleStorage.forBucket('fichas'):null
+  ):storage;
   const server = http.createServer(async (req, res) => {
     res.req = req;
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
@@ -2327,13 +2333,13 @@ function createAppServer({localBundleStorage}={}) {
         return json(res,200,{ok:true,contrato:await enrollment.configure(id,body,session.user)});
       }
       if (url.pathname === "/api/admin/academico" || url.pathname.startsWith("/api/admin/academico/")) return await handleAcademic(req,res,url);
-      if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/admin/portal/")) return await handlePassengerPortal(req,res,url);
+      if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/admin/portal/")) return await handlePassengerPortal(req,res,url,signatureReader);
       if (url.pathname.startsWith("/api/admin/finanzas/")) return await handleStudentAccounts(req,res,url);
       if (url.pathname === "/api/admin/caja/turismo" || url.pathname.startsWith("/api/admin/caja/turismo/")) return await handleAdminPayments(req, res, url);
       if (url.pathname === "/api/admin/caja" || url.pathname.startsWith("/api/admin/caja/")) return await handleCashRegister(req, res, url);
       if (url.pathname === "/api/admin/pagos" || url.pathname.startsWith("/api/admin/pagos/")) return await handleAdminPayments(req, res, url);
       if (url.pathname.startsWith("/api/admin/fichas/")) {
-        if (await handleAdminFicha(req, res, url)) return;
+        if (await handleAdminFicha(req, res, url,signatureReader)) return;
       }
       if (url.pathname.startsWith("/api/admin/")) return await handleAdminAuth(req, res, url);
       if (url.pathname === "/api/public/colegios" && req.method === "GET") {
@@ -2351,7 +2357,7 @@ function createAppServer({localBundleStorage}={}) {
         });
         return json(res, 200, { ok: true, contrato: contexto.contrato, planes: contexto.planes, estado: contexto.estado, seleccion: contexto.seleccion });
       }
-      if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res);
+      if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res,signatureReader);
       if (url.pathname === "/api/public/fichas-tutor" && req.method === "POST") return await handlePublicFichaTutor(req, res);
       if (url.pathname === "/api/google-sheets") return await handleSheets(req, res, url);
       return staticFile(req, res, url);
