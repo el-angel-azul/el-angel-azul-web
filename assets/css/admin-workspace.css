@@ -1189,3 +1189,14 @@ body[data-app-entry="admin"] [data-historical-import] input { width:100%; min-wi
 body[data-app-entry="admin"] [data-historical-import] input[type="file"] { min-height:44px; padding:6px 8px; }
 body[data-app-entry="admin"] [data-historical-import] input::file-selector-button { min-height:30px; padding:4px 10px; border:0; border-radius:6px; color:var(--admin-blue,#123f6b); background:#e9f2fb; font:inherit; margin-right:8px; cursor:pointer; }
 body[data-app-entry="admin"] [data-historical-import] :is(p,li) { max-width:75ch; }
+
+/* La matriz informativa conserva sus seis perfiles dentro de su propio scroll. */
+body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-matrix] .admin-pasajeros-table {
+  min-width: 960px;
+}
+body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-matrix] .admin-pasajeros-table :is(th, td) {
+  overflow-wrap: normal;
+}
+body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-matrix] tbody th {
+  min-width: 220px;
+}

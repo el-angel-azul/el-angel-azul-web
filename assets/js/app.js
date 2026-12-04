@@ -3409,6 +3409,9 @@
             await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
           }
           if (settingsView === "perfiles" && adminNavigation) {
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=1");
+            if(!system.isConnected) return;
+            users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
               const units = adminNavigation.availableUnits(role);
               const links = units.map(unit => {
