@@ -3231,7 +3231,7 @@
               <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
-              <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong></article>
+              <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
               <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a></article>
@@ -3307,6 +3307,7 @@
             field("numeracion-grupal",numeracion_grupal
               ? numeracion_grupal.ocupado ? `Código ${numeracion_grupal.siguiente} ya en uso` : `Próximo código: ${numeracion_grupal.siguiente}`
               : "Pendiente de configuración");
+            field("paso-numeracion-grupal",numeracion_grupal?`Incremento: ${numeracion_grupal.paso}`:"");
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);

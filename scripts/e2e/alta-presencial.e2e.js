@@ -52,12 +52,12 @@ async function run(){
       expectedVersions:{[automaticContract.id]:null}});
     assert.equal(withoutSeries.ok,false);
     assert.match(withoutSeries.error,/serie de contratos grupales/);
-    await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',66727)");
+    await pool.query("insert into numeracion_estudiantil(clave,siguiente,paso) values ('contrato_grupal',66727,100)");
     await save('CONTRATOS',automaticContract);
     const sequentialIds=['prueba-serie-1','prueba-serie-2'];
     await Promise.all(sequentialIds.map(id=>save('CONTRATOS',{...automaticContract,id,estado:'Borrador'})));
     const {rows:numberedContracts}=await pool.query('select legacy_id,codigo_contrato from contratos where legacy_id=any($1) order by codigo_contrato',[sequentialIds]);
-    assert.deepEqual(numberedContracts.map(row=>row.codigo_contrato),['66728','66729']);
+    assert.deepEqual(numberedContracts.map(row=>row.codigo_contrato),['66827','66927']);
     for(const row of numberedContracts) {
       const stored=(await db.listContratosAdmin()).find(contract=>contract.id===row.legacy_id);
       await post('/api/google-sheets',{sheet:'CONTRATOS',deleteIds:[stored.id],
@@ -847,7 +847,7 @@ async function run(){
     const numberEditor=legacyPage.getByRole('dialog',{name:'Editar contrato'});
     await numberEditor.getByRole('checkbox',{name:'Usar la numeración automática'}).check();
     await numberEditor.getByRole('button',{name:'Guardar cambios'}).click();
-    await draftRow.getByText('66730',{exact:true}).waitFor();
+    await draftRow.getByText('67027',{exact:true}).waitFor();
     const collisionId='prueba-codigo-historico-ocupado';
     const writeContract=async row=>{
       const response=await adminContext.request.post(origin+'/api/google-sheets',{headers:{Origin:origin},data:{
@@ -855,15 +855,16 @@ async function run(){
       }});
       return response.json();
     };
-    assert.equal((await writeContract({id:collisionId,grupo_id:'demo-vcp-grupo',codigo_contrato:'66731',estado:'Borrador'})).ok,true);
+    assert.equal((await writeContract({id:collisionId,grupo_id:'demo-vcp-grupo',codigo_contrato:'67127',estado:'Borrador'})).ok,true);
     const collision=await writeContract({...automaticContract,id:'prueba-colision-serie'});
     assert.equal(collision.ok,false);
     assert.match(collision.error,/próximo número de la serie ya está en uso/);
     const {rows:[series]}=await pool.query("select siguiente::text from numeracion_estudiantil where clave='contrato_grupal'");
-    assert.equal(series.siguiente,'66731');
-    assert.equal((await pool.query("select count(*)::int as n from contratos where codigo_contrato='66731'")).rows[0].n,1);
+    assert.equal(series.siguiente,'67127');
+    assert.equal((await pool.query("select count(*)::int as n from contratos where codigo_contrato='67127'")).rows[0].n,1);
     await legacyPage.goto(origin+'/admin/#/admin/configuracion?vista=numeraciones');
-    await legacyPage.locator('[data-system-field="numeracion-grupal"]').getByText('Código 66731 ya en uso',{exact:true}).waitFor();
+    await legacyPage.locator('[data-system-field="numeracion-grupal"]').getByText('Código 67127 ya en uso',{exact:true}).waitFor();
+    await legacyPage.getByText('Incremento: 100',{exact:true}).waitFor();
     await adminContext.close();
     console.log('ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje');
     console.log(`5/5 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);

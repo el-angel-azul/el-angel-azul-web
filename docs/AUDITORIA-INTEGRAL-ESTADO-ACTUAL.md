@@ -38,7 +38,7 @@ La web pública, el panel y el portal comparten un backend Node y una base Postg
 
 | Documento | Disponibilidad y revisión | Información incorporada o pendiente |
 |---|---|---|
-| Contrato Belgrano 51826, Excel numeración y Excel de cuenta grupal | Originales sin localizar bajo los nombres buscados | Sin contraste de cláusulas, último correlativo ni saldo grupal original. |
+| Contrato Belgrano 51826, Excel numeración y Excel de cuenta grupal | Originales localizados en una carpeta de trabajo del 04/12 | Numeración y cuenta revisadas en lectura. Falta cotejar cláusulas del PDF y movimientos contra un respaldo autorizado. |
 | Ejemplo de chequera | Se ubicaron el generador y pruebas del repo, sin identificar el original | Layout y reglas históricas pendientes de comparación. |
 | Word de cancelación | Sin localizar bajo los nombres buscados | Sin verificación de retenciones ni plazos contractuales. |
 | Fotos del proceso manuscrito, ficha de adhesión y captura del sistema previo | Sin original de trabajo confirmado en esta revisión | La conversación contiene fotos de ficha médica, con alcance distinto. Sin atribuir reglas de adhesión a esas fotos. |
@@ -1062,3 +1062,12 @@ Inicio de Atención presenta hasta cinco suspensiones próximas cuando la cola f
 ### Regresión de respaldo y migraciones
 
 La restauración con PostgreSQL temporal conservó ARS y USD por separado, la cotización original con seis decimales, la acreditación de la transferencia y el arqueo. También se actualizó una copia ficticia desde 0051 hasta 0069 y se comprobaron los datos previos y la protección por fila de las tablas nuevas verificadas. Q-15 sigue parcial hasta verificar un respaldo operativo.
+
+
+### Originales de numeración y estado de cuenta Belgrano
+
+Se leyeron los Excel originales de la carpeta de trabajo del 04/12 sin modificarlos ni incorporarlos al repositorio.
+
+- **Numeración.** Las 16 hojas, de 2013 a 2028, tienen 1.574 filas numeradas y 1.569 códigos distintos. Los cinco códigos repetidos aparecen en 2023, 2024, 2025 y 2026 y requieren revisión. El código grupal 51826 aparece una vez en 2026. Las series recientes suben de cien en cien y conservan el sufijo de la hoja. Los rangos observados son 50126–55826 para 2026, 60127–67327 para 2027 y 70128–71728 para 2028. El máximo de una hoja describe el archivo. Queda por confirmar cuál es la serie vigente y su próximo número.
+- **Cuenta grupal 51826.** Hay 33 contratos individuales distintos. Sumando las filas de detalle, el importe contratado es 41.216.822,00, los pagos 34.058.456,00 y la deuda total 7.158.366,00. Cada fila cumple importe menos pagos igual a deuda. La deuda vencida suma 5.573.986,00 y la columna de cuotas vencidas suma 132. La fila de totales del archivo figura en cero en las columnas monetarias, por lo que se usó el detalle. Faltan los movimientos individuales para contrastar fechas, medios y anulaciones.
+- **Migración local 0070.** Agrega un incremento configurable a la serie grupal. Los correlativos de cliente y contrato individual conservan el paso uno. El circuito ficticio comprueba que dos altas simultáneas con paso cien conservan el sufijo y que una colisión mantiene el próximo número intacto. La actualización de una copia desde 0051 comprueba que una serie existente conserva su valor y recibe paso uno por defecto. D-04 y la conciliación de saldos operativos siguen pendientes.

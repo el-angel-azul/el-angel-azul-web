@@ -1902,7 +1902,7 @@ function createAppServer() {
               (select count(*)::int from caja_sesiones where cerrada_en is not null) as cierres,
               (select count(*)::int from contratos_estudiantiles) as contratos_activos,
               exists(select 1 from numeracion_estudiantil where clave='cliente') as numeracion_clientes,
-              (select jsonb_build_object('siguiente',n.siguiente::text,'ocupado',
+              (select jsonb_build_object('siguiente',n.siguiente::text,'paso',n.paso,'ocupado',
                 exists(select 1 from contratos c where c.codigo_contrato=n.siguiente::text))
                 from numeracion_estudiantil n where n.clave='contrato_grupal') as numeracion_grupal,
               (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados,
