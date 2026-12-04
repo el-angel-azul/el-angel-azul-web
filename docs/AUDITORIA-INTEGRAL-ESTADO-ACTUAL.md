@@ -1394,3 +1394,12 @@ cuando falla el lote. Se integró el cambio de la rama de diagnósticos.
 Pasaron cinco pruebas con datos ficticios. Verificaron el rechazo del
 segundo pasajero con reversión del lote, la conservación del respaldo de
 origen y del destino preexistente, y un informe sin valores de las celdas.
+
+### Extractos bancarios en una copia histórica
+
+Se integró el cotejo de cuenta, referencia de extracto, fecha, moneda e
+importe acreditado. Los formatos anteriores conservan compatibilidad.
+La comparación de referencias sigue el criterio de Caja. Pasaron 37
+pruebas locales, incluidas la duplicación de extracto con reversión del
+lote, la transferencia anulada y la restauración de la copia. Los
+extractos y respaldos operativos autorizados siguen pendientes.
