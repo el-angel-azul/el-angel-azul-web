@@ -12,13 +12,30 @@ async function crearPostgresLocal({hasta=Infinity}={}) {
   const run=(command,args)=>execFileSync(pg(command),args,{stdio:['ignore','pipe','pipe'],timeout:30000});
   let started=false,pool;
   const restoredPools=[];
-  async function close() {
-    try {
-      await Promise.all([pool?.end(),...restoredPools.map(restored=>restored.end())]);
-    } finally {
-      if (started) run('pg_ctl',['-D',data,'-m','fast','-w','stop']);
-      rmSync(workspace,{recursive:true,force:true});
-    }
+  const connectedClients=new Set();
+  let closing;
+  function trackPool(candidate) {
+    // Pool.end() puede resolver al quitar sus clientes internos, antes del
+    // evento Client.end. Esperar el cierre real antes de detener PostgreSQL.
+    candidate.on('connect',client=>{
+      const ended=new Promise(resolve=>client.once('end',resolve));
+      connectedClients.add(ended);
+      void ended.then(()=>connectedClients.delete(ended));
+    });
+    return candidate;
+  }
+  function close() {
+    if(closing) return closing;
+    closing=(async()=>{
+      try {
+        await Promise.all([pool?.end(),...restoredPools.map(restored=>restored.end())]);
+        await Promise.all([...connectedClients]);
+      } finally {
+        if (started) run('pg_ctl',['-D',data,'-m','fast','-w','stop']);
+        rmSync(workspace,{recursive:true,force:true});
+      }
+    })();
+    return closing;
   }
 
   try {
@@ -26,7 +43,7 @@ async function crearPostgresLocal({hasta=Infinity}={}) {
     run('pg_ctl',['-D',data,'-l',join(workspace,'postgres.log'),'-o',
       `-c listen_addresses='' -p 5432 -k ${workspace}`,'-w','start']);
     started=true;
-    pool=new Pool({host:workspace,port:5432,user:'eaa_test',database:'postgres',max:8});
+    pool=trackPool(new Pool({host:workspace,port:5432,user:'eaa_test',database:'postgres',max:8}));
     await pool.query(`create schema storage;
       create table storage.buckets (id text primary key, name text, public boolean,
         file_size_limit bigint, allowed_mime_types text[])`);
@@ -47,7 +64,7 @@ async function crearPostgresLocal({hasta=Infinity}={}) {
       run('pg_dump',[...endpoint,'--format=custom','--file',file,'postgres']);
       run('createdb',[...endpoint,'--template=template0',database]);
       run('pg_restore',[...endpoint,'--exit-on-error','--dbname',database,file]);
-      const restored=new Pool({host:workspace,port:5432,user:'eaa_test',database,max:8});
+      const restored=trackPool(new Pool({host:workspace,port:5432,user:'eaa_test',database,max:8}));
       restoredPools.push(restored);
       return restored;
     }
