@@ -45,7 +45,8 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   const proposal = seller.locator('[data-proposal]');
   await proposal.locator('[name=vigenteHasta]').fill(day);
   await proposal.locator('[name=alcance]').fill('Viaje ficticio a Villa Carlos Paz.');
-  const proposedTerms='Precio por pasajero definido por Ventas para esta prueba: ARS 1.488.000,00.';
+  const proposedTerms='Condiciones comerciales ficticias.';
+  await proposal.getByLabel('Precio por pasajero (ARS)').fill('1488000,25');
   await proposal.locator('[name=condiciones]').fill(proposedTerms);
   const proposalPath=url=>url.pathname.endsWith('/propuestas');
   const dropConfirmation=async route=>{
@@ -58,13 +59,14 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await proposal.getByRole('alert').getByText(/No recibimos la confirmación/).waitFor();
   assert.equal(await proposal.locator('[name=alcance]').inputValue(),'Viaje ficticio a Villa Carlos Paz.');
   assert.equal(await proposal.locator('[name=condiciones]').inputValue(),proposedTerms);
+  assert.equal(await proposal.getByLabel('Precio por pasajero (ARS)').inputValue(),'1488000,25');
   await seller.unroute(proposalPath,dropConfirmation);
   await proposal.getByRole('button', { name: 'Guardar versión' }).click();
   await seller.locator('[data-commercial-print]').getByText(/Pendiente de autorización/).waitFor();
   assert.equal(await seller.getByRole('button', { name: 'Imprimir propuesta' }).count(), 0);
   const proposalUrl = seller.url();
-  assert.deepEqual((await pool.query('select condiciones,creada_por from propuestas_comerciales')).rows,
-    [{condiciones:proposedTerms,creada_por:'agente3'}]);
+  assert.deepEqual((await pool.query('select condiciones,creada_por,precio_pasajero_centavos::text from propuestas_comerciales')).rows,
+    [{condiciones:proposedTerms,creada_por:'agente3',precio_pasajero_centavos:'148800025'}]);
 
   const admin = await openSession('admin', adminPassword);
   await admin.goto(opportunityUrl);
@@ -77,6 +79,7 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await seller.reload();
   await seller.getByRole('button', { name: 'Imprimir propuesta' }).waitFor();
   await seller.locator('[data-commercial-print]').getByText(proposedTerms,{exact:true}).waitFor();
+  await seller.getByText('Precio por pasajero · ARS 1488000,25',{exact:true}).waitFor();
   console.log('ok | Administración autoriza la propuesta y Ventas puede imprimirla');
 
   await seller.getByRole('link', { name: 'Volver a la oportunidad' }).click();

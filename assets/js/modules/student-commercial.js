@@ -1,3 +1,5 @@
+import { csvMoney } from './financial-csv.js';
+
 const api='/api/admin/comercial';
 const route='#/admin/comercial';
 const states={contacto:'Contacto',reunion:'Reunión',propuesta:'Propuesta',ganada:'Ganada',perdida:'Perdida',asignacion:'Asignación'};
@@ -73,6 +75,7 @@ function proposalSection(opportunity,rows,canAuthorize) {
       <form data-proposal class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
         <label>Título<input name="titulo" value="${escape(latest?.titulo||opportunity.titulo)}" required minlength="3" maxlength="120"></label>
         <label>Vigente hasta<input type="date" name="vigenteHasta" value="${escape(latest?.vigente_hasta)}" required></label>
+        <label>Precio por pasajero (ARS)<input name="precioPasajero" inputmode="decimal" value="${escape(latest?.precio_pasajero_centavos ? csvMoney(latest.precio_pasajero_centavos) : '')}" maxlength="12"></label>
         <label class="admin-payment-wide">Viaje y servicios<textarea name="alcance" rows="4" required minlength="3" maxlength="4000">${escape(latest?.alcance)}</textarea></label>
         <label class="admin-payment-wide">Condiciones comerciales<textarea name="condiciones" rows="4" required minlength="3" maxlength="4000">${escape(latest?.condiciones)}</textarea></label>
         <div><button type="submit" class="admin-pasajeros-primary">Guardar versión</button></div>
@@ -143,6 +146,7 @@ export async function mountCommercial(root,renderShell) {
           <p>Versión ${proposal.revision} · ${escape(proposalStatus(proposal,propuestas[0]))}</p>
           <p>Vigente hasta el ${escape(proposal.vigente_hasta.split('-').reverse().join('/'))}.</p>
           <h2>Viaje y servicios</h2><p class="at-commercial-text">${escape(proposal.alcance)}</p>
+          ${proposal.precio_pasajero_centavos ? `<p>Precio por pasajero · ARS ${escape(csvMoney(proposal.precio_pasajero_centavos))}</p>` : ''}
           <h2>Condiciones comerciales</h2><p class="at-commercial-text">${escape(proposal.condiciones)}</p>
           ${proposal.autorizada_en?`<p>Autorizada el ${escape(date(proposal.autorizada_en))}</p>`:''}
         </article>
