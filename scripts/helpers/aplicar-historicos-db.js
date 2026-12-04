@@ -1,6 +1,7 @@
 // Aplica una plantilla conciliable únicamente al pool de una copia PGlite local.
 const {createHash}=require('node:crypto');
-const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourceAccreditation}=require('../previsualizar-historicos');
+const {isDeepStrictEqual}=require('node:util');
+const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourceAccreditation,sourceHistoricalPlan}=require('../previsualizar-historicos');
 
 const ACTOR='importacion_historica_local';
 const MEDIOS=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
@@ -20,7 +21,7 @@ function stableId(lote,type,row) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
 }
 
-function validateSource(tables,{crearPasajeros=false}={}) {
+function validateSource(tables,{crearPasajeros=false,crearPlanesHistoricos=false}={}) {
   if(!tables||['PASAJEROS','VIAJES_GRUPOS','CUOTAS','PAGOS'].some(name=>!Array.isArray(tables[name]))) {
     throw rejection('La aplicación requiere las cuatro tablas de la plantilla histórica.',null,400);
   }
@@ -32,6 +33,13 @@ function validateSource(tables,{crearPasajeros=false}={}) {
   }
   for(const row of tables.PASAJEROS) {
     if(row.pasajero_tipo_doc.toUpperCase()!=='DNI') throw rejection('Esta aplicación local requiere tipo de documento DNI.',row,400);
+    if(row.plan_historico) {
+      if(!crearPlanesHistoricos) throw rejection('Los planes históricos requieren habilitar explícitamente su creación local.',row,400);
+      if(!sourceHistoricalPlan(row)||!row.total_personalizado||IDENTITY_FIELDS.some(field=>row[field])) {
+        throw rejection('El plan histórico requiere metadatos y total explícitos, sin datos de alta de identidad.',row,400);
+      }
+      historicalSchedule(row,tables);
+    }
     if(IDENTITY_FIELDS.some(field=>row[field])) {
       if(!crearPasajeros) throw rejection('Los datos de alta requieren habilitar explícitamente la creación local de pasajeros.',row,400);
       if(!validName(row.pasajero_nombre)||
@@ -68,6 +76,71 @@ function validateSource(tables,{crearPasajeros=false}={}) {
 
 function validName(value) {
   return typeof value==='string'&&value.length>=1&&value.length<=180&&value===value.trim()&&!/[\u0000-\u001f\u007f]/.test(value);
+}
+
+function historicalSchedule(row,tables) {
+  const metadata=sourceHistoricalPlan(row);
+  const quotas=tables.CUOTAS.filter(quota=>key(quota)===key(row))
+    .sort((a,b)=>Number(a.cuota_numero)-Number(b.cuota_numero));
+  if(!quotas.length||quotas.length>24||quotas.some((quota,index)=>quota.cuota_numero!==String(index+1)||!quota.cuota_concepto)) {
+    throw rejection('El plan histórico requiere de una a veinticuatro cuotas consecutivas con concepto explícito.',row,400);
+  }
+  const decimal=value=>value.replace(',','.');
+  const amountText=value=>`${value/100n}.${String(value%100n).padStart(2,'0')}`;
+  try {
+    return require('../../lib/student-accounts').schedule({moneda:metadata.moneda,total:decimal(row.total_personalizado),
+      condiciones:metadata.condiciones,cuotas:quotas.map(quota=>({concepto:quota.cuota_concepto,
+        monto:decimal(quota.cuota_monto),vencimiento:normalizedDate(quota.cuota_vencimiento),
+        ...(quota.cuota_segundo_vencimiento?{segundoVencimiento:normalizedDate(quota.cuota_segundo_vencimiento),
+          recargoSegundo:amountText(cents(quota.cuota_segundo_importe)-cents(quota.cuota_monto))}:{})}))},quotas.length);
+  } catch {throw rejection('Las condiciones y el cronograma del plan histórico requieren revisión.',row,400);}
+}
+
+async function prepareHistoricalPlan(client,row,tables,lote,{soloLectura=false}={}) {
+  if(!row.plan_historico) return null;
+  const metadata=sourceHistoricalPlan(row),schedule=historicalSchedule(row,tables);
+  const planId=stableId(lote,'plan_historico',row);
+  if(soloLectura) {
+    const {rows}=await client.query(`select p.plan_pago_id,p.grupo_id,p.viaje_id,c.grupo_id as contrato_grupo,
+      c.viaje_id as contrato_viaje,g.viaje_id as grupo_viaje,g.legacy_id as grupo_codigo,v.legacy_id as viaje_codigo,
+      a.plan_id,a.plan_version,a.plan_nombre,a.total_centavos::text,a.moneda,a.cronograma,a.condiciones
+      from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
+      join grupos g on g.id=p.grupo_id join viajes v on v.id=p.viaje_id
+      join cuentas_pasajeros a on a.pasajero_id=p.id
+      join planes_pago historico on historico.id=a.plan_id and historico.contrato_id=c.id
+      where c.codigo_contrato=$1 and pe.tipo_documento='DNI' and pe.numero_documento=$2 and a.plan_id=$3`,
+      [row.contrato_codigo,row.pasajero_dni,planId]);
+    const stored=rows[0];
+    if(rows.length!==1||stored.plan_pago_id!==planId||stored.grupo_id!==stored.contrato_grupo||
+      stored.viaje_id!==stored.contrato_viaje||stored.grupo_viaje!==stored.viaje_id||
+      ![stored.grupo_id,stored.grupo_codigo].includes(row.grupo_codigo)||
+      ![stored.viaje_id,stored.viaje_codigo].includes(row.viaje_codigo)||stored.plan_version!==metadata.version||
+      stored.plan_nombre!==metadata.nombre||stored.total_centavos!==String(schedule.total)||
+      stored.moneda!==metadata.moneda||stored.condiciones!==schedule.conditions||
+      !isDeepStrictEqual(stored.cronograma,schedule.rows)) {
+      throw rejection('El plan histórico o sus vínculos difieren del snapshot del lote.',row);
+    }
+    return null;
+  }
+  const passenger=await resolvePassenger(client,row);
+  if(passenger.plan_pago_id!==metadata.plan_actual_id) {
+    throw rejection('El plan asignado difiere del plan actual informado en la fuente histórica.',row);
+  }
+  if(!(await client.query('select id from planes_pago where id=$1 and contrato_id=$2',
+    [passenger.plan_pago_id,passenger.contrato_id])).rows.length) {
+    throw rejection('El plan actual no pertenece al contrato del pasajero.',row);
+  }
+  // El trigger de cuentas valida el plan activo; solo este plan nuevo se
+  // habilita dentro de la transacción y se inactiva antes de publicarla.
+  await client.query(`insert into planes_pago(id,contrato_id,nombre,cuotas,activo)
+    values($1,$2,$3,$4,true)`,[planId,passenger.contrato_id,metadata.nombre,schedule.rows.length]);
+  await client.query(`insert into condiciones_planes(plan_id,version,moneda,total_centavos,cronograma,condiciones,actor_username)
+    values($1,$2,'ARS',$3,$4::jsonb,$5,$6)`,[planId,metadata.version,String(schedule.total),JSON.stringify(schedule.rows),schedule.conditions,ACTOR]);
+  await client.query('update pasajeros set plan_pago_id=$2 where id=$1',[passenger.id,planId]);
+  await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
+    values('condiciones_plan',$1,'configurar',$2,$3::jsonb)`,[planId,ACTOR,JSON.stringify({origen:ACTOR,
+      version:metadata.version,total_centavos:String(schedule.total),cronograma:schedule.rows,condiciones:schedule.conditions})]);
+  return {plan_id:planId,fuente:metadata.fuente,referencia:metadata.referencia,version:metadata.version};
 }
 
 async function ensurePassenger(client,row,lote,{soloLectura=false}={}) {
@@ -185,8 +258,9 @@ async function assertContrast(client,tables) {
   }
 }
 
-async function applyHistoricalTables(pool,tables,{lote,huella,crearPasajeros=false}={}) {
-  if(typeof crearPasajeros!=='boolean') throw rejection('La creación local necesita una opción explícita válida.',null,400);
+async function applyHistoricalTables(pool,tables,{lote,huella,crearPasajeros=false,crearPlanesHistoricos=false}={}) {
+  if(typeof crearPasajeros!=='boolean'||typeof crearPlanesHistoricos!=='boolean') throw rejection('La creación local necesita una opción explícita válida.',null,400);
+  if(crearPasajeros&&crearPlanesHistoricos) throw rejection('Las altas de pasajeros y los planes históricos requieren ensayos separados.',null,400);
   if(typeof pool?.copiaLocal!=='function'||typeof pool.connect!=='function') {
     throw rejection('La aplicación requiere una copia PGlite local.',null,400);
   }
@@ -203,21 +277,38 @@ async function applyHistoricalTables(pool,tables,{lote,huella,crearPasajeros=fal
       where entidad=$1 and entidad_id=$2 and accion='aplicar' order by id limit 1`,[ACTOR,batchId]);
     if(prior) {
       if(prior.detalle.huella!==huella) throw rejection('El lote ya corresponde a otra fuente normalizada.');
-      validateSource(tables,{crearPasajeros});
+      validateSource(tables,{crearPasajeros,crearPlanesHistoricos});
       if(crearPasajeros) for(const row of tables.PASAJEROS) {
         await ensurePassenger(client,row,lote,{soloLectura:true});
+      }
+      if(crearPlanesHistoricos) for(const row of tables.PASAJEROS) {
+        if(row.plan_historico) {
+          const metadata=sourceHistoricalPlan(row),planId=stableId(lote,'plan_historico',row);
+          const stored=prior.detalle.planes_historicos?.find(plan=>plan.plan_id===planId);
+          if(!isDeepStrictEqual(stored,{plan_id:planId,fuente:metadata.fuente,
+            referencia:metadata.referencia,version:metadata.version})) {
+            throw rejection('La referencia documental del plan histórico difiere del lote.',row);
+          }
+        }
+        await prepareHistoricalPlan(client,row,tables,lote,{soloLectura:true});
       }
       await assertContrast(client,tables);
       await client.query('COMMIT');
       return {...prior.detalle.resumen,reaplicado:true};
     }
-    validateSource(tables,{crearPasajeros});
+    validateSource(tables,{crearPasajeros,crearPlanesHistoricos});
     const summary={cuentas:0,cuotas:0,cobros:0,imputaciones:0};
     if(crearPasajeros) Object.assign(summary,{personas_creadas:0,vinculos_creados:0});
+    if(crearPlanesHistoricos) summary.planes_historicos_creados=0;
+    const historicalPlans=[];
     const paymentSummary={acreditaciones:0,anulados:0};
     const quotaIds=new Map(),passengers=new Map();
     for(const row of tables.PASAJEROS) {
       sourceRow=row;
+      if(crearPlanesHistoricos) {
+        const prepared=await prepareHistoricalPlan(client,row,tables,lote);
+        if(prepared) {historicalPlans.push(prepared);summary.planes_historicos_creados++;}
+      }
       if(crearPasajeros) {
         const created=await ensurePassenger(client,row,lote);
         summary.personas_creadas+=created.personas_creadas;
@@ -274,8 +365,10 @@ async function applyHistoricalTables(pool,tables,{lote,huella,crearPasajeros=fal
       }
     }
     await assertContrast(client,tables);
+    for(const plan of historicalPlans) await client.query('update planes_pago set activo=false where id=$1',[plan.plan_id]);
     await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
-      values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella,resumen:summary,resumen_cobros:paymentSummary})]);
+      values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella,resumen:summary,resumen_cobros:paymentSummary,
+        ...(historicalPlans.length?{planes_historicos:historicalPlans}:{})})]);
     await client.query('COMMIT');
     return {...summary,reaplicado:false};
   } catch(error) {

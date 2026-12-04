@@ -20,10 +20,29 @@ const paymentReferenceHeader='pago_referencia';
 const previousRevisionHeader='cuota_revision_anterior';
 const allocationHeader='pago_imputaciones';
 const secondHeaders=['cuota_segundo_vencimiento','cuota_segundo_importe'];
+const historicalPlanHeader='plan_historico';
+const quotaConceptHeader='cuota_concepto';
 
 const key=(...parts)=>JSON.stringify(parts);
 const passengerKey=row=>key(row.contrato_codigo,row.pasajero_dni);
 const groupKey=row=>key(row.viaje_codigo,row.grupo_codigo);
+function sourceHistoricalPlan(row) {
+  if(!row[historicalPlanHeader]) return null;
+  if(typeof row[historicalPlanHeader]!=='string'||row[historicalPlanHeader].length>20000) return false;
+  let plan;
+  try {plan=JSON.parse(row[historicalPlanHeader]);} catch {return false;}
+  const fields=['nombre','version','moneda','condiciones','fuente','referencia','plan_actual_id'];
+  if(!plan||typeof plan!=='object'||Array.isArray(plan)||Object.keys(plan).length!==fields.length||
+    fields.some(field=>!Object.hasOwn(plan,field))||plan.moneda!=='ARS'||
+    !Number.isSafeInteger(plan.version)||plan.version<1||plan.version>2147483647||
+    typeof plan.condiciones!=='string'||plan.condiciones.length>10000||plan.condiciones!==plan.condiciones.trim()||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(plan.plan_actual_id||'')) return false;
+  for(const [field,max] of [['nombre',180],['fuente',200],['referencia',1000]]) {
+    const value=plan[field];
+    if(typeof value!=='string'||value.length<2||value.length>max||value!==value.trim()||/[\u0000-\u001f\u007f]/.test(value)) return false;
+  }
+  return plan;
+}
 const paymentMedium=value=>value.toLowerCase().replace(/\s+/g,'_');
 const cents=value=>{
   if(!/^\d{1,13}([.,]\d{1,2})?$/.test(value)) return null;
@@ -246,7 +265,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?[...numberHeaders,...identityHeaders]:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
+  const optional=(name==='PASAJEROS'?[...numberHeaders,...identityHeaders,historicalPlanHeader]:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader,quotaConceptHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -327,6 +346,7 @@ function previewTables(tables) {
     row=>row.contrato_codigo&&row.pasajero_dni&&/^[1-9]\d*$/.test(row.cuota_numero));
   const balances=new Map();
   for(const [id,row] of passengers) {
+    if(row[historicalPlanHeader]&&!sourceHistoricalPlan(row)) flag(row,'Metadatos de plan histórico incompletos o inválidos');
     const group=groups.get(groupKey(row));
     if(!group) flag(row,'Viaje y grupo sin vínculo inequívoco');
     const contractTotal=cents(row.total_personalizado||group?.total_viaje||'');
@@ -790,6 +810,8 @@ function templateWorkbook(xlsx) {
     ['Usá fechas de Excel, AAAA-MM-DD o DD/MM/AAAA.'],
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
     ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
+    ['Plan histórico local opcional: --crear-planes-historicos requiere pasajero existente sin cuenta. plan_historico es JSON con nombre, version entera, moneda ARS, condiciones, fuente, referencia y plan_actual_id explícitos. Completá total_personalizado y cuota_concepto en cada cuota.'],
+    ['Se crea un plan separado que queda inactivo. El plan previo se conserva. No reconstruye revisiones anteriores ni se combina con --crear-pasajeros. Fuente y referencia no aparecen en los informes agregados.'],
     ['Alta local opcional: usá --crear-pasajeros y completá pasajero_nombre, pasajero_apellido si corresponde, pasajero_estado=activo, plan_id existente y pasajero_numeracion=sin_numeracion. No genera números comerciales ni cambia identidades existentes. Dejá contrato_individual y numero_cliente vacíos.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
     ['PAGOS: pago_imputaciones admite una lista JSON explícita con cuota_numero, monto decimal en texto y revision_anterior opcional. Dejá cuota_asociada y cuota_revision_anterior vacías al usarla.'],
@@ -809,7 +831,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:[...numberHeaders,...identityHeaders],PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader,quotaConceptHeader],PASAJEROS:[...numberHeaders,...identityHeaders,historicalPlanHeader],PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
@@ -1030,5 +1052,5 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
+module.exports={sourceHistoricalPlan,preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
   normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,templateWorkbook,previewRoster,contrastRoster,previewGroupedStatement};

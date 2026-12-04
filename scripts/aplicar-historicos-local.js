@@ -9,7 +9,7 @@ const {readHistoricalInput,readTables,previewTables}=require('./previsualizar-hi
 
 const localError=message=>Object.assign(new Error(message),{code:'EAA_HISTORICAL_IMPORT'});
 
-const usage='Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/aplicar-historicos-local.js archivo.xlsx|archivo.xls|directorio_csv --copia origen.tar.gz --lote ID --salida nueva.tar.gz [--informe nuevo.json] [--crear-pasajeros]';
+const usage='Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/aplicar-historicos-local.js archivo.xlsx|archivo.xls|directorio_csv --copia origen.tar.gz --lote ID --salida nueva.tar.gz [--informe nuevo.json] [--crear-pasajeros] [--crear-planes-historicos]';
 
 function argumentsFor(argv) {
   const [source,...args]=argv;
@@ -17,7 +17,7 @@ function argumentsFor(argv) {
   const allowed=new Set(['--copia','--lote','--salida','--informe']);
   for(let index=0;index<args.length;index++) {
     const flag=args[index];
-    if(flag==='--crear-pasajeros') {
+    if(['--crear-pasajeros','--crear-planes-historicos'].includes(flag)) {
       if(flags.has(flag)) throw new Error(usage);
       flags.set(flag,true);continue;
     }
@@ -28,7 +28,7 @@ function argumentsFor(argv) {
   if(!source||source.startsWith('--')||!flags.get('--copia')||!flags.get('--salida')||
      !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(flags.get('--lote')||'')) throw new Error(usage);
   return {source,backup:flags.get('--copia'),lote:flags.get('--lote'),
-    output:flags.get('--salida'),report:flags.get('--informe'),crearPasajeros:flags.get('--crear-pasajeros')===true};
+    output:flags.get('--salida'),report:flags.get('--informe'),crearPasajeros:flags.get('--crear-pasajeros')===true,crearPlanesHistoricos:flags.get('--crear-planes-historicos')===true};
 }
 
 function insideSourceDirectory(source,destination) {
@@ -103,7 +103,7 @@ async function runLocalImport(options,xlsx) {
   let result,snapshot;
   try {
     const {applyHistoricalTables}=require('./helpers/aplicar-historicos-db');
-    const summary=await applyHistoricalTables(pool,tables,{lote:options.lote,huella,crearPasajeros:options.crearPasajeros===true});
+    const summary=await applyHistoricalTables(pool,tables,{lote:options.lote,huella,crearPasajeros:options.crearPasajeros===true,crearPlanesHistoricos:options.crearPlanesHistoricos===true});
     result={ok:true,estado:'aplicado_local',...summary};
     snapshot=Buffer.from(await (await pool.copiaLocal()).arrayBuffer());
   } finally {await pool.close();}
