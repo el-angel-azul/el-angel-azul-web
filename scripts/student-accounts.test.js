@@ -104,6 +104,18 @@ test('cobros actualizan saldo; imputación manual es idempotente y no acepta otr
  assert.deepEqual(reversed.cuotas[0].proyeccion_segundo_vencimiento,opening.cuotas[0].proyeccion_segundo_vencimiento);
  assert.equal(data.cuotas[0].proyeccion_segundo_vencimiento,undefined);
 
+ const simulation='/api/admin/finanzas/pasajeros/pax-cuenta/simular-segundo-vencimiento';
+ assert.equal((await request(simulation+'?fecha=2027-01-20',null,null)).status,401);
+ assert.equal((await request(simulation+'?fecha=2027-02-30')).status,400);
+ for(const [date,extra,total] of [['2027-01-19','0','4000'],['2027-01-20','750','4750']]){
+  const response=await request(simulation+'?fecha='+date);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).cuotas,[{
+   numero:1,segundo_vencimiento:'2027-01-20',pendiente_base_centavos:'4000',
+   recargo_proyectado_centavos:extra,pendiente_proyectado_centavos:total
+  }]);
+ }
+ assert.deepEqual(await summary(),data);
 });
 test('un saldo a favor se distingue de deuda; concurrencia no imputa dos veces el mismo importe disponible',async()=>{
  const p=await payment('pax-cuenta','120');let data=await summary();assert.equal(data.saldo_centavos,'0');assert.equal(data.saldo_favor_centavos,'1999');

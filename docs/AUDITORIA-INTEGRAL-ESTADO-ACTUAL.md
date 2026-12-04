@@ -146,16 +146,16 @@ El mapa representa relaciones operativas principales. La nulabilidad y las clave
 |---|---|---|
 | P0 condicional | Si el contrato exige cobrar el segundo importe, la deuda base puede quedar subestimada. | `lib/student-accounts.js:92–99`. Confirmar devengamiento e implementar un único asiento idempotente con pruebas multirol. |
 | P0 de verificación | Esquema, políticas y restauración remota sin cotejar. | Error de permisos de Supabase. Conseguir inspección autorizada de metadatos y ensayo de restauración en copia ficticia. |
-| P1 | Circuito de anulación en Caja no terminó en navegador. | `scripts/e2e/caja.e2e.js:171`. Reproducir y distinguir selector obsoleto de bloqueo real con captura y respuesta de API. |
+| Verificado en local | Anulación en Caja y conservación del historial. | La suite de Caja y la regresión del grupo ficticio verificaron cobros, reversión y arqueo. |
 | P1 | Suspensión y pérdida contractual ambiguas. | 0028, 0050 y reglas informadas. Confirmar ambas transiciones con Gerencia y probar deuda, reserva y viaje. |
-| P1 | El resumen filtrado de Operaciones devolvió cero celdas en el escenario esperado. | La suite falla en `scripts/e2e/operaciones.e2e.js:60`. Reproducir el filtro con carga terminada y cotejar el agregado antes de habilitar el control previo. |
+| Verificado en local | Resumen filtrado de Operaciones y cierre del viaje. | La suite de Operaciones verificó el resumen por destino y colegio. La prueba integral llegó al cierre del mismo contingente. |
 | P2 | Alta guiada y Configuración tienen pruebas desalineadas con el recorrido visible. | Selectores de plan y “Consultar auditoría” en las suites. Rehacer las comprobaciones a través del menú y validar la ruta efectiva. |
 | P2 | Histórico, cierres operativos y secciones de configuración incompletos. | Matriz Q/N/A y pendientes sin ruta. Validar fuentes originales y construir los tramos faltantes una vez confirmados. |
 | P3 | Rendimiento de navegación sin línea base autenticada. | Solo muestra inicial HTTP. Medir latencias por pantalla y solicitudes repetidas con datos ficticios comparables. |
 
 ## 14. Funciones faltantes
 
-La [matriz](AUDITORIA-MATRIZ.md) registra una fila por requisito. Abarca el cierre integral de viajes, las pantallas de Configuración sin ruta, Consultas y reporte de Reservas en Tradicional, la pérdida del plan según contrato, la incorporación histórica y automatizaciones que requieren reglas y pruebas adicionales.
+La [matriz](AUDITORIA-MATRIZ.md) registra una fila por requisito. Los cinco requisitos sin implementar son reapertura autorizada de Caja, pérdida del precio congelado, pérdida de reserva, automatización de recargos y automatización de Caja. Los requisitos parciales siguen detallados en la matriz. El cierre integral de viajes, Consultas y el reporte de Reservas cuentan con pruebas locales registradas en esta auditoría.
 
 ## 15. Plan de finalización
 
@@ -1362,3 +1362,104 @@ http://localhost:59133/admin/#/admin/configuracion?vista=usuarios
 
 La rama de entrega local es agustin/paralelo-etapa2. La matriz mantiene los
 251 requisitos originales, con 209 verificados, 37 parciales y 5 faltantes.
+
+En Auditoría, Administración puede consultar la cuenta, el operador y
+si se actualizó el nombre o cambió la habilitación. Chrome verificó la
+deshabilitación y la reactivación, sin mostrar el nombre editado en el
+resumen de auditoría. La asignación de perfiles conserva el origen
+acordado en la configuración del servidor.
+
+### Recuperación de correos de adhesión
+
+La prueba local de recuperación de correo confirmó que un error automático tardío conserva el envío confirmado y que un reenvío manual conserva su propio resultado. Pasaron siete pruebas con PGlite y un proveedor simulado.
+
+La recuperación al iniciar recorre los pendientes recientes en lotes de
+25. La prueba de persistencia verificó que dos fichas con la misma fecha
+se recorren sin repetir ni omitir filas. La ventana y los estados de
+recuperación siguen cubiertos por las siete pruebas locales de correo.
+
+La prueba del recuperador completo simuló 27 fichas. Un error en la
+última ficha del primer lote no interrumpió el segundo lote. El proveedor
+simulado recibió una clave estable por ficha, en el orden esperado.
+Pasaron las ocho pruebas del correo.
+
+### Regresión del grupo ficticio con la recuperación de correo integrada
+
+Chrome y PGlite aprobaron los cinco casos de la suite de alta presencial
+en 01f129e. Se repitieron la propuesta y el contrato, el anticipo, la
+imputación, el arqueo, la transferencia, la refinanciación, la baja con
+devolución, la asignación de un liberado y el cierre del mismo viaje.
+El portal conservó el acceso del tutor a su documentación y comprobante.
+
+Las tres suites de navegador de mora, bajas y refinanciación aprobaron
+sobre a0de137 con datos ficticios. Verificaron la nota presencial de
+Atención con autor, el circuito de autorización y devolución en Caja, y
+la renovación de la autorización de refinanciación tras un nuevo cobro.
+
+La regresión general con puertos locales aprobó 394 pruebas y omitió
+nueve optativas de formatos históricos y actualización de PostgreSQL.
+La prueba HTTP adicional del segundo vencimiento pasó con las 14 pruebas
+de cuentas. Verificó el cambio de importe proyectado en la fecha exacta,
+la validación de fechas y la sesión obligatoria. Después de anular el
+cobro, la simulación conservó intacta la respuesta de la cuenta.
+
+### Regresión optativa de importaciones y migraciones
+
+Se ejecutaron las nueve pruebas omitidas de la regresión general junto
+con las demás pruebas de sus tres archivos. Pasaron las 26 pruebas con
+hojas ficticias, PGlite y PostgreSQL temporal. Los formatos XLS, XLSX y
+CSV dieron la misma conciliación. La copia restaurada conservó chequera,
+comprobantes, arqueo y ficha médica. También pasó la actualización desde
+0051 con datos preexistentes. La conciliación con un respaldo operativo
+autorizado sigue pendiente.
+
+Chrome aprobó también los 18 casos de Cuentas en la rama integrada. Desde
+Pagos, Administración puede abrir la cuenta y simular antes o en la
+segunda fecha. Se cotejó el resultado con la cuota saldada y después de
+anular el cobro. La suite verificó además los CSV de cartera y estados
+individual y grupal, y el cronograma a 320, 390 y 1440 píxeles.
+
+### Arqueos históricos incompletos
+
+El resumen de Caja tolera campos históricos con formato incompatible.
+La pantalla y el CSV conservan el turno y muestran la ausencia de datos,
+sin convertirla en cero. La prueba HTTP pasó con PostgreSQL temporal y
+Chrome aprobó los 12 casos de Caja con PGlite, incluido ese cierre.
+
+PostgreSQL temporal verificó un arqueo con diferencia ausente en pesos y
+un faltante de 25 centavos en dólares. El reporte avisó que había un cierre
+incompleto y conservó el faltante válido en su moneda.
+
+### Aprobación mientras se actualiza el estado del correo
+
+La regresión en PostgreSQL temporal reprodujo un 409 al aprobar una ficha
+si se actualizaba el estado del correo después de abrirla. La versión de
+revisión ahora se calcula sobre los datos de la ficha y su inscripción,
+sin los campos de entrega ni la marca de actualización general de la
+ficha. La prueba modificó el estado de entrega entre lectura y aprobación.
+También se verificó que dos operadores con la misma versión sigan sin
+poder sobrescribir sus revisiones. Pasaron las 23 pruebas de Atención.
+
+La regresión completa en 1d77e26 aprobó 404 pruebas sin fallos ni
+omisiones, con XLSX y PostgreSQL temporal habilitados. Chrome con
+PostgreSQL temporal aprobó también los cinco casos del grupo ficticio
+hasta el cierre del viaje.
+
+El reporte también detecta una moneda esperada que no figura en el
+desglose de diferencias. La prueba HTTP en PostgreSQL temporal verificó el
+aviso y la conservación del faltante válido en otra moneda.
+
+La aplicación histórica en copia local ahora guarda un informe de rechazo
+cuando falla el lote. Se integró el cambio de la rama de diagnósticos.
+Pasaron cinco pruebas con datos ficticios. Verificaron el rechazo del
+segundo pasajero con reversión del lote, la conservación del respaldo de
+origen y del destino preexistente, y un informe sin valores de las celdas.
+
+### Extractos bancarios en una copia histórica
+
+Se integró el cotejo de cuenta, referencia de extracto, fecha, moneda e
+importe acreditado. Los formatos anteriores conservan compatibilidad.
+La comparación de referencias sigue el criterio de Caja. Pasaron 37
+pruebas locales, incluidas la duplicación de extracto con reversión del
+lote, la transferencia anulada y la restauración de la copia. Los
+extractos y respaldos operativos autorizados siguen pendientes.

@@ -1107,10 +1107,10 @@ function conFirmaPorUrl(filas) {
   ));
 }
 
-async function procesarCorreoFicha(id, idempotencyKey) {
+async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false } = {}) {
   try {
     if (!email.correoConfigurado()) {
-      await db.setFichaEmailResultado(id, { estado: "sin_configurar" });
+      await db.setFichaEmailResultado(id, { estado: "sin_configurar", reenvio });
       return;
     }
     const [fila] = await db.listFichasAdmin(id);
@@ -1118,11 +1118,12 @@ async function procesarCorreoFicha(id, idempotencyKey) {
     await conFirmaEmbebida(fila);
     const pdf = await fichaPdf.generarPdfFicha(fila);
     await email.enviarCorreoFicha(fila, pdf, idempotencyKey ? { idempotencyKey } : {});
-    await db.setFichaEmailResultado(id, { estado: "enviado" });
+    await db.setFichaEmailResultado(id, { estado: "enviado", reenvio });
   } catch (error) {
     console.error("Error al enviar el correo de la ficha:", safeErrorForLog(error));
     await db.setFichaEmailResultado(id, {
       estado: "error",
+      reenvio,
       error: error.friendlyMessage || "No se pudo generar o enviar el correo."
     }).catch(() => {});
   }
@@ -1131,12 +1132,20 @@ async function procesarCorreoFicha(id, idempotencyKey) {
 async function recuperarCorreosPendientes() {
   if (!email.correoConfigurado()) return;
   try {
-    const pendientes = await db.listFichaEmailsPendientes(25);
-    for (const ficha of pendientes) {
-      await procesarCorreoFicha(ficha.id, `ficha-${ficha.id}`);
+    const batchSize = 25;
+    let cursor = null;
+    let processed = 0;
+    while (true) {
+      const pendientes = await db.listFichaEmailsPendientes(batchSize, cursor);
+      for (const ficha of pendientes) {
+        await procesarCorreoFicha(ficha.id, `ficha-${ficha.id}`);
+      }
+      processed += pendientes.length;
+      if (pendientes.length < batchSize) break;
+      cursor = pendientes.at(-1);
     }
-    if (pendientes.length) {
-      console.log(`Correos pendientes procesados al iniciar: ${pendientes.length}`);
+    if (processed) {
+      console.log(`Correos pendientes procesados al iniciar: ${processed}`);
     }
   } catch (error) {
     // El sitio debe seguir disponible aunque la recuperación de correo falle.
@@ -1299,7 +1308,7 @@ async function handleAdminFicha(req, res, url) {
   }
   if (accion === "reenviar-correo" && req.method === "POST") {
     if (requireSameOrigin(req, res)) return true;
-    await procesarCorreoFicha(id, `ficha-${id}-reenvio-${Date.now()}`);
+    await procesarCorreoFicha(id, `ficha-${id}-reenvio-${Date.now()}`, { reenvio: true });
     const [fila] = await db.listFichasAdmin(id);
     json(res, 200, { ok: true, email_estado: fila?.email_estado || "", email_error: fila?.email_error || "" });
     return true;

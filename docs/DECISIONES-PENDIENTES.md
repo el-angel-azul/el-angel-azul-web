@@ -32,3 +32,13 @@ proyecto oficial](VERIFICACION-PRODUCCION.md).
 Para el cierre operativo nuevo quedan por confirmar la delegación a
 Operaciones y las condiciones de una eventual reapertura. Cerrar un viaje
 no liquida saldos ni corrige documentación de manera automática.
+
+## Requisitos sin implementar
+
+| Matriz | Confirmación necesaria | Evidencia funcional requerida |
+|---|---|---|
+| I-13 · Reapertura autorizada | Quién autoriza y qué movimientos admite el turno reabierto. | Conservar el arqueo firmado del cierre y demostrar la trazabilidad de los movimientos y del nuevo cierre. |
+| J-09 · Pérdida del precio congelado | Qué cláusulas permiten cambiar el precio y cómo se trata lo ya cobrado. | Verificar los contratos alcanzados y el saldo antes y después del cambio, con el precio anterior en el historial. |
+| J-10 · Pérdida de reserva | Cuándo se cancela una reserva contractual y si Caja puede recuperarla al rehabilitar al pasajero. | Verificar los efectos sobre la reserva y el contingente separados del estado de viaje. |
+| P-13 · Automatización de recargos | Fecha de devengamiento, tratamiento de abonos previos y reversión. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
+| P-17 · Automatización de caja | Qué tarea se automatiza, cuándo y para qué perfil. | Verificar el resultado acordado con un turno ficticio y conservar el conteo manual. |

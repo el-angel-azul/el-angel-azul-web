@@ -568,6 +568,8 @@ test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiant
    join inscripciones i on i.id=f.inscripcion_id where f.pasajero_numero_documento=$1`,[documento]);
  assert.equal(form.viaje_id,trip);
  const snapshot=await get('/fichas/'+form.id);
+ await db.setFichaEmailResultado(form.id,{estado:'enviado'});
+ assert.equal((await get('/fichas/'+form.id)).version,snapshot.version);
  const approved=await request(`/api/admin/atencion/fichas/${form.id}/revision`,{...approval(),version:snapshot.version});
  assert.equal(approved.status,200,await approved.clone().text());
  const {pasajeroId}=await approved.json();
