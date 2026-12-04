@@ -429,17 +429,34 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await pool.query('select id from pagos_manuales where id=$1',[blockedPayment.id])).rowCount,0);
     assert.deepEqual((await current()).esperado,beforeBlocked.esperado);
 
-    const beforeClose = (await current()).esperado;
-    const incoming = {...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
-    const [receipt,closing] = await Promise.all([
+    const reviewed=await current();
+    const cashPayment={...currentPayment,id:randomUUID(),monto:'2.50',medio:'efectivo'};
+    assert.equal((await call(collect,cashPayment,cashier)).status,201);
+    const closeInput={
+      sesionId:activeSession,
+      contado:{...Object.fromEntries(Object.keys(reviewed.esperado).map(code=>[code,'0'])),EUR:'2'}
+    };
+    const stale=await call(root+'/cerrar',{...closeInput,revisionArqueo:reviewed.revision_arqueo},cashier);
+    assert.equal(stale.status,409);
+    assert.match((await stale.json()).error,/efectivo esperado cambió/);
+    const refreshed=await current();
+    assert.equal(refreshed.id,activeSession);
+    assert.equal(BigInt(refreshed.esperado.ARS)-BigInt(reviewed.esperado.ARS),250n);
+    assert.notEqual(refreshed.revision_arqueo,reviewed.revision_arqueo);
+
+    const beforeClose=refreshed.esperado;
+    const incoming={...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
+    const [receipt,closing]=await Promise.all([
       call(collect,incoming,cashier),
-      call(root+'/cerrar',{
-        sesionId:activeSession,contado:{...Object.fromEntries(Object.keys(beforeClose).map(code=>[code,'0'])),EUR:'2'}
-      },cashier)
+      call(root+'/cerrar',{...closeInput,revisionArqueo:refreshed.revision_arqueo},cashier)
     ]);
-    assert.equal(closing.status,200,await closing.clone().text());
     assert.ok([201,409].includes(receipt.status),await receipt.clone().text());
-    const booked = receipt.status===201;
+    const booked=receipt.status===201;
+    assert.equal(closing.status,booked?409:200,await closing.clone().text());
+    if (booked) {
+      const next=await current();
+      assert.equal((await call(root+'/cerrar',{...closeInput,revisionArqueo:next.revision_arqueo},cashier)).status,200);
+    }
     const {rows:[stored]} = await pool.query('select arqueo from caja_sesiones where id=$1',[activeSession]);
     assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n)),EUR:'0'});
     assert.equal(stored.arqueo.contado.EUR,'200');
