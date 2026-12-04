@@ -13,3 +13,22 @@ La referencia oficial indicada por el dueño es `kfjtvazbcaypzuethxav`. La últi
 | Seguridad y recuperación | Leer permisos de almacenamiento y políticas, verificar configuración TLS sin secretos, y probar restauración en un ambiente aislado. |
 
 El conector de Supabase devolvió `MCP error -32600: You do not have permission to perform this action` en la auditoría original. Una respuesta 200 en colegios no demuestra cuál es el proyecto efectivo ni el estado del historial de migraciones.
+
+## Evidencia local de la rama integrada
+
+- La rama `agustin/integracion-pr83-circuito` conserva el cierre del viaje
+  de 0052, incorpora la lista autorizada en 0072 y la asignación de perfiles
+  existentes en 0073. PostgreSQL temporal verificó la actualización desde
+  0051 con datos ficticios. Esa prueba fija lo que debe conservarse al
+  cotejar una copia autorizada de la base oficial.
+- El panel anterior puede seguir leyendo perfiles del servidor antes de
+  0073. La versión nueva permite guardarlos desde Usuarios una vez aplicada
+  la migración. Para validar la compatibilidad, cotejar nombre,
+  habilitación y perfil de las cuentas existentes sin consultar claves.
+- Una copia de la rama en el espacio de trabajo permite repetir la
+  demostración con datos ficticios. Las pruebas locales no acreditan
+  el SHA, las políticas, el historial de migraciones ni el respaldo
+  recuperable del entorno oficial.
+- El cotejo histórico de cobros y extractos está ensayado en copias
+  aisladas. Para cerrar ese punto, comparar un respaldo operativo
+  autorizado y los originales con el reporte agregado de diferencias.
