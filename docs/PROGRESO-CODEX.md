@@ -1225,3 +1225,8 @@ sobre PostgreSQL temporal. La primera ejecución concurrente de ambas
 regresiones perdió una conexión de PostgreSQL en la prueba de altas
 sobre la migración 0074. Pasó al aislarla y volvió a pasar en la
 regresión completa secuencial.
+
+La bandeja de Mora pagina sobre los pasajeros que requieren seguimiento.
+Un caso con 21 cuotas pagadas durante la gracia y una cuota impaga al
+final comprobó que Atención ve la impaga en la primera página. La suite
+Atención/Mora pasó en Chromium con PostgreSQL temporal.

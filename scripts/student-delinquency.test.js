@@ -251,6 +251,22 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const {rows:observed}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id',[pax[0]]);
     assert.deepEqual(observed.map(row=>row.estado),[beforeJob.mora.estado,beforeJob.mora.estado,'no_activo']);
 
+    // Los cobros después del vencimiento y dentro de la gracia siguen siendo
+    // candidatos de la consulta, pero no deben ocupar filas de la bandeja.
+    let overdueId;
+    for(let index=0;index<22;index++) {
+      const person=await row(`insert into personas(nombre,apellido,numero_documento)
+        values('Prueba paginación',$1,$2) returning id`,[String(index).padStart(2,'0'),String(99000200+index)]);
+      const passenger=await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+        values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
+      await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
+      if(index<21) await allocate(passenger.id,await pay(passenger.id,'2024-06-04'));
+      else overdueId=passenger.id;
+    }
+    const page=await attention.delinquencyQueue(new URLSearchParams({q:'Prueba paginación'}),{today:'2024-06-20'});
+    assert.deepEqual(page.rows.map(row=>row.id),[overdueId]);
+    assert.equal(page.next,null);
+
   } finally {
     await pool.close();
   }
