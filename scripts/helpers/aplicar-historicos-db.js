@@ -4,6 +4,8 @@ const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourc
 
 const ACTOR='importacion_historica_local';
 const MEDIOS=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
+const IDENTITY_FIELDS=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion'];
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const key=row=>JSON.stringify([row.contrato_codigo,row.pasajero_dni]);
 
 function rejection(message,row,statusCode=409) {
@@ -18,7 +20,7 @@ function stableId(lote,type,row) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
 }
 
-function validateSource(tables) {
+function validateSource(tables,{crearPasajeros=false}={}) {
   if(!tables||['PASAJEROS','VIAJES_GRUPOS','CUOTAS','PAGOS'].some(name=>!Array.isArray(tables[name]))) {
     throw rejection('La aplicación requiere las cuatro tablas de la plantilla histórica.',null,400);
   }
@@ -30,6 +32,14 @@ function validateSource(tables) {
   }
   for(const row of tables.PASAJEROS) {
     if(row.pasajero_tipo_doc.toUpperCase()!=='DNI') throw rejection('Esta aplicación local requiere tipo de documento DNI.',row,400);
+    if(IDENTITY_FIELDS.some(field=>row[field])) {
+      if(!crearPasajeros) throw rejection('Los datos de alta requieren habilitar explícitamente la creación local de pasajeros.',row,400);
+      if(!validName(row.pasajero_nombre)||
+        (row.pasajero_apellido&&!validName(row.pasajero_apellido))||row.pasajero_estado!=='activo'||
+        !UUID.test(row.plan_id||'')||row.pasajero_numeracion!=='sin_numeracion'||row.numero_cliente||row.contrato_individual) {
+        throw rejection('El alta local requiere nombre, estado activo, plan existente y declaración sin numeración comercial.',row,400);
+      }
+    }
   }
   for(const row of tables.CUOTAS) {
     if(row.cuota_estado==='en_revision') {
@@ -54,6 +64,54 @@ function validateSource(tables) {
     }
   }
   return preview;
+}
+
+function validName(value) {
+  return typeof value==='string'&&value.length>=1&&value.length<=180&&value===value.trim()&&!/[\u0000-\u001f\u007f]/.test(value);
+}
+
+async function ensurePassenger(client,row,lote,{soloLectura=false}={}) {
+  if(!IDENTITY_FIELDS.some(field=>row[field])) return {personas_creadas:0,vinculos_creados:0};
+  const {rows:targets}=await client.query(`select c.id as contrato_id,c.grupo_id,c.viaje_id,p.id as plan_id
+    from contratos c join grupos g on g.id=c.grupo_id and g.viaje_id=c.viaje_id
+    join viajes v on v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
+    join planes_pago p on p.contrato_id=c.id and p.id=$2 and p.activo
+    join condiciones_planes cp on cp.plan_id=p.id
+    where c.codigo_contrato=$1 and c.estado='activo'
+      and (g.id::text=$3 or g.legacy_id=$3) and (v.id::text=$4 or v.legacy_id=$4)
+    for update of c,p`,[row.contrato_codigo,row.plan_id,row.grupo_codigo,row.viaje_codigo]);
+  if(targets.length!==1) throw rejection('El alta requiere contrato, grupo, viaje y plan existentes con vínculos consistentes.',row);
+  const target=targets[0];
+  const {rows:people}=await client.query(`select id,nombre,apellido from personas
+    where tipo_documento='DNI' and numero_documento=$1 for update`,[row.pasajero_dni]);
+  let person=people[0],created=0;
+  if(person&&(person.nombre!==row.pasajero_nombre||(person.apellido||'')!==(row.pasajero_apellido||''))) {
+    throw rejection('La identidad existente difiere del nombre o apellido informado. No se modificó la persona.',row);
+  }
+  if(!person) {
+    if(soloLectura) throw rejection('La identidad del lote ya no está disponible en la copia.',row);
+    const result=await client.query(`insert into personas(id,tipo_documento,numero_documento,nombre,apellido)
+      values($1,'DNI',$2,$3,$4) on conflict(tipo_documento,numero_documento) do nothing returning id`,
+      [stableId(lote,'persona',row),row.pasajero_dni,row.pasajero_nombre,row.pasajero_apellido||null]);
+    person=result.rows[0];
+    if(!person) throw rejection('La identidad cambió durante el ensayo. Revisá la correspondencia antes de reintentar.',row);
+    created=1;
+  }
+  const {rows:links}=await client.query(`select id,contrato_id,grupo_id,plan_pago_id,estado from pasajeros
+    where persona_id=$1 and viaje_id=$2 for update`,[person.id,target.viaje_id]);
+  if(links.length) {
+    const link=links[0];
+    if(link.contrato_id!==target.contrato_id||link.grupo_id!==target.grupo_id||
+      link.plan_pago_id!==target.plan_id||link.estado!==row.pasajero_estado) {
+      throw rejection('La persona ya tiene un vínculo distinto en ese viaje. No se modificó el pasajero.',row);
+    }
+    return {personas_creadas:created,vinculos_creados:0};
+  }
+  if(soloLectura) throw rejection('El vínculo del lote ya no está disponible en la copia.',row);
+  await client.query(`insert into pasajeros(id,persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+    values($1,$2,$3,$4,$5,$6,$7)`,[stableId(lote,'pasajero',row),person.id,target.viaje_id,
+    target.grupo_id,target.contrato_id,target.plan_id,row.pasajero_estado]);
+  return {personas_creadas:created,vinculos_creados:1};
 }
 
 async function resolvePassenger(client,row) {
@@ -127,7 +185,8 @@ async function assertContrast(client,tables) {
   }
 }
 
-async function applyHistoricalTables(pool,tables,{lote,huella}={}) {
+async function applyHistoricalTables(pool,tables,{lote,huella,crearPasajeros=false}={}) {
+  if(typeof crearPasajeros!=='boolean') throw rejection('La creación local necesita una opción explícita válida.',null,400);
   if(typeof pool?.copiaLocal!=='function'||typeof pool.connect!=='function') {
     throw rejection('La aplicación requiere una copia PGlite local.',null,400);
   }
@@ -144,17 +203,26 @@ async function applyHistoricalTables(pool,tables,{lote,huella}={}) {
       where entidad=$1 and entidad_id=$2 and accion='aplicar' order by id limit 1`,[ACTOR,batchId]);
     if(prior) {
       if(prior.detalle.huella!==huella) throw rejection('El lote ya corresponde a otra fuente normalizada.');
-      validateSource(tables);
+      validateSource(tables,{crearPasajeros});
+      if(crearPasajeros) for(const row of tables.PASAJEROS) {
+        await ensurePassenger(client,row,lote,{soloLectura:true});
+      }
       await assertContrast(client,tables);
       await client.query('COMMIT');
       return {...prior.detalle.resumen,reaplicado:true};
     }
-    validateSource(tables);
+    validateSource(tables,{crearPasajeros});
     const summary={cuentas:0,cuotas:0,cobros:0,imputaciones:0};
+    if(crearPasajeros) Object.assign(summary,{personas_creadas:0,vinculos_creados:0});
     const paymentSummary={acreditaciones:0,anulados:0};
     const quotaIds=new Map(),passengers=new Map();
     for(const row of tables.PASAJEROS) {
       sourceRow=row;
+      if(crearPasajeros) {
+        const created=await ensurePassenger(client,row,lote);
+        summary.personas_creadas+=created.personas_creadas;
+        summary.vinculos_creados+=created.vinculos_creados;
+      }
       const passenger=await resolvePassenger(client,row);
       const plan=await planFor(client,passenger,row,tables);
       const accountId=stableId(lote,'cuenta',row);

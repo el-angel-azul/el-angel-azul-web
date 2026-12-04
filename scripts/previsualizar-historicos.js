@@ -11,6 +11,7 @@ const schemas={
 };
 
 const numberHeaders=['contrato_individual','numero_cliente'];
+const identityHeaders=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion'];
 const carriedCreditHeader='cuota_credito_arrastrado';
 const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_cotizacion'];
 const accreditationHeader='pago_fecha_acreditacion';
@@ -245,7 +246,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?numberHeaders:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
+  const optional=(name==='PASAJEROS'?[...numberHeaders,...identityHeaders]:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -789,6 +790,7 @@ function templateWorkbook(xlsx) {
     ['Usá fechas de Excel, AAAA-MM-DD o DD/MM/AAAA.'],
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
     ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
+    ['Alta local opcional: usá --crear-pasajeros y completá pasajero_nombre, pasajero_apellido si corresponde, pasajero_estado=activo, plan_id existente y pasajero_numeracion=sin_numeracion. No genera números comerciales ni cambia identidades existentes. Dejá contrato_individual y numero_cliente vacíos.'],
     ['PAGOS: dejá cuota_asociada vacía si el cobro no está imputado.'],
     ['PAGOS: pago_imputaciones admite una lista JSON explícita con cuota_numero, monto decimal en texto y revision_anterior opcional. Dejá cuota_asociada y cuota_revision_anterior vacías al usarla.'],
     ['Ejemplo de reparto: [{"cuota_numero":"1","monto":"40,00"},{"cuota_numero":"2","monto":"60,01"}]. Puede quedar un remanente sin imputar. Máximo 1.000 imputaciones y 100.000 caracteres.'],
@@ -807,7 +809,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:numberHeaders,PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
+  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader],PASAJEROS:[...numberHeaders,...identityHeaders],PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);

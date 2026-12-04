@@ -9,21 +9,26 @@ const {readHistoricalInput,readTables,previewTables}=require('./previsualizar-hi
 
 const localError=message=>Object.assign(new Error(message),{code:'EAA_HISTORICAL_IMPORT'});
 
-const usage='Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/aplicar-historicos-local.js archivo.xlsx|archivo.xls|directorio_csv --copia origen.tar.gz --lote ID --salida nueva.tar.gz [--informe nuevo.json]';
+const usage='Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/aplicar-historicos-local.js archivo.xlsx|archivo.xls|directorio_csv --copia origen.tar.gz --lote ID --salida nueva.tar.gz [--informe nuevo.json] [--crear-pasajeros]';
 
 function argumentsFor(argv) {
   const [source,...args]=argv;
   const flags=new Map();
   const allowed=new Set(['--copia','--lote','--salida','--informe']);
-  for(let index=0;index<args.length;index+=2) {
-    const flag=args[index],value=args[index+1];
+  for(let index=0;index<args.length;index++) {
+    const flag=args[index];
+    if(flag==='--crear-pasajeros') {
+      if(flags.has(flag)) throw new Error(usage);
+      flags.set(flag,true);continue;
+    }
+    const value=args[++index];
     if(!allowed.has(flag)||flags.has(flag)||!value||value.startsWith('--')) throw new Error(usage);
     flags.set(flag,value);
   }
   if(!source||source.startsWith('--')||!flags.get('--copia')||!flags.get('--salida')||
      !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(flags.get('--lote')||'')) throw new Error(usage);
   return {source,backup:flags.get('--copia'),lote:flags.get('--lote'),
-    output:flags.get('--salida'),report:flags.get('--informe')};
+    output:flags.get('--salida'),report:flags.get('--informe'),crearPasajeros:flags.get('--crear-pasajeros')===true};
 }
 
 function insideSourceDirectory(source,destination) {
@@ -98,7 +103,7 @@ async function runLocalImport(options,xlsx) {
   let result,snapshot;
   try {
     const {applyHistoricalTables}=require('./helpers/aplicar-historicos-db');
-    const summary=await applyHistoricalTables(pool,tables,{lote:options.lote,huella});
+    const summary=await applyHistoricalTables(pool,tables,{lote:options.lote,huella,crearPasajeros:options.crearPasajeros===true});
     result={ok:true,estado:'aplicado_local',...summary};
     snapshot=Buffer.from(await (await pool.copiaLocal()).arrayBuffer());
   } finally {await pool.close();}
