@@ -1,7 +1,8 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
-  EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-operaciones-42'
+  EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-operaciones-42',
+  EAA_AGENTE1_PASSWORD:'Prueba-local-agencia-42'
 });
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -435,9 +436,54 @@ async function run(){
     assert.deepEqual((await alertsReport.json()).salidas.map(row=>row.id),[departure.id]);
 
 
+    const listEndpoint=origin+'/api/admin/academico/contingentes/'+departure.id+'/lista';
+    const original=(await (await context.request.get(listEndpoint)).json());
+    const {rows:[rename]}=await pool.query(`update personas set apellido='Apellido corregido ficticio'
+      where id=(select persona_id from pasajeros where id=$1) returning id`,[original.actual[0].id]);
+    const rejected=await context.request.post(listEndpoint,{
+      headers:{Origin:origin},data:{id:require('node:crypto').randomUUID(),revision:0,
+        huella:original.huella,confirmada:true,observaciones:'Comprobar documentos en persona.'}
+    });
+    assert.equal(rejected.status(),409);
+    await page.goto(origin+'/admin/#/admin/operaciones?estado=todas&salida='+departure.id);
+    await operations.getByText('Lista autorizada de salida',{exact:true}).click();
+    const listPanel=operations.locator('[data-authorized-list]');
+    await listPanel.getByText(/Apellido corregido ficticio/).waitFor();
+    await listPanel.getByLabel('Observación obligatoria').fill('Comprobar documentos en persona.');
+    await listPanel.getByLabel('Confirmo que revisé la lista').check();
+    await listPanel.getByRole('button',{name:'Autorizar lista revisada'}).click();
+    await listPanel.getByText('Revisión 1 autorizada',{exact:true}).waitFor();
+    await pool.query("update personas set apellido='Apellido actualizado ficticio' where id=$1",[rename.id]);
+    await listPanel.getByRole('button',{name:'Actualizar lista'}).click();
+    await listPanel.getByText(/Lista desactualizada/).waitFor();
+
+    const agency=await browser.newContext();
+    try {
+      await agency.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      const login=await agency.request.post(origin+'/api/admin/login',{
+        headers:{Origin:origin},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}
+      });
+      assert.equal(login.status(),200);
+      const read=await agency.request.get(listEndpoint);
+      assert.equal(read.status(),200);
+      assert.equal((await read.json()).autorizacion.actor,'agente4');
+      assert.equal((await agency.request.post(listEndpoint,{headers:{Origin:origin},data:{}})).status(),403);
+      const agencyPage=await agency.newPage();
+      await agencyPage.goto(origin+'/admin/#/admin/operaciones?estado=todas&salida='+departure.id);
+      await agencyPage.getByText('Lista autorizada de salida',{exact:true}).click();
+      await agencyPage.getByText('Revisión 1 autorizada',{exact:true}).waitFor();
+      assert.equal(await agencyPage.getByRole('button',{name:'Autorizar lista revisada'}).count(),0);
+    } finally {
+      await agency.close();
+    }
+    const {rows:[listAudit]}=await pool.query(`select count(*)::int as total
+      from eventos_administrativos where entidad_id=$1 and accion='autorizar_lista'`,[departure.id]);
+    assert.equal(listAudit.total,1);
+    console.log('ok | Operaciones autoriza la lista y Agencia consulta la revisión desactualizada');
+
     assert.deepEqual(errors,[]);
     console.log('ok | Operaciones adjunta y recupera el PDF privado del contingente');
-    console.log(`3/3 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
+    console.log(`4/4 aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'} y archivos ficticios.`);
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

@@ -1251,3 +1251,10 @@ ficticio hasta el cierre aprobaron en Chrome desde esa copia. La nueva demo
 está en http://localhost:54583/admin/#/admin/caja, con acceso libre local y
 datos ficticios en memoria. Chrome verificó la pantalla sin errores JavaScript.
 Los estados de la matriz se conservan. No se agregaron migraciones en esta etapa.
+
+
+Chrome con PostgreSQL temporal verificó que Operaciones puede autorizar
+y Agencia puede consultar la revisión con edición bloqueada por la API.
+Cambiar el apellido de un pasajero después de consultar impide guardar
+esa revisión anterior. Un cambio después de autorizar marca la lista
+guardada como desactualizada y conserva un solo evento de autorización.
