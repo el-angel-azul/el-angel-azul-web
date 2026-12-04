@@ -6,8 +6,9 @@ const os=require('node:os');
 const {spawnSync}=require('node:child_process');
 require('./helpers/sin-secretos');
 process.env.NODE_ENV='test';
+const localPassword=require('node:crypto').randomUUID();
 
-async function fixture(directory,xlsx) {
+async function fixture(directory,xlsx,{format='xlsx',accredited=false,document='99007001'}={}) {
   process.env.DATABASE_URL='pglite-en-memoria';
   const db=require('../lib/db');
   const accounts=require('../lib/student-accounts');
@@ -30,33 +31,55 @@ async function fixture(directory,xlsx) {
         {concepto:'Primera cuota ficticia',vencimiento:'2027-06-10',monto:'40',segundoVencimiento:'2027-06-20',recargoSegundo:'0'},
         {concepto:'Segunda cuota ficticia',vencimiento:'2027-07-10',monto:'60.01'}
       ]},'admin');
-    const person=await first("insert into personas(nombre,apellido,numero_documento) values('Nombre ficticio','Ensayo reservado','99007001') returning id");
+    const person=await first("insert into personas(nombre,apellido,numero_documento) values('Nombre ficticio','Ensayo reservado',$1) returning id",[document]);
     const passenger=await first(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
       values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
     const tables={
       PASAJEROS:[['contrato_codigo','pasajero_dni','pasajero_tipo_doc','grupo_codigo','viaje_codigo','total_personalizado'],
-        ['70027','99007001','DNI','grupo-historico-ficticio','viaje-historico-ficticio','100,01']],
+        ['70027',document,'DNI','grupo-historico-ficticio','viaje-historico-ficticio','100,01']],
       VIAJES_GRUPOS:[['grupo_codigo','viaje_codigo','total_viaje'],['grupo-historico-ficticio','viaje-historico-ficticio','100,01']],
       CUOTAS:[['contrato_codigo','pasajero_dni','cuota_numero','cuota_monto','cuota_vencimiento','cuota_estado','cuota_segundo_vencimiento','cuota_segundo_importe'],
-        ['70027','99007001','1','40','10/06/2027','pagada','20/06/2027','40'],
-        ['70027','99007001','2','60,01','10/07/2027','pagada','','']],
+        ['70027',document,'1','40','10/06/2027','pagada','20/06/2027','40'],
+        ['70027',document,'2','60,01','10/07/2027','pagada','','']],
       PAGOS:[['contrato_codigo','pasajero_dni','pago_fecha','pago_monto','pago_medio','pago_estado','cuota_asociada','pago_imputaciones'],
-        ['70027','99007001','01/06/2027','10','Efectivo','anulado','2',''],
-        ['70027','99007001','02/06/2027','100,01','Efectivo','confirmado','',JSON.stringify([
+        ['70027',document,'01/06/2027','10','Efectivo','anulado','2',''],
+        ['70027',document,'02/06/2027','100,01','Efectivo','confirmado','',JSON.stringify([
           {cuota_numero:'1',monto:'40'},{cuota_numero:'2',monto:'60,01'}
         ])]]
     };
-    const source=path.join(directory,'ficticio.xlsx');
+    let bank;
+    if(accredited) {
+      bank={fecha_acreditacion:'2027-06-03',cuenta:'Cuenta ficticia "ensayo" ARS',referencia:'Extracto ficticio "001"'};
+      tables.PAGOS[0].push('pago_referencia','pago_fecha_acreditacion','pago_cuenta_acreditacion','pago_referencia_extracto');
+      tables.PAGOS[2][4]='Transferencia';
+      tables.PAGOS[2][7]=JSON.stringify([{cuota_numero:'1',monto:'40'},{cuota_numero:'2',monto:'60,01'}],null,2);
+      tables.PAGOS[2].push('Comprobante ficticio "doble"\nsegunda línea','03/06/2027',bank.cuenta,bank.referencia);
+    }
+    const source=path.join(directory,format==='csv'?'csv-ficticios':'ficticio.'+format);
+    if(format==='csv') fs.mkdirSync(source);
     const write=()=>{
+      if(format==='csv') {
+        for(const [name,rows] of Object.entries(tables)) {
+          const separator=name==='PAGOS'?',':';';
+          const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(separator)).join('\r\n');
+          fs.writeFileSync(path.join(source,name+'.csv'),'\uFEFF'+csv);
+        }
+        return;
+      }
       const book=xlsx.utils.book_new();
       for(const [name,rows] of Object.entries(tables)) xlsx.utils.book_append_sheet(book,xlsx.utils.aoa_to_sheet(rows),name);
-      fs.writeFileSync(source,xlsx.write(book,{type:'buffer',bookType:'xlsx'}));
+      fs.writeFileSync(source,xlsx.write(book,{type:'buffer',bookType:format==='xls'?'biff8':'xlsx'}));
     };
     write();
     const backup=path.join(directory,'origen.tar.gz');
     fs.writeFileSync(backup,Buffer.from(await (await pool.copiaLocal()).arrayBuffer()));
-    return {source,backup,passengerId:passenger.id,tables,write};
+    return {source,backup,passengerId:passenger.id,tables,write,bank,document};
   } finally {await pool.close();}
+}
+
+function sourceBytes(source) {
+  if(!fs.statSync(source).isDirectory()) return fs.readFileSync(source);
+  return Object.fromEntries(fs.readdirSync(source).sort().map(name=>[name,fs.readFileSync(path.join(source,name))]));
 }
 
 const execute=(source,backup,output,report)=>spawnSync(process.execPath,[path.join(__dirname,'aplicar-historicos-local.js'),
@@ -77,14 +100,14 @@ test('los destinos existentes se rechazan antes de leer o aplicar una fuente',as
   await assert.rejects(runLocalImport({source:same,backup:same,output:same,lote:'ensayo'},{}),/destinos nuevos y distintos/);
 });
 
-test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reintentos sin modificar el origen',{
+for(const format of ['xlsx','xls','csv']) test('la CLI aplica '+format.toUpperCase()+', restaura la chequera y coteja reintentos sin modificar el origen',{
   skip:!process.env.EAA_XLSX_PATH
 },async t=>{
   const xlsx=require(process.env.EAA_XLSX_PATH);
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-aplicacion-local-'));
   t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
-  const source=await fixture(directory,xlsx);
-  const original=fs.readFileSync(source.source),backup=fs.readFileSync(source.backup);
+  const source=await fixture(directory,xlsx,{format,accredited:format==='csv',document:'00990070'});
+  const original=sourceBytes(source.source),backup=fs.readFileSync(source.backup);
   const output=path.join(directory,'aplicada.tar.gz'),report=path.join(directory,'informe.json');
   const result=execute(source.source,source.backup,output,report);
   assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
@@ -94,8 +117,8 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
   const summary=JSON.parse(result.stdout);
   assert.equal(summary.ok,true);
   assert.equal(summary.estado,'aplicado_local');
-  assert.doesNotMatch(result.stdout,/99007001|Nombre ficticio|Ensayo reservado/);
-  assert.deepEqual(fs.readFileSync(source.source),original);
+  assert.doesNotMatch(result.stdout,/99007001|00990070|Nombre ficticio|Ensayo reservado/);
+  assert.deepEqual(sourceBytes(source.source),original);
   assert.deepEqual(fs.readFileSync(source.backup),backup);
   assert.equal(fs.statSync(output).mode&0o777,0o600);
   assert.equal(fs.statSync(report).mode&0o777,0o600);
@@ -109,6 +132,7 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
     assert.equal(account.pagado_centavos,'10001');
     assert.deepEqual(account.cuotas.map(row=>row.imputado_centavos),['4000','6001']);
     assert.deepEqual(account.cuotas.map(row=>row.estado),['pagada','pagada']);
+    assert.deepEqual(account.cuotas.map(row=>row.vencimiento),['2027-06-10','2027-07-10']);
     const pdf=await require('../lib/installment-booklet').generate({nombre:'Pasajero ficticio'},account);
     assert.ok(pdf.length>500);
     const {readHistoricalInput,readTables,contrastTables}=require('./previsualizar-historicos');
@@ -117,13 +141,21 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
     const {rows:payments}=await pool.query('select monto_centavos::text,estado,caja_sesion_id from pagos_manuales order by fecha');
     assert.deepEqual(payments,[{monto_centavos:'1000',estado:'anulado',caja_sesion_id:null},
       {monto_centavos:'10001',estado:'confirmado',caja_sesion_id:null}]);
+    if(source.bank) {
+      const {rows:accreditations}=await pool.query(`select fecha_acreditacion::text,cuenta,referencia,
+        moneda,monto_centavos::text from conciliaciones_transferencia`);
+      assert.deepEqual(accreditations,[{...source.bank,moneda:'ARS',monto_centavos:'10001'}]);
+      assert.doesNotMatch(result.stdout,/Cuenta ficticia|Extracto ficticio|Comprobante ficticio/);
+    }
+
     require('../lib/db').__test.setPool(pool);
     const detail=await require('../lib/cash-register').studentDetail(source.passengerId);
+    assert.equal(detail.pasajero.numero_documento,source.document);
     assert.equal(detail.saldo_centavos,'0');
     assert.equal(detail.sin_imputar_centavos,'0');
     assert.deepEqual(detail.creditos,[]);
     assert.deepEqual(detail.pagos.map(row=>[row.estado,row.monto_centavos]),[['confirmado','10001'],['anulado','1000']]);
-    const password=require('node:crypto').randomUUID();
+    const password=localPassword;
     process.env.EAA_ADMIN_PASSWORD=password;
     process.env.EAA_POSTGRES_MIGRATION_ENABLED='true';
     const server=require('../server').createAppServer();
@@ -150,9 +182,14 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
   } finally {await pool.close();}
 
   const second=path.join(directory,'reintentada.tar.gz');
-  const repeated=execute(source.source,output,second);
+  const repeatedReport=path.join(directory,'reintento.json');
+  const repeated=execute(source.source,output,second,repeatedReport);
   assert.equal(repeated.status,0,repeated.stdout+'\n'+repeated.stderr);
   assert.equal(JSON.parse(repeated.stdout).reaplicado,true);
+  assert.equal(repeated.stdout,fs.readFileSync(repeatedReport,'utf8'));
+  assert.equal(fs.statSync(repeatedReport).mode&0o777,0o600);
+  assert.deepEqual(sourceBytes(source.source),original);
+  assert.deepEqual(fs.readFileSync(source.backup),backup);
   const replayPool=await crearPoolLocal({copia:new Blob([fs.readFileSync(second)])});
   try {
     assert.deepEqual((await replayPool.query(`select (select count(*)::int from cuentas_pasajeros) as cuentas,
@@ -165,7 +202,7 @@ test('la CLI aplica la plantilla ficticia, restaura la chequera y coteja reinten
   assert.equal(changed.status,1);
   assert.equal(JSON.parse(changed.stdout).ok,false);
   assert.equal(fs.existsSync(incompatible),false);
-  assert.doesNotMatch(changed.stdout,/99007001|Nombre ficticio|Ensayo reservado/);
+  assert.doesNotMatch(changed.stdout,/99007001|00990070|Nombre ficticio|Ensayo reservado/);
   const failedPublish=path.join(directory,'publicacion-fallida.tar.gz');
   const missingReport=path.join(directory,'directorio-ausente','resultado.json');
   const interrupted=execute(source.source,source.backup,failedPublish,missingReport);
@@ -262,7 +299,7 @@ test('los errores de plantilla y de copia se guardan sin publicar datos de la fu
   assert.equal(rejected.stdout,fs.readFileSync(corruptReport,'utf8'));
   assert.equal(fs.existsSync(corruptOutput),false);
   assert.equal(rejected.stdout.includes(directory),false);
-  assert.doesNotMatch(rejected.stdout,/99007001|Nombre ficticio|Ensayo reservado/);
+  assert.doesNotMatch(rejected.stdout,/99007001|00990070|Nombre ficticio|Ensayo reservado/);
   assert.deepEqual(fs.readFileSync(source.source),validSource);
   assert.deepEqual(fs.readFileSync(corrupt),invalidBytes);
 });
