@@ -1461,7 +1461,14 @@ async function handleAcademic(req,res,url) {
         return json(res,403,{ok:false,error:'Tu cuenta no tiene acceso a la lista de salida.'});
       }
       const id=safeDecode(list[1]);
-      if (req.method==='GET') return json(res,200,{ok:true,...await academic.departureList(id)});
+      if (req.method==='GET') {
+        const revision=url.searchParams.get('exportarRevision');
+        if (revision===null) return json(res,200,{ok:true,...await academic.departureList(id)});
+        const snapshot=await academic.departureListSnapshot(id,revision);
+        await auditReportExport('lista_autorizada',url.searchParams,session,snapshot.autorizacion.pasajeros.length,
+          ['exportarRevision'],new Date().toISOString(),id);
+        return json(res,200,{ok:true,...snapshot});
+      }
       if (req.method==='POST') {
         if (session.role==='agencia') return json(res,403,{ok:false,error:'Tu cuenta solo puede consultar la lista de salida.'});
         const result=await academic.authorizeDepartureList(id,await readJsonBody(req,10000),session.user);
