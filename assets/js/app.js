@@ -3217,6 +3217,7 @@
       }
 
       function renderAdminConfiguracion() {
+        const view = currentHashParams().get("vista");
         document.getElementById("app").innerHTML = renderAdminShell("configuracion", `
           <section class="admin-turismo-panel admin-overview admin-settings-overview" data-admin-system>
             <div class="admin-dashboard-head">
@@ -3230,6 +3231,8 @@
               <article><small>Duración de la sesión</small><strong data-system-field="sesion">—</strong></article>
               <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
+              ${view==="medios-pago"?`<article><h3>Medios de pago</h3><p>Opciones disponibles al registrar cobros en Caja.</p>
+                <ul data-system-payment-means aria-live="polite"></ul><a href="#/admin/caja?seccion=cobranzas">Abrir cobranzas en Caja</a></article>`:""}
               <article><small>Observación automática de mora</small><strong data-system-field="observaciones-mora">—</strong>
                 <small data-system-field="intervalo-mora"></small><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
@@ -3256,10 +3259,10 @@
         document.querySelector("[data-admin-download-sheet-data]")?.addEventListener("click", downloadGoogleSheetDataXlsx);
         const system=document.querySelector("[data-admin-system]");
         const counts=document.querySelector("[data-system-counts]");
-        const view = currentHashParams().get("vista");
         const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
           numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-system-field="calendario-mora"]',
-          integraciones:'[data-system-field="correo"]', automatizaciones:'[data-system-field="observaciones-mora"]'};
+          integraciones:'[data-system-field="correo"]', automatizaciones:'[data-system-field="observaciones-mora"]',
+          'medios-pago':'[data-system-payment-means]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
         const target = selector && document.querySelector(selector);
         if (target?.matches("[data-admin-settings-accounts]")) {
@@ -3284,6 +3287,7 @@
         status.classList.remove("is-online");
         for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
         counts.replaceChildren();
+        system.querySelector("[data-system-payment-means]")?.replaceChildren();
         users.textContent="Consultando cuentas…";
         const field=(key,value)=>{system.querySelector(`[data-system-field="${key}"]`).textContent=value;};
         try {
@@ -3306,6 +3310,15 @@
           field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
           field("intervalo-mora",observations?.observaciones_mora?`Cada ${observations.intervalo_mora_minutos} minutos`:"");
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
+          const paymentMeans=system.querySelector("[data-system-payment-means]");
+          if(paymentMeans) {
+            const labels={efectivo:"Efectivo",transferencia:"Transferencia",tarjeta:"Tarjeta",mercado_pago:"Mercado Pago",qr:"QR de otro proveedor",otro:"Otro"};
+            paymentMeans.replaceChildren(...(data.medios_pago||[]).map(code=>{
+              const item=document.createElement("li");
+              item.textContent=labels[code]||code;
+              return item;
+            }));
+          }
           if (data.operacion) {
             const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados, contratos_con_calendario } = data.operacion;
             field("numeracion-grupal",numeracion_grupal

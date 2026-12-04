@@ -767,7 +767,7 @@ function templateWorkbook(xlsx) {
   return workbook;
 }
 
-function previewGroupedStatement(workbook,xlsx,contract) {
+function readGroupedStatement(workbook,xlsx,contract) {
   if(!/^\d{1,20}$/.test(contract)) throw new HistoricalInputError('Indicá un contrato grupal numérico.');
   const labels={
     number:'Contrato|Numero',contratado:'Contrato|Importe',pagado:'Montos|Pagos',
@@ -797,7 +797,8 @@ function previewGroupedStatement(workbook,xlsx,contract) {
   const observed=[];
   const prefix=new RegExp('^'+contract+'-\\d+$');
   const used=new Set();
-  let accepted=0, overduePositive=0n, overdueNegative=0n;
+  const entries=[];
+  let overduePositive=0n, overdueNegative=0n;
   for(const [index,row] of rows.slice(2).entries()) {
     if(!row.some(value=>cellText(value))) continue;
     const fila=index+3,code=cellText(row[columns.number]);
@@ -817,16 +818,52 @@ function previewGroupedStatement(workbook,xlsx,contract) {
     for(const field of fields) totals[field]+=amounts[field];
     if(amounts.vencido<0n) overdueNegative-=amounts.vencido;
     else overduePositive+=amounts.vencido;
-    accepted++;
+    entries.push({fila,code,amounts});
   }
   const declared=rows[1]||[];
   const differentTotals=fields.filter(field=>cellText(declared[columns[field]])!==''&&
     readAmount(field,declared[columns[field]])!==totals[field]);
   if(differentTotals.length) observed.push({fila:2,motivo:'Los totales de la planilla difieren del detalle.',campos:differentTotals});
-  return {estado:observed.length?'requiere_revision':accepted?'previsualizado':'sin_datos',
-    filas_con_importes:accepted,totales_centavos:Object.fromEntries(fields.map(field=>[field,String(totals[field])])),
+  return {entries,report:{
+    estado:observed.length?'requiere_revision':entries.length?'previsualizado':'sin_datos',
+    filas_con_importes:entries.length,totales_centavos:Object.fromEntries(fields.map(field=>[field,String(totals[field])])),
     vencimientos_centavos:{positivos:String(overduePositive),negativos_absolutos:String(overdueNegative)},
-    observaciones:observed};
+    observaciones:observed
+  }};
+}
+
+function previewGroupedStatement(workbook,xlsx,contract) {
+  return readGroupedStatement(workbook,xlsx,contract).report;
+}
+
+async function contrastGroupedStatement({entries,report},contract,pool) {
+  const {rows:groups}=await pool.query(`select c.id from contratos c join viajes v on v.id=c.viaje_id
+    where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[contract]);
+  const match={contrato:groups.length===1?'encontrado':groups.length?'ambiguo':'ausente',
+    coincidentes:0,observados:0,omitidos_en_planilla:null};
+  if(groups.length!==1) return {...report,estado:'requiere_revision',contraste:match};
+  const statement=await require('../lib/attention').contractStatement(groups[0].id,{includeAccounts:true,pool});
+  const accounts=new Map(statement.cuentas_detalle
+    .filter(row=>row.contrato_individual).map(row=>[row.contrato_individual,row]));
+  const missing=new Set(entries.map(row=>row.code));
+  match.omitidos_en_planilla=statement.cuentas_detalle.filter(row=>!missing.has(row.contrato_individual)).length;
+  const observations=[...report.observaciones];
+  for(const {fila,code,amounts} of entries) {
+    const account=accounts.get(code);
+    if(!account) {
+      match.observados++;
+      observations.push({fila,motivo:'La cuenta vigente no está en la copia.'});
+      continue;
+    }
+    const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
+    const differences=fields.filter(([source,target])=>String(amounts[source])!==account[target]).map(([source])=>source);
+    if(differences.length) {
+      match.observados++;
+      observations.push({fila,motivo:'Los importes difieren de la cuenta vigente en la copia.',campos:differences});
+    } else match.coincidentes++;
+  }
+  return {...report,estado:observations.length||match.omitidos_en_planilla?'requiere_revision':'contrastado',
+    observaciones:observations,contraste:match};
 }
 
 function reportResult(result,file) {
@@ -855,12 +892,21 @@ async function main(){
   if(contratosCompletos) args.splice(fullIndex,1);
   const [file,mode,backup,extra]=args;
   if(mode==='--estado-grupal') {
-    if(!/\.xlsx?$/i.test(file)||!backup||extra||contratosCompletos||
+    if(!/\.xlsx?$/i.test(file)||!backup||
+      (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
       (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
-      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--informe resultado.json]');
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
-    const report=diagnoseInput(()=>previewGroupedStatement(xlsx.readFile(file),xlsx,backup),output);
+    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file),xlsx,backup),output);
+    let report=parsed.report;
+    if(extra&&parsed.entries.length) {
+      require('./helpers/sin-secretos');
+      const copia=new Blob([fs.readFileSync(args[4])]);
+      const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
+      try {report=await contrastGroupedStatement(parsed,backup,pool);}
+      finally {await pool.close();}
+    }
     reportResult(report,output);
     if(report.estado==='requiere_revision') process.exitCode=1;
     return;

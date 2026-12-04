@@ -804,9 +804,9 @@ configuradas, con versión, auditoría y revocación de sesiones. La reactivaci�
 requiere un nuevo ingreso y Admin permanece habilitado. El cambio de nombre
 de la propia cuenta también cierra su sesión. Las credenciales y los perfiles
 efectivos conservan su configuración del servidor. PGlite, PostgreSQL temporal
-y Chrome verificaron el recorrido y sus límites por perfil. A-05 queda
-verificado en local. A-06 conserva pendiente la definición de los perfiles
-adicionales y la administración de sus asignaciones.
+y Chrome verificaron el recorrido y sus límites por perfil. A-05 conserva
+pendiente la provisión de nuevas cuentas. A-06 conserva pendiente la definición
+de los perfiles adicionales y la administración de sus asignaciones.
 
 El nuevo scripts/aplicar-historicos-local.js aplica una plantilla sobre una
 copia PGlite y publica otra copia, con cotejo antes del commit, transacción de
@@ -825,6 +825,6 @@ publica en éxito y los errores se informan por stdout. Las tareas Q conservan
 su alcance pendiente de históricos completos y aceptación de los originales.
 
 Los 251 requisitos originales se conservan. El corte posterior a Usuarios
-registra 210 verificados, 36 parciales y 5 faltantes. La verificación general
+registra 209 verificados, 37 parciales y 5 faltantes. La verificación general
 de la integración aprobó 401 pruebas con una omitida. Las nueve pruebas de
 Usuarios y restauración en PostgreSQL temporal pasaron por separado.

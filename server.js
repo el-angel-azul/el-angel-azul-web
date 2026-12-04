@@ -2057,6 +2057,7 @@ function createAppServer() {
           cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
           correo_configurado:email.correoConfigurado(),
           firmas_configuradas:storage.storageConfigurado(),
+          medios_pago:paymentsLedger.MEDIOS,
           automatizaciones:{
             observaciones_mora:POSTGRES_MIGRATION_ENABLED && studentAccounts.automaticDelinquencyHistory(),
             intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000

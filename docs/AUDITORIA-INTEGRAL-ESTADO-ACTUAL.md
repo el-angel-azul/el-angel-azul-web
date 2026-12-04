@@ -1274,9 +1274,9 @@ configuradas, con versión, auditoría y revocación de sesiones. La reactivaci�
 requiere un nuevo ingreso y Admin permanece habilitado. El cambio de nombre
 de la propia cuenta también cierra su sesión. Las credenciales y los perfiles
 efectivos conservan su configuración del servidor. PGlite, PostgreSQL temporal
-y Chrome verificaron el recorrido y sus límites por perfil. A-05 queda
-verificado en local. A-06 conserva pendiente la definición de los perfiles
-adicionales y la administración de sus asignaciones.
+y Chrome verificaron el recorrido y sus límites por perfil. A-05 conserva
+pendiente la provisión de nuevas cuentas. A-06 conserva pendiente la definición
+de los perfiles adicionales y la administración de sus asignaciones.
 
 El nuevo scripts/aplicar-historicos-local.js aplica una plantilla sobre una
 copia PGlite y publica otra copia, con cotejo antes del commit, transacción de
@@ -1295,6 +1295,43 @@ publica en éxito y los errores se informan por stdout. Las tareas Q conservan
 su alcance pendiente de históricos completos y aceptación de los originales.
 
 Los 251 requisitos originales se conservan. El corte posterior a Usuarios
-registra 210 verificados, 36 parciales y 5 faltantes. La verificación general
+registra 209 verificados, 37 parciales y 5 faltantes. La verificación general
 de la integración aprobó 401 pruebas con una omitida. Las nueve pruebas de
 Usuarios y restauración en PostgreSQL temporal pasaron por separado.
+
+La prueba de diseño de escritorio y móvil incorpora el ajuste del PR
+#84 para esperar el panel correspondiente a la ruta nueva antes de
+medirlo. Chrome aprobó los 86 casos del panel, incluidos los anchos de
+320 a 1920 píxeles.
+
+El modo de estado grupal histórico admite `--comparar-copia`. Coteja los
+importes contratado, pagado y pendiente con las cuentas vigentes del
+contrato en una copia restaurada. El informe señala filas y diferencias,
+sin publicar nombres ni números individuales. Los vencimientos de la
+planilla se informan por separado porque su fecha de corte puede diferir
+de la copia. Pasaron 21 pruebas de históricos con un respaldo ficticio.
+
+### Aplicación histórica en una copia local
+
+Se integró la primera etapa del aplicador de la plantilla histórica.
+Solo opera con el entorno de una copia PGlite local. Comprueba la huella
+del lote y concilia antes de confirmar la transacción. Las pruebas
+ficticias cubrieron repartos entre cuotas, cobros anulados, solicitudes
+concurrentes y reversión completa ante un error de datos o de auditoría.
+Pasaron 29 pruebas de históricos en esa etapa. El comando de aplicación en copia local quedó integrado luego y verificó que se pueda restaurar el respaldo generado, leer la chequera y repetir el lote sin cambios en el origen. Pasaron 32 pruebas conjuntas. Queda verificar la importación con un respaldo autorizado y datos operativos.
+
+### Gestión local de cuentas existentes
+
+Administración puede editar el nombre y habilitar o deshabilitar cuentas
+existentes. La modificación queda auditada y revoca la sesión afectada.
+La cuenta principal conserva su acceso administrativo. Los perfiles y
+las credenciales se gestionan en la configuración del servidor.
+Chrome verificó los cinco casos de Usuarios y el circuito integral. Una
+primera ejecución de Panel se interrumpió por «Route is already handled!»
+en Playwright. Al repetirla por separado aprobó los 86 casos. La
+regresión general aprobó 401 pruebas con una omitida por requerir
+PostgreSQL temporal.
+
+Se ajustó la prueba de Pagos para hacer una sola navegación al simular
+la base indisponible y para tolerar peticiones que Chromium ya resolvió
+durante una recarga. Pasaron los 86 casos del panel en la corrida posterior.

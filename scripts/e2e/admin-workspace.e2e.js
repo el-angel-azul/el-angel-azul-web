@@ -204,7 +204,15 @@ async function capture(page,name) {
     }
   });
   const context=await browser.newContext();
-  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  await context.route('**/*',async route=>{
+    try {
+      if(new URL(route.request().url()).origin===base) await route.continue();
+      else await route.abort();
+    } catch(error) {
+      // Chromium puede resolver una petición interceptada al recargar la página.
+      if(!/Route is already handled!$/.test(error.message)) throw error;
+    }
+  });
   await auth(context);await seed(context);
   const page=await context.newPage();page.setDefaultTimeout(8000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -291,8 +299,15 @@ async function capture(page,name) {
   for(const width of widths) {
     await page.setViewportSize({width,height:960});
     for(const route of routes) await caso(`${width}px: ${route||'resumen'}`,async()=>{
-      await page.goto(base+'/#/admin'+(route?'/'+route:''));
-      await page.locator('.admin-main').waitFor();
+      const destination=base+'/#/admin'+(route?'/'+route:'');
+      if(page.url()!==destination) {
+        // Durante la carga de la nueva ruta, el panel anterior sigue visible.
+        await page.evaluate(()=>document.querySelector('.admin-layout')?.setAttribute('data-ruta-anterior',''));
+        await page.goto(destination);
+        await page.locator('.admin-layout:not([data-ruta-anterior]) .admin-main').waitFor();
+      } else {
+        await page.locator('.admin-main').waitFor();
+      }
       if(route==='colegios') await page.locator('.admin-colegios-table tbody tr').first().waitFor();
       if(route==='pasajeros') await page.locator('[data-admin-pasajeros-results] tr').first().waitFor();
       await checkLayout(page,width);
@@ -394,7 +409,10 @@ async function capture(page,name) {
   });
   await caso('Pagos: base sin migración informa el problema y permite reintentar',async()=>{
     await page.route('**/api/admin/pagos',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'El registro manual de pagos todavía no está habilitado en esta base.'})}));
-    await page.goto(base+'/#/admin/pagos');await page.reload();await page.locator('[data-payment-retry]').waitFor();
+    const destination=base+'/#/admin/pagos';
+    if(page.url()===destination) await page.reload();
+    else await page.goto(destination);
+    await page.locator('[data-payment-retry]').waitFor();
     assert.equal(await page.locator('[data-payment-form]').count(),0);
     assert.equal(await page.locator('.admin-payment-dashboard').count(),0);
     await page.unroute('**/api/admin/pagos');
@@ -736,6 +754,16 @@ async function capture(page,name) {
       if(previous===undefined) delete process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
+  });
+  await caso('Medios de pago muestra las opciones que acepta Caja',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion?vista=medios-pago');
+    const means=page.locator('[data-system-payment-means]');
+    await means.getByText('Mercado Pago',{exact:true}).waitFor();
+    assert.deepEqual(await means.getByRole('listitem').allTextContents(),
+      ['Efectivo','Transferencia','Tarjeta','Mercado Pago','QR de otro proveedor','Otro']);
+    await page.getByRole('link',{name:'Abrir cobranzas en Caja'}).click();
+    await page.waitForURL(/admin\/caja\?seccion=cobranzas/);
+    await page.locator('[data-cash-desk]').waitFor();
   });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);

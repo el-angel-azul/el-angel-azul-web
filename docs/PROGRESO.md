@@ -2,7 +2,7 @@
 
 Rama local de integración `agustin/integracion-pr83-circuito`, basada en el trabajo de `agustin/nucleo-estudiantil`. Se usan PGlite y PostgreSQL temporal con datos ficticios.
 
-La auditoría de 251 requisitos registra 210 verificados en local, 36 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome y el ensayo de actualización local desde 0051 conservó la información hasta 0071. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
+La auditoría de 251 requisitos registra 209 verificados en local, 37 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome y el ensayo de actualización local desde 0051 conservó la información hasta 0071. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
 Fuentes: [auditoría del prompt maestro](superpowers/plans/2026-12-02-auditoria-prompt-maestro.md)
 y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 

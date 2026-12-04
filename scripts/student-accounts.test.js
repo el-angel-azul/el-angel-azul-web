@@ -177,8 +177,19 @@ test('el filtro de cartera limita las cuentas, cuotas y cobros consultados',asyn
    where legacy_id=$1 returning id`,[passengerIds['otro-pax'],group.id,second.id,secondPlan.id]);
  const accounts=require('../lib/student-accounts');
  const before=(await accounts.plans()).find(row=>row.id===secondPlan.id);
- const after=await accounts.configure(secondPlan.id,{...conditions(),version:before.version,planVersion:before.planVersion},'admin');
- await accounts.confirm(other.id,{planId:secondPlan.id,version:after.version,planVersion:after.planVersion},'admin');
+ await accounts.configure(secondPlan.id,{...conditions(),version:before.version,planVersion:before.planVersion},'admin');
+ // Simula un cronograma anterior con fecha secundaria y sin diferencia registrada.
+ await pool.query(`update condiciones_planes set cronograma=cronograma #- '{0,recargo_segundo_centavos}'
+   where plan_id=$1`,[secondPlan.id]);
+ const saved=(await accounts.plans()).find(row=>row.id===secondPlan.id);
+ await accounts.confirm(other.id,{planId:secondPlan.id,version:saved.version,planVersion:saved.planVersion},'admin');
+ const legacy=await summary(other.id);
+ assert.equal(legacy.cuotas[0].segundo_vencimiento,'2027-01-20');
+ assert.equal(legacy.cuotas[0].recargo_segundo_centavos,'0');
+ assert.equal(legacy.cuotas[0].segundo_importe_centavos,legacy.cuotas[0].monto_centavos);
+ assert.equal(legacy.cuenta.total_centavos,'10001');
+ assert.equal(legacy.pagado_centavos,'10000');
+ assert.equal(legacy.saldo_centavos,'1');
  assert.equal((await accounts.list()).length,2);
  const activated=[];
  db.__test.setPool({...pool,async connect(){
