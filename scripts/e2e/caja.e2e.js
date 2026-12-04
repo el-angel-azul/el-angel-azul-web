@@ -420,6 +420,20 @@ async function run() {
     await shift.getByText(/Turismo tradicional ·\s*Efectivo · USD 10,00/).waitFor();
 
 
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2001-08-03 14:00Z','cajero-historico','{"ARS":"500"}','2001-08-03 15:00Z',
+        'cajero-historico','{"ingresos":null,"devoluciones":null,"contado":null,"diferencia":null}')`);
+    const legacy=await searchClosings('2001-08-03');
+    assert.equal(legacy.cierres.length,1);
+    const legacyShift=cashHistory.locator('[data-cash-closed]').filter({hasText:'cajero-historico'});
+    await legacyShift.locator('summary').click();
+    assert.deepEqual(await legacyShift.locator('tbody td').allTextContents(),['5,00','Sin registro','Sin registro','Sin registro']);
+    const legacyDownload=page.waitForEvent('download');
+    await legacyShift.getByRole('button',{name:'Descargar arqueo del turno en CSV'}).click();
+    assert.match(fs.readFileSync(await (await legacyDownload).path(),'utf8'),/"ARS";"5,00";"";"";""/);
+    await searchClosings(todayInCordoba);
+    console.log('ok | El cierre histórico conserva sin registro los importes ausentes en pantalla y CSV');
+
     const {actual,historial}=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.equal(actual,null);
     assert.deepEqual(historial[0].arqueo.esperado,{ARS:'107000',USD:'1000'});
@@ -712,7 +726,7 @@ async function run() {
     await transfers.getByText('Referencia de cobro: PAG-TRANSFER-101',{exact:true}).waitFor();
     console.log('ok | Las transferencias conservan la búsqueda al avanzar y volver de página');
     assert.deepEqual(errors,[]);
-    console.log('10/10 aprobados; solo PGlite.');
+    console.log('11/11 aprobados; solo PGlite.');
   } finally {
     await browser?.close();
     if(server.listening) await new Promise(resolve=>server.close(resolve));

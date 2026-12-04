@@ -259,12 +259,15 @@ async function showPaymentEvidence(root, notice = '') {
 }
 
 function refundList(rows = []) {
-  return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
+  return rows?.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
 }
 
 function cashCurrencies(initial, expected, closing) {
-  return [...new Set([...Object.keys(initial || {}), ...Object.keys(expected), ...Object.keys(closing?.contado || {})])];
+  return [...new Set([...Object.keys(initial || {}), ...Object.keys(expected || {}), ...Object.keys(closing?.contado || {}), ...Object.keys(closing?.diferencia || {})])];
 }
+
+const recordedAmount = value => value == null ? 'Sin registro' : amount(value);
+const recordedCsv = value => value == null ? '' : csvMoney(value);
 
 function cashCountTable(initial, expected, closing) {
   const codes = cashCurrencies(initial, expected, closing);
@@ -273,8 +276,8 @@ function cashCountTable(initial, expected, closing) {
     <thead><tr><th scope="col">Moneda</th><th scope="col">Apertura</th><th scope="col">Esperado</th>
       ${closing ? '<th scope="col">Contado</th><th scope="col">Diferencia</th>' : ''}</tr></thead>
     <tbody>${codes.map(code => `<tr><th scope="row">${escape(code)}</th>
-      <td>${amount(initial?.[code] || 0)}</td><td>${amount(expected[code] || 0)}</td>
-      ${closing ? `<td>${amount(closing.contado[code])}</td><td>${amount(closing.diferencia[code])}</td>` : ''}</tr>`).join('')}</tbody>
+      <td>${amount(initial?.[code] || 0)}</td><td>${recordedAmount(expected?.[code] ?? (closing ? null : 0))}</td>
+      ${closing ? `<td>${recordedAmount(closing.contado?.[code])}</td><td>${recordedAmount(closing.diferencia?.[code])}</td>` : ''}</tr>`).join('')}</tbody>
   </table></div>`;
 }
 
@@ -297,8 +300,8 @@ function incomeByUnit(rows,title='Ingresos por unidad') {
 }
 
 function closedSession(session,index) {
-  const {arqueo} = session;
-  const income = arqueo.ingresos.map(row=>`
+  const arqueo = session.arqueo || {};
+  const income = (arqueo.ingresos || []).map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
   return `<details data-cash-closed>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
@@ -342,11 +345,12 @@ function closingDifferences(arqueos, corrections) {
 
 const csvCurrency=value=>/^[A-Z]{3}$/.test(value)?value:'';
 function exportShift(session) {
-  const {inicial,arqueo}=session;
+  const {inicial}=session;
+  const arqueo=session.arqueo || {};
   const rows=cashCurrencies(inicial,arqueo.esperado,arqueo).map(code=>[
     session.id,date(session.abierta_en),date(session.cerrada_en),csvCurrency(code),
-    csvMoney(inicial?.[code]||0),csvMoney(arqueo.esperado[code]||0),
-    csvMoney(arqueo.contado[code]),csvMoney(arqueo.diferencia[code]),
+    csvMoney(inicial?.[code]||0),recordedCsv(arqueo.esperado?.[code]),
+    recordedCsv(arqueo.contado?.[code]),recordedCsv(arqueo.diferencia?.[code]),
     csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion)
   ]);
   downloadCsv('arqueo-caja-'+session.id+'.csv',[
