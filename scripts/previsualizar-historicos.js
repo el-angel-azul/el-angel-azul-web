@@ -717,6 +717,63 @@ function templateWorkbook(xlsx) {
   return workbook;
 }
 
+function previewGroupedStatement(workbook,xlsx,contract) {
+  if(!/^\d{1,20}$/.test(contract)) throw new HistoricalInputError('Indicá un contrato grupal numérico.');
+  const labels={
+    number:'Contrato|Numero',contratado:'Contrato|Importe',pagado:'Montos|Pagos',
+    deuda:'Montos|Deuda Total',vencido:'Vencidas|Deuda'
+  };
+  const candidates=workbook.SheetNames.map(name=>{
+    const sheet=workbook.Sheets[name];
+    const rows=xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true});
+    return {rows,headers:(rows[0]||[]).map(cellText)};
+  }).filter(({headers})=>Object.values(labels).every(title=>headers.filter(header=>header===title).length===1));
+  if(candidates.length!==1) throw new HistoricalInputError('No se identificó una única hoja de estado de cuenta grupal.');
+  const {rows,headers}=candidates[0];
+  const columns=Object.fromEntries(Object.entries(labels).map(([field,label])=>[field,headers.indexOf(label)]));
+  const totals={contratado:0n,pagado:0n,deuda:0n,vencido:0n};
+  const fields=Object.keys(totals);
+  const readAmount=(field,value)=>{
+    const normalized=cellText(value);
+    if(field!=='vencido'||!normalized.startsWith('-')) return cents(normalized);
+    const absolute=cents(normalized.slice(1));
+    return absolute===null?null:-absolute;
+  };
+  const observed=[];
+  const prefix=new RegExp('^'+contract+'-\\d+$');
+  const used=new Set();
+  let accepted=0, overduePositive=0n, overdueNegative=0n;
+  for(const [index,row] of rows.slice(2).entries()) {
+    if(!row.some(value=>cellText(value))) continue;
+    const fila=index+3,code=cellText(row[columns.number]);
+    if(!prefix.test(code)||used.has(code)) {
+      observed.push({fila,motivo:used.has(code)?'Contrato individual repetido.':'El número individual no corresponde al grupo.'});
+      continue;
+    }
+    used.add(code);
+    const amounts=Object.fromEntries(fields.map(field=>[field,readAmount(field,row[columns[field]])]));
+    if(Object.values(amounts).some(value=>value===null)) {
+      observed.push({fila,motivo:'Falta un importe válido en el detalle.'});
+      continue;
+    }
+    if(amounts.contratado-amounts.pagado!==amounts.deuda||amounts.vencido>amounts.deuda) {
+      observed.push({fila,motivo:'Los importes de deuda o vencimiento no cuadran.'});
+    }
+    for(const field of fields) totals[field]+=amounts[field];
+    if(amounts.vencido<0n) overdueNegative-=amounts.vencido;
+    else overduePositive+=amounts.vencido;
+    accepted++;
+  }
+  const declared=rows[1]||[];
+  const differentTotals=fields.filter(field=>cellText(declared[columns[field]])!==''&&
+    readAmount(field,declared[columns[field]])!==totals[field]);
+  if(differentTotals.length) observed.push({fila:2,motivo:'Los totales de la planilla difieren del detalle.',campos:differentTotals});
+  return {estado:observed.length?'requiere_revision':accepted?'previsualizado':'sin_datos',
+    filas_con_importes:accepted,totales_centavos:Object.fromEntries(fields.map(field=>[field,String(totals[field])])),
+    vencimientos_centavos:{positivos:String(overduePositive),negativos_absolutos:String(overdueNegative)},
+    observaciones:observed};
+}
+
 function reportResult(result,file) {
   const json=JSON.stringify(result,null,2)+'\n';
   if(file) fs.writeFileSync(file,json,{flag:'wx',mode:0o600});
@@ -742,6 +799,15 @@ async function main(){
   const contratosCompletos=fullIndex>=0;
   if(contratosCompletos) args.splice(fullIndex,1);
   const [file,mode,backup,extra]=args;
+  if(mode==='--estado-grupal') {
+    if(!/\.xlsx?$/i.test(file)||!backup||extra||contratosCompletos||
+      (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--informe resultado.json]');
+    }
+    const xlsx=require(process.env.EAA_XLSX_PATH);
+    reportResult(diagnoseInput(()=>previewGroupedStatement(xlsx.readFile(file),xlsx,backup),output),output);
+    return;
+  }
   if(mode==='--padron') {
     if(!file||path.extname(file).toLowerCase()!=='.csv'||!backup||
       (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
@@ -809,4 +875,4 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={preview,contrastar,readHistoricalInput,previewRoster,contrastRoster};
+module.exports={preview,contrastar,readHistoricalInput,previewRoster,contrastRoster,previewGroupedStatement};

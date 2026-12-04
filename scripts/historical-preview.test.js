@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {preview,previewRoster}=require('./previsualizar-historicos');
+const {preview,previewRoster,previewGroupedStatement}=require('./previsualizar-historicos');
 
 const workbook=()=>({Sheets:{
   PASAJEROS:[
@@ -19,6 +19,24 @@ const workbook=()=>({Sheets:{
   ]
 }});
 const xlsx={utils:{sheet_to_json:sheet=>sheet.map(row=>[...row]),encode_cell:({r,c})=>`${'ABCDEFGH'[c]}${r+1}`}};
+
+test('el estado grupal coteja sumas, prefijo y duplicados sin devolver datos de pasajeros',()=>{
+  const rows=[
+    ['Contrato|Numero','Contrato|PAX|Apellido y Nombre','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],
+    ['','',0,0,0,0],
+    ['51826-01','Identidad ficticia',100,25,75,20],
+    ['51826-02','Identidad ficticia',80,35,40,-41],
+    ['51826-01','Identidad ficticia',100,25,75,20],
+    ['99999-04','Identidad ficticia',80,0,80,0]
+  ];
+  const report=previewGroupedStatement({SheetNames:['Cuenta'],Sheets:{Cuenta:rows}},xlsx,'51826');
+  assert.equal(report.estado,'requiere_revision');
+  assert.equal(report.filas_con_importes,2);
+  assert.deepEqual(report.totales_centavos,{contratado:'18000',pagado:'6000',deuda:'11500',vencido:'-2100'});
+  assert.deepEqual(report.vencimientos_centavos,{positivos:'2000',negativos_absolutos:'4100'});
+  assert.deepEqual(report.observaciones.map(row=>row.fila),[4,5,6,2]);
+  assert.doesNotMatch(JSON.stringify(report),/Identidad ficticia|51826-01|99999-04/);
+});
 
 test('la plantilla vacía se distingue de una previsualización con cuentas',()=>{
   const input=workbook();
