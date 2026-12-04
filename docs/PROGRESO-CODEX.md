@@ -1368,3 +1368,10 @@ contingente, revisión y cantidad de filas. Chromium con PostgreSQL
 temporal comprobó que una revisión desactualizada conserva el apellido
 autorizado, que el archivo omite importes y que la API rechaza revisiones
 inválidas o inexistentes. Pasaron los cuatro casos de Operaciones.
+
+### Descargas de listas en Configuración
+
+Auditoría muestra el nombre del informe, la revisión autorizada, las filas
+y el corte. El identificador y el operador constan en sus columnas.
+Chromium verificó el resumen de una revisión ficticia con 1.001 filas y
+que los campos internos quedan fuera del detalle. Pasaron 87 casos del panel.
