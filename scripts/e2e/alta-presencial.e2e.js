@@ -347,6 +347,7 @@ async function run(){
     await available.selectOption({label:await available.locator('option').filter({hasText:'Primer cobro de alta presencial'}).textContent()});
     await allocation.locator('[name="cuotaId"]').selectOption(advance.id);
     await allocation.getByLabel('Importe en pesos').fill('100');
+    await allocation.locator('[data-allocation-preview]').getByText('Imputación completa anticipada. La cuota queda saldada.',{exact:true}).waitFor();
     const allocated=cashPage.waitForResponse(response=>response.url().endsWith('/api/admin/finanzas/imputaciones'));
     await allocation.getByRole('button',{name:'Guardar'}).click();
     assert.equal((await allocated).status(),201);

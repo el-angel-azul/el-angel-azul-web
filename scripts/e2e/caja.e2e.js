@@ -489,6 +489,7 @@ async function run() {
     assert.equal(await amount.evaluate(node=>node===document.activeElement),true);
     assert.equal(await overdue.count(),1);
     await amount.fill('200000');
+    await allocation.locator('[data-allocation-preview]').getByText(/Imputación parcial.*48[.\s]000/).waitFor();
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.locator('.at-notice').filter({hasText:'Cobros sin imputar'}).getByText(/48[.\s]000/).waitFor();
     await overdue.getByRole('cell',{name:/48[.\s]000/}).waitFor();

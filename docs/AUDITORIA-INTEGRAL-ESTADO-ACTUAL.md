@@ -807,3 +807,7 @@ Cartera agrupa los cobros anulados por contrato y moneda usando el día del even
 ### Segundo vencimiento e imputación parcial
 
 PostgreSQL temporal aprobó 16 pruebas de cuentas y proyección. En la simulación, una cuota ficticia de ARS 40,00 quedó con ARS 30,00 de principal tras imputar ARS 10,00. La lectura aislada proyectó ARS 37,50 y la API operativa conservó el principal de ARS 30,00. La prueba verificó el reintento, la imputación del resto y la restauración tras anular el cobro. F-15 y H-08 siguen parciales hasta confirmar el devengamiento contractual.
+
+### Vista previa de imputaciones parciales y anticipadas
+
+Caja indica si el importe termina de saldar la cuota o deja un remanente. El aviso identifica como anticipado el cobro registrado antes del vencimiento de la cuota elegida. Chrome verificó el remanente de ARS 48.000,00 en Caja y el anticipo completo en el circuito integral con PostgreSQL temporal. Las dos suites aprobaron y el grupo ficticio llegó al cierre del viaje. G-10 y G-11 siguen parciales hasta definir restricciones por plan.

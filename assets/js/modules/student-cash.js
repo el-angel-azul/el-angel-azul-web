@@ -85,7 +85,7 @@ function allocations(data) {
     <label>Cobro disponible<select name="pagoId">${credits.map(row=>`<option value="${escape(row.id)}">${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.disponible_centavos,row.moneda)}</option>`).join('')}</select></label>
     <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${row.estado==='vencida'?'Vencida':'Vence'} ${dueDate(row.vencimiento)} · ${money(row.pendiente_centavos,data.moneda)}</option>`).join('')}</select></label>
     <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>
-    <p class="admin-payment-wide">Revisá el vencimiento y el saldo. El importe se aplica solo a la cuota elegida.</p>`)}</form>`;
+    <p class="admin-payment-wide" data-allocation-preview aria-live="polite">El importe se aplica a la cuota elegida.</p>`)}</form>`;
 }
 
 export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate}) {
@@ -230,6 +230,30 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         return refreshAfterChange('Cobro registrado.',collection);
       });
       const allocation=client.querySelector('[data-allocate]');
+      const previewAllocation=()=>{
+        const preview=allocation.querySelector('[data-allocation-preview]');
+        const quota=data.cuotas.find(row=>row.id===allocation.elements.cuotaId.value);
+        const credit=data.pagos.find(row=>row.id===allocation.elements.pagoId.value);
+        const amount=allocation.elements.monto.value.trim();
+        const parsed=/^(\d{1,9})(?:[,.](\d{1,2}))?$/.exec(amount);
+        if(!parsed||!quota||!credit){
+          preview.textContent='El importe se aplica a la cuota elegida.';
+          return;
+        }
+        const cents=BigInt(parsed[1])*100n+BigInt((parsed[2]||'').padEnd(2,'0'));
+        const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
+        if(cents<=0n||cents>due||cents>available){
+          preview.textContent='Ingresá un importe dentro del saldo de la cuota y del cobro disponible.';
+          return;
+        }
+        const timing=credit.fecha<quota.vencimiento?' anticipada':'';
+        const balance=due-cents;
+        preview.textContent=balance>0n
+          ? `Imputación parcial${timing}. Quedan ${money(balance,data.moneda)} en esta cuota.`
+          : `Imputación completa${timing}. La cuota queda saldada.`;
+      };
+      allocation?.addEventListener('input',previewAllocation);
+      allocation?.addEventListener('change',previewAllocation);
       if (focusAllocation) {
         focusAllocation=false;
         if (allocation) allocation.elements.pagoId.focus();
@@ -243,6 +267,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           const amount=(due<available?due:available).toString().padStart(3,'0');
           allocation.elements.cuotaId.value=quota.id;
           allocation.elements.monto.value=amount.slice(0,-2)+','+amount.slice(-2);
+          previewAllocation();
           allocation.elements.monto.focus();
         };
       }
