@@ -15,6 +15,7 @@ const db = require("./lib/db");
 const fichaValidation = require("./assets/js/modules/ficha-validation.js");
 const fichaPdf = require("./lib/ficha-pdf");
 const email = require("./lib/email");
+const fichaEmailResend = require("./lib/ficha-email-resend");
 const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
 const adminUsers = require("./lib/admin-users");
@@ -1312,9 +1313,25 @@ async function handleAdminFicha(req, res, url) {
   }
   if (accion === "reenviar-correo" && req.method === "POST") {
     if (requireSameOrigin(req, res)) return true;
-    await procesarCorreoFicha(id, `ficha-${id}-reenvio-${Date.now()}`, { reenvio: true });
-    const [fila] = await db.listFichasAdmin(id);
-    json(res, 200, { ok: true, email_estado: fila?.email_estado || "", email_error: fila?.email_error || "" });
+    try {
+      const result=await fichaEmailResend.resend(id,await readJsonBody(req,2000),currentAdminSession(req).user,{
+        configured:()=>email.correoConfigurado(),
+        prepare:async enabled=>{
+          const [fila]=await db.listFichasAdmin(id);
+          if(!fila) throw Object.assign(new Error('Ficha no encontrada.'),{statusCode:404});
+          if(!enabled) return {hash:null};
+          await conFirmaEmbebida(fila);
+          const pdf=await fichaPdf.generarPdfFicha(fila);
+          const hash=crypto.createHash('sha256').update(JSON.stringify(email.armarCorreoFicha(fila,pdf))).digest('hex');
+          return {fila,pdf,hash};
+        },
+        send:(prepared,idempotencyKey)=>email.enviarCorreoFicha(prepared.fila,prepared.pdf,{idempotencyKey})
+      });
+      json(res,200,{ok:true,...result});
+    } catch(error) {
+      if(!error.statusCode) throw error;
+      json(res,error.statusCode,{ok:false,error:error.message,nuevo_intento_requerido:Boolean(error.nuevoIntentoRequerido)});
+    }
     return true;
   }
   json(res, 405, { ok: false, error: "Método no permitido" });

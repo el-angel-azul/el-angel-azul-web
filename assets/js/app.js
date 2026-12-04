@@ -2247,6 +2247,54 @@
         return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
       }
 
+      const ADMIN_REENVIO_PREFIX="eaa-ficha-reenvio:";
+      const ADMIN_REENVIO_TTL_MS=23*60*60*1000;
+      const adminReenvioNonces=new Map();
+      const adminReenvioBloqueados=new Map();
+      function clearAdminReenvios(keepUser="") {
+        const keepPrefix=keepUser?ADMIN_REENVIO_PREFIX+keepUser+":":null;
+        for(const key of adminReenvioNonces.keys()) if(!keepPrefix||!key.startsWith(keepPrefix)) adminReenvioNonces.delete(key);
+        adminReenvioBloqueados.clear();
+        try {
+          const keys=Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index));
+          for(const key of keys) if(key?.startsWith(ADMIN_REENVIO_PREFIX) && (!keepPrefix||!key.startsWith(keepPrefix))) sessionStorage.removeItem(key);
+        } catch (_) { /* La sesión conserva su limpieza aunque el almacenamiento esté bloqueado. */ }
+      }
+      function adminReenvioKey(fichaId) {
+        return ADMIN_REENVIO_PREFIX+(adminSession?.user||"")+":"+fichaId;
+      }
+      function readAdminReenvio(fichaId) {
+        const key=adminReenvioKey(fichaId);
+        if(adminReenvioNonces.has(key)) return adminReenvioNonces.get(key);
+        try {
+          const value=JSON.parse(sessionStorage.getItem(key)||"null");
+          if(value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id) && Number.isFinite(value.creada)) {
+            adminReenvioNonces.set(key,value);
+            return value;
+          }
+        } catch (_) { /* Los valores inválidos no se utilizan como identificadores. */ }
+        return null;
+      }
+      function removeAdminReenvio(fichaId) {
+        const key=adminReenvioKey(fichaId);
+        adminReenvioNonces.delete(key);
+        try {sessionStorage.removeItem(key);} catch (_) { /* El resultado confirmado se conserva en el servidor. */ }
+      }
+      function prepareAdminReenvio(fichaId) {
+        let value=readAdminReenvio(fichaId);
+        if(value && Date.now()-value.creada>=ADMIN_REENVIO_TTL_MS) {
+          if(!confirm("El intento anterior venció y puede haber sido enviado. ¿Querés preparar y enviar otro correo?")) return null;
+          removeAdminReenvio(fichaId);
+          value=null;
+        }
+        if(!value) {
+          value={id:crypto.randomUUID(),creada:Date.now()};
+          const key=adminReenvioKey(fichaId);
+          adminReenvioNonces.set(key,value);
+          try {sessionStorage.setItem(key,JSON.stringify(value));} catch (_) { /* Se reutiliza el nonce en esta pantalla. */ }
+        }
+        return value.id;
+      }
       let adminSession = null;
       let adminSessionChecked = false;
       const ADMIN_SESION_PERDIDA_KEY = "eaa-admin-sesion-perdida";
@@ -2381,6 +2429,7 @@
               renderAdminLogin(payload.error || "Usuario o contraseña incorrectos.");
               return;
             }
+            clearAdminReenvios(payload.user);
             adminSession = payload;
             adminSessionChecked = true;
             adminLoginNotice = "";
@@ -2628,6 +2677,7 @@
           } catch (error) {
             // Si falla el logout remoto, se limpia igual la sesión visual.
           }
+          clearAdminReenvios();
           window.ElAngelAzulPersistence.clearPrivateCollections();
           window.ElAngelAzulAccounts?.clear();
           window.ElAngelAzulAttention?.clear();
@@ -4468,7 +4518,8 @@
                 <p>${renderFichaEmailBadge(ficha)} ${ficha.emailEnviadoAt ? `Enviado el ${escapeHtml(formatFichaApprovalDate({ updatedAt: ficha.emailEnviadoAt }))}` : ""}</p>
                 ${ficha.emailEstado === "sin_configurar" ? `<p>El envío de correos todavía no está activado (falta configurar Resend).</p>` : ""}
                 ${ficha.emailError ? `<p class="admin-fichas-reject-note">${escapeHtml(ficha.emailError)}</p>` : ""}
-                <button type="button" class="admin-pasajeros-secondary-button" data-ficha-reenviar-correo="${escapeHtml(ficha.id)}">Reenviar correo</button>
+                <button type="button" class="admin-pasajeros-secondary-button" data-ficha-reenviar-correo="${escapeHtml(ficha.id)}" ${adminReenvioBloqueados.has(ficha.id)?"disabled":""}>${readAdminReenvio(ficha.id)?"Reintentar envío":"Reenviar correo"}</button>
+                ${adminReenvioBloqueados.has(ficha.id)?`<button type="button" class="admin-pasajeros-secondary-button" data-ficha-nuevo-reenvio="${escapeHtml(ficha.id)}">Preparar otro reenvío</button>`:""}
               </article>
 
               ${assignmentColumn}
@@ -6977,24 +7028,43 @@ ${renderTutorReviewForm(tutor)}
           adminFichasSelectedId = "";
           renderAdminFichasRecibidas();
         });
+        document.querySelector("[data-ficha-nuevo-reenvio]")?.addEventListener("click",event=>{
+          const id=event.currentTarget.dataset.fichaNuevoReenvio;
+          if(!confirm("El intento anterior puede haber sido enviado. ¿Querés preparar otro reenvío?")) return;
+          const previousError=adminReenvioBloqueados.get(id)||adminFichasMessage;
+          removeAdminReenvio(id);
+          adminReenvioBloqueados.delete(id);
+          adminFichasMessage=previousError+" Se preparó otro intento. Pulsá Reenviar correo para enviarlo.";
+          renderAdminFichasRecibidas();
+        });
         document.querySelector("[data-ficha-reenviar-correo]")?.addEventListener("click", async (event) => {
           const button = event.currentTarget;
           const id = button.dataset.fichaReenviarCorreo;
+          if(button.disabled) return;
+          const operationId=prepareAdminReenvio(id);
+          if(!operationId) return;
           button.disabled = true;
           button.textContent = "Enviando…";
           try {
             const response = await fetch(`/api/admin/fichas/${encodeURIComponent(id)}/reenviar-correo`, {
-              method: "POST",
-              credentials: "same-origin"
+              method: "POST",credentials: "same-origin",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({id:operationId})
             });
+            if(response.status===401) {handleAdminSessionLost();return;}
             const payload = await response.json();
-            adminFichasMessage = payload.email_estado === "enviado"
-              ? "Correo reenviado al tutor."
-              : payload.email_estado === "sin_configurar"
-                ? "El envío de correos todavía no está activado (falta configurar Resend)."
-                : `No se pudo reenviar el correo: ${payload.email_error || payload.error || "error desconocido"}`;
+            if(!response.ok) {
+              adminFichasMessage=payload.error||"No se pudo completar el reenvío.";
+              if(payload.nuevo_intento_requerido) adminReenvioBloqueados.set(id,adminFichasMessage);
+            } else {
+              adminFichasMessage = payload.email_estado === "enviado"
+                ? "Correo reenviado al tutor."
+                : payload.email_estado === "sin_configurar"
+                  ? "El envío de correos todavía no está activado (falta configurar Resend)."
+                  : `No se pudo reenviar el correo: ${payload.email_error || "error desconocido"}`;
+              if(!payload.conservar_intento) removeAdminReenvio(id);
+            }
           } catch (_) {
-            adminFichasMessage = "No se pudo contactar al servidor para reenviar el correo.";
+            adminFichasMessage = "No se pudo confirmar el reenvío. Volvé a intentar para recuperar el mismo envío.";
           }
           await hydrateGoogleSheetsData(true);
           renderAdminFichasRecibidas();
