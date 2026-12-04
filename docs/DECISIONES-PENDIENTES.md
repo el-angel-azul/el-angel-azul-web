@@ -42,3 +42,21 @@ no liquida saldos ni corrige documentación de manera automática.
 | J-10 · Pérdida de reserva | Cuándo se cancela una reserva contractual y si Caja puede recuperarla al rehabilitar al pasajero. | Verificar los efectos sobre la reserva y el contingente separados del estado de viaje. |
 | P-13 · Automatización de recargos | Fecha de devengamiento, tratamiento de abonos previos y reversión. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
 | P-17 · Automatización de caja | Qué tarea se automatiza, cuándo y para qué perfil. | Verificar el resultado acordado con un turno ficticio y conservar el conteo manual. |
+
+## Dependencias para cerrar la auditoría
+
+Los identificadores remiten al [registro de tareas](TAREAS-AUDITORIA.md).
+La evidencia local disponible está en cada fila.
+
+| Decisión o insumo | Requisitos que dependen de ella |
+|---|---|
+| Atribuciones de Gerencia y Contabilidad y qué ajustes deben quedar disponibles en Configuración. | A-06, A-09 |
+| Originales de contratos, padrones, cuentas, pagos y extractos. Respaldo autorizado para cotejar correspondencias, diferencias y numeración. | D-04, Q-01 a Q-10, Q-13 a Q-15 |
+| Fecha de devengamiento del segundo importe, tratamiento de abonos, anulación y efecto contable. | F-15, H-08, J-02, J-03, P-13 |
+| Restricciones o autorizaciones para pagar parcialmente o antes del vencimiento. | G-10, G-11 |
+| Conceptos, autorizaciones, vigencias y efectos de cargos, bonificaciones y ajustes. | H-03, H-06, H-09, H-10, P-03 |
+| Quién autoriza reabrir un turno y qué se registra después del cierre original. | I-13 |
+| Cláusulas sobre pérdida del precio congelado y de la reserva y efecto de rehabilitar al pasajero. | J-09, J-10 |
+| Cláusula completa aplicable, base de cálculo y tratamiento de la seña, retención y devolución. | L-04, L-07, L-09 |
+| Criterios por contrato para incluir pasajeros suspendidos o rehabilitados, efecto financiero del beneficio y frecuencia de revisión. | M-06, M-11, P-16 |
+| Qué estados de cuenta, acciones de Caja y avisos deben programarse, con qué frecuencia y para qué perfiles. La prevención de duplicados se debe verificar para cada operación que se habilite. | P-15, P-17, P-18, P-19 |
