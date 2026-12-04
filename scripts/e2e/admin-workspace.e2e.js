@@ -47,14 +47,8 @@ async function seed(context) {
   assert.equal(r.status(),201,await r.text());
 }
 async function checkLayout(page, width) {
-  // Algunas rutas (Pasajeros) vuelven a dibujar el shell al recibir datos: si el nodo medido
-  // quedó desconectado mide 0×0, así que se vuelve a resolver hasta medir uno conectado.
-  let data;
-  for(const limit=Date.now()+5000;;) {
-    data=await measureLayout(page);
-    if(data.connected||Date.now()>limit) break;
-  }
-  assert.ok(data.connected,'El panel se siguió redibujando durante 5 s');
+  const data=await measureLayout(page);
+  assert.ok(data.connected,'Se midió un panel que ya fue reemplazado');
   assert.ok(data.scroll<=data.viewport+1,JSON.stringify(data));
   assert.deepEqual(data.small,[],'Botones de menos de 44px');
   assert.deepEqual(data.cut,[],'Texto cortado dentro del botón');
@@ -266,8 +260,11 @@ async function capture(page,name) {
   for(const width of widths) {
     await page.setViewportSize({width,height:960});
     for(const route of routes) await caso(`${width}px: ${route||'resumen'}`,async()=>{
+      // Al cambiar solo el hash, el panel de la ruta anterior sigue en pantalla hasta que la nueva
+      // carga sus datos: se marca y se espera el panel nuevo para no medir el anterior.
+      await page.evaluate(()=>document.querySelector('.admin-layout')?.setAttribute('data-ruta-anterior',''));
       await page.goto(base+'/#/admin'+(route?'/'+route:''));
-      await page.locator('.admin-main').waitFor();
+      await page.locator('.admin-layout:not([data-ruta-anterior]) .admin-main').waitFor();
       if(route==='colegios') await page.locator('.admin-colegios-table tbody tr').first().waitFor();
       await checkLayout(page,width);
       if(width<=900){

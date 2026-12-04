@@ -16,7 +16,7 @@ auditoría del 04/12 contra el plan maestro.
 | B-02b | Turismo tradicional: consultas y pasajeros | Requiere migración; coordinar número con A | — |
 | B-03 | Configuración: pantallas sin función (sucursales, medios de pago, cuentas financieras, plantillas, automatizaciones, importaciones) | Pendiente; varias son compartidas con A | — |
 | B-04 | Buscador global del panel | Pendiente | — |
-| B-05 | Ancho de Pasajeros a 1920 px: doble render del shell al cargar | Pendiente | — |
+| B-05 | Ancho de Pasajeros a 1920 px | Hecho: no era doble render | `admin-workspace.e2e.js` 81/81 ×4; rojo sin el arreglo 2/3 |
 
 ## Registro
 
@@ -30,3 +30,8 @@ auditoría del 04/12 contra el plan maestro.
   `viajes_turismo_detalle` y `reservas_turismo`. Sin migración. Nuevo módulo
   `tourism-overview.js` y cinco opciones del menú tradicional. 357/357 Node,
   22/22 suites de Chrome.
+- 04/12: B-05. Pasajeros se dibuja una sola vez. Al navegar solo por hash, el
+  panel de la ruta anterior sigue visible hasta que la nueva carga sus datos y
+  la prueba medía ese panel (0×0 al reemplazarse). La prueba marca el panel
+  anterior y espera uno nuevo; se quitó el reintento de #83, que podía validar
+  el layout de la ruta equivocada.
