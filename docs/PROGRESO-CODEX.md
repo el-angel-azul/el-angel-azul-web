@@ -1248,3 +1248,9 @@ mismo filtro de la bandeja de Mora. La bandeja completa conserva sus
 páginas de veinte. Las pruebas verificaron límites y pasos de página
 sin saltar casos, y el acceso desde Inicio en Chromium con PostgreSQL
 temporal.
+
+La revisión `ee306c1` aprobó en secuencia 427 pruebas de Node y 26
+suites de Chromium, incluida la prueba del mismo grupo hasta el cierre.
+Se publicó la rama de desarrollo y se abrió el [PR #85 en borrador](https://github.com/el-angel-azul/el-angel-azul-web/pull/85)
+para revisar esa revisión. GitHub confirmó que está abierto y sin
+integrar. La copia local de demostración sigue en `c76876d`.
