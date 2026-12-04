@@ -5150,7 +5150,8 @@ ${renderTutorReviewForm(tutor)}
           `;
         }
 
-        const datosHtml = `
+        const centralProfile = adminCanDelete() && passenger.pasajeroUuid;
+        const datosHtml = centralProfile ? "" : `
               <article>
                 <span>Datos personales</span>
                 <dl>
@@ -5198,7 +5199,6 @@ ${renderTutorReviewForm(tutor)}
                 <p>${escapeHtml(passenger.observaciones || "Sin observaciones internas.")}</p>
               </article>
 `;
-        const centralProfile = adminCanDelete() && passenger.pasajeroUuid;
         const centralSection = (seccion) => adminRouteHref("/admin/atencion?" + new URLSearchParams({
           vista: "pasajeros", id: passenger.pasajeroUuid, seccion, origen: "padron"
         }));
@@ -5259,17 +5259,17 @@ ${renderTutorReviewForm(tutor)}
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip="${escapeHtml(passengerPaymentKey(passenger, group))}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
             </div>
 
-            <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
+            ${!centralProfile ? `<div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
               ${tabs.map((tab) => `<button type="button" role="tab" class="${tab.id === adminPasajerosTab ? "is-active" : ""}" aria-selected="${tab.id === adminPasajerosTab}" data-pax-tab="${tab.id}">${tab.label}</button>`).join("")}
-            </div>
+            </div>` : ""}
             ${centralProfile ? `<nav class="admin-fichas-tabs admin-pasajeros-tabs" aria-label="Consultar en Atención">
-              ${[["cuenta", "Consultar chequera y pagos"], ["documentos", "Documentación"], ["medica", "Ficha médica"], ["acceso", "Acceso a Mi viaje"]].map(([key, label]) =>
+              ${[["datos", "Datos y tutor"], ["cuenta", "Consultar chequera y pagos"], ["documentos", "Documentación"], ["medica", "Ficha médica"], ["acceso", "Acceso a Mi viaje"]].map(([key, label]) =>
                 `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection(key))}">${label}</a>`
               ).join("")}
             </nav>` : ""}
             </div>
 
-            ${panel("datos", datosHtml)}
+            ${!centralProfile ? panel("datos", datosHtml) : ""}
             ${!centralProfile ? panel("pagos", pagosHtml) : ""}
             ${!centralProfile ? panel("documentos", documentosHtml) : ""}
             ${!centralProfile ? panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`) : ""}

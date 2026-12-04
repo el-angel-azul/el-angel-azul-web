@@ -909,3 +909,9 @@ Para Administración, la consulta de pagos de pasajeros estudiantiles con regist
 Documentación y Acceso a Mi viaje de Administración abren sus pestañas en la ficha principal. Se mantiene la consulta anterior para perfiles sin acceso a Atención y queda pendiente llevar la ficha médica a la misma entrada administrativa con su actualización de estado.
 
 Administración abre también la ficha médica desde la ficha principal. Chrome verificó la consulta al abrir, el PDF oficio, el estado al guardar y la navegación en 390 y 320 px. La prueba retuvo la respuesta de un guardado hasta abrir la ficha de otro pasajero y comprobó que su estado no cambió. El perfil administrativo anterior conserva el editor y queda pendiente consolidar su consulta de datos.
+
+### Ficha principal del pasajero estudiantil
+
+E-15 verificado para los pasajeros vinculados. Administración consulta datos, tutores, chequera, documentos, ficha médica y acceso a Mi viaje desde Atención. Gestión administrativa conserva el editor. Chrome verificó que una corrección se refleja en la ficha principal y que un tutor adicional de un viaje no aparece en otro viaje del mismo pasajero. Los registros sin vínculo y los perfiles sin acceso a Atención conservan su ruta anterior.
+
+206 verificados, 40 parciales y 5 faltantes.
