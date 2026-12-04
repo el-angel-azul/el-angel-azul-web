@@ -907,3 +907,5 @@ La pestaña «Datos y tutor» ya reúne los datos personales y de contacto, el g
 Para Administración, la consulta de pagos de pasajeros estudiantiles con registro vinculado ahora abre «Chequera y pagos» de la ficha principal. Chrome comprobó el saldo, el cobro y el retorno al editor, además del saldo que ve el tutor en Mi viaje. Los perfiles sin acceso a Atención conservan su consulta anterior. E-15 sigue parcial por la duplicación en otras pestañas del perfil administrativo.
 
 Documentación y Acceso a Mi viaje de Administración abren sus pestañas en la ficha principal. Se mantiene la consulta anterior para perfiles sin acceso a Atención y queda pendiente llevar la ficha médica a la misma entrada administrativa con su actualización de estado.
+
+Administración abre también la ficha médica desde la ficha principal. Chrome verificó la consulta al abrir, el PDF oficio, el estado al guardar y la navegación en 390 y 320 px. La prueba retuvo la respuesta de un guardado hasta abrir la ficha de otro pasajero y comprobó que su estado no cambió. El perfil administrativo anterior conserva el editor y queda pendiente consolidar su consulta de datos.

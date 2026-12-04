@@ -2518,12 +2518,15 @@
       // Al guardar la ficha médica el servidor la marca «Cargada»: se refleja acá para que un guardado
       // posterior del pasajero no devuelva el estado a «Pendiente» con datos viejos.
       window.addEventListener("eaa-medical-saved", (event) => {
+        const id = event.detail?.id;
+        if (!id) return;
         for (const group of adminPasajerosDemo) {
-          const passenger = (group.pasajeros || []).find((item) => passengerPaymentKey(item, group) === event.detail?.id);
+          const passenger = (group.pasajeros || []).find((item) =>
+            passengerPaymentKey(item, group) === id || item.pasajeroUuid === id);
           if (!passenger) continue;
           passenger.fichaMedica = "Cargada";
           const chip = document.querySelector("[data-pax-medica-chip]");
-          if (chip?.dataset.paxMedicaChip === event.detail?.id) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
+          if (chip?.dataset.paxMedicaChip === passengerPaymentKey(passenger, group)) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
         }
       });
 
@@ -5226,7 +5229,7 @@ ${renderTutorReviewForm(tutor)}
         const tabs = [
           { id: "datos", label: "Datos" },
           ...(!centralProfile ? [{ id: "pagos", label: "Pagos" }, { id: "documentos", label: "Documentos" }] : []),
-          { id: "medica", label: "Ficha médica" },
+          ...(!centralProfile ? [{ id: "medica", label: "Ficha médica" }] : []),
           ...(adminCanDelete() && !centralProfile ? [{ id: "acceso", label: "Acceso" }] : [])
         ];
         if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
@@ -5259,17 +5262,17 @@ ${renderTutorReviewForm(tutor)}
             <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
               ${tabs.map((tab) => `<button type="button" role="tab" class="${tab.id === adminPasajerosTab ? "is-active" : ""}" aria-selected="${tab.id === adminPasajerosTab}" data-pax-tab="${tab.id}">${tab.label}</button>`).join("")}
             </div>
-            </div>
-
             ${centralProfile ? `<nav class="admin-fichas-tabs admin-pasajeros-tabs" aria-label="Consultar en Atención">
-              ${[["cuenta", "Consultar chequera y pagos"], ["documentos", "Documentación"], ["acceso", "Acceso a Mi viaje"]].map(([key, label]) =>
+              ${[["cuenta", "Consultar chequera y pagos"], ["documentos", "Documentación"], ["medica", "Ficha médica"], ["acceso", "Acceso a Mi viaje"]].map(([key, label]) =>
                 `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection(key))}">${label}</a>`
               ).join("")}
             </nav>` : ""}
+            </div>
+
             ${panel("datos", datosHtml)}
             ${!centralProfile ? panel("pagos", pagosHtml) : ""}
             ${!centralProfile ? panel("documentos", documentosHtml) : ""}
-            ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`)}
+            ${!centralProfile ? panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`) : ""}
             ${adminCanDelete() && !centralProfile ? panel("acceso", accesoHtml) : ""}
           </section>
         `;
