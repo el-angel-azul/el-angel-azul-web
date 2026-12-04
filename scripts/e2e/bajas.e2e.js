@@ -247,14 +247,19 @@ async function run(){
     assert.ok(group.cuentas_detalle.every(row=>row.id!==prior.cuenta.id));
     assert.equal(group.devoluciones_registradas,'5000');
     assert.equal(group.bajas_detalle.length,1);
+    assert.equal(group.retenciones_por_bajas,'2000');
+    assert.equal(group.cobrado_sin_distribuir_por_bajas,'67493000');
     assert.deepEqual(group.bajas_detalle.map(row=>[row.saldo_cancelado_centavos,row.devolucion_pendiente,row.devolucion_registrada]),
       [['67500000','0','5000']]);
     await statement.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+prior.cuenta.contrato_id);
+    const groupWithdrawals=statement.getByRole('region',{name:'Bajas y devoluciones del contrato'});
+    await groupWithdrawals.getByText('Retenciones aprobadas',{exact:true}).locator('..').getByText(/20,00/).waitFor();
+    await groupWithdrawals.getByText('Cobrado sin distribuir',{exact:true}).locator('..').getByText(/674[.\s]930,00/).waitFor();
     const groupDownload=statement.waitForEvent('download');
     await statement.getByRole('button',{name:'Exportar cuenta grupal en CSV'}).click();
     const groupCsv=fs.readFileSync(await (await groupDownload).path(),'utf8');
     assert.match(groupCsv,/"Solicitud de baja";"Contrato individual";"Fecha de baja"/);
-    assert.match(groupCsv,/"675000,00";"0,00";"50,00";[^\r\n]*"Efectivo";"DEV-FICTICIA-01";"agente4"/);
+    assert.match(groupCsv,/"675000,00";"0,00";"50,00";[^\r\n]*"Efectivo";"DEV-FICTICIA-01";"agente4";"675000,00";"20,00";"674930,00"/);
     assert.match(groupCsv,new RegExp(group.bajas_detalle[0].solicitud_id));
     assert.doesNotMatch(groupCsv,/45996701|Lucía/);
 

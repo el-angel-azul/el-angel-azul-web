@@ -974,7 +974,7 @@ El borrador indica la fecha programada del contingente y los días corridos desd
 
 ### Importe cobrado sin distribuir en una baja
 
-Las revisiones muestran la diferencia entre el cobro original y la suma de la retención y la devolución aprobadas. La cuenta individual exporta esa diferencia en el CSV y conserva el valor después de que Caja registra la entrega. Chrome verificó un caso ficticio de ARS 675.000 cobrados, ARS 20 retenidos, ARS 50 devueltos y ARS 674.930 sin distribuir. La diferencia es informativa. L-07 sigue parcial hasta confirmar cómo se debe tratar ese importe según el contrato.
+Las revisiones muestran la diferencia entre el cobro original y la suma de la retención y la devolución aprobadas. La cuenta individual exporta esa diferencia en el CSV y conserva el valor después de que Caja registra la entrega. Chrome verificó un caso ficticio de ARS 675.000 cobrados, ARS 20 retenidos, ARS 50 devueltos y ARS 674.930 sin distribuir. La cuenta grupal también muestra el total de retenciones aprobadas y lo cobrado sin distribuir. Su CSV detalla esos importes por cada baja ejecutada. Las suites de Bajas y Cuentas aprobaron en Chrome. La diferencia es informativa. L-07 sigue parcial hasta confirmar cómo se debe tratar ese importe según el contrato.
 
 ### Diferencias entre precio acordado y cuotas
 

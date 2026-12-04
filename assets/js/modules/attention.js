@@ -286,7 +286,8 @@
             ${data.bajas_ejecutadas? `<section class="at-section" aria-label="Bajas y devoluciones del contrato">
               <h2>Bajas y devoluciones del contrato</h2>
               ${dl([['Bajas ejecutadas',String(data.bajas_ejecutadas)],['Saldo cancelado',money(data.saldo_cancelado_por_bajas)],
-                ['Devoluciones pendientes',money(data.devoluciones_pendientes)],['Devoluciones registradas',money(data.devoluciones_registradas)]])}
+                ['Devoluciones pendientes',money(data.devoluciones_pendientes)],['Devoluciones registradas',money(data.devoluciones_registradas)],
+                ['Retenciones aprobadas',money(data.retenciones_por_bajas)],['Cobrado sin distribuir',money(data.cobrado_sin_distribuir_por_bajas)]])}
               <a class="at-button at-secondary" href="${link('bajas',{q:data.codigo_contrato,estado:'autorizada'})}">Consultar liquidaciones</a>
             </section>`:''}
             ${contract.oportunidad_id?`<section class="at-section"><h2>Origen comercial</h2>
@@ -316,11 +317,12 @@
               ...(group.bajas_detalle.length?[
                 [],
                 ['Solicitud de baja','Contrato individual','Fecha de baja','Saldo cancelado','Devolución pendiente',
-                  'Devolución registrada','Fecha de devolución','Medio','Referencia','Registró'],
+                  'Devolución registrada','Fecha de devolución','Medio','Referencia','Registró','Cobrado al liquidar','Retención aprobada','Cobrado sin distribuir'],
                 ...group.bajas_detalle.map(row=>[csvText(row.solicitud_id),csvText(row.contrato_individual),date(row.ejecutada_en),
                   ...[row.saldo_cancelado_centavos,row.devolucion_pendiente,row.devolucion_registrada].map(csvMoney),
                   row.fecha_devolucion?date(row.fecha_devolucion):'',csvText(paymentMeans[row.medio]),
-                  csvText(row.referencia),csvText(row.actor)])
+                  csvText(row.referencia),csvText(row.actor),
+                  ...[row.cobrado_centavos,row.retencion_centavos,row.cobrado_sin_distribuir].map(csvMoney)])
               ]:[])
             ];
           },'cuenta-grupal.csv');
