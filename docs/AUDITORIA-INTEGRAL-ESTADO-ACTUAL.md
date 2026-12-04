@@ -255,3 +255,11 @@ Se mantienen los 251 requisitos y 129 verificadas. Esta ampliación aporta
 evidencia sobre filas ya verificadas. La pérdida contractual del plan,
 el devengamiento del recargo y las fórmulas históricas conservan su
 dependencia de reglas confirmadas.
+
+### Alta del colegio, producto y contrato en el escenario integrado
+
+La ejecución local posterior creó los cuatro registros por las rutas
+autenticadas del panel. La prueba comprobó el UUID del producto en el
+contrato, su vínculo con el colegio y que no se generó un viaje duplicado.
+Las opciones de financiación y la numeración de partida todavía se
+preparan con datos ficticios. El recorrido ampliado pasó en Chrome.

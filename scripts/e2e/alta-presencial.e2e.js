@@ -24,15 +24,41 @@ async function run(){
   const server=createAppServer();
   let browser;
   try {
-    const schoolId=randomUUID();
-    const school=await db.saveColegiosAdmin([{id:schoolId,nombre:'Colegio ficticio Villa Carlos Paz',provincia:'Corrientes',activo:'TRUE'}]);
-    assert.equal(school.updated,1);
-    await seedStudentDemo(pool,{schoolId,withDelinquency:true});
-    await pool.query("update datos_contrato_grupal set fecha_limite_pago='2027-06-30'");
-
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+    const setup=await browser.newContext();
+    await setup.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const post=async(path,data)=>{
+      const response=await setup.request.post(origin+path,{headers:{Origin:origin},data});
+      assert.equal(response.status(),200,await response.text());
+      return response.json();
+    };
+    const save=async(sheet,row)=>{
+      const result=await post('/api/google-sheets',{sheet,rows:[row],expectedVersions:{[row.id]:null}});
+      assert.equal(result.ok,true,JSON.stringify(result));
+      assert.deepEqual(result.failed ?? [],[]);
+    };
+    await post('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD});
+    const schoolId=randomUUID();
+    const productId=randomUUID();
+    await save('COLEGIOS',{id:schoolId,nombre:'Colegio ficticio Villa Carlos Paz',provincia:'Corrientes',activo:'TRUE'});
+    await post('/api/admin/comercial/productos',{id:productId,titulo:'Villa Carlos Paz Primaria 2027',
+      destino:'Villa Carlos Paz 2027',nivel:'Primaria',anio:2027,estado:'activo'});
+    await save('GRUPOS',{id:'demo-vcp-grupo',colegio_id:schoolId,nivel:'Primaria',
+      viaje:'Villa Carlos Paz 2027',curso:'6°',division:'A',pasajeros_esperados:4,estado:'Activo'});
+    await save('CONTRATOS',{id:'demo-vcp-contrato',grupo_id:'demo-vcp-grupo',codigo_contrato:'66727',estado:'Activo'});
+    const {rows:[created]}=await pool.query(`select g.id as grupo_id,c.id as contrato_id,c.viaje_id,c.inscripcion_codigo
+      from contratos c join grupos g on g.id=c.grupo_id
+      where c.codigo_contrato='66727' and g.colegio_id=$1`,[schoolId]);
+    assert.equal(created.viaje_id,productId);
+    assert.equal((await pool.query('select count(*)::int as n from viajes')).rows[0].n,1);
+    await seedStudentDemo(pool,{withDelinquency:true,structure:{
+      school:{id:schoolId},trip:{id:productId},group:{id:created.grupo_id},
+      contract:{id:created.contrato_id,inscripcion_codigo:created.inscripcion_codigo}
+    }});
+    await pool.query("update datos_contrato_grupal set fecha_limite_pago='2027-06-30'");
+    await setup.close();
     await exerciseCommercial({
       pool,origin,browser,
       sellerPassword:process.env.EAA_AGENTE3_PASSWORD,

@@ -29,3 +29,14 @@ El registro registra evidencia de Codex. Los estados funcionales se mantienen en
   grupal con las cuentas activas y el cierre de Caja quedó en cero.
 - Pendiente siguiente: crear producto, contrato y condiciones desde sus
   rutas vigentes en el mismo escenario. Actualmente se precargan.
+
+### Alta de estructura por API
+
+La prueba integrada ahora crea el colegio, el producto, el grupo y el
+contrato grupal mediante las rutas autenticadas del panel. Comprueba que
+la asignación reutiliza el producto y que hay un solo viaje en PGlite.
+El circuito financiero y el cierre volvieron a pasar. Se mantienen
+como preparación de datos los suscriptores, la numeración inicial y las
+opciones de financiación. La siguiente etapa debe convertir esos
+preparativos en operaciones verificadas del escenario cuando exista una
+ruta de alta confirmada.

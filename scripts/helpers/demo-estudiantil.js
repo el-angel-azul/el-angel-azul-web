@@ -5,14 +5,14 @@ const attention = require('../../lib/attention');
 const ledger = require('../../lib/payments-ledger');
 const fixture = require('./ficha-ficticia');
 
-async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date(), schoolId=null}={}) {
+async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,delinquencyDate=new Date(), structure=null}={}) {
   const first = async (sql, values) => (await pool.query(sql, values)).rows[0];
-  const school = schoolId ? {id:schoolId} : await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
-  const trip = await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
+  const school = structure?.school ?? await first("insert into colegios(nombre, provincia) values('Colegio ficticio Villa Carlos Paz','Corrientes') returning id");
+  const trip = structure?.trip ?? await first(`insert into viajes(legacy_id,categoria,nivel,destino,titulo,anio,estado,fecha_salida,fecha_regreso)
     values('demo-vcp','estudiantil','Primaria','Villa Carlos Paz 2027','Villa Carlos Paz Primaria 2027',2027,'activo','2027-09-15','2027-09-20') returning id`);
-  const group = await first(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division,pasajeros_esperados)
+  const group = structure?.group ?? await first(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division,pasajeros_esperados)
     values('demo-vcp-grupo',$1,$2,'6°','A',4) returning id`, [trip.id, school.id]);
-  const contract = await first(`insert into contratos(legacy_id,codigo_contrato,viaje_id,grupo_id,estado)
+  const contract = structure?.contract ?? await first(`insert into contratos(legacy_id,codigo_contrato,viaje_id,grupo_id,estado)
     values('demo-vcp-contrato','66727',$1,$2,'activo') returning id,inscripcion_codigo`, [trip.id, group.id]);
   await pool.query("insert into numeracion_estudiantil(clave,siguiente) values('cliente',43187),($1,1)", ['contrato:' + contract.id]);
 
