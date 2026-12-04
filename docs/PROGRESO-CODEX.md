@@ -379,3 +379,14 @@ Chrome comprobó que se muestran $268.000 como segundo importe pactado y
 $248.000 como saldo vencido del ejemplo. PostgreSQL temporal conservó la
 suspensión a diez días hábiles y la rehabilitación de Caja. J-02 sigue
 parcial por la definición comercial pendiente del devengamiento.
+
+
+### Creación de la cuenta en la aprobación de la ficha
+
+Las 22 pruebas de Atención pasaron en PostgreSQL temporal. La aprobación
+concurrente creó un solo pasajero y una cuenta de 24 cuotas. Un plan
+desactualizado revirtió la transacción. En Chrome se aprobó una ficha,
+se descargó la chequera, Caja cobró y el mismo grupo llegó al cierre del
+viaje. Se corrigió la búsqueda ambigua de la prueba después de incorporar
+el buscador global. E-14 queda verificado y la matriz registra 167
+verificados, 78 parciales y 6 faltantes.

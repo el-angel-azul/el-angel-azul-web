@@ -236,7 +236,7 @@ async function run(){
     await page.getByRole('navigation',{name:'Secciones de Atención'}).getByRole('link',{name:'Inscripciones'}).click();
     console.log('ok | Atención identifica la aprobación incompleta y abre el pasajero existente');
     await search.fill(document);
-    await page.getByRole('button',{name:'Buscar'}).click();
+    await page.getByRole('button',{name:'Buscar',exact:true}).click();
     await page.getByRole('row').filter({hasText:document}).getByRole('link',{name:/Abrir Lucía/}).click();
     await page.getByText(/Recibida.*Presencial/).waitFor();
     const review=page.locator('[data-at-review]');
