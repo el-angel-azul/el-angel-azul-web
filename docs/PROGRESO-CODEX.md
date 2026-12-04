@@ -664,3 +664,7 @@ La regresión general del mismo código aprobó 367 pruebas. El caso
 condicionado a PostgreSQL nativo se ejecutó después con el clúster
 temporal, junto con la prueba de restauración. Pasaron ambas y quedó
 verificada la conservación de datos de 0051 al aplicar 0052–0055.
+
+La nueva ejecución en Chrome volvió a pasar el circuito de
+`alta-presencial.e2e.js`. El mismo grupo conservó sus dos pasajeros,
+sus cuentas y el historial del cierre del viaje.
