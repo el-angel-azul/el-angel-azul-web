@@ -424,3 +424,11 @@ autorización de cada revisión anterior. Chrome verificó un pedido escrito,
 dos revisiones aprobadas, la ejecución de la última y una única devolución
 asentada en Caja. La fuente definitiva del pedido y las cláusulas reales
 siguen pendientes de cotejo.
+
+### Historial de recordatorios de Atención
+
+La agenda permite volver a consultar los recordatorios realizados, con el
+operador, la fecha y el vínculo a la nota. Chrome y PostgreSQL temporal
+comprobaron que el recordatorio sale de pendientes, aparece en Realizados
+y conserva su estado después de recargar. El contador de vencidos y del día
+excluye los completados. J-06 sigue parcial por los avisos automáticos.

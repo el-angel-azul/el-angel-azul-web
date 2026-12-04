@@ -103,6 +103,14 @@ async function run(){
     assert.equal(reminder.completado_por,'agente1');
     const overview=await (await context.request.get(origin+'/api/admin/atencion/inicio')).json();
     assert.equal(overview.recordatorios_hoy,0);
+    await page.getByRole('link',{name:'Realizados',exact:true}).click();
+    const completed=page.getByRole('row').filter({hasText:note});
+    await completed.getByRole('link',{name:/Bruno/}).waitFor();
+    assert.match(await completed.getByRole('cell').last().innerText(),/^agente1/);
+    assert.equal(await completed.getByRole('button',{name:'Marcar realizado'}).count(),0);
+    await page.reload();
+    await completed.waitFor();
+    assert.equal((await context.request.get(origin+'/api/admin/atencion/recordatorios?estado=invalido')).status(),400);
     await page.goto(profilePath);
     await saved.waitFor();
 

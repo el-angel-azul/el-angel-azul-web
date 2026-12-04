@@ -83,23 +83,28 @@
         show(`<div class="at-page-head"><div><h1>${params.get('vista')==='inicio'?'Solicitudes':'Todo listo para atender'}</h1><p>Revisá las fichas, encontrá al pasajero y seguí cada conversación.</p></div><a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a></div><div class="at-queues"><h2>Para continuar hoy</h2>${[['fichas',{estado:'pendiente'},'Inscripciones por revisar',d.pendientes,'pendiente'],['fichas',{estado:'revisada'},'Revisadas: falta aprobar',d.revisadas,'revisada'],['fichas',{estado:'observada'},'Para conversar con la familia',d.observadas,'observada'],['pasajeros',{},'Pasajeros registrados',d.pasajeros,'neutral'],...(d.aprobaciones_incompletas>0?[['fichas',{estado:'aprobacion_parcial'},'Aprobaciones incompletas',d.aprobaciones_incompletas,'observada']]:[]),...(d.vinculos_inconsistentes>0?[['fichas',{estado:'vinculo_inconsistente'},'Fichas con vínculo inconsistente',d.vinculos_inconsistentes,'observada']]:[])].map(([v,filter,title,n,state])=>`<a class="at-queue" href="${esc(link(v,filter))}"><span>${esc(title)}</span><span class="at-queue-end"><strong>${n}</strong>${icon('arrow')}</span></a>`).join('')}<a class="at-queue" href="${link('mora')}"><span>Seguimiento de mora<small>Cuotas vencidas y rehabilitaciones pendientes</small></span><span class="at-queue-end"><strong aria-label="${d.cuentas_con_vencidas} cuentas con cuotas vencidas">${d.cuentas_con_vencidas}</strong>${icon('arrow')}</span></a><a class="at-queue" href="${link('recordatorios')}"><span>Recordatorios para hoy<small>Incluye los seguimientos vencidos</small></span><span class="at-queue-end"><strong>${d.recordatorios_hoy}</strong>${icon('arrow')}</span></a></div><section class="at-section"><h2>Solicitudes de las familias</h2><div class="at-actions"><a class="at-button at-secondary" href="${link('bajas')}">Consultar bajas</a> <a class="at-button at-secondary" href="${link('refinanciaciones')}">Consultar refinanciaciones</a></div></section><section class="at-guidance"><h2>Una familia, toda su información</h2><p>Buscá por apellido, documento, colegio o contrato. Desde el pasajero podés consultar sus cuotas y pagos y anotar lo conversado en persona.</p><p>Los cobros se registran en Caja. Cambiar un plan o solicitar una baja requiere consultar al dueño.</p></section>`);
       }else if(view==='recordatorios'){
         const offset=params.get('offset')||'0';
+        const state=params.get('estado')||'pendientes';
+        const completed=state==='realizados';
         const refresh=async (feedback='')=>{
-          const data=await request(API+'/recordatorios?'+new URLSearchParams({offset}));
+          const data=await request(API+'/recordatorios?'+new URLSearchParams({offset,estado:state}));
           if(!show(`<div class="at-page-head"><div><h1>Recordatorios</h1>
             <p>Seguimientos programados con las familias.</p></div></div>
+            <nav class="at-tabs" aria-label="Estado de recordatorios">
+              <a href="${link('recordatorios')}" ${completed?'':'aria-current="page"'}>Pendientes</a>
+              <a href="${link('recordatorios',{estado:'realizados'})}" ${completed?'aria-current="page"':''}>Realizados</a>
+            </nav>
             <p data-reminder-status role="status">${esc(feedback)}</p>
-            ${data.rows.length?table(['Fecha','Seguimiento','Registró',''],data.rows.map(row=>{
+            ${data.rows.length?table(['Fecha programada','Seguimiento','Registró',completed?'Realizado por':'Acciones'],data.rows.map(row=>{
               const destination=row.pasajero_id?link('pasajeros',{id:row.pasajero_id,seccion:'seguimiento'})
                 :link('fichas',{id:row.ficha_id});
               const name=row.pasajero||[row.pasajero_apellido,row.pasajero_nombre].filter(Boolean).join(', ');
-              const state=row.recordar_el<data.hoy?'Vencido':row.recordar_el===data.hoy?'Hoy':'Programado';
-              return `<tr><td>${date(row.recordar_el)}<small>${state}</small></td>
+              const schedule=row.recordar_el<data.hoy?'Vencido':row.recordar_el===data.hoy?'Hoy':'Programado';
+              return `<tr><td>${date(row.recordar_el)}${completed?'':`<small>${schedule}</small>`}</td>
                 <td><a href="${esc(destination)}">${esc(name)}</a><small>${esc(row.texto)}</small></td>
-                <td>${esc(row.actor_username)}</td><td><button type="button" class="at-button at-secondary"
-                data-complete-reminder="${esc(row.nota_id)}">Marcar realizado</button></td></tr>`;
-            })):'<p>No hay recordatorios pendientes en esta página.</p>'}
-            ${Number(offset)>0?`<a class="at-button at-secondary" href="${link('recordatorios',{offset:Math.max(0,Number(offset)-40)})}">Anterior</a>`:''}
-            ${data.next!==null?`<a class="at-button at-secondary" href="${link('recordatorios',{offset:data.next})}">Siguiente</a>`:''}`))return;
+                <td>${esc(row.actor_username)}</td><td>${completed?`${esc(row.completado_por)}<small>${date(row.completado_en)}</small>`:`<button type="button" class="at-button at-secondary"
+                data-complete-reminder="${esc(row.nota_id)}">Marcar realizado</button>`}</td></tr>`;
+            })):`<p>No hay recordatorios ${completed?'realizados':'pendientes'} en esta página.</p>`}
+            ${pager(params,data.next,40)}`))return;
           for(const button of content.querySelectorAll('[data-complete-reminder]')) button.onclick=async()=>{
             button.disabled=true;
             try {
