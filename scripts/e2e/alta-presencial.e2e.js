@@ -139,20 +139,26 @@ async function run(){
     const commercialReport=await setup.newPage();
     try {
       // Simulate a catalog correction after signing without changing the contract.
-      await pool.query('update viajes set anio=2028 where id=$1',[productId]);
+      await pool.query("update viajes set anio=2028,destino='Otro destino ficticio' where id=$1",[productId]);
       await commercialReport.goto(origin+'/admin/#/admin/comercial?vista=reportes&temporada=2028');
       await commercialReport.getByRole('heading',{name:'Reportes comerciales'}).waitFor();
       assert.equal(await commercialReport.getByRole('link',{name:'66727',exact:true}).count(),0);
       await commercialReport.locator('[name=temporada]').fill('2027');
       await commercialReport.getByRole('button',{name:'Filtrar',exact:true}).click();
       await commercialReport.getByRole('link',{name:'66727',exact:true}).waitFor();
+      await commercialReport.getByLabel('Destino del contrato').fill('Otro destino ficticio');
+      await commercialReport.getByRole('button',{name:'Filtrar',exact:true}).click();
+      await commercialReport.getByRole('link',{name:'66727',exact:true}).waitFor({state:'hidden'});
+      await commercialReport.getByLabel('Destino del contrato').fill('Villa Carlos Paz');
+      await commercialReport.getByRole('button',{name:'Filtrar',exact:true}).click();
+      await commercialReport.getByRole('link',{name:'66727',exact:true}).waitFor();
       const seasons=commercialReport.getByRole('region',{name:'Contratos ganados por temporada'});
       await seasons.getByRole('row',{name:/2027 1 1/}).waitFor();
     } finally {
-      await pool.query('update viajes set anio=2027 where id=$1',[productId]);
+      await pool.query('update viajes set anio=2027,destino=$2 where id=$1',[productId,signedSnapshot.datos.destino]);
       await commercialReport.close();
     }
-    console.log('ok | Comercial conserva la temporada firmada al corregir el catálogo');
+    console.log('ok | Comercial conserva destino y temporada firmados al corregir el catálogo');
     assert.equal(signedSnapshot.fecha_firma,signature.fechaFirma);
     assert.equal(signedSnapshot.condiciones,signature.condiciones);
     assert.equal(signedSnapshot.servicios,signature.servicios);

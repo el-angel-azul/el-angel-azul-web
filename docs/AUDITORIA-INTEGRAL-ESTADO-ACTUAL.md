@@ -871,3 +871,9 @@ Chrome verificó C-04 desde Comercial con una oportunidad ficticia. Administraci
 Chrome con PGlite verificó C-10. Los reportes y el CSV toman el año del catálogo antes de la firma. Después de firmar, una corrección del catálogo de 2027 a 2028 mantuvo el contrato en los resultados y totales de 2027. La simulación restauró el dato del catálogo y el mismo grupo completó el cierre del viaje.
 
 202 verificados, 44 parciales y 5 faltantes.
+
+### Destinos en Comercial
+
+El reporte de contratos ganados muestra el destino, permite combinarlo con el colegio y la temporada y agrega el dato al CSV. C-09 se verificó en Chrome y PGlite con una búsqueda que excluye el grupo, otra que lo encuentra y una corrección del catálogo que conserva el destino firmado.
+
+203 verificados, 43 parciales y 5 faltantes.
