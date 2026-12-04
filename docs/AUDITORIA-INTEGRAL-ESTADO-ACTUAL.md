@@ -1330,3 +1330,8 @@ en 01f129e. Se repitieron la propuesta y el contrato, el anticipo, la
 imputación, el arqueo, la transferencia, la refinanciación, la baja con
 devolución, la asignación de un liberado y el cierre del mismo viaje.
 El portal conservó el acceso del tutor a su documentación y comprobante.
+
+Las tres suites de navegador de mora, bajas y refinanciación aprobaron
+sobre a0de137 con datos ficticios. Verificaron la nota presencial de
+Atención con autor, el circuito de autorización y devolución en Caja, y
+la renovación de la autorización de refinanciación tras un nuevo cobro.
