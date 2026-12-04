@@ -9,6 +9,12 @@ function money(value,code) {
   return esc(`${code} ${whole},${String(cents%100n).padStart(2,'0')}`);
 }
 
+function csvExchangeRate(micros) {
+  if (micros==null) return '';
+  const value=String(micros).padStart(7,'0');
+  return value.slice(0,-6)+','+value.slice(-6);
+}
+
 function contractLink(row,schoolLink) {
   return `<a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.id})}">${esc(row.codigo_contrato)}</a>
     <small>${schoolLink&&row.colegio_id?`<a href="${esc(schoolLink(row.colegio_id))}">${esc(row.colegio)}</a>`:esc(row.colegio||row.titulo)}</small>`;
@@ -144,10 +150,12 @@ export async function mountPortfolio(root,params) {
     });
     bindExport('[data-export-reversals]','anulaciones',report=>{
       downloadCsv('detalle-anulaciones-cartera.csv',[
-        ['Contrato','ID del cobro','Fecha del cobro','Fecha de anulación','Acción','Moneda','Importe anulado'],
+        ['Contrato','ID del cobro','Fecha del cobro','Fecha de anulación','Acción','Moneda','Importe anulado',
+          'Moneda recibida','Importe recibido','Cotización aplicada'],
         ...report.detalleAnulaciones.map(row=>[csvText(row.codigo_contrato),csvText(row.pago_id),
           row.fecha_cobro,row.fecha_anulacion,row.accion==='anular'?'Anulación':'Corrección de caja cerrada',
-          csvText(row.moneda),csvMoney(row.monto)])
+          csvText(row.moneda),csvMoney(row.monto),csvText(row.moneda_recibida),
+          row.recibido_centavos==null?'':csvMoney(row.recibido_centavos),csvExchangeRate(row.cotizacion_micros)])
       ]);
     });
     bindExport('[data-export-financial-events]','movimientos',data=>{

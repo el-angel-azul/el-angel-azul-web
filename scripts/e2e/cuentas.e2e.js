@@ -450,16 +450,17 @@ async function seed(context){
   const date=require('../../lib/student-delinquency').todayInCordoba();
   const sessionId=randomUUID();
   await cash.open({id:sessionId,inicial:{ARS:'0'}},'admin');
-  const {pago}=await ledger.create({id:randomUUID(),pasajeroId:passenger.id,fecha:date,monto:'3.25',
+  const {pago}=await ledger.create({id:randomUUID(),pasajeroId:passenger.id,fecha:date,monto:'1.01',moneda:'USD',cotizacion:'1000.500001',cotizacionConfirmada:true,
    medio:'efectivo',concepto:'Cobro ficticio para corrección de caja cerrada',cajaSesionId:sessionId},'admin');
-  const closed=await cash.close({sesionId:sessionId,contado:{ARS:'3.25'}},'admin');
+  const closed=await cash.close({sesionId:sessionId,contado:{ARS:'0',USD:'1.01'}},'admin');
   const current=(await ledger.list()).find(row=>row.id===pago.id);
   const correction={motivo:'Corrección ficticia sin devolución',version:current._version};
   await assert.rejects(ledger.annul(pago.id,correction,'admin'),/Confirmá que se trata de una corrección de registro sin devolución/);
   await ledger.annul(pago.id,{...correction,correccionSinDevolucion:true},'admin');
   const {rows:[stored]}=await pool.query('select arqueo from caja_sesiones where id=$1',[sessionId]);
   assert.deepEqual(stored.arqueo,closed.arqueo);
-  assert.equal(stored.arqueo.contado.ARS,'325');
+  assert.equal(stored.arqueo.contado.ARS,'0');
+  assert.equal(stored.arqueo.contado.USD,'101');
 
   await page.goto(base+'/admin/#/admin/pagos?'+new URLSearchParams({
    informe:'cartera',q:'CUENTAS-UI-001',desde:date,hasta:date
@@ -467,7 +468,7 @@ async function seed(context){
   const downloaded=page.waitForEvent('download');
   await page.getByRole('button',{name:'Exportar detalle de anulaciones en CSV',exact:true}).click();
   const csv=fs.readFileSync(await (await downloaded).path(),'utf8');
-  assert.ok(csv.includes(`"CUENTAS-UI-001";"${pago.id}";"${date}";"${date}";"Corrección de caja cerrada";"ARS";"3,25"`));
+  assert.ok(csv.includes(`"CUENTAS-UI-001";"${pago.id}";"${date}";"${date}";"Corrección de caja cerrada";"ARS";"1010,51";"USD";"1,01";"1000,500001"`));
   assert.equal(csv.split('\r\n').filter(line=>line.includes(pago.id)).length,1);
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(r=>r[0]==='ok').length}/${results.length} aprobados; ${process.env.EAA_TEST_POSTGRES_LOCAL==='1'?'PostgreSQL temporal':'PGlite'}.`);if(results.some(r=>r[0]!=='ok'))process.exitCode=1;
