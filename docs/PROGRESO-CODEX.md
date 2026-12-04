@@ -298,3 +298,12 @@ Se verificó que el saldo a favor de un pasajero no compensa la deuda de
 otro y que una baja queda fuera del detalle vigente mientras su devolución
 permanece en el resumen. La auditoría conserva 161 verificadas, 81 parciales
 y 9 faltantes.
+
+### Bajas y devoluciones en el detalle del contrato
+
+El CSV grupal detalla cada baja ejecutada con su saldo cancelado y la
+devolución pendiente o registrada, incluida la referencia y el usuario
+de Caja cuando existe. El detalle y el resumen comparten los criterios
+de suma y una lectura consistente de la base. La prueba usa una baja y
+una devolución ficticias. La matriz conserva 161 verificadas, 81 parciales
+y 9 faltantes.

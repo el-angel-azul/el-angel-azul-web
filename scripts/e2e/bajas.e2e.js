@@ -144,6 +144,18 @@ async function run(){
     assert.equal(group.cuentas_detalle.length,group.cuentas);
     assert.ok(group.cuentas_detalle.every(row=>row.id!==prior.cuenta.id));
     assert.equal(group.devoluciones_registradas,'5000');
+    assert.equal(group.bajas_detalle.length,1);
+    assert.deepEqual(group.bajas_detalle.map(row=>[row.saldo_cancelado_centavos,row.devolucion_pendiente,row.devolucion_registrada]),
+      [['67500000','0','5000']]);
+    await statement.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+prior.cuenta.contrato_id);
+    const groupDownload=statement.waitForEvent('download');
+    await statement.getByRole('button',{name:'Exportar cuenta grupal en CSV'}).click();
+    const groupCsv=fs.readFileSync(await (await groupDownload).path(),'utf8');
+    assert.match(groupCsv,/"Solicitud de baja";"Contrato individual";"Fecha de baja"/);
+    assert.match(groupCsv,/"675000,00";"0,00";"50,00";[^\r\n]*"Efectivo";"DEV-FICTICIA-01";"agente4"/);
+    assert.match(groupCsv,new RegExp(group.bajas_detalle[0].solicitud_id));
+    assert.doesNotMatch(groupCsv,/45996701|Lucía/);
+
     await statement.close();
 
     await admin.goto(origin+'/admin/#/admin');

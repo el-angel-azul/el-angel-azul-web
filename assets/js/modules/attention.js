@@ -244,7 +244,16 @@
               [],
               ['Cuenta','Contrato individual','Plan','Versión','Moneda','Total acordado','Cobrado','Saldo pendiente','Saldo a favor'],
               ...group.cuentas_detalle.map(row=>[csvText(row.id),csvText(row.contrato_individual),csvText(row.plan_nombre),
-                row.revision_cuenta,csvText(row.moneda),...[row.total,row.pagado,row.pendiente,row.favor].map(csvMoney)])
+                row.revision_cuenta,csvText(row.moneda),...[row.total,row.pagado,row.pendiente,row.favor].map(csvMoney)]),
+              ...(group.bajas_detalle.length?[
+                [],
+                ['Solicitud de baja','Contrato individual','Fecha de baja','Saldo cancelado','Devolución pendiente',
+                  'Devolución registrada','Fecha de devolución','Medio','Referencia','Registró'],
+                ...group.bajas_detalle.map(row=>[csvText(row.solicitud_id),csvText(row.contrato_individual),date(row.ejecutada_en),
+                  ...[row.saldo_cancelado_centavos,row.devolucion_pendiente,row.devolucion_registrada].map(csvMoney),
+                  row.fecha_devolucion?date(row.fecha_devolucion):'',csvText(paymentMeans[row.medio]),
+                  csvText(row.referencia),csvText(row.actor)])
+              ]:[])
             ];
           },'cuenta-grupal.csv');
           const documents=content.querySelector('[data-group-documents]');
