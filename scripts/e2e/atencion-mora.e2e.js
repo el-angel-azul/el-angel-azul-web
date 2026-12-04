@@ -148,6 +148,10 @@ async function run(){
     assert.equal(await row.getByText(/Segundo vencimiento pactado/).count(),0);
     await ledger.annul(pago.id,{version:pago._version,motivo:'Anulación de pago ficticio'},'admin');
     await page.goto(accountPath);
+    const annulled=page.getByRole('row').filter({hasText:'Pago ficticio de cuota vencida'});
+    await annulled.getByText('Anulación de pago ficticio · admin',{exact:true}).waitFor();
+    const familyPayments=await ledger.passengerHistory(pool,id);
+    assert.ok(familyPayments.every(row=>!Object.hasOwn(row,'motivo_anulacion')&&!Object.hasOwn(row,'anulado_por')));
     await pool.query('delete from reglas_mora_contrato');
     await page.reload();
     await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();

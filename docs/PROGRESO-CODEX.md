@@ -493,3 +493,10 @@ Atención puede consultar pagos más antiguos desde la chequera. Chrome
 verificó el paso al segundo tramo y el regreso con 101 movimientos
 ficticios. El CSV conserva su consulta completa. Amplía la evidencia de
 H-03, que sigue parcial hasta completar los demás movimientos financieros.
+
+### Anulaciones en el historial de Atención
+
+La chequera muestra el motivo y el operador cuando Caja anula un cobro.
+Las suites locales de Atención y portal pasaron. La prueba confirma que
+la consulta compartida con las familias conserva únicamente los campos
+de pago. Esto amplía la evidencia de movimientos financieros de H-03.
