@@ -355,6 +355,30 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     assert.equal(reconciled.estado,'totales_coinciden');
     installments.at(-1)[8]='1';
     assert.ok((await check()).observaciones.some(row=>row.hoja==='PASAJEROS'&&/superan los cobros/.test(row.motivo)));
+    installments.at(-1)[8]='0';
+    const withdrawals=require('../lib/student-withdrawals');
+    const withdrawalId=require('node:crypto').randomUUID();
+    const id=reversal.pasajero_id;
+    await withdrawals.open(id,{id:withdrawalId,canal:'presencial',motivo:'Baja ficticia para el cotejo'},'admin');
+    await withdrawals.decide(id,withdrawalId,{estado:'autorizada',nombreAutoriza:'Dueño ficticio',
+      decision:'Autoriza la baja ficticia',decisionConfirmada:true},'admin');
+    const {liquidacion}=await withdrawals.prepare(id,withdrawalId,{
+      id:require('node:crypto').randomUUID(),revision:0,pagadoCentavos:revisedAccount.pagado_centavos,
+      saldoCentavos:revisedAccount.saldo_centavos,clausula:'Regla ficticia para el cotejo',
+      valorViaje:wholePesos(revisedAccount.cuenta.total_centavos),retencion:'10',devolucion:'20'
+    },'admin');
+    await withdrawals.approve(id,withdrawalId,{liquidacionId:liquidacion.id,autoridad:'Dueño ficticio',autorizacionConfirmada:true},'admin');
+    await withdrawals.execute(id,withdrawalId,{liquidacionId:liquidacion.id,ejecucionConfirmada:true},'admin');
+    const closedAccount=(await check()).contraste.resultados[0];
+    assert.equal(closedAccount.estado,'cuenta_dada_de_baja');
+    assert.deepEqual(closedAccount.baja,{saldo_cancelado_centavos:revisedAccount.saldo_centavos,
+      retencion_centavos:'1000',devolucion_pendiente_centavos:'2000',devolucion_registrada_centavos:'0'});
+    const cash=require('../lib/cash-register');
+    const cashSession=await cash.open({id:require('node:crypto').randomUUID(),inicial:{ARS:'50'}},'agente4');
+    await cash.refund({solicitudId:withdrawalId,sesionId:cashSession.id,medio:'efectivo',monto:'20',
+      referencia:'DEV-PRUEBA-HISTORICO',entregaConfirmada:true},'agente4');
+    assert.deepEqual((await check()).contraste.resultados[0].baja,{...closedAccount.baja,
+      devolucion_pendiente_centavos:'0',devolucion_registrada_centavos:'2000'});
   } finally {
     await pool.close();
   }

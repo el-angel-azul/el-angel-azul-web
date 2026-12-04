@@ -489,7 +489,13 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
       p.grupo_id::text,p.viaje_id::text,g.legacy_id as grupo_legacy,v.legacy_id as viaje_legacy,
       ci.numero as contrato_individual,ce.numero::text as numero_cliente,
       a.moneda,a.total_centavos::text,coalesce(cobros.pagado,0)::text as pagado,
-      coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos
+      coalesce(cronograma.cuotas,'[]'::jsonb) as cuotas,coalesce(cobros.movimientos,'[]'::jsonb) as pagos,
+      case when baja.solicitud_id is not null then jsonb_build_object(
+        'saldo_cancelado_centavos',baja.saldo_cancelado_centavos::text,
+        'retencion_centavos',liquidacion.retencion_centavos::text,
+        'devolucion_pendiente_centavos',case when devolucion.solicitud_id is null then baja.devolucion_pendiente_centavos::text else '0' end,
+        'devolucion_registrada_centavos',coalesce(devolucion.monto_centavos,0)::text
+      ) end as baja
     from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
     left join contratos c on c.codigo_contrato=entrada.codigo and exists(
       select 1 from viajes v where v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
@@ -501,6 +507,9 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join contratos_individuales ci on ci.pasajero_id=p.id
     left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
+    left join bajas_ejecutadas baja on baja.pasajero_id=p.id
+    left join liquidaciones_baja liquidacion on liquidacion.id=baja.liquidacion_id
+    left join caja_devoluciones devolucion on devolucion.solicitud_id=baja.solicitud_id
     left join lateral (
       select sum(pm.monto_centavos) filter(where pm.estado='confirmado') as pagado,
         jsonb_agg(jsonb_build_object('fecha',pm.fecha::text,'monto',pm.monto_centavos::text,'medio',pm.medio,'estado',pm.estado,
@@ -587,6 +596,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     }
     return {fila:source.fila,estado,...(needsReview.has(source.fila)?{origen_requiere_revision:true}:{}),
       ...(cronograma?{cronograma,cobros}:{}),...(numeracion?{numeracion}:{}),...(vinculo?{vinculo}:{}),
+      ...(estado==='cuenta_dada_de_baja'?{baja:stored.baja}:{}),
       ...(estado==='totales_distintos'?{
       total_base_centavos:stored.total_centavos,cobrado_base_centavos:stored.pagado
     }:{})};

@@ -1028,3 +1028,7 @@ Configuración → Numeraciones muestra el próximo código grupal y señala si 
 ### Conciliación histórica de viajes mixtos
 
 El cotejo financiero admite contratos estudiantiles de viajes mixtos, igual que el cotejo del padrón. Con un respaldo ficticio restaurado se verificó una cuenta conciliada y dos cuentas omitidas al declarar completo el contrato. Pasaron las 15 pruebas históricas. El cotejo con los originales autorizados sigue pendiente.
+
+### Bajas en el cotejo histórico
+
+Cuando la cuenta está dada de baja en la copia, el informe identifica esa condición y muestra por separado saldo cancelado, retención y devolución. La prueba ejecutó una baja ficticia y comprobó que registrar su devolución en Caja mueve el importe de pendiente a registrado. El caso queda para revisión si la planilla no trae la liquidación original. Pasaron las 15 pruebas históricas.
