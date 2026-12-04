@@ -116,11 +116,11 @@ async function showReport(params,show,content) {
     ${reportTable('Contratos por colegio',['Contrato','Colegio','Vendedor','Temporada','Estimados del grupo','Inscriptos activos','Destino'],
       contratos.map(row=>[`<a href="${escape(link({id:row.id}))}">${escape(row.codigo_contrato||row.titulo)}</a>`,escape(row.colegio),
         escape(row.vendedor),escape(row.temporada||'Sin temporada'),row.pasajeros_esperados??'—',row.inscriptos,escape(row.destino||'—')]))}
-    ${contratos.length?'<button class="at-button at-secondary" type="button" data-commercial-export>Exportar contratos filtrados</button><p role="status" data-commercial-export-status></p>':''}
+    ${contratos.length?'<button class="at-button at-secondary" type="button" data-commercial-export>Exportar contratos filtrados</button> <button class="at-button at-secondary" type="button" data-commercial-export="xlsx">Exportar contratos a Excel</button><p role="status" data-commercial-export-status></p>':''}
     ${offset?`<a class="at-button at-secondary" href="${page(Math.max(0,offset-40))}">Anterior</a>`:''}
     ${next===null?'':`<a class="at-button at-secondary" href="${page(next)}">Siguiente</a>`}`)) return;
-  const exportButton=content.querySelector('[data-commercial-export]');
-  if(exportButton) exportButton.onclick=async()=>{
+  const exportButtons=content.querySelectorAll('[data-commercial-export]');
+  for(const exportButton of exportButtons) exportButton.onclick=async()=>{
     const status=content.querySelector('[data-commercial-export-status]');
     exportButton.disabled=true;
     status.textContent='Preparando la exportación…';
@@ -129,9 +129,18 @@ async function showReport(params,show,content) {
       query.set('exportar','1');
       const [result,csv]=await Promise.all([request('/reportes?'+query),import('/assets/js/modules/financial-csv.js')]);
       if(!exportButton.isConnected) return;
-      csv.downloadCsv('contratos-comerciales.csv',[['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino','Fecha de corte','Filtros aplicados'],
-        ...result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada,
-          row.pasajeros_esperados,row.inscriptos,row.destino,result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))]);
+      const columns=['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino'];
+      const rows=result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada,
+        row.pasajeros_esperados,row.inscriptos,row.destino]);
+      if(exportButton.dataset.commercialExport==='xlsx') {
+        const {downloadReport}=await import('./report-export.js');
+        if(!exportButton.isConnected) return;
+        downloadReport('contratos_comerciales',{titulo:'Contratos comerciales',corte:result.corte,
+          filtros:Object.entries(result.filtros||{})},[{nombre:'Contratos',columnas:columns,filas:rows}]);
+      } else csv.downloadCsv('contratos-comerciales.csv',[
+        [...columns,'Fecha de corte','Filtros aplicados'],
+        ...rows.map(row=>[...row,result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))
+      ]);
       status.textContent='Exportación preparada.';
     } catch(error){status.textContent=error.message;}
     finally{exportButton.disabled=false;}

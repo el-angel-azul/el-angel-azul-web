@@ -431,6 +431,26 @@ async function run(){
     assert.ok(Number.isFinite(Date.parse(exportEvent.detalle.corte)));
     assert.ok(reportCsv.includes(exportEvent.detalle.corte));
     assert.ok(reportCsv.includes('colegio='+secondSchool.id+' · temporada='+season));
+    if(process.env.EAA_XLSX_PATH && process.env.E2E_XLSX_PATH) {
+      const library='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      await page.route(library,route=>route.fulfill({path:process.env.E2E_XLSX_PATH,contentType:'application/javascript'}));
+      await page.addScriptTag({url:library});
+      const workbookReady=page.waitForEvent('download');
+      await operations.getByRole('button',{name:'Exportar salidas a Excel',exact:true}).click();
+      const workbook=require(process.env.EAA_XLSX_PATH);
+      const book=workbook.readFile(await (await workbookReady).path());
+      assert.deepEqual(book.SheetNames,['Filtros','Salidas']);
+      const filters=workbook.utils.sheet_to_json(book.Sheets.Filtros,{header:1});
+      const {rows:[event]}=await pool.query(`select detalle from eventos_administrativos
+        where entidad='reporte' and accion='exportar' order by id desc limit 1`);
+      assert.deepEqual(filters[1],['Fecha de corte',new Date(event.detalle.corte).toLocaleString('es-AR',{
+        timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
+      })]);
+      assert.ok(filters.some(([key,value])=>key==='colegio'&&value===secondSchool.id));
+      const rows=workbook.utils.sheet_to_json(book.Sheets.Salidas,{header:1});
+      assert.equal(rows.length,2);
+      assert.deepEqual(rows[1].slice(7,9),[1,1]);
+    }
     const fullReport=await context.request.get(origin+'/api/admin/academico/salidas?estado=todas&offset=20&exportar=1');
     assert.equal(fullReport.status(),200);
     assert.ok((await fullReport.json()).salidas.some(row=>row.nombre==='Otra salida de prueba'));

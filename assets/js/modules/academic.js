@@ -527,7 +527,7 @@
           ${section==='reporte'?label('Solo salidas con alertas',`<input type="checkbox" name="alertas" aria-label="Solo salidas con alertas" value="1" ${filters.get('alertas')==='1'?'checked':''}>`):''}
           <div class="academic-calendar-actions">
             <button class="admin-filter-button" type="submit">Filtrar</button>
-            ${section==='reporte'&&salidas.length?'<button class="admin-secondary-action" type="button" data-export-departures>Exportar salidas filtradas</button>':''}
+            ${section==='reporte'&&salidas.length?'<button class="admin-secondary-action" type="button" data-export-departures>Exportar salidas filtradas</button><button class="admin-secondary-action" type="button" data-export-departures="xlsx">Exportar salidas a Excel</button>':''}
             ${['q','desde','hasta','colegio','temporada','alertas','sin'].some(key=>filters.get(key))?`<a class="admin-secondary-action" href="${escape(operationsLink(new URLSearchParams(params.has('estado')?{estado:filters.get('estado')}:{}),calendarFilters.has('seccion')?{seccion:section}:{}))}">Limpiar filtros</a>`:''}
           </div>
         </form>
@@ -564,8 +564,8 @@
         </ul>`:'<div class="at-empty"><p>No hay salidas con estos filtros.</p></div>'}
         ${Number(filters.get('offset'))>0?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:previous}))}">Anterior</a>`:''}
         ${siguiente!==null?`<a class="admin-secondary-action" href="${escape(operationsLink(filters,{...(calendarFilters.has('seccion')?{seccion:section}:{}),offset:siguiente}))}">Siguiente</a>`:''}`;
-      const exportButton=root.querySelector('[data-export-departures]');
-      if(exportButton) exportButton.onclick=async()=>{
+      const exportButtons=root.querySelectorAll('[data-export-departures]');
+      for(const exportButton of exportButtons) exportButton.onclick=async()=>{
         const feedback=root.querySelector('[data-export-feedback]');
         exportButton.disabled=true;
         feedback.textContent='Preparando la exportación…';
@@ -574,12 +574,19 @@
           query.set('exportar','1');
           const [result,csv]=await Promise.all([request('/salidas?'+query),import('/assets/js/modules/financial-csv.js')]);
           if(!exportButton.isConnected) return;
-          csv.downloadCsv('reporte-operativo.csv',[
-            ['Salida','Viaje','Destino','Colegio filtrado','Temporada','Fecha de salida','Fecha de regreso',
-              'Pasajeros activos','Documentación pendiente','Logística','Estado','Fecha de corte','Filtros aplicados'],
-            ...result.salidas.map(row=>[row.nombre,row.titulo,row.destino,result.colegio,row.temporada,
-              row.fecha_salida,row.fecha_regreso,row.activos,row.pendientes,logisticsStatus[row.logistica],
-              row.cerrado_at?'Cerrada':row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva',result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))
+          const columns=['Salida','Viaje','Destino','Colegio filtrado','Temporada','Fecha de salida','Fecha de regreso',
+            'Pasajeros activos','Documentación pendiente','Logística','Estado'];
+          const rows=result.salidas.map(row=>[row.nombre,row.titulo,row.destino,result.colegio,row.temporada,
+            row.fecha_salida,row.fecha_regreso,row.activos,row.pendientes,logisticsStatus[row.logistica],
+            row.cerrado_at?'Cerrada':row.activo&&row.estado_viaje!=='inactivo'?'Activa':'Inactiva']);
+          if(exportButton.dataset.exportDepartures==='xlsx') {
+            const {downloadReport}=await import('./report-export.js');
+            if(!exportButton.isConnected) return;
+            downloadReport('reporte_operativo',{titulo:'Reporte operativo',corte:result.corte,
+              filtros:Object.entries(result.filtros||{})},[{nombre:'Salidas',columnas:columns,filas:rows}]);
+          } else csv.downloadCsv('reporte-operativo.csv',[
+            [...columns,'Fecha de corte','Filtros aplicados'],
+            ...rows.map(row=>[...row,result.corte,csv.csvFilters(result.filtros)].map(csv.csvText))
           ]);
           feedback.textContent='Exportación preparada.';
         } catch(error){show(feedback,error);}

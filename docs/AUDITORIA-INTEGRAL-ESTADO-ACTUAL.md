@@ -1447,3 +1447,13 @@ cuotas vencidas y rehabilitar en Caja, el pasajero recupera el estado al
 día con la misma cuenta. Pasaron dos pruebas de mora y la suite de
 Atención en Chrome. La pérdida contractual de precio o reserva queda
 pendiente de sus reglas específicas.
+
+### Excel en reportes de Comercial y Operaciones
+
+Se incorporó el exportador XLSX del PR #84 al circuito vigente de
+reportes. Conserva el CSV y usa el mismo conjunto filtrado y auditado.
+El archivo Excel contiene la hoja Filtros con la fecha de corte y una
+hoja de datos. Chrome abrió ambos archivos generados, cotejó su contenido
+filtrado y comparó la fecha de corte operativa con el evento guardado.
+Pasaron Comercial y Operaciones. Excel usa la biblioteca que ya carga el
+panel y el CSV sigue disponible si la biblioteca no responde.
