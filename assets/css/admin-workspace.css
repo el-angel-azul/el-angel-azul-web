@@ -1038,6 +1038,12 @@ body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-pasajeros-tab
   white-space: normal;
   overflow-wrap: anywhere;
 }
+body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-users-table {
+  min-width: 680px;
+}
+body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-users-form {
+  margin-top: 24px;
+}
 body[data-app-entry="admin"] [data-audit] .at-search {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));

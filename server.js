@@ -17,6 +17,7 @@ const fichaPdf = require("./lib/ficha-pdf");
 const email = require("./lib/email");
 const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
+const adminUsers = require("./lib/admin-users");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
@@ -110,6 +111,17 @@ for (const username of String(process.env.EAA_OPERACIONES_USERS || '').split(','
     throw new Error('EAA_OPERACIONES_USERS admite agentes sin otro rol específico.');
   }
   ADMIN_USERS[username].role='operaciones';
+}
+function configuredAdminUsers() {
+  return Object.entries(ADMIN_USERS).map(([usuario,user])=>({
+    usuario,nombre:user.label,perfil:user.role,configurada:Boolean(user.password)
+  }));
+}
+function configuredAdminUser(username) {
+  return configuredAdminUsers().find(account=>account.usuario===username);
+}
+function revokeAdminSessions(username) {
+  for(const [token,session] of adminSessions) if(session.user===username) adminSessions.delete(token);
 }
 const adminSessions = new Map();
 
@@ -896,6 +908,13 @@ async function handleAdminAuth(req, res, url) {
       registerFailedLogin(userKey);
       return json(res, 401, { ok: false, error: "Usuario o contraseña incorrectos" });
     }
+    const metadata=POSTGRES_MIGRATION_ENABLED
+      ? await adminUsers.read(username,configuredAdminUser(username)) : null;
+    if(metadata && !metadata.activo) {
+      registerFailedLogin(ip);
+      registerFailedLogin(userKey);
+      return json(res,401,{ok:false,error:"Usuario o contraseña incorrectos"});
+    }
     clearLoginAttempts(ip);
     clearLoginAttempts(userKey);
     // Una cuenta mantiene una sola sesión activa. Un nuevo ingreso invalida
@@ -907,7 +926,8 @@ async function handleAdminAuth(req, res, url) {
     const session = {
       user: username,
       role: user.role,
-      label: user.label,
+      label: metadata?.nombre || user.label,
+      metadataVersion:metadata?.version ?? null,
       createdAt: Date.now(),
       expiresAt: Date.now() + ADMIN_SESSION_TTL_MS
     };
@@ -1933,6 +1953,14 @@ function createAppServer() {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
+      const storedSession=currentAdminSession(req);
+      if(storedSession && POSTGRES_MIGRATION_ENABLED && url.pathname.startsWith('/api/')) {
+        const configured=configuredAdminUser(storedSession.user);
+        const metadata=configured && await adminUsers.read(storedSession.user,configured);
+        if(!metadata || !metadata.activo || metadata.version!==storedSession.metadataVersion) {
+          adminSessions.delete(storedSession.token);
+        }
+      }
       const attentionSession=currentAdminSession(req);
       if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
@@ -1964,6 +1992,23 @@ function createAppServer() {
         const allowed=url.pathname==='/api/admin/comercial' || url.pathname.startsWith('/api/admin/comercial/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
+      }
+      const userAccount=/^\/api\/admin\/usuarios(?:\/(admin|agente[1-5]))?$/.exec(url.pathname);
+      if(userAccount) {
+        if(!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para administrar cuentas.'});
+        if(attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar cuentas.'});
+        if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'La gestión de cuentas requiere la base habilitada.'});
+        if(req.method==='GET' && !userAccount[1]) {
+          return json(res,200,{ok:true,cuentas:await adminUsers.list(configuredAdminUsers())});
+        }
+        if(req.method==='POST' && userAccount[1]) {
+          if(requireSameOrigin(req,res)) return;
+          const result=await adminUsers.save(userAccount[1],await readJsonBody(req,10000),
+            configuredAdminUser(userAccount[1]),attentionSession.user);
+          if(result.cambiada) revokeAdminSessions(userAccount[1]);
+          return json(res,200,{ok:true,...result,sesion_revocada:result.cambiada && userAccount[1]===attentionSession.user});
+        }
+        return json(res,405,{ok:false,error:'Método no permitido.'});
       }
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
@@ -2002,9 +2047,10 @@ function createAppServer() {
             console.error('Error al consultar estado de la base:',safeErrorForLog(error));
           }
         }
-        const cuentas=Object.entries(ADMIN_USERS).map(([usuario,{role,password}])=>({
-          usuario,perfil:role,habilitada:Boolean(password)
-        }));
+        const configured=configuredAdminUsers();
+        const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
+        const cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
+          habilitada:account.configurada && account.activo!==false}));
         return json(res,200,{ok:true,base,conteos,cuentas,operacion,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
