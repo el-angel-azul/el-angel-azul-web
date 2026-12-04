@@ -1,6 +1,6 @@
 # Pendientes y prerrequisitos de la auditoría
 
-Corte local: integración 729f226, novena etapa verificada.
+Corte local: integración bc45c6c, décima etapa verificada.
 Este mapa conserva los 41 pendientes (36 parciales y cinco sin implementar)
 de la matriz original de 251 requisitos. No la reemplaza ni declara que
 lo pendiente sea únicamente configuración: identifica también circuitos
@@ -48,7 +48,7 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | Q-04 | Numeraciones históricas | PARCIAL | Identificadores existentes se cotejan; no se reservan correlativos reales. | Resolver códigos repetidos y límites de series. Falta importar numeraciones nuevas con correspondencias aceptadas. |
 | Q-05 | Contratos históricos | PARCIAL | El ensayo exige contrato y grupo existentes. | Falta ruta de alta histórica contractual completa; requiere producto, grupo, condiciones y referencias documentales explícitas aceptadas. |
 | Q-06 | Pasajeros históricos | PARCIAL | Alta optativa en copia local con nombre, apellido informado, estado activo, plan existente y declaración sin numeración. Reutiliza persona exacta por documento, rechaza conflictos y revierte el lote entero. CLI y panel descargan copia conciliada; replay coteja identidad y vínculos sin reconstruirlos. | Falta alta histórica con numeraciones comerciales validadas y correspondencias de originales aceptados; no se crean contratos, planes, tutores ni historia ausentes. |
-| Q-07 | Precios históricos | PARCIAL | Cuenta vacía recibe total y calendario coincidentes con el plan vigente. | Falta historia de precios/revisiones completa. Hay importes originales distintos de los planes impresos; requieren respaldo individual. |
+| Q-07 | Precios históricos | PARCIAL | Plan histórico explícito separado en copia, inactivo al commit; versión informada sin inventar anteriores. Conserva plan y condiciones originales. CLI tres formatos y panel concilian cuenta, cuotas y cobros; replay coteja snapshot y procedencia. | Falta historia de revisiones anteriores completa y correspondencias de los originales aceptados. No se reconstruyen versiones faltantes ni se aplican precios reales. |
 | Q-08 | Cuotas históricas | PARCIAL | Cronograma actual, ambos vencimientos y estados se cotejan. | Faltan revisiones/créditos anteriores en la aplicación histórica; obtener sus calendarios y movimientos explícitos. |
 | Q-09 | Pagos históricos | PARCIAL | Cobros ARS confirmados/anulados, imputaciones y acreditaciones explícitas se ensayan. | Faltan importación integral de revisiones y divisas con Caja original; fuente resumida no acredita fechas, medios, conversiones o anulaciones. |
 | Q-10 | Saldos históricos | PARCIAL | Detalle de saldos se recalcula y contrasta; las filas de totales inconsistentes se señalan. | Conciliar movimientos y revisiones con respaldo aceptado; no reconstruir saldos asentando diferencias sin origen. |

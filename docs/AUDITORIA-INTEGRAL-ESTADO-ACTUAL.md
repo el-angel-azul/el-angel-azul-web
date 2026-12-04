@@ -9,14 +9,15 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La entrega local vigente 729f226 permite altas históricas explícitas en
-copias descargables y recupera notas/recordatorios de Atención tras respuestas
-perdidas sin duplicarlos. Regresión general:461 aprobadas,9 condicionadas a
-PostgreSQL. Chrome verificó los flujos afectados; el mismo grupo completó
-el cierre del viaje con PGlite y PostgreSQL temporal. Los alcances y el fallo
-de expectativa corregido están registrados en la novena etapa.
-Demo: http://localhost:59778/admin/. Migraciones 0001–0077 sin cambios.
-Sin producción, datos reales, recargos automáticos ni correos reales.
+La entrega local vigente bc45c6c permite crear planes históricos explícitos
+separados en copias y protege las notas contra reintentos sin almacenamiento
+recuperable. General final: 470 aprobadas, 9 condicionadas a PostgreSQL, 0 fallos.
+Chrome:33 suites completas tras Q07; después de la última corrección de Notas
+pasaron las 4 afectadas y seis escenarios de Notas con PostgreSQL temporal.
+El mismo grupo conserva el recorrido hasta cierre del viaje. Los alcances y
+la evidencia se detallan en la décima etapa. Migraciones 0001–0077 sin cambios.
+Demo: http://localhost:50641/admin/. Sin producción, datos reales, recargos
+ni correos reales. Los trabajos de documentos y revisiones siguen aislados.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -1952,3 +1953,66 @@ plan histórico separado; su implementación sigue en worktree aislada y
 no forma parte de la demo ni de las verificaciones anteriores.
 
 La unión final completó 4/4 suites Chrome: Notas, Atención/Mora, Alta presencial e Importaciones. Log: /private/tmp/eaa-etapa9-union-final.log. El test visual también comprueba casilla y etiqueta alineadas a 1440 y 390 píxeles.
+
+
+### Décima etapa: planes históricos separados y notas recuperables
+
+Entrega de aplicación bc45c6c en agustin/paralelo-etapa2. Demo fija:
+http://localhost:50641/admin/, /private/tmp/eaa-demo-entrega-etapa10.
+La copia de Franco, las ramas de agentes y las demos anteriores se conservan.
+No hay nuevas migraciones ni escritura en producción: sigue 0001–0077.
+
+Q07 avanza con crearPlanesHistoricos explícito, apagado por defecto y separado
+de crearPasajeros. La entrada exige un pasajero existente sin historial
+financiero, referencia a su plan asignado, total, cronograma y conceptos,
+nombre, versión, moneda ARS, condiciones y procedencia. Crea otro plan solo
+en la copia; termina inactivo y conserva el plan y condiciones anteriores.
+No inventa las versiones previas. Replay coteja la cuenta congelada y la
+procedencia, no reconstruye faltantes ni depende de condiciones actuales;
+si el plan histórico fue reactivado, rechaza sin cambiarlo silenciosamente.
+La CLI acepta XLS, XLSX y CSV, y el panel descarga la copia conciliada.
+
+Un caso adicional probó deuda histórica pendiente: cobro, imputación,
+anulación y cierre exacto en Caja. Conserva los cobros importados y el plan
+histórico inactivo. La primera ejecución del test omitía la versión vigente
+para anular y obtuvo el 409 esperado; el recorrido corregido consulta esa
+versión, preservando la guarda de concurrencia.
+
+Atención exige conservar y releer el UUID del intento antes de enviar una
+nota. Si el navegador bloquea almacenamiento, no hace POST y conserva texto
+y recordatorio en el formulario. Al restaurarlo, adopta un UUID anterior
+persistido y no lo sobrescribe. Normaliza UUID de la ruta antes de consultar
+la API; la ruta mayúscula antes devolvía 404 (no se acreditó duplicación por
+esa ruta anterior). Todos los remontajes de ficha, contrato y revisión
+conservan el actor. Solo el identificador opaco queda en sessionStorage.
+
+Evidencia de la unión:
+- General final: 479 casos; 470 aprobados, nueve omitidos por exigir
+  PostgreSQL, cero fallos. Log /private/tmp/eaa-etapa10-final-check.log.
+- Regresión histórica inicial: 43/43; API/planes: 16/16; después, el caso
+  adicional de Caja junto a los siete previos: 8/8. No se suman como casos
+  únicos por el solapamiento. Los tres CLI conservan fuente y respaldo.
+- Regresión Chrome completa tras Q07: 33/33 suites. Después de la última
+  corrección de Notas se repitieron las cuatro afectadas (Notas,
+  Atención/Mora, Alta presencial, Importaciones): 4/4. Alta presencial
+  conserva el mismo grupo hasta el cierre del viaje.
+- La suite final de Notas se repitió con PostgreSQL temporal: seis escenarios,
+  una suite aprobada. La regresión de API/navegación del agente aprobó 27/27.
+- La tanda previa de 83 PostgreSQL cubrió los nueve condicionales del modo
+  general; no se presenta como una ejecución completa nueva en esta etapa.
+- Demo revisada a 1440 y 390 píxeles: dos opciones desmarcadas, sin errores
+  de página ni desbordamiento; el cambio de opción desmarca la alternativa.
+
+Logs: /private/tmp/eaa-etapa10-historicos.log, /private/tmp/eaa-etapa10-api.log,
+/private/tmp/eaa-etapa10-plan-caja.log, /private/tmp/eaa-etapa10-chrome.log,
+/private/tmp/eaa-etapa10-final-chrome.log y /private/tmp/eaa-etapa10-notas-postgres.log.
+Capturas /private/tmp/eaa-etapa10-importaciones-1440.png y
+/private/tmp/eaa-etapa10-importaciones-390.png.
+
+Se mantienen 251 requisitos, 210 verificados, 36 parciales y cinco faltantes.
+Q07 conserva alcance pendiente: historia completa de revisiones y aceptación
+de originales. Q05 necesita copias con documentos restaurables; otro agente
+prepara ese prerequisito en una rama aislada. Finanzas prepara una entrada
+cronológica explícita de revisiones, autorizaciones, cobros y arrastres en
+otra rama. Ninguno de esos dos trabajos está todavía integrado ni verificado
+en esta demo. No se activan recargos ni correos.

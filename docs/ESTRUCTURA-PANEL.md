@@ -69,6 +69,12 @@ pantalla que administra ese registro.
   deben existir y coincidir; no se modifican personas ni se asignan números
   comerciales. La opción vuelve a estar apagada al reabrir. La CLI usa
   --crear-pasajeros con el mismo contrato de entrada y las mismas guardas.
+  Otra opción permite crear un plan histórico separado para un pasajero
+  existente sin historia financiera, con plan_historico explícito y
+  cuota_concepto por cuota. Se conserva el plan anterior y el nuevo queda
+  inactivo fuera de la oferta comercial. Se ensaya por separado de las altas
+  de personas; la CLI usa --crear-planes-historicos. Ambas opciones vuelven
+  a estar apagadas al reabrir el panel y se limitan a copias locales.
   Cuentas financieras también consulta los importes conciliados por cuenta
   y moneda desde Caja. Plantillas documentales permite descargar los
   modelos vigentes de adhesión y ficha médica.

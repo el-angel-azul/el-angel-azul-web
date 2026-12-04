@@ -589,3 +589,20 @@ Q06 avanza con altas explícitas sin numeración únicamente en copia. No se
 cierra la fila por faltar numeraciones históricas y correspondencias reales.
 El siguiente alcance histórico independiente identificado es Q07: plan
 histórico explícito separado, preservando el plan y las cuentas vigentes.
+
+
+### Décima etapa: plan histórico separado y recuperación de notas
+
+Históricos trabajó Q07 en su worktree desde 0a44f15; raíz integró bd6aa32
+como 90d0dd3 y la comprobación de plan inactivo 0761487 como 47c4ba8.
+Finanzas revisó invariantes y Administración detectó el reintento con plan
+reactivado. Raíz reservó local-historical-import.js, historical-import.js,
+sus tests HTTP/Chrome y un caso de cobro posterior en historical-plan-apply.
+La interfaz y la evidencia de cobro se guardaron en 23f985b.
+
+Administración reserva attention.js y attention-note-retry.e2e.js en
+agustin/note-storage-local para UUID canónico, actor conservado en todos los
+remontajes y bloqueo de POST si no puede conservar el intento recuperable.
+No se modifican el backend ni los archivos de importación en esa worktree.
+No se agregaron migraciones ni se tocó producción. Los 251 requisitos y sus
+41 pendientes se conservan; Q07 no se cierra por una sola versión explícita.
