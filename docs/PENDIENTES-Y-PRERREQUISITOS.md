@@ -1,6 +1,6 @@
 # Pendientes y prerrequisitos de la auditoría
 
-Corte local: integración bc45c6c, décima etapa verificada.
+Corte local: integración a4da788, undécima etapa verificada.
 Este mapa conserva los 41 pendientes (36 parciales y cinco sin implementar)
 de la matriz original de 251 requisitos. No la reemplaza ni declara que
 lo pendiente sea únicamente configuración: identifica también circuitos
@@ -49,12 +49,12 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | Q-05 | Contratos históricos | PARCIAL | El ensayo exige contrato y grupo existentes. | Falta ruta de alta histórica contractual completa; requiere producto, grupo, condiciones y referencias documentales explícitas aceptadas. |
 | Q-06 | Pasajeros históricos | PARCIAL | Alta optativa en copia local con nombre, apellido informado, estado activo, plan existente y declaración sin numeración. Reutiliza persona exacta por documento, rechaza conflictos y revierte el lote entero. CLI y panel descargan copia conciliada; replay coteja identidad y vínculos sin reconstruirlos. | Falta alta histórica con numeraciones comerciales validadas y correspondencias de originales aceptados; no se crean contratos, planes, tutores ni historia ausentes. |
 | Q-07 | Precios históricos | PARCIAL | Plan histórico explícito separado en copia, inactivo al commit; versión informada sin inventar anteriores. Conserva plan y condiciones originales. CLI tres formatos y panel concilian cuenta, cuotas y cobros; replay coteja snapshot y procedencia. | Falta historia de revisiones anteriores completa y correspondencias de los originales aceptados. No se reconstruyen versiones faltantes ni se aplican precios reales. |
-| Q-08 | Cuotas históricas | PARCIAL | Cronograma actual, ambos vencimientos y estados se cotejan. | Faltan revisiones/créditos anteriores en la aplicación histórica; obtener sus calendarios y movimientos explícitos. |
-| Q-09 | Pagos históricos | PARCIAL | Cobros ARS confirmados/anulados, imputaciones y acreditaciones explícitas se ensayan. | Faltan importación integral de revisiones y divisas con Caja original; fuente resumida no acredita fechas, medios, conversiones o anulaciones. |
+| Q-08 | Cuotas históricas | PARCIAL | Helper reconstruye revisiones, cronogramas y créditos explícitos con triggers activos, rollback y replay integral en copia; concurrencia del lote probada en PostgreSQL temporal. | CLI JSON completa integrada con conservación de documentos; falta la entrada de revisiones desde el panel y aceptar fuentes completas. No inferir calendarios ni autorizaciones ausentes. |
+| Q-09 | Pagos históricos | PARCIAL | Ensayo actual admite cobros ARS e imputaciones/acreditaciones explícitas. Otro helper ya probado reconstruye eventos de cobro, anulación y arrastre entre revisiones, con origen y autorización. | Cadena JSON integrada a CLI con copias nuevas; falta entrada desde el panel y aceptar fuentes. Divisas con Caja original y acreditaciones entre revisiones no están en ese contrato; no inventar esos hechos. |
 | Q-10 | Saldos históricos | PARCIAL | Detalle de saldos se recalcula y contrasta; las filas de totales inconsistentes se señalan. | Conciliar movimientos y revisiones con respaldo aceptado; no reconstruir saldos asentando diferencias sin origen. |
 | Q-13 | Conciliación | PARCIAL | Cotejo por componente y por cuenta identifica diferencias sin modificar la fuente. | Resolver cada diferencia con expediente/recibo autorizado, aprobar la conciliación operativa y su alcance. |
 | Q-14 | Registro de errores | PARCIAL | Errores estructurados por hoja/fila/celda; no se sobrescriben fuente o informe. | Validar el diagnóstico y la recuperación con originales aceptados y estados históricos completos. |
-| Q-15 | Respaldo de información | PARCIAL | Restauración ficticia y migración local conservan cuentas, Caja, documentos y aislamiento. | Obtener y autorizar respaldo operativo de base y archivos privados y ensayar su restauración; no equivale a exportar Excel. |
+| Q-15 | Respaldo de información | PARCIAL | Paquete local restaura DB, PDF/documentos y catálogo compatibles, firma contractual y firmas inline. El panel ensaya otra copia conservando archivos; servidor restaurado no siembra ni migra y exige esquema compatible. | Obtener respaldo operativo autorizado y cubrir objetos fuera del alcance local; documentos antiguos incompletos y firmas externas se rechazan, no se omiten. No acredita restauración real. |
 
 Los criterios para aceptar las reglas están en DECISIONES-PENDIENTES.md.
 Las diferencias concretas de los originales, incluida la salida del contrato

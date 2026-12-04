@@ -1766,3 +1766,84 @@ prepara ese prerequisito en una rama aislada. Finanzas prepara una entrada
 cronológica explícita de revisiones, autorizaciones, cobros y arrastres en
 otra rama. Ninguno de esos dos trabajos está todavía integrado ni verificado
 en esta demo. No se activan recargos ni correos.
+
+
+### Undécima etapa: paquetes restaurables y CLI de revisiones explícitas
+
+Entrega de aplicación a4da788. Demo fija http://localhost:58951/admin/,
+/private/tmp/eaa-demo-entrega-etapa11. Se conservan las demás copias y
+los cambios anteriores; no se publica ni se usa una base real.
+
+El panel local ofrece Descargar copia local con documentos. El paquete
+incluye PGlite, documentos modernos y catálogo privados compatibles y
+conserva firmas inline dentro de DB. Valida hashes, tamaños, rutas y
+correspondencia exacta entre manifiesto y base. Rechaza documentos antiguos
+sin metadatos completos y firmas externas; no los omite ni usa red para
+recuperarlos. El ensayo trabaja en otra copia y conserva los PDF.
+
+Dev admite --restaurar-paquete sin combinarlo con sembrado. Abre otra
+sesión con la base y los objetos originales; no migra ni siembra. La guarda
+compara estructura completa con un esquema actual fresco y rechaza copias
+antiguas o alteradas sin repararlas. Cambios de datos, contadores u OIDs
+no se confunden con un cambio de esquema. El archivo original no se escribe.
+
+El recorrido Chrome exportó un contrato y PDF aprobados mediante los flujos
+normales, ensayó las cuentas en otra copia, la descargó, la restauró en otro
+servidor y comprobó chequera, cuenta, firma contractual y el mismo PDF.
+La demo actual también exportó y restauró sus cuatro colegios y cuatro
+pasajeros, sin migraciones ni errores de página. No tiene PDF privados
+sembrados; su paquete conserva las firmas inline y el resto de la base.
+
+Dos fallos finales detectados y corregidos:
+- La exportación tardía producía un download después de logout (reproducción
+  roja:1 frente a0 esperado). Ahora espera el blob y comprueba montaje y ruta
+  activos antes de descargar; no publica un archivo desde una pantalla abandonada.
+- El panel clasificaba por sufijo, aunque la CLI permitía nombres distintos.
+  Ahora detecta el formato por contenido acotado. Un paquete .out.gz se
+  ensaya y conserva documentos como uno .eaa-local.gz.
+
+Finanzas implementó la reconstrucción cronológica explícita de revisiones,
+autorizaciones, cobros, imputaciones, anulaciones y crédito arrastrado, con
+triggers activos y SAVEPOINT del integrador. Se corrigieron coerciones de
+DNI/UUID, cotejo incompleto de condiciones e importación simultánea de un
+lote entre personas. El bloqueo advisory se adquiere antes del pasajero.
+
+La CLI scripts/aplicar-revisiones-local.js recibe JSON completo y una copia
+PGlite o paquete, exige esquema actual y genera un archivo nuevo. Conserva
+PDF, fuente y respaldo; publica copia e informe 0600 de forma exclusiva y
+atómica, sin valores privados en el diagnóstico. No inventa autorización,
+fecha o reparto; solo ARS y transferencias pendientes explícitas en este
+contrato de entrada. Aún falta su entrada de revisiones desde el panel.
+No habilita recargos ni constituye aceptación de originales operativos.
+
+Evidencia:
+- General final: 513 casos, 503 aprobados,10 omitidos por requerir PostgreSQL,
+  cero fallos. /private/tmp/eaa-etapa11-check-final.log.
+- Nueva tanda de revisiones con PostgreSQL temporal: 6/6. Incluye la prueba
+  concurrente nueva omitida por modo general: dos personas con mismo lote,
+  una importación y un 409, un solo evento, dos reintentos iguales recuperados.
+  Los otros nueve condicionales conservan cobertura de la tanda previa de 83;
+  no se presenta esa tanda anterior como ejecutada nuevamente aquí.
+- Chrome completo antes de los dos ajustes finales: 34/34 suites. Bundle e
+  Importaciones se repitieron después: 2/2. Incluye mismo grupo hasta cierre
+  del viaje, permisos, catálogos y portal, más restauración con PDF.
+- Tanda CLI/compatibilidad/runtime final: 15/15. CLI real DB y paquete,
+  replay, rollback tardío, inputs intactos, informe sin PII, archivos 0600,
+  rechazo de fuente/objeto/esquema/UTF8/límite/URL/FIFO y publicación parcial.
+- Bundle unitario: 9/9; guarda de esquema: 11/11, incluidos datos/OIDs/contadores
+  diferentes, ocho alteraciones y cierre de recursos. Esos casos están
+  incluidos en la general final, no se suman como nuevos requisitos.
+- Revisión visual de Importaciones a 1440 y 390 píxeles, sin desbordamiento.
+  Capturas /private/tmp/eaa-etapa11-importaciones-1440.png y
+  /private/tmp/eaa-etapa11-importaciones-390.png.
+
+Logs adicionales: /private/tmp/eaa-etapa11-revisiones.log,
+/private/tmp/eaa-etapa11-chrome.log, /private/tmp/eaa-etapa11-chrome-final.log,
+/private/tmp/eaa-etapa11-integracion-final.log y
+/private/tmp/eaa-etapa11-export-tardia-rojo.log (fallo reproducido, corregido).
+
+No hay nuevas migraciones: 0001–0077. Se conservan 251 requisitos,
+210 verificados, 36 parciales y cinco faltantes. Históricos ya prepara en
+otra rama el contrato tipado, suscriptores y planes, con el recorrido completo
+de firma documental y nueva adhesión; ese trabajo no está en esta demo.
+No se modificó producción ni se enviaron correos o mensajes externos.

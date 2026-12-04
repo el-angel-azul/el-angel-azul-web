@@ -35,8 +35,8 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
   financiación configurada, con guardados separados de pasajero y ficha.
   Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
   sin plan, con asignación incompleta o con aprobación parcial.
-- Integración congelada en `bc45c6c`, copia
-  `/private/tmp/eaa-demo-entrega-etapa10`. Demo: http://localhost:50641/admin/,
+- Integración congelada en `a4da788`, copia
+  `/private/tmp/eaa-demo-entrega-etapa11`. Demo: http://localhost:58951/admin/,
   acceso libre y datos ficticios. Conserva la punta ac09f83 de la otra copia
   y las correcciones posteriores de raíz. Las fechas de cada liquidación
   quedan preservadas y las consultas conservan sus filtros y origen.
@@ -2752,3 +2752,5 @@ Octava etapa: integrada ee306c1 y corregido el control de Liberados con personas
 Novena etapa: altas históricas explícitas sin numeración solo en copias y notas de Atención recuperables sin duplicados. General 461 aprobadas, 9 condicionales; pruebas de navegador afectadas y circuito completo con PGlite y PostgreSQL temporal aprobados. Detalles y límites en PROGRESO-CODEX.md. Q07 en desarrollo aislado, fuera de la demo.
 
 Décima etapa: planes históricos separados en copias y notas con UUID recuperable verificados. General 470 aprobadas, 9 condicionales. Chrome 33 suites y cuatro afectadas repetidas tras la corrección final; Notas también pasó seis escenarios en PostgreSQL temporal. Documentos y cadena de revisiones siguen aislados; no están en la demo.
+
+Undécima etapa: paquete DB y documentos restaurable, guarda de esquema y CLI JSON de revisiones verificados. General 503 aprobadas, 10 condicionales; nueva tanda PG 6/6; Chrome 34/34 y 2 afectadas repetidas tras ajustes. Importador contractual siguiente aislado; sin producción.

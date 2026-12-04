@@ -75,6 +75,15 @@ pantalla que administra ese registro.
   inactivo fuera de la oferta comercial. Se ensaya por separado de las altas
   de personas; la CLI usa --crear-planes-historicos. Ambas opciones vuelven
   a estar apagadas al reabrir el panel y se limitan a copias locales.
+  En la demo con almacenamiento en memoria, «Descargar copia local con
+  documentos» exporta un paquete .eaa-local.gz. Los ensayos preservan sus
+  documentos compatibles. Se puede abrir otra sesión con
+  `PORT=0 node scripts/dev-local.js --libre --restaurar-paquete archivo.eaa-local.gz`.
+  No se combina con opciones de sembrado. No modifica el archivo, no migra
+  el esquema ni reconstruye documentos ausentes. La app exige esquema
+  compatible; las herramientas de copia pueden conservar un esquema antiguo
+  sin prometer que la aplicación actual funcione con él. Firmas externas y
+  documentos anteriores sin metadatos completos requieren revisión.
   Cuentas financieras también consulta los importes conciliados por cuenta
   y moneda desde Caja. Plantillas documentales permite descargar los
   modelos vigentes de adhesión y ficha médica.

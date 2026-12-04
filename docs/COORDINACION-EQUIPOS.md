@@ -606,3 +606,33 @@ remontajes y bloqueo de POST si no puede conservar el intento recuperable.
 No se modifican el backend ni los archivos de importación en esa worktree.
 No se agregaron migraciones ni se tocó producción. Los 251 requisitos y sus
 41 pendientes se conservan; Q07 no se cierra por una sola versión explícita.
+
+
+### Undécima etapa: copias con documentos y base para revisiones históricas
+
+Históricos creó local-bundle y local-schema en ramas aisladas; raíz integró
+8a5447f como 5246715 y d984f6d como 8cbb65d. Administración revisó alcance y
+pidió rechazar firmas externas sin omitirlas. La firma inline viaja en DB;
+los documentos modernos y el catálogo viajan como objetos con manifiesto.
+Raíz reservó server.js, local-historical-import.js, historical-import.js,
+dev-local.js y las pruebas nuevas de API/runtime y navegador. La unión está
+en 63d79cd, sin cambiar las copias de origen.
+
+Finanzas creó historical-revisions y su prueba; raíz integró 7be1368 como
+68d0f3a. Administración detectó tipos permisivos, ausencia de condiciones en
+el manifiesto y competencia entre pasajeros por lote;208e9cf se integró como
+389fc6c. Se verificó bloqueo advisory transaccional antes del pasajero con
+PostgreSQL temporal. El helper mantiene BEGIN/COMMIT a cargo del integrador.
+
+Finanzas preparó la CLI JSON en 9bfc711, integrada como 8936e7b. Solo agrega
+exportaciones de las utilidades de archivos de la CLI anterior para reutilizarlas.
+Su proceso real se probó con fuente completa, DB y paquete con PDF. No hay migraciones nuevas,
+producción, correos ni recargos activados. Las 251 filas mantienen sus estados.
+
+Administración detectó descarga después de logout y un paquete válido con
+nombre distinto rechazado por la selección de formato del panel. Raíz
+reprodujo la descarga tardía (un evento frente a cero esperado), agregó
+verificación de montaje activo y detección de paquete por contenido. Las
+dos suites afectadas pasaron; ajustes guardados en a4da788. Históricos
+continúa en otra rama con el importador contractual tipado y su circuito
+completo de firma y adhesión; todavía no está integrado.
