@@ -377,3 +377,23 @@ insuficientes para reconstruir una revisión anterior se rechazan.
 
 La integración revisa los aportes por archivo. Las ediciones simultáneas
 que estén presentes en la rama principal de desarrollo se preservan.
+
+
+### Tercera etapa local paralela
+
+Base común 52c5f00. Se mantiene una rama y un worktree por agente.
+
+| Agente | Rama | Archivos reservados |
+|---|---|---|
+| Administración | agustin/perfiles-local | Usuarios, sesión, consumidores de perfiles, migración 0073 y pruebas específicas |
+| Finanzas | agustin/historicos-banco-local | Lector y cotejo históricos, aplicador DB y sus pruebas |
+| Históricos | agustin/importacion-errores-local | CLI de aplicación y pruebas de informes y archivos |
+
+Se reserva 0073 para un perfil operativo opcional en las cuentas existentes.
+El valor ausente conserva la configuración del servidor. La edición será
+exclusiva de Administración y revocará sesiones. Los perfiles de Gerencia
+y Contabilidad conservan su definición pendiente.
+
+La ampliación bancaria exige cuenta, referencia de extracto y fecha
+explícitas en el archivo. La recuperación del JSON de errores conserva la
+publicación exclusiva de archivos y el diagnóstico agregado.
