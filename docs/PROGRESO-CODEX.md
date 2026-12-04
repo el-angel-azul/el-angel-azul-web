@@ -631,3 +631,11 @@ desaparece el recargo de la simulación y que anular el cobro restaura
 la proyección original. La API operativa vuelve al saldo principal
 sin incorporar el recargo simulado. Pasaron 16 pruebas de Cuentas y
 del segundo vencimiento. Sigue pendiente la regla de contabilización.
+
+### Alerta interna de suspensión próxima
+
+Seguimiento de mora resalta las suspensiones previstas dentro de los
+próximos tres días calendario, según la fecha de Córdoba del servidor.
+La fecha de suspensión proviene de la regla de días hábiles del contrato.
+Chrome verificó el aviso para el día siguiente. Pasaron las suites de
+Atención y Bajas. Quedan pendientes los avisos automáticos fuera del panel.

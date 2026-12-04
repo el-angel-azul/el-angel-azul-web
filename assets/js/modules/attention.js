@@ -153,9 +153,12 @@
         const data = await request(API+'/mora?'+query);
         const states = {suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Rehabilitación pendiente de Caja',
           cuotas_vencidas:'Cuotas vencidas',sin_regla:'Vencida · sin regla de mora',calendario_incompleto:'Vencida · falta calendario'};
-        const rows = data.rows.map(row=>`<tr><td><strong>${esc(row.apellido)}, ${esc(row.nombre)}</strong>
+        const rows = data.rows.map(row=>{
+          const days=(Date.parse(row.proxima_suspension)-Date.parse(data.hoy))/86400000;
+          return `<tr><td><strong>${esc(row.apellido)}, ${esc(row.nombre)}</strong>
           <small>${esc([row.colegio,row.codigo_contrato].filter(Boolean).join(' · '))}</small></td>
           <td>${esc(states[row.estado_mora] || 'Cuotas vencidas')}
+            ${days>=1&&days<=3?`<small><strong>${days===1?'Suspensión prevista mañana':`Suspensión prevista en ${days} días`}</strong></small>`:''}
             ${row.proxima_suspension?`<small>Suspensión prevista el ${date(row.proxima_suspension)} si la cuota sigue impaga</small>`:''}
             ${row.ultimo_incumplimiento?`<small>Último incumplimiento el ${date(row.ultimo_incumplimiento)}</small>`:''}</td>
           <td>${money(row.vencido_centavos,row.moneda)}<small>${row.cuotas_vencidas===0?'Cuotas vencidas saldadas':row.cuotas_vencidas+' '+(row.cuotas_vencidas===1?'cuota':'cuotas')}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos,row.moneda)} sin imputar`:''}</small>
@@ -163,7 +166,8 @@
               ${row.cuota_vencida_mas_antigua.segundo?`<small>Segundo vencimiento pactado: ${date(row.cuota_vencida_mas_antigua.segundo)} · ${money(row.cuota_vencida_mas_antigua.segundo_importe_centavos,row.moneda)}</small>`:''}`:''}</td>
           <td>${row.ultimo_seguimiento?date(row.ultimo_seguimiento):'Sin notas presenciales'}</td>
           <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a>
-            <small><a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">Ver o anotar seguimiento</a></small></td></tr>`);
+            <small><a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">Ver o anotar seguimiento</a></small></td></tr>`;
+        });
         if(!show(`<div class="at-page-head"><div><h1>Seguimiento de mora</h1><p>Consultá cuotas vencidas y casos pendientes de rehabilitación por Caja.</p></div></div>
           ${contract?`<p class="at-notice">Contrato seleccionado${data.rows[0]?.codigo_contrato?' · '+esc(data.rows[0].codigo_contrato):''}. <a href="${link('mora',{q:query.get('q')})}">Ver todos los contratos</a></p>`:''}
           <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label><button type="submit" class="at-button admin-filter-button">Buscar</button></form>

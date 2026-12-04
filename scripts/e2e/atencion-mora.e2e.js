@@ -66,6 +66,21 @@ async function run(){
     const row=page.getByRole('row').filter({hasText:'Bruno'});
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     await row.getByText('1 cuota',{exact:true}).waitFor();
+    const queueEndpoint='**/api/admin/atencion/mora?*';
+    const soon=async route=>{
+      const response=await route.fetch();
+      const data=await response.json();
+      data.hoy='2027-06-10';
+      data.rows=data.rows.map(item=>({...item,estado_mora:'cuotas_vencidas',
+        proxima_suspension:'2027-06-11',ultimo_incumplimiento:null}));
+      await route.fulfill({response,json:data});
+    };
+    await page.route(queueEndpoint,soon);
+    await page.reload();
+    await row.getByText('Suspensión prevista mañana',{exact:true}).waitFor();
+    await page.unroute(queueEndpoint,soon);
+    await page.reload();
+    await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     const debtCell=row.getByRole('cell').filter({hasText:'Primer vencimiento:'});
     await debtCell.getByText(/Segundo vencimiento pactado: .*268[.\s]000/).waitFor();
     assert.match(await debtCell.innerText(),/^\$\s*248[.\s]000/);
