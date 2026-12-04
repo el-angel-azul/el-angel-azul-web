@@ -399,3 +399,20 @@ explícitas en el archivo. La recuperación del JSON de errores conserva la
 publicación exclusiva de archivos y el diagnóstico agregado.
 
 La tercera etapa se integró con los informes de error, la conciliación bancaria y la migración local 0073. La evidencia consolidada está en AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md.
+
+
+### Cuarta etapa local paralela
+
+Base común a1095b0. Cada agente conserva una rama y un worktree aislados.
+
+| Agente | Rama | Archivos reservados |
+|---|---|---|
+| Administración | agustin/identidades-local | Alta de identidades y credencial de entorno, Usuarios, sesión y migración 0074 |
+| Finanzas | agustin/cuentas-bancarias-local | Catálogo bancario, API, módulo de Configuración y migración 0075 |
+| Históricos | agustin/importacion-formatos-local | Prueba parametrizada de aplicación integral XLSX, XLS y CSV |
+
+Se reservan 0074 para la provisión de identidades y 0075 para el catálogo
+bancario. Los puntos compartidos de server.js y app.js se reúnen en la
+integración con revisión de los dos aportes. Las credenciales permanecen
+en el entorno del servidor. El catálogo conserva la conciliación textual
+existente y sus valores históricos.
