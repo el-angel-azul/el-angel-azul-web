@@ -69,6 +69,29 @@ test('alta explícita crea persona y vínculo en copia, concilia y permite repla
   } finally {await pool.close();}
 });
 
+test('el reintento coteja el snapshot aunque contrato y plan estén inactivos y no haya condiciones vigentes',async()=>{
+  const pool=await crearPoolLocal();
+  try {
+    const {normalized,planId}=await source(pool);
+    await apply(pool,normalized);
+    const before=await counts(pool);
+    const {rows:[account]}=await pool.query('select * from cuentas_pasajeros');
+    await pool.query('update planes_pago set activo=false where id=$1',[planId]);
+    await pool.query("update contratos set estado='inactivo' where id=$1",[account.contrato_id]);
+    await pool.query('delete from condiciones_planes where plan_id=$1',[planId]);
+    assert.equal((await apply(pool,normalized)).reaplicado,true);
+    assert.deepEqual((await pool.query('select * from cuentas_pasajeros')).rows,[account]);
+    assert.deepEqual(await counts(pool),before);
+    const fresh=structuredClone(normalized);
+    for(const name of ['PASAJEROS','CUOTAS','PAGOS'])for(const row of fresh[name])row.pasajero_dni='00990073';
+    await assert.rejects(apply(pool,fresh,{lote:'otro-lote-ficticio'}),/contrato, grupo, viaje y plan existentes/);
+    assert.deepEqual(await counts(pool),before);
+    const changedName=structuredClone(normalized);
+    await pool.query("update personas set nombre='Cambio ficticio posterior' where numero_documento='00990071'");
+    await assert.rejects(apply(pool,changedName),/identidad existente difiere/);
+  } finally {await pool.close();}
+});
+
 test('identidad existente se reutiliza exactamente sin editar ni separar nombres',async()=>{
   const pool=await crearPoolLocal();
   try {

@@ -75,11 +75,11 @@ async function ensurePassenger(client,row,lote,{soloLectura=false}={}) {
   const {rows:targets}=await client.query(`select c.id as contrato_id,c.grupo_id,c.viaje_id,p.id as plan_id
     from contratos c join grupos g on g.id=c.grupo_id and g.viaje_id=c.viaje_id
     join viajes v on v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
-    join planes_pago p on p.contrato_id=c.id and p.id=$2 and p.activo
-    join condiciones_planes cp on cp.plan_id=p.id
-    where c.codigo_contrato=$1 and c.estado='activo'
+    join planes_pago p on p.contrato_id=c.id and p.id=$2 and (p.activo or $5::boolean)
+    left join condiciones_planes cp on cp.plan_id=p.id
+    where c.codigo_contrato=$1 and ($5::boolean or (c.estado='activo' and cp.plan_id is not null))
       and (g.id::text=$3 or g.legacy_id=$3) and (v.id::text=$4 or v.legacy_id=$4)
-    for update of c,p`,[row.contrato_codigo,row.plan_id,row.grupo_codigo,row.viaje_codigo]);
+    for update of c,p`,[row.contrato_codigo,row.plan_id,row.grupo_codigo,row.viaje_codigo,soloLectura]);
   if(targets.length!==1) throw rejection('El alta requiere contrato, grupo, viaje y plan existentes con vínculos consistentes.',row);
   const target=targets[0];
   const {rows:people}=await client.query(`select id,nombre,apellido from personas
