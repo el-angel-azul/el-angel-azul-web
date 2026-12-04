@@ -170,6 +170,7 @@ async function run(){
     const history=chequera.getByRole('row').filter({hasText:'Rehabilitación ficticia anterior'});
     await history.getByText('caja1',{exact:true}).waitFor();
     assert.equal(await history.count(),1);
+    await history.getByText('Sin registro',{exact:true}).waitFor();
     const accountPath=page.url();
     const accounts=require('../../lib/student-accounts');
     const ledger=require('../../lib/payments-ledger');
@@ -186,8 +187,20 @@ async function run(){
     await row.getByRole('cell',{name:/Rehabilitación pendiente de Caja/}).waitFor();
     await row.getByText('Cuotas vencidas saldadas',{exact:true}).waitFor();
     assert.equal(await row.getByText(/Segundo vencimiento pactado/).count(),0);
-    await ledger.annul(pago.id,{version:pago._version,motivo:'Anulación de pago ficticio'},'admin');
+    const restored=await accounts.rehabilitate(id,{motivo:'Rehabilitación ficticia con cuota identificada'},'caja1');
+    const {rows:[storedCause]}=await pool.query(`select cuota_incumplimiento_numero,
+      cuota_incumplimiento_vencimiento::text from rehabilitaciones_viaje where id=$1`,[restored.id]);
+    assert.deepEqual(storedCause,{
+      cuota_incumplimiento_numero:mora.cuota_incumplimiento.numero,
+      cuota_incumplimiento_vencimiento:mora.cuota_incumplimiento.vencimiento
+    });
+    assert.equal((await accounts.summary(id)).mora.estado,'al_dia');
     await page.goto(accountPath);
+    await chequera.getByText('Rehabilitaciones registradas por Caja',{exact:true}).click();
+    await chequera.getByRole('row').filter({hasText:'Rehabilitación ficticia con cuota identificada'})
+      .getByText(`Cuota ${overdue.numero} · ${localized(overdue.vencimiento)}`,{exact:true}).waitFor();
+    await ledger.annul(pago.id,{version:pago._version,motivo:'Anulación de pago ficticio'},'admin');
+    await page.reload();
     const annulled=page.getByRole('row').filter({hasText:'Pago ficticio de cuota vencida'});
     await annulled.getByText('Anulación de pago ficticio · admin',{exact:true}).waitFor();
     const download=page.waitForEvent('download');
