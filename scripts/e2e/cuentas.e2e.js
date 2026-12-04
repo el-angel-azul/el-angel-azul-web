@@ -313,6 +313,17 @@ async function seed(context){
   const events=await exportCsv('Exportar movimientos de cartera en CSV','movimientos-cartera-estudiantil.csv');
   assert.ok(events.includes('"Cobros anulados";"Importe anulado"'));
   assert.ok(events.includes('"ARS";"2";"110,01"'));
+  const {rows:portfolioExports}=await pool.query(`select actor_username,detalle from eventos_administrativos
+    where entidad='reporte' and accion='exportar' order by id`);
+  assert.deepEqual(portfolioExports.map(event=>event.detalle.reporte),['cartera_estudiantil','movimientos_cartera']);
+  for (const [index,csv] of [portfolio,events].entries()) {
+    const event=portfolioExports[index];
+    const rows=csv.trim().split('\r\n\r\n').reduce((sum,section)=>sum+section.split('\r\n').length-1,0);
+    assert.equal(event.actor_username,'admin');
+    assert.equal(event.detalle.filas,rows);
+    assert.equal(event.detalle.filtros.q,'CUENTAS-UI-001');
+    assert.equal(event.detalle.filtros.desde,index===0?`${testYear}-02-01`:today);
+  }
 
 
   await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);

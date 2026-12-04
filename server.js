@@ -1574,7 +1574,21 @@ async function handleStudentAccounts(req, res, url) {
     if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
     if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
-      return json(res,200,{ok:true,...await studentAccounts.portfolio(url.searchParams)});
+      const corte=new Date().toISOString();
+      const exporting=url.searchParams.get('exportar');
+      if (exporting!==null && !['cartera','movimientos'].includes(exporting)) {
+        return json(res,400,{ok:false,error:'Elegí un reporte de cartera válido.'});
+      }
+      const report=await studentAccounts.portfolio(url.searchParams);
+      if (exporting) {
+        const filters=new URLSearchParams(url.searchParams);
+        filters.set('desde',report.desde);
+        filters.set('hasta',report.hasta);
+        const rows=exporting==='cartera'?report.filas.length:report.movimientos.length+report.anulaciones.length;
+        await auditReportExport(exporting==='cartera'?'cartera_estudiantil':'movimientos_cartera',
+          filters,session,rows,['q','desde','hasta','colegio','temporada'],corte);
+      }
+      return json(res,200,{ok:true,...report});
     }
     const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
     if (rule && req.method === "GET") return json(res,200,{ok:true,...await studentDelinquency.calendarOverview(rule[1])});

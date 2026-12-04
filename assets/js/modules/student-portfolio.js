@@ -97,8 +97,34 @@ export async function mountPortfolio(root,params) {
         </table></div>`:''}
       <h2>Refinanciaciones, devoluciones y liberados</h2>
       ${(data.movimientos.length||data.anulaciones?.length)?'<button type="button" class="admin-secondary-action" data-export-financial-events>Exportar movimientos de cartera en CSV</button>':''}
-      ${financialEvents(data.movimientos)}`;
-    root.querySelector('[data-export-portfolio]')?.addEventListener('click',()=>{
+      ${financialEvents(data.movimientos)}<p data-portfolio-export-status role="status"></p>`;
+    function bindExport(selector,kind,writeCsv) {
+      const button=root.querySelector(selector);
+      if(!button) return;
+      button.onclick=async()=>{
+        const status=root.querySelector('[data-portfolio-export-status]');
+        button.disabled=true;
+        status.textContent='Preparando la exportación…';
+        try {
+          const query=new URLSearchParams(filters);
+          query.set('desde',data.desde);
+          query.set('hasta',data.hasta);
+          query.set('exportar',kind);
+          const response=await fetch('/api/admin/finanzas/cartera?'+query,{cache:'no-store'});
+          const report=await response.json();
+          if(!response.ok) throw new Error(report.error||'No pudimos exportar la cartera.');
+          if(button.isConnected) {
+            writeCsv(report);
+            status.textContent='Exportación preparada.';
+          }
+        } catch(error) {
+          if(button.isConnected) status.textContent=error.message;
+        } finally {
+          button.disabled=false;
+        }
+      };
+    }
+    bindExport('[data-export-portfolio]','cartera',data=>{
       downloadCsv('cartera-estudiantil.csv',[
         ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
           'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje'],
@@ -107,7 +133,7 @@ export async function mountPortfolio(root,params) {
           ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??''])
       ]);
     });
-    root.querySelector('[data-export-financial-events]')?.addEventListener('click',()=>{
+    bindExport('[data-export-financial-events]','movimientos',data=>{
       downloadCsv('movimientos-cartera-estudiantil.csv',[
         ['Desde','Hasta','Contrato','Colegio o producto','Temporada del viaje','Refinanciaciones pendientes',
           'Refinanciaciones autorizadas','Refinanciaciones aplicadas en el período','Devoluciones pendientes (ARS)',
