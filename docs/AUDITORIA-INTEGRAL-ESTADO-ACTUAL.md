@@ -1352,3 +1352,9 @@ CSV dieron la misma conciliación. La copia restaurada conservó chequera,
 comprobantes, arqueo y ficha médica. También pasó la actualización desde
 0051 con datos preexistentes. La conciliación con un respaldo operativo
 autorizado sigue pendiente.
+
+Chrome aprobó también los 18 casos de Cuentas en la rama integrada. Desde
+Pagos, Administración puede abrir la cuenta y simular antes o en la
+segunda fecha. Se cotejó el resultado con la cuota saldada y después de
+anular el cobro. La suite verificó además los CSV de cartera y estados
+individual y grupal, y el cronograma a 320, 390 y 1440 píxeles.
