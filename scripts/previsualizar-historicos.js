@@ -168,6 +168,16 @@ function readHistoricalInput(file,xlsx) {
   return {Sheets};
 }
 
+function fixedCell(sheet,xlsx,name,row,column,header) {
+  const address=xlsx.utils.encode_cell({r:row,c:column});
+  const cell=sheet[address];
+  if (cell?.f || cell?.F || cell?.t==='e') {
+    throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`,
+      {hoja:name,fila:row+1,celda:address,columna:header});
+  }
+  return cell;
+}
+
 function readRows(workbook,xlsx,name) {
   const sheet=workbook.Sheets[name];
   if(!sheet) throw new HistoricalInputError(`Falta la hoja ${name}.`,{hoja:name});
@@ -185,11 +195,7 @@ function readRows(workbook,xlsx,name) {
   return data.flatMap((values,index)=>{
     for (const [header,column] of entries) {
       const address=xlsx.utils.encode_cell({r:index+1,c:column});
-      const cell=sheet[address];
-      if (cell?.f || cell?.F || cell?.t==='e') {
-        throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Se requiere un valor fijo sin errores.`,
-          {hoja:name,fila:index+2,celda:address,columna:header});
-      }
+      const cell=fixedCell(sheet,xlsx,name,index+1,column,header);
       if(identifierHeaders.has(header) && cell?.t==='n') {
         if(!Number.isSafeInteger(cell.v) || cell.v<0) {
           throw new HistoricalInputError(`${name}: revisá la celda ${address} (${header}). Guardá el identificador como texto.`,
@@ -725,12 +731,17 @@ function previewGroupedStatement(workbook,xlsx,contract) {
   };
   const candidates=workbook.SheetNames.map(name=>{
     const sheet=workbook.Sheets[name];
-    const rows=xlsx.utils.sheet_to_json(sheet,{header:1,blankrows:true,defval:'',raw:true});
-    return {rows,headers:(rows[0]||[]).map(cellText)};
+    const rows=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
+    return {name,sheet,rows,headers:(rows[0]||[]).map(cellText)};
   }).filter(({headers})=>Object.values(labels).every(title=>headers.filter(header=>header===title).length===1));
   if(candidates.length!==1) throw new HistoricalInputError('No se identificó una única hoja de estado de cuenta grupal.');
-  const {rows,headers}=candidates[0];
+  const {name,sheet,rows,headers}=candidates[0];
   const columns=Object.fromEntries(Object.entries(labels).map(([field,label])=>[field,headers.indexOf(label)]));
+  for(let row=1;row<rows.length;row++) {
+    for(const [field,column] of Object.entries(columns)) {
+      fixedCell(sheet,xlsx,name,row,column,labels[field]);
+    }
+  }
   const totals={contratado:0n,pagado:0n,deuda:0n,vencido:0n};
   const fields=Object.keys(totals);
   const readAmount=(field,value)=>{

@@ -38,6 +38,66 @@ test('el estado grupal coteja sumas, prefijo y duplicados sin devolver datos de 
   assert.doesNotMatch(JSON.stringify(report),/Identidad ficticia|51826-01|99999-04/);
 });
 
+test('el estado grupal rechaza resultados de fórmulas y errores aunque la fila parezca vacía',()=>{
+  const rows=[
+    ['Contrato|Numero','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],
+    ['',100,25,75,20],
+    ['51826-01',100,25,75,20],
+    []
+  ];
+  const book={SheetNames:['Cuenta'],Sheets:{Cuenta:rows}};
+  for(const [cell,metadata,column,row] of [
+    ['B3',{t:'n',v:100,f:'SUM(B1:B2)'},'Contrato|Importe',3],
+    ['D2',{t:'e',v:7},'Montos|Deuda Total',2],
+    ['B4',{t:'n',F:'B4:B4'},'Contrato|Importe',4]
+  ]) {
+    rows[cell]=metadata;
+    assert.throws(()=>previewGroupedStatement(book,xlsx,'51826'),error=>{
+      assert.deepEqual(error.observation,{hoja:'Cuenta',fila:row,celda:cell,columna:column,
+        motivo:`Cuenta: revisá la celda ${cell} (${column}). Se requiere un valor fijo sin errores.`});
+      return true;
+    });
+    delete rows[cell];
+  }
+  assert.equal(previewGroupedStatement(book,xlsx,'51826').estado,'previsualizado');
+});
+
+test('el diagnóstico del estado grupal identifica errores de XLS y XLSX sin publicar datos personales',{
+  skip:!process.env.EAA_XLSX_PATH
+},t=>{
+  const fs=require('node:fs');
+  const os=require('node:os');
+  const path=require('node:path');
+  const {spawnSync}=require('node:child_process');
+  const lib=require(process.env.EAA_XLSX_PATH);
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-estado-formula-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  for(const [extension,bookType] of [['xlsx','xlsx'],['xls','biff8']]) {
+    const book=lib.utils.book_new();
+    const sheet=lib.utils.aoa_to_sheet([
+      ['Contrato|Numero','Contrato|PAX|Apellido y Nombre','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],
+      ['', '', 100, 20, 80, 30],
+      ['51826-01','Identidad ficticia reservada',100,20,80,30]
+    ]);
+    sheet.E3={t:'e',v:7};
+    lib.utils.book_append_sheet(book,sheet,'Cuenta');
+    const source=path.join(directory,'cuenta.'+extension);
+    const output=path.join(directory,extension+'.json');
+    fs.writeFileSync(source,lib.write(book,{type:'buffer',bookType}));
+    const original=fs.readFileSync(source);
+    const run=spawnSync(process.execPath,[path.join(__dirname,'previsualizar-historicos.js'),source,
+      '--estado-grupal','51826','--informe',output],{encoding:'utf8',timeout:30000});
+    assert.equal(run.status,1,run.stderr);
+    const report=JSON.parse(fs.readFileSync(output,'utf8'));
+    assert.equal(report.estado,'entrada_invalida');
+    assert.deepEqual(report.observaciones.map(({hoja,fila,celda,columna})=>({hoja,fila,celda,columna})),[
+      {hoja:'Cuenta',fila:3,celda:'E3',columna:'Montos|Deuda Total'}
+    ]);
+    assert.doesNotMatch(run.stdout,/Identidad ficticia reservada|51826-01/);
+    assert.deepEqual(fs.readFileSync(source),original);
+  }
+});
+
 test('la CLI conserva las filas del estado grupal y guarda únicamente el diagnóstico agregado', {
   skip:!process.env.EAA_XLSX_PATH
 },t=>{
