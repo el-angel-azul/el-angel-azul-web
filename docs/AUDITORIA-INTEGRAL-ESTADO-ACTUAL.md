@@ -980,3 +980,7 @@ El modo padrón admite agregar `--comparar-copia copia.tar.gz`. Restaura una cop
 ### Simulación de segundo vencimiento
 
 Administración puede simular por cuota desde Pagos. Usa las imputaciones actuales y, para el escenario, supone que el recargo pactado se aplica desde el segundo vencimiento si queda saldo. La consulta muestra el pendiente vigente, el recargo simulado y el pendiente simulado. Se corrigió la aceptación de coma decimal al configurar un recargo. Chrome verificó el día anterior y el día del segundo vencimiento con importes ficticios y sin registrar cargos. La regla real de devengamiento sigue pendiente.
+
+### Cambios posteriores a la confirmación de liberados
+
+La cuenta grupal indica qué datos del cálculo cambiaron, aunque la cantidad de liberados siga igual. Chrome verificó un cambio de fecha con un cupo confirmado, un cambio posterior de pasajeros activos y la desaparición del aviso al restaurar los datos de la simulación. La comparación usa las cifras guardadas, sin identificar cambios de personas que dejen iguales todos los totales. M-05 y P-16 siguen parciales para seguimiento periódico.

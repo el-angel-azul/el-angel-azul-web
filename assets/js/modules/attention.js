@@ -608,6 +608,16 @@
       ['Fuera de plan por mora',String(calculation.fuera_de_plan ?? 'Sin datos')],
       ['Elegibles según la regla',String(calculation.elegibles)],['Cumplimiento grupal',calculation.cumple_grupo?'Cumple':'No cumple']
     ]);
+    const changedInputs=f&&p?[
+      ['fecha_control','fecha de control'],
+      ['activos','pasajeros activos'],
+      ['sin_cuenta','pasajeros sin cuenta confirmada'],
+      ['pagados','pasajeros con pago total'],
+      ['con_atrasos','pasajeros con atrasos'],
+      ['fuera_de_plan','pasajeros fuera de plan'],
+      ['elegibles','pasajeros elegibles'],
+      ['cumple_grupo','cumplimiento grupal']
+    ].filter(([key])=>Object.hasOwn(f.control,key)&&p[key]!==f.control[key]).map(([,title])=>title):[];
     root.innerHTML=`<h2>Liberados</h2>
       ${p?`<p>Regla versión ${regla.revision} · 1 liberado cada ${regla.cada_pasajeros} elegibles · ${esc(regla.referencia)}</p>
         ${f?'<h3>Proyección actual</h3>':''}
@@ -615,6 +625,8 @@
         <p>Liberados proyectados: <strong>${p.cantidad}</strong></p>
         ${f&&p.cantidad!==f.cantidad?`<p class="at-notice" role="status">La proyección actual es de
           ${p.cantidad} y el cálculo confirmado es de ${f.cantidad}. Revisá el cambio antes de realizar nuevas asignaciones.</p>`:''}
+        ${changedInputs.length?`<p class="at-notice" role="status">Cambios desde la confirmación:
+          ${esc(changedInputs.join(', '))}. Consultá el cálculo confirmado para comparar.</p>`:''}
         ${f?`<details data-benefit-snapshot><summary>Cálculo confirmado</summary>
           <p role="status">Confirmados: <strong>${f.cantidad}</strong> · ${date(f.confirmada_en)} · ${esc(f.actor)}</p>
           <p>Datos al ${date(f.control.al_dia)} · Regla confirmada versión ${f.revision}</p>
