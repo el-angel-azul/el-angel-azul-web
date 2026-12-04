@@ -57,6 +57,20 @@ test('la numeración histórica permite un cliente en varios contratos y detecta
   assert.ok(!JSON.stringify(report).includes('00021'));
 });
 
+test('la previsualización detecta un contrato asociado a dos grupos',()=>{
+  const input=workbook();
+  input.Sheets.VIAJES_GRUPOS.push(['GR-2','V-1','100,01']);
+  input.Sheets.PASAJEROS.push(['CON-1','23456789','DNI','GR-2','V-1','']);
+  input.Sheets.CUOTAS.push(['CON-1','23456789','1','100,01','28/02/2026','pendiente']);
+  const report=preview(input,xlsx);
+  assert.equal(report.estado,'requiere_revision');
+  assert.deepEqual(report.observaciones,[2,3].map(fila=>({
+    hoja:'PASAJEROS',fila,motivo:'Contrato grupal asociado a más de un viaje o grupo'
+  })));
+  input.Sheets.PASAJEROS[2][3]='GR-1';
+  assert.equal(preview(input,xlsx).estado,'previsualizado');
+});
+
 test('la previsualización detecta fórmulas y errores con su celda exacta',()=>{
   const input=workbook();
   input.Sheets.PAGOS.D2={t:'n',v:50.01,f:'A1'};

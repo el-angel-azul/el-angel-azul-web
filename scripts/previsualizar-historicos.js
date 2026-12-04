@@ -132,7 +132,7 @@ function previewTables(tables) {
   const groups=unique(tables.VIAJES_GRUPOS,groupKey,row=>row.viaje_codigo&&row.grupo_codigo);
   const passengers=unique(tables.PASAJEROS,passengerKey,row=>row.contrato_codigo&&/^\d{7,8}$/.test(row.pasajero_dni));
   const numbered=[...passengers.values()];
-  function flagNumberConflicts(rows,identifier,owner,motivo) {
+  function flagConflictingAssignments(rows,identifier,owner,motivo) {
     const assignments=new Map();
     for(const row of rows) {
       const number=identifier(row);
@@ -145,12 +145,14 @@ function previewTables(tables) {
       }
     }
   }
+  flagConflictingAssignments(numbered,row=>row.contrato_codigo,groupKey,
+    'Contrato grupal asociado a más de un viaje o grupo');
   const personKey=row=>key(row.pasajero_tipo_doc.toUpperCase(),row.pasajero_dni);
   const clients=numbered.filter(row=>row.numero_cliente);
-  flagNumberConflicts(numbered.filter(row=>row.contrato_individual),
+  flagConflictingAssignments(numbered.filter(row=>row.contrato_individual),
     row=>row.contrato_individual,passengerKey,'Contrato individual asignado a más de un pasajero');
-  flagNumberConflicts(clients,row=>row.numero_cliente,personKey,'Número de cliente asignado a más de una persona');
-  flagNumberConflicts(clients,personKey,row=>row.numero_cliente,'Una persona tiene más de un número de cliente');
+  flagConflictingAssignments(clients,row=>row.numero_cliente,personKey,'Número de cliente asignado a más de una persona');
+  flagConflictingAssignments(clients,personKey,row=>row.numero_cliente,'Una persona tiene más de un número de cliente');
   const quotas=unique(tables.CUOTAS,row=>key(passengerKey(row),row.cuota_numero),
     row=>row.contrato_codigo&&row.pasajero_dni&&/^[1-9]\d*$/.test(row.cuota_numero));
   const balances=new Map();
