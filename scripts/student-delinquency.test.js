@@ -256,7 +256,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     let overdueId;
     for(let index=0;index<22;index++) {
       const person=await row(`insert into personas(nombre,apellido,numero_documento)
-        values('Prueba paginación',$1,$2) returning id`,[String(index).padStart(2,'0'),String(99000200+index)]);
+        values('Prueba paginación',$1,$2) returning id`,[index<21?'Coincidente':null,String(99000200+index)]);
       const passenger=await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
         values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
       await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');

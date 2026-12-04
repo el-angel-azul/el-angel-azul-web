@@ -1230,3 +1230,9 @@ La bandeja de Mora pagina sobre los pasajeros que requieren seguimiento.
 Un caso con 21 cuotas pagadas durante la gracia y una cuota impaga al
 final comprobó que Atención ve la impaga en la primera página. La suite
 Atención/Mora pasó en Chromium con PostgreSQL temporal.
+
+La búsqueda de candidatos avanza por apellido, nombre e identificador
+dentro de cada consulta, evitando desplazamientos crecientes en SQL.
+La prueba de Mora incluye nombres repetidos y un pasajero sin apellido
+después del primer bloque. La navegación pública de la API conserva
+los números de página.
