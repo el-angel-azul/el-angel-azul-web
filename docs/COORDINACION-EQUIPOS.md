@@ -352,3 +352,28 @@ Los identificadores se basan en la sección y posición de la matriz integral. L
 | Q-13 | Migración histórica | Conciliación | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Conciliación conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-preview.test.js; restauracion-local.test.js |
 | Q-14 | Migración histórica | Registro de errores | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Registro de errores conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-preview.test.js; restauracion-local.test.js |
 | Q-15 | Migración histórica | Respaldo de información | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Respaldo de información conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-preview.test.js; restauracion-local.test.js |
+
+
+### Segunda etapa local paralela
+
+La siguiente etapa parte del commit 799ed76, con una copia por agente.
+
+| Agente | Rama | Superficie reservada |
+|---|---|---|
+| Administración | agustin/usuarios-local | Metadatos de cuentas existentes, sesión, API de Usuarios y módulo de interfaz |
+| Históricos | agustin/importacion-local | CLI local, lectura y cotejo de la plantilla, respaldo resultante y pruebas de archivo |
+| Finanzas | agustin/importacion-db-local | scripts/helpers/aplicar-historicos-db.js y sus pruebas de transacción |
+
+La administración conserva las credenciales y los perfiles configurados.
+El alcance nuevo permite editar nombre y habilitación de las cuentas que
+ya existen. La revocación se verifica al cambiar el metadato. La cuenta
+admin conserva acceso.
+
+La importación se aplica exclusivamente a una copia PGlite hacia pasajeros,
+contratos y planes existentes. La fuente debe coincidir con el calendario
+y los importes configurados. Una transacción por lote, huella de origen,
+reintento idempotente y cotejo posterior protegen el resultado. Los datos
+insuficientes para reconstruir una revisión anterior se rechazan.
+
+La integración revisa los aportes por archivo. Las ediciones simultáneas
+que estén presentes en la rama principal de desarrollo se preservan.
