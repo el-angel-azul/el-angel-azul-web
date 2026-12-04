@@ -54,6 +54,26 @@ async function seed(context){
  await caso('Confirmar genera dos cuotas exactas con saldo real y condiciones escapadas',async()=>{
   await widget.locator('[data-account-confirm]').click();await widget.locator('[data-account-balance]').filter({hasText:'100,01'}).waitFor();assert.equal(await widget.locator('.admin-account-table tbody tr').count(),2);assert.equal(await widget.locator('[data-account-result] img').count(),0);assert.equal(await page.evaluate(()=>window.__cuentaXss),undefined);
  });
+ await caso('La simulación grupal usa fecha explícita, exige Administración y no contabiliza recargos',async()=>{
+  const contractId=(await pool.query("select id from contratos where codigo_contrato='CUENTAS-UI-001'")).rows[0].id;
+  const endpoint=base+'/api/admin/finanzas/contratos/'+contractId+'/simular-segundo-vencimiento';
+  const counts=async()=> (await pool.query(`select (select count(*)::int from cuotas_pasajeros) as cuotas,
+    (select count(*)::int from pagos_manuales) as cobros,(select count(*)::int from imputaciones_pagos) as imputaciones,
+    (select count(*)::int from eventos_administrativos) as eventos`)).rows[0];
+  const before=await counts();
+  for(const [date,surcharge] of [[`${testYear}-01-19`,'0'],[`${testYear}-01-20`,'20']]) {
+   const response=await context.request.get(endpoint+'?fecha='+date);assert.equal(response.status(),200);
+   assert.deepEqual(await response.json(),{ok:true,cuotas_con_recargo:surcharge==='0'?0:1,
+    principal_centavos:'10001',recargo_centavos:surcharge,pendiente_proyectado_centavos:String(10001n+BigInt(surcharge))});
+  }
+  assert.equal((await context.request.get(endpoint+`?fecha=${testYear}-02-30`)).status(),400);
+  const guest=await browser.newContext();try{assert.equal((await guest.request.get(endpoint+`?fecha=${testYear}-01-20`)).status(),401);}finally{await guest.close();}
+  const cashier=await browser.newContext();try{
+   assert.equal((await cashier.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'agente4',password:process.env.EAA_AGENTE4_PASSWORD}})).status(),200);
+   assert.equal((await cashier.request.get(endpoint+`?fecha=${testYear}-01-20`)).status(),403);
+  }finally{await cashier.close();}
+  assert.deepEqual(await counts(),before);
+ });
  async function simulate(date,expected){
   await widget.getByText('Simular segundo vencimiento',{exact:true}).click();
   const form=widget.locator('[data-second-due-simulation]');

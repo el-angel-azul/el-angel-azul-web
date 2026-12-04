@@ -39,6 +39,34 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       await pool.query("update pasajeros set contingente_id=$1, documentacion_estado='completa', ficha_medica_estado='cargada' where id=$2",[departure.id,passenger.id]);
       pax.push(passenger.id);
     }
+    const rawAccounts=(await pool.query('select * from cuentas_pasajeros_vigentes where pasajero_id=any($1::uuid[])',[pax])).rows;
+    let preloadQueries=0;
+    const preloaded=await accounts.loadAccountBalances({query(sql,args){preloadQueries++;return pool.query(sql,args);}},rawAccounts);
+    assert.equal(preloadQueries,2);
+    const empty=await accounts.loadAccountBalances({query(){assert.fail('Un lote vacío no consulta la base.');}},[]);
+    assert.equal(empty.quotasByAccount.size,0);assert.equal(empty.paidByAccount.size,0);
+    for(const account of rawAccounts) {
+      const loaded=await accounts.summaryWithClient(pool,account.pasajero_id,'2024-06-19',{precarga:{
+        pasajero:{id:account.pasajero_id,contrato_id:contract.id,estado:'activo'},cuenta:account,
+        cuotas:preloaded.quotasByAccount.get(account.id)||[],pagado:preloaded.paidByAccount.get(account.id)||'0'
+      }});
+      assert.deepEqual(loaded,await accounts.summary(account.pasajero_id,'2024-06-19'));
+    }
+    const financialSnapshot=async()=> (await pool.query(`select
+      (select count(*)::int from cuotas_pasajeros) as cuotas,
+      (select count(*)::int from pagos_manuales) as cobros,
+      (select count(*)::int from imputaciones_pagos) as imputaciones,
+      (select count(*)::int from eventos_administrativos) as eventos`)).rows[0];
+    const beforeSimulation=await financialSnapshot();
+    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-17'),{
+      cuotas_con_recargo:0,principal_centavos:'20000',recargo_centavos:'0',pendiente_proyectado_centavos:'20000'
+    });
+    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-18'),{
+      cuotas_con_recargo:2,principal_centavos:'20000',recargo_centavos:'4000',pendiente_proyectado_centavos:'24000'
+    });
+    await assert.rejects(accounts.simulateGroupSecondDue(contract.id,'2024-02-30'),error=>error.statusCode===400);
+    await assert.rejects(accounts.simulateGroupSecondDue(randomUUID(),'2024-06-18'),error=>error.statusCode===404);
+    assert.deepEqual(await financialSnapshot(),beforeSimulation);
     assert.deepEqual((await accounts.summary(pax[0],'2024-06-19')).mora,{
       estado:'sin_regla',vencido_centavos:'10000',proxima_suspension:null
     });
