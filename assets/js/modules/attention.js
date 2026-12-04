@@ -512,11 +512,11 @@
             ...(liquidacion?[
               [],
               ['Liquidación de baja','Solicitud','Revisión','Fecha de baja','Registró','Moneda','Cobrado al liquidar',
-                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada'],
+                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada','Valor actualizado del viaje'],
               ['Baja ejecutada',csvText(liquidacion.solicitud_id),liquidacion.revision,
                 date(liquidacion.ejecutada_en),csvText(liquidacion.ejecutada_por),csvText(snapshot.cuenta.moneda),
                 ...[liquidacion.cobrado_centavos,liquidacion.retencion_centavos,snapshot.baja.saldo_cancelado_centavos,
-                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos].map(csvMoney)],
+                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos,liquidacion.valor_viaje_centavos].map(csvMoney)],
               ...(liquidacion.devolucion_fecha?[
                 [],
                 ['Fecha de devolución','Medio','Referencia','Registró','Moneda','Importe'],
@@ -795,6 +795,7 @@
         ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
           <legend>${previous?'Preparar nueva revisión':'Preparar borrador de liquidación'}</legend>
           <label>Cláusula aplicable<textarea name="clausula" required minlength="3" maxlength="2000" rows="3">${esc(previous?.clausula)}</textarea></label>
+          <p>Precio confirmado de la cuenta · ${money(account.cuenta.total_centavos)}. Ingresá el valor actualizado que corresponde a la cláusula.</p>
           <label>Valor actualizado del viaje (ARS)<input name="valorViaje" inputmode="decimal" value="${asDecimal(previous?.valor_viaje_centavos)}" required></label>
           <label>Retención prevista sobre lo cobrado (ARS)<input name="retencion" inputmode="decimal" value="${asDecimal(previous?.retencion_centavos)}" required></label>
           <label>Devolución prevista (ARS)<input name="devolucion" inputmode="decimal" value="${asDecimal(previous?.devolucion_centavos)}" required></label>

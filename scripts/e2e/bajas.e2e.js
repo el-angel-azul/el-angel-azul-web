@@ -114,6 +114,7 @@ async function run(){
     await approval.getByRole('button').click();
     await admin.locator('[data-withdrawal-final="ejecutar"]').waitFor();
     await draft.locator('[name=clausula]').fill('Cláusula ficticia revisada para la baja.');
+    await draft.locator('[name=valorViaje]').fill('1460000,25');
     await draft.getByRole('button',{name:'Guardar borrador'}).click();
     await approval.locator('[name=autoridad]').fill('Dueño ficticio');
     await approval.getByRole('checkbox').check();
@@ -139,6 +140,10 @@ async function run(){
     await attention.getByText('Revisiones anteriores',{exact:true}).click();
     const firstRevision=attention.getByRole('listitem').filter({hasText:'Cláusula ficticia para verificar la baja.'});
     await firstRevision.getByText(/Autorizó: Dueño ficticio · Registró: admin/).waitFor();
+    await firstRevision.getByText(/Valor .*1[.\s]350[.\s]000,00/).waitFor();
+    const currentTripValue=attention.getByText('Valor actualizado del viaje',{exact:true}).locator('..');
+    await currentTripValue.getByText(/1[.\s]460[.\s]000,25/).waitFor();
+    assert.equal(after.cuenta.total_centavos,prior.cuenta.total_centavos);
     const statement=await attention.context().newPage();
     await statement.goto(path.replace('seccion=bajas','seccion=cuenta'));
     async function exportStatement() {
@@ -149,7 +154,7 @@ async function run(){
       return fs.readFileSync(await file.path(),'utf8');
     }
     const pendingCsv=await exportStatement();
-    assert.match(pendingCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"50,00";"0,00"/);
+    assert.match(pendingCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"50,00";"0,00";"1460000,25"/);
     assert.doesNotMatch(pendingCsv,/Fecha de devolución/);
 
     const cashier=await session('agente4',process.env.EAA_AGENTE4_PASSWORD);
@@ -188,7 +193,7 @@ async function run(){
     assert.equal(await caseHistory.getByText('Devolución pendiente de registrar',{exact:true}).count(),0);
     assert.equal((await pool.query('select count(*)::int as n from caja_devoluciones')).rows[0].n,1);
     const registeredCsv=await exportStatement();
-    assert.match(registeredCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"0,00";"50,00"/);
+    assert.match(registeredCsv,/"Baja ejecutada";[^\r\n]*"ARS";"675000,00";"20,00";"675000,00";"0,00";"50,00";"1460000,25"/);
     assert.match(registeredCsv,/"Efectivo";"DEV-FICTICIA-01";"agente4";"ARS";"50,00"/);
     assert.match(registeredCsv,/"Cobro ficticio cuota 1";"ARS";"675000,00";"Confirmado"/);
     const accountGrouping=await attention.context().request.get(origin+'/api/admin/atencion/contratos/'+prior.cuenta.contrato_id+'/cuenta?detalle=1');

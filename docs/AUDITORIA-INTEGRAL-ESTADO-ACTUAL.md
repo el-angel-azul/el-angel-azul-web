@@ -623,3 +623,13 @@ original y el rechazo de un archivo de otro pasajero o del cambio a
 visible para la familia. Pasaron Bajas y Documentos. La migración 0057
 se aplicó en local. L-01 queda verificado. La matriz conserva 251
 requisitos, con 172 verificados, 73 parciales y 6 faltantes.
+
+### Valor actualizado del viaje en una baja
+
+Administración consulta el precio confirmado de la cuenta como
+referencia e ingresa el valor actualizado aplicable a la cláusula
+al preparar cada revisión. Chrome comprobó dos valores distintos,
+su historial, la ejecución con autorización y la exportación del valor
+final en centavos exactos. El precio de la cuenta se conserva. L-06
+queda verificado. La matriz registra 173 verificados, 72 parciales y 6
+faltantes.
