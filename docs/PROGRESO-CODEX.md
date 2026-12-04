@@ -952,3 +952,7 @@ El circuito del grupo ficticio simula perder la respuesta después de guardar el
 ### Conciliación de anulaciones desde Cartera
 
 El detalle CSV permite cotejar cada anulación del período con su cobro original mediante el identificador, las fechas, la acción, la moneda y el importe. El reporte requiere Administración y registra su exportación en Auditoría. Pasaron los 19 casos de Cuentas en Chromium y PostgreSQL temporal, incluido el cotejo de ambos cobros ficticios anulados.
+
+### Correcciones de caja cerrada en Cartera
+
+Chromium y PostgreSQL temporal aprobaron 20 casos de Cuentas. El nuevo escenario comprobó que la corrección de un cobro exige confirmación expresa de que no hay devolución, deja intacto el arqueo del turno y aparece una sola vez con su tipo e importe en el CSV de anulaciones.
