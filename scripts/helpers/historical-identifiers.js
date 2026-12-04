@@ -1,0 +1,167 @@
+// Importación explícita para una transacción de COPIA LOCAL del integrador.
+// No abre conexiones, no crea adhesiones y nunca habilita ni consume series.
+const {createHash,randomUUID}=require('node:crypto');
+const {isDeepStrictEqual}=require('node:util');
+const ACTOR='importacion_numeracion_historica_local';
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const fail=()=>Object.assign(new Error('La numeración histórica o sus vínculos requieren revisión.'),
+  {code:'EAA_HISTORICAL_IDENTIFIERS',statusCode:409});
+const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+const number=value=>typeof value==='string'&&/^[1-9]\d{0,18}$/.test(value)&&BigInt(value)<=9223372036854775807n;
+const text=(value,max)=>typeof value==='string'&&value.length>0&&value.length<=max&&value===value.trim()&&!/[\u0000-\u001f\u007f]/.test(value);
+const exact=(value,fields,optional=[])=>value&&typeof value==='object'&&!Array.isArray(value)&&
+  fields.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>fields.includes(key)||optional.includes(key));
+const batchId=lote=>{const s=hash([ACTOR,lote]);return `${s.slice(0,8)}-${s.slice(8,12)}-5${s.slice(13,16)}-a${s.slice(17,20)}-${s.slice(20,32)}`;};
+function validateHistoricalIdentifiers(source) {
+  if(!exact(source,['formato','procedencia','entradas'])||source.formato!==1||
+    !exact(source.procedencia,['fuente','referencia'])||!text(source.procedencia.fuente,200)||
+    !text(source.procedencia.referencia,1000)||!Array.isArray(source.entradas)||
+    source.entradas.length<1||source.entradas.length>500)throw fail();
+  const passengers=new Set(),clients=new Map(),owners=new Map(),individuals=new Set(),sheets=new Set(),suffixes=new Set();
+  for(const entry of source.entradas) {
+    if(!exact(entry,['contratoCodigo','dni','grupoId','viajeId','numeroCliente','registradoEn','operadorOriginal'],['individual'])||
+      !text(entry.contratoCodigo,100)||typeof entry.dni!=='string'||!/^\d{7,8}$/.test(entry.dni)||
+      !uuid(entry.grupoId)||!uuid(entry.viajeId)||!number(entry.numeroCliente)||!text(entry.operadorOriginal,120)||
+      typeof entry.registradoEn!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(entry.registradoEn)||
+      entry.registradoEn.startsWith('0000')||!Number.isFinite(Date.parse(entry.registradoEn))||
+      new Date(entry.registradoEn).toISOString()!==entry.registradoEn)throw fail();
+    const key=JSON.stringify([entry.contratoCodigo,entry.dni]);
+    if(passengers.has(key)||clients.has(entry.numeroCliente)&&clients.get(entry.numeroCliente)!==entry.dni||
+      owners.has(entry.dni)&&owners.get(entry.dni)!==entry.numeroCliente)throw fail();
+    passengers.add(key);clients.set(entry.numeroCliente,entry.dni);owners.set(entry.dni,entry.numeroCliente);
+    if(Object.hasOwn(entry,'individual')) {
+      const i=entry.individual,key=JSON.stringify([entry.contratoCodigo,i?.correlativo]);
+      if(!exact(i,['numero','correlativo','fichaId'])||!text(i.numero,150)||!number(i.correlativo)||!uuid(i.fichaId)||
+        individuals.has(i.numero)||sheets.has(i.fichaId.toLowerCase())||suffixes.has(key))throw fail();
+      individuals.add(i.numero);sheets.add(i.fichaId.toLowerCase());suffixes.add(key);
+    }
+  }
+  return {entradas:source.entradas.length,individuales:individuals.size};
+}
+async function target(client,entry,{replay=false}={}) {
+  const {rows}=await client.query(`select p.id as pasajero_id,p.persona_id,p.contrato_id,p.grupo_id,p.viaje_id,
+    pe.tipo_documento,pe.numero_documento,pe.nombre,pe.apellido,pe.nacimiento::text,c.codigo_contrato,
+    c.grupo_id as contrato_grupo,c.viaje_id as contrato_viaje,g.viaje_id as grupo_viaje
+    from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
+    join grupos g on g.id=p.grupo_id join viajes v on v.id=p.viaje_id
+    where pe.tipo_documento='DNI' and pe.numero_documento=$1 and c.codigo_contrato=$2
+      and v.categoria in ('estudiantil','mixto') for update of p,pe,c,g,v`,[entry.dni,entry.contratoCodigo]);
+  const p=rows[0];
+  if(rows.length!==1||p.grupo_id!==entry.grupoId.toLowerCase()||p.viaje_id!==entry.viajeId.toLowerCase()||
+    p.grupo_id!==p.contrato_grupo||p.viaje_id!==p.contrato_viaje||p.viaje_id!==p.grupo_viaje)throw fail();
+  if(entry.individual) {
+    const {rows:fichas}=await client.query(`select f.id,f.estado_revision,f.pasajero_tipo_documento,f.pasajero_numero_documento,
+      f.pasajero_nombre,f.pasajero_apellido,f.pasajero_nacimiento::text,
+      i.id as inscripcion_id,i.persona_id,i.pasajero_id,i.contrato_id,i.grupo_id,i.viaje_id,i.estado
+      from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id
+      where f.id=$1 for update of f,i`,[entry.individual.fichaId]);
+    const f=fichas[0];
+    if(!f||f.estado_revision!=='aprobada'||f.estado==='cancelada'||f.estado==='duplicada'||
+      f.pasajero_tipo_documento!=='DNI'||f.pasajero_numero_documento!==entry.dni||f.persona_id!==p.persona_id||
+      (!replay&&(f.pasajero_nombre!==p.nombre||f.pasajero_apellido!==p.apellido||(p.nacimiento&&f.pasajero_nacimiento!==p.nacimiento)))||
+      f.pasajero_id!==p.pasajero_id||f.contrato_id!==p.contrato_id||f.grupo_id!==p.grupo_id||f.viaje_id!==p.viaje_id)throw fail();
+    delete f.pasajero_nombre;delete f.pasajero_apellido;delete f.pasajero_nacimiento;
+    p.ficha=f;
+  }
+  delete p.nombre;delete p.apellido;delete p.nacimiento;
+  return p;
+}
+async function snapshot(client,source) {
+  const result=[];
+  for(const entry of source.entradas) {
+    const p=await target(client,entry,{replay:true});
+    const {rows:customers}=await client.query('select persona_id,numero::text from clientes_estudiantiles where persona_id=$1 for update',[p.persona_id]);
+    if(customers.length!==1||customers[0].numero!==entry.numeroCliente)throw fail();
+    let individual=null;
+    if(entry.individual) {
+      const {rows}=await client.query(`select pasajero_id,ficha_id,contrato_id,correlativo::text,numero,creado_por,
+        round(extract(epoch from creado_at)*1000000)::text as creado_micros
+        from contratos_individuales where pasajero_id=$1 for update`,[p.pasajero_id]);
+      individual=rows[0];
+      if(!individual||individual.ficha_id!==entry.individual.fichaId.toLowerCase()||individual.contrato_id!==p.contrato_id||
+        individual.numero!==entry.individual.numero||individual.correlativo!==entry.individual.correlativo)throw fail();
+    }
+    result.push({identidad:p,cliente:customers[0],individual});
+  }
+  return result;
+}
+function validSummary(summary,source) {
+  const keys=['clientes_creados','clientes_existentes','individuales_creados','individuales_existentes','series_ausentes'];
+  return exact(summary,keys)&&keys.every(key=>Number.isInteger(summary[key])&&summary[key]>=0)&&
+    summary.clientes_creados+summary.clientes_existentes===new Set(source.entradas.map(e=>e.dni)).size&&
+    summary.individuales_creados+summary.individuales_existentes===source.entradas.filter(e=>e.individual).length&&
+    summary.series_ausentes<=1+new Set(source.entradas.filter(e=>e.individual).map(e=>e.contratoCodigo)).size;
+}
+async function applyHistoricalIdentifiers(client,source,{lote}={}) {
+  if(!client||typeof client.query!=='function'||typeof lote!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(lote))throw fail();
+  validateHistoricalIdentifiers(source);
+  source=structuredClone(source);
+  const point='numeracion_historica_'+randomUUID().replaceAll('-','');let opened=false;
+  try {
+    await client.query('SAVEPOINT '+point);opened=true;
+    await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':lote:'+lote]);
+    validateHistoricalIdentifiers(source);
+    const huella=hash(source),keys=new Set();
+    for(const e of source.entradas) {
+      for(const key of ['dni:'+e.dni,'cliente:'+e.numeroCliente,'contrato:'+e.contratoCodigo])keys.add(key);
+      if(e.individual)for(const key of ['individual:'+e.individual.numero,'ficha:'+e.individual.fichaId.toLowerCase()])keys.add(key);
+    }
+    for(const key of [...keys].sort())await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':'+key]);
+    const {rows:prior}=await client.query(`select actor_username,detalle from eventos_administrativos
+      where entidad=$1 and entidad_id=$2 and accion='aplicar' order by id`,[ACTOR,batchId(lote)]);
+    if(prior.length) {
+      const stored=prior[0].detalle;
+      if(prior.length!==1||prior[0].actor_username!==ACTOR||!exact(stored,['lote','huella','fuente','snapshot','resumen'])||
+        stored.lote!==lote||stored.huella!==huella||!isDeepStrictEqual(stored.fuente,source)||
+        !validSummary(stored.resumen,source)||!isDeepStrictEqual(await snapshot(client,source),stored.snapshot))throw fail();
+      await client.query('RELEASE SAVEPOINT '+point);opened=false;
+      return {...stored.resumen,reaplicado:true};
+    }
+    const resumen={clientes_creados:0,clientes_existentes:0,individuales_creados:0,individuales_existentes:0,series_ausentes:0};
+    const missing=new Set(),processedCustomers=new Set();
+    for(const e of source.entradas) {
+      const p=await target(client,e);
+      const {rows:customers}=await client.query(`select persona_id,numero::text from clientes_estudiantiles
+        where persona_id=$1 or numero=$2::bigint for update`,[p.persona_id,e.numeroCliente]);
+      if(customers.some(c=>c.persona_id!==p.persona_id||c.numero!==e.numeroCliente))throw fail();
+      const {rows:individuals}=e.individual?await client.query(`select pasajero_id,ficha_id,contrato_id,correlativo::text,numero,
+        creado_por,round(extract(epoch from creado_at)*1000000)::text as creado_micros from contratos_individuales
+        where pasajero_id=$1 or ficha_id=$2 or numero=$3 or (contrato_id=$4 and correlativo=$5::bigint) for update`,
+        [p.pasajero_id,e.individual.fichaId,e.individual.numero,p.contrato_id,e.individual.correlativo]):{rows:[]};
+      if(individuals.some(i=>i.pasajero_id!==p.pasajero_id||i.ficha_id!==e.individual.fichaId.toLowerCase()||
+        i.contrato_id!==p.contrato_id||i.correlativo!==e.individual.correlativo||i.numero!==e.individual.numero))throw fail();
+      // Las series se bloquean, pero jamás se habilitan, inicializan o avanzan.
+      for(const [key,value,isNew] of [['cliente',e.numeroCliente,!customers.length],
+        ...(e.individual?[['contrato:'+p.contrato_id,e.individual.correlativo,!individuals.length]]:[])]) {
+        const {rows}=await client.query('select siguiente::text from numeracion_estudiantil where clave=$1 for update',[key]);
+        if(!rows.length)missing.add(key);
+        else if(isNew&&BigInt(value)>=BigInt(rows[0].siguiente))throw fail();
+      }
+      if(!customers.length) {
+        await client.query('insert into clientes_estudiantiles(persona_id,numero) values($1,$2)',[p.persona_id,e.numeroCliente]);
+        resumen.clientes_creados++;
+      } else if(!processedCustomers.has(p.persona_id)) resumen.clientes_existentes++;
+      processedCustomers.add(p.persona_id);
+      if(e.individual&&!individuals.length) {
+        await client.query(`insert into contratos_individuales(pasajero_id,ficha_id,contrato_id,correlativo,numero,creado_por,creado_at)
+          values($1,$2,$3,$4,$5,$6,$7)`,[p.pasajero_id,e.individual.fichaId,p.contrato_id,e.individual.correlativo,
+          e.individual.numero,e.operadorOriginal,e.registradoEn]);
+        resumen.individuales_creados++;
+      } else if(e.individual) resumen.individuales_existentes++;
+    }
+    resumen.series_ausentes=missing.size;
+    const stored={lote,huella,fuente:source,snapshot:await snapshot(client,source),resumen};
+    await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
+      values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId(lote),JSON.stringify(stored)]);
+    await client.query('RELEASE SAVEPOINT '+point);opened=false;
+    return {...resumen,reaplicado:false};
+  } catch(error) {
+    if(opened) {
+      try {await client.query('ROLLBACK TO SAVEPOINT '+point);await client.query('RELEASE SAVEPOINT '+point);}
+      catch {throw fail();}
+    }
+    if(error.code==='EAA_HISTORICAL_IDENTIFIERS')throw error;
+    throw fail();
+  }
+}
+module.exports={validateHistoricalIdentifiers,applyHistoricalIdentifiers};
