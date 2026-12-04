@@ -703,6 +703,19 @@ async function run(){
     assert.equal(onlineAccount.cuenta.plan_id,onlinePlanId);
     assert.equal(onlineAccount.cuenta.total_centavos,signedPlans.get(onlinePlanId).total_centavos);
     assert.equal(onlineAccount.cuotas.length,6);
+    const approvedIds=[approved.pasajero_id,newFicha.pasajero_id];
+    const readIdentifiers=()=>Promise.all(approvedIds.map(async id=>{
+      const response=await context.request.get(origin+'/api/admin/atencion/pasajeros/'+id);
+      assert.equal(response.status(),200);
+      const {pasajero}=await response.json();
+      assert.equal(pasajero.codigo_contrato,'66727');
+      assert.match(pasajero.numero_cliente,/^[0-9]+$/);
+      assert.match(pasajero.contrato_individual,/^66727-[0-9]{2,}$/);
+      return {cliente:pasajero.numero_cliente,contrato:pasajero.contrato_individual};
+    }));
+    const approvedIdentifiers=await readIdentifiers();
+    assert.notEqual(approvedIdentifiers[0].cliente,approvedIdentifiers[1].cliente);
+    assert.notEqual(approvedIdentifiers[0].contrato,approvedIdentifiers[1].contrato);
     await legacyPage.getByRole('link',{name:'Abrir pasajero'}).click();
     await legacyPage.getByRole('link',{name:'Chequera y pagos',exact:true}).click();
     const secondDownload=legacyPage.waitForEvent('download');
@@ -846,6 +859,7 @@ async function run(){
     const closed=await getAcademic(controlPath);
     assert.equal(closed.salida.activo,false);
     assert.equal(closed.salida.cerrado_at,committedClose.salida.cerrado_at);
+    assert.deepEqual(await readIdentifiers(),approvedIdentifiers);
     const {rows:closedAccounts}=await pool.query(`select pasajero_id,plan_id,total_centavos::text
       from cuentas_pasajeros_vigentes where pasajero_id=any($1::uuid[])`,
     [[approved.pasajero_id,newFicha.pasajero_id]]);

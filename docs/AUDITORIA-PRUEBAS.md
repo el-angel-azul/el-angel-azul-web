@@ -117,3 +117,10 @@ Chromium verificó dos páginas para el plan de dos cuotas y tres
 páginas para el plan de seis, incluido el cupón número seis.
 Ambas descargas y el cierre del viaje pasaron en la misma ejecución
 con PostgreSQL temporal.
+
+## Pasos 15 y 16 en el grupo integrado
+
+Las dos aprobaciones generaron números de cliente distintos y
+contratos individuales con el prefijo del contrato grupal 66727.
+Atención devolvió los mismos identificadores antes y después del
+cierre del viaje. Pasó en Chromium con Node 22 y PostgreSQL temporal.
