@@ -1032,3 +1032,7 @@ El cotejo financiero admite contratos estudiantiles de viajes mixtos, igual que 
 ### Bajas en el cotejo histórico
 
 Cuando la cuenta está dada de baja en la copia, el informe identifica esa condición y muestra por separado saldo cancelado, retención y devolución. La prueba ejecutó una baja ficticia y comprobó que registrar su devolución en Caja mueve el importe de pendiente a registrado. El caso queda para revisión si la planilla no trae la liquidación original. Pasaron las 15 pruebas históricas.
+
+### Referencias de cobros históricos
+
+La planilla admite `pago_referencia` para distinguir cobros con igual fecha, importe y medio. El contraste prioriza las coincidencias con referencia explícita y señala las diferencias sin mostrar la referencia en el informe. Pasaron las 15 pruebas con archivos ficticios.

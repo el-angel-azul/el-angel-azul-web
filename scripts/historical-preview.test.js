@@ -198,8 +198,8 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     passengerHeaders.push('contrato_individual','numero_cliente');
     original.push('66727-01','43187');
     const annulled=['66727','45996701','11/07/2027','35','Efectivo','anulado','2'];
-    const {rows:[reversal]}=await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username)
-      select gen_random_uuid(),p.id,'2027-07-11',3500,'efectivo','Cobro ficticio por anular','admin'
+    const {rows:[reversal]}=await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username,referencia)
+      select gen_random_uuid(),p.id,'2027-07-11',3500,'efectivo','Cobro ficticio por anular','admin','REV-PRUEBA-123'
       from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701' returning id,pasajero_id`);
     const ledger=require('../lib/payments-ledger');
     const accounts=require('../lib/student-accounts');
@@ -221,6 +221,17 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       medio_base:'efectivo',estado_base:'anulado',cantidad:1
     }]);
     input.Sheets.PAGOS.push(annulled);
+    input.Sheets.PAGOS[0].push('pago_referencia');
+    annulled.push('REF-INCORRECTA');
+    const wrongReference=await check();
+    assert.deepEqual(wrongReference.contraste.resultados[0].cobros.diferencias,[
+      {fila:3,estado:'referencia_del_cobro_distinta'}
+    ]);
+    assert.doesNotMatch(JSON.stringify(wrongReference),/REV-PRUEBA-123|REF-INCORRECTA/);
+    annulled[7]='REV-PRUEBA-123';
+    assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
+    input.Sheets.PAGOS[0].pop();
+    annulled.pop();
     const numbered=await check();
     assert.equal(numbered.contraste.estado,'sin_diferencias');
     assert.deepEqual(numbered.contraste.resultados[0].numeracion,{estado:'coincide'});
