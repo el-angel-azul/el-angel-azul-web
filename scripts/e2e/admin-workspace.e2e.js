@@ -291,8 +291,15 @@ async function capture(page,name) {
   for(const width of widths) {
     await page.setViewportSize({width,height:960});
     for(const route of routes) await caso(`${width}px: ${route||'resumen'}`,async()=>{
-      await page.goto(base+'/#/admin'+(route?'/'+route:''));
-      await page.locator('.admin-main').waitFor();
+      const destination=base+'/#/admin'+(route?'/'+route:'');
+      if(page.url()!==destination) {
+        // Durante la carga de la nueva ruta, el panel anterior sigue visible.
+        await page.evaluate(()=>document.querySelector('.admin-layout')?.setAttribute('data-ruta-anterior',''));
+        await page.goto(destination);
+        await page.locator('.admin-layout:not([data-ruta-anterior]) .admin-main').waitFor();
+      } else {
+        await page.locator('.admin-main').waitFor();
+      }
       if(route==='colegios') await page.locator('.admin-colegios-table tbody tr').first().waitFor();
       if(route==='pasajeros') await page.locator('[data-admin-pasajeros-results] tr').first().waitFor();
       await checkLayout(page,width);

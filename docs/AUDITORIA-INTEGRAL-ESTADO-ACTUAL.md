@@ -1265,3 +1265,8 @@ archivos con sus eventos y repitió el cierre del grupo ficticio. La
 regresión general aprobó 383 pruebas. La prueba de actualización,
 omitida en esa corrida, ya pasó por separado con PostgreSQL temporal
 hasta 0072.
+
+La prueba de diseño de escritorio y móvil incorpora el ajuste del PR
+#84 para esperar el panel correspondiente a la ruta nueva antes de
+medirlo. Chrome aprobó los 86 casos del panel, incluidos los anchos de
+320 a 1920 píxeles.
