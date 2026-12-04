@@ -98,7 +98,7 @@ Fuente: `assets/js/modules/admin-navigation.js`. Las rutas indicadas se navegan 
 | Entrada | Ruta preferida | Roles declarados | Alternativa |
 |---|---|---|---|
 | Clientes | /admin/turismo?vista=cobranzas&seccion=clientes | admin, agencia | /admin/caja?unidad=turismo&seccion=clientes |
-| Consultas | Pendiente | — | — |
+| Consultas | /admin/turismo?vista=consultas | admin, agencia | — |
 | Reservas | /admin/turismo?vista=reservas | admin, agencia | — |
 | Ventas | /admin/turismo?vista=cobranzas&seccion=ventas | admin, agencia | /admin/caja?unidad=turismo&seccion=ventas |
 | Pagos | /admin/turismo?vista=cobranzas&seccion=pagos | admin, agencia | /admin/caja?unidad=turismo&seccion=pagos |

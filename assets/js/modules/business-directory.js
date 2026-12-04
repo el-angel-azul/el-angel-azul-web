@@ -3,7 +3,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
 
 const labels = {
   activo:'Activo', inactivo:'Inactivo', borrador:'Borrador', revision:'En revisión',
-  pendiente:'Pendiente', confirmada:'Confirmada', cancelada:'Cancelada'
+  pendiente:'Pendiente', confirmada:'Confirmada', cancelada:'Cancelada', respondida:'Respondida', cerrada:'Cerrada'
 };
 const modules = {
   productos: {
@@ -13,6 +13,14 @@ const modules = {
       ['nivel','Nivel',80],['anio','Año','year']],
     columns:[['titulo','Producto'],['destino','Destino'],['nivel','Nivel'],['anio','Año'],['contratos','Contratos']],
     states:['borrador','revision','activo','inactivo']
+  },
+  consultas: {
+    title:'Consultas', item:'consulta', path:'/admin/turismo',
+    intro:'Registrá pedidos de información y seguí cuáles siguen pendientes.',
+    fields:[['cliente','Cliente',150,true],['telefono','Teléfono','tel',true],
+      ['paquete_id','Paquete','package'],['consulta','Consulta','notes',true]],
+    columns:[['cliente','Cliente'],['telefono','Teléfono'],['paquete','Paquete'],['consulta','Consulta']],
+    states:['pendiente','respondida','cerrada']
   },
   reservas: {
     title:'Reservas', item:'reserva', path:'/admin/turismo',
@@ -47,8 +55,8 @@ function field([key,label,type,required], row, packages) {
   const attributes = `name="${key}" ${required?'required':''}`;
   let control;
   if (type==='package') {
-    const previous = row && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:row.paquete+' (inactivo)'}] : [];
-    control = `<select ${attributes}>${option('','Elegí un paquete',value)}${[...previous,...packages].map(pack=>option(pack.id,pack.titulo,value)).join('')}</select>`;
+    const previous = row && value && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:row.paquete+' (inactivo)'}] : [];
+    control = `<select ${attributes}>${option('',required?'Elegí un paquete':'Sin paquete definido',value)}${[...previous,...packages].map(pack=>option(pack.id,pack.titulo,value)).join('')}</select>`;
   } else if (type==='notes') {
     control = `<textarea ${attributes} maxlength="1000" rows="3">${esc(value)}</textarea>`;
   } else {

@@ -707,3 +707,9 @@ La migración 0066 guarda responsables y acompañantes por revisión de cada sal
 El calendario también avisa cuando solo la reserva de alojamiento queda fuera de fecha. Chrome con PostgreSQL temporal verificó el caso al adelantar el regreso y dejar vigentes todas las actividades.
 
 La regresión posterior aprobó `alta-presencial` (5/5, Chrome con PostgreSQL temporal) y `caja` (11/11, Chrome con PGlite). El mismo grupo ficticio conservó las cuentas de sus dos pasajeros y el historial del cierre del viaje. Caja comprobó anulaciones, arqueo por moneda y conservación de diferencias. La cobertura reforzada corresponde a requisitos ya verificados.
+
+### Consultas de Turismo Tradicional
+
+La migración 0067 incorpora el registro y seguimiento de consultas recibidas. Chrome con PostgreSQL temporal verificó el alta desde el menú, la edición con paquete opcional, la búsqueda por texto y estado, y la persistencia al recargar. Ventas estudiantiles recibió 403 y la reserva ficticia conservó su registro.
+
+182 verificados, 64 parciales y 5 faltantes.
