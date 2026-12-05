@@ -1,4 +1,5 @@
 // Valida exclusivamente una fuente explícita. NO importa, conecta, abre Caja ni acepta originales.
+// La secuencia ORIGINAL explícita desempata instantes iguales (incluidos apertura/cierre).
 // Todos los importes son strings de centavos; cotizacionMicros son ARS/unidad * 1.000.000.
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
@@ -7,10 +8,12 @@ const MAX=99999999999n,RATE_MAX=999999999999999n;
 const means=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
 const fail=()=>Object.assign(new Error('La fuente del turno histórico requiere revisión; no se importó ningún movimiento.'),{code:'EAA_HISTORICAL_CASH_SESSION',statusCode:409});
 function exact(o,keys){if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).length!==keys.length||keys.some(k=>!Object.hasOwn(o,k)))throw fail();}
-function text(v,min=1,max=200){if(typeof v!=='string'||v.length<min||v.length>max||v!==v.trim()||/[\u0000-\u001f\u007f]/.test(v))throw fail();}
+function text(v,min=1,max=200){if(typeof v!=='string'||v.length<min||v.length>max||v!==v.trim()||/\u0000/.test(v))throw fail();}
 function integer(v,{negative=false,zero=false,max=MAX}={}){if(typeof v!=='string'||!(negative?/^(?:0|[1-9]\d*|-[1-9]\d*)$/:/^(?:0|[1-9]\d*)$/).test(v)||v.length>18)throw fail();const n=BigInt(v);if((!zero&&n===0n)||n>max||n< -max)throw fail();return n;}
 function currency(v){if(typeof v!=='string'||!/^[A-Z]{3}$/.test(v))throw fail();}
 function uuid(v){if(typeof v!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v))throw fail();}
+function sequence(v){if(!Number.isInteger(v)||v<1||v>2147483647)throw fail();return v;}
+function compare(a,b){return a.time-b.time||a.sequence-b.sequence;}
 function instant(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v))||new Date(v).toISOString()!==v)throw fail();return Date.parse(v);}
 function date(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw fail();}
 function provenance(v){exact(v,['fuente','referencia']);text(v.fuente,2,200);text(v.referencia,2,1000);}
@@ -24,19 +27,19 @@ function validateHistoricalCashSession(source){
  try{
   exact(source,['formato','procedencia','movimientosCompletos','sesion','movimientos','arqueo']);
   if(source.formato!==1||source.movimientosCompletos!==true)throw fail();provenance(source.procedencia);
-  const s=source.sesion;exact(s,['clave','abiertaEn','abiertaPor','cerradaEn','cerradaPor','inicial','observacion']);
+  const s=source.sesion;exact(s,['clave','abiertaEn','abiertaPor','secuenciaApertura','cerradaEn','cerradaPor','secuenciaCierre','inicial','observacion']);
   text(s.clave,1,100);text(s.abiertaPor,2,120);text(s.cerradaPor,2,120);text(s.observacion,0,500);
-  const opened=instant(s.abiertaEn),closed=instant(s.cerradaEn);if(closed<=opened)throw fail();amounts(s.inicial);
+  const opening={time:instant(s.abiertaEn),sequence:sequence(s.secuenciaApertura)},closing={time:instant(s.cerradaEn),sequence:sequence(s.secuenciaCierre)};if(compare(closing,opening)<=0||opening.sequence===closing.sequence)throw fail();amounts(s.inicial);
   if(!Array.isArray(source.movimientos)||source.movimientos.length>2000)throw fail();
-  const keys=new Set(),events=[];
+  const keys=new Set(),sequences=new Set([opening.sequence,closing.sequence]),events=[];
   for(const [index,m] of source.movimientos.entries()){
    position={hoja:'MOVIMIENTOS',fila:index+1,celda:'estructura',motivo:'validacion'};
    if(!m||typeof m!=='object'||Array.isArray(m))throw fail();
-   const base=['tipo','clave','registradoEn','operadorOriginal','procedencia'];
+   const base=['tipo','clave','registradoEn','secuencia','operadorOriginal','procedencia'];
    const fields={cobro:['fecha','vinculo','medio','montoArsCentavos','conversion','concepto','referencia'],egreso:['moneda','montoCentavos','clase','concepto','referencia'],devolucion:['solicitudId','moneda','montoCentavos','medio','referencia'],anulacion:['pagoClave','motivo'],correccion:['pagoClave','motivo','sinDevolucion']};
    if(!Object.hasOwn(fields,m.tipo))throw fail();exact(m,[...base,...fields[m.tipo]]);
    text(m.clave,1,100);if(keys.has(m.clave))throw fail();keys.add(m.clave);text(m.operadorOriginal,2,120);provenance(m.procedencia);
-   const time=instant(m.registradoEn);if(time<opened||(m.tipo==='correccion'?time<=closed:time>closed))throw fail();
+   const time=instant(m.registradoEn),order=sequence(m.secuencia),point={time,sequence:order};if(sequences.has(order)||compare(point,opening)<=0||(m.tipo==='correccion'?compare(point,closing)<=0:compare(point,closing)>=0))throw fail();sequences.add(order);
    if(m.tipo==='cobro'){
     date(m.fecha);
     if(!m.vinculo||!['estudiantil','turismo'].includes(m.vinculo.unidad)||!means.has(m.medio))throw fail();
@@ -48,9 +51,9 @@ function validateHistoricalCashSession(source){
    }else if(m.tipo==='devolucion'){
     uuid(m.solicitudId);if(m.moneda!=='ARS'||!['efectivo','transferencia'].includes(m.medio))throw fail();integer(m.montoCentavos);text(m.referencia,3,120);
    }else{text(m.pagoClave,1,100);text(m.motivo,3,500);if(m.tipo==='correccion'&&m.sinDevolucion!==true)throw fail();}
-   events.push({m,time,index});
+   events.push({m,time,sequence:order,index});
   }
-  events.sort((a,b)=>a.time-b.time);if(events.some((e,i)=>i&&e.time===events[i-1].time))throw fail();
+  events.sort(compare);
   const payments=new Map(),refunds=new Set(),refundRefs=new Set();
   const expected=new Map(Object.entries(s.inicial).map(([c,n])=>[c,BigInt(n)]));
   const available=new Map(expected),expenses=[],returns=[];
