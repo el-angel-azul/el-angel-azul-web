@@ -4364,15 +4364,20 @@
         return [String(apellido || "").trim(), String(nombre || "").trim()].filter(Boolean).join(", ");
       }
 
-      function fichaTutoresAdicionales(dni, pasajeroId = "") {
-        const documento = normalizeFichaDni(dni);
+      function fichaDocumentoKey(tipo, numero) {
+        const documento = String(numero || "").trim();
+        return documento ? JSON.stringify([tipo || "DNI", documento]) : "";
+      }
+
+      function fichaTutoresAdicionales(dni, pasajeroId = "", tipoDocumento = "DNI") {
+        const documento = fichaDocumentoKey(tipoDocumento, dni);
         if (!documento) return [];
         // Un mismo tutor puede registrarse más de una vez: se muestra una sola
         // vez, con su registro más reciente (las filas llegan ordenadas así).
         const vistos = new Set();
         return adminFichasTutor.filter((tutor) => {
-          if (!pasajeroId || tutor.estado_revision !== "revisada" || tutor.pasajero_id !== pasajeroId || normalizeFichaDni(tutor.pasajero_dni) !== documento) return false;
-          const clave = normalizeFichaDni(tutor.numero_documento) || tutor.id;
+          if (!pasajeroId || tutor.estado_revision !== "revisada" || tutor.pasajero_id !== pasajeroId || fichaDocumentoKey(tutor.pasajero_tipo_documento, tutor.pasajero_dni) !== documento) return false;
+          const clave = fichaDocumentoKey(tutor.tipo_documento, tutor.numero_documento) || tutor.id;
           if (vistos.has(clave)) return false;
           vistos.add(clave);
           return true;
@@ -4846,12 +4851,13 @@
           estado_revision:tutor.estado_revision,pasajero_id:tutor.pasajero_id||"",observaciones:tutor.observaciones||"",identidad_verificada:false,version:window.ElAngelAzulPersistence.adminSheetVersion("FICHAS_TUTOR",tutor.id),open:false
         });
         const draft=adminTutorReviewDrafts.get(tutor.id);
-        const matches=adminPasajerosDemo.flatMap(group=>(group.pasajeros||[]).filter(passenger=>normalizeFichaDni(passenger.dni)===normalizeFichaDni(tutor.pasajero_dni)).map(passenger=>({group,passenger})));
-        const label=({group})=>`${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
-        const current=matches.find(({passenger,group})=>passengerPaymentKey(passenger,group)===draft.pasajero_id);
+        const matches=adminPasajerosDemo.flatMap(group=>(group.pasajeros||[]).filter(passenger=>fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)===fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni)).map(passenger=>({group,passenger})));
+        const reviewKey=passenger=>passenger.id||passenger.pasajeroUuid||"";
+        const label=({group,passenger})=>`${passenger.tipoDocumento||"DNI"} ${passenger.dni} · ${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
+        const current=matches.find(({passenger,group})=>reviewKey(passenger)===draft.pasajero_id);
         return `<strong>${escapeHtml({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}[tutor.estado_revision]||tutor.estado_revision)}</strong><details class="admin-tutor-review-details" ${draft.open?"open":""}><summary>Revisar y vincular al viaje</summary><form class="admin-tutor-review" data-tutor-review="${escapeHtml(tutor.id)}"><fieldset ${adminTutorReviewSaving?"disabled":""}>
-          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(passengerPaymentKey(entry.passenger,entry.group))}" ${passengerPaymentKey(entry.passenger,entry.group)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
-          <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del DNI indicado.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
+          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
+          <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del tipo y número de documento indicados.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
           <label>Estado<select name="estado_revision">${Object.entries({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}).map(([value,text])=>`<option value="${value}" ${draft.estado_revision===value?'selected':''}>${text}</option>`).join("")}</select></label>
           <label class="admin-tutor-check"><input type="checkbox" name="identidad_verificada" ${draft.identidad_verificada?'checked':''}>Verifiqué la identidad y autorización de esta persona como responsable del viaje elegido.</label>
           <label>Observaciones<textarea name="observaciones" rows="2" maxlength="1000">${escapeHtml(draft.observaciones)}</textarea></label>
@@ -4864,11 +4870,11 @@
       // pasajero/viaje concreto antes de aparecer como responsables.
       function renderAdminFichasTutorTabla(tutores = adminFichasTutor) {
         const search = normalizeFichaSearchText(adminFichasSearch);
-        const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_dni]
+        const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_tipo_documento, tutor.pasajero_dni]
           .some((value) => normalizeFichaSearchText(value).includes(search)));
-        const dnisConFicha = new Set([
-          ...loadFichasAdhesionDemo().map((ficha) => normalizeFichaDni(ficha.pasajeroNumeroDocumento)),
-          ...adminPasajerosRows().map(({ passenger }) => normalizeFichaDni(passenger.dni))
+        const documentosConFicha = new Set([
+          ...loadFichasAdhesionDemo().map((ficha) => fichaDocumentoKey(ficha.pasajeroTipoDocumento,ficha.pasajeroNumeroDocumento)),
+          ...adminPasajerosRows().map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni))
         ].filter(Boolean));
         return `
           <div class="admin-pasajeros-table-wrap">
@@ -4891,8 +4897,8 @@
                     </td>
                     <td>
                       <strong>${escapeHtml(fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre))}</strong>
-                      <span>DNI ${escapeHtml(tutor.pasajero_dni)}</span>
-                      ${dnisConFicha.has(normalizeFichaDni(tutor.pasajero_dni))
+                      <span>${escapeHtml(tutor.pasajero_tipo_documento||"DNI")} ${escapeHtml(tutor.pasajero_dni)}</span>
+                      ${documentosConFicha.has(fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni))
                         ? `<span class="admin-pasajeros-status is-ok">Pasajero registrado</span>`
                         : `<span class="admin-pasajeros-status is-pending">Pasajero todavía no registrado</span>`}
                     </td>
@@ -5317,7 +5323,7 @@ ${renderTutorReviewForm(tutor)}
               </article>
               <article>
                 <span>Tutores adicionales</span>
-                ${fichaTutoresAdicionales(passenger.dni, passengerPaymentKey(passenger, group)).length ? `<dl>${fichaTutoresAdicionales(passenger.dni, passengerPaymentKey(passenger, group)).map((tutor) => `
+                ${fichaTutoresAdicionales(passenger.dni, passenger.id || passenger.pasajeroUuid, passenger.tipoDocumento).length ? `<dl>${fichaTutoresAdicionales(passenger.dni, passenger.id || passenger.pasajeroUuid, passenger.tipoDocumento).map((tutor) => `
                   <div><dt>${escapeHtml(tutor.parentesco)}</dt><dd>${escapeHtml(fichaNombreCompleto(tutor.apellido, tutor.nombre))} · ${escapeHtml(tutor.celular)} · ${escapeHtml(tutor.email)}</dd></div>
                 `).join("")}</dl>` : "<p>Sin tutores adicionales registrados.</p>"}
               </article>
