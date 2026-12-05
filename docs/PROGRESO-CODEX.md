@@ -2436,3 +2436,43 @@ Próxima etapa aislada: Administración conecta el contraste grupal al panel
 sobre copia obligatoria; Finanzas amplía identidad tipada en formatos JSON
 sin cambiar V1/hash/replay; Históricos revisa numeraciones/tutores y sus
 vínculos. No se cuentan entregados por estar en una rama o tener tests core.
+
+
+## Etapa 19 en curso — posterior a la demo congelada
+
+La entrega verificada sigue siendo 9a1a4b0 en 61423. El código de integración
+avanzó a 499703f sin alterar esa demo, main ni la copia de Franco.
+
+Integrado, con verificación dirigida:
+- Formatos V2 tipados de revisiones/turnos/paquetes: bb05ec7/48f68ce.
+  Con flag PostgreSQL temporal, 55/55 casos; eaa-etapa19-identidad-postgres.log.
+- Migración LOCAL 0078 y revisión de tutores por tipo+número: 4671e96/e538587.
+  Preflight rechaza relaciones heredadas incompatibles sin corregirlas ni
+  desverificarlas. fe31203 habilita la prueba nativa: 6/6 con PostgreSQL16,
+  incluidos 77→78, unicidad tipada y replay V1 exacto.
+- API/Interfaz de estado grupal: 0657df0/647d89f/a91f7bd. Copia explícita,
+  cuatro importes al corte, sin escritura ni nueva copia. Índices de presencia
+  conservan filas incompletas al excluir columnas privadas. API/parser 17/17;
+  Chrome dirigido con revisiones tipadas e importaciones 3/3 suites.
+- f34ae27 agrega consumidores reales de V2, CLI y Chrome. No transforma fuentes.
+- fadb53f corrige fusión DNI/Pasaporte al crear persona y colisión del identificador
+  al aprobar. DNI conserva formato anterior; no-DNI nuevo incluye el tipo.
+- 499703f agrega V2 en numeraciones/tutores con fuentes, hashes y replay V1
+  preservados. Selección SQL con flag PostgreSQL temporal: 28/28,
+  eaa-etapa19-relaciones-postgres.log. Aprobaciones normales, no simuladas.
+
+Trabajo aún aislado y NO contado como entrega:
+- Finanzas: edición legacy con identificador estable ya conserva Pasaporte
+  (3725ac1; cuatro pruebas). Todavía debe resolver UUID explícito cuando falta
+  legacy_id, transportarlo en la UI y evitar claves de Pagos basadas solo en
+  grupo/número. Se reprodujo cambio de otro DNI por fallback; no se declara
+  cerrado mientras ese caso y Chrome real estén pendientes.
+- Históricos: listPasajerosAdmin expone tipo y revisión visual de tutores usa
+  tipo+número; cuatro puntos acotados de app.js y nueva prueba Chrome.
+- Administración: API de paquete Caja integrada en 7cba12b y dirigida
+  API/edición 9/9, incluyendo diagnóstico seguro. Interfaz/Chrome ya probados
+  en copia aislada; faltan revisión e integración de su commit final.
+
+No se suman estas ramas al conteo verificado por existir. Pendientes generales
+siguen 41 de 251. La migración 0078 no fue aplicada a Supabase ni a datos reales.
+Recargos y correo continúan sin activar. Falta regresión completa de etapa 19.
