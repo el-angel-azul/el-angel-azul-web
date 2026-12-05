@@ -4,7 +4,10 @@
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {createHistoricalDiagnostics}=require('./historical-diagnostics');
-const MAX=99999999999n,RATE_MAX=999999999999999n;
+const MAX=99999999999n,RATE_MAX=999999999999999n,MAX_MOVEMENTS=2000;
+// Inicial y cada movimiento conservan MAX. Los agregados pueden sumar el
+// inicial y todos los movimientos; diferencia agrega además un contado MAX.
+const EXPECTED_MAX=MAX*(BigInt(MAX_MOVEMENTS)+1n),DIFFERENCE_MAX=EXPECTED_MAX+MAX;
 const means=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
 const fail=()=>Object.assign(new Error('La fuente del turno histórico requiere revisión; no se importó ningún movimiento.'),{code:'EAA_HISTORICAL_CASH_SESSION',statusCode:409});
 function exact(o,keys){if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).length!==keys.length||keys.some(k=>!Object.hasOwn(o,k)))throw fail();}
@@ -17,7 +20,7 @@ function compare(a,b){return a.time-b.time||a.sequence-b.sequence;}
 function instant(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v))||new Date(v).toISOString()!==v)throw fail();return Date.parse(v);}
 function date(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw fail();}
 function provenance(v){exact(v,['fuente','referencia']);text(v.fuente,2,200);text(v.referencia,2,1000);}
-function amounts(v,{negative=false}={}){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length<1||Object.keys(v).length>20)throw fail();for(const [code,n]of Object.entries(v)){currency(code);integer(n,{negative,zero:true});}return v;}
+function amounts(v,{negative=false,max=MAX}={}){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length<1||Object.keys(v).length>20)throw fail();for(const [code,n]of Object.entries(v)){currency(code);integer(n,{negative,zero:true,max});}return v;}
 function student(v){exact(v,['unidad','contratoCodigo','dni','grupoId','viajeId']);text(v.contratoCodigo,1,100);if(typeof v.dni!=='string'||!/^\d{7,8}$/.test(v.dni))throw fail();uuid(v.grupoId);uuid(v.viajeId);}
 function tourism(v){exact(v,['unidad','paqueteId','paquete','cliente','tipoCobro']);if(v.paqueteId!==null)uuid(v.paqueteId);text(v.paquete,1,200);if(v.cliente!==null)text(v.cliente,1,120);if(!['sena','total'].includes(v.tipoCobro))throw fail();}
 function add(map,key,value){map.set(key,(map.get(key)||0n)+value);}
@@ -30,7 +33,7 @@ function validateHistoricalCashSession(source){
   const s=source.sesion;exact(s,['clave','abiertaEn','abiertaPor','secuenciaApertura','cerradaEn','cerradaPor','secuenciaCierre','inicial','observacion']);
   text(s.clave,1,100);text(s.abiertaPor,2,120);text(s.cerradaPor,2,120);text(s.observacion,0,500);
   const opening={time:instant(s.abiertaEn),sequence:sequence(s.secuenciaApertura)},closing={time:instant(s.cerradaEn),sequence:sequence(s.secuenciaCierre)};if(compare(closing,opening)<=0||opening.sequence===closing.sequence)throw fail();amounts(s.inicial);
-  if(!Array.isArray(source.movimientos)||source.movimientos.length>2000)throw fail();
+  if(!Array.isArray(source.movimientos)||source.movimientos.length>MAX_MOVEMENTS)throw fail();
   const keys=new Set(),sequences=new Set([opening.sequence,closing.sequence]),events=[];
   for(const [index,m] of source.movimientos.entries()){
    position={hoja:'MOVIMIENTOS',fila:index+1,celda:'estructura',motivo:'validacion'};
@@ -80,7 +83,7 @@ function validateHistoricalCashSession(source){
   const incoming=rows(income,['moneda','medio']),byUnit=rows(units,['moneda','medio','unidad']);
   function sameRows(actual,wanted){if(!Array.isArray(actual))throw fail();const order=v=>[...v].sort((x,y)=>JSON.stringify(x).localeCompare(JSON.stringify(y)));if(!isDeepStrictEqual(order(actual),order(wanted)))throw fail();}
   sameRows(a.ingresos,incoming);sameRows(a.ingresosPorUnidad,byUnit);sameRows(a.egresos,expenses);sameRows(a.devoluciones,returns);
-  amounts(a.contado);amounts(a.esperado,{negative:true});amounts(a.diferencia,{negative:true});
+  amounts(a.contado);amounts(a.esperado,{negative:true,max:EXPECTED_MAX});amounts(a.diferencia,{negative:true,max:DIFFERENCE_MAX});
   if([...expected.keys()].some(c=>!Object.hasOwn(a.contado,c)))throw fail();
   for(const c of Object.keys(a.contado))if(!expected.has(c))expected.set(c,0n);
   const expectedObject=Object.fromEntries([...expected].map(([c,n])=>[c,String(n)])),diff=Object.fromEntries(Object.entries(a.contado).map(([c,n])=>[c,String(BigInt(n)-expected.get(c))]));

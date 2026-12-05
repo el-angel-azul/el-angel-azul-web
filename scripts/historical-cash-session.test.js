@@ -57,3 +57,17 @@ test('fondos se verifican por orden original antes de egresar, no por orden fís
 test('texto original con salto interno permitido por Caja no se modifica ni se rechaza por estética',()=>{
  const s=fixture();s.movimientos[4].concepto='Combustible ficticio\ncomprobante original';s.sesion.observacion='Observación original\nsegunda línea';const raw=JSON.stringify(s);assert.equal(validate(s).importado,false);assert.equal(JSON.stringify(s),raw);
 });
+
+function maximumReceipts(){
+ const s=fixture(),max='99999999999',twice=String(BigInt(max)*2n),m=s.movimientos[0];s.sesion.inicial={ARS:'0'};s.movimientos=[{...structuredClone(m),clave:'maximo-uno',secuencia:2,montoArsCentavos:max},{...structuredClone(m),clave:'maximo-dos',secuencia:3,registradoEn:'2024-01-01T10:00:00.000Z',montoArsCentavos:max}];s.arqueo={ingresos:[{moneda:'ARS',medio:'efectivo',centavos:twice}],ingresosPorUnidad:[{moneda:'ARS',medio:'efectivo',unidad:'estudiantil',centavos:twice}],egresos:[],devoluciones:[],esperado:{ARS:twice},contado:{ARS:max},diferencia:{ARS:'-'+max}};return s;
+}
+test('agregados de dos cobros máximos conservan precisión y permiten esperado mayor al máximo individual',()=>{
+ const s=maximumReceipts(),raw=JSON.stringify(s);assert.equal(validate(s).importado,false);assert.equal(JSON.stringify(s),raw);
+ for(const change of [s=>s.movimientos[0].montoArsCentavos='100000000000',s=>s.sesion.inicial.ARS='100000000000',s=>s.arqueo.contado.ARS='100000000000',s=>s.arqueo.esperado.ARS='199999999997',s=>s.arqueo.ingresosPorUnidad[0].centavos='199999999997']){const changed=structuredClone(s);change(changed);const original=JSON.stringify(changed);assert.throws(()=>validate(changed),e=>e.code==='EAA_HISTORICAL_CASH_SESSION');assert.equal(JSON.stringify(changed),original);}
+});
+test('egresos y anulaciones originales pueden producir diferencia mayor a MAX sin relajar sus importes',()=>{
+ const s=maximumReceipts(),max='99999999999',p1=s.movimientos[0],p2=s.movimientos[1],origin={...s.procedencia};s.sesion.inicial.ARS=max;
+ s.movimientos.push({tipo:'egreso',clave:'gasto-maximo-uno',secuencia:4,registradoEn:'2024-01-01T11:00:00.000Z',operadorOriginal:'Caja original',procedencia:origin,moneda:'ARS',montoCentavos:max,clase:'gasto',concepto:'Gasto máximo original',referencia:'REF-1'},{tipo:'egreso',clave:'gasto-maximo-dos',secuencia:5,registradoEn:'2024-01-01T12:00:00.000Z',operadorOriginal:'Caja original',procedencia:origin,moneda:'ARS',montoCentavos:max,clase:'retiro',concepto:'Retiro máximo original',referencia:'REF-2'},...[p1,p2].map((p,i)=>({tipo:'anulacion',clave:'anulacion-maxima-'+i,secuencia:6+i,registradoEn:'2024-01-01T1'+(3+i)+':00:00.000Z',operadorOriginal:'Caja original',procedencia:origin,pagoClave:p.clave,motivo:'Anulación original documentada'})));
+ s.arqueo.ingresos=[];s.arqueo.ingresosPorUnidad=[];s.arqueo.egresos=[{clave:'gasto-maximo-uno',moneda:'ARS',centavos:max,tipo:'gasto'},{clave:'gasto-maximo-dos',moneda:'ARS',centavos:max,tipo:'retiro'}];s.arqueo.esperado.ARS='-'+max;s.arqueo.diferencia.ARS=String(BigInt(max)*2n);const raw=JSON.stringify(s);assert.equal(validate(s).importado,false);assert.equal(JSON.stringify(s),raw);
+ const invalid=structuredClone(s);invalid.movimientos[2].montoCentavos='100000000000';assert.throws(()=>validate(invalid),e=>e.code==='EAA_HISTORICAL_CASH_SESSION');
+});
