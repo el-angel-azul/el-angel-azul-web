@@ -267,3 +267,82 @@ test('PostgreSQL: review normal conserva orden ficha→referencias→persona fre
     if(pending)await pending;if(a)await a.query('rollback').catch(()=>{});a?.release();b?.release();await pool.close();
   }
 });
+
+async function secondApprovedTarget(pool,source) {
+  const db=require('../lib/db'),attention=require('../lib/attention');db.__test.setPool(pool);
+  const {rows:[p]}=await pool.query(`select p.plan_pago_id,g.colegio_id,c.inscripcion_codigo from pasajeros p
+    join grupos g on g.id=p.grupo_id join contratos c on c.id=p.contrato_id where p.id=(
+      select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento=$1)`,[source.entradas[0].dni]);
+  const pending=await db.insertFichaPublica(require('./helpers/ficha-ficticia')({colegioId:p.colegio_id,
+    planPagoId:p.plan_pago_id,documento:'00990073'}),await db.contextoInscripcion({codigo:p.inscripcion_codigo}));
+  const detail=await attention.ficha(pending.id),approved=await attention.review(pending.id,{estado:'aprobada',
+    familiaConfirmo:true,version:detail.version,planCondicionesVersion:detail.plan.version,planVersion:detail.plan.planVersion},'admin');
+  const {rows:[identity]}=await pool.query('select persona_id from pasajeros where id=$1',[approved.pasajeroId]);
+  return {passengerId:approved.pasajeroId,personId:identity.persona_id,entry:{...clone(source.entradas[0]),dni:'00990073',
+    numeroCliente:'43001',individual:{numero:'70027-08',correlativo:'8',fichaId:pending.id}}};
+}
+function assertDiagnostic(error,{fila,celda}) {
+  assert.equal(error.code,'EAA_HISTORICAL_IDENTIFIERS');assert.equal(error.statusCode,409);
+  assert.equal(error.message,'La numeración histórica o sus vínculos requieren revisión.');
+  const [observation]=error.observaciones;assert.equal(observation.hoja,'NUMERACIONES');assert.equal(observation.celda,celda);
+  if(fila===undefined)assert.equal(Object.hasOwn(observation,'fila'),false);else assert.equal(observation.fila,fila);
+  assert.doesNotMatch(JSON.stringify(error),/0099007|70027|43000|43001|Lucía|González|SELECT|SQL privado|procedencia privada/);
+  return true;
+}
+
+test('diagnóstico identifica campo de entrada2 y posición original antes del orden de prelock',async()=>{
+  const pool=await createPool();
+  try {
+    const {source}=await seed(pool),second=await secondApprovedTarget(pool,source);
+    source.procedencia.referencia='procedencia privada';source.entradas.push(second.entry);
+    for(const mutation of [s=>s.entradas[1].numeroCliente='SQL privado Nombre reservado',
+      s=>s.entradas[1]['Nombre reservado SELECT privado']=true]) {
+      const bad=clone(source);mutation(bad);const input=JSON.stringify(bad);
+      assert.throws(()=>validateHistoricalIdentifiers(bad),error=>assertDiagnostic(error,{fila:2,
+        celda:typeof bad.entradas[1].numeroCliente==='string'&&bad.entradas[1].numeroCliente.startsWith('SQL')?'numeroCliente':'estructura'}));
+      assert.equal(JSON.stringify(bad),input);
+    }
+    const ordered=clone(source);ordered.entradas.reverse();
+    ordered.entradas[1].grupoId='00000000-0000-0000-0000-000000000001';
+    const original=JSON.stringify(ordered),before=await state(pool);
+    await assert.rejects(run(pool,ordered),error=>assertDiagnostic(error,{fila:2,celda:'referencias'}));
+    assert.deepEqual(await state(pool),before);assert.equal(JSON.stringify(ordered),original);
+  }finally{await pool.close();}
+});
+
+test('dos fallos tardíos conservan fila2/campo sin filtrar SQL y revierten ambas entradas',async()=>{
+  const pool=await createPool();
+  try {
+    const {source}=await seed(pool),second=await secondApprovedTarget(pool,source);source.entradas.push(second.entry);
+    await series(pool,source);const input=JSON.stringify(source),before=await state(pool);
+    for(const [table,key,id,celda] of [['clientes_estudiantiles','persona_id',second.personId,'numeroCliente'],
+      ['contratos_individuales','pasajero_id',second.passengerId,'individual']]) {
+      await pool.query(`create function rechazo_diagnostico_ficticio() returns trigger language plpgsql as $$ begin
+        if new.${key}='${id}'::uuid then raise exception 'SQL privado 00990073 Lucía' using errcode='23514'; end if; return new; end $$`);
+      await pool.query(`create trigger rechazo_diagnostico_ficticio before insert on ${table} for each row execute function rechazo_diagnostico_ficticio()`);
+      const client=await pool.connect();let firstWritten=false;
+      try {
+        await client.query('begin');
+        await assert.rejects(apply(observe(client,[],async sql=>{
+          if(sql.startsWith('insert into contratos_individuales'))firstWritten=true;
+        }),source,{lote:'diagnostico-tardio'}),error=>assertDiagnostic(error,{fila:2,celda}));
+        assert.equal(firstWritten,true,'la primera entrada ya debe haberse guardado antes del fallo');
+        await client.query('commit');
+      }finally{client.release();}
+      await pool.query(`drop trigger rechazo_diagnostico_ficticio on ${table}`);await pool.query('drop function rechazo_diagnostico_ficticio()');
+      assert.deepEqual(await state(pool),before);assert.equal(JSON.stringify(source),input);
+    }
+    await pool.query(`create function rechazo_diagnostico_global() returns trigger language plpgsql as $$ begin
+      if new.entidad='${ACTOR}' then raise exception 'SQL privado procedencia privada' using errcode='23514'; end if; return new; end $$`);
+    await pool.query('create trigger rechazo_diagnostico_global before insert on eventos_administrativos for each row execute function rechazo_diagnostico_global()');
+    await assert.rejects(run(pool,source,'diagnostico-global'),error=>assertDiagnostic(error,{celda:'registro'}));
+    await pool.query('drop trigger rechazo_diagnostico_global on eventos_administrativos');await pool.query('drop function rechazo_diagnostico_global()');
+    assert.deepEqual(await state(pool),before,'el error global tampoco puede atribuirse a la última entrada ni publicar registros');
+    await run(pool,source,'diagnostico-tardio');const saved=await state(pool);
+    assert.equal((await run(pool,source,'diagnostico-tardio')).reaplicado,true);assert.deepEqual(await state(pool),saved);
+    await pool.query("update eventos_administrativos set detalle=jsonb_set(detalle,'{huella}',to_jsonb(repeat('f',64))) where entidad=$1",[ACTOR]);
+    const changed=await state(pool);
+    await assert.rejects(run(pool,source,'diagnostico-tardio'),error=>assertDiagnostic(error,{celda:'replay'}));
+    assert.deepEqual(await state(pool),changed);
+  }finally{await pool.close();}
+});
