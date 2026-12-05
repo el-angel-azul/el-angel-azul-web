@@ -1,4 +1,5 @@
 // Contrato explícito del paquete; no transforma la fuente ni acepta originales.
+const {isDeepStrictEqual}=require('node:util');
 const {validateHistoricalCashSession}=require('./historical-cash-session');
 const {validateHistoricalWithdrawal}=require('./historical-cash-withdrawals');
 const fail=()=>Object.assign(new Error('El paquete original de Caja está incompleto o no concilia; no se importó el lote.'),{code:'EAA_HISTORICAL_CASH_PACKAGE',statusCode:409});
@@ -11,7 +12,7 @@ function validateHistoricalCashPackageSource(p){
  if(!exact(p,['formato','procedencia','turno','historias','vinculosCobros','acreditaciones','bajas'])||p.formato!==1||!exact(p.procedencia,['fuente','referencia'])||!text(p.procedencia.fuente,2,200)||!text(p.procedencia.referencia,2,1000)||!Array.isArray(p.historias)||p.historias.length<1||p.historias.length>100||!Array.isArray(p.vinculosCobros)||p.vinculosCobros.length>2000||!Array.isArray(p.acreditaciones)||p.acreditaciones.length>2000||!Array.isArray(p.bajas)||p.bajas.length>100||Buffer.byteLength(JSON.stringify(p))>8*1024*1024)throw fail();
  validateHistoricalCashSession(p.turno);
  const histories=new Map(),identities=new Set(),movements=new Map(p.turno.movimientos.map(m=>[m.clave,m]));
- for(const h of p.historias){if(!exact(h,['clave','fuente'])||!key(h.clave)||histories.has(h.clave))throw fail();require('./historical-revisions').validateHistoricalRevisions(h.fuente);if(h.fuente.movimientos.some(m=>m.tipo==='acreditacion'))throw fail();const i=h.fuente.pasajero,id=JSON.stringify([i.contratoCodigo,i.dni]);if(identities.has(id))throw fail();identities.add(id);histories.set(h.clave,h.fuente);}
+ for(const h of p.historias){if(!exact(h,['clave','fuente'])||!key(h.clave)||histories.has(h.clave))throw fail();require('./historical-revisions').validateHistoricalRevisions(h.fuente);const i=h.fuente.pasajero,id=JSON.stringify([i.contratoCodigo,i.dni]);if(identities.has(id))throw fail();identities.add(id);histories.set(h.clave,h.fuente);}
  const links=new Map(),receiptKeys=new Set(),annulments=new Map();
  for(const l of p.vinculosCobros){if(!exact(l,['movimientoClave','historiaClave','pagoClave'])||!histories.has(l.historiaClave)||typeof l.movimientoClave!=='string'||typeof l.pagoClave!=='string'||links.has(l.movimientoClave))throw fail();const m=movements.get(l.movimientoClave),h=histories.get(l.historiaClave),q=h.movimientos.find(q=>q.tipo==='cobro'&&q.clave===l.pagoClave),pk=JSON.stringify([l.historiaClave,l.pagoClave]);if(!m||m.tipo!=='cobro'||m.vinculo.unidad!=='estudiantil'||!q||receiptKeys.has(pk))throw fail();receiptKeys.add(pk);links.set(m.clave,l);}
  if(p.turno.movimientos.some(m=>m.tipo==='cobro'&&m.vinculo.unidad==='estudiantil'&&!links.has(m.clave))||p.historias.some(h=>!p.vinculosCobros.some(l=>l.historiaClave===h.clave)))throw fail();
@@ -25,10 +26,17 @@ function validateHistoricalCashPackageSource(p){
   if(typeof b.fechaAcreditacion!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.fechaAcreditacion)||b.fechaAcreditacion.startsWith('0000')||!Number.isFinite(Date.parse(b.fechaAcreditacion))||new Date(b.fechaAcreditacion).toISOString().slice(0,10)!==b.fechaAcreditacion)throw fail();
   const cancellation=p.turno.movimientos.find(e=>['anulacion','correccion'].includes(e.tipo)&&e.pagoClave===m.clave);if(cancellation&&compare(b,cancellation)>=0)throw fail();bankPayments.add(m.clave);extracts.add(extract);
  }
+ const bankLinks=new Map();
+ for(const [historyKey,h]of histories)for(const a of h.movimientos.filter(m=>m.tipo==='acreditacion')){
+  const l=p.vinculosCobros.find(l=>l.historiaClave===historyKey&&l.pagoClave===a.pagoClave),bank=l&&p.acreditaciones.filter(b=>b.movimientoClave===l.movimientoClave);
+  const parts=a.monto.split('.'),amount=String(BigInt(parts[0])*100n+BigInt((parts[1]||'').padEnd(2,'0')));
+  if(!l||bank.length!==1||a.moneda!=='ARS'||bank[0].moneda!=='ARS'||amount!==bank[0].montoCentavos||a.cuenta!==bank[0].cuenta||a.referenciaExtracto!==bank[0].referenciaExtracto||a.fechaAcreditacion!==bank[0].fechaAcreditacion||a.registradoEn!==bank[0].registradoEn||a.operadorOriginal!==bank[0].operadorOriginal||!isDeepStrictEqual(a.procedencia,bank[0].procedencia))throw fail();
+  bankLinks.set(JSON.stringify([historyKey,a.clave]),bank[0]);
+ }
  const requests=new Map(),withdrawn=new Set();for(const b of p.bajas){if(!histories.has(b.historiaClave)||withdrawn.has(b.historiaClave))throw fail();validateHistoricalWithdrawal(b,histories.get(b.historiaClave));const id=b.solicitud.id.toLowerCase();if(requests.has(id))throw fail();requests.set(id,b);withdrawn.add(b.historiaClave);}
  for(const m of p.turno.movimientos.filter(m=>m.tipo==='devolucion')){const b=requests.get(m.solicitudId.toLowerCase());if(!b||m.montoCentavos!==b.ejecucion.devolucion_pendiente_centavos||timestamp(m.registradoEn)<timestamp(b.ejecucion.ejecutada_en))throw fail();}
  // Un pago no puede anularse después de ejecutada su baja (regla normal vigente).
  for(const b of p.bajas){const h=histories.get(b.historiaClave);if(h.movimientos.some(m=>m.tipo==='anulacion'&&timestamp(m.registradoEn)>timestamp(b.ejecucion.ejecutada_en)))throw fail();}
- return {histories,movements,links,annulments,requests};
+ return {histories,movements,links,annulments,requests,bankLinks};
 }
 module.exports={validateHistoricalCashPackageSource};

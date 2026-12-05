@@ -22,7 +22,6 @@ function prepareHistoricalCashContext(source,context){
  for(const h of p.historias){
   if(!exact(h,['clave','fuente'])||!key(h.clave)||histories.has(h.clave))throw fail();
   require('./historical-revisions').validateHistoricalRevisions(h.fuente);
-  if(h.fuente.movimientos.some(m=>m.tipo==='acreditacion'))throw fail();
   const identity=JSON.stringify([h.fuente.pasajero.contratoCodigo,h.fuente.pasajero.dni]);if(identities.has(identity))throw fail();identities.add(identity);histories.set(h.clave,h.fuente);
  }
  if(!histories.has(context.historiaClave)||JSON.stringify(histories.get(context.historiaClave))!==JSON.stringify(source))throw fail();
@@ -46,7 +45,7 @@ function prepareHistoricalCashContext(source,context){
  const metadata={lote_paquete:context.lotePaquete,historia_clave:context.historiaClave,paquete_huella:hash(p),sesion_id:sessionId};
  const movimientoIds=new Map(p.turno.movimientos.map(m=>[m.clave,stable(context.lotePaquete,'movimiento',m.clave)]));
  for(const link of p.vinculosCobros){const lote='hc_'+hash([context.lotePaquete,link.historiaClave]).slice(0,40),s=hash(['importacion_revisiones_local',lote,'pago',link.pagoClave]);movimientoIds.set(link.movimientoClave,`${s.slice(0,8)}-${s.slice(8,12)}-5${s.slice(13,16)}-a${s.slice(17,20)}-${s.slice(20,32)}`);}
- return {loteHijo,bindings,metadata,movimientoIds,annulments:new Map([...packageSource.annulments].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,m])=>[JSON.parse(key)[1],m])),targets:p.historias.map(h=>structuredClone(h.fuente.pasajero)),childBatches:p.historias.map(h=>'hc_'+hash([context.lotePaquete,h.clave]).slice(0,40)).sort(),sesion:{id:sessionId,abierta_en:s.abiertaEn,abierta_por:s.abiertaPor,inicial:structuredClone(s.inicial),cerrada_en:s.cerradaEn,cerrada_por:s.cerradaPor,arqueo:structuredClone(arqueo)},reserva:{entidad:ACTOR,entidad_id:sessionId,accion:'preparar',actor_username:ACTOR,detalle:{lote:context.lotePaquete,huella:hash(p),fuente:structuredClone(p)}}};
+ return {loteHijo,bindings,metadata,movimientoIds,accreditations:new Map([...packageSource.bankLinks].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,b])=>[JSON.parse(key)[1],structuredClone(b)])),annulments:new Map([...packageSource.annulments].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,m])=>[JSON.parse(key)[1],structuredClone(m)])),targets:p.historias.map(h=>structuredClone(h.fuente.pasajero)),childBatches:p.historias.map(h=>'hc_'+hash([context.lotePaquete,h.clave]).slice(0,40)).sort(),sesion:{id:sessionId,abierta_en:s.abiertaEn,abierta_por:s.abiertaPor,inicial:structuredClone(s.inicial),cerrada_en:s.cerradaEn,cerrada_por:s.cerradaPor,arqueo:structuredClone(arqueo)},reserva:{entidad:ACTOR,entidad_id:sessionId,accion:'preparar',actor_username:ACTOR,detalle:{lote:context.lotePaquete,huella:hash(p),fuente:structuredClone(p)}}};
 }
 async function lockHistoricalCashContext(client,prepared){
  await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':lote:'+prepared.metadata.lote_paquete]);
@@ -61,7 +60,7 @@ async function lockHistoricalCashContext(client,prepared){
  const {rows}=await client.query('select id from pasajeros where id=any($1::uuid[]) order by id for update',[ids.sort()]);if(rows.length!==ids.length)throw fail();
 }
 async function verifyHistoricalCashMaterialization(client,prepared,{complete=false}={}){
- const source=prepared.reserva.detalle.fuente,expectedPayments=new Map(),expectedExpenses=new Map(),expectedCorrections=new Map(),expectedRefunds=new Map(),expectedBank=new Map(),required=new Set();
+ const source=prepared.reserva.detalle.fuente,expectedPayments=new Map(),expectedExpenses=new Map(),expectedCorrections=new Map(),expectedRefunds=new Map(),expectedBank=new Map(),required=new Set(),requiredBank=new Set();
  const histories=new Map(source.historias.map(h=>[h.clave,h.fuente])),links=new Map(source.vinculosCobros.map(v=>[v.movimientoClave,v])),applied=new Set();
  const {rows:done}=await client.query(`select actor_username,detalle from eventos_administrativos where entidad='importacion_revisiones_local' and accion='aplicar' and detalle->>'lote'=any($1::text[])`,[prepared.childBatches]);
  for(const event of done){const h=source.historias.find(h=>'hc_'+hash([prepared.metadata.lote_paquete,h.clave]).slice(0,40)===event.detalle.lote);if(!h||event.actor_username!=='importacion_revisiones_local'||event.detalle.huella!==hash(h.fuente)||!isDeepStrictEqual(event.detalle.contexto_caja,{...prepared.metadata,historia_clave:h.clave}))throw fail();applied.add(h.clave);}
@@ -78,6 +77,7 @@ async function verifyHistoricalCashMaterialization(client,prepared,{complete=fal
   }
  }
  for(const b of source.acreditaciones){const id=prepared.movimientoIds.get(b.movimientoClave);expectedBank.set(id,{pago_id:id,cuenta:b.cuenta,referencia:b.referenciaExtracto,moneda:b.moneda,monto_centavos:b.montoCentavos,fecha_acreditacion:b.fechaAcreditacion,actor:ACTOR,creada_micros:String(BigInt(Date.parse(b.registradoEn))*1000n)});}
+ for(const h of source.historias)if(applied.has(h.clave))for(const a of h.fuente.movimientos.filter(m=>m.tipo==='acreditacion')){const link=source.vinculosCobros.find(l=>l.historiaClave===h.clave&&l.pagoClave===a.pagoClave);if(!link)throw fail();requiredBank.add(prepared.movimientoIds.get(link.movimientoClave));}
  const ids=[...expectedPayments.keys()];
  const {rows:payments}=await client.query(`select id,pasajero_id,fecha::text,monto_centavos::text,moneda,medio,concepto,referencia,estado,actor_username,anulado_por,motivo_anulacion,round(extract(epoch from created_at)*1000000)::text as creado_micros,caja_sesion_id,moneda_recibida,recibido_centavos::text,cotizacion_micros::text,paquete_turismo_id,paquete_turismo,cliente_turismo,tipo_cobro_turismo from pagos_manuales where caja_sesion_id=$1 or id=any($2::uuid[])`,[prepared.sesion.id,ids]);
  for(const row of payments){const expected=expectedPayments.get(row.id);if(!expected)throw fail();const wanted={...expected.row};if(expected.cancel&&(row.estado==='anulado'||complete||required.has(row.id))){wanted.estado='anulado';wanted.anulado_por=wanted.actor_username;wanted.motivo_anulacion=expected.cancel.motivo;}if(!isDeepStrictEqual(row,wanted))throw fail();}
@@ -87,7 +87,7 @@ async function verifyHistoricalCashMaterialization(client,prepared,{complete=fal
  const {rows:refunds}=await client.query(`select solicitud_id,sesion_id,monto_centavos::text,medio,referencia,actor,round(extract(epoch from creado_en)*1000000)::text as creado_micros from caja_devoluciones where sesion_id=$1 or solicitud_id=any($2::uuid[])`,[prepared.sesion.id,[...expectedRefunds.keys()]]);await subset(refunds,expectedRefunds,'solicitud_id');
  const {rows:corrections}=await client.query(`select c.pago_id,c.actor,c.motivo,round(extract(epoch from c.creada_en)*1000000)::text as creada_micros from correcciones_caja c join pagos_manuales p on p.id=c.pago_id where p.caja_sesion_id=$1 or c.pago_id=any($2::uuid[])`,[prepared.sesion.id,ids]);await subset(corrections,expectedCorrections,'pago_id');
  for(const row of payments)if(row.estado==='anulado'&&expectedCorrections.has(row.id)&&!corrections.some(c=>c.pago_id===row.id))throw fail();
- const {rows:bank}=await client.query(`select c.pago_id,c.cuenta,c.referencia,c.moneda,c.monto_centavos::text,c.fecha_acreditacion::text,c.actor,round(extract(epoch from c.creada_en)*1000000)::text as creada_micros from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.caja_sesion_id=$1 or c.pago_id=any($2::uuid[]) or p.pasajero_id=any($3::uuid[])`,[prepared.sesion.id,ids,[...new Set([...expectedPayments.values()].map(e=>e.row.pasajero_id).filter(Boolean))]]);await subset(bank,expectedBank,'pago_id');
+ const {rows:bank}=await client.query(`select c.pago_id,c.cuenta,c.referencia,c.moneda,c.monto_centavos::text,c.fecha_acreditacion::text,c.actor,round(extract(epoch from c.creada_en)*1000000)::text as creada_micros from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.caja_sesion_id=$1 or c.pago_id=any($2::uuid[]) or p.pasajero_id=any($3::uuid[])`,[prepared.sesion.id,ids,[...new Set([...expectedPayments.values()].map(e=>e.row.pasajero_id).filter(Boolean))]]);await subset(bank,expectedBank,'pago_id');if([...requiredBank].some(id=>!bank.some(b=>b.pago_id===id)))throw fail();
  return {paymentIds:ids,expenseIds:[...expectedExpenses.keys()],refundIds:[...expectedRefunds.keys()]};
 }
 async function verifyHistoricalCashSession(client,prepared){

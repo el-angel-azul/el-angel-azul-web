@@ -171,7 +171,7 @@ async function applyHistoricalRevisions(client,source,{lote,cajaHistorica}={}) {
   if(prior.length) {
    position={celda:'replay',motivo:'replay'};
    if(!cash&&!withAccreditations&&(await client.query('select 1 from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.pasajero_id=$1 limit 1',[p.id])).rows.length)throw failure('La historia tiene acreditaciones ausentes en la fuente.');
-   if(prior.length!==1||prior[0].detalle.huella!==sourceHash||!isDeepStrictEqual(prior[0].detalle.contexto_caja,cash?.metadata)||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote,withAccreditations,cashState))throw failure('El lote, su fuente o la historia importada cambiaron.');
+   if(prior.length!==1||prior[0].detalle.huella!==sourceHash||!isDeepStrictEqual(prior[0].detalle.contexto_caja,cash?.metadata)||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote,withAccreditations&&!cash,cashState))throw failure('El lote, su fuente o la historia importada cambiaron.');
    await client.query('RELEASE SAVEPOINT historical_revisions');return {...prior[0].detalle.resumen,reaplicado:true};
   }
   if(p.estado!=='activo'||p.contrato_estado!=='activo'||p.plan_pago_id!==i.planAsignadoId.toLowerCase())throw failure('La asignación actual requiere revisión antes de reconstruir la historia.');
@@ -251,8 +251,11 @@ async function applyHistoricalRevisions(client,source,{lote,cajaHistorica}={}) {
     await audit('pago_manual',paymentId,'crear',{operadorOriginal:m.operadorOriginal},m.registradoEn);
    } else if(event.tipo==='acreditacion') {
     const paymentId=stableId(lote,'pago',m.pagoClave);
-    await client.query(`insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor,creada_en)
-     values($1,$2,$3,'ARS',$4,$5,$6,$7)`,[paymentId,m.cuenta,m.referenciaExtracto,String(money(m.monto)),m.fechaAcreditacion,ACTOR,m.registradoEn]);
+    const originalBank=cash?.accreditations.get(m.clave);
+    if(cash&&!originalBank)throw failure('La acreditación de la historia no coincide con el paquete original de Caja.');
+    const alreadyOriginal=originalBank&&(await client.query('select 1 from conciliaciones_transferencia where pago_id=$1',[paymentId])).rows.length;
+    if(!alreadyOriginal)await client.query(`insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor,creada_en)
+     values($1,$2,$3,'ARS',$4,$5,$6,$7)`,[paymentId,m.cuenta,m.referenciaExtracto,String(money(m.monto)),m.fechaAcreditacion,originalBank?'importacion_caja_historica_local':ACTOR,m.registradoEn]);
     await audit('pago_manual',paymentId,'conciliar_transferencia',{operadorOriginal:m.operadorOriginal,procedenciaAcreditacion:m.procedencia},m.registradoEn);summary.acreditaciones++;
    } else if(event.tipo==='imputacion') {
     const revision=source.revisiones[m.revision-1];
@@ -268,7 +271,7 @@ async function applyHistoricalRevisions(client,source,{lote,cajaHistorica}={}) {
   }
   position={celda:'replay',motivo:'replay'};
   for(const planId of planIds)await client.query('update planes_pago set activo=false where id=$1',[planId]);
-  const fingerprint=await manifest(client,p.id,planIds,lote,withAccreditations,cashState);
+  const fingerprint=await manifest(client,p.id,planIds,lote,withAccreditations&&!cash,cashState);
   await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
    values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella:sourceHash,manifiesto:fingerprint,resumen:summary,procedencia:source.procedencia,plan_asignado_original_id:i.planAsignadoId,...(cash?{contexto_caja:cash.metadata}:{})})]);
   await client.query('RELEASE SAVEPOINT historical_revisions');return {...summary,reaplicado:false};
