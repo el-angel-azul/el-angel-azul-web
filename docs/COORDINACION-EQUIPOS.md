@@ -768,3 +768,24 @@ Cierre etapa 17: general 606 aprobadas/17 condicionales y Chrome 43/43,
 código ecdb582 / demo 57459. La prueba pendiente quedó resuelta sin cambio
 de producto. Auditoría y límites en PROGRESO-CODEX.md. Las reservas de
 identidad, as-of y coordinador continúan aisladas; no se mezclan en la demo.
+
+
+## Reservas vigentes después de la etapa 18
+
+Integración local: 9a1a4b0, rama agustin/paralelo-etapa2. Demo congelada
+61423; general 654 aprobadas/18 condicionales y Chrome 44/44. Tres agentes
+continúan en nuevas copias; ningún cambio se incorpora sin revisión y pruebas.
+
+| Responsable | Copia/rama aislada | Reserva |
+|---|---|---|
+| Administración | agustin/estado-grupal-panel-local | lib/local-historical-import.js; server.js solo ruta/listas de importación local; assets/js/modules/historical-import.js; nuevas pruebas API/Chrome y fixture grupal |
+| Finanzas | agustin/identidad-historica-v2-local | historical-identity.js puro, historical-revisions, historical-cash-session/context/package-source/package y nuevas pruebas de identidad; conservar formato1/hash/replay |
+| Históricos | Nueva copia desde 9a1a4b0 y core de identidad coordinado | 0078 reservada para identidad documental en fichas_tutor; ficha-validation solo fichaTutor; lib/db.js solo insert/list/saveFichasTutorAdmin; historical-identifiers/tutors y nuevas pruebas |
+| Raíz | agustin/paralelo-etapa2 | Revisión, integración, auditoría y demos congeladas; no editar archivos reservados mientras el agente trabaje |
+
+**0078 está solo reservada**, no integrada ni aplicada. El esquema de la
+entrega 18 continúa hasta 0077. La revisión de tutores reprodujo que comparar
+solo número permite asociar otro tipo documental con el mismo número;
+el agente corrige y verifica en copia ficticia, sin datos reales. Los cambios
+V2 deben conservar fuentes, huellas, IDs y replay V1 sin reescribirlos.
+No hay push, main, despliegue ni conexión a la base oficial en este alcance.

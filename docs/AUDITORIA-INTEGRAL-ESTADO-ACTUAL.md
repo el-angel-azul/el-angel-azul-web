@@ -9,16 +9,18 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La última demo congelada y verificada es ecdb582 (etapa 17): referencias
-de catálogo en respaldos, protección ante respuestas de sesiones anteriores
-y contexto interno de Caja, además de las integraciones anteriores de
-Franco y 83acc17. No habilita series ni recargos.
-Demo: http://localhost:57459/admin/, libre y con datos ficticios.
-General: 623 casos, 606 aprobados y 17 condicionales omitidos; cero fallos.
-Chrome: 43/43 suites. Evidencia y límites en la etapa 17 del seguimiento.
-La etapa 18 sigue en integración aislada y sus pruebas dirigidas no sustituyen
-esta regresión completa. Migraciones 0001–0077 sin cambios y ninguna aplicación
-remota. Fuentes y demos anteriores permanecen intactas.
+La demo congelada y verificada es 9a1a4b0 (etapa 18): identidad documental
+histórica, saldos al corte UTC y reconstrucción de turnos de Caja sobre otra
+copia explícita, además del trabajo anterior de Franco y el circuito integral.
+No habilita series, recargos ni envíos automáticos.
+Demo: http://localhost:61423/admin/, libre y con datos ficticios.
+General final: 672 casos, 654 aprobados y 18 omisiones condicionales; cero fallos.
+Chrome: 44/44 suites. Los últimos ajustes de CLI/parser tienen también 38/38
+pruebas dirigidas y cinco pruebas reales de la nueva CLI. Alcance y evidencia
+en la consolidación de etapa 18 al final de este documento.
+Migraciones 0001–0077 sin cambios y ninguna aplicación remota. La etapa 19
+continúa en copias aisladas; no se cuenta entregada. Fuentes y demos anteriores
+permanecen intactas.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -2579,3 +2581,74 @@ rango de fecha bancaria respecto del cobro/registro. Esos resultados no se
 suman a la entrega 17. Sigue pendiente el cotejo as-of de actividad posterior
 a la decisión de baja, sin inventar política de mora. DOB/tipos también
 permanecen aislados para revisión. La demo verificada se conserva.
+
+
+## Consolidación de la etapa 18 — identidad, corte histórico y Caja
+
+Código de la demo: 9a1a4b0. Copia congelada independiente:
+/private/tmp/eaa-demo-entrega-etapa18, http://localhost:61423/admin/.
+Libre, con datos ficticios y sin servicios reales. Se conserva la demo 17
+57459 y la fuente 83acc17 con su modificación de decisiones sin sobrescribir.
+No se tocó main, producción, datos reales ni correo; sin migraciones nuevas.
+
+Integración revisada:
+- 7b00d60/e2b3ec2 y 4aecb49: nacimiento explícito y documento tipado en
+  importación tabular, con pruebas reales de Excel/CSV, copia y restauración.
+- 69391e3/6928562/e37245b: reconstrucción financiera de solo lectura al corte
+  UTC explícito. Diferencia fecha de registro bancario de fecha de acreditación,
+  moneda recibida de ARS y cuentas futuras de importes cero inventados.
+- 026962a/af72f12/fdb89c4/6696ac0/9a3a64a: coordinador privado de turno
+  completo. Conserva movimientos de Estudiantil y Turismo, divisas/tasas
+  originales, egresos, banco, anulaciones, correcciones posteriores al cierre,
+  bajas/liquidaciones versionadas y devoluciones. Arqueo original congelado;
+  el replay coteja manifiesto global y no repara filas borradas o movidas.
+- El primer review bancario detectó fechas fuera del rango original; se
+  corrigieron. Un segundo review reprodujo cobro/imputación después de una
+  baja ejecutada: la aplicación y replay antes aceptaban pero el lector fallaba.
+  Ahora rechaza sin alterar 20 tablas ni la transacción del llamador. Mantiene
+  el pago legítimo entre decisión y ejecución con snapshots 4000/8000 y
+  6000/6000. Reproducción independiente antes falla, después 2/2 verdes.
+- Las bajas se cotejan por cada instante original, nunca con el saldo actual.
+  La mora declarada queda preservada como expediente NO cotejado y no causa
+  efectos nuevos. La auditoría y resumen lo declaran expresamente; no afirman
+  que la cuenta al decidir esté totalmente verificada.
+- 29d0f7e: CLI grupal con --corte-utc y copia explícita; RR READ ONLY,
+  cuatro campos y deuda firmada. Historia, identidad, cobertura o baja
+  insuficientes son no_determinable. Sin corte mantiene contraste actual parcial.
+- 3635b6b: el review reprodujo falso sin_diferencias_asof cuando una fila
+  individual se descartaba como totales. Ahora CI en fila2 rechaza la estructura
+  con diagnóstico fijo, sin publicar el número ni inferir nuevos totales.
+- 9a1a4b0: ensayar-caja-historica.js conecta el paquete a CLI sobre otra copia.
+  Fuente/backup obligatorios y acotados; esquema y objetos comprobados antes
+  de importar. Salidas nuevas exclusivas 0600; rollback de artefactos ante
+  fallo de publicación. Conserva PDF, copia original, Caja abierta y fuentes.
+  No tiene endpoint de paquete ni sustituye aceptación documental.
+
+Evidencia dirigida de integración (archivos en /private/tmp):
+- eaa-etapa18-identidad.log: 67/67; identidad-historica en Chrome: 1/1 suite,
+  cuatro comprobaciones (XLS, XLSX, CSV y rechazo ambiguo).
+- eaa-etapa18-corte.log: 16/16 PGlite con planes; corte-postgres.log: 7/7
+  nativos del lector. No confundir selecciones con contadores de funciones.
+- eaa-etapa18-integracion-postgres.log: 27 casos, 26 aprobados y una omisión
+  explícita de CLI que restaura PGlite. Lector, paquete y contraste grupal.
+- eaa-etapa18-replay-postgres.log: 19/19, contaminación y revisiones; la
+  selección combina casos nativos y fixtures que siguen en PGlite.
+- eaa-etapa18-estructura.log: 38/38, parser original, corte y estructura nueva.
+- eaa-etapa18-caja-cli.log: cinco pruebas de procesos CLI aprobadas, incluidos tar/bundle,
+  documentos, monedas, arqueo, bajas, replay, errores y destinos exclusivos.
+- eaa-etapa18-chrome-final.log: 44/44 suites, grupo ficticio hasta el cierre.
+  La pasada comenzó en 29d0f7e; las últimas dos incorporaciones son CLI/parser
+  y tienen las verificaciones dirigidas anteriores, sin cambios de interfaz.
+- Regresión intermedia 29d0f7e: 663 casos, 645 aprobados y 18 omisiones;
+  eaa-etapa18-check-final.log. La regresión con ambas últimas incorporaciones
+  terminó con 672 casos, 654 aprobados y 18 omisiones condicionales, cero
+  fallos; eaa-etapa18-check-entrega.log.
+
+Se mantienen 251 requisitos: 210 verificados, 36 parciales y cinco faltantes.
+Matriz y tareas agregan evidencia sin alterar nombres, orden ni estados por
+una prueba ficticia. Fuentes comerciales originales siguen pendientes.
+
+Próxima etapa aislada: Administración conecta el contraste grupal al panel
+sobre copia obligatoria; Finanzas amplía identidad tipada en formatos JSON
+sin cambiar V1/hash/replay; Históricos revisa numeraciones/tutores y sus
+vínculos. No se cuentan entregados por estar en una rama o tener tests core.
