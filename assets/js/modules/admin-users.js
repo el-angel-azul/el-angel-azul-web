@@ -1,7 +1,15 @@
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const roles={admin:'Administrador',agencia:'Agencia',atencion:'Atención',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones'};
 
+const mounts=new WeakMap();
+
 export async function mount(root,{onSessionLost}={}) {
+  const token={},hash=location.hash;
+  mounts.set(root,token);
+  let sessionLost=false;
+  const active=()=>root.isConnected&&mounts.get(root)===token&&location.hash===hash&&!sessionLost;
+  const lost=()=>{if(active()){sessionLost=true;onSessionLost?.();}};
+  const discard=response=>{void response.body?.cancel().catch(()=>{});};
   let accounts=[];
   let editing=null;
   let loading=false;
@@ -10,9 +18,11 @@ export async function mount(root,{onSessionLost}={}) {
   let saving=false;
   function setSaving(value) {
     saving=value;
+    if(!active()) return;
     for(const button of root.querySelectorAll('[data-user-create], [data-user-edit], [data-users-refresh]')) button.disabled=value;
   }
   const request=async (url,input)=>{
+    if(!active()) return null;
     let response;
     try {
       response=await fetch(url,{cache:'no-store',...(input?{
@@ -21,15 +31,18 @@ export async function mount(root,{onSessionLost}={}) {
     } catch {
       throw new Error('No pudimos conectar con el servidor. Volvé a intentar.');
     }
+    if(!active()) {discard(response);return null;}
     if(response.status===401) {
-      if(root.isConnected) onSessionLost?.();
+      discard(response);lost();
       return null;
     }
     const data=await response.json();
+    if(!active()) return null;
     if(!response.ok) throw new Error(data.error||'No pudimos consultar las cuentas.');
     return data;
   };
   function render(message='') {
+    if(!active()) return;
     root.innerHTML=`<div class="admin-pasajeros-table-head">
       <p>Administrá los nombres, la habilitación y los perfiles de las cuentas. Las claves se configuran en el servidor.</p>
       <div class="admin-pasajeros-form-actions"><button type="button" class="admin-secondary-action" data-user-create>Nueva cuenta</button>
@@ -45,12 +58,12 @@ export async function mount(root,{onSessionLost}={}) {
       </table></div><div data-users-form></div>`;
     root.querySelector('[data-users-refresh]').onclick=()=>void load();
     root.querySelector('[data-user-create]').onclick=()=>{
-      if(saving) return;
+      if(!active()||saving) return;
       if((editing || creating) && !window.confirm('¿Descartar los cambios de la cuenta?')) return;
       editing=null;creating=true;creationId=crypto.randomUUID();renderCreationForm();
     };
     for(const button of root.querySelectorAll('[data-user-edit]')) button.onclick=()=>{
-      if(saving) return;
+      if(!active()||saving) return;
       if((editing || creating) && !window.confirm('¿Descartar los cambios de la cuenta?')) return;
       creating=false;creationId=null;
       editing=accounts.find(account=>account.usuario===button.dataset.userEdit);
@@ -58,6 +71,7 @@ export async function mount(root,{onSessionLost}={}) {
     };
   }
   function renderForm() {
+    if(!active()) return;
     const area=root.querySelector('[data-users-form]');
     area.innerHTML=`<form class="admin-pasajeros-form admin-users-form" data-user-form>
       <h3>Editar cuenta ${escape(editing.usuario)}</h3>
@@ -78,7 +92,7 @@ export async function mount(root,{onSessionLost}={}) {
       event.preventDefault();
       const form=event.currentTarget;
       const fieldset=form.querySelector('fieldset');
-      if(fieldset.disabled) return;
+      if(!active()||fieldset.disabled) return;
       const data={nombre:form.elements.nombre.value,activo:form.elements.activo.checked,version:editing.version};
       if(form.elements.perfil) data.perfil=form.elements.perfil.value || null;
       const account=editing;
@@ -86,17 +100,18 @@ export async function mount(root,{onSessionLost}={}) {
       setSaving(true);
       try {
         const result=await request('/api/admin/usuarios/'+encodeURIComponent(account.usuario),data);
-        if(!root.isConnected||!form.isConnected||!result) return;
-        if(result.sesion_revocada) {onSessionLost?.();return;}
+        if(!active()||!form.isConnected||!result) return;
+        if(result.sesion_revocada) {lost();return;}
         accounts=accounts.map(row=>row.usuario===account.usuario?result.cuenta:row);
         editing=null;
         render(result.cambiada?'Cuenta guardada. Se cerraron sus sesiones anteriores.':'La cuenta ya tiene esos datos.');
       } catch(error) {
-        if(form.isConnected) form.querySelector('[data-user-error]').textContent=error.message;
+        if(active()&&form.isConnected) form.querySelector('[data-user-error]').textContent=error.message;
       } finally {fieldset.disabled=false;setSaving(false);}
     };
   }
   function renderCreationForm() {
+    if(!active()) return;
     const area=root.querySelector('[data-users-form]');
     area.innerHTML=`<form class="admin-pasajeros-form admin-users-form" data-user-create-form>
       <h3>Nueva cuenta del panel</h3>
@@ -122,13 +137,13 @@ export async function mount(root,{onSessionLost}={}) {
     form.onsubmit=async event=>{
       event.preventDefault();
       const fieldset=form.querySelector('fieldset');
-      if(fieldset.disabled) return;
+      if(!active()||fieldset.disabled) return;
       const input={id:creationId,username:form.elements.username.value,nombre:form.elements.nombre.value,perfil:form.elements.perfil.value,version:null};
       fieldset.disabled=true;
       setSaving(true);
       try {
         const result=await request('/api/admin/usuarios',input);
-        if(!root.isConnected||!form.isConnected||!result) return;
+        if(!active()||!form.isConnected||!result) return;
         accounts=[...accounts.filter(row=>row.usuario!==result.cuenta.usuario),result.cuenta];
         creating=false;creationId=null;
         let message='La cuenta ya estaba creada. Se recuperó su estado actual.';
@@ -138,24 +153,24 @@ export async function mount(root,{onSessionLost}={}) {
         }
         render(message);
       } catch(error) {
-        if(form.isConnected) form.querySelector('[data-user-create-error]').textContent=error.message;
+        if(active()&&form.isConnected) form.querySelector('[data-user-create-error]').textContent=error.message;
       } finally {fieldset.disabled=false;setSaving(false);}
     };
   }
   async function load() {
-    if(loading||saving) return;
+    if(!active()||loading||saving) return;
     if((editing || creating) && !window.confirm('¿Descartar los cambios de la cuenta y actualizar la lista?')) return;
     loading=true;
     const refresh=root.querySelector('[data-users-refresh]');
     if(refresh) refresh.disabled=true;
     try {
       const data=await request('/api/admin/usuarios');
-      if(!root.isConnected||!data) return;
+      if(!active()||!data) return;
       accounts=data.cuentas;
       editing=null;creating=false;creationId=null;
       render();
     } catch(error) {
-      if(root.isConnected) {
+      if(active()) {
         const message=root.querySelector('[data-users-message]');
         if(message) {message.setAttribute('role','alert');message.textContent=error.message;}
         else {

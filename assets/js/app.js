@@ -3346,6 +3346,14 @@
 
       async function loadAdminSystemStatus(system,counts,users,refresh) {
         if (refresh.getAttribute("aria-disabled")==="true") return;
+        const mountKey=Symbol.for("eaa.admin.system-status-mount-hash");
+        system[mountKey]??=location.hash;
+        const hash=system[mountKey],requestKey=Symbol.for("eaa.admin.system-status-request"),token={};
+        if(!system.isConnected||hash!==location.hash) return;
+        system[requestKey]=token;
+        let sessionLost=false;
+        const active=()=>system.isConnected&&system[requestKey]===token&&location.hash===hash&&!sessionLost;
+        const discard=response=>{void response.body?.cancel().catch(()=>{});};
         refresh.setAttribute("aria-disabled","true");
         const status=system.querySelector("[data-system-status]");
         status.setAttribute("role","status");
@@ -3358,13 +3366,14 @@
         const field=(key,value)=>{system.querySelector(`[data-system-field="${key}"]`).textContent=value;};
         try {
           const response=await fetch("/api/admin/estado-sistema",{cache:"no-store"});
+          if(!active()) {discard(response);return;}
           if(response.status===401) {
-            if(system.isConnected) handleAdminSessionLost();
+            discard(response);sessionLost=true;handleAdminSessionLost();
             return;
           }
           if(!response.ok) throw new Error();
           const data=await response.json();
-          if(!system.isConnected) return;
+          if(!active()) return;
           status.textContent=data.base==="conectada"?"Base verificada":"Base sin verificar";
           status.classList.toggle("is-online",data.base==="conectada");
           field("base",{conectada:"Postgres conectado",sin_respuesta:"Sin respuesta",deshabilitada:"Integración deshabilitada"}[data.base]);
@@ -3422,12 +3431,13 @@
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
             const userManagement=await import("./modules/admin-users.js?v=3");
-            if(!system.isConnected) return;
-            await userManagement.mount(users,{onSessionLost:handleAdminSessionLost});
+            if(!active()) return;
+            await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
+            if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
             const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=1");
-            if(!system.isConnected) return;
+            if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
               const units = adminNavigation.availableUnits(role);
@@ -3453,7 +3463,7 @@
             counts.append(item);
           }
         } catch (_) {
-          if(!system.isConnected) return;
+          if(!active()) return;
           for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
           status.setAttribute("role","alert");
           status.classList.remove("is-online");
@@ -3461,7 +3471,7 @@
           users.textContent="No se pudieron consultar las cuentas.";
           counts.textContent="No hay conteos verificados.";
         } finally {
-          refresh.removeAttribute("aria-disabled");
+          if(active()) refresh.removeAttribute("aria-disabled");
         }
       }
 
