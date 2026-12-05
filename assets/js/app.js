@@ -9352,7 +9352,7 @@ ${renderTutorReviewForm(tutor)}
               <form class="ficha-adhesion-form" data-ficha-tutor-form novalidate>
                 <fieldset data-reveal-light>
                   <legend>Pasajero a cargo</legend>
-                  <p class="ficha-nombre-aviso">Escribí nombre/s y apellido/s completos, tal como figuran en el DNI y con tildes.</p>
+                  <p class="ficha-nombre-aviso">Escribí nombre/s y apellido/s completos, tal como figuran en el documento y con tildes.</p>
                   <label>Nombre/s del pasajero
                     <input name="pasajeroNombre" autocomplete="off" required>
                     ${fichaCampoError("pasajeroNombre")}
@@ -9361,7 +9361,11 @@ ${renderTutorReviewForm(tutor)}
                     <input name="pasajeroApellido" autocomplete="off" required>
                     ${fichaCampoError("pasajeroApellido")}
                   </label>
-                  <label>DNI del pasajero
+                  <label>Tipo de documento del pasajero
+                    <select name="pasajeroTipoDocumento">${fichaOpciones(validacion.TIPOS_DOCUMENTO, "DNI")}</select>
+                    ${fichaCampoError("pasajeroTipoDocumento")}
+                  </label>
+                  <label>Número de documento del pasajero
                     <input name="pasajeroNumeroDocumento" inputmode="numeric" autocomplete="off" required>
                     ${fichaCampoError("pasajeroNumeroDocumento")}
                   </label>
@@ -9421,7 +9425,14 @@ ${renderTutorReviewForm(tutor)}
         const errorBox = form?.querySelector("[data-ficha-error]");
         if (!validacion || !form || !errorBox) return;
         limpiarErrorAlEditar(form);
-        const CAMPOS = ["pasajeroNombre", "pasajeroApellido", "pasajeroNumeroDocumento", "nombre", "apellido", "tipoDocumento", "numeroDocumento", "cuilCuit", "celular", "email", "parentesco"];
+        const CAMPOS = ["pasajeroNombre", "pasajeroApellido", "pasajeroTipoDocumento", "pasajeroNumeroDocumento", "nombre", "apellido", "tipoDocumento", "numeroDocumento", "cuilCuit", "celular", "email", "parentesco"];
+        const tipoPasajero = form.elements.namedItem("pasajeroTipoDocumento");
+        const documentoPasajero = form.elements.namedItem("pasajeroNumeroDocumento");
+        const actualizarTecladoPasajero = () => {
+          documentoPasajero.inputMode = tipoPasajero.value === "Pasaporte" ? "text" : "numeric";
+        };
+        tipoPasajero.addEventListener("change", actualizarTecladoPasajero);
+        actualizarTecladoPasajero();
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
           const submitButton = form.querySelector(".ficha-adhesion-submit");
