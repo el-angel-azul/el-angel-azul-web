@@ -9,18 +9,16 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La demo congelada y verificada es 9a1a4b0 (etapa 18): identidad documental
-histórica, saldos al corte UTC y reconstrucción de turnos de Caja sobre otra
-copia explícita, además del trabajo anterior de Franco y el circuito integral.
-No habilita series, recargos ni envíos automáticos.
-Demo: http://localhost:61423/admin/, libre y con datos ficticios.
-General final: 672 casos, 654 aprobados y 18 omisiones condicionales; cero fallos.
-Chrome: 44/44 suites. Los últimos ajustes de CLI/parser tienen también 38/38
-pruebas dirigidas y cinco pruebas reales de la nueva CLI. Alcance y evidencia
-en la consolidación de etapa 18 al final de este documento.
-Migraciones 0001–0077 sin cambios y ninguna aplicación remota. La etapa 19
-continúa en copias aisladas; no se cuenta entregada. Fuentes y demos anteriores
-permanecen intactas.
+La entrega local verificada es 00753fa (etapa 19): identidad documental,
+UUID, revisión de tutores y portal, contraste de saldos al corte y paquete de
+Caja sobre otra copia, además del trabajo anterior de Franco y el circuito integral.
+Demo: http://localhost:53135/admin/, libre y con datos ficticios.
+General final: 720 casos, 702 aprobados y 18 omisiones condicionales; cero fallos.
+Chrome: 49/49 suites. La consolidación de etapa 19 al final detalla fallos,
+correcciones, pruebas dirigidas y límites. Esquema local hasta 0078, sin
+migraciones remotas, recargos automáticos ni correo habilitados. Fuentes y
+demos anteriores permanecen intactas. Los 41 pendientes siguen explícitos;
+esta entrega no equivale a sistema completo ni aprobación de producción.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -2652,3 +2650,112 @@ Próxima etapa aislada: Administración conecta el contraste grupal al panel
 sobre copia obligatoria; Finanzas amplía identidad tipada en formatos JSON
 sin cambiar V1/hash/replay; Históricos revisa numeraciones/tutores y sus
 vínculos. No se cuentan entregados por estar en una rama o tener tests core.
+
+
+## Etapa 19 — entrega local verificada del trabajo paralelo
+
+Corte: 5 de diciembre de 2026. Rama agustin/paralelo-etapa2, repositorio común
+conservado en el-angel-azul-web del workspace. Candidata congelada 00753fa:
+/private/tmp/eaa-demo-entrega-etapa19, http://localhost:53135/admin/.
+Acceso local libre y datos ficticios. Se conservan la demo 18 (61423), las
+anteriores, la fuente 83acc17 y su edición local de decisiones. No se modificó
+producción, main, Supabase real, correo ni las credenciales del administrador.
+No hubo push ni despliegue.
+
+### Cambios integrados y comprobados
+
+- Identidad financiera V2: aa0d692/91b3bf9 incorporados como bb05ec7/48f68ce.
+  Revisiones, turnos y paquetes admiten DNI, Pasaporte, LC y LE por tipo/número.
+  V1 conserva fuente, huella, IDs y replay; convertir una fuente bajo el mismo
+  lote sigue siendo conflicto. Fuente original no se normaliza ni se completa.
+- Contraste grupal: f233238/fed0376/8fe746b incorporados como
+  0657df0/647d89f/a91f7bd. CLI, API y panel comparten parser y lector al corte.
+  La copia y el instante son obligatorios; cuatro importes y deuda firmada.
+  Índices de presencia conservan filas incompletas al excluir columnas privadas,
+  sin fabricar valores. No usa la base abierta ni genera otra copia.
+- Paquete completo de Caja: 8654d4d/ceb88be incorporados como 7cba12b/b6666cd.
+  CLI, API y panel exigen copia explícita para el turno completo; preservan PDF,
+  arqueo multimoneda, banco, anulaciones, correcciones, bajas y devoluciones.
+  Reintentos cotejan todo el manifiesto; error tardío revierte el lote y conserva
+  la última descarga. Cotejo documental, mora histórica y verificación completa
+  al decidir siguen expresamente pendientes; no los sustituye un JSON válido.
+- Tutores: 84c5e3f/f9acc6d/7928adc incorporados como
+  4671e96/e538587/fe31203. Migración 0078 aditiva, SOLO LOCAL: tipo del PAX,
+  unicidad tipada y preflight que rechaza herencias incompatibles sin asignar
+  tipos, reparar datos ni conceder acceso. Prueba incremental 77→78 conserva
+  eventos, instantes y replay V1 exactos. PostgreSQL temporal: 6/6 sin omisiones.
+- b089165 → fadb53f corrige dos fallos normales reproducidos: la adhesión
+  fusionaba DNI/Pasaporte con igual número y la aprobación colisionaba el
+  legacy_id. Ahora la persona conserva el tipo; DNI conserva su identificador
+  anterior y solo las altas no-DNI nuevas incorporan un prefijo tipado.
+- 7445db3 → 499703f conecta numeración y solicitudes de tutor V2 a aprobaciones
+  reales, sin simular fichas aprobadas ni inferir números o vínculos.
+- 40815ad/672ecfc → 6716f40/123facf: DTO con tipo y UUID para legacy nulo;
+  revisión visual elige exclusivamente el pasajero correcto y exige verificación
+  humana antes del vínculo y de la invitación. Cuatro tipos/igual número pasan
+  por Importaciones, dos restauraciones, revisión, invitación y portal normal.
+- 45fcffc → 405b700 corrige otro falso estado: una adhesión pendiente sin PAX
+  mostraba Pasajero registrado. Ahora exige un pasajero real; aprobar la ficha
+  actualiza el estado pero no vincula automáticamente al tutor.
+- d41de6f/90fc521/4a4c6a9 → 3725ac1/04010b0/775da80: el editor preserva letras
+  y ceros, resuelve UUID persistido y no adopta otro DNI cuando falta legacy.
+  SCHEMA, transporte, guardas, bloqueos, versiones y auditoría comparten la
+  misma identidad. UUID inválido/contradictorio, stale o alias ambiguo rechazan.
+  DELETE respeta las restricciones anteriores y no declara éxito sin borrar.
+- Pagos usa identidad estable en selección, medicina, cuenta, historial y
+  contador; dos legacy nulos ya no se mezclan. Alta legacy seguida de Pagos
+  sin recargar conserva la resolución por mapa tipado antes del ID temporal.
+  Revisión cruzada sobre 775da80 confirmó las funciones reales sin nuevos fallos.
+
+### Evidencia final
+
+Los logs están en /private/tmp; no contienen valores de configuración real.
+
+- eaa-etapa19-check-entrega.log: 720 casos, 702 aprobados, 18 omisiones
+  condicionales, cero fallos y cero TODO. Son pruebas, no 720 funcionalidades.
+- eaa-etapa19-chrome-final.log: 49/49 suites. Incluye el mismo grupo ficticio
+  desde Colegio hasta cierre del viaje y los nuevos circuitos tipados.
+- eaa-etapa19-identidad-postgres.log: 55/55 con flag PostgreSQL temporal;
+  combina validadores puros y pruebas SQL. No se afirma que todos abran una DB.
+- eaa-etapa19-tutores-postgres.log: 6/6 del esquema/revisión, incluido 77→78.
+- eaa-etapa19-relaciones-postgres.log: 28/28 de relaciones, alta y aprobación.
+- eaa-etapa19-uuid-integracion.log: 8/8, incluyendo HTTP real y control optimista.
+- eaa-etapa19-grupal-api.log: 17/17 parser/API; edición y paquete API 9/9 en
+  eaa-etapa19-edicion-caja-api.log. CLI V2 y Chrome de revisiones tipadas también
+  verifican restauración, fuentes y última descarga ante conflicto.
+- eaa-etapa19-caja-grupal-chrome.log: 2/2 suites dirigidas; tutores-chrome-final:
+  1/1 suite con cuatro comprobaciones del circuito real y registro pendiente.
+- La primera general (eaa-etapa19-check-final.log) dio 701 aprobados, un fallo
+  y 18 omisiones: una prueba de ALTA NUEVA copiaba el UUID del registro usado
+  como plantilla. El rechazo 409 era correcto. 00753fa vacía solo ese campo
+  en la entrada nueva; no cambia aserciones, permisos ni código del producto.
+  payments-ledger dirigido pasó 8/8 y la repetición completa dio el verde final.
+- eaa-etapa19-docs-final.log: 14/14 guardas e integridad de auditoría; los
+  251 requisitos originales se conservan con sus estados vigentes. Demo responde 200 en
+  admin, cuentas bancarias, diagnóstico e Importaciones; estadoGrupal y
+  cajaHistorica disponibles únicamente en el entorno local.
+- Vista escritorio 1440 y móvil 390 inspeccionadas. El fullPage móvil repetido
+  era un artefacto de captura: se verificaron scroll real, boundingRects y
+  elementFromPoint para archivo/resumen/descarga. Capturas de viewport correctas
+  en eaa-caja-panel-capturas; ninguna corrección CSS ficticia se contabiliza.
+
+### Auditoría y preparación para el siguiente paso
+
+Se conservan los 251 requisitos originales: 210 verificados en local,
+36 parciales y cinco no implementados. No se declara terminado el sistema
+ni se convierte una prueba ficticia en aceptación de datos reales.
+
+Los 41 pendientes están íntegros en PENDIENTES-Y-PRERREQUISITOS.md y la matriz.
+Requieren reglas comerciales/autoridades todavía no definidas, correspondencia
+con fuentes originales completas, DNS/remitente o autorización de operación
+real. Los circuitos contables de cargos, bonificaciones, recargos y ajustes y
+las automatizaciones no definidas continúan pendientes: no son solo un campo
+por configurar. Se mantiene la rehabilitación sin recargo confirmada.
+
+No queda un fallo técnico independiente conocido de los escenarios locales
+comprobados en esta entrega. La autorización para reglas/datos reales o
+producción no se presume. Antes de una publicación futura corresponde revisar
+los 41 pendientes, comprobar el catálogo real de migraciones y aplicar solo las
+migraciones explícitamente autorizadas. 0078 no fue aplicada a Supabase real.
+Recargos automáticos y correo siguen sin habilitar. Ningún agente conserva una
+edición de producto pendiente de esta etapa.
