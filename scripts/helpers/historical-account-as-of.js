@@ -35,7 +35,7 @@ async function readAccount(client,{pasajeroId,corteUtc}){
  const effective=accounts.filter(a=>a.time<=at).at(-1);
  const ids=accounts.map(a=>a.id),byAccount=unique(accounts,'id','cuenta_duplicada');
  const {rows:quotas}=await client.query(`select id,cuenta_id,numero,vencimiento::text,monto_centavos::text,credito_arrastrado_centavos::text from cuotas_pasajeros where cuenta_id=any($1::uuid[]) order by cuenta_id,numero`,[ids]);
- const {rows:payments}=await client.query(`select id,estado,moneda,medio,monto_centavos::text,actor_username,${us('created_at')} as tiempo from pagos_manuales where pasajero_id=$1 order by id`,[pasajeroId]);
+ const {rows:payments}=await client.query(`select id,estado,moneda,medio,monto_centavos::text,moneda_recibida,recibido_centavos::text,cotizacion_micros::text,actor_username,${us('created_at')} as tiempo from pagos_manuales where pasajero_id=$1 order by id`,[pasajeroId]);
  const {rows:allocations}=await client.query(`select i.id,i.pago_id,i.cuota_id,i.monto_centavos::text,${us('i.created_at')} as tiempo from imputaciones_pagos i join pagos_manuales p on p.id=i.pago_id where p.pasajero_id=$1 order by i.id`,[pasajeroId]);
  const {rows:carry}=await client.query('select cuenta_id,pago_id from pagos_arrastrados_refinanciacion where cuenta_id=any($1::uuid[]) order by cuenta_id,pago_id',[ids]);
  const {rows:annulments}=await client.query(`select entidad_id as pago_id,${us('created_at')} as tiempo from eventos_administrativos where entidad='pago_manual' and accion in ('anular','corregir_cobro_cerrado') and entidad_id=any($1::uuid[]) order by id`,[payments.map(p=>p.id)]);
@@ -50,8 +50,15 @@ async function readAccount(client,{pasajeroId,corteUtc}){
   p.time=time(p.tiempo);p.amount=money(p.monto_centavos,false);p.annul=annul.has(p.id)?time(annul.get(p.id).tiempo):null;
   if(nativeLegacy(p.actor_username))reject('fuente_sin_cronologia_original');
   if(p.moneda!=='ARS'||!['confirmado','anulado'].includes(p.estado)||(p.estado==='anulado')!==(p.annul!==null)||(p.annul!==null&&p.annul<p.time))reject('anulacion_sin_evidencia');
+  const conversion=[p.moneda_recibida,p.recibido_centavos,p.cotizacion_micros];
+  if(conversion.some(v=>v!==null)){
+   if(conversion.some(v=>v===null)||!(/^[A-Z]{3}$/).test(p.moneda_recibida)||p.moneda_recibida==='ARS')reject('conversion_incompleta');
+   const received=money(p.recibido_centavos,false),rate=money(p.cotizacion_micros,false);
+   if((received*rate+500000n)/1000000n!==p.amount)reject('conversion_inconsistente');
+  }
+  const receivedCurrency=p.moneda_recibida??p.moneda,receivedAmount=p.recibido_centavos===null?p.amount:money(p.recibido_centavos,false);
   evidenced('pago_manual',p.id,'crear',p.time);
-  const credit=cmap.get(p.id);if(!credit&&evidence.some(e=>e.entidad==='pago_manual'&&e.entidad_id===p.id&&e.accion==='conciliar_transferencia'))reject('acreditacion_incompleta');if(credit){p.credit=time(credit.tiempo);evidenced('pago_manual',p.id,'conciliar_transferencia',p.credit);if(p.medio!=='transferencia'||credit.moneda!==p.moneda||money(credit.monto_centavos)!==p.amount||p.credit<p.time||(p.annul!==null&&p.credit>p.annul))reject('acreditacion_inconsistente');}
+  const credit=cmap.get(p.id);if(!credit&&evidence.some(e=>e.entidad==='pago_manual'&&e.entidad_id===p.id&&e.accion==='conciliar_transferencia'))reject('acreditacion_incompleta');if(credit){p.credit=time(credit.tiempo);evidenced('pago_manual',p.id,'conciliar_transferencia',p.credit);if(p.medio!=='transferencia'||credit.moneda!==receivedCurrency||money(credit.monto_centavos)!==receivedAmount||p.credit<p.time||(p.annul!==null&&p.credit>p.annul))reject('acreditacion_inconsistente');}
  }
  const activeAt=(p,t)=>p.time<=t&&(p.annul===null||p.annul>t);
  for(const a of accounts){

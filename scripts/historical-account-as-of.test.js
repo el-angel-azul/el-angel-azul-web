@@ -1,4 +1,5 @@
 require('./helpers/sin-secretos');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-ficticio'});
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {readHistoricalAccountAt:read,readHistoricalContractAt:group}=require('./helpers/historical-account-as-of');
 const {applyHistoricalRevisions}=require('./helpers/historical-revisions');
@@ -52,3 +53,18 @@ test('grupo conserva cuentas posteriores explícitas sin imputarles cero ni perd
  const earlier=await group(c,{contratoId:f.contractId,corteUtc:'2023-12-31T00:00:00Z'});assert.equal(earlier.estado,'cuentas_posteriores_al_corte');assert.equal(earlier.cuentas.length,2);assert.ok(!Object.hasOwn(earlier,'saldo_centavos'));assert.ok(!Object.hasOwn(earlier,'total_centavos'));
  await c.query("delete from eventos_administrativos where entidad='condiciones_plan' and entidad_id=$1",[(await c.query('select plan_id from cuentas_pasajeros where pasajero_id=$1',[p.id])).rows[0].plan_id]);await assert.rejects(group(c,{contratoId:f.contractId,corteUtc:'2024-03-01T11:00:00Z'}),e=>e.reason==='cronologia_sin_respaldo');await c.query('ROLLBACK');
  }finally{c.release();}}finally{await f.pool.close();}});
+
+test('servicios normales cobran USD, acreditan USD y conservan saldos históricos ARS',async()=>{const f=await fixture(),db=require('../lib/db'),cash=require('../lib/cash-register'),ledger=require('../lib/payments-ledger');db.__test.setPool(f.pool);try{
+ const shift=await cash.open({id:randomUUID(),inicial:{ARS:'0',USD:'0'}},'admin');
+ const created=await ledger.create({id:randomUUID(),pasajeroId:f.passengerId,fecha:'2026-01-01',monto:'1',moneda:'USD',cotizacion:'10',cotizacionConfirmada:true,medio:'transferencia',concepto:'Cobro multimoneda ficticio',cajaSesionId:shift.id},'admin',false,true);
+ const payment=created.pago.id,getDate=async sql=>(await f.pool.query(sql,[payment])).rows[0].fecha;
+ const before=await getDate(`select to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as fecha from pagos_manuales where id=$1`);
+ const pending=await scoped(f.pool,c=>view(c,f,before));assert.equal(pending.pagado_centavos,'5000');assert.equal(pending.pendiente_acreditar_centavos,'1000');
+ await cash.reconcile({pagoId:payment,cuenta:'Cuenta USD ficticia',referencia:'Extracto USD privado ficticio',moneda:'USD',monto:'1',fechaAcreditacion:'2026-01-01'},'admin');
+ const credited=await getDate(`select to_char(creada_en at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as fecha from conciliaciones_transferencia where pago_id=$1`);
+ const result=await scoped(f.pool,c=>view(c,f,credited));assert.equal(result.pagado_centavos,'5000');assert.equal(result.saldo_centavos,'7000');assert.equal(result.pendiente_acreditar_centavos,'0');assert.equal((await scoped(f.pool,c=>view(c,f,before))).pendiente_acreditar_centavos,'1000');
+ const c=await f.pool.connect();try{for(const change of ["moneda='ARS'","monto_centavos=101"]){await c.query('BEGIN');await c.query('update conciliaciones_transferencia set '+change+' where pago_id=$1',[payment]);await assert.rejects(view(c,f,credited),e=>e.reason==='acreditacion_inconsistente');await c.query('ROLLBACK');}}finally{c.release();}
+ const annulled=await ledger.annul(payment,{motivo:'Corrección ficticia multimoneda',version:created.pago._version},'admin');assert.equal(annulled.estado,'anulado');
+ const reversed=await getDate(`select to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as fecha from eventos_administrativos where entidad='pago_manual' and entidad_id=$1 and accion='anular'`);
+ const end=await scoped(f.pool,c=>view(c,f,reversed));assert.equal(end.pagado_centavos,'4000');assert.equal(end.saldo_centavos,'8000');assert.equal(end.pendiente_acreditar_centavos,'0');assert.equal((await scoped(f.pool,c=>view(c,f,credited))).pagado_centavos,'5000');
+ }finally{db.__test.setPool(null);await f.pool.close();}});
