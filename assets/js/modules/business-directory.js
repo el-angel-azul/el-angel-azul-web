@@ -48,7 +48,8 @@ function field([key,label,type,required], row, packages) {
   const attributes = `name="${key}" ${required?'required':''}`;
   let control;
   if (type==='package') {
-    const previous = row && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:row.paquete+' (inactivo)'}] : [];
+    // Solo un paquete guardado que ya no está activo; sin paquete (consulta general) no agrega nada.
+    const previous = row && value && !packages.some(pack=>pack.id===value) ? [{id:value,titulo:row.paquete+' (inactivo)'}] : [];
     control = `<select ${attributes}>${option('',required?'Elegí un paquete':'Sin paquete · consulta general',value)}${[...previous,...packages].map(pack=>option(pack.id,pack.titulo,value)).join('')}</select>`;
   } else if (type==='notes') {
     control = `<textarea ${attributes} maxlength="1000" rows="3">${esc(value)}</textarea>`;
@@ -103,7 +104,7 @@ export async function mountBusinessDirectory(root, kind, params) {
       <div data-directory-editor></div>
       ${rows.length?`<div class="at-table-scroll" tabindex="0" role="region" aria-label="${config.title}">
         <table><thead><tr>${config.columns.map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th scope="col">Estado</th>${canWrite?'<th scope="col">Acciones</th>':''}</tr></thead>
-        <tbody>${rows.map(row=>`<tr>${config.columns.map(([key])=>`<td>${esc(row[key] ?? '—')}</td>`).join('')}<td>${esc(labels[row.estado])}</td>
+        <tbody>${rows.map(row=>`<tr>${config.columns.map(([key])=>`<td>${esc(row[key] ?? '') === '' ? '—' : esc(row[key])}</td>`).join('')}<td>${esc(labels[row.estado])}</td>
           ${canWrite?`<td>${row.categoria==='mixto'?'<span>Gestionado en Catálogo</span>':`<button type="button" class="at-button at-secondary" data-directory-edit="${esc(row.id)}" aria-label="Editar ${esc(row[config.columns[0][0]])}">Editar</button>`}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p>No encontramos registros para esta búsqueda.</p>'}
       <nav aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
       ${next!==null?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:next}))}">Siguiente</a>`:''}</nav>`;

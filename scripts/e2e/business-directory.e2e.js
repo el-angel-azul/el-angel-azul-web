@@ -51,6 +51,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       await main.getByText('Cambios guardados.',{exact:true}).waitFor();
       const row=main.getByRole('row').filter({hasText:name});
       await row.getByRole('button',{name:/Editar/}).click();
+      if(item==='consulta') assert.deepEqual(await form.locator('[name=paquete_id] option').filter({hasText:/null|inactivo/}).allTextContents(),[],'una consulta sin paquete no inventa una opción');
       await form.locator('[name=estado]').selectOption(state);
       await form.getByRole('button',{name:'Guardar',exact:true}).click();
       await main.getByText('Cambios guardados.',{exact:true}).waitFor();

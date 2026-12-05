@@ -9431,7 +9431,7 @@ ${renderTutorReviewForm(tutor)}
           }
           if ((path === "/admin/comercial" && directoryView === "productos") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=2"), loadAttentionResources()]);
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=3"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
             root.innerHTML = renderAdminShell(path === "/admin/comercial" ? "comercial" : "turismo",

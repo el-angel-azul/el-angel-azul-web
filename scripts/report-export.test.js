@@ -84,7 +84,12 @@ test('cada exportación queda registrada con su autor, filtros, filas y fecha de
 test('auditoría resume cada exportación y no expone el detalle de otros eventos',async()=>{
   await read('/api/admin/comercial/reportes?exportar=1&q=EXP-04','admin');
   const {eventos}=await read('/api/admin/auditoria?entidad=reporte','admin');
-  assert.match(eventos[0].resumen,/^comercial · 6 filas · corte \d{4}-\d{2}-\d{2}T[\d:.]+Z · filtros: q=EXP-04$/);
+  // La fecha de corte se muestra en hora de Argentina, como el resto del panel.
+  assert.match(eventos[0].resumen,/^comercial · 6 filas · corte \d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · filtros: q=EXP-04$/);
+  const local=new Date(eventos[0].resumen.match(/corte (\S+ \S+)/)[1].replace(/^(\d\d)\/(\d\d)\/(\d{4}) /,'$3-$2-$1T')+':00-03:00');
+  assert.ok(Math.abs(Date.now()-local)<120000,'corte en hora de Argentina: '+eventos[0].resumen);
+  await read('/api/admin/academico/salidas?estado=todas&q=Salida+exportable+25&exportar=1','operaciones');
+  assert.match((await read('/api/admin/auditoria?entidad=reporte','admin')).eventos[0].resumen,/^operativo · 1 fila · /);
   const others=(await read('/api/admin/auditoria?entidad=sesion_admin','admin')).eventos;
   assert.ok(others.length>0);
   assert.ok(others.every(row=>row.resumen===null));

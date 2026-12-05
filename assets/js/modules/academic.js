@@ -100,9 +100,9 @@
           :'<p>Todavía no se autorizó la lista de esta salida.</p>'}
         <p>Ahora: ${count(data.actuales.length,'pasajero activo','pasajeros activos')} · ${pending} con pendientes.</p>
         ${canAuthorize?`<form data-departure-list-form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
-          <legend>Autorizar la lista actual</legend>
+          <legend>${last?'Volver a autorizar la lista actual':'Autorizar la lista actual'}</legend>
           <label class="admin-payment-wide">Observación${pending?'':' · opcional'}<textarea name="observaciones" maxlength="2000" ${pending?'required minlength="3"':''}></textarea></label>
-          <label class="admin-payment-wide"><input type="checkbox" name="confirmada" required> Revisé los ${data.actuales.length} pasajeros y los pendientes.</label>
+          <label class="admin-payment-wide"><input type="checkbox" name="confirmada" required> ${data.actuales.length===1?'Revisé el pasajero y sus pendientes.':`Revisé los ${data.actuales.length} pasajeros y los pendientes.`}</label>
           <div><button type="submit" class="admin-pasajeros-primary">Autorizar lista</button></div>
         </fieldset><p role="alert"></p></form>`:''}`;
       const form = section.querySelector('[data-departure-list-form]');
@@ -115,7 +115,7 @@
         try {
           await request('/contingentes/'+encodeURIComponent(departureId)+'/lista',
             {id,revision:last?.revision||0,confirmada:form.elements.confirmada.checked,observaciones:form.elements.observaciones.value});
-          if (section.isConnected) await renderDepartureList(section,departureId,canAuthorize,'Lista autorizada.');
+          if (section.isConnected) await renderDepartureList(section,departureId,canAuthorize,'Autorización guardada.');
         } catch(error) { feedback.textContent = error.message; fieldset.disabled = false; }
       };
     } catch(error) {

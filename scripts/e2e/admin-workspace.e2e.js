@@ -639,7 +639,7 @@ async function capture(page,name) {
       [{reporte:'operativo',filtros:{estado:'todas'},filas:3,corte:'2026-12-04T11:00:00.000Z'}]);
     await page.getByLabel('Entidad',{exact:true}).fill('reporte');
     await page.getByRole('button',{name:'Buscar cambios'}).click();
-    await rows.first().getByRole('cell',{name:'operativo · 3 filas · corte 2026-12-04T11:00:00.000Z · filtros: estado=todas',exact:true}).waitFor();
+    await rows.first().getByRole('cell',{name:'operativo · 3 filas · corte 04/12/2026 08:00 · filtros: estado=todas',exact:true}).waitFor();
   });
   await caso('Agencia: navegación sin Configuración ni acciones de eliminar',async()=>{
     const agent=await browser.newContext();await agent.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());await auth(agent,true);

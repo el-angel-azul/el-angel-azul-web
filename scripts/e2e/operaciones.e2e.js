@@ -257,6 +257,8 @@ async function run(){
     await list.getByLabel(/Revisé los \d+ pasajeros/).check();
     await list.getByRole('button',{name:'Autorizar lista'}).click();
     await list.getByText('Vigente',{exact:true}).waitFor();
+    await list.getByText('Autorización guardada.',{exact:true}).waitFor();
+    await list.getByRole('group',{name:'Volver a autorizar la lista actual'}).waitFor();
     await list.getByText(/^Revisión 1 · autorizada por agente4 el /).waitFor();
     const {rows:[authorized]}=await pool.query('select actor,revision,observaciones from autorizaciones_lista_contingente where contingente_id=$1',[departure.id]);
     assert.deepEqual(authorized,{actor:'agente4',revision:1,observaciones:'Pendientes revisados con Administración.'});
