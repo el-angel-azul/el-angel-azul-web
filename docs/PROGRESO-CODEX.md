@@ -1,5 +1,25 @@
 # Progreso de Agustín y Codex
 
+## Preparación de publicación — 05/12/2026
+
+Rama `agustin/publicacion-etapa19`: integra `d320c26` y el main publicado
+`ff229ca`, sin sustituir el circuito ficticio ni los cambios posteriores.
+Incorpora de manera compatible los ajustes nuevos de auditoría, Consultas y
+Operaciones de Franco y corrige el tipo documental en el formulario corto de
+tutor. Versiona los recursos modificados en todas las entradas del panel.
+
+Check final local: 721 casos, 703 aprobados, 18 condicionales y cero fallos.
+Cinco suites de Chrome afectadas aprobadas; la repetición de alta presencial
+conserva el mismo grupo hasta el cierre. Se conserva la matriz de 251 filas
+con sus estados (210 verificados, 36 parciales y cinco faltantes).
+
+La lectura de metadatos del proyecto oficial confirmó PostgreSQL 17.12,
+los prerrequisitos de tablas hasta 0051 y la ausencia de los marcadores
+consultados de la secuencia nueva. No se aplicaron migraciones ni cambios de
+datos de negocio. La publicación queda condicionada al cotejo completo,
+respaldo y autorización específica de las migraciones ausentes. Ver el
+[expediente de publicación](PUBLICACION-ENTREGA19.md) para evidencia y límites.
+
 Rama de integración actual: `agustin/paralelo-etapa2`. La fuente `agustin/integracion-pr83-circuito` se conserva separada.
 Objetivo y reparto: [coordinación de equipos](COORDINACION-EQUIPOS.md).
 

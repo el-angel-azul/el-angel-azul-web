@@ -1,7 +1,7 @@
 require('../helpers/sin-secretos');
 const assert=require('node:assert/strict');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-ficticio',EAA_POSTGRES_MIGRATION_ENABLED:'true'});
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'/Users/agustinobregon/.npm/_npx/31e32ef8478fbf80/node_modules/playwright');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
 const db=require('../../lib/db');
 (async()=>{

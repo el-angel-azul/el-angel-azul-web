@@ -839,7 +839,7 @@ async function run(){
     const listPanel=legacyPage.locator('[data-authorized-list]');
     await listPanel.getByText('Revisión 1 autorizada',{exact:true}).waitFor();
     await listPanel.getByLabel('Observación obligatoria').fill('Revisión de la documentación pendiente en persona.');
-    await listPanel.getByLabel('Confirmo que revisé la lista').check();
+    await listPanel.getByRole('checkbox',{name:/^Revisé /}).check();
     await listPanel.getByRole('button',{name:'Autorizar lista revisada'}).click();
     await listPanel.getByText('Revisión 2 autorizada',{exact:true}).waitFor();
     const closeForm=legacyPage.locator('[data-close-trip]');
