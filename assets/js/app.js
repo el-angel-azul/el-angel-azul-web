@@ -2970,7 +2970,8 @@
 
       function googleSheetsPassengerRows(now = new Date().toISOString(), rows = adminPasajerosRows()) {
         return rows.map(({ group, passenger }) => ({
-          id: passenger.id || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group.id}`,
+          id: passenger.id || passenger.pasajeroUuid || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group.id}`,
+          pasajero_uuid: passenger.pasajeroUuid || "",
           grupo_id: group.id,
           contrato_id: passenger.contratoId || passenger.contrato_id || "",
           codigo_contrato: passenger.codigoContrato || passenger.codigo_contrato || passenger.contratoCodigo || "",
@@ -4925,13 +4926,13 @@ ${renderTutorReviewForm(tutor)}
       }
 
       function passengerPaymentKey(passenger, group) {
-        return adminPagoPassengerIds.get(`${group?.id}|${passenger.dni}`) || passenger.id || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
+        return (passenger.pasajeroUuid ? passenger.id || passenger.pasajeroUuid : adminPagoPassengerIds.get(JSON.stringify([group?.id,passenger.tipoDocumento || "DNI",passenger.dni])) || passenger.id) || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
       }
 
       function passengerPaymentData(passenger) {
         const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
         const key = passengerPaymentKey(passenger, group);
-        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => pago.pasajero_legacy_id === key) });
+        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === key) });
         return adminPagosLoaded ? { ...payment, cuentaConsultada: adminCuentasLoaded } : { ...payment, cuentaConsultada: false, pagado: null, saldo: null, registros: 0 };
       }
 
@@ -4964,7 +4965,7 @@ ${renderTutorReviewForm(tutor)}
 
       function passengerPaymentHistory(passenger) {
         const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => pago.pasajero_legacy_id === passengerPaymentKey(passenger, group)) });
+        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === passengerPaymentKey(passenger, group)) });
       }
 
       function renderPaymentHistoryCells(passenger) {
@@ -6915,16 +6916,15 @@ ${renderTutorReviewForm(tutor)}
           const selectedContract = contractById(contratoId, group.id);
           const targetGroup = adminPasajerosDemo.find((g) => g.id === group.id);
           if (!targetGroup) return;
-          const passengerIndex = targetGroup.pasajeros.findIndex((p) => String(p.dni) === String(passenger.dni));
+          const passengerIndex = targetGroup.pasajeros.findIndex((p) => p === passenger || passengerPaymentKey(p,targetGroup) === passengerPaymentKey(passenger,group));
           if (passengerIndex === -1) return;
-          const duplicatedDni = adminPasajerosDemo.some((g) => (
-            g.pasajeros.some((item, idx) => (
-              !(g.id === targetGroup.id && idx === passengerIndex) &&
-              normalizeFichaDni(item.dni) === normalizeFichaDni(dni)
-            ))
+          const tipoDocumento = passenger.tipoDocumento || "DNI";
+          const documentKey = value => tipoDocumento === "DNI" ? normalizeFichaDni(value) : String(value || "").trim();
+          const duplicatedDni = targetGroup.pasajeros.some((item, idx) => (
+            idx !== passengerIndex && (item.tipoDocumento || "DNI") === tipoDocumento && documentKey(item.dni) === documentKey(dni)
           ));
           if (duplicatedDni) {
-            adminPasajerosEditError = "Ya existe otro pasajero con ese DNI (el DNI es único en toda la base).";
+            adminPasajerosEditError = "Ya existe otro pasajero con ese tipo y número de documento en este grupo.";
             restoreAdminForm(renderAdminPasajeros, "[data-admin-pasajeros-edit-form]", formData);
             return;
           }
@@ -7295,10 +7295,16 @@ ${renderTutorReviewForm(tutor)}
           if (response.status === 401) handleAdminSessionLost();
           if (!response.ok || !payload.ok || !Array.isArray(payload.pagos)) throw new Error(payload.error || "No se pudo consultar el registro de pagos.");
           const selected = adminPagoDraft?.pasajeroId ? adminPasajerosRows().find(({passenger,group}) => passengerPaymentKey(passenger,group) === adminPagoDraft.pasajeroId) : null;
-          const byGroupAndDni = new Map(passengers.map(row => [`${row.grupo_id}|${row.dni}`, row]));
-          adminPagoPassengerIds = new Map([...byGroupAndDni].map(([key, row]) => [key, row.id]));
+          const byIdentity = new Map(), byId = new Map();
+          for (const row of passengers) {
+            const key = JSON.stringify([row.grupo_id,row.tipo_documento || "DNI",row.dni]);
+            // Una identidad ambigua nunca elige arbitrariamente la última fila.
+            byIdentity.set(key, byIdentity.has(key) ? null : row);
+            for (const id of [row.id,row.pasajero_uuid].filter(Boolean)) byId.set(id,row);
+          }
+          adminPagoPassengerIds = new Map([...byIdentity].filter(([,row])=>row).map(([key,row])=>[key,row.id || row.pasajero_uuid]));
           for (const { group, passenger } of adminPasajerosRows()) {
-            const row = byGroupAndDni.get(`${group.id}|${passenger.dni}`);
+            const row = byId.get(passenger.id) || byId.get(passenger.pasajeroUuid) || byIdentity.get(JSON.stringify([group.id,passenger.tipoDocumento || "DNI",passenger.dni]));
             if (row?.ficha_medica_estado) passenger.fichaMedica = row.ficha_medica_estado;
           }
           if (selected) adminPagoDraft.pasajeroId = passengerPaymentKey(selected.passenger, selected.group);
@@ -7344,7 +7350,7 @@ ${renderTutorReviewForm(tutor)}
                 ${sinTurnoCentavos>0?`<span>Sin turno: ${escapeHtml(formatAdminMoney(sinTurnoCentavos/100))}</span>
                   <span>En turnos de Caja: ${escapeHtml(formatAdminMoney((totalCentavos-sinTurnoCentavos)/100))}</span>`:''}</article>
               <article><strong>${confirmed.length}</strong><span>Pagos confirmados</span></article>
-              <article><strong>${new Set(confirmed.map((pago) => pago.pasajero_legacy_id)).size}</strong><span>Pasajeros con cobros</span></article>
+              <article><strong>${new Set(confirmed.map((pago) => pago.pasajero_legacy_id || pago.pasajero_id)).size}</strong><span>Pasajeros con cobros</span></article>
               <article><strong>${adminPagos.length - confirmed.length}</strong><span>Pagos anulados</span></article>
             </div>` : ""}
             <p>Consultá saldos y vencimientos en «Planes, cuotas y saldos». Los cobros se asignan a cuotas de forma manual.</p>
