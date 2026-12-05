@@ -6,7 +6,7 @@ const {crearPoolLocal}=require('./helpers/pglite-pool');
 const {seedHistoricalTutorTarget}=require('./helpers/historical-tutors-fixture');
 const {applyHistoricalTutors}=require('./helpers/historical-tutors');
 const input=row=>({pasajeroNombre:row.pasajero.nombre,pasajeroApellido:row.pasajero.apellido,pasajeroNumeroDocumento:row.pasajero.dni,...row.tutor});
-async function setup(options){const pool=await crearPoolLocal(options);db.__test.setPool(pool);const f=await seedHistoricalTutorTarget(pool);return {pool,...f};}
+async function setup(options){const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'?await require('./helpers/postgres-local').crearPostgresLocal(options):await crearPoolLocal(options);db.__test.setPool(pool);const f=await seedHistoricalTutorTarget(pool);return {pool,...f};}
 async function finish(pool){db.__test.setPool(null);await pool.close();}
 async function addPassenger(pool,prior,tipo,numero){
  const person=(await pool.query("insert into personas(tipo_documento,numero_documento,nombre,apellido) values($1,$2,'Persona ficticia','Otra') returning id",[tipo,numero])).rows[0];
