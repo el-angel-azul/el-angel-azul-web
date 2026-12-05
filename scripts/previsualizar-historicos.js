@@ -11,7 +11,7 @@ const schemas={
 };
 
 const numberHeaders=['contrato_individual','numero_cliente'];
-const identityHeaders=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion'];
+const identityHeaders=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion','pasajero_nacimiento'];
 const carriedCreditHeader='cuota_credito_arrastrado';
 const conversionHeaders=['pago_moneda_recibida','pago_importe_recibido','pago_cotizacion'];
 const accreditationHeader='pago_fecha_acreditacion';

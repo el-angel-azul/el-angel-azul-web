@@ -56,7 +56,7 @@ test('alta explícita crea persona y vínculo en copia, concilia y permite repla
     const missingIdentity={...pool,async connect(){
       const client=await pool.connect();
       return {...client,async query(sql,args){
-        if(sql.includes('select id,nombre,apellido from personas'))return {rows:[]};
+        if(sql.includes('select id,nombre,apellido,nacimiento::text as nacimiento from personas'))return {rows:[]};
         if(sql.includes('insert into personas'))assert.fail('Un reintento no puede recrear identidades');
         return client.query(sql,args);
       }};
@@ -144,7 +144,7 @@ test('un vínculo existente a otro contrato no se reasigna; el segundo pasajero 
   } finally {await pool.close();}
 });
 
-test('CLI opt-in publica copia conciliada y conserva XLSX y respaldo; errores no publican copia',{skip:!xlsx},async t=>{
+for(const format of ['xlsx','xls','csv'])test(`CLI ${format} conserva nacimiento civil, fuente y respaldo; errores no publican copia`,{skip:!xlsx},async t=>{
   const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
   const {spawnSync}=require('node:child_process');
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eaa-altas-cli-'));
@@ -152,11 +152,16 @@ test('CLI opt-in publica copia conciliada y conserva XLSX y respaldo; errores no
   const pool=await crearPoolLocal();let input,backup;
   try {
     const {tables}=await source(pool);
-    input=xlsx.write(workbook(tables),{type:'buffer',bookType:'xlsx'});
+    tables.PASAJEROS[0].push('pasajero_nacimiento');tables.PASAJEROS[1].push('29/02/2012');
+    const book=workbook(tables);
+    input=format==='csv'?Object.fromEntries(Object.keys(tables).map(name=>[name,Buffer.from(xlsx.utils.sheet_to_csv(book.Sheets[name]))])):
+      Buffer.from(xlsx.write(book,{type:'buffer',bookType:format}));
     backup=Buffer.from(await(await pool.copiaLocal()).arrayBuffer());
   } finally {await pool.close();}
-  const file=path.join(dir,'fuente.xlsx'),copy=path.join(dir,'origen.tar.gz');
-  fs.writeFileSync(file,input);fs.writeFileSync(copy,backup);
+  const file=path.join(dir,'fuente.'+format),copy=path.join(dir,'origen.tar.gz');
+  if(format==='csv'){fs.mkdirSync(file);for(const [name,bytes] of Object.entries(input))fs.writeFileSync(path.join(file,name+'.csv'),bytes);}
+  else fs.writeFileSync(file,input);
+  fs.writeFileSync(copy,backup);
   const execute=(name,optIn)=>spawnSync(process.execPath,[path.join(__dirname,'aplicar-historicos-local.js'),file,
     '--copia',copy,'--lote','alta-ficticia','--salida',path.join(dir,name+'.tar.gz'),
     '--informe',path.join(dir,name+'.json'),...(optIn?['--crear-pasajeros']:[])],
@@ -166,9 +171,12 @@ test('CLI opt-in publica copia conciliada y conserva XLSX y respaldo; errores no
   assert.equal(run.stdout,fs.readFileSync(path.join(dir,'resultado.json'),'utf8'));
   const report=JSON.parse(run.stdout);assert.equal(report.personas_creadas,1);assert.equal(report.vinculos_creados,1);
   assert.doesNotMatch(run.stdout,/00990071|Nombre ficticio|Apellido explícito/);
-  assert.deepEqual(fs.readFileSync(file),input);assert.deepEqual(fs.readFileSync(copy),backup);
+  if(format==='csv')for(const [name,bytes] of Object.entries(input))assert.deepEqual(fs.readFileSync(path.join(file,name+'.csv')),bytes);
+  else assert.deepEqual(fs.readFileSync(file),input);
+  assert.deepEqual(fs.readFileSync(copy),backup);
   const restored=await crearPoolLocal({copia:new Blob([fs.readFileSync(path.join(dir,'resultado.tar.gz'))])});
   try {
+    assert.equal((await restored.query("select nacimiento::text as n from personas where numero_documento='00990071'")).rows[0].n,'2012-02-29');
     const tables=readTables(require('./previsualizar-historicos').readHistoricalInput(file,xlsx),xlsx);
     assert.equal((await contrastTables(tables,restored,{moneda:'ARS',tipoDocumento:'DNI'})).contraste.estado,'sin_diferencias');
     const {rows:[passenger]}=await restored.query("select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='00990071'");
@@ -179,4 +187,44 @@ test('CLI opt-in publica copia conciliada y conserva XLSX y respaldo; errores no
       assert.equal(detail.pagos.length,2);assert.equal(detail.sin_imputar_centavos,'0');assert.deepEqual(detail.creditos,[]);
     } finally {db.__test.setPool(null);}
   } finally {await restored.close();}
+});
+
+
+test('nacimiento civil opcional crea solo dato explícito, preserva fuente y coteja replay sin editar existentes',async()=>{
+  const pool=await crearPoolLocal();
+  try {
+    const {normalized}=await source(pool);
+    normalized.PASAJEROS[0].pasajero_nacimiento='29/02/2012';
+    const original=structuredClone(normalized);
+    const before=await counts(pool);
+    const invalid=structuredClone(normalized);invalid.PASAJEROS[0].pasajero_nacimiento='2011-02-29';
+    await assert.rejects(apply(pool,invalid),/fecha civil válida/);
+    assert.deepEqual(await counts(pool),before);
+    await apply(pool,normalized);
+    assert.equal((await pool.query("select nacimiento::text as n from personas where numero_documento='00990071'")).rows[0].n,'2012-02-29');
+    assert.deepEqual(normalized,original);
+    assert.equal((await apply(pool,normalized)).reaplicado,true);
+    await pool.query("update personas set nacimiento='2012-03-01' where numero_documento='00990071'");
+    await assert.rejects(apply(pool,normalized),/nacimiento existente difiere/);
+    assert.equal((await pool.query("select nacimiento::text as n from personas where numero_documento='00990071'")).rows[0].n,'2012-03-01');
+    await pool.query("update personas set nacimiento='2012-02-29' where numero_documento='00990071'");
+    const changed=structuredClone(normalized);changed.PASAJEROS[0].pasajero_nacimiento='2012-03-01';
+    await assert.rejects(apply(pool,changed),/otra fuente/);
+    assert.equal((await apply(pool,normalized)).reaplicado,true);
+  } finally {await pool.close();}
+});
+
+test('nacimiento explícito no completa persona existente y el conflicto tardío revierte todo el lote',async()=>{
+  const pool=await crearPoolLocal();
+  try {
+    const {normalized}=await source(pool);
+    normalized.PASAJEROS[0].pasajero_nacimiento='2012-02-29';
+    normalized.PASAJEROS.push({...normalized.PASAJEROS[0],fila:3,pasajero_dni:'00990070',pasajero_nombre:'Pasajero ficticio',pasajero_apellido:'Ensayo reservado'});
+    for(const name of ['CUOTAS','PAGOS'])normalized[name].push(...normalized[name].map(row=>({...row,fila:row.fila+2,pasajero_dni:'00990070'})));
+    const original=structuredClone(normalized),before=await counts(pool);
+    await assert.rejects(apply(pool,normalized),/nacimiento existente difiere/);
+    assert.deepEqual(await counts(pool),before);assert.deepEqual(normalized,original);
+    assert.equal((await pool.query("select nacimiento from personas where numero_documento='00990070'")).rows[0].nacimiento,null);
+    assert.equal((await pool.query("select id from personas where numero_documento='00990071'")).rows.length,0);
+  } finally {await pool.close();}
 });

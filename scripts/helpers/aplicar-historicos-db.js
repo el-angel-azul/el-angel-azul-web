@@ -5,7 +5,7 @@ const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourc
 
 const ACTOR='importacion_historica_local';
 const MEDIOS=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
-const IDENTITY_FIELDS=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion'];
+const IDENTITY_FIELDS=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion','pasajero_nacimiento'];
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const key=row=>JSON.stringify([row.contrato_codigo,row.pasajero_dni]);
 
@@ -42,6 +42,9 @@ function validateSource(tables,{crearPasajeros=false,crearPlanesHistoricos=false
     }
     if(IDENTITY_FIELDS.some(field=>row[field])) {
       if(!crearPasajeros) throw rejection('Los datos de alta requieren habilitar explícitamente la creación local de pasajeros.',row,400);
+      if(row.pasajero_nacimiento&&!normalizedDate(row.pasajero_nacimiento)) {
+        throw rejection('La fecha de nacimiento explícita debe ser una fecha civil válida.',row,400);
+      }
       if(!validName(row.pasajero_nombre)||
         (row.pasajero_apellido&&!validName(row.pasajero_apellido))||row.pasajero_estado!=='activo'||
         !UUID.test(row.plan_id||'')||row.pasajero_numeracion!=='sin_numeracion'||row.numero_cliente||row.contrato_individual) {
@@ -156,17 +159,20 @@ async function ensurePassenger(client,row,lote,{soloLectura=false}={}) {
     for update of c,p`,[row.contrato_codigo,row.plan_id,row.grupo_codigo,row.viaje_codigo,soloLectura]);
   if(targets.length!==1) throw rejection('El alta requiere contrato, grupo, viaje y plan existentes con vínculos consistentes.',row);
   const target=targets[0];
-  const {rows:people}=await client.query(`select id,nombre,apellido from personas
+  const {rows:people}=await client.query(`select id,nombre,apellido,nacimiento::text as nacimiento from personas
     where tipo_documento='DNI' and numero_documento=$1 for update`,[row.pasajero_dni]);
   let person=people[0],created=0;
   if(person&&(person.nombre!==row.pasajero_nombre||(person.apellido||'')!==(row.pasajero_apellido||''))) {
     throw rejection('La identidad existente difiere del nombre o apellido informado. No se modificó la persona.',row);
   }
+  if(person&&row.pasajero_nacimiento&&person.nacimiento!==normalizedDate(row.pasajero_nacimiento)) {
+    throw rejection('La fecha de nacimiento existente difiere de la informada. No se modificó la persona.',row);
+  }
   if(!person) {
     if(soloLectura) throw rejection('La identidad del lote ya no está disponible en la copia.',row);
-    const result=await client.query(`insert into personas(id,tipo_documento,numero_documento,nombre,apellido)
-      values($1,'DNI',$2,$3,$4) on conflict(tipo_documento,numero_documento) do nothing returning id`,
-      [stableId(lote,'persona',row),row.pasajero_dni,row.pasajero_nombre,row.pasajero_apellido||null]);
+    const result=await client.query(`insert into personas(id,tipo_documento,numero_documento,nombre,apellido,nacimiento)
+      values($1,'DNI',$2,$3,$4,$5) on conflict(tipo_documento,numero_documento) do nothing returning id`,
+      [stableId(lote,'persona',row),row.pasajero_dni,row.pasajero_nombre,row.pasajero_apellido||null,row.pasajero_nacimiento?normalizedDate(row.pasajero_nacimiento):null]);
     person=result.rows[0];
     if(!person) throw rejection('La identidad cambió durante el ensayo. Revisá la correspondencia antes de reintentar.',row);
     created=1;
