@@ -1,4 +1,5 @@
 // Contrato explícito del paquete; no transforma la fuente ni acepta originales.
+const {historicalIdentityKey}=require('./historical-identity');
 const {isDeepStrictEqual}=require('node:util');
 const {validateHistoricalCashSession}=require('./historical-cash-session');
 const {validateHistoricalWithdrawal}=require('./historical-cash-withdrawals');
@@ -9,10 +10,11 @@ const key=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(v);
 function timestamp(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v))||new Date(v).toISOString()!==v)throw fail();return Date.parse(v);}
 const compare=(a,b)=>timestamp(a.registradoEn)-timestamp(b.registradoEn)||a.secuencia-b.secuencia;
 function validateHistoricalCashPackageSource(p){
- if(!exact(p,['formato','procedencia','turno','historias','vinculosCobros','acreditaciones','bajas'])||p.formato!==1||!exact(p.procedencia,['fuente','referencia'])||!text(p.procedencia.fuente,2,200)||!text(p.procedencia.referencia,2,1000)||!Array.isArray(p.historias)||p.historias.length<1||p.historias.length>100||!Array.isArray(p.vinculosCobros)||p.vinculosCobros.length>2000||!Array.isArray(p.acreditaciones)||p.acreditaciones.length>2000||!Array.isArray(p.bajas)||p.bajas.length>100||Buffer.byteLength(JSON.stringify(p))>8*1024*1024)throw fail();
+ if(!exact(p,['formato','procedencia','turno','historias','vinculosCobros','acreditaciones','bajas'])||![1,2].includes(p.formato)||!exact(p.procedencia,['fuente','referencia'])||!text(p.procedencia.fuente,2,200)||!text(p.procedencia.referencia,2,1000)||!Array.isArray(p.historias)||p.historias.length<1||p.historias.length>100||!Array.isArray(p.vinculosCobros)||p.vinculosCobros.length>2000||!Array.isArray(p.acreditaciones)||p.acreditaciones.length>2000||!Array.isArray(p.bajas)||p.bajas.length>100||Buffer.byteLength(JSON.stringify(p))>8*1024*1024)throw fail();
+ if(p.turno?.formato!==p.formato||p.formato===1&&p.historias.some(h=>h?.fuente?.formato!==1))throw fail();
  validateHistoricalCashSession(p.turno);
  const histories=new Map(),identities=new Set(),movements=new Map(p.turno.movimientos.map(m=>[m.clave,m]));
- for(const h of p.historias){if(!exact(h,['clave','fuente'])||!key(h.clave)||histories.has(h.clave))throw fail();require('./historical-revisions').validateHistoricalRevisions(h.fuente);const i=h.fuente.pasajero,id=JSON.stringify([i.contratoCodigo,i.dni]);if(identities.has(id))throw fail();identities.add(id);histories.set(h.clave,h.fuente);}
+ for(const h of p.historias){if(!exact(h,['clave','fuente'])||!key(h.clave)||histories.has(h.clave))throw fail();require('./historical-revisions').validateHistoricalRevisions(h.fuente);const i=h.fuente.pasajero,id=historicalIdentityKey(i,h.fuente.formato);if(identities.has(id))throw fail();identities.add(id);histories.set(h.clave,h.fuente);}
  const links=new Map(),receiptKeys=new Set(),annulments=new Map();
  for(const l of p.vinculosCobros){if(!exact(l,['movimientoClave','historiaClave','pagoClave'])||!histories.has(l.historiaClave)||typeof l.movimientoClave!=='string'||typeof l.pagoClave!=='string'||links.has(l.movimientoClave))throw fail();const m=movements.get(l.movimientoClave),h=histories.get(l.historiaClave),q=h.movimientos.find(q=>q.tipo==='cobro'&&q.clave===l.pagoClave),pk=JSON.stringify([l.historiaClave,l.pagoClave]);if(!m||m.tipo!=='cobro'||m.vinculo.unidad!=='estudiantil'||!q||receiptKeys.has(pk))throw fail();receiptKeys.add(pk);links.set(m.clave,l);}
  if(p.turno.movimientos.some(m=>m.tipo==='cobro'&&m.vinculo.unidad==='estudiantil'&&!links.has(m.clave))||p.historias.some(h=>!p.vinculosCobros.some(l=>l.historiaClave===h.clave)))throw fail();

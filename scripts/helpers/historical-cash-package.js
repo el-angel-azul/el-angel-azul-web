@@ -1,5 +1,6 @@
 // Coordinador LOW LEVEL: transacción ya abierta, exclusivamente copia del integrador.
 // No abre conexiones, usa servicios reales ni acredita aceptación documental.
+const {historicalDocument}=require('./historical-identity');
 const {createHash,randomUUID}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {validateHistoricalCashPackageSource}=require('./historical-cash-package-source');
@@ -11,7 +12,7 @@ const ACTOR='importacion_caja_historica_local';
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const fail=()=>Object.assign(new Error('El paquete histórico de Caja requiere revisión; se revirtió todo el lote.'),{code:'EAA_HISTORICAL_CASH_PACKAGE',statusCode:409});
 function batchId(lote){const s=hash([ACTOR,lote,'paquete','']);return `${s.slice(0,8)}-${s.slice(8,12)}-5${s.slice(13,16)}-a${s.slice(17,20)}-${s.slice(20,32)}`;}
-async function targets(client,p){const result=new Map();for(const h of p.historias){const i=h.fuente.pasajero,{rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id where pe.tipo_documento='DNI' and pe.numero_documento=$1 and c.codigo_contrato=$2 and p.grupo_id=$3 and p.viaje_id=$4`,[i.dni,i.contratoCodigo,i.grupoId,i.viajeId]);if(rows.length!==1)throw fail();result.set(h.clave,rows[0].id);}return result;}
+async function targets(client,p){const result=new Map();for(const h of p.historias){const i=h.fuente.pasajero,document=historicalDocument(i,h.fuente.formato),{rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id where pe.tipo_documento=$5 and pe.numero_documento=$1 and c.codigo_contrato=$2 and p.grupo_id=$3 and p.viaje_id=$4`,[document.numero,i.contratoCodigo,i.grupoId,i.viajeId,document.tipo]);if(rows.length!==1)throw fail();result.set(h.clave,rows[0].id);}return result;}
 async function globalSnapshot(client,p,meta,pax,lote){
  const ids=[...meta.movimientoIds.values()],people=[...pax.values()],requests=p.bajas.map(b=>b.solicitud.id),documents=p.bajas.map(b=>b.solicitud.escrito_documento_id).filter(Boolean);
  // El origen de lote, no la entidad, selecciona TODOS los eventos originales:

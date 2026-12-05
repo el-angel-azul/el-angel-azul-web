@@ -1,4 +1,5 @@
 // Contexto INTERNO de cobros originales; todavía NO es un importador de paquetes.
+const {historicalDocument,historicalIdentityKey}=require('./historical-identity');
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {validateHistoricalCashSession}=require('./historical-cash-session');
@@ -12,7 +13,7 @@ function cents(v){const [a,b='']=v.split('.');return String(BigInt(a)*100n+BigIn
 function prepareHistoricalCashContext(source,context){
  if(!exact(context,['paquete','lotePaquete','historiaClave'])||!key(context.lotePaquete)||!key(context.historiaClave))throw fail();
  const p=context.paquete;
- if(!exact(p,['formato','procedencia','turno','historias','vinculosCobros','acreditaciones','bajas'])||p.formato!==1||
+ if(!exact(p,['formato','procedencia','turno','historias','vinculosCobros','acreditaciones','bajas'])||![1,2].includes(p.formato)||
   !exact(p.procedencia,['fuente','referencia'])||!['fuente','referencia'].every(k=>typeof p.procedencia[k]==='string'&&p.procedencia[k].length>=2&&p.procedencia[k].length<=(k==='fuente'?200:1000))||
   !Array.isArray(p.historias)||p.historias.length<1||p.historias.length>100||!Array.isArray(p.vinculosCobros)||p.vinculosCobros.length>2000||
   !Array.isArray(p.acreditaciones)||p.acreditaciones.length>2000||!Array.isArray(p.bajas)||p.bajas.length>100||Buffer.byteLength(JSON.stringify(p))>8*1024*1024)throw fail();
@@ -22,7 +23,7 @@ function prepareHistoricalCashContext(source,context){
  for(const h of p.historias){
   if(!exact(h,['clave','fuente'])||!key(h.clave)||histories.has(h.clave))throw fail();
   require('./historical-revisions').validateHistoricalRevisions(h.fuente);
-  const identity=JSON.stringify([h.fuente.pasajero.contratoCodigo,h.fuente.pasajero.dni]);if(identities.has(identity))throw fail();identities.add(identity);histories.set(h.clave,h.fuente);
+  const identity=historicalIdentityKey(h.fuente.pasajero,h.fuente.formato);if(identities.has(identity))throw fail();identities.add(identity);histories.set(h.clave,h.fuente);
  }
  if(!histories.has(context.historiaClave)||JSON.stringify(histories.get(context.historiaClave))!==JSON.stringify(source))throw fail();
  const movements=new Map(p.turno.movimientos.map(m=>[m.clave,m])),seen=new Set(),payments=new Set(),bindings=new Map();
@@ -31,7 +32,7 @@ function prepareHistoricalCashContext(source,context){
   const m=movements.get(link.movimientoClave),h=histories.get(link.historiaClave),q=h.movimientos.find(q=>q.tipo==='cobro'&&q.clave===link.pagoClave),paymentKey=JSON.stringify([link.historiaClave,link.pagoClave]);
   if(!m||m.tipo!=='cobro'||m.vinculo.unidad!=='estudiantil'||!q||seen.has(m.clave)||payments.has(paymentKey))throw fail();
   const i=h.pasajero;
-  if(m.vinculo.contratoCodigo!==i.contratoCodigo||m.vinculo.dni!==i.dni||m.vinculo.grupoId.toLowerCase()!==i.grupoId.toLowerCase()||m.vinculo.viajeId.toLowerCase()!==i.viajeId.toLowerCase()||
+  if(historicalIdentityKey(m.vinculo,p.turno.formato)!==historicalIdentityKey(i,h.formato)||m.vinculo.grupoId.toLowerCase()!==i.grupoId.toLowerCase()||m.vinculo.viajeId.toLowerCase()!==i.viajeId.toLowerCase()||
     q.fecha!==m.fecha||q.registradoEn!==m.registradoEn||q.medio!==m.medio||cents(q.monto)!==m.montoArsCentavos||q.concepto!==m.concepto||q.referencia!==m.referencia||q.operadorOriginal!==m.operadorOriginal)throw fail();
   seen.add(m.clave);payments.add(paymentKey);if(link.historiaClave===context.historiaClave)bindings.set(link.pagoClave,structuredClone(m));
  }
@@ -45,15 +46,16 @@ function prepareHistoricalCashContext(source,context){
  const metadata={lote_paquete:context.lotePaquete,historia_clave:context.historiaClave,paquete_huella:hash(p),sesion_id:sessionId};
  const movimientoIds=new Map(p.turno.movimientos.map(m=>[m.clave,stable(context.lotePaquete,'movimiento',m.clave)]));
  for(const link of p.vinculosCobros){const lote='hc_'+hash([context.lotePaquete,link.historiaClave]).slice(0,40),s=hash(['importacion_revisiones_local',lote,'pago',link.pagoClave]);movimientoIds.set(link.movimientoClave,`${s.slice(0,8)}-${s.slice(8,12)}-5${s.slice(13,16)}-a${s.slice(17,20)}-${s.slice(20,32)}`);}
- return {loteHijo,bindings,metadata,movimientoIds,accreditations:new Map([...packageSource.bankLinks].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,b])=>[JSON.parse(key)[1],structuredClone(b)])),annulments:new Map([...packageSource.annulments].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,m])=>[JSON.parse(key)[1],structuredClone(m)])),targets:p.historias.map(h=>structuredClone(h.fuente.pasajero)),childBatches:p.historias.map(h=>'hc_'+hash([context.lotePaquete,h.clave]).slice(0,40)).sort(),sesion:{id:sessionId,abierta_en:s.abiertaEn,abierta_por:s.abiertaPor,inicial:structuredClone(s.inicial),cerrada_en:s.cerradaEn,cerrada_por:s.cerradaPor,arqueo:structuredClone(arqueo)},reserva:{entidad:ACTOR,entidad_id:sessionId,accion:'preparar',actor_username:ACTOR,detalle:{lote:context.lotePaquete,huella:hash(p),fuente:structuredClone(p)}}};
+ return {loteHijo,bindings,metadata,movimientoIds,accreditations:new Map([...packageSource.bankLinks].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,b])=>[JSON.parse(key)[1],structuredClone(b)])),annulments:new Map([...packageSource.annulments].filter(([key])=>JSON.parse(key)[0]===context.historiaClave).map(([key,m])=>[JSON.parse(key)[1],structuredClone(m)])),targets:p.historias.map(h=>({identity:structuredClone(h.fuente.pasajero),document:historicalDocument(h.fuente.pasajero,h.fuente.formato)})),childBatches:p.historias.map(h=>'hc_'+hash([context.lotePaquete,h.clave]).slice(0,40)).sort(),sesion:{id:sessionId,abierta_en:s.abiertaEn,abierta_por:s.abiertaPor,inicial:structuredClone(s.inicial),cerrada_en:s.cerradaEn,cerrada_por:s.cerradaPor,arqueo:structuredClone(arqueo)},reserva:{entidad:ACTOR,entidad_id:sessionId,accion:'preparar',actor_username:ACTOR,detalle:{lote:context.lotePaquete,huella:hash(p),fuente:structuredClone(p)}}};
 }
 async function lockHistoricalCashContext(client,prepared){
  await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':lote:'+prepared.metadata.lote_paquete]);
  // Todos los lotes hijos antes de cualquier pasajero: compatible con standalone.
  for(const lote of prepared.childBatches)await client.query('select pg_advisory_xact_lock(hashtext($1))',['importacion_revisiones_local:'+lote]);
  const ids=[];
- for(const t of prepared.targets){
-  const {rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id where c.codigo_contrato=$1 and pe.tipo_documento='DNI' and pe.numero_documento=$2 and p.grupo_id=$3 and p.viaje_id=$4 and c.grupo_id=p.grupo_id and c.viaje_id=p.viaje_id`,[t.contratoCodigo,t.dni,t.grupoId,t.viajeId]);
+ for(const target of prepared.targets){
+  const t=target.identity,document=target.document;
+  const {rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id where c.codigo_contrato=$1 and pe.tipo_documento=$5 and pe.numero_documento=$2 and p.grupo_id=$3 and p.viaje_id=$4 and c.grupo_id=p.grupo_id and c.viaje_id=p.viaje_id`,[t.contratoCodigo,document.numero,t.grupoId,t.viajeId,document.tipo]);
   if(rows.length!==1)throw fail();ids.push(rows[0].id);
  }
  if(new Set(ids).size!==ids.length)throw fail();
@@ -70,7 +72,7 @@ async function verifyHistoricalCashMaterialization(client,prepared,{complete=fal
   else if(m.tipo==='devolucion')expectedRefunds.set(m.solicitudId.toLowerCase(),{solicitud_id:m.solicitudId.toLowerCase(),sesion_id:prepared.sesion.id,monto_centavos:m.montoCentavos,medio:m.medio,referencia:m.referencia,actor:ACTOR,creado_micros:created});
   else if(m.tipo==='cobro'){
    let passenger=null,actor=ACTOR;
-   if(m.vinculo.unidad==='estudiantil'){const link=links.get(m.clave),h=histories.get(link.historiaClave),i=h.pasajero;const {rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id where pe.tipo_documento='DNI' and pe.numero_documento=$1 and c.codigo_contrato=$2 and p.grupo_id=$3 and p.viaje_id=$4`,[i.dni,i.contratoCodigo,i.grupoId,i.viajeId]);if(rows.length!==1)throw fail();passenger=rows[0].id;actor='importacion_revisiones_local';if(applied.has(link.historiaClave))required.add(id);}
+   if(m.vinculo.unidad==='estudiantil'){const link=links.get(m.clave),h=histories.get(link.historiaClave),i=h.pasajero,document=historicalDocument(i,h.formato);const {rows}=await client.query(`select p.id from pasajeros p join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id where pe.tipo_documento=$5 and pe.numero_documento=$1 and c.codigo_contrato=$2 and p.grupo_id=$3 and p.viaje_id=$4`,[document.numero,i.contratoCodigo,i.grupoId,i.viajeId,document.tipo]);if(rows.length!==1)throw fail();passenger=rows[0].id;actor='importacion_revisiones_local';if(applied.has(link.historiaClave))required.add(id);}
    const tourism=m.vinculo.unidad==='turismo',cancel=source.turno.movimientos.find(e=>['anulacion','correccion'].includes(e.tipo)&&e.pagoClave===m.clave);
    expectedPayments.set(id,{row:{id,pasajero_id:passenger,fecha:m.fecha,monto_centavos:m.montoArsCentavos,moneda:'ARS',medio:m.medio,concepto:m.concepto,referencia:m.referencia,estado:'confirmado',actor_username:actor,anulado_por:null,motivo_anulacion:null,creado_micros:created,caja_sesion_id:prepared.sesion.id,moneda_recibida:m.conversion?.moneda??null,recibido_centavos:m.conversion?.recibidoCentavos??null,cotizacion_micros:m.conversion?.cotizacionMicros??null,paquete_turismo_id:tourism?(m.vinculo.paqueteId?.toLowerCase()??null):null,paquete_turismo:tourism?m.vinculo.paquete:null,cliente_turismo:tourism?m.vinculo.cliente:null,tipo_cobro_turismo:tourism?m.vinculo.tipoCobro:null},cancel});
    if(cancel?.tipo==='correccion')expectedCorrections.set(id,{pago_id:id,actor,motivo:cancel.motivo,creada_micros:String(BigInt(Date.parse(cancel.registradoEn))*1000n)});
