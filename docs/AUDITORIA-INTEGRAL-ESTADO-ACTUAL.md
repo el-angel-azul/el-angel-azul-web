@@ -9,15 +9,16 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La entrega local vigente 472dfef integra los cambios compatibles posteriores
-al origen 1190160 hasta 83acc17, además de los importadores de revisiones y
-contratos de la etapa anterior. La simulación grupal no registra recargos;
-se conservan centavos exactos, notas recuperables, cierres y logística.
-Demo: http://localhost:52441/admin/, acceso local libre y datos ficticios.
-Chrome 36/36 y administrador 87/87 en repetición final; general final:
-540 casos, 530 aprobados y 10 condicionales. PostgreSQL temporal verificó
-Finanzas/Caja y upgrade/restauración. Evidencia en la decimotercera etapa. Migraciones 0001–0077 sin cambios,
-ninguna aplicación remota. Las otras copias permanecen intactas.
+La entrega local vigente es 1ff3cd4: numeraciones explícitas, acreditaciones
+ARS entre revisiones y firmas PNG externas en paquetes v2 compatibles con v1,
+además de la integración anterior de 83acc17. No habilita series ni recargos.
+Demo: http://localhost:58963/admin/, libre y con datos ficticios.
+General final:563 casos, 550 aprobados y 13 condicionales omitidos; cero fallos.
+Chrome 38/38 y seis suites afectadas repetidas después del arreglo final de
+metadata. La tanda con flag PG aprobó 19/19, de los cuales ocho casos usan
+PostgreSQL nativo y once conservan fixtures PGlite. Evidencia y límites en
+la decimocuarta etapa. Migraciones 0001–0077 sin cambios y ninguna aplicación
+remota. Fuentes y demos anteriores permanecen intactas.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la
 evidencia acumulada, en [el seguimiento](#seguimiento-de-finalización).
@@ -2173,7 +2174,7 @@ del grupo ficticio. La copia fuente y su cambio documental sin commit siguen
 intactos. Inventario: [INTEGRACION-ORIGEN-83ACC17.md](INTEGRACION-ORIGEN-83ACC17.md).
 
 Código de la demo 472dfef, http://localhost:52441/admin/, congelado en
-/private/tmp/eaa-demo-entrega-etapa 13. Las demos de etapas anteriores se
+/private/tmp/eaa-demo-entrega-etapa13. Las demos de etapas anteriores se
 conservan. El último agregado posterior solo amplía pruebas y un SQL de lectura;
 no modifica el comportamiento servido por esta demo.
 
@@ -2210,11 +2211,11 @@ Cambios integrados y comprobados:
 
 Verificación acumulada de esta integración:
 - General anterior al inventario y la guarda final:539 casos,528 aprobados,
-  11 condicionales,0 fallos. /private/tmp/eaa-etapa 13-check-final.log.
+  11 condicionales,0 fallos. /private/tmp/eaa-etapa13-check-final.log.
 - Chrome integrado:36/36suites, incluye mismo grupo hasta cierre del viaje,
   importaciones conPDF y portal. La suite adicional del administrador se
   repitió en raíz tras integrar sus aserciones:87/87.
-  Logs eaa-etapa 13-chrome-final.log y eaa-etapa 13-admin-final.log en /private/tmp.
+  Logs eaa-etapa13-chrome-final.log y eaa-etapa13-admin-final.log en /private/tmp.
 - Finanzas/Caja sobrePostgreSQL temporal,3/3; incluye consultas20+3,
   rehabilitación, concurrencia y rechazo de cierre con arqueo desactualizado.
   /private/tmp/eaa-dbbff4f-finanzas-postgres.log.
@@ -2226,8 +2227,8 @@ Verificación acumulada de esta integración:
 - Auditoría7/7 API y guarda de pendientes2/2; todas las comprobaciones nuevas
   usan datos ficticios. No se suman como requisitos nuevos.
 - Revisión visual de Regla/Operaciones a1440y390sin desbordamiento ni errores
-  de página. Capturas eaa-etapa 13-reglas-1440.png, eaa-etapa 13-reglas-390.png,
-  eaa-etapa 13-operaciones-1440.png y eaa-etapa 13-operaciones-390.png en /private/tmp.
+  de página. Capturas eaa-etapa13-reglas-1440.png, eaa-etapa13-reglas-390.png,
+  eaa-etapa13-operaciones-1440.png y eaa-etapa13-operaciones-390.png en /private/tmp.
 
 Inventario 0052–0077 adaptado en ded3680, no copiado con numeración antigua:
 0076 sigue siendo reenvíos idempotentes y0077 fechas de liquidación. SQL de
@@ -2249,11 +2250,122 @@ lo único restante sea configuración.
 
 
 Cierre de la tanda final integrada: **540 casos, 530 aprobados, 10 omitidos
-condicionales, cero fallos**. Log /private/tmp/eaa-etapa 13-check-cierre.log.
+condicionales, cero fallos**. Log /private/tmp/eaa-etapa13-check-cierre.log.
 Upgrade/restauración repetidos en raíz con PostgreSQL temporal: **2/2**,
-/private/tmp/eaa-etapa 13-restauracion-postgres.log. Los dos casos también
+/private/tmp/eaa-etapa13-restauracion-postgres.log. Los dos casos también
 pasaron en PGlite dentro de la general; el upgrade ya no se omite por defecto.
 La batería Chrome integrada mantiene 36/36 y la suite del administrador se
 repitió después con 87/87. No se repitió la batería completa por cambios
 posteriores exclusivamente en pruebas/documentación. Los otros condicionales
 conservan su evidencia PG anterior, sin afirmar que todos se repitieron ahora.
+
+
+### Decimocuarta etapa: números explícitos, acreditaciones y firmas privadas
+
+Se amplía el ensayo local; todas las escrituras ocurren en copias nuevas con
+datos ficticios. No hay cambios en main, producción ni migraciones 0001–0077.
+Las 251 filas conservan sus estados:210 verificadas,36 parciales y5 faltantes.
+
+Numeraciones Q04/Q06:
+- Helper JSON independiente con origen, identidad y números explícitos. El
+  cliente se vincula a un pasajero existente; el contrato individual exige
+  una ficha aprobada por el flujo normal de la demo y vínculos coherentes.
+- Cliente y correlativo son strings canónicos positivos validados con BigInt,
+  hasta int64; no se deducen del DNI ni del sufijo. No se inicializan o
+  avanzan series. Si una serie existe, una alta nueva no puede alcanzar su
+  siguiente número; si falta, sigue ausente y queda informada en el resumen.
+- Autor y fecha de un individual nuevo vienen explícitos. Si ya existía,
+  conserva su metadata real: la fuente declarada se archiva por separado y
+  no se afirma equivalencia documental. Nombres corregidos posteriormente
+  no rompen replay; sí lo hacen IDs, número, ficha, actor o fecha alterados.
+- La revisión nativa reprodujo dos deadlocks 40P01 contra assign/review
+  normales. Se corrigió tomando todas las referencias del lote antes de
+  clientes/contadores, en el orden de aprobación normal. Un fallo tardío
+  revierte el lote y conserva el trabajo anterior de la transacción caller.
+- API y cuarto modo de Importaciones generan una copia descargable. Admin,
+  mismo origen, schema y objetos completos, fuente de 8 MiB, copia de 16 MiB y cuerpo de 28 MiB.
+  La auditoría comparte el filtro de lotes y solo muestra contadores; no
+  devuelve números, documentos, operador ni origen privados.
+
+Acreditaciones Q09:
+- Nuevo evento cronológico ARS con pago, cuenta, extracto, fecha de banco,
+  registro UTC, operador y procedencia explícitos. Puede existir entre dos
+  revisiones; exige transferencia previa vigente y monto completo exacto.
+- Acreditar después de anular se rechaza; anular después conserva el extracto
+  con efecto financiero cero del cobro. Un extracto ajeno duplicado revierte
+  toda la reconstrucción, sin eliminar el registro anterior.
+- Manifest y replay cotejan todas las conciliaciones. Las fuentes antiguas
+  conservan su hash/resumen anterior, pero no admiten acreditaciones que no
+  figuren en su historia. Caja actual y turnos permanecen intactos.
+- CLI existente y panel reutilizan el helper; el resumen muestra contador de
+  acreditaciones. El detalle de Atención conserva la fecha bancaria. El
+  comprobante PDF actual no imprime cuenta/extracto/fecha de acreditación;
+  no se afirma esa cobertura.
+
+Firmas Q15:
+- Bundle v2 incorpora el bucket ficticio fichas, PNG, MIME, tamaño y SHA-256
+  comprobables. Mantiene lectura v1 y firmas inline sin cambiar referencias.
+  No certifica autenticidad contra originales externos no aportados.
+- Cada referencia externa exige firma_bucket=fichas antes de deduplicar:
+  fila con bucket ausente o contradictorio se rechaza también si otra ficha
+  comparte el mismo path. No se normalizan metadatos ni se omiten firmas.
+- Un lector por instancia de servidor sirve PNG/PDF a admin y familia propia
+  desde memoria, sin fallback REST. El segundo servidor con otro almacén no
+  obtiene el objeto del primero. La restauración abre otra demo sin seed ni
+  migrate, con la misma firma y documento; fuentes/copia originales intactas.
+- Metadata de firma opt-in solo para preparación de PNG/PDF. Las filas del
+  panel/Sheets y sus versiones no cambian; se elimina metadata antes del
+  PDF/envelope de correo. Correo sigue apagado; la preparación ficticia no
+  envía nada. Los documentos antiguos incompletos siguen rechazados.
+
+Trazabilidad: fixture4bfa4c4→251ebd4; helper57cc320→302fd73 y fixe03f489→
+bc60950. Finanzas6a99e1c→53e6e45. Root integra API/UI/pruebasca509bd.
+Administraciónade11ac/6a00d95/5f4ce5c→80cf3eb/746f21a/e8f45e0;
+bucket36b1cbd→ec3133c y runtime a9b1741→616760c. AclaracionesUI1ff3cd4.
+Las worktrees de cada agente y la demo previa permanecen intactas.
+
+Evidencia previa al último endurecimiento de metadata:
+- General: 561 casos, 548 aprobados, 13 condicionales y cero fallos, log
+  /private/tmp/eaa-etapa14-check.log. Chrome 38/38, eaa-etapa14-chrome.log.
+- Tanda con flag PG: 19/19, /private/tmp/eaa-etapa14-postgres.log. Incluye ocho
+  casos con PostgreSQL nativo (tres de numeración, cinco de revisiones) y
+  once fixtures base PGlite; no se presenta todo el agregado como nativo.
+- Cuatro de los trece condicionales de la general se ejecutaron en esa tanda;
+  los otros nueve conservan evidencia nativa anterior, no repetida aquí.
+- Antes del fix de locks: seis de ocho casos y dos 40P01 reales en
+  /private/tmp/eaa-identifiers-deadlock-before.log; después ocho de ocho en
+  /private/tmp/eaa-identifiers-deadlock-after.log (copia del agente).
+- API en raíz: numeraciones/contratos 6/6 y revisiones 4/4; auditoría 8/8. Logs
+  eaa-etapa14-numeraciones-api.log, eaa-etapa14-revisiones-api.log y
+  eaa-etapa14-audit.log en /private/tmp. Son subconjuntos de la general.
+- El cierre de la tanda posterior a los fixes de metadata se registra abajo.
+
+No se cierran Q04/Q06/Q09/Q15 por ensayos ficticios: faltan correspondencias,
+fuentes completas y aceptación de originales. La divisa histórica requiere
+el turno original completo, con todos los movimientos y arqueos; no se
+crea una sesión inventada ni se relaja el esquema para cargar un cobro aislado.
+Sigue pendiente diagnóstico JSON por posición/campo sin PII (Q14), además de
+reglas comerciales y los demás elementos del mapa de prerrequisitos.
+
+
+Cierre de etapa 14: **563 casos, 550 aprobados, 13 condicionales omitidos, cero fallos**;
+/private/tmp/eaa-etapa14-check-final.log. Los trece condicionales se distinguen
+de los casos ejecutados con flag PG: 19/19, con ocho casos nativos y once
+fixtures PGlite. Cuatro de los omitidos generales tienen cobertura nativa de
+esta tanda; los nueve restantes conservan su evidencia anterior.
+
+Chrome completo antes del fix de bucket: 38/38 suites. Tras el fix final de
+bucket/DTO y las aclaraciones, se repitieron firmas, bundle, importaciones,
+numeraciones, revisiones y portal: 6/6. Logs /private/tmp/eaa-etapa14-chrome.log
+y /private/tmp/eaa-etapa14-chrome-final.log. No se presenta todo el agregado
+anterior como repetido tras cambios que solo afectaron esas seis suites.
+Pruebas de regresión del agente:27 HTTP y 8 reenvíos, más 11 bundle antes de
+ensamblar; los casos nuevos de metadata también están en la general final.
+
+Código 1ff3cd4, demo congelada en /private/tmp/eaa-demo-entrega-etapa14,
+http://localhost:58963/admin/. Revisión visual a 1440/390 píxeles sin
+desbordamiento ni errores de página; capturas /private/tmp/eaa-etapa14-importaciones-1440.png
+y /private/tmp/eaa-etapa14-importaciones-390.png. Se conservan las demos
+anteriores, incluida 52441. No producción, datos reales, migraciones nuevas,
+correos, recargos, pushes ni merges a main. La auditoría sigue abierta con
+251 requisitos originales y 41 pendientes; no se declara completo el sistema.

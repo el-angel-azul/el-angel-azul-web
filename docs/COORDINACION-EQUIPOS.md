@@ -673,3 +673,23 @@ Finanzascda46f3/d399de4→3567da3/5752212: inventario40 archivos. Históricos
 La demo 472dfef se conserva congelada; los últimos cambios solo son pruebas/docs.
 Cada fuente/worktree anterior permanece intacta. Sin push ni merge a main,
 secretos, producción o recargos activados. Mantener251 filas y los41 pendientes.
+
+
+### Decimocuarta etapa: numeración, acreditación y firmas externas
+
+Históricos reserva solo helper/tests/fixture nuevos de numeraciones en
+agustin/identificadores-local. Root integra 251ebd4/302fd73/bc60950, con prueba
+PG del orden de locks frente a assign y review normales. Finanzas reserva
+historical-revisions.js y su test en agustin/revisiones-acreditacion-local;
+6a99e1c integrado 53e6e45. Root reserva local-historical-import, endpoints
+importaciones de server, UI histórica/auditoría y pruebasAPI/Chrome nuevas.
+La conexión completa queda en ca509bd.
+
+Administración trabaja bundle/storage y reader local por servidor en
+agustin/firmas-locales: ade11ac/6a00d95/5f4ce5c integrados 80cf3eb/746f21a/e8f45e0.
+Server se integra por hunk separado, sin reemplazo del endpoint numérico.
+Crossreview de Históricos encuentra bucket omitido:36b1cbd→ec3133c y
+runtime a9b1741→616760c, con db metadata opt-in sin alterar DTO/versiones.
+Root 1ff3cd4 aclara alcance documental en la UI. Ningún agente escribe la
+rama del otro; fuentes y demos previas quedan intactas. Sin producción,
+main, nuevas migraciones, correos, recargos ni datos reales.

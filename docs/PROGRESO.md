@@ -2760,3 +2760,5 @@ Duodécima etapa: revisiones y contratos históricos JSON disponibles desde el p
 Decimotercera etapa: adaptado el código compatible del origen 83acc17 por deltas, sin reemplazar fuentes. Simulación grupal solo lectura, precisión monetaria, consultas por lote, cierres/logística, listas históricas autorizadas y lector reforzado. Chrome 36/36 y administrador 87/87; inventario 0052–0077 sobre91 objetos verificado en bases ficticias. Demo 52441. Detalles y límites en PROGRESO-CODEX.md; siguen251 requisitos/41 pendientes, sin producción.
 
 Cierre integrado de etapa 13: 540 casos, 530 aprobados, 10 condicionales; Chrome 36/36 y administrador 87/87. Upgrade y restauración PG temporal2/2. Sin nuevas migraciones ni producción.
+
+Etapa 14: numeraciones explícitas, acreditaciones históricas ARS y firmas PNG externas en copias v2, sin consumir series ni tocar Caja actual. General: 563 casos, 550 aprobados, 13 condicionales; Chrome 38/38 y seis afectadas repetidas tras el arreglo final. Demo 1ff3cd4 http://localhost:58963/admin/. Siguen 251 requisitos y 41 pendientes; sin producción. Evidencia en PROGRESO-CODEX.md.

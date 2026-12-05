@@ -109,8 +109,8 @@ más administrador 87/87 repetido tras ampliar las aserciones. Runtime de la
 demo472dfef en http://localhost:52441/admin/. Fuente 83acc17 adaptada por bloques,
 sin reemplazar la copia original ni los cambios posteriores de la rama local.
 
-Logs en /private/tmp: eaa-etapa 13-check-cierre.log, eaa-etapa 13-chrome-final.log,
-eaa-etapa 13-admin-final.log y eaa-etapa 13-restauracion-postgres.log.
+Logs en /private/tmp: eaa-etapa13-check-cierre.log, eaa-etapa13-chrome-final.log,
+eaa-etapa13-admin-final.log y eaa-etapa13-restauracion-postgres.log.
 Finanzas/Caja PG temporal 3/3: eaa-dbbff4f-finanzas-postgres.log. Inventario
 0052–0077 de 91 objetos y 26 versiones; upgrade/restore PG 2/2 y PGlite 2/2.
 La etapa12 añadió panel JSON de revisiones/contratos; sus 12 casos de PG temporal
@@ -121,3 +121,26 @@ del cierre del mismo grupo. El inventario incluye pruebas negativas de drift,
 sin afirmar que comprueba toda la semántica de las migraciones. Los otros
 condicionales de PG conservan evidencia previa; no se afirma que todos se
 repitieron en esta tanda. No producción, fuentes reales aceptadas ni recargos.
+
+
+Cierre de etapa 14: **563 casos, 550 aprobados, 13 condicionales omitidos, cero fallos**;
+/private/tmp/eaa-etapa14-check-final.log. Los trece condicionales se distinguen
+de los casos ejecutados con flag PG: 19/19, con ocho casos nativos y once
+fixtures PGlite. Cuatro de los omitidos generales tienen cobertura nativa de
+esta tanda; los nueve restantes conservan su evidencia anterior.
+
+Chrome completo antes del fix de bucket: 38/38 suites. Tras el fix final de
+bucket/DTO y las aclaraciones, se repitieron firmas, bundle, importaciones,
+numeraciones, revisiones y portal: 6/6. Logs /private/tmp/eaa-etapa14-chrome.log
+y /private/tmp/eaa-etapa14-chrome-final.log. No se presenta todo el agregado
+anterior como repetido tras cambios que solo afectaron esas seis suites.
+Pruebas de regresión del agente:27 HTTP y 8 reenvíos, más 11 bundle antes de
+ensamblar; los casos nuevos de metadata también están en la general final.
+
+Código 1ff3cd4, demo congelada en /private/tmp/eaa-demo-entrega-etapa14,
+http://localhost:58963/admin/. Revisión visual a 1440/390 píxeles sin
+desbordamiento ni errores de página; capturas /private/tmp/eaa-etapa14-importaciones-1440.png
+y /private/tmp/eaa-etapa14-importaciones-390.png. Se conservan las demos
+anteriores, incluida 52441. No producción, datos reales, migraciones nuevas,
+correos, recargos, pushes ni merges a main. La auditoría sigue abierta con
+251 requisitos originales y 41 pendientes; no se declara completo el sistema.
