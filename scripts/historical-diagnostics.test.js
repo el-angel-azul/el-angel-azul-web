@@ -55,3 +55,18 @@ test('normalizar error SQL conserva posición segura sin copiar mensaje ni metad
   assert.equal(normalized.observaciones[0].celda,'condiciones');assert.equal(normalized.detail,undefined);
   assert.doesNotMatch(JSON.stringify(normalized),/SQL privado|Dato privado/);
 });
+
+test('at captura contexto al entrar aunque caller mute el mismo objeto durante dos awaits',async()=>{
+  const diagnostic=create('NUMERACIONES'),context={fila:1,celda:'numeroCliente',motivo:'conflicto',extra:'dato privado'};
+  let rejectFirst,rejectSecond;
+  const first=diagnostic.at(context,()=>new Promise((resolve,reject)=>{rejectFirst=reject;})).catch(error=>error);
+  context.fila=2;context.celda='individual.correlativo';context.motivo='referencias';
+  const second=diagnostic.at(context,()=>new Promise((resolve,reject)=>{rejectSecond=reject;})).catch(error=>error);
+  context.hoja='Dato privado';context.fila=999;context.celda='clave_privada';context.motivo='SQL privado';
+  rejectSecond(fail());rejectFirst(fail());const [one,two]=await Promise.all([first,second]);
+  assert.deepEqual(one.observaciones,[{hoja:'NUMERACIONES',fila:1,celda:'numeroCliente',
+    motivo:'Este dato entra en conflicto con otro registro o con la historia existente.'}]);
+  assert.deepEqual(two.observaciones,[{hoja:'NUMERACIONES',fila:2,celda:'individual.correlativo',
+    motivo:'La referencia no coincide con un registro válido de la copia.'}]);
+  assert.doesNotMatch(JSON.stringify([one.observaciones,two.observaciones]),/privado|999|extra|SQL/);
+});

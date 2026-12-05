@@ -50,10 +50,16 @@ function createHistoricalDiagnostics(defaultSheet) {
     error.observaciones=[observation];return error;
   }
   function at(context,operation) {
+    // Capturar solo escalares públicos antes del primer await: un caller puede
+    // reutilizar y modificar su objeto de contexto para la siguiente fila.
+    const {hoja:requestedSheet,fila,celda,motivo}=context||{};
+    const captured={hoja:sheets.has(requestedSheet)?requestedSheet:hoja,celda:cell(celda),
+      motivo:Object.hasOwn(reasons,motivo)?motivo:'validacion'};
+    if(Number.isInteger(fila)&&fila>=1&&fila<=2000)captured.fila=fila;
     try {
       const result=operation();
-      return result&&typeof result.then==='function'?Promise.resolve(result).catch(error=>{throw annotate(error,context);}):result;
-    }catch(error){throw annotate(error,context);}
+      return result&&typeof result.then==='function'?Promise.resolve(result).catch(error=>{throw annotate(error,captured);}):result;
+    }catch(error){throw annotate(error,captured);}
   }
   function copy(error,previous,context={}) {
     const safe=safeHistoricalObservations(previous?.observaciones);
