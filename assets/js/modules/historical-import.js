@@ -15,6 +15,18 @@ function base64(bytes) {
   return btoa(text);
 }
 
+function transportCell(cell,date1904) {
+  const value={t:cell.t||'s'};
+  for(const key of ['v','w','f','F']) if(cell[key]!==undefined) value[key]=cell[key] instanceof Date?cell[key].toISOString():cell[key];
+  if(cell.t==='n'&&cell.z&&XLSX.SSF.is_date(cell.z)) {
+    const date=XLSX.SSF.parse_date_code(cell.v,{date1904});
+    if(!date) throw new Error('La planilla contiene una fecha de Excel inválida. Revisá las fechas antes de ensayar.');
+    value.t='d';
+    value.v=String(date.y).padStart(4,'0')+'-'+String(date.m).padStart(2,'0')+'-'+String(date.d).padStart(2,'0')+'T00:00:00.000Z';
+  }
+  return value;
+}
+
 async function readSheets(files,limits) {
   if(!globalThis.XLSX) throw new Error('La herramienta de Excel no está disponible. Recargá la página y volvé a intentar.');
   if(!files.length||files.some(file=>file.size>limits.archivo)) throw new Error('Elegí un Excel o cuatro CSV de hasta 8 MiB por archivo.');
@@ -53,19 +65,32 @@ async function readSheets(files,limits) {
     for(const [address,cell] of Object.entries(sheet)) {
       if(address.startsWith('!')) continue;
       if(++count>limits.celdas) throw new Error('La planilla supera las 60.000 celdas del ensayo.');
-      const value={t:cell.t||'s'};
-      for(const key of ['v','w','f','F']) if(cell[key]!==undefined) value[key]=cell[key] instanceof Date?cell[key].toISOString():cell[key];
-      if(cell.t==='n'&&cell.z&&XLSX.SSF.is_date(cell.z)) {
-        const date=XLSX.SSF.parse_date_code(cell.v,{date1904});
-        if(!date) throw new Error('La planilla contiene una fecha de Excel inválida. Revisá las fechas antes de ensayar.');
-        value.t='d';
-        value.v=String(date.y).padStart(4,'0')+'-'+String(date.m).padStart(2,'0')+'-'+String(date.d).padStart(2,'0')+'T00:00:00.000Z';
-      }
+      const value=transportCell(cell,date1904);
       wire[name][address]=value;
     }
   }
   if(new TextEncoder().encode(JSON.stringify(wire)).length>limits.tablas) throw new Error('Los datos de la planilla superan los 4 MiB del ensayo.');
   return wire;
+}
+
+async function readGroupSheet(files,limits) {
+  if(!globalThis.XLSX)throw new Error('La herramienta de Excel no está disponible. Recargá la página.');
+  if(files.length!==1||!(/\.xlsx?$/i).test(files[0].name)||files[0].size>limits.archivo)throw new Error('Elegí una sola planilla XLS o XLSX de hasta 8 MiB.');
+  let workbook;try{workbook=XLSX.read(await files[0].arrayBuffer(),{type:'array',cellDates:false,cellText:true,cellNF:true});}catch{throw new Error('No pudimos leer el estado grupal. Revisá el archivo Excel.');}
+  const labels=['Contrato|Numero','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'];
+  const candidates=workbook.SheetNames.map(name=>{const sheet=workbook.Sheets[name];const rows=XLSX.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true}),header=rows[0]||[];return {sheet,header,filasNoVacias:rows.flatMap((row,index)=>row.some(value=>value!==null&&value!==undefined&&String(value).trim()!=='')?[index+1]:[])};})
+    .filter(({header})=>labels.every(label=>header.filter(value=>String(value).trim()===label).length===1));
+  if(candidates.length!==1)throw new Error('Elegí un Excel con una única hoja de estado de cuenta grupal.');
+  const {sheet,header,filasNoVacias}=candidates[0],columns=new Set(labels.map(label=>header.findIndex(value=>String(value).trim()===label)));
+  if(sheet['!ref']){const range=XLSX.utils.decode_range(sheet['!ref']);if(range.e.r>=limits.filas||range.e.c>=limits.columnas)throw new Error('La planilla supera el límite de filas o columnas del ensayo.');}
+  const celdas={};let count=0;const date1904=Boolean(workbook.Workbook?.WBProps?.date1904);
+  for(const [address,cell]of Object.entries(sheet)){
+    if(address.startsWith('!')||!columns.has(XLSX.utils.decode_cell(address).c))continue;
+    if(++count>limits.celdas)throw new Error('La planilla supera las 60.000 celdas del ensayo.');
+    celdas[address]=transportCell(cell,date1904);
+  }
+  if(new TextEncoder().encode(JSON.stringify(celdas)).length>limits.tablas)throw new Error('Los datos del estado grupal superan los 4 MiB permitidos.');
+  return {celdas,filasNoVacias};
 }
 
 async function readJSON(files,kind='historia') {
@@ -107,12 +132,14 @@ export async function mountHistoricalImport(root) {
     <div class="admin-payment-actions"><button type="button" class="admin-secondary-action" data-import-template>Descargar plantilla Excel</button>${config.paqueteCompleto?'<button type="button" class="admin-secondary-action" data-import-export>Descargar copia local con documentos</button>':''}<a class="admin-secondary-action" href="#/admin/configuracion?vista=auditoria&entidad=importaciones_locales&accion=aplicar">Ver lotes aplicados</a></div>
     <form data-import-form><fieldset ${config.disponible?'':'disabled'}>
       <div class="admin-account-form-grid">
-        ${config.revisiones||config.contratos||config.numeraciones||config.tutores?`<label>Tipo de importación<select name="tipo" aria-label="Tipo de importación"><option value="cuentas">Cuentas (Excel o CSV)</option>${config.revisiones?'<option value="revisiones">Revisiones (JSON)</option>':''}${config.contratos?'<option value="contrato">Contrato histórico (JSON)</option>':''}${config.numeraciones?'<option value="numeraciones">Numeraciones históricas (JSON)</option>':''}${config.tutores?'<option value="tutores">Solicitudes históricas de tutor (JSON)</option>':''}</select></label>`:''}
-        <label>Identificador de lote<input name="lote" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" placeholder="ensayo-local-01"></label>
+        ${config.revisiones||config.contratos||config.numeraciones||config.tutores||config.estadoGrupal?`<label>Tipo de importación<select name="tipo" aria-label="Tipo de importación"><option value="cuentas">Cuentas (Excel o CSV)</option>${config.revisiones?'<option value="revisiones">Revisiones (JSON)</option>':''}${config.contratos?'<option value="contrato">Contrato histórico (JSON)</option>':''}${config.numeraciones?'<option value="numeraciones">Numeraciones históricas (JSON)</option>':''}${config.tutores?'<option value="tutores">Solicitudes históricas de tutor (JSON)</option>':''}${config.estadoGrupal?'<option value="estado-grupal">Estado grupal al corte (Excel)</option>':''}</select></label>`:''}
+        <label data-import-lote-label>Identificador de lote<input name="lote" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" placeholder="ensayo-local-01"></label>
         <label><span data-import-source-label>Planilla histórica</span><input name="planilla" type="file" accept=".xlsx,.xls,.csv" multiple required></label>
-        <label>Copia PGlite opcional<input name="copia" type="file" accept=".gz,.tar.gz,.eaa-local.gz"></label>
+        <label><span data-import-copy-label>Copia PGlite opcional</span><input name="copia" type="file" accept=".gz,.tar.gz,.eaa-local.gz"></label>
+        <label data-import-group-fields hidden>Contrato grupal<input name="contratoCodigo" maxlength="20" pattern="[0-9]{1,20}" disabled></label>
+        <label data-import-group-fields hidden>Corte UTC<input name="corteUtc" placeholder="2024-03-01T11:00:00Z" disabled></label>
       </div><p data-import-source-help>Podés elegir un Excel o los cuatro CSV de la plantilla. Cada archivo admite hasta 8 MiB y la copia hasta 16 MiB.</p>
-      <p>Si dejás la copia vacía, se toma una instantánea de la demo local. Para reintentar, elegí la copia descargada y conservá el lote y el archivo de origen.</p>
+      <p data-import-fallback-help>Si dejás la copia vacía, se toma una instantánea de la demo local. Para reintentar, elegí la copia descargada y conservá el lote y el archivo de origen.</p>
       ${config.paqueteCompleto?'<p>El paquete .eaa-local.gz conserva la base, documentos y medios compatibles. Restauralo en una aplicación local compatible, sin sembrar datos. Una base .tar.gz sola no incluye archivos. Las firmas externas requieren su PNG y metadatos completos. Las fotos del sitio, enlaces HTTPS y videos externos conservan sus referencias; sus archivos no se respaldan.</p>':''}
       <p data-import-json-diagnostic-help hidden>En el diagnóstico JSON, la fila indica la posición del registro en su sección original, empezando desde 1. No es la línea del archivo, un DNI ni un número de cuota. Los índices entre corchetes empiezan desde 0. Si no aparece una fila, revisá el lote o la copia completos.</p>
       <div data-import-legacy><p>El contrato, grupo y viaje deben existir. Por defecto, el plan asignado y su calendario deben coincidir con la planilla.</p>
@@ -123,6 +150,7 @@ export async function mountHistoricalImport(root) {
       <p data-import-revisions-help hidden>La historia JSON requiere un pasajero existente sin historial financiero previo, sus revisiones consecutivas, cuotas, cobros y autorizaciones documentadas. Se ensaya en otra copia; no se generan identidades ni números comerciales.</p>
       <p data-import-identifiers-help hidden>La fuente debe indicar los números originales y pasajeros existentes sin ambigüedad. Para un contrato individual hace falta una ficha ya aprobada y coherente. El ensayo conserva las series; no genera correlativos, firmas ni fichas.</p>
       <p data-import-tutors-help hidden>La fuente informa el pasajero existente, los datos completos del tutor, su aceptación declarada y la procedencia original. Solo se crean solicitudes pendientes en otra copia. La aceptación declarada no verifica identidad ni concede acceso. Para vincular al responsable, revisá y verificá la solicitud por el circuito habitual después de restaurar la copia.</p>
+      <p data-import-group-help hidden>Elegí obligatoriamente una copia de origen e indicá el instante UTC del estado de cuenta. Se cotejan los cuatro importes con su historia, sin recargos automáticos. Este contraste solo consulta esa copia: no importa registros ni genera otra copia. El informe excluye nombres y números individuales.</p>
       <p data-import-contract-help hidden>El grupo y producto deben existir y coincidir con las fechas del contrato. El JSON incluye suscriptores, planes, servicios, condiciones y procedencia explícitos. La inscripción queda cerrada; este ensayo no registra una firma ni acredita el cotejo del PDF original.</p>
       <div class="admin-payment-actions"><button type="submit" class="admin-primary-action">Ensayar en una copia</button></div>
     </fieldset></form><p data-import-status role="status"></p><div data-import-results></div><section data-import-success hidden></section>`;
@@ -156,62 +184,74 @@ export async function mountHistoricalImport(root) {
   for(const [selected,other] of [['crearPasajeros','crearPlanesHistoricos'],['crearPlanesHistoricos','crearPasajeros']]) {
     form.elements[selected].addEventListener('change',()=>{if(form.elements[selected].checked) form.elements[other].checked=false;});
   }
-  const mode=()=>config.tutores&&form.elements.tipo?.value==='tutores'?'tutores':config.numeraciones&&form.elements.tipo?.value==='numeraciones'?'numeraciones':config.contratos&&form.elements.tipo?.value==='contrato'?'contrato':config.revisiones&&form.elements.tipo?.value==='revisiones'?'revisiones':'cuentas';
+  const mode=()=>config.estadoGrupal&&form.elements.tipo?.value==='estado-grupal'?'estado-grupal':config.tutores&&form.elements.tipo?.value==='tutores'?'tutores':config.numeraciones&&form.elements.tipo?.value==='numeraciones'?'numeraciones':config.contratos&&form.elements.tipo?.value==='contrato'?'contrato':config.revisiones&&form.elements.tipo?.value==='revisiones'?'revisiones':'cuentas';
   const sourceHelp=root.querySelector('[data-import-source-help]');
   const defaultHelp=sourceHelp.textContent;
   form.elements.tipo?.addEventListener('change',()=>{
-    const kind=mode(),json=kind!=='cuentas';
+    const kind=mode(),group=kind==='estado-grupal',json=kind!=='cuentas'&&!group;
     form.elements.planilla.value='';
-    form.elements.planilla.accept=json?'.json':'.xlsx,.xls,.csv';
-    form.elements.planilla.multiple=!json;
-    root.querySelector('[data-import-source-label]').textContent=kind==='tutores'?'Solicitudes históricas de tutor JSON':kind==='numeraciones'?'Numeraciones históricas JSON':kind==='contrato'?'Contrato histórico JSON':json?'Historia de revisiones JSON':'Planilla histórica';
-    sourceHelp.textContent=json?'Elegí un archivo JSON UTF-8 de hasta 8 MiB. La copia opcional admite hasta 16 MiB.':defaultHelp;
-    root.querySelector('[data-import-legacy]').hidden=json;
+    form.elements.planilla.accept=group?'.xlsx,.xls':json?'.json':'.xlsx,.xls,.csv';
+    form.elements.planilla.multiple=!json&&!group;
+    root.querySelector('[data-import-source-label]').textContent=group?'Estado de cuenta grupal Excel':kind==='tutores'?'Solicitudes históricas de tutor JSON':kind==='numeraciones'?'Numeraciones históricas JSON':kind==='contrato'?'Contrato histórico JSON':json?'Historia de revisiones JSON':'Planilla histórica';
+    sourceHelp.textContent=group?'Elegí un único XLS o XLSX de hasta 8 MiB y una copia de origen de hasta 16 MiB. La fecha no se toma del archivo.':json?'Elegí un archivo JSON UTF-8 de hasta 8 MiB. La copia opcional admite hasta 16 MiB.':defaultHelp;
+    root.querySelector('[data-import-legacy]').hidden=json||group;
     root.querySelector('[data-import-json-diagnostic-help]').hidden=!json;
     root.querySelector('[data-import-revisions-help]').hidden=kind!=='revisiones';
     root.querySelector('[data-import-contract-help]').hidden=kind!=='contrato';
     root.querySelector('[data-import-identifiers-help]').hidden=kind!=='numeraciones';
     root.querySelector('[data-import-tutors-help]').hidden=kind!=='tutores';
-    for(const field of ['crearPasajeros','crearPlanesHistoricos']) form.elements[field].disabled=json;
+    root.querySelector('[data-import-group-help]').hidden=!group;
+    root.querySelector('[data-import-lote-label]').hidden=group;form.elements.lote.disabled=group;
+    root.querySelector('[data-import-copy-label]').textContent=group?'Copia local de origen (obligatoria)':'Copia PGlite opcional';form.elements.copia.required=group;
+    root.querySelector('[data-import-fallback-help]').hidden=group;
+    for(const label of root.querySelectorAll('[data-import-group-fields]'))label.hidden=!group;
+    for(const field of ['contratoCodigo','corteUtc']){form.elements[field].disabled=!group;form.elements[field].required=group;}
+    form.querySelector('button[type=submit]').textContent=group?'Contrastar la copia al corte':'Ensayar en una copia';
+    for(const field of ['crearPasajeros','crearPlanesHistoricos']) form.elements[field].disabled=json||group;
   });
   let running=false;
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(running||!config.disponible||!active()) return;
-    running=true;results.replaceChildren();status.textContent=mode()==='cuentas'?'Preparando la planilla y la copia del ensayo…':'Preparando el JSON y la copia del ensayo…';
+    running=true;results.replaceChildren();status.textContent=mode()==='estado-grupal'?'Preparando el estado grupal y la copia de origen…':mode()==='cuentas'?'Preparando la planilla y la copia del ensayo…':'Preparando el JSON y la copia del ensayo…';
     const fieldset=form.querySelector('fieldset');
     const files=[...form.elements.planilla.files],backup=form.elements.copia.files[0],lote=form.elements.lote.value;
-    const kind=mode(),revisions=kind==='revisiones',contract=kind==='contrato',identifiers=kind==='numeraciones',tutors=kind==='tutores',json=kind!=='cuentas';
-    const crearPasajeros=!json&&form.elements.crearPasajeros.checked;
-    const crearPlanesHistoricos=!json&&form.elements.crearPlanesHistoricos.checked;
+    const kind=mode(),revisions=kind==='revisiones',contract=kind==='contrato',identifiers=kind==='numeraciones',tutors=kind==='tutores',group=kind==='estado-grupal',json=kind!=='cuentas'&&!group;
+    const crearPasajeros=!json&&!group&&form.elements.crearPasajeros.checked;
+    const crearPlanesHistoricos=!json&&!group&&form.elements.crearPlanesHistoricos.checked;
     fieldset.disabled=true;
     try {
-      const source=json?{[tutors?'tutores':identifiers?'numeraciones':contract?'contrato':'historia']:await readJSON(files,tutors?'tutores':identifiers?'numeraciones':contract?'contrato':'historia')}:{hojas:await readSheets(files,config.limites)};
+      if(group&&!backup)throw new Error('Elegí una copia de origen para el contraste.');
+      const source=group?{contratoCodigo:form.elements.contratoCodigo.value,corteUtc:form.elements.corteUtc.value,hoja:await readGroupSheet(files,config.limites)}:json?{[tutors?'tutores':identifiers?'numeraciones':contract?'contrato':'historia']:await readJSON(files,tutors?'tutores':identifiers?'numeraciones':contract?'contrato':'historia')}:{hojas:await readSheets(files,config.limites)};
       if(!active()) return;
       if(backup&&backup.size>config.limites.copia) throw new Error('La copia supera los 16 MiB permitidos.');
       const copyKey=backup?.name.endsWith('.eaa-local.gz')?'paqueteBase64':'copiaBase64';
-      const payload={lote,...source,...(crearPasajeros?{crearPasajeros:true}:{}),...(crearPlanesHistoricos?{crearPlanesHistoricos:true}:{}),...(backup?{[copyKey]:base64(new Uint8Array(await backup.arrayBuffer()))}:{})};
+      const payload={...(!group?{lote}:{}),...source,...(crearPasajeros?{crearPasajeros:true}:{}),...(crearPlanesHistoricos?{crearPlanesHistoricos:true}:{}),...(backup?{[copyKey]:base64(new Uint8Array(await backup.arrayBuffer()))}:{})};
       const body=JSON.stringify(payload);
       if(new TextEncoder().encode(body).length>28*1024*1024) {
         throw new Error('La fuente y la copia juntas superan los 28 MiB permitidos para el envío. Elegí una copia o fuente más pequeña.');
       }
       if(!active()) return;
-      status.textContent='Ensayando la aplicación y conciliando los resultados…';
-      const endpoint=tutors?'/api/admin/importaciones/local/tutores':identifiers?'/api/admin/importaciones/local/numeraciones':contract?'/api/admin/importaciones/local/contratos':revisions?'/api/admin/importaciones/local/revisiones':'/api/admin/importaciones/local/ensayar';
+      status.textContent=group?'Contrastando el estado grupal en la copia elegida…':'Ensayando la aplicación y conciliando los resultados…';
+      const endpoint=group?'/api/admin/importaciones/local/estado-grupal':tutors?'/api/admin/importaciones/local/tutores':identifiers?'/api/admin/importaciones/local/numeraciones':contract?'/api/admin/importaciones/local/contratos':revisions?'/api/admin/importaciones/local/revisiones':'/api/admin/importaciones/local/ensayar';
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body});
       if(!active()){discardResponse(response);return;}
       if(unauthorized(response)) return;
       const data=await response.json();
       if(!active()) return;
       const {copiaBase64,paqueteBase64,...diagnostic}=data;
-      status.textContent=data.ok?'El ensayo terminó y la conciliación coincide. Descargá la copia para revisarla.':data.error||(data.estado==='sin_datos'?'La planilla está vacía. Completá los registros antes de ensayar.':'La planilla tiene observaciones para revisar.');
+      status.textContent=group?(data.estado==='sin_diferencias_asof'?'El estado grupal coincide al corte indicado. No se modificó la copia.':data.estado==='no_determinable'?'No se pudo determinar el estado grupal al corte. Revisá el diagnóstico.':data.estado==='requiere_revision'?'El estado grupal tiene diferencias al corte. Revisá el diagnóstico.':data.error||'Revisá la planilla y la copia del contraste.'):data.ok?'El ensayo terminó y la conciliación coincide. Descargá la copia para revisarla.':data.error||(data.estado==='sin_datos'?'La planilla está vacía. Completá los registros antes de ensayar.':'La planilla tiene observaciones para revisar.');
       const diagnosticDownload=(container,label)=>{
         const button=document.createElement('button');
         button.type='button';button.className='admin-secondary-action';button.textContent=label;
         button.onclick=()=>{if(active())download(new Blob([JSON.stringify(diagnostic,null,2)+'\n'],{type:'application/json'}),'diagnostico-importacion.json');};
         container.append(button);
       };
-      if(data.ok&&(copiaBase64||paqueteBase64)) {
+      if(group){
+        const verified=value=>Number.isSafeInteger(value)&&value>=0?String(value):'Sin verificar';
+        results.innerHTML=`<h3>Diagnóstico del contraste al corte</h3><p>Corte UTC: ${escape(data.alcance?.corte_utc||form.elements.corteUtc.value)}</p><p>Coincidencias: ${verified(data.contraste?.coincidentes)} · Filas observadas: ${verified(data.contraste?.observados)} · Cuentas sin fila: ${verified(data.contraste?.omitidos_en_planilla)}</p><p>Se cotejan contratado, pagado, deuda firmada y vencido base. Sin recargos automáticos.</p>${(data.observaciones||[]).length?`<ul>${data.observaciones.slice(0,20).map(row=>`<li>${row.fila?'Fila '+escape(row.fila)+': ':''}${escape(row.motivo)}${row.campos?.length?' ('+escape(row.campos.join(', '))+')':''}</li>`).join('')}</ul>`:''}${data.cuentas_posteriores_al_corte?.length?`<p>Cuentas posteriores al corte: ${verified(data.cuentas_posteriores_al_corte.length)}. El diagnóstico conserva sus fechas sin asignarles saldos.</p>`:''}<p>La base abierta y la copia elegida siguen intactas. Este contraste no genera una nueva copia.</p><div class="admin-payment-actions"></div>`;
+        diagnosticDownload(results.querySelector('.admin-payment-actions'),'Descargar contraste JSON');
+      }else if(data.ok&&(copiaBase64||paqueteBase64)) {
         success.hidden=false;
         const verifiedCount=value=>Number.isSafeInteger(value)&&value>=0?String(value):'Sin verificar';
         const counters=tutors?[['Solicitudes creadas',data.solicitudes_creadas],['Solicitudes pendientes',data.pendientes],['Identidades verificadas',data.identidades_verificadas],['Vínculos creados',data.vinculos_creados],['Accesos creados',data.accesos_creados]]:identifiers?[['Clientes creados',data.clientes_creados],['Clientes existentes',data.clientes_existentes],['Contratos individuales creados',data.individuales_creados],['Contratos individuales existentes',data.individuales_existentes],['Series ausentes',data.series_ausentes]]:contract?[['Contratos',data.contratos],['Planes',data.planes],['Suscriptores',data.suscriptores]]:revisions?[['Revisiones',data.revisiones],['Cuotas',data.cuotas],['Cobros',data.cobros],['Autorizaciones',data.autorizaciones],...(Object.hasOwn(data,'acreditaciones')?[['Acreditaciones',data.acreditaciones]]:[])]:null;
