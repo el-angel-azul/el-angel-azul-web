@@ -1,6 +1,6 @@
 # Pendientes y prerrequisitos de la auditoría
 
-Corte local: demo 1ff3cd4, decimocuarta etapa; ver evidencia consolidada en la auditoría.
+Corte local: demo 8a3a1fd, decimoquinta etapa; ver evidencia consolidada en la auditoría.
 Este mapa conserva los 41 pendientes (36 parciales y cinco sin implementar)
 de la matriz original de 251 requisitos. No la reemplaza ni declara que
 lo pendiente sea únicamente configuración: identifica también circuitos
@@ -53,7 +53,7 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | Q-09 | Pagos históricos | PARCIAL | CLI y panel reconstruyen eventos ARS de cobro, acreditación bancaria original entre revisiones, anulación e imputación/arrastre, con procedencia y manifest completo. No toca Caja actual. | Cadena JSON integrada a CLI y panel con copias nuevas; falta aceptar fuentes. Divisas requieren reconstruir el turno original completo, incluidos movimientos de otras personas/unidades y arqueo; no se inventan turnos ni tasas ni se relaja el esquema. |
 | Q-10 | Saldos históricos | PARCIAL | Detalle de saldos se recalcula y contrasta; las filas de totales inconsistentes se señalan. | Conciliar movimientos y revisiones con respaldo aceptado; no reconstruir saldos asentando diferencias sin origen. |
 | Q-13 | Conciliación | PARCIAL | Cotejo por componente y por cuenta identifica diferencias sin modificar la fuente. | Resolver cada diferencia con expediente/recibo autorizado, aprobar la conciliación operativa y su alcance. |
-| Q-14 | Registro de errores | PARCIAL | Errores estructurados por hoja/fila/celda; no se sobrescriben fuente o informe. | Validar el diagnóstico y la recuperación con originales aceptados y estados históricos completos. |
+| Q-14 | Registro de errores | PARCIAL | Errores CSV y JSON por sección/fila/campo original, sin valores privados; CLI/API/panel descargan diagnósticos y conservan fuente, rollback y última copia válida. | Validar el diagnóstico y la recuperación con originales aceptados y estados históricos completos. |
 | Q-15 | Respaldo de información | PARCIAL | Paquete local restaura DB, PDF/documentos y catálogo compatibles, firma contractual, firmas inline y PNG externos explícitos en v2 (v1 compatible). El panel ensaya otra copia conservando archivos; servidor restaurado no siembra ni migra y exige esquema compatible. | Obtener respaldo operativo autorizado y cubrir objetos fuera del alcance local; documentos antiguos incompletos y referencias externas con objeto o metadata ausentes/contradictorios se rechazan, no se omiten. No acredita restauración real. |
 
 Los criterios para aceptar las reglas están en DECISIONES-PENDIENTES.md.

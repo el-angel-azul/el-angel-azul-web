@@ -350,7 +350,7 @@ Los identificadores se basan en la sección y posición de la matriz integral. L
 | Q-11 | Migración histórica | Validación de registros | Codex | COMPLETA Y VERIFICADA | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Comprobar validación de registros con datos ficticios y permisos del flujo | historical-preview.test.js; restauracion-local.test.js |
 | Q-12 | Migración histórica | Detección de duplicados | Codex | COMPLETA Y VERIFICADA | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Comprobar detección de duplicados con datos ficticios y permisos del flujo | historical-preview.test.js; restauracion-local.test.js |
 | Q-13 | Migración histórica | Conciliación | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Conciliación conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-preview.test.js; restauracion-local.test.js |
-| Q-14 | Migración histórica | Registro de errores | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Registro de errores conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-preview.test.js; restauracion-local.test.js |
+| Q-14 | Migración histórica | Registro de errores | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Configuración → Importaciones, API local y CLI · scripts/helpers/historical-diagnostics.js; scripts/previsualizar-historicos.js | Registro de errores conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-diagnostics.test.js; historical-diagnostics-transport.test.js; diagnosticos-local.e2e.js; historical-preview.test.js; restauracion-local.test.js Diagnóstico JSON por sección, posición original (fila desde 1) y campo permitido para numeraciones, contratos y revisiones. Los errores SQL señalan el registro sin atribuir un campo no demostrado. API, CLI e informe descargado conservan las posiciones sin valores privados; un fallo tardío revierte el lote y mantiene la última copia válida. Pruebas: historical-diagnostics.test.js, historical-diagnostics-transport.test.js, local-identifiers-api.test.js, local-contract-api.test.js, local-revisions-api.test.js, historical-revisions-cli.test.js y diagnosticos-local.e2e.js. La aceptación de originales sigue pendiente. |
 | Q-15 | Migración histórica | Respaldo de información | Codex | PARCIAL | P2 | 0001 · legacy_id_map; 0020 · numeracion_estudiantil | Sin panel unificado · scripts/previsualizar-historicos.js; import-padron-colegios.js | Respaldo de información conciliada con un archivo autorizado, sin duplicados y con registro de diferencias | historical-preview.test.js; restauracion-local.test.js |
 
 
@@ -693,3 +693,22 @@ runtime a9b1741→616760c, con db metadata opt-in sin alterar DTO/versiones.
 Root 1ff3cd4 aclara alcance documental en la UI. Ningún agente escribe la
 rama del otro; fuentes y demos previas quedan intactas. Sin producción,
 main, nuevas migraciones, correos, recargos ni datos reales.
+
+## Etapa 15 y tareas siguientes aisladas — 04/12
+
+Diagnósticos integrados en desarrollo hasta 8a3a1fd: común 10a2471→2a89c4a,
+numeraciones 9c3127c→a23aa54, revisiones 6e6df33→cdf935e,
+contratos e186d59→b94152e; correcciones de posición y async
+cf6e7d6/f3ff69d/4c32b12→ca38417/825eefb/c7993c1. API, CLI y panel
+consolidados por integración en 8a3a1fd. La matriz conserva sus 251 filas.
+
+| Agente | Copia aislada | Reserva actual |
+|---|---|---|
+| Administración | /private/tmp/eaa-config-sesion-local | admin-audit.js, historical-import.js y prueba nueva config-session-recovery; base 8a3a1fd. Integración no edita esos módulos durante el tramo |
+| Históricos | /private/tmp/eaa-tutores-historicos-local | nuevos historical-tutors.js y pruebas; solo solicitudes pendientes, sin vínculos ni acceso automáticos |
+| Finanzas | /private/tmp/eaa-caja-historica-local | validador puro historical-cash-session.js y pruebas; no importador ni escritura |
+| Integración | /private/tmp/eaa-paralelo-etapa2 | transporte, CLI, pruebas cruzadas, whitelist de diagnóstico y documentación; revisa antes de incorporar |
+
+No se reemplaza ninguna copia de Franco, fuente o demo anterior. Sin main,
+push, producción, datos reales ni reglas comerciales inventadas. La etapa 15 cerró con 571 pruebas aprobadas, 13 condicionales y Chrome 39/39.
+La etapa siguiente permanece aislada hasta revisar e integrar cada diff.

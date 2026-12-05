@@ -2118,3 +2118,58 @@ y /private/tmp/eaa-etapa14-importaciones-390.png. Se conservan las demos
 anteriores, incluida 52441. No producción, datos reales, migraciones nuevas,
 correos, recargos, pushes ni merges a main. La auditoría sigue abierta con
 251 requisitos originales y 41 pendientes; no se declara completo el sistema.
+
+
+## Etapa 15 — diagnóstico JSON verificable, 04/12/2026
+
+Código de la etapa 8a3a1fd; demo congelada independiente en
+/private/tmp/eaa-demo-entrega-etapa15, http://localhost:64070/admin/.
+No se reemplazaron fuentes, ramas de Franco ni demos previas.
+
+Numeraciones, contratos y revisiones conservan sección, posición original
+del registro (desde 1) y campo permitido. El índice de una cuota entre
+corchetes empieza desde 0 y no equivale a la línea física del JSON. El
+panel lo explica. Un error SQL señala registro cuando no demuestra qué
+campo falló. No aparecen nombres, documentos, contactos, valores del
+archivo ni texto SQL en los diagnósticos.
+
+Se corrigieron dos errores durante la revisión cruzada: una validación de
+totales podía conservar el campo de un crédito anterior; un contexto mutable
+podía cambiar de fila durante un await. Los errores globales y de replay no
+culpan a la última fila. Un validador compartido sin código propio mantiene
+su posición segura, status HTTP previo y mensaje genérico. CSV conserva
+su contrato anterior. No cambian fuentes, hashes ni manifests.
+
+API, CLI y descarga JSON comprobadas con fallos tardíos y rollback; la última
+copia exitosa permanece idéntica después de un rechazo. La CLI conserva
+permisos 0600 y el informe coincide con stdout. En escritorio y móvil no
+hay desbordamiento. Capturas revisadas en /private/tmp:
+eaa-etapa15-diagnostico-revisiones-390.png y las variantes por modo/ancho.
+
+Evidencia de la etapa:
+- General: 584 casos, 571 aprobados, 13 condicionales omitidos y cero fallos.
+  /private/tmp/eaa-etapa15-check-final.log. La primera ejecución sin permiso
+  de servidores locales quedó esperando; se detuvo solo esa tanda propia y
+  no se cuenta como aprobada.
+- Chrome: 39/39 suites completas; /private/tmp/eaa-etapa15-chrome.log.
+  Incluye el circuito del mismo grupo hasta el cierre. Diagnósticos dirigidos
+  1/1 suite con tres modos: eaa-etapa15-diagnosticos-chrome-registro.log.
+  El primer intento tuvo un error del test al contar el login como escritura
+  de importación; se corrigió la línea base después del login.
+- API final y transporte: 13/13; eaa-etapa15-api-final.log.
+  CLI y transporte de la tanda anterior: 8/8; eaa-etapa15-cli.log.
+- Tanda con flag PG: 30/30, mezcla pruebas PGlite con casos nativos de
+  concurrencia; eaa-etapa15-postgres.log. Contratos nativos por separado:
+  5/5 contando el contenedor y sus cuatro subpruebas;
+  eaa-etapa15-contratos-postgres.log. No se presenta todo el agregado como
+  ejecución nativa. Los demás condicionales conservan evidencia previa.
+- Auditoría íntegra: 2/2; eaa-etapa15-auditoria.log.
+
+251 requisitos originales: 210 verificados, 36 parciales y cinco faltantes.
+Q14 conserva estado parcial por aceptación de originales. No hubo nuevas
+migraciones, producción, servicios reales, correos, recargos, push ni main.
+
+Siguiente tramo aislado: recuperación de sesión en Auditoría/Importaciones,
+solicitudes históricas de tutor sin verificación automática y validación pura
+del arqueo de turnos completos. No se presentan como importación operativa
+terminada ni como funciones incluidas en esta demo congelada.
