@@ -901,6 +901,12 @@ function readGroupedStatement(workbook,xlsx,contract,{historico=false}={}) {
       fixedCell(sheet,xlsx,name,row,column,labels[field],{amount:field!=='number'});
     }
   }
+  // La fila 2 está reservada al resumen: un CI allí es detalle sin totales,
+  // nunca evidencia de un total que permita descartar silenciosamente al pasajero.
+  if(/^\d+-\d+$/.test(cellText(rows[1]?.[columns.number]))) {
+    throw new HistoricalInputError('La fila 2 contiene un contrato individual en el lugar reservado a los totales. Revisá la estructura de la planilla.',
+      {hoja:name,fila:2,columna:labels.number});
+  }
   const totals={contratado:0n,pagado:0n,deuda:0n,vencido:0n};
   const fields=Object.keys(totals);
   const readAmount=(field,value)=>{
