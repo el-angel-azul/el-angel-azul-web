@@ -783,8 +783,9 @@ continúan en nuevas copias; ningún cambio se incorpora sin revisión y pruebas
 | Históricos | Nueva copia desde 9a1a4b0 y core de identidad coordinado | 0078 reservada para identidad documental en fichas_tutor; ficha-validation solo fichaTutor; lib/db.js solo insert/list/saveFichasTutorAdmin; historical-identifiers/tutors y nuevas pruebas |
 | Raíz | agustin/paralelo-etapa2 | Revisión, integración, auditoría y demos congeladas; no editar archivos reservados mientras el agente trabaje |
 
-**0078 está solo reservada**, no integrada ni aplicada. El esquema de la
-entrega 18 continúa hasta 0077. La revisión de tutores reprodujo que comparar
+**0078 fue integrada solo en la etapa 19 en pruebas**, con preflight de
+identidades heredadas y sin aplicación remota. El esquema de la demo
+congelada 18 continúa hasta 0077. La revisión de tutores reprodujo que comparar
 solo número permite asociar otro tipo documental con el mismo número;
 el agente corrige y verifica en copia ficticia, sin datos reales. Los cambios
 V2 deben conservar fuentes, huellas, IDs y replay V1 sin reescribirlos.
