@@ -882,7 +882,7 @@ function templateWorkbook(xlsx) {
   return workbook;
 }
 
-function readGroupedStatement(workbook,xlsx,contract) {
+function readGroupedStatement(workbook,xlsx,contract,{historico=false}={}) {
   if(!/^\d{1,20}$/.test(contract)) throw new HistoricalInputError('Indicá un contrato grupal numérico.');
   const labels={
     number:'Contrato|Numero',contratado:'Contrato|Importe',pagado:'Montos|Pagos',
@@ -905,7 +905,7 @@ function readGroupedStatement(workbook,xlsx,contract) {
   const fields=Object.keys(totals);
   const readAmount=(field,value)=>{
     const normalized=cellText(value);
-    if(field!=='vencido'||!normalized.startsWith('-')) return cents(normalized);
+    if(!['deuda','vencido'].includes(field)||!normalized.startsWith('-')) return cents(normalized);
     const absolute=cents(normalized.slice(1));
     return absolute===null?null:-absolute;
   };
@@ -927,7 +927,7 @@ function readGroupedStatement(workbook,xlsx,contract) {
       observed.push({fila,motivo:'Falta un importe válido en el detalle.'});
       continue;
     }
-    if(amounts.contratado-amounts.pagado!==amounts.deuda||amounts.vencido>amounts.deuda) {
+    if(amounts.contratado-amounts.pagado!==amounts.deuda||(!historico&&amounts.vencido>(amounts.deuda>0n?amounts.deuda:0n))) {
       observed.push({fila,motivo:'Los importes de deuda o vencimiento no cuadran.'});
     }
     for(const field of fields) totals[field]+=amounts[field];
@@ -951,7 +951,73 @@ function previewGroupedStatement(workbook,xlsx,contract) {
   return readGroupedStatement(workbook,xlsx,contract).report;
 }
 
-async function contrastGroupedStatement({entries,report},contract,pool) {
+async function contrastGroupedStatementAt(parsed,contract,pool,corteUtc) {
+  const {entries,report}=parsed;
+  const alcance={modo:'historico_asof',corte_utc:corteUtc,campos_cotejados:['contratado','pagado','deuda','vencido'],campos_sin_cotejar:[],
+    motivo:'Deuda firmada y vencido base al instante UTC indicado; sin recargos automáticos. Las bajas requieren un detalle adicional.'};
+  const match={contrato:'sin_verificar',coincidentes:0,observados:0,omitidos_en_planilla:null};
+  const observations=[...report.observaciones],posteriores=[];let inconclusive=observations.length>0;
+  const client=await pool.connect();let opened=false;
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');opened=true;
+    const {rows:groups}=await client.query(`select c.id from contratos c join viajes v on v.id=c.viaje_id
+      where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[contract]);
+    match.contrato=groups.length===1?'encontrado':groups.length?'ambiguo':'ausente';
+    if(groups.length!==1)return {...report,estado:'no_determinable',contraste:match,alcance,observaciones:[...observations,{motivo:'No existe un único contrato grupal en la copia.'}]};
+    const snapshot=await require('./helpers/historical-account-as-of').readHistoricalContractAt(client,{contratoId:groups[0].id,corteUtc});
+    if(snapshot.estado==='cuentas_posteriores_al_corte'){inconclusive=true;observations.push({motivo:'No hay cuentas creadas al corte para cotejar los cuatro importes.'});}
+    const {rows:identities}=await client.query(`select a.id as cuenta_id,ci.numero,ci.contrato_id as individual_contrato_id,
+      ci.creado_at<=$2::timestamptz as individual_al_corte,
+      exists(select 1 from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id where f.id=ci.ficha_id and i.pasajero_id=a.pasajero_id
+        and i.contrato_id=a.contrato_id and i.grupo_id=c.grupo_id and i.viaje_id=c.viaje_id
+        and i.persona_id=(select persona_id from pasajeros where id=a.pasajero_id)
+        and f.estado_revision='aprobada' and i.estado not in ('cancelada','duplicada')) as vinculo_valido
+      from cuentas_pasajeros a join contratos c on c.id=a.contrato_id left join contratos_individuales ci on ci.pasajero_id=a.pasajero_id
+      where a.contrato_id=$1`,[groups[0].id,corteUtc]);
+    const byAccount=new Map(identities.map(row=>[row.cuenta_id,row])),byCode=new Map(),seen=new Set(entries.map(e=>e.code));
+    let missing=0;
+    for(const [index,account] of snapshot.cuentas.entries()) {
+      const identity=byAccount.get(account.cuenta.id),posicion=index+1;
+      if(account.estado==='cuenta_posterior_al_corte') {
+        posteriores.push({posicion,creada_utc:account.creada_utc});
+        if(identity?.numero&&seen.has(identity.numero)){inconclusive=true;observations.push({motivo:'La planilla incluye una cuenta creada después del corte.'});}
+        continue;
+      }
+      if(account.baja) {
+        inconclusive=true;
+        observations.push({motivo:'Una cuenta tiene una baja ejecutada al corte; los cuatro importes de la planilla no acreditan su liquidación.'});
+        continue;
+      }
+      if(!identity?.numero||identity.individual_contrato_id!==groups[0].id||!identity.individual_al_corte||!identity.vinculo_valido) {
+        observations.push({motivo:identity?.numero&&!identity.individual_al_corte?'El número individual de una cuenta fue registrado después del corte.':'Una cuenta carece de una correspondencia individual acreditada al corte.'});
+        inconclusive=true;missing++;continue;
+      }
+      if(byCode.has(identity.numero))throw Object.assign(new Error(),{code:'EAA_HISTORICAL_ASOF',reason:'identidad_ambigua'});
+      byCode.set(identity.numero,account);
+      if(!seen.has(identity.numero))missing++;
+    }
+    match.omitidos_en_planilla=missing;
+    if(missing){inconclusive=true;observations.push({motivo:'Hay cuentas existentes al corte sin una fila identificable en la planilla.'});}
+    for(const {fila,code,amounts} of entries) {
+      const account=byCode.get(code);
+      if(!account){inconclusive=true;match.observados++;observations.push({fila,motivo:'La fila no tiene una cuenta individual cotejable al corte.'});continue;}
+      const expected={contratado:account.cuenta.total_centavos,pagado:account.pagado_centavos,
+        deuda:String(BigInt(account.saldo_centavos)-BigInt(account.saldo_favor_centavos)),vencido:account.vencido_centavos};
+      const differences=Object.keys(expected).filter(field=>String(amounts[field])!==expected[field]);
+      if(differences.length){match.observados++;observations.push({fila,motivo:'Los importes difieren de la cuenta reconstruida al corte.',campos:differences});}
+      else match.coincidentes++;
+    }
+    return {...report,estado:inconclusive?'no_determinable':observations.length?'requiere_revision':'sin_diferencias_asof',contraste:match,alcance,
+      cuentas_posteriores_al_corte:posteriores,observaciones:observations};
+  }catch(error){
+    const reason=error.code==='EAA_HISTORICAL_ASOF'?error.reason:'evidencia_no_disponible';
+    return {...report,estado:'no_determinable',contraste:match,alcance,observaciones:[...observations,
+      {motivo:'No se pudo acreditar una historia financiera completa al corte.',codigo:reason}]};
+  }finally{if(opened)await client.query('ROLLBACK');client.release();}
+}
+
+async function contrastGroupedStatement({entries,report},contract,pool,{corteUtc}={}) {
+  if(corteUtc!==undefined)return contrastGroupedStatementAt({entries,report},contract,pool,corteUtc);
   const {rows:groups}=await pool.query(`select c.id from contratos c join viajes v on v.id=c.viaje_id
     where c.codigo_contrato=$1 and v.categoria in ('estudiantil','mixto')`,[contract]);
   const match={contrato:groups.length===1?'encontrado':groups.length?'ambiguo':'ausente',
@@ -964,7 +1030,7 @@ async function contrastGroupedStatement({entries,report},contract,pool) {
   match.omitidos_en_planilla=statement.cuentas_detalle.filter(row=>!missing.has(row.contrato_individual)).length;
   const observations=[...report.observaciones];
   const fields=[['contratado','total'],['pagado','pagado'],['deuda','pendiente']];
-  const alcance={campos_cotejados:fields.map(([source])=>source),campos_sin_cotejar:['vencido'],
+  const alcance={modo:'cuenta_actual_parcial',campos_cotejados:fields.map(([source])=>source),campos_sin_cotejar:['vencido'],
     motivo:'El vencido depende de la fecha de corte de la planilla y del historial de imputaciones a esa fecha.'};
   for(const {fila,code,amounts} of entries) {
     const account=accounts.get(code);
@@ -1004,6 +1070,9 @@ async function main(){
   const args=process.argv.slice(2);
   const outputIndex=args.indexOf('--informe');
   const output=outputIndex<0?null:args.splice(outputIndex,2)[1];
+  const cutCount=args.filter(arg=>arg==='--corte-utc').length;
+  const cutIndex=args.indexOf('--corte-utc');
+  const corteUtc=cutIndex<0?undefined:args.splice(cutIndex,2)[1];
   const fullIndex=args.indexOf('--contratos-completos');
   const contratosCompletos=fullIndex>=0;
   if(contratosCompletos) args.splice(fullIndex,1);
@@ -1011,23 +1080,25 @@ async function main(){
   if(mode==='--estado-grupal') {
     if(!/\.xlsx?$/i.test(file)||!backup||
       (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
+      (cutCount&&(cutCount!==1||!corteUtc||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(corteUtc)||extra!=='--comparar-copia'))||
       (outputIndex>=0&&(!output||output.startsWith('--')))||!process.env.EAA_XLSX_PATH) {
-      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--comparar-copia copia.tar.gz] [--informe resultado.json]');
+      throw new Error('Uso: EAA_XLSX_PATH=/ruta/a/xlsx node scripts/previsualizar-historicos.js cuenta.xlsx --estado-grupal numero_grupal [--comparar-copia copia.tar.gz [--corte-utc instante_UTC]] [--informe resultado.json]');
     }
     const xlsx=require(process.env.EAA_XLSX_PATH);
-    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file,{cellDates:true}),xlsx,backup),output);
+    const parsed=diagnoseInput(()=>readGroupedStatement(xlsx.readFile(file,{cellDates:true}),xlsx,backup,{historico:corteUtc!==undefined}),output);
     let report=parsed.report;
-    if(extra&&parsed.entries.length) {
+    if(extra&&(parsed.entries.length||corteUtc!==undefined)) {
       require('./helpers/sin-secretos');
       const copia=new Blob([fs.readFileSync(args[4])]);
       const pool=await require('./helpers/pglite-pool').crearPoolLocal({copia});
-      try {report=await contrastGroupedStatement(parsed,backup,pool);}
+      try {report=await contrastGroupedStatement(parsed,backup,pool,{corteUtc});}
       finally {await pool.close();}
     }
     reportResult(report,output);
-    if(report.estado==='requiere_revision') process.exitCode=1;
+    if(['requiere_revision','no_determinable'].includes(report.estado)) process.exitCode=1;
     return;
   }
+  if(cutCount)throw new Error('--corte-utc requiere --estado-grupal y --comparar-copia.');
   if(mode==='--padron') {
     if(!file||path.extname(file).toLowerCase()!=='.csv'||!backup||
       (extra!==undefined&&(extra!=='--comparar-copia'||args.length!==5||!args[4]))||contratosCompletos||
@@ -1096,4 +1167,4 @@ if(require.main===module) main().catch(error=>{
 });
 
 module.exports={sourceDocumentType,passengerKey,sourceHistoricalPlan,preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
-  normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,templateWorkbook,previewRoster,contrastRoster,previewGroupedStatement};
+  normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,templateWorkbook,previewRoster,contrastRoster,previewGroupedStatement,readGroupedStatement,contrastGroupedStatement};
