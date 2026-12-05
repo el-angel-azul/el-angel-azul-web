@@ -41,36 +41,37 @@ function validateHistoricalRevisions(source) {
  const keys=new Set(),take=key=>{text(key,1,100);if(keys.has(key))throw failure('Los identificadores de origen deben ser únicos.');keys.add(key);};
  const events=[];
  for(const [index,revision] of source.revisiones.entries()) {
-  position={hoja:'REVISIONES',fila:index+1,celda:'numero',motivo:'validacion'};
-  exact(revision,['clave','numero','creadaEn','plan','autorizacion']);take(revision.clave);
+  position={hoja:'REVISIONES',fila:index+1,celda:'estructura',motivo:'validacion'};
+  exact(revision,['clave','numero','creadaEn','plan','autorizacion']);position.celda='clave';take(revision.clave);position.celda='numero';
   if(revision.numero!==index+1) throw failure('Las revisiones deben ser consecutivas desde uno.');
   position.celda='creadaEn';
   const time=instant(revision.creadaEn);if(index&&time<=instant(source.revisiones[index-1].creadaEn)) throw failure('Las revisiones requieren una cronología estricta.');
   position.celda='plan';
   exact(revision.plan,['nombre','version','moneda','total','condiciones','cuotas']);
-  text(revision.plan.nombre,2,180);text(revision.plan.condiciones,3,10000);
+  position.celda='plan.nombre';text(revision.plan.nombre,2,180);position.celda='plan.condiciones';text(revision.plan.condiciones,3,10000);position.celda='plan';
   if(!Number.isInteger(revision.plan.version)||revision.plan.version<1||revision.plan.version>2147483647||revision.plan.moneda!=='ARS'||!Array.isArray(revision.plan.cuotas)||revision.plan.cuotas.length<1||revision.plan.cuotas.length>24) throw failure('El plan necesita versión, moneda y cuotas explícitas válidas.');
   position.celda='plan.total';money(revision.plan.total);
   for(const [i,q]of revision.plan.cuotas.entries()) {
    position.celda=`plan.cuotas[${i}]`;
    exact(q,['numero','concepto','vencimiento','monto'],['segundoVencimiento','recargoSegundo']);
-   if(q.numero!==i+1)throw failure('Las cuotas deben ser consecutivas.');text(q.concepto,1,200);money(q.monto);
+   position.celda=`plan.cuotas[${i}].numero`;if(q.numero!==i+1)throw failure('Las cuotas deben ser consecutivas.');position.celda=`plan.cuotas[${i}].concepto`;text(q.concepto,1,200);position.celda=`plan.cuotas[${i}].monto`;money(q.monto);
+   position.celda=`plan.cuotas[${i}]`;
    if(Object.hasOwn(q,'segundoVencimiento')!==Object.hasOwn(q,'recargoSegundo'))throw failure('El segundo vencimiento requiere fecha e importe explícitos.');
-   if(Object.hasOwn(q,'recargoSegundo'))money(q.recargoSegundo,true);
+   if(Object.hasOwn(q,'recargoSegundo')){position.celda=`plan.cuotas[${i}].recargoSegundo`;money(q.recargoSegundo,true);}
   }
   position.celda='plan';
   try {schedule(revision.plan,revision.plan.cuotas.length);}catch {throw failure('El calendario histórico no concilia con su plan.');}
   position.celda='autorizacion';
   if(index===0) {if(revision.autorizacion!==null)throw failure('La primera revisión no tiene autorización de refinanciación.');}
   else {
-   const a=revision.autorizacion;exact(a,['clave','motivo','solicitadaEn','solicitadaPor','autoridad','decision','decididaEn','decididaPor','aplicadaPor','fuente','referencia','pagosArrastrados','creditoPorCuota','totalCobrado','saldoAnterior','nuevoSaldo']);take(a.clave);
-   for(const k of ['motivo','decision'])text(a[k],3,2000);
-   for(const k of ['solicitadaPor','autoridad','decididaPor','aplicadaPor'])text(a[k],2,120);
-   text(a.fuente,2,200);text(a.referencia,2,1000);
+   const a=revision.autorizacion;exact(a,['clave','motivo','solicitadaEn','solicitadaPor','autoridad','decision','decididaEn','decididaPor','aplicadaPor','fuente','referencia','pagosArrastrados','creditoPorCuota','totalCobrado','saldoAnterior','nuevoSaldo']);position.celda='autorizacion.clave';take(a.clave);
+   for(const k of ['motivo','decision']){position.celda='autorizacion.'+k;text(a[k],3,2000);}
+   for(const k of ['solicitadaPor','autoridad','decididaPor','aplicadaPor']){position.celda='autorizacion.'+k;text(a[k],2,120);}
+   position.celda='autorizacion.fuente';text(a.fuente,2,200);position.celda='autorizacion.referencia';text(a.referencia,2,1000);position.celda='autorizacion';
    if(instant(a.solicitadaEn)<instant(source.revisiones[index-1].creadaEn)||instant(a.solicitadaEn)>instant(a.decididaEn)||instant(a.decididaEn)>time)throw failure('La solicitud, autorización y aplicación no están en orden.');
    if(!Array.isArray(a.pagosArrastrados)||new Set(a.pagosArrastrados).size!==a.pagosArrastrados.length||!Array.isArray(a.creditoPorCuota)||a.creditoPorCuota.length!==revision.plan.cuotas.length)throw failure('El arrastre necesita cobros y distribución completos.');
-   for(const [i,c]of a.creditoPorCuota.entries()) {position.celda=`autorizacion.creditoPorCuota[${i}].monto`;exact(c,['numero','monto']);if(c.numero!==i+1||money(c.monto,true)>money(revision.plan.cuotas[i].monto))throw failure('La distribución de crédito no corresponde al calendario.');}
-   money(a.totalCobrado,true);money(a.saldoAnterior,true);money(a.nuevoSaldo);
+   for(const [i,c]of a.creditoPorCuota.entries()) {position.celda=`autorizacion.creditoPorCuota[${i}]`;exact(c,['numero','monto']);position.celda=`autorizacion.creditoPorCuota[${i}].numero`;if(c.numero!==i+1)throw failure('La distribución de crédito no corresponde al calendario.');position.celda=`autorizacion.creditoPorCuota[${i}].monto`;if(money(c.monto,true)>money(revision.plan.cuotas[i].monto))throw failure('La distribución de crédito no corresponde al calendario.');}
+   position.celda='autorizacion.totalCobrado';money(a.totalCobrado,true);position.celda='autorizacion.saldoAnterior';money(a.saldoAnterior,true);position.celda='autorizacion.nuevoSaldo';money(a.nuevoSaldo);
   }
   events.push({time,tipo:'revision',value:revision,position:{hoja:'REVISIONES',fila:index+1,celda:'plan',motivo:'validacion'}});
  }
@@ -79,23 +80,23 @@ function validateHistoricalRevisions(source) {
   if(!movement||typeof movement!=='object'||Array.isArray(movement))throw failure('Movimiento histórico inválido.');
   const base=['tipo','clave','registradoEn','operadorOriginal'];
   if(movement.tipo==='cobro') {
-   exact(movement,[...base,'fecha','monto','medio','concepto','referencia','acreditacion']);
+   position.celda='estructura';exact(movement,[...base,'fecha','monto','medio','concepto','referencia','acreditacion']);
    position.celda='monto';money(movement.monto);position.celda='concepto';text(movement.concepto,1,200);position.celda='referencia';text(movement.referencia,0,120);
    const invalidPayment=()=>failure('El cobro requiere medio y fecha válidos; solo transferencias pendientes explícitas.');
    position.celda='medio';if(!['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'].includes(movement.medio))throw invalidPayment();
    position.celda='acreditacion';if(movement.acreditacion!==(movement.medio==='transferencia'?'pendiente':null))throw invalidPayment();
    position.celda='fecha';if(!/^\d{4}-\d{2}-\d{2}$/.test(movement.fecha)||!Number.isFinite(Date.parse(movement.fecha))||new Date(movement.fecha).toISOString().slice(0,10)!==movement.fecha||movement.fecha.startsWith('0000'))throw invalidPayment();
   } else if(movement.tipo==='acreditacion') {
-   exact(movement,[...base,'pagoClave','cuenta','referenciaExtracto','fechaAcreditacion','moneda','monto','procedencia']);
-   text(movement.pagoClave,1,100);text(movement.cuenta,2,120);text(movement.referenciaExtracto,2,120);money(movement.monto);
-   exact(movement.procedencia,['fuente','referencia']);text(movement.procedencia.fuente,2,200);text(movement.procedencia.referencia,2,1000);
+   position.celda='estructura';exact(movement,[...base,'pagoClave','cuenta','referenciaExtracto','fechaAcreditacion','moneda','monto','procedencia']);
+   position.celda='pagoClave';text(movement.pagoClave,1,100);position.celda='cuenta';text(movement.cuenta,2,120);position.celda='referenciaExtracto';text(movement.referenciaExtracto,2,120);position.celda='monto';money(movement.monto);
+   position.celda='procedencia';exact(movement.procedencia,['fuente','referencia']);position.celda='procedencia.fuente';text(movement.procedencia.fuente,2,200);position.celda='procedencia.referencia';text(movement.procedencia.referencia,2,1000);
    position.celda='fechaAcreditacion';
    const date=movement.fechaAcreditacion;
    if(movement.moneda!=='ARS'||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000')||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw failure('La acreditación requiere moneda ARS y fecha original válidas.');
   } else if(movement.tipo==='imputacion') {
-   exact(movement,[...base,'pagoClave','revision','cuotaNumero','monto']);money(movement.monto);
+   position.celda='estructura';exact(movement,[...base,'pagoClave','revision','cuotaNumero','monto']);position.celda='monto';money(movement.monto);position.celda='referencias';
    if(!Number.isInteger(movement.revision)||!source.revisiones[movement.revision-1]||!Number.isInteger(movement.cuotaNumero)||!source.revisiones[movement.revision-1].plan.cuotas[movement.cuotaNumero-1]) throw failure('La imputación requiere revisión y cuota existentes.');
-  } else if(movement.tipo==='anulacion') {exact(movement,[...base,'pagoClave','motivo']);text(movement.motivo,3,500);}
+  } else if(movement.tipo==='anulacion') {position.celda='estructura';exact(movement,[...base,'pagoClave','motivo']);position.celda='motivo';text(movement.motivo,3,500);}
   else throw failure('Tipo de movimiento histórico no admitido.');
   position.celda='clave';take(movement.clave);position.celda='operadorOriginal';text(movement.operadorOriginal,2,120);position.celda='registradoEn';
   events.push({time:instant(movement.registradoEn),tipo:movement.tipo,value:movement,position:{hoja:'MOVIMIENTOS',fila:index+1,celda:'pagoClave',motivo:'referencias'}});
@@ -188,7 +189,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
     const data=schedule(m.plan,m.plan.cuotas.length),planId=planIds[m.numero-1],accountId=stableId(lote,'cuenta',m.clave);
     let requestId=null,credit=[];
     if(m.numero>1) {
-     position.celda='autorizacion.creditoPorCuota';position.motivo='conflicto';
+     position.celda='autorizacion';position.motivo='conflicto';
      const a=m.autorizacion;requestId=stableId(lote,'solicitud',a.clave);
      const confirmed=[...paid].filter(([,v])=>!v.anulado),totalPaid=confirmed.reduce((n,[,v])=>n+v.amount,0n);
      const supplied=[...a.pagosArrastrados].sort();

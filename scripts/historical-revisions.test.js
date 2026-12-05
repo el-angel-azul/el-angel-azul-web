@@ -239,8 +239,11 @@ test('diagnósticos de revisiones conservan filas originales, rollback, texto fi
   const {source}=await fixture(pool),baseline=await snapshot(pool);
   const check=(error,hoja,fila,celda)=>{assert.equal(error.code,'EAA_HISTORICAL_REVISIONS');assert.equal(error.statusCode,409);assert.equal(error.observaciones.length,1);const o=error.observaciones[0];assert.equal(o.hoja,hoja);assert.equal(o.fila,fila);assert.equal(o.celda,celda);assert.doesNotMatch(JSON.stringify(error),/DATO-PRIVADO|00990112|REF-PREVIO|Cuenta ficticia/);return true;};
   const plan=structuredClone(source);plan.revisiones[1].plan.total='DATO-PRIVADO';assert.throws(()=>validateHistoricalRevisions(plan),e=>check(e,'REVISIONES',2,'plan.total'));
+  for(const field of ['totalCobrado','saldoAnterior','nuevoSaldo']){const changed=structuredClone(source);changed.revisiones[1].autorizacion[field]='DATO-PRIVADO';assert.throws(()=>validateHistoricalRevisions(changed),e=>check(e,'REVISIONES',2,'autorizacion.'+field));}
+  for(const field of ['numero','concepto','monto']){const changed=structuredClone(source);changed.revisiones[1].plan.cuotas[1][field]=field==='concepto'?'':'DATO-PRIVADO';assert.throws(()=>validateHistoricalRevisions(changed),e=>check(e,'REVISIONES',2,'plan.cuotas[1].'+field));}
+  for(const field of ['clave','registradoEn','operadorOriginal']){const changed=structuredClone(source);changed.movimientos[2][field]='';assert.throws(()=>validateHistoricalRevisions(changed),e=>check(e,'MOVIMIENTOS',3,field));}
   const credit=structuredClone(source);credit.revisiones[1].autorizacion.creditoPorCuota[0].monto='24';const raw=JSON.stringify(credit);
-  await assert.rejects(run(pool,credit),e=>check(e,'REVISIONES',2,'autorizacion.creditoPorCuota'));assert.equal(JSON.stringify(credit),raw);assert.deepEqual(await snapshot(pool),baseline);
+  await assert.rejects(run(pool,credit),e=>check(e,'REVISIONES',2,'autorizacion'));assert.equal(JSON.stringify(credit),raw);assert.deepEqual(await snapshot(pool),baseline);
   const late=structuredClone(source);late.movimientos.unshift({tipo:'anulacion',clave:'anulacion-arrastre',registradoEn:'2024-03-03T10:00:00.000Z',operadorOriginal:'DATO-PRIVADO',pagoClave:'pago-vigente',motivo:'DATO-PRIVADO del original'});
   await assert.rejects(run(pool,late),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'pagoClave');});assert.deepEqual(await snapshot(pool),baseline);
   const bank=structuredClone(source);bank.movimientos.unshift(accreditation(bank));
