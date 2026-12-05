@@ -1,5 +1,5 @@
 // Solo estructura pública y posiciones del archivo; nunca valores de la fuente.
-const sheets=new Set(['NUMERACIONES','REVISIONES','MOVIMIENTOS','CONTRATO','PLANES','SUSCRIPTORES','COPIA']);
+const sheets=new Set(['NUMERACIONES','REVISIONES','MOVIMIENTOS','CONTRATO','PLANES','SUSCRIPTORES','TUTORES','COPIA']);
 const fields=new Set(`estructura replay referencias registro lote formato procedencia fuente referencia entradas pasajero revisiones movimientos
 contratoCodigo dni grupoId viajeId numeroCliente registradoEn operadorOriginal individual numero correlativo fichaId
 planAsignadoId clave creadaEn plan autorizacion nombre version moneda total condiciones cuotas concepto vencimiento monto
@@ -7,7 +7,8 @@ segundoVencimiento recargoSegundo motivo solicitadaEn solicitadaPor autoridad de
 pagosArrastrados creditoPorCuota totalCobrado saldoAnterior nuevoSaldo tipo fecha medio acreditacion pagoClave cuenta
 referenciaExtracto fechaAcreditacion cuotaNumero codigo fecha_creacion estado grupo_id viaje_id producto_id fecha_salida
 fecha_regreso revision_suscriptores suscriptores fecha_limite_pago inscripcion_abierta planes servicios telefono email activo
-archivos cronograma`.split(/\s+/));
+archivos cronograma solicitudes tutor apellido pasajeroNombre pasajeroApellido pasajeroNumeroDocumento
+tipoDocumento numeroDocumento cuilCuit celular parentesco aceptaCondiciones`.split(/\s+/));
 const reasons=Object.freeze({
   validacion:'Revisá la estructura y el dato explícito de este campo.',
   referencias:'La referencia no coincide con un registro válido de la copia.',

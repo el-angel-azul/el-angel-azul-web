@@ -70,3 +70,13 @@ test('at captura contexto al entrar aunque caller mute el mismo objeto durante d
     motivo:'La referencia no coincide con un registro válido de la copia.'}]);
   assert.doesNotMatch(JSON.stringify([one.observaciones,two.observaciones]),/privado|999|extra|SQL/);
 });
+
+test('diagnóstico de solicitudes de tutor admite solo nombres de campo, nunca identidad o contacto',()=>{
+ const d=create('TUTORES');
+ const e=d.annotate(fail(),{fila:2,celda:'tutor.numeroDocumento'});
+ assert.equal(e.observaciones[0].hoja,'TUTORES');assert.equal(e.observaciones[0].celda,'tutor.numeroDocumento');
+ assert.deepEqual(safeHistoricalObservations(e.observaciones),e.observaciones);
+ for(const celda of ['tutor.00999111','tutor.nombrePrivado','tutor.email@dominio.test']){
+  const x=d.annotate(fail(),{fila:2,celda});assert.equal(x.observaciones[0].celda,'estructura');
+ }
+});
