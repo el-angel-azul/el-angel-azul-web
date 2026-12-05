@@ -107,3 +107,13 @@ test('numeraciones y acreditaciones muestran solo contadores tipados, sin númer
  const invalid=await insert('importacion_numeracion_historica_local','aplicar',{lote:{dato:privateValue},resumen:{clientes_creados:privateValue,clientes_existentes:-1,individuales_creados:1.5,individuales_existentes:['1'],series_ausentes:'2'},fuente:privateValue});const malformed=await(await request('?registro='+invalid)).json();assert.equal(malformed.eventos[0].resumen,null);assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
  const credit=await insert('importacion_revisiones_local','aplicar',{lote:'con-acreditacion',resumen:{acreditaciones:1},procedencia:privateValue});const credited=await(await request('?registro='+credit)).json();assert.equal(credited.eventos[0].resumen,'Lote: con-acreditacion · Acreditaciones: 1');assert.doesNotMatch(JSON.stringify(credited),new RegExp(privateValue));
 });
+
+test('solicitudes históricas de tutor muestran solo contadores y no identifican a la familia',async()=>{
+ const id=await insert('importacion_tutores_historicos_local','aplicar',{lote:'tutores-ficticios',resumen:{solicitudes_creadas:2,pendientes:2,identidades_verificadas:0,vinculos_creados:0,accesos_creados:0,desconocido:privateValue},fuente:privateValue,snapshot:privateValue,huella:privateValue});
+ const data=await(await request('?entidad=importaciones_locales&accion=aplicar')).json();
+ const event=data.eventos.find(e=>e.entidad_id===id);assert.ok(event);
+ assert.equal(event.resumen,'Lote: tutores-ficticios · Solicitudes creadas: 2 · Pendientes: 2 · Identidades verificadas: 0 · Vínculos creados: 0 · Accesos creados: 0');
+ assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
+ const invalid=await insert('importacion_tutores_historicos_local','aplicar',{lote:{privado:privateValue},resumen:{solicitudes_creadas:privateValue,pendientes:-1,identidades_verificadas:1.5,vinculos_creados:['0'],accesos_creados:'0'},fuente:privateValue});
+ const malformed=await(await request('?registro='+invalid)).json();assert.equal(malformed.eventos[0].resumen,null);assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
+});
