@@ -91,7 +91,7 @@ async function run(){
     await closed.locator(':scope > summary').click();
     await closed.getByText(/Caja abierta el .* por agente4/).waitFor();
     const refundDate=new Date(shift.arqueo.devoluciones[0].creado_en).toLocaleString('es-AR',{
-      timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short'
+      timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
     });
     const refundRow=closed.getByRole('listitem').filter({hasText:'DEV-FICTICIA-01'});
     assert.ok((await refundRow.innerText()).endsWith('agente4 · '+refundDate));

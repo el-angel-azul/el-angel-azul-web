@@ -51,23 +51,34 @@ async function run(){
     await formPage.getByText(/Inscripción presencial/).waitFor();
     await formPage.getByRole('link',{name:'Completar mi ficha de adhesión'}).click();
     const form=formPage.locator('[data-ficha-adhesion-form]');
-    await form.locator('[name="planPagoId"]').first().check();
     const document='45996705';
     const data=fixture({documento:document});
-    for(const [name,value] of Object.entries(data)) {
-      if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones','planPagoId'].includes(name)||value===undefined) continue;
-      const field=form.locator(`[name="${name}"]`);
-      if(!await field.count()) continue;
-      if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
-      else await field.fill(String(value));
+    // La carga presencial es un asistente de cuatro pasos: cada uno muestra solo sus campos.
+    const fillVisibleStage=async()=>{
+      for(const [name,value] of Object.entries(data)) {
+        if(['pasajeroNacimiento','responsableNacimiento','firma','aceptaCondiciones','planPagoId'].includes(name)||value===undefined) continue;
+        const field=form.locator(`[name="${name}"]`);
+        if(!await field.count()||!await field.first().isVisible()) continue;
+        if(await field.evaluate(node=>node.tagName==='SELECT')) await field.selectOption(value);
+        else await field.fill(String(value));
+      }
+      for(const [name,value] of Object.entries({pasajeroNacimiento:'2015-03-14',responsableNacimiento:data.responsableNacimiento})) {
+        const group=form.locator(`[data-dob-group="${name}"]`);
+        if(!await group.isVisible()) continue;
+        const [year,month,day]=value.split('-');
+        await group.locator('[data-dob-day]').fill(day);
+        await group.locator('[data-dob-month]').fill(month);
+        await group.locator('[data-dob-year]').fill(year);
+      }
+    };
+    for(const step of ['Pasajero','Tutor responsable','Domicilio']) {
+      await form.locator('[data-wizard-position]').getByText(new RegExp(`· ${step}$`)).waitFor();
+      await fillVisibleStage();
+      await form.getByRole('button',{name:'Continuar'}).click();
     }
-    for(const [name,value] of Object.entries({pasajeroNacimiento:'2015-03-14',responsableNacimiento:data.responsableNacimiento})) {
-      const [year,month,day]=value.split('-');
-      const group=form.locator(`[data-dob-group="${name}"]`);
-      await group.locator('[data-dob-day]').fill(day);
-      await group.locator('[data-dob-month]').fill(month);
-      await group.locator('[data-dob-year]').fill(year);
-    }
+    await form.locator('[data-wizard-position]').getByText('Paso 4 de 4 · Plan, revisión y firma').waitFor();
+    assert.match(await form.locator('.ficha-wizard-summary').innerText(),new RegExp(`Revisá los datos con la familia[\\s\\S]*${document}`));
+    await form.locator('[name="planPagoId"]').first().check();
     await form.locator('[data-ficha-signature-text]').fill('María Prueba');
     await form.locator('[name="aceptaCondiciones"]').check();
     await form.locator('[type="submit"]').click();
