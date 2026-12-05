@@ -9,15 +9,15 @@ local, 36 parciales y 5 sin implementar**. La rama de entrega es
 `agustin/paralelo-etapa2`; conserva las adaptaciones revisadas de Franco y
 la prueba del mismo grupo ficticio hasta el cierre del viaje.
 
-La entrega local vigente es 1ff3cd4: numeraciones explícitas, acreditaciones
-ARS entre revisiones y firmas PNG externas en paquetes v2 compatibles con v1,
-además de la integración anterior de 83acc17. No habilita series ni recargos.
-Demo: http://localhost:58963/admin/, libre y con datos ficticios.
-General final:563 casos, 550 aprobados y 13 condicionales omitidos; cero fallos.
-Chrome 38/38 y seis suites afectadas repetidas después del arreglo final de
-metadata. La tanda con flag PG aprobó 19/19, de los cuales ocho casos usan
-PostgreSQL nativo y once conservan fixtures PGlite. Evidencia y límites en
-la decimocuarta etapa. Migraciones 0001–0077 sin cambios y ninguna aplicación
+La última demo congelada y verificada es ecdb582 (etapa 17): referencias
+de catálogo en respaldos, protección ante respuestas de sesiones anteriores
+y contexto interno de Caja, además de las integraciones anteriores de
+Franco y 83acc17. No habilita series ni recargos.
+Demo: http://localhost:57459/admin/, libre y con datos ficticios.
+General: 623 casos, 606 aprobados y 17 condicionales omitidos; cero fallos.
+Chrome: 43/43 suites. Evidencia y límites en la etapa 17 del seguimiento.
+La etapa 18 sigue en integración aislada y sus pruebas dirigidas no sustituyen
+esta regresión completa. Migraciones 0001–0077 sin cambios y ninguna aplicación
 remota. Fuentes y demos anteriores permanecen intactas.
 
 Los estados actuales están en [la matriz](AUDITORIA-MATRIZ.md) y la

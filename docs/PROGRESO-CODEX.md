@@ -2328,3 +2328,40 @@ rango de fecha bancaria respecto del cobro/registro. Esos resultados no se
 suman a la entrega 17. Sigue pendiente el cotejo as-of de actividad posterior
 a la decisión de baja, sin inventar política de mora. DOB/tipos también
 permanecen aislados para revisión. La demo verificada se conserva.
+
+## Etapa 18 — integración local en curso
+
+La demo de la etapa 17 permanece congelada. Esta etapa integra deltas en
+`agustin/paralelo-etapa2`; no modifica producción ni la copia fuente 83acc17.
+Se mantienen los 251 requisitos y sus estados: 210 verificados, 36 parciales,
+cinco sin implementar. Las pruebas siguientes acreditan componentes, no la
+aceptación de archivos históricos reales ni el cierre de requisitos completos.
+
+- Identidad histórica: beff6af/28ff384 incorporados como 7b00d60/e2b3ec2.
+  Nacimiento informado opcional, sin sobrescribir personas existentes;
+  DNI, Pasaporte, LC y LE con claves por contrato/tipo/número. Las cuotas
+  y cobros ambiguos requieren tipo explícito. Se conservan ceros y formatos.
+  Pruebas dirigidas: 67/67, eaa-etapa18-identidad.log.
+- Navegador: dada34e incorporado como 4aecb49. Menú Importaciones, alta
+  optativa, API real, descarga y restauración en otra base. XLS/XLSX con
+  calendario Excel 1904 y CSV multilínea conservan nacimiento y cuatro
+  identidades diferentes con el mismo número. Rechazo ambiguo conserva
+  fuentes, última descarga y base abierta. Chrome 1/1 suite con cuatro
+  comprobaciones, eaa-etapa18-identidad-chrome.log, repetida por integración.
+- Saldos al corte: c92a137/907cc52/696b7bb incorporados como
+  69391e3/6928562/e37245b. Lector interno de solo lectura con corte UTC
+  explícito, cronología original y microsegundos. No confunde fecha bancaria
+  con registro de acreditación ni ARS con la moneda recibida. Cuentas
+  posteriores al corte se informan sin inventarles importes. Evidencia:
+  16/16 PGlite incluyendo planes (eaa-etapa18-corte.log) y 7/7 del lector
+  con PostgreSQL efímero nativo (eaa-etapa18-corte-postgres.log).
+- Agregados de arqueo: 964ec55 incorporado como 00dd005. Límite por
+  movimiento conservado; el total y diferencia usan límites derivados del
+  máximo de movimientos admitido, con BigInt, evitando rechazar sumas válidas.
+
+Todavía en copias aisladas: contraste grupal CLI con corte explícito y
+coordinador completo de Caja/bajas. La revisión cruzada reprodujo aceptación
+incorrecta de cobro e imputación posteriores a la ejecución de baja; Finanzas
+lo corrige antes de integrar. La actividad legítima entre decisión y ejecución
+debe conservarse. No hay endpoint nuevo para ese coordinador ni regla de
+mora histórica inventada. Recargos automáticos siguen apagados.
