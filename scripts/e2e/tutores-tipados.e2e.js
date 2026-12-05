@@ -86,6 +86,25 @@ async function state(pool){return (await pool.query(`select (select count(*)::in
   const verified=await state(restored.pool);assert.equal(verified.vinculos,before.vinculos+4);assert.equal(verified.invitaciones,0);assert.equal(verified.sesiones,0);
   await page.locator('.admin-tutor-table').screenshot({path:process.env.EAA_E2E_SCREENSHOT||'/private/tmp/eaa-tutores-tipados-ui.png'});
   console.log('ok | Revisión UI real: cuatro tipos/igual número muestran solo su candidato, label correcto y exigen verificación humana antes de vincular');
+  // Una adhesión recibida aún no crea el pasajero: el estado debe ser verificable.
+  const pendingTarget=(await restored.pool.query('select p.*,g.colegio_id,c.inscripcion_codigo from pasajeros p join grupos g on g.id=p.grupo_id join contratos c on c.id=p.contrato_id where p.id=$1',[source.passengers[0]])).rows[0];
+  const pendingData=require('../helpers/ficha-ficticia')({colegioId:pendingTarget.colegio_id,planPagoId:pendingTarget.plan_pago_id,documento:'AB009975'});
+  pendingData.pasajeroTipoDocumento='Pasaporte';pendingData.pasajeroNombre='Persona sin pasajero';
+  const adhesion=await db.insertFichaPublica(pendingData,await db.contextoInscripcion({codigo:pendingTarget.inscripcion_codigo}));
+  const request=await db.insertFichaTutor({pasajeroTipoDocumento:'Pasaporte',pasajeroNumeroDocumento:'AB009975',pasajeroNombre:pendingData.pasajeroNombre,pasajeroApellido:pendingData.pasajeroApellido,...source.tutors.solicitudes[0].tutor});
+  await page.reload();await page.locator('[data-admin-fichas-tipo=tutor]').click();
+  let edgeForm=page.locator(`[data-tutor-review="${request.id}"]`),edgeRow=edgeForm.locator('xpath=ancestor::tr');await edgeForm.waitFor({state:'attached'});
+  assert.equal(await edgeRow.locator('.admin-pasajeros-status').innerText(),'Pasajero todavía no registrado');
+  assert.equal(await edgeForm.locator('[name=pasajero_id] option').count(),1);
+  assert.equal((await restored.pool.query('select i.pasajero_id from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id where f.id=$1',[adhesion.id])).rows[0].pasajero_id,null);
+  const pendingDetail=await attention.ficha(adhesion.id),approved=await attention.review(adhesion.id,{estado:'aprobada',version:pendingDetail.version,familiaConfirmo:true,planCondicionesVersion:pendingDetail.plan.version,planVersion:pendingDetail.plan.planVersion},'admin');
+  await page.reload();await page.locator('[data-admin-fichas-tipo=tutor]').click();edgeForm=page.locator(`[data-tutor-review="${request.id}"]`);edgeRow=edgeForm.locator('xpath=ancestor::tr');await edgeForm.waitFor({state:'attached'});
+  assert.equal(await edgeRow.locator('.admin-pasajeros-status').innerText(),'Pasajero registrado');
+  await edgeRow.locator('details summary').click();const edgeOptions=edgeForm.locator('[name=pasajero_id] option');assert.equal(await edgeOptions.count(),2);
+  const correct=(await db.listPasajerosAdmin()).find(row=>row.pasajero_uuid===approved.pasajeroId);assert.equal(await edgeOptions.nth(1).getAttribute('value'),correct.id);assert.ok((await edgeOptions.nth(1).innerText()).startsWith('Pasaporte AB009975 · '));
+  await edgeForm.locator('[name=pasajero_id]').selectOption(correct.id);assert.equal(await edgeForm.locator('[data-tutor-trip-context]').innerText(),await edgeOptions.nth(1).innerText());
+  assert.equal((await restored.pool.query('select count(*)::int as n from pasajero_responsables where ficha_tutor_id=$1',[request.id])).rows[0].n,0);
+  console.log('ok | Adhesión pendiente sin PAX no se presenta registrada ni ofrece candidatos; aprobación normal habilita únicamente el viaje correcto, sin vincular al tutor');
   await page.goto(origin+'/admin/#/admin/atencion?'+new URLSearchParams({vista:'pasajeros',id:source.passengers[1],seccion:'acceso'}));
   const widget=page.locator('[data-at-portal-access]');await widget.locator('[name=destinatario]').waitFor();
   const guardian=widget.locator('[name=destinatario] option').filter({hasText:'Marta Tutor tipado'});assert.equal(await guardian.count(),1);await widget.locator('[name=destinatario]').selectOption(await guardian.getAttribute('value'));

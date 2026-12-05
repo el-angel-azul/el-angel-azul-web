@@ -4872,10 +4872,8 @@
         const search = normalizeFichaSearchText(adminFichasSearch);
         const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_tipo_documento, tutor.pasajero_dni]
           .some((value) => normalizeFichaSearchText(value).includes(search)));
-        const documentosConFicha = new Set([
-          ...loadFichasAdhesionDemo().map((ficha) => fichaDocumentoKey(ficha.pasajeroTipoDocumento,ficha.pasajeroNumeroDocumento)),
-          ...adminPasajerosRows().map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni))
-        ].filter(Boolean));
+        const documentosConFicha = new Set(adminPasajerosRows()
+          .map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)).filter(Boolean));
         return `
           <div class="admin-pasajeros-table-wrap">
             <table class="admin-pasajeros-table admin-fichas-table admin-tutor-table">
