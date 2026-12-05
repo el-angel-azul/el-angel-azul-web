@@ -61,10 +61,10 @@ async function lockHistoricalCashContext(client,prepared){
 }
 async function verifyHistoricalCashSession(client,prepared){
  const {rows:[s]}=await client.query(`select id,abierta_por,inicial,cerrada_por,arqueo,
-  round(extract(epoch from abierta_en)*1000)::text as abierta_millis,
-  round(extract(epoch from cerrada_en)*1000)::text as cerrada_millis from caja_sesiones where id=$1 for update`,[prepared.sesion.id]);
+  round(extract(epoch from abierta_en)*1000000)::text as abierta_micros,
+  round(extract(epoch from cerrada_en)*1000000)::text as cerrada_micros from caja_sesiones where id=$1 for update`,[prepared.sesion.id]);
  const e=prepared.sesion;
- if(!s||s.abierta_millis!==String(Date.parse(e.abierta_en))||s.cerrada_millis!==String(Date.parse(e.cerrada_en))||s.abierta_por!==e.abierta_por||s.cerrada_por!==e.cerrada_por||!isDeepStrictEqual(s.inicial,e.inicial)||!isDeepStrictEqual(s.arqueo,e.arqueo))throw fail();
+ if(!s||s.abierta_micros!==String(BigInt(Date.parse(e.abierta_en))*1000n)||s.cerrada_micros!==String(BigInt(Date.parse(e.cerrada_en))*1000n)||s.abierta_por!==e.abierta_por||s.cerrada_por!==e.cerrada_por||!isDeepStrictEqual(s.inicial,e.inicial)||!isDeepStrictEqual(s.arqueo,e.arqueo))throw fail();
  const {rows:events}=await client.query(`select entidad,entidad_id,accion,actor_username,detalle,round(extract(epoch from created_at)*1000000)::text as created_micros from eventos_administrativos where entidad=$1 and entidad_id=$2 and accion='preparar' order by id`,[ACTOR,e.id]);
  if(events.length!==1||events[0].actor_username!==ACTOR||!isDeepStrictEqual(events[0].detalle,prepared.reserva.detalle))throw fail();
  return {sesion:s,reserva:events[0]};

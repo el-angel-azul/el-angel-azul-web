@@ -47,7 +47,9 @@ test('no adopta sesión ajena ni altera historias si falta reserva o cambia snap
  const pool=await poolFor();try{
   db.__test.setPool(pool);const {paquete}=await fixture(pool),meta=prepare(paquete.historias[0].fuente,ctx(paquete));
   await transaction(pool,c=>reserve(c,meta,false));const before=await counts(pool);await assert.rejects(transaction(pool,c=>applyOne(c,paquete,'primera')));assert.deepEqual(await counts(pool),before);
-  await pool.query('delete from caja_sesiones where id=$1',[meta.sesion.id]);await transaction(pool,c=>reserve(c,meta));await transaction(pool,c=>applyOne(c,paquete,'primera'));
+  await pool.query('delete from caja_sesiones where id=$1',[meta.sesion.id]);await transaction(pool,c=>reserve(c,meta));
+  const assertMicroTamper=async()=>{for(const field of ['abierta_en','cerrada_en']){const c=await pool.connect();try{await c.query('begin');await c.query(`update caja_sesiones set ${field}=${field}+interval '0.000001 second' where id=$1`,[meta.sesion.id]);const state=await counts(c);await assert.rejects(applyOne(c,paquete,'primera'));assert.deepEqual(await counts(c),state);}finally{await c.query('rollback');c.release();}}};
+  await assertMicroTamper();await transaction(pool,c=>applyOne(c,paquete,'primera'));await assertMicroTamper();
   for(const sql of ["update caja_sesiones set arqueo=jsonb_set(arqueo,'{contado,USD}','\"101\"') where cerrada_en is not null","update eventos_administrativos set detalle=jsonb_set(detalle,'{huella}','\"alterada\"') where accion='preparar'"]){const c=await pool.connect();try{await c.query('begin');await c.query(sql);await assert.rejects(applyOne(c,paquete,'primera'));}finally{await c.query('rollback');c.release();}}
   const changed=structuredClone(paquete);changed.procedencia.referencia='Otro origen ficticio';await assert.rejects(transaction(pool,c=>applyOne(c,changed,'primera')));
  }finally{db.__test.setPool(null);await pool.close();}
