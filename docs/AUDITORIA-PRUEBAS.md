@@ -272,3 +272,85 @@ financieras/Sucursales (reproducción antes de editar), contexto de Caja en
 reconstrucción financiera antes de un coordinador completo e inventario de
 referencias de catálogo en respaldos. Sin red para descargar recursos
 externos ni nuevos comportamientos comerciales.
+
+
+## Etapa 17 — sesiones, respaldo del catálogo y contexto de Caja
+
+Código ecdb582, demo congelada /private/tmp/eaa-demo-entrega-etapa17,
+http://localhost:57459/admin/. La demo 49860 y las anteriores se conservan.
+La fuente 83acc17 continúa intacta, incluida su edición local de
+DECISIONES-PENDIENTES.md. Ningún push, merge a main, Supabase, dato real,
+despliegue ni correo. Sin migraciones nuevas: se mantiene hasta 0077.
+
+Integración por deltas y revisión cruzada:
+- Catálogo: 466dd36/1719c59 → 67ce9a5/8d4efb4. Galería API exige medio y
+  relación del mismo paquete; faltantes o medios ajenos impiden exportar y
+  restaurar. ASSETS y UUID API en mayúsculas respetan la validación normal
+  sin cambiar el JSON original. Bytes, hashes y formatos v1/v2 conservados.
+  Recursos del sitio/HTTPS/videos se cuentan como NO empaquetados, sin
+  revelar rutas ni descargarlos. El panel aclara el alcance del respaldo.
+- Sesión: 51938a4/e214878 → e46727d/9ee645f. Bancos, directorios (incluida
+  Agencia/Reservas), Usuarios y diagnóstico tratan 401 vigente antes de
+  JSON. Respuestas viejas se cancelan y no actúan sobre otra ruta/sesión,
+  aunque el DOM anterior siga conectado mientras carga un módulo lazy.
+  GET/POST, 403, borradores, reingreso y guardado único tardío verificados.
+  En app.js solo cambia loadAdminSystemStatus, sin reemplazar trabajo ajeno.
+- Caja: 958378c/a90b824 → 0acb811/34f4ebf. Extensión INTERNA de revisiones
+  inserta sesión/divisa originales en el cobro; exige contexto/hash completo,
+  reserva propietaria y sesión cerrada exacta. El primer review detectó
+  que redondear timestamps permitía +1µs; se corrigió para comparar micros.
+- 40178b6/e286bb4 → d44a091/1aac42e. La revisión independiente encontró
+  que un cobro de otro pasajero podía contaminar una sesión sin fallar el
+  replay de la primera historia. Ahora coteja TODOS los movimientos
+  materializados de esa sesión contra el subconjunto declarado: extra,
+  alteración o metadata ajena rechaza, sin reparar ni congelar los hijos
+  todavía pendientes. Control positivo admite luego otro hijo legítimo.
+- Esta extensión no es el importador completo. En la demo sigue rechazando
+  acreditaciones, anulaciones, correcciones y bajas dentro del contexto
+  nuevo de paquete; el modo independiente anterior conserva su soporte.
+  El coordinador más amplio da6f28f permanece en copia aislada para revisión,
+  sin API/UI y con dos casos aún pendientes (mapeo de banco ARS de hija y
+  movimientos posteriores a la decisión de baja). No se declara cerrado Q09.
+
+Evidencia consolidada:
+- General: **623 casos, 606 aprobados, 17 condicionales omitidos, cero
+  fallos**; /private/tmp/eaa-etapa17-check.log.
+- Chrome: **43/43 suites completas**; /private/tmp/eaa-etapa17-chrome.log.
+  Incluye el grupo único hasta su cierre y las nuevas pruebas de sesión.
+  Dirigidas Bancos/directorios/bundle 4/4: eaa-etapa17-chrome-dirigido.log.
+- El primer dirigido de Usuarios/Perfiles fue 2/3 por error del test, y la
+  repetición intermedia 0/1; no se cuentan aprobados. Playwright de raíz usa
+  1.66 alpha; el agente usó inicialmente 1.49. Con times:1, el alpha retiraba
+  interceptores mientras otra ruta seguía retenida. El test ecdb582 mantiene
+  handlers hasta finalizar y los retira explícitamente, sin ocultar errores
+  ni cambiar producto. Pasó en la general Chrome con la versión de raíz.
+- Contexto/TDD: 10 aprobadas y una omisión condicional en PGlite,
+  eaa-etapa17-caja-contaminacion.log; 11/11 con PostgreSQL temporal,
+  eaa-etapa17-caja-contaminacion-postgres.log. Las 11 son nativas en esta
+  selección; no confundirlas con la selección mixta de abajo.
+- Bundle + catálogo + revisiones/contexto, antes del refuerzo de contaminación:
+  31 casos, 29 aprobados y dos condicionales; eaa-etapa17-integracion.log.
+  Contexto/revisiones con flag PG 16/16 mezcla fixtures nativos y PGlite;
+  eaa-etapa17-contexto-postgres.log. No se afirma que todos sean nativos.
+- TDD independiente del agente: control positivo y cinco contaminaciones
+  antes del fix daban 1 pass/6 fail contando contenedor; después 7/7 tanto
+  en PGlite como PG. La prueba no repara alteraciones externas al SAVEPOINT.
+
+La auditoría mantiene **251 requisitos: 210 verificados, 36 parciales y
+cinco faltantes**. El mapa de prerrequisitos declara ahora otras brechas
+técnicas reales que no son decisiones del dueño: nacimiento/tipo documental
+en altas históricas y reconstrucción as-of del estado al corte.
+
+Continuidad aislada: Históricos entregó beff6af/28ff384 para revisión
+(nacimiento y tipos, todavía fuera de la demo); Administración desarrolla
+lector as-of estricto sin tocar el previsualizador; Finanzas continúa el
+coordinador completo y el mapeo bancario. Ninguna de esas tareas se cuenta
+como integrada o verificada en esta entrega. Recargos siguen apagados.
+
+Actualización del tramo siguiente, todavía NO integrado: la rama privada de
+Caja entregó da6f28f → dce8653 → 5a4d080. El mapeo ARS de acreditación de
+hija/global ya tiene pruebas privadas y un review encontró/corrigió el
+rango de fecha bancaria respecto del cobro/registro. Esos resultados no se
+suman a la entrega 17. Sigue pendiente el cotejo as-of de actividad posterior
+a la decisión de baja, sin inventar política de mora. DOB/tipos también
+permanecen aislados para revisión. La demo verificada se conserva.
