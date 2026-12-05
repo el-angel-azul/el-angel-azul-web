@@ -24,6 +24,7 @@ function validateHistoricalCashPackageSource(p){
   const m=movements.get(b.movimientoClave),extract=JSON.stringify([b.cuenta.toLowerCase(),b.referenciaExtracto.toLowerCase()]);
   if(!m||m.tipo!=='cobro'||m.medio!=='transferencia'||bankPayments.has(m.clave)||extracts.has(extract)||compare(b,m)<=0||b.moneda!==(m.conversion?.moneda||'ARS')||b.montoCentavos!==(m.conversion?.recibidoCentavos||m.montoArsCentavos))throw fail();
   if(typeof b.fechaAcreditacion!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.fechaAcreditacion)||b.fechaAcreditacion.startsWith('0000')||!Number.isFinite(Date.parse(b.fechaAcreditacion))||new Date(b.fechaAcreditacion).toISOString().slice(0,10)!==b.fechaAcreditacion)throw fail();
+  if(b.fechaAcreditacion<m.fecha||b.fechaAcreditacion>b.registradoEn.slice(0,10))throw fail();
   const cancellation=p.turno.movimientos.find(e=>['anulacion','correccion'].includes(e.tipo)&&e.pagoClave===m.clave);if(cancellation&&compare(b,cancellation)>=0)throw fail();bankPayments.add(m.clave);extracts.add(extract);
  }
  const bankLinks=new Map();

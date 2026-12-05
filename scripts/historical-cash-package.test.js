@@ -89,3 +89,11 @@ test('hija/global contradictorias o duplicadas no se reinterpretan ni descartan 
   const duplicate=structuredClone(p);duplicate.acreditaciones.push({...duplicate.acreditaciones.at(-1),clave:'segundo-banco',secuencia:38});await assert.rejects(run(pool,duplicate),e=>e.statusCode===409);assert.deepEqual(await state(pool),before);
  }finally{db.__test.setPool(null);await pool.close();}
 });
+
+test('fechas de acreditación ARS y USD respetan el intervalo histórico original sin normalizar la fuente',async()=>{
+ const pool=await make();try{
+  db.__test.setPool(pool);const {paquete:p}=await seed(pool),before=await state(pool);
+  for(const currency of ['ARS','USD'])for(const date of ['2023-12-31','2024-01-05']){const changed=structuredClone(p);changed.acreditaciones.find(b=>b.moneda===currency).fechaAcreditacion=date;const raw=JSON.stringify(changed);require('./helpers/historical-cash-session').validateHistoricalCashSession(changed.turno);for(const h of changed.historias)require('./helpers/historical-revisions').validateHistoricalRevisions(h.fuente);await assert.rejects(run(pool,changed),e=>e.statusCode===409);assert.equal(JSON.stringify(changed),raw);assert.deepEqual(await state(pool),before);}
+  const mirror=mirrorARSBank(structuredClone(p));for(const date of ['2023-12-31','2024-01-05']){const changed=structuredClone(mirror);changed.acreditaciones.at(-1).fechaAcreditacion=date;const raw=JSON.stringify(changed);await assert.rejects(run(pool,changed),e=>e.statusCode===409);assert.equal(JSON.stringify(changed),raw);assert.deepEqual(await state(pool),before);}
+ }finally{db.__test.setPool(null);await pool.close();}
+});
