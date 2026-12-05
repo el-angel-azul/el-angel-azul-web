@@ -3716,6 +3716,7 @@
           planNombre: row.plan_nombre || "",
           planCuotas: row.plan_cuotas || "",
           dni: row.dni || "",
+          tipoDocumento: row.tipo_documento || "DNI",
           contratoId: row.contrato_id || "",
           codigoContrato: row.codigo_contrato || "",
           nacimiento: row.nacimiento || "",
