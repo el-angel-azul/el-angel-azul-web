@@ -2,6 +2,7 @@
 // No abre conexiones, no usa configuración de entorno y no modifica triggers.
 const {createHash}=require('node:crypto');
 const {schedule}=require('../../lib/student-accounts');
+const {createHistoricalDiagnostics}=require('./historical-diagnostics');
 const ACTOR='importacion_revisiones_local';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const failure=message=>Object.assign(new Error(message),{code:'EAA_HISTORICAL_REVISIONS',statusCode:409});
@@ -24,31 +25,42 @@ function money(value,zero=false) {
  return n;
 }
 function validateHistoricalRevisions(source) {
+ const diagnostic=createHistoricalDiagnostics('REVISIONES');let position={celda:'estructura',motivo:'validacion'};
+ try {
  exact(source,['formato','pasajero','procedencia','revisiones','movimientos']);
  if(source.formato!==1) throw failure('Formato histórico no admitido.');
+ position={celda:'pasajero',motivo:'referencias'};
  exact(source.pasajero,['contratoCodigo','dni','grupoId','viajeId','planAsignadoId']);
  const identity=source.pasajero;
  text(identity.contratoCodigo,1,100);
  if(typeof identity.dni!=='string'||!/^\d{7,8}$/.test(identity.dni)||!['grupoId','viajeId','planAsignadoId'].every(k=>typeof identity[k]==='string'&&UUID.test(identity[k]))) throw failure('La identidad necesita contrato, DNI y referencias explícitas.');
+ position={celda:'procedencia',motivo:'validacion'};
  exact(source.procedencia,['fuente','referencia']);text(source.procedencia.fuente,2,200);text(source.procedencia.referencia,2,1000);
+ position={celda:'revisiones',motivo:'validacion'};
  if(!Array.isArray(source.revisiones)||source.revisiones.length<1||source.revisiones.length>30||!Array.isArray(source.movimientos)||source.movimientos.length>2000) throw failure('La cantidad de revisiones o movimientos no es válida.');
  const keys=new Set(),take=key=>{text(key,1,100);if(keys.has(key))throw failure('Los identificadores de origen deben ser únicos.');keys.add(key);};
  const events=[];
  for(const [index,revision] of source.revisiones.entries()) {
+  position={hoja:'REVISIONES',fila:index+1,celda:'numero',motivo:'validacion'};
   exact(revision,['clave','numero','creadaEn','plan','autorizacion']);take(revision.clave);
   if(revision.numero!==index+1) throw failure('Las revisiones deben ser consecutivas desde uno.');
+  position.celda='creadaEn';
   const time=instant(revision.creadaEn);if(index&&time<=instant(source.revisiones[index-1].creadaEn)) throw failure('Las revisiones requieren una cronología estricta.');
+  position.celda='plan';
   exact(revision.plan,['nombre','version','moneda','total','condiciones','cuotas']);
   text(revision.plan.nombre,2,180);text(revision.plan.condiciones,3,10000);
   if(!Number.isInteger(revision.plan.version)||revision.plan.version<1||revision.plan.version>2147483647||revision.plan.moneda!=='ARS'||!Array.isArray(revision.plan.cuotas)||revision.plan.cuotas.length<1||revision.plan.cuotas.length>24) throw failure('El plan necesita versión, moneda y cuotas explícitas válidas.');
-  money(revision.plan.total);
+  position.celda='plan.total';money(revision.plan.total);
   for(const [i,q]of revision.plan.cuotas.entries()) {
+   position.celda=`plan.cuotas[${i}]`;
    exact(q,['numero','concepto','vencimiento','monto'],['segundoVencimiento','recargoSegundo']);
    if(q.numero!==i+1)throw failure('Las cuotas deben ser consecutivas.');text(q.concepto,1,200);money(q.monto);
    if(Object.hasOwn(q,'segundoVencimiento')!==Object.hasOwn(q,'recargoSegundo'))throw failure('El segundo vencimiento requiere fecha e importe explícitos.');
    if(Object.hasOwn(q,'recargoSegundo'))money(q.recargoSegundo,true);
   }
+  position.celda='plan';
   try {schedule(revision.plan,revision.plan.cuotas.length);}catch {throw failure('El calendario histórico no concilia con su plan.');}
+  position.celda='autorizacion';
   if(index===0) {if(revision.autorizacion!==null)throw failure('La primera revisión no tiene autorización de refinanciación.');}
   else {
    const a=revision.autorizacion;exact(a,['clave','motivo','solicitadaEn','solicitadaPor','autoridad','decision','decididaEn','decididaPor','aplicadaPor','fuente','referencia','pagosArrastrados','creditoPorCuota','totalCobrado','saldoAnterior','nuevoSaldo']);take(a.clave);
@@ -57,24 +69,27 @@ function validateHistoricalRevisions(source) {
    text(a.fuente,2,200);text(a.referencia,2,1000);
    if(instant(a.solicitadaEn)<instant(source.revisiones[index-1].creadaEn)||instant(a.solicitadaEn)>instant(a.decididaEn)||instant(a.decididaEn)>time)throw failure('La solicitud, autorización y aplicación no están en orden.');
    if(!Array.isArray(a.pagosArrastrados)||new Set(a.pagosArrastrados).size!==a.pagosArrastrados.length||!Array.isArray(a.creditoPorCuota)||a.creditoPorCuota.length!==revision.plan.cuotas.length)throw failure('El arrastre necesita cobros y distribución completos.');
-   for(const [i,c]of a.creditoPorCuota.entries()) {exact(c,['numero','monto']);if(c.numero!==i+1||money(c.monto,true)>money(revision.plan.cuotas[i].monto))throw failure('La distribución de crédito no corresponde al calendario.');}
+   for(const [i,c]of a.creditoPorCuota.entries()) {position.celda=`autorizacion.creditoPorCuota[${i}].monto`;exact(c,['numero','monto']);if(c.numero!==i+1||money(c.monto,true)>money(revision.plan.cuotas[i].monto))throw failure('La distribución de crédito no corresponde al calendario.');}
    money(a.totalCobrado,true);money(a.saldoAnterior,true);money(a.nuevoSaldo);
   }
-  events.push({time,tipo:'revision',value:revision});
+  events.push({time,tipo:'revision',value:revision,position:{hoja:'REVISIONES',fila:index+1,celda:'plan',motivo:'validacion'}});
  }
- for(const movement of source.movimientos) {
+ for(const [index,movement] of source.movimientos.entries()) {
+  position={hoja:'MOVIMIENTOS',fila:index+1,celda:'tipo',motivo:'validacion'};
   if(!movement||typeof movement!=='object'||Array.isArray(movement))throw failure('Movimiento histórico inválido.');
   const base=['tipo','clave','registradoEn','operadorOriginal'];
   if(movement.tipo==='cobro') {
    exact(movement,[...base,'fecha','monto','medio','concepto','referencia','acreditacion']);
-   money(movement.monto);text(movement.concepto,1,200);text(movement.referencia,0,120);
-   if(!['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'].includes(movement.medio)||
-      movement.acreditacion!==(movement.medio==='transferencia'?'pendiente':null)||
-      !/^\d{4}-\d{2}-\d{2}$/.test(movement.fecha)||!Number.isFinite(Date.parse(movement.fecha))||new Date(movement.fecha).toISOString().slice(0,10)!==movement.fecha||movement.fecha.startsWith('0000'))throw failure('El cobro requiere medio y fecha válidos; solo transferencias pendientes explícitas.');
+   position.celda='monto';money(movement.monto);position.celda='concepto';text(movement.concepto,1,200);position.celda='referencia';text(movement.referencia,0,120);
+   const invalidPayment=()=>failure('El cobro requiere medio y fecha válidos; solo transferencias pendientes explícitas.');
+   position.celda='medio';if(!['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'].includes(movement.medio))throw invalidPayment();
+   position.celda='acreditacion';if(movement.acreditacion!==(movement.medio==='transferencia'?'pendiente':null))throw invalidPayment();
+   position.celda='fecha';if(!/^\d{4}-\d{2}-\d{2}$/.test(movement.fecha)||!Number.isFinite(Date.parse(movement.fecha))||new Date(movement.fecha).toISOString().slice(0,10)!==movement.fecha||movement.fecha.startsWith('0000'))throw invalidPayment();
   } else if(movement.tipo==='acreditacion') {
    exact(movement,[...base,'pagoClave','cuenta','referenciaExtracto','fechaAcreditacion','moneda','monto','procedencia']);
    text(movement.pagoClave,1,100);text(movement.cuenta,2,120);text(movement.referenciaExtracto,2,120);money(movement.monto);
    exact(movement.procedencia,['fuente','referencia']);text(movement.procedencia.fuente,2,200);text(movement.procedencia.referencia,2,1000);
+   position.celda='fechaAcreditacion';
    const date=movement.fechaAcreditacion;
    if(movement.moneda!=='ARS'||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000')||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw failure('La acreditación requiere moneda ARS y fecha original válidas.');
   } else if(movement.tipo==='imputacion') {
@@ -82,14 +97,18 @@ function validateHistoricalRevisions(source) {
    if(!Number.isInteger(movement.revision)||!source.revisiones[movement.revision-1]||!Number.isInteger(movement.cuotaNumero)||!source.revisiones[movement.revision-1].plan.cuotas[movement.cuotaNumero-1]) throw failure('La imputación requiere revisión y cuota existentes.');
   } else if(movement.tipo==='anulacion') {exact(movement,[...base,'pagoClave','motivo']);text(movement.motivo,3,500);}
   else throw failure('Tipo de movimiento histórico no admitido.');
-  take(movement.clave);text(movement.operadorOriginal,2,120);events.push({time:instant(movement.registradoEn),tipo:movement.tipo,value:movement});
+  position.celda='clave';take(movement.clave);position.celda='operadorOriginal';text(movement.operadorOriginal,2,120);position.celda='registradoEn';
+  events.push({time:instant(movement.registradoEn),tipo:movement.tipo,value:movement,position:{hoja:'MOVIMIENTOS',fila:index+1,celda:'pagoClave',motivo:'referencias'}});
  }
+ position={celda:'registradoEn',motivo:'validacion'};
  events.sort((a,b)=>a.time-b.time);
  if(events[0]?.tipo!=='revision'||events.some((e,i)=>i&&e.time===events[i-1].time))throw failure('Cada evento necesita un instante inequívoco y una cuenta anterior.');
  const collected=new Set(),payments=new Map(),extracts=new Set();let current=0;
  for(const event of events) {
+  position={...event.position};
   const m=event.value;
   if(event.tipo==='revision') {
+   position.celda='autorizacion';
    current=m.numero;
    if(current>1&&m.autorizacion.pagosArrastrados.some(k=>!collected.has(k)))throw failure('El arrastre referencia un cobro todavía no registrado.');
   } else if(event.tipo==='cobro') {collected.add(m.clave);payments.set(m.clave,{movement:m,anulado:false,acreditado:false});}
@@ -101,6 +120,7 @@ function validateHistoricalRevisions(source) {
   else if(event.tipo==='anulacion')payments.get(m.pagoClave).anulado=true;
  }
  return {source,events};
+ }catch(error){throw diagnostic.annotate(error,position);}
 }
 async function manifest(client,passengerId,planIds,lote,withAccreditations=false) {
  const {rows:[row]}=await client.query(`select jsonb_build_object(
@@ -119,6 +139,7 @@ async function manifest(client,passengerId,planIds,lote,withAccreditations=false
  return hash(row.detalle);
 }
 async function applyHistoricalRevisions(client,source,{lote}={}) {
+ const diagnostic=createHistoricalDiagnostics('REVISIONES');let position={celda:'estructura',motivo:'validacion'};
  if(!client||typeof client.query!=='function'||typeof lote!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(lote))throw failure('Se requiere un cliente transaccional y un lote válido.');
  const {events}=validateHistoricalRevisions(source),withAccreditations=events.some(e=>e.tipo==='acreditacion'),sourceHash=hash(source),batchId=stableId(lote,'lote','');
  // SAVEPOINT falla si el integrador no abrió explícitamente una transacción.
@@ -127,6 +148,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
   // Serializar la identidad de lote antes de cualquier bloqueo de pasajero.
   // También funciona en la copia PGlite cuyo pool presta una única sesión.
   await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':'+lote]);
+  position={celda:'pasajero',motivo:'referencias'};
   const i=source.pasajero;
   const {rows:targets}=await client.query(`select p.id,p.persona_id,p.plan_pago_id,p.estado,c.id as contrato_id,c.estado as contrato_estado,
    c.grupo_id,c.viaje_id,pe.numero_documento from pasajeros p join personas pe on pe.id=p.persona_id
@@ -138,6 +160,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
   const p=targets[0],planIds=source.revisiones.map(r=>stableId(lote,'plan',r.clave));
   const prior=(await client.query("select detalle from eventos_administrativos where entidad=$1 and entidad_id=$2 and accion='aplicar'",[ACTOR,batchId])).rows;
   if(prior.length) {
+   position={celda:'replay',motivo:'replay'};
    if(!withAccreditations&&(await client.query('select 1 from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.pasajero_id=$1 limit 1',[p.id])).rows.length)throw failure('La historia tiene acreditaciones ausentes en la fuente.');
    if(prior.length!==1||prior[0].detalle.huella!==sourceHash||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote,withAccreditations))throw failure('El lote, su fuente o la historia importada cambiaron.');
    await client.query('RELEASE SAVEPOINT historical_revisions');return {...prior[0].detalle.resumen,reaplicado:true};
@@ -159,11 +182,13 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
     values($1,$2,$3,$4,$5::jsonb,$6)`,[entity,id,action,ACTOR,JSON.stringify({origen:ACTOR,lote,fuente:source.procedencia,...event}),time]);
   }
   for(const event of events) {
+   position={...event.position,motivo:'copia'};
    const m=event.value;
    if(event.tipo==='revision') {
     const data=schedule(m.plan,m.plan.cuotas.length),planId=planIds[m.numero-1],accountId=stableId(lote,'cuenta',m.clave);
     let requestId=null,credit=[];
     if(m.numero>1) {
+     position.celda='autorizacion.creditoPorCuota';position.motivo='conflicto';
      const a=m.autorizacion;requestId=stableId(lote,'solicitud',a.clave);
      const confirmed=[...paid].filter(([,v])=>!v.anulado),totalPaid=confirmed.reduce((n,[,v])=>n+v.amount,0n);
      const supplied=[...a.pagosArrastrados].sort();
@@ -179,6 +204,7 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
       values($1,$2,$3,$4,$5)`,[requestId,p.id,a.motivo,ACTOR,a.solicitadaEn]);
      await audit('solicitud_refinanciacion',requestId,'registrar',{operadorOriginal:a.solicitadaPor,procedencia:{fuente:a.fuente,referencia:a.referencia}},a.solicitadaEn);
     }
+    position.celda='plan';position.motivo='copia';
     await client.query('insert into planes_pago(id,contrato_id,nombre,cuotas,activo) values($1,$2,$3,$4,true)',[planId,p.contrato_id,m.plan.nombre,data.rows.length]);
     await client.query(`insert into condiciones_planes(plan_id,version,moneda,total_centavos,cronograma,condiciones,actor_username)
      values($1,$2,'ARS',$3,$4::jsonb,$5,$6)`,[planId,m.plan.version,String(data.total),JSON.stringify(data.rows),data.conditions,ACTOR]);
@@ -222,11 +248,12 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
     await audit('pago_manual',stableId(lote,'pago',m.pagoClave),'anular',{operadorOriginal:m.operadorOriginal,motivo:m.motivo},m.registradoEn);
    }
   }
+  position={celda:'replay',motivo:'replay'};
   for(const planId of planIds)await client.query('update planes_pago set activo=false where id=$1',[planId]);
   const fingerprint=await manifest(client,p.id,planIds,lote,withAccreditations);
   await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
    values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella:sourceHash,manifiesto:fingerprint,resumen:summary,procedencia:source.procedencia,plan_asignado_original_id:i.planAsignadoId})]);
   await client.query('RELEASE SAVEPOINT historical_revisions');return {...summary,reaplicado:false};
- } catch(error) {await client.query('ROLLBACK TO SAVEPOINT historical_revisions');await client.query('RELEASE SAVEPOINT historical_revisions');if(error.code==='EAA_HISTORICAL_REVISIONS')throw error;throw failure('La reconstrucción histórica falló y se revirtió; revisá referencias e importes.');}
+ } catch(error) {await client.query('ROLLBACK TO SAVEPOINT historical_revisions');await client.query('RELEASE SAVEPOINT historical_revisions');if(error.code==='EAA_HISTORICAL_REVISIONS')throw diagnostic.annotate(error,position);throw diagnostic.copy(failure('La reconstrucción histórica falló y se revirtió; revisá referencias e importes.'),error,position);}
 }
 module.exports={validateHistoricalRevisions,applyHistoricalRevisions};

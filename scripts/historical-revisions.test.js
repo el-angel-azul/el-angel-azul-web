@@ -233,3 +233,24 @@ test('replay legacy mantiene hash previo pero rechaza una acreditación ajena a 
   await assert.rejects(run(pool,source),/acreditaciones ausentes/);assert.deepEqual((await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows,before);
  }finally{db.__test.setPool(null);await pool.close();}
 });
+
+test('diagnósticos de revisiones conservan filas originales, rollback, texto fijo y ausencia de datos personales',async()=>{
+ const pool=await accreditationPool();try{
+  const {source}=await fixture(pool),baseline=await snapshot(pool);
+  const check=(error,hoja,fila,celda)=>{assert.equal(error.code,'EAA_HISTORICAL_REVISIONS');assert.equal(error.statusCode,409);assert.equal(error.observaciones.length,1);const o=error.observaciones[0];assert.equal(o.hoja,hoja);assert.equal(o.fila,fila);assert.equal(o.celda,celda);assert.doesNotMatch(JSON.stringify(error),/DATO-PRIVADO|00990112|REF-PREVIO|Cuenta ficticia/);return true;};
+  const plan=structuredClone(source);plan.revisiones[1].plan.total='DATO-PRIVADO';assert.throws(()=>validateHistoricalRevisions(plan),e=>check(e,'REVISIONES',2,'plan.total'));
+  const credit=structuredClone(source);credit.revisiones[1].autorizacion.creditoPorCuota[0].monto='24';const raw=JSON.stringify(credit);
+  await assert.rejects(run(pool,credit),e=>check(e,'REVISIONES',2,'autorizacion.creditoPorCuota'));assert.equal(JSON.stringify(credit),raw);assert.deepEqual(await snapshot(pool),baseline);
+  const late=structuredClone(source);late.movimientos.unshift({tipo:'anulacion',clave:'anulacion-arrastre',registradoEn:'2024-03-03T10:00:00.000Z',operadorOriginal:'DATO-PRIVADO',pagoClave:'pago-vigente',motivo:'DATO-PRIVADO del original'});
+  await assert.rejects(run(pool,late),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'pagoClave');});assert.deepEqual(await snapshot(pool),baseline);
+  const bank=structuredClone(source);bank.movimientos.unshift(accreditation(bank));
+  const client=await pool.connect();try{
+   await client.query('BEGIN');const wrapped={query:async(sql,args)=>{if(sql.includes('insert into conciliaciones_transferencia'))throw Object.assign(new Error('DATO-PRIVADO SQL'),{detail:'Cuenta ficticia secreta',query:sql,params:args});return client.query(sql,args);}};
+   await assert.rejects(applyHistoricalRevisions(wrapped,bank,{lote:'banco-error'}),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'pagoClave');});assert.deepEqual(await snapshot(client),baseline);await client.query('COMMIT');
+  }finally{client.release();}
+  const invalid=structuredClone(source);invalid.movimientos[0].fecha='DATO-PRIVADO';assert.throws(()=>validateHistoricalRevisions(invalid),e=>check(e,'MOVIMIENTOS',1,'fecha'));
+  assert.throws(()=>validateHistoricalRevisions({}),e=>{assert.equal(Object.hasOwn(e.observaciones[0],'fila'),false);return true;});
+  await run(pool,source);const replay=structuredClone(source);replay.procedencia.referencia='Otra referencia ficticia';
+  await assert.rejects(run(pool,replay),e=>check(e,'REVISIONES',undefined,'replay'));
+ }finally{db.__test.setPool(null);await pool.close();}
+});
