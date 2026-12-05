@@ -170,7 +170,7 @@ async function applyHistoricalRevisions(client,source,{lote,cajaHistorica}={}) {
   const prior=(await client.query("select detalle from eventos_administrativos where entidad=$1 and entidad_id=$2 and accion='aplicar'",[ACTOR,batchId])).rows;
   if(prior.length) {
    position={celda:'replay',motivo:'replay'};
-   if(!withAccreditations&&(await client.query('select 1 from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.pasajero_id=$1 limit 1',[p.id])).rows.length)throw failure('La historia tiene acreditaciones ausentes en la fuente.');
+   if(!cash&&!withAccreditations&&(await client.query('select 1 from conciliaciones_transferencia c join pagos_manuales p on p.id=c.pago_id where p.pasajero_id=$1 limit 1',[p.id])).rows.length)throw failure('La historia tiene acreditaciones ausentes en la fuente.');
    if(prior.length!==1||prior[0].detalle.huella!==sourceHash||!isDeepStrictEqual(prior[0].detalle.contexto_caja,cash?.metadata)||prior[0].detalle.manifiesto!==await manifest(client,p.id,planIds,lote,withAccreditations,cashState))throw failure('El lote, su fuente o la historia importada cambiaron.');
    await client.query('RELEASE SAVEPOINT historical_revisions');return {...prior[0].detalle.resumen,reaplicado:true};
   }
@@ -260,8 +260,10 @@ async function applyHistoricalRevisions(client,source,{lote,cajaHistorica}={}) {
     await audit('imputacion_pago',stableId(lote,'imputacion',m.clave),'imputar',{operadorOriginal:m.operadorOriginal},m.registradoEn);
    } else {
     const payment=paid.get(m.pagoClave);if(payment.anulado)throw failure('La fuente contiene una anulación duplicada.');
+    const originalCancellation=cash?.annulments.get(m.pagoClave);
+    if(originalCancellation?.tipo==='correccion')await client.query('insert into correcciones_caja(pago_id,actor,motivo,creada_en) values($1,$2,$3,$4)',[stableId(lote,'pago',m.pagoClave),ACTOR,m.motivo,m.registradoEn]);
     await client.query("update pagos_manuales set estado='anulado',anulado_por=$2,motivo_anulacion=$3 where id=$1",[stableId(lote,'pago',m.pagoClave),ACTOR,m.motivo]);payment.anulado=true;summary.anulaciones++;
-    await audit('pago_manual',stableId(lote,'pago',m.pagoClave),'anular',{operadorOriginal:m.operadorOriginal,motivo:m.motivo},m.registradoEn);
+    await audit('pago_manual',stableId(lote,'pago',m.pagoClave),originalCancellation?.tipo==='correccion'?'corregir_cobro_cerrado':'anular',{operadorOriginal:m.operadorOriginal,motivo:m.motivo},m.registradoEn);
    }
   }
   position={celda:'replay',motivo:'replay'};
