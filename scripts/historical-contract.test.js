@@ -193,3 +193,73 @@ test('reintentos concurrentes y dos lotes para el mismo código dejan un solo al
     assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='importacion_contrato_historico_local'")).rows[0].n,2);
   } finally {await pool.close();}
 });
+
+const diagnosticPool=()=>process.env.EAA_TEST_POSTGRES_LOCAL==='1'?require('./helpers/postgres-local').crearPostgresLocal():crearPoolLocal();
+
+test('diagnóstico contractual identifica plan2/cuota2 y suscriptor2 sin valores ni claves privadas',async()=>{
+  const pool=await diagnosticPool();
+  try {
+    const {source}=await fixture(pool),before=await counts(pool);
+    const cases=[
+      {edit:s=>{s.planes[1].cuotas[1].monto='Documento reservado 99001101';},hoja:'PLANES',fila:2,celda:'cuotas[1].monto'},
+      {edit:s=>{s.suscriptores[1].dni=['99001102','Correo privado'];},hoja:'SUSCRIPTORES',fila:2,celda:'dni'},
+      {edit:s=>{s.planes[1]['SQL PRIVADO 99001101']='Referencia ficticia privada';},hoja:'PLANES',fila:2,celda:'estructura'}
+    ];
+    for(const item of cases) {
+      const changed=structuredClone(source);item.edit(changed);
+      await assert.rejects(run(pool,changed),error=>{
+        assert.equal(error.code,'EAA_HISTORICAL_CONTRACT');assert.equal(error.statusCode,409);
+        assert.equal(error.message,'La fuente contractual requiere revisión antes de aplicarse.');
+        assert.deepEqual(error.observaciones,[{hoja:item.hoja,fila:item.fila,celda:item.celda,motivo:'Revisá la estructura y el dato explícito de este campo.'}]);
+        assert.doesNotMatch(JSON.stringify(error.observaciones),/990011|Documento reservado|Correo privado|SQL PRIVADO|Referencia ficticia/);return true;
+      });
+      assert.deepEqual(await counts(pool),before);
+    }
+  }finally{await pool.close();}
+});
+
+test('fallo SQL real en calendario plan2 revierte plan1 y mantiene posición segura sin inventar cuota culpable',async()=>{
+  const pool=await diagnosticPool();
+  try {
+    const {source}=await fixture(pool),before=await counts(pool);
+    await pool.query(`create function fallo_calendario_contrato_ficticio() returns trigger language plpgsql as $$ begin
+      if new.actor_username='importacion_contrato_historico_local' and new.version=3 then raise exception 'SQL privado 99001102 Referencia ficticia privada'; end if; return new; end $$`);
+    await pool.query('create trigger fallo_calendario_contrato_ficticio before insert on condiciones_planes for each row execute function fallo_calendario_contrato_ficticio()');
+    const client=await pool.connect();let sawFirstPlan=false;
+    const observed={...client,async query(sql,args){
+      if(sql.startsWith('insert into condiciones_planes')&&args[1]===3) {
+        assert.equal((await client.query("select count(*)::int as n from condiciones_planes where actor_username='importacion_contrato_historico_local'")).rows[0].n,1);sawFirstPlan=true;
+      }
+      return client.query(sql,args);
+    }};
+    try {
+      await client.query('BEGIN');await client.query("insert into colegios(nombre) values('Trabajo exterior previo al lote ficticio')");
+      await assert.rejects(applyHistoricalContract(observed,source,{lote:'fallo-plan-segundo',huella:fingerprint(source)}),error=>{
+        assert.equal(error.code,'EAA_HISTORICAL_CONTRACT');assert.equal(error.statusCode,409);
+        assert.equal(error.message,'La fuente contractual requiere revisión antes de aplicarse.');
+        assert.deepEqual(error.observaciones,[{hoja:'PLANES',fila:2,celda:'cuotas',motivo:'La copia rechazó este registro. Se revirtió todo el lote.'}]);
+        assert.doesNotMatch(JSON.stringify(error),/990011|SQL privado|Referencia ficticia|P0001|insert into|cronograma/);return true;
+      });
+      assert.equal(sawFirstPlan,true);assert.deepEqual(await counts({query:(...args)=>client.query(...args)}),before);
+      assert.equal((await client.query("select count(*)::int as n from colegios where nombre='Trabajo exterior previo al lote ficticio'")).rows[0].n,1);
+      await client.query('COMMIT');
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }finally{await pool.close();}
+});
+
+test('replay y rechazo global no atribuyen el conflicto al último plan validado',async()=>{
+  const pool=await diagnosticPool();
+  try {
+    const {source}=await fixture(pool);await run(pool,source);
+    const changed=structuredClone(source);changed.planes[2].condiciones='Condiciones explícitas diferentes';
+    await assert.rejects(run(pool,changed),error=>{
+      assert.equal(error.message,'El lote corresponde a otra fuente contractual.');
+      assert.deepEqual(error.observaciones,[{hoja:'CONTRATO',celda:'replay',motivo:'El lote, su fuente o los registros importados requieren revisión antes de reintentarlo.'}]);return true;
+    });
+    const conflict=structuredClone(source);conflict.codigo='OTRO-CODIGO-FICTICIO';
+    await assert.rejects(run(pool,conflict,{huella:'0'.repeat(64)}),error=>{
+      assert.deepEqual(error.observaciones,[{hoja:'CONTRATO',celda:'lote',motivo:'Este dato entra en conflicto con otro registro o con la historia existente.'}]);return true;
+    });
+    assert.equal((await run(pool,source)).reaplicado,true);
+  }finally{await pool.close();}
+});
