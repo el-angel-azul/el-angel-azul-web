@@ -80,6 +80,12 @@ async function snapshot(client,source,lote) {
         from pasajero_responsables pr where pr.ficha_tutor_id=f.id) as vinculos
       from fichas_tutor f where f.id=$1`,[id(lote,row.clave)]);
     if(!stored)throw failure();
+    // La migración tipada no reescribe snapshots V1 ni su fuente/huella.
+    // En una base anterior la columna no existía; tras migrar debe ser DNI.
+    if(Object.hasOwn(stored.ficha,'pasajero_tipo_documento')) {
+      if(stored.ficha.pasajero_tipo_documento!=='DNI')throw failure();
+      delete stored.ficha.pasajero_tipo_documento;
+    }
     const f=form(row),{created_at,updated_at,...fields}=stored.ficha;
     const expected={id:id(lote,row.clave),pasajero_nombre:f.pasajeroNombre,pasajero_apellido:f.pasajeroApellido,
       pasajero_numero_documento:f.pasajeroNumeroDocumento,nombre:f.nombre,apellido:f.apellido,tipo_documento:f.tipoDocumento,
