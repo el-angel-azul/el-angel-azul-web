@@ -1,4 +1,6 @@
 const route='#/admin/configuracion';
+const mounts=new WeakMap();
+const discardResponse=response=>{void response.body?.cancel().catch(()=>{});};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label=value=>String(value).replaceAll('_',' ');
 const date=new Intl.DateTimeFormat('es-AR',{
@@ -6,6 +8,9 @@ const date=new Intl.DateTimeFormat('es-AR',{
 });
 
 export async function mountAdminAudit(root,params) {
+  const token=Symbol(),view=location.hash;mounts.set(root,token);
+  let sessionLost=false;
+  const active=()=>!sessionLost&&root.isConnected&&mounts.get(root)===token&&location.hash===view;
   const filters=new URLSearchParams();
   for(const key of ['entidad','accion','registro','antes']) {
     if(params.get(key)) filters.set(key,params.get(key));
@@ -20,6 +25,7 @@ export async function mountAdminAudit(root,params) {
     </form><div data-audit-results aria-live="polite"><p role="status">Consultando eventos…</p></div>`;
   root.querySelector('form').onsubmit=event=>{
     event.preventDefault();
+    if(!active())return;
     const values=new URLSearchParams(new FormData(event.currentTarget));
     values.set('vista','auditoria');
     location.hash=route+'?'+values;
@@ -27,9 +33,14 @@ export async function mountAdminAudit(root,params) {
   const result=root.querySelector('[data-audit-results]');
   try {
     const response=await fetch('/api/admin/auditoria?'+filters,{cache:'no-store'});
+    if(!active()){discardResponse(response);return;}
+    if(response.status===401) {
+      discardResponse(response);sessionLost=true;window.dispatchEvent(new Event('eaa-admin-session-lost'));return;
+    }
     const data=await response.json();
+    if(!active())return;
     if(!response.ok) throw new Error(data.error||'No pudimos consultar la auditoría.');
-    if(!result.isConnected) return;
+    if(!active()) return;
     const next=new URLSearchParams(filters);
     const start=new URLSearchParams(filters);
     next.set('vista','auditoria');
@@ -45,7 +56,7 @@ export async function mountAdminAudit(root,params) {
       ${filters.has('antes')?`<a class="at-button at-secondary" href="${esc(route+'?'+start)}">Volver al inicio</a>`:''}
       ${data.siguiente?`<a class="at-button at-secondary" href="${esc(route+'?'+next)}">Ver eventos anteriores</a>`:''}`;
   } catch(error) {
-    if(result.isConnected) {
+    if(active()) {
       const message=result.querySelector('p');
       message.setAttribute('role','alert');
       message.textContent=error.message;

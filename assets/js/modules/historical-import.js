@@ -1,6 +1,7 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const names=['PASAJEROS','VIAJES_GRUPOS','CUOTAS','PAGOS'];
 const mounts=new WeakMap();
+const discardResponse=response=>{void response.body?.cancel().catch(()=>{});};
 
 function download(blob,name) {
   const url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -81,11 +82,20 @@ async function readJSON(files,kind='historia') {
 
 export async function mountHistoricalImport(root) {
   const token=Symbol(),view=location.hash;mounts.set(root,token);
-  const active=()=>root.isConnected&&mounts.get(root)===token&&location.hash===view;
+  let sessionLost=false;
+  const active=()=>!sessionLost&&root.isConnected&&mounts.get(root)===token&&location.hash===view;
+  const unauthorized=response=>{
+    if(response.status!==401)return false;
+    discardResponse(response);
+    if(active()){sessionLost=true;window.dispatchEvent(new Event('eaa-admin-session-lost'));}
+    return true;
+  };
   root.innerHTML='<h2>Importaciones</h2><p role="status">Consultando el entorno local…</p>';
   let config;
   try {
     const response=await fetch('/api/admin/importaciones/local',{cache:'no-store'});
+    if(!active()){discardResponse(response);return;}
+    if(unauthorized(response))return;
     config=await response.json();
     if(!response.ok) throw new Error(config.error||'No pudimos consultar Importaciones.');
   } catch(error) {
@@ -119,17 +129,21 @@ export async function mountHistoricalImport(root) {
   const success=root.querySelector('[data-import-success]');
   const exportButton=root.querySelector('[data-import-export]');
   if(exportButton) exportButton.onclick=async()=>{
+    if(!active()||exportButton.disabled)return;
     exportButton.disabled=true;status.textContent='Preparando la copia local con documentos…';
     try {
       const response=await fetch('/api/admin/importaciones/local/copia',{cache:'no-store'});
+      if(!active()){discardResponse(response);return;}
+      if(unauthorized(response))return;
       if(!response.ok) {const data=await response.json();throw new Error(data.error||'No pudimos preparar la copia local.');}
       const blob=await response.blob();if(!active()) return;
       download(blob,'copia-local.eaa-local.gz');
       status.textContent='Copia local descargada. Conservá el archivo para restaurar la base y sus documentos compatibles.';
     } catch(error) {if(active()) status.textContent=error instanceof TypeError?'No pudimos conectar. Volvé a intentar la descarga.':error.message;}
-    finally {exportButton.disabled=false;}
+    finally {if(active())exportButton.disabled=false;}
   };
   root.querySelector('[data-import-template]').onclick=()=>{
+    if(!active())return;
     try {
       if(!globalThis.XLSX) throw new Error('La herramienta de Excel no está disponible. Recargá la página y volvé a intentar.');
       const book=XLSX.utils.book_new();
@@ -183,7 +197,8 @@ export async function mountHistoricalImport(root) {
       status.textContent='Ensayando la aplicación y conciliando los resultados…';
       const endpoint=identifiers?'/api/admin/importaciones/local/numeraciones':contract?'/api/admin/importaciones/local/contratos':revisions?'/api/admin/importaciones/local/revisiones':'/api/admin/importaciones/local/ensayar';
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body});
-      if(!active()) return;
+      if(!active()){discardResponse(response);return;}
+      if(unauthorized(response)) return;
       const data=await response.json();
       if(!active()) return;
       const {copiaBase64,paqueteBase64,...diagnostic}=data;
@@ -215,6 +230,6 @@ export async function mountHistoricalImport(root) {
       }
     } catch(error) {
       if(active()) status.textContent=error instanceof TypeError?'No pudimos conectar con el servidor. Revisá la conexión y volvé a intentar.':error.message;
-    } finally {running=false;fieldset.disabled=!config.disponible;}
+    } finally {running=false;if(active())fieldset.disabled=!config.disponible;}
   });
 }
