@@ -882,7 +882,12 @@ function templateWorkbook(xlsx) {
   return workbook;
 }
 
-function readGroupedStatement(workbook,xlsx,contract,{historico=false}={}) {
+function readGroupedStatement(workbook,xlsx,contract,{historico=false,filasNoVacias}={}) {
+  if(filasNoVacias!==undefined&&(!Array.isArray(filasNoVacias)||filasNoVacias.length>5001||
+    filasNoVacias.some(row=>!Number.isInteger(row)||row<1||row>5001)||new Set(filasNoVacias).size!==filasNoVacias.length)) {
+    throw new HistoricalInputError('Revisá los índices originales de las filas de la planilla.');
+  }
+  const present=new Set(filasNoVacias||[]);
   if(!/^\d{1,20}$/.test(contract)) throw new HistoricalInputError('Indicá un contrato grupal numérico.');
   const labels={
     number:'Contrato|Numero',contratado:'Contrato|Importe',pagado:'Montos|Pagos',
@@ -895,6 +900,7 @@ function readGroupedStatement(workbook,xlsx,contract,{historico=false}={}) {
   }).filter(({headers})=>Object.values(labels).every(title=>headers.filter(header=>header===title).length===1));
   if(candidates.length!==1) throw new HistoricalInputError('No se identificó una única hoja de estado de cuenta grupal.');
   const {name,sheet,rows,headers}=candidates[0];
+  while(rows.length<Math.max(0,...present))rows.push([]);
   const columns=Object.fromEntries(Object.entries(labels).map(([field,label])=>[field,headers.indexOf(label)]));
   for(let row=1;row<rows.length;row++) {
     for(const [field,column] of Object.entries(columns)) {
@@ -921,8 +927,9 @@ function readGroupedStatement(workbook,xlsx,contract,{historico=false}={}) {
   const entries=[];
   let overduePositive=0n, overdueNegative=0n;
   for(const [index,row] of rows.slice(2).entries()) {
-    if(!row.some(value=>cellText(value))) continue;
-    const fila=index+3,code=cellText(row[columns.number]);
+    const fila=index+3;
+    if(!row.some(value=>cellText(value))&&!present.has(fila)) continue;
+    const code=cellText(row[columns.number]);
     if(!prefix.test(code)||used.has(code)) {
       observed.push({fila,motivo:used.has(code)?'Contrato individual repetido.':'El número individual no corresponde al grupo.'});
       continue;
