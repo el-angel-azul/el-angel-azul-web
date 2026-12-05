@@ -81,11 +81,19 @@ const bundle=require('../helpers/local-bundle');
    await new Promise(resolve=>{release=resolve;});
    await route.fulfill({response});
   });
+  await page.evaluate(()=>{
+   window.__eaaLateExportCancellations=0;
+   const cancel=ReadableStream.prototype.cancel;
+   ReadableStream.prototype.cancel=function(...args){window.__eaaLateExportCancellations++;return cancel.apply(this,args);};
+  });
   let lateDownloads=0;page.on('download',()=>{lateDownloads++;});
   await page.getByRole('button',{name:'Descargar copia local con documentos',exact:true}).click();await captured;
   await page.locator('[data-admin-logout]').click();
   await page.getByRole('button',{name:'Ingresar al panel',exact:true}).waitFor();
-  const lateResponse=page.waitForResponse(response=>response.url()===exportURL);release();await(await lateResponse).finished();
+  const lateResponse=page.waitForResponse(response=>response.url()===exportURL);release();
+  assert.equal((await lateResponse).status(),200);
+  // El cuerpo de un montaje obsoleto se cancela; no esperar lectura completa.
+  await page.waitForFunction(()=>window.__eaaLateExportCancellations===1,{},{timeout:10000});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(lateDownloads,0);assert.deepEqual(errors,[]);
   console.log('ok | Cerrar sesión durante una exportación evita la descarga privada de una respuesta tardía');

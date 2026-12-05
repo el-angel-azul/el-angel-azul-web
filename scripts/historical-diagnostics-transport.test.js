@@ -4,7 +4,7 @@ const {createHistoricalDiagnostics}=require('./helpers/historical-diagnostics');
 const secret='Valor reservado de fuente y SQL';
 const position=createHistoricalDiagnostics('NUMERACIONES').annotate(new Error('Mensaje público fijo'),{fila:2,celda:'individual.correlativo',motivo:'conflicto'}).observaciones[0];
 test('transporta solo posiciones JSON permitidas conservando el mensaje y excluyendo metadata ajena',()=>{
- for(const code of ['EAA_HISTORICAL_IDENTIFIERS','EAA_HISTORICAL_REVISIONS','EAA_HISTORICAL_CONTRACT']){
+ for(const code of ['EAA_HISTORICAL_IDENTIFIERS','EAA_HISTORICAL_REVISIONS','EAA_HISTORICAL_CONTRACT','EAA_HISTORICAL_TUTORS']){
   const error=Object.assign(new Error('Mensaje público fijo'),{code,statusCode:409,observaciones:[position,{...position,celda:secret},{...position,motivo:secret},{...position,valor:secret}],observation:{dato:secret},detail:secret});
   const result=diagnostic(error);assert.equal(result.error,error.message);assert.equal(result.estado,'error');assert.deepEqual(result.observaciones,[position]);assert.doesNotMatch(JSON.stringify(result),new RegExp(secret));assert.notEqual(result.observaciones[0],position);
  }
