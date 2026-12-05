@@ -2424,3 +2424,76 @@ Siguiente tramo aislado: recuperación de sesión en Auditoría/Importaciones,
 solicitudes históricas de tutor sin verificación automática y validación pura
 del arqueo de turnos completos. No se presentan como importación operativa
 terminada ni como funciones incluidas en esta demo congelada.
+
+
+## Etapa 16 — sesión de Configuración y solicitudes históricas de tutor
+
+Código 8d4c173, demo congelada /private/tmp/eaa-demo-entrega-etapa16,
+http://localhost:49860/admin/. Las demos 64070, 58963 y anteriores se
+conservan. La copia fuente permanece en 83acc17 con su edición local de
+DECISIONES-PENDIENTES intacta. Sin push ni merge a main, despliegue,
+Supabase, datos reales ni correos. No se añadieron migraciones: el esquema
+local continúa hasta 0077. Recargos automáticos siguen desactivados.
+
+Cambios integrados y límites:
+- Administración: 8573b17→1b04b10. Auditoría e Importaciones tratan 401
+  antes de JSON/blob, vuelven al login y recuperan su función al reingresar.
+  Solo el montaje vigente puede perder sesión o descargar; respuestas
+  tardías se cancelan. Los 403 conservan su tratamiento y no revocan sesión.
+- Históricos: c484940→cd7b84e y 2940e1a→bc87efd. Solicitudes de tutor
+  explícitas se ensayan únicamente en otra copia; quedan pendientes, con
+  identidad/contacto, aceptación declarada, fecha y procedencia originales.
+  No se crean responsables, vínculos, verificaciones, invitaciones ni
+  sesiones automáticamente. La aceptación declarada no verifica identidad.
+- El circuito normal de revisión exige confirmar identidad/autorización;
+  recién después permite invitación y portal propios. Servidor verificado
+  con PGlite y PostgreSQL temporal. Replay coteja el estado pendiente inicial;
+  si luego hubo revisión legítima, rechaza sin revertirla ni borrar vínculos.
+- Root integra el modo en Configuración → Importaciones, con el mismo
+  componente/diseño. La descarga conserva archivos y DB compatibles; el
+  origen sigue intacto. Un error conserva la última copia exitosa. Auditoría
+  solo devuelve lote/contadores tipados, nunca el expediente familiar.
+- Finanzas: dac700f/65a3799→879c9f2/9616d02. Validador PURO de la fuente
+  completa de un turno cerrado, con BigInt, tasas originales y arqueo por
+  moneda/unidad al cierre. Orden explícito original resuelve empates; no se
+  infiere del orden del archivo. Correcciones posteriores conservan el
+  arqueo. Todavía NO importa el turno ni verifica sus FK o completitud
+  documental. Falta el coordinador de varios pasajeros, Turismo y bajas.
+- Prueba cruzada b02e2af→54aeaeb: barreras PostgreSQL en ambos órdenes de
+  replay y revisión normal. Revisión y vínculos legítimos permanecen intactos.
+
+Evidencia consolidada:
+- General: **608 casos, 592 aprobados, 16 condicionales omitidos, cero
+  fallos**; /private/tmp/eaa-etapa16-check.log.
+- Chrome completo: **41/41 suites**, eaa-etapa16-chrome.log. Incluye el
+  grupo ficticio hasta el cierre, el ensayo de tutor y siete escenarios de
+  recuperación de sesión. En el primer dirigido la expectativa textual del
+  test de tutor pedía otra redacción equivalente; se corrigió la aserción,
+  no el comportamiento. Ese intento fue 3/4 y no se cuenta aprobado.
+- Tutor dirigido: 1/1, eaa-etapa16-tutores-chrome.log. Exportación tardía del
+  bundle ahora espera cancelación real, no lectura completa de un cuerpo
+  cancelado; conserva la prueba de cero descargas tras logout.
+- Helper de tutores: seis aprobadas y una omisión condicional en PGlite,
+  eaa-etapa16-tutores.log; siete/siete en PostgreSQL temporal,
+  eaa-etapa16-tutores-postgres.log. Concurrencia con revisión normal 2/2
+  nativas, eaa-etapa16-tutores-review-postgres.log. No todos los condicionales
+  de la general se repitieron aquí; se conserva la evidencia anterior.
+- API tutores: 3/3, eaa-etapa16-tutores-api.log. Auditoría segura 9/9,
+  eaa-etapa16-auditoria.log. Diagnóstico común/transporte 11/11,
+  eaa-etapa16-diagnosticos.log. Validador puro de Caja 10/10,
+  eaa-etapa16-caja.log. Son subconjuntos de la general, no requisitos nuevos.
+- Auditoría/guardas documentales: 14/14, eaa-etapa16-docs.log.
+- Capturas revisadas 1440/390: /private/tmp/eaa-etapa16-tutores-1440.png
+  y /private/tmp/eaa-etapa16-tutores-390.png; sin desbordamiento. Demo
+  comprobada: /admin/ 200 y capability tutores=true con respuesta 200.
+
+Se conservan los **251 requisitos: 210 verificados, 36 parciales y cinco
+sin implementar**. No se cierran Q06/Q09/Q14 por fixtures ficticias ni se
+afirma que lo único pendiente sean decisiones del dueño. Faltan fuentes
+aceptadas y desarrollo técnico identificado en el mapa de prerrequisitos.
+
+Continuidad aislada, fuera de esta demo: recuperación de sesión en Cuentas
+financieras/Sucursales (reproducción antes de editar), contexto de Caja en
+reconstrucción financiera antes de un coordinador completo e inventario de
+referencias de catálogo en respaldos. Sin red para descargar recursos
+externos ni nuevos comportamientos comerciales.
