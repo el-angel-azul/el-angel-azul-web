@@ -109,7 +109,7 @@ test('corregir DNI y nombre conserva persona, pasajero y cobros; rechaza un DNI 
    const unchanged=(await db.listPasajerosAdmin()).find(p=>p.id===row.id);
    assert.equal(unchanged.dni,'45111223');
    assert.equal(unchanged.nombre,'José corregido');
-   const failedNew=await req('/api/google-sheets',{sheet:'PASAJEROS',rows:[{...row,id:'alta-fallida',dni:'45111225'}]});
+   const failedNew=await req('/api/google-sheets',{sheet:'PASAJEROS',rows:[{...row,id:'alta-fallida',pasajero_uuid:'',dni:'45111225'}]});
    assert.equal(failedNew.status,200);
    assert.match((await failedNew.json()).error,/dato vinculado que no existe/);
    assert.equal(await count('personas'),previous);
