@@ -221,7 +221,7 @@ test('extracto ya existente provoca rollback tardío completo, sin eliminar hist
   await pool.query('update pagos_manuales set pasajero_id=$1',[other.id]);
   await pool.query("insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor) select id,'cuenta ficticia histórica','extracto-ficticio','ARS',4000,'2024-01-19','admin' from pagos_manuales");
   const baseline=await snapshot(pool),bank=(await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows;
-  await assert.rejects(run(pool,source),/se revirtió/);assert.deepEqual(await snapshot(pool),baseline);assert.deepEqual((await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows,bank);
+  await assert.rejects(run(pool,source),e=>{assert.match(e.message,/se revirtió/);assert.equal(e.observaciones[0].hoja,'MOVIMIENTOS');assert.equal(e.observaciones[0].fila,8);assert.equal(e.observaciones[0].celda,'registro');return true;});assert.deepEqual(await snapshot(pool),baseline);assert.deepEqual((await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows,bank);
  }finally{db.__test.setPool(null);await pool.close();}
 });
 
@@ -245,11 +245,13 @@ test('diagnósticos de revisiones conservan filas originales, rollback, texto fi
   const credit=structuredClone(source);credit.revisiones[1].autorizacion.creditoPorCuota[0].monto='24';const raw=JSON.stringify(credit);
   await assert.rejects(run(pool,credit),e=>check(e,'REVISIONES',2,'autorizacion'));assert.equal(JSON.stringify(credit),raw);assert.deepEqual(await snapshot(pool),baseline);
   const late=structuredClone(source);late.movimientos.unshift({tipo:'anulacion',clave:'anulacion-arrastre',registradoEn:'2024-03-03T10:00:00.000Z',operadorOriginal:'DATO-PRIVADO',pagoClave:'pago-vigente',motivo:'DATO-PRIVADO del original'});
-  await assert.rejects(run(pool,late),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'pagoClave');});assert.deepEqual(await snapshot(pool),baseline);
+  await assert.rejects(run(pool,late),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'registro');});assert.deepEqual(await snapshot(pool),baseline);
+  const overpaid=structuredClone(source);overpaid.movimientos.unshift({tipo:'imputacion',clave:'imputacion-excesiva',registradoEn:'2024-03-02T11:00:00.000Z',operadorOriginal:'DATO-PRIVADO',pagoClave:'pago-posterior',revision:2,cuotaNumero:2,monto:'20'});
+  await assert.rejects(run(pool,overpaid),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'registro');});assert.deepEqual(await snapshot(pool),baseline);
   const bank=structuredClone(source);bank.movimientos.unshift(accreditation(bank));
   const client=await pool.connect();try{
    await client.query('BEGIN');const wrapped={query:async(sql,args)=>{if(sql.includes('insert into conciliaciones_transferencia'))throw Object.assign(new Error('DATO-PRIVADO SQL'),{detail:'Cuenta ficticia secreta',query:sql,params:args});return client.query(sql,args);}};
-   await assert.rejects(applyHistoricalRevisions(wrapped,bank,{lote:'banco-error'}),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'pagoClave');});assert.deepEqual(await snapshot(client),baseline);await client.query('COMMIT');
+   await assert.rejects(applyHistoricalRevisions(wrapped,bank,{lote:'banco-error'}),e=>{assert.match(e.message,/falló y se revirtió/);return check(e,'MOVIMIENTOS',1,'registro');});assert.deepEqual(await snapshot(client),baseline);await client.query('COMMIT');
   }finally{client.release();}
   const invalid=structuredClone(source);invalid.movimientos[0].fecha='DATO-PRIVADO';assert.throws(()=>validateHistoricalRevisions(invalid),e=>check(e,'MOVIMIENTOS',1,'fecha'));
   assert.throws(()=>validateHistoricalRevisions({}),e=>{assert.equal(Object.hasOwn(e.observaciones[0],'fila'),false);return true;});

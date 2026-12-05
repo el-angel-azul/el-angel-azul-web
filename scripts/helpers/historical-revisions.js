@@ -255,6 +255,6 @@ async function applyHistoricalRevisions(client,source,{lote}={}) {
   await client.query(`insert into eventos_administrativos(entidad,entidad_id,accion,actor_username,detalle)
    values($1,$2,'aplicar',$1,$3::jsonb)`,[ACTOR,batchId,JSON.stringify({lote,huella:sourceHash,manifiesto:fingerprint,resumen:summary,procedencia:source.procedencia,plan_asignado_original_id:i.planAsignadoId})]);
   await client.query('RELEASE SAVEPOINT historical_revisions');return {...summary,reaplicado:false};
- } catch(error) {await client.query('ROLLBACK TO SAVEPOINT historical_revisions');await client.query('RELEASE SAVEPOINT historical_revisions');if(error.code==='EAA_HISTORICAL_REVISIONS')throw diagnostic.annotate(error,position);throw diagnostic.copy(failure('La reconstrucción histórica falló y se revirtió; revisá referencias e importes.'),error,position);}
+ } catch(error) {await client.query('ROLLBACK TO SAVEPOINT historical_revisions');await client.query('RELEASE SAVEPOINT historical_revisions');if(error.code==='EAA_HISTORICAL_REVISIONS')throw diagnostic.annotate(error,position);throw diagnostic.copy(failure('La reconstrucción histórica falló y se revirtió; revisá referencias e importes.'),error,{...position,celda:'registro',motivo:'copia'});}
 }
 module.exports={validateHistoricalRevisions,applyHistoricalRevisions};
