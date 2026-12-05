@@ -96,7 +96,7 @@ test('el lote contractual comparte el filtro sin exponer suscriptores ni cláusu
 
 test('exportar lista autorizada muestra revisión y filas tipadas sin volcar otros filtros',async()=>{
  const id=await insert('reporte','exportar',{reporte:'lista_autorizada',filas:1001,corte:'2026-12-04T12:00:00.000Z',filtros:{exportarRevision:'2',privado:privateValue},pasajeros:privateValue});
- const data=await(await request('?registro='+id)).json();assert.equal(data.eventos[0].resumen,'Lista autorizada de salida · Revisión 2 · 1001 filas · Corte: 2026-12-04T12:00:00.000Z');assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
+ const data=await(await request('?registro='+id)).json();assert.equal(data.eventos[0].resumen,'Lista autorizada de salida · Revisión 2 · 1001 filas · Corte: 04/12/2026 09:00');assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
  const bad=await insert('reporte','exportar',{reporte:'lista_autorizada',filas:privateValue,corte:privateValue,filtros:{exportarRevision:privateValue},pasajeros:privateValue});
  const malformed=await(await request('?registro='+bad)).json();assert.equal(malformed.eventos[0].resumen,'Lista autorizada de salida');assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
 });
@@ -116,4 +116,20 @@ test('solicitudes históricas de tutor muestran solo contadores y no identifican
  assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
  const invalid=await insert('importacion_tutores_historicos_local','aplicar',{lote:{privado:privateValue},resumen:{solicitudes_creadas:privateValue,pendientes:-1,identidades_verificadas:1.5,vinculos_creados:['0'],accesos_creados:'0'},fuente:privateValue});
  const malformed=await(await request('?registro='+invalid)).json();assert.equal(malformed.eventos[0].resumen,null);assert.doesNotMatch(JSON.stringify(malformed),new RegExp(privateValue));
+});
+
+
+test('exportaciones conservan singular y hora Argentina sin castear fechas inválidas ni revelar campos ajenos',async()=>{
+ for(const [detail,expected] of [
+  [{reporte:'operativo',filas:1,corte:'2026-12-04T02:00:00.000Z',filtros:{temporada:'2027',interno:privateValue}},'operativo · 1 fila · Corte: 03/12/2026 23:00 · Filtros: temporada=2027'],
+  [{reporte:'comercial',filas:2,corte:'no es una fecha'},'comercial · 2 filas · Filtros: sin filtros'],
+  [{reporte:'comercial',filas:0,corte:'2026-99-99T12:00:00.000Z'},'comercial · 0 filas · Filtros: sin filtros'],
+  [{reporte:'lista_autorizada',filas:1,corte:'2026-02-30T12:00:00.000Z'},'Lista autorizada de salida · 1 fila'],
+  [{reporte:'comercial',filas:1,corte:{privado:privateValue},filtros:{temporada:{privado:privateValue}}},'comercial · 1 fila · Filtros: sin filtros']
+ ]) {
+  const id=await insert('reporte','exportar',{...detail,fuente:privateValue,password:privateValue});
+  const response=await request('?registro='+id);assert.equal(response.status,200);const data=await response.json();
+  assert.equal(data.eventos[0].resumen,expected);assert.doesNotMatch(JSON.stringify(data),new RegExp(privateValue));
+  assert.deepEqual(Object.keys(data.eventos[0]).sort(),['accion','created_at','entidad','entidad_id','id','resumen','usuario']);
+ }
 });

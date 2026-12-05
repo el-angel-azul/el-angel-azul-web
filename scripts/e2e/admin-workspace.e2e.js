@@ -715,17 +715,20 @@ async function capture(page,name) {
     assert.ok((await rows.allTextContents()).every(text=>text.includes('colegios')));
     await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
       values('reporte','exportar','admin',$1::jsonb),('reporte','consultar','admin',$2::jsonb),
-        ('reporte','exportar','agente4',$3::jsonb)`,[
+        ('reporte','exportar','agente4',$3::jsonb),('reporte','exportar','agente1',$4::jsonb)`,[
       JSON.stringify({reporte:'operativo',filas:1,corte:'2026-12-04T12:00:00.000Z',
         filtros:{temporada:'2027',interno:'dato fuera del reporte'}}),
       JSON.stringify({reporte:'dato fuera del reporte',filtros:['valor inválido']}),
       JSON.stringify({reporte:'lista_autorizada',filas:1001,corte:'2026-12-04T12:00:00.000Z',
-        filtros:{exportarRevision:'2',interno:'dato fuera del reporte'}})
+        filtros:{exportarRevision:'2',interno:'dato fuera del reporte'}}),
+      JSON.stringify({reporte:'comercial',filas:2,corte:'no es una fecha'})
     ]);
     await page.getByLabel('Entidad',{exact:true}).fill('reporte');
     await page.getByRole('button',{name:'Buscar cambios'}).click();
-    await rows.filter({hasText:'exportar'}).getByRole('cell',{name:/operativo · 1 filas.*temporada=2027/}).waitFor();
-    await rows.filter({hasText:'agente4'}).getByRole('cell',{name:/Lista autorizada de salida · Revisión 2 · 1001 filas/}).waitFor();
+    // El corte se lee en hora de Argentina (12:00 UTC son las 09:00) y una sola fila va en singular.
+    await rows.filter({hasText:'exportar'}).getByRole('cell',{name:/operativo · 1 fila · Corte: 04\/12\/2026 09:00 · .*temporada=2027/}).waitFor();
+    await rows.filter({hasText:'agente4'}).getByRole('cell',{name:/Lista autorizada de salida · Revisión 2 · 1001 filas · Corte: 04\/12\/2026 09:00$/}).waitFor();
+    await rows.filter({hasText:'agente1'}).getByRole('cell',{name:'comercial · 2 filas · Filtros: sin filtros',exact:true}).waitFor();
     await rows.filter({hasText:'consultar'}).getByRole('cell',{name:'—',exact:true}).last().waitFor();
     assert.doesNotMatch((await rows.allTextContents()).join(' '),/dato fuera del reporte/);
     await pool.query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle)
