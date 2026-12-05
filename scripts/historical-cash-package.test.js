@@ -12,7 +12,7 @@ test('paquete completo conserva turno cerrado, dos historias, Turismo, divisas, 
  const pool=await make();try{
   db.__test.setPool(pool);const {paquete:p,passengers,requestId}=await seed(pool),raw=JSON.stringify(p);validate(p);
   const current=randomUUID();await pool.query("insert into caja_sesiones(id,abierta_por,inicial) values($1,'admin','{\"ARS\":\"777\"}')",[current]);const initial=(await pool.query('select to_jsonb(s) as row from caja_sesiones s where id=$1',[current])).rows;
-  const result=await run(pool,p);assert.deepEqual(result,{historias:2,cobros:7,egresos:2,anulaciones:1,correcciones:1,acreditaciones:2,bajas:1,devoluciones:1,fuente_documental_cotejada:false,reaplicado:false});assert.equal(JSON.stringify(p),raw);
+  const result=await run(pool,p);assert.deepEqual(result,{historias:2,cobros:7,egresos:2,anulaciones:1,correcciones:1,acreditaciones:2,bajas:1,devoluciones:1,fuente_documental_cotejada:false,snapshots_financieros_cotejados:4,mora_historica_cotejada:false,cuentas_al_decidir_totalmente_verificadas:false,cierres_financieros_bajas_verificados:1,reaplicado:false});assert.equal(JSON.stringify(p),raw);
   const meta=prepare(p.historias[0].fuente,{paquete:p,lotePaquete:'paquete-completo',historiaClave:'primera'});
   const closed=(await pool.query('select arqueo from caja_sesiones where id=$1',[meta.sesion.id])).rows[0];assert.deepEqual(closed.arqueo.esperado,{ARS:'6000',USD:'90'});assert.deepEqual(closed.arqueo.diferencia,{ARS:'0',USD:'0'});
   assert.equal((await accounts.summaryWithClient(pool,passengers[0],'2024-01-05')).saldo_centavos,'8000');assert.equal((await accounts.summaryWithClient(pool,passengers[1],'2024-01-05')).saldo_centavos,'0');
@@ -106,5 +106,49 @@ test('banco global nuevo registra evidencia canónica íntegra; replay no duplic
   assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='caja_historica_movimiento' and accion='conciliar_transferencia'")).rows[0].n,0);
   const before=await state(pool);assert.equal((await run(pool,p)).reaplicado,true);assert.deepEqual(await state(pool),before);
   for(const sql of ["update eventos_administrativos set detalle=jsonb_set(detalle,'{fuente_original,operadorOriginal}','\"Actor alterado\"') where entidad='pago_manual' and accion='conciliar_transferencia'", "update eventos_administrativos set created_at=created_at+interval '0.000001 second' where entidad='pago_manual' and accion='conciliar_transferencia'", "delete from eventos_administrativos where entidad='pago_manual' and accion='conciliar_transferencia'"]){const c=await pool.connect();try{await c.query('begin');await c.query(sql);const changed=await state(c);await assert.rejects(apply(c,p,{lote:'paquete-completo'}),safe);assert.deepEqual(await state(c),changed);}finally{await c.query('rollback');c.release();}}
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+function afterDecisionPayment(p){
+ const h=p.historias[1].fuente,b=p.bajas[0],q=h.movimientos.find(m=>m.tipo==='cobro'&&m.clave==='cobro-posterior'),allocation=h.movimientos.find(m=>m.tipo==='imputacion'&&m.pagoClave===q.clave),cash=p.turno.movimientos.find(m=>m.clave==='saldo-segunda');q.registradoEn=cash.registradoEn='2024-01-04T11:08:00.000Z';allocation.registradoEn='2024-01-04T11:09:00.000Z';Object.assign(b.decision.cuenta_al_decidir,{pagado_centavos:'4000',saldo_centavos:'8000',mora:'suspendido_declarado_original'});
+ Object.assign(b.liquidaciones[0],{preparada_en:'2024-01-04T11:06:00.000Z',cobrado_centavos:'4000',saldo_centavos:'8000'});b.liquidaciones.push({...structuredClone(b.liquidaciones[0]),id:randomUUID(),revision:2,preparada_en:'2024-01-04T11:10:00.000Z',cobrado_centavos:'6000',saldo_centavos:'6000'});b.aprobacion.liquidacion_id=b.liquidaciones[1].id;return p;
+}
+test('cortes originales conservan decisión y dos liquidaciones cuando un cobro sucede entre ellas, sin inventar mora',async()=>{
+ const pool=await make();try{
+  db.__test.setPool(pool);const {paquete}=await seed(pool),p=afterDecisionPayment(paquete),raw=JSON.stringify(p);validate(p);const result=await run(pool,p);assert.equal(result.snapshots_financieros_cotejados,5);assert.equal(result.mora_historica_cotejada,false);assert.equal(result.cuentas_al_decidir_totalmente_verificadas,false);assert.equal(JSON.stringify(p),raw);
+  const row=(await pool.query('select cuenta_al_decidir from solicitudes_baja where id=$1',[p.bajas[0].solicitud.id])).rows[0];assert.deepEqual(row.cuenta_al_decidir,p.bajas[0].decision.cuenta_al_decidir);
+  assert.deepEqual((await pool.query('select revision,cobrado_centavos::text,saldo_centavos::text from liquidaciones_baja order by revision')).rows,[{revision:1,cobrado_centavos:'4000',saldo_centavos:'8000'},{revision:2,cobrado_centavos:'6000',saldo_centavos:'6000'}]);
+  const event=(await pool.query("select detalle from eventos_administrativos where entidad='solicitud_baja' and accion='importar_cadena_original'")).rows[0].detalle;assert.deepEqual(event.fuente_original,p.bajas[0]);assert.equal(event.cotejo.metodo,'evidencia_financiera_al_corte');assert.equal(event.cotejo.alcance_financiero,'base_sin_recargos_automaticos');assert.deepEqual(event.cotejo.campos_preservados_no_cotejados,['decision.cuenta_al_decidir.mora']);assert.equal(event.cotejo.politica_mora_historica_verificada,false);assert.equal(event.cotejo.campos_cotejados.includes('mora'),false);assert.equal(event.cotejo.cortes.decision,p.bajas[0].decision.decidida_en);
+  assert.equal((await run(pool,p)).reaplicado,true);assert.equal(JSON.stringify(p),raw);
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+test('decisión o última liquidación desactualizadas no se sustituyen por resumen vigente y revierten todo',async()=>{
+ const pool=await make();try{
+  db.__test.setPool(pool);const {paquete}=await seed(pool),p=afterDecisionPayment(paquete),before=await state(pool);
+  for(const edit of [p=>Object.assign(p.bajas[0].decision.cuenta_al_decidir,{pagado_centavos:'6000',saldo_centavos:'6000'}),p=>{Object.assign(p.bajas[0].liquidaciones[1],{cobrado_centavos:'4000',saldo_centavos:'8000'});p.bajas[0].ejecucion.saldo_cancelado_centavos='8000';},p=>p.bajas[0].decision.cuenta_al_decidir.vencido_centavos='1']){const changed=structuredClone(p);edit(changed);validate(changed);const raw=JSON.stringify(changed);await assert.rejects(run(pool,changed),safe);assert.equal(JSON.stringify(changed),raw);assert.deepEqual(await state(pool),before);}
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('baja con transferencia USD acredita al instante original posterior al corte sin contaminar saldos previos',async()=>{
+ const pool=await make();try{
+  db.__test.setPool(pool);const {paquete,passengers}=await seed(pool),p=afterDecisionPayment(paquete),h=p.historias[1].fuente,receipt=p.turno.movimientos.find(m=>m.clave==='recibo-segunda');h.movimientos[0].medio=receipt.medio='transferencia';h.movimientos[0].acreditacion='pendiente';receipt.conversion={moneda:'USD',recibidoCentavos:'100',cotizacionMicros:'40000000'};
+  p.turno.arqueo.ingresos.find(r=>r.moneda==='ARS'&&r.medio==='efectivo').centavos='4000';p.turno.arqueo.ingresosPorUnidad.find(r=>r.moneda==='ARS'&&r.medio==='efectivo').centavos='4000';p.turno.arqueo.ingresos.push({moneda:'USD',medio:'transferencia',centavos:'100'});p.turno.arqueo.ingresosPorUnidad.push({moneda:'USD',medio:'transferencia',unidad:'estudiantil',centavos:'100'});p.turno.arqueo.esperado.ARS=p.turno.arqueo.contado.ARS='2000';
+  p.acreditaciones.push({clave:'banco-USD-despues-corte',movimientoClave:receipt.clave,secuencia:37,registradoEn:'2024-01-04T11:07:00.000Z',operadorOriginal:'Banco original USD',procedencia:{fuente:'Extracto original USD',referencia:'Folio original USD'},cuenta:'Cuenta USD del alumno',referenciaExtracto:'EXTRACTO-USD-DESPUES',fechaAcreditacion:'2024-01-04',moneda:'USD',montoCentavos:'100'});
+  const raw=JSON.stringify(p);assert.equal((await run(pool,p)).snapshots_financieros_cotejados,5);assert.equal(JSON.stringify(p),raw);
+  const {readHistoricalAccountAt:at}=require('./helpers/historical-account-as-of');const before=await at(pool,{pasajeroId:passengers[1],corteUtc:'2024-01-04T11:05:00.000Z'}),afterBank=await at(pool,{pasajeroId:passengers[1],corteUtc:'2024-01-04T11:07:00.000Z'}),afterPayment=await at(pool,{pasajeroId:passengers[1],corteUtc:'2024-01-04T11:09:00.000Z'});assert.equal(before.pagado_centavos,'4000');assert.equal(before.saldo_centavos,'8000');assert.equal(before.pendiente_acreditar_centavos,'4000');assert.equal(before.baja,null);assert.equal(afterBank.pendiente_acreditar_centavos,'0');assert.equal(afterBank.pagado_centavos,'4000');assert.equal(afterPayment.pagado_centavos,'6000');assert.equal(afterPayment.saldo_centavos,'6000');assert.equal(afterPayment.baja,null);
+  assert.equal((await run(pool,p)).reaplicado,true);assert.equal(JSON.stringify(p),raw);
+ }finally{db.__test.setPool(null);await pool.close();}
+});
+
+test('sin reincorporación original se rechazan cobro, imputación o revisión posteriores a la baja ejecutada',async()=>{
+ const pool=await make();try{
+  db.__test.setPool(pool);const {paquete}=await seed(pool),base=afterDecisionPayment(paquete),before=await state(pool);
+  for(const kind of ['cobro','imputacion','revision']){const p=structuredClone(base),h=p.historias[1].fuente,b=p.bajas[0];
+   if(kind==='cobro'){h.movimientos.find(m=>m.clave==='cobro-posterior').registradoEn=p.turno.movimientos.find(m=>m.clave==='saldo-segunda').registradoEn='2024-01-04T11:25:00.000Z';h.movimientos.find(m=>m.clave==='imputacion-posterior').registradoEn='2024-01-04T11:26:00.000Z';Object.assign(b.liquidaciones[1],{cobrado_centavos:'4000',saldo_centavos:'8000'});b.ejecucion.saldo_cancelado_centavos='8000';}
+   else if(kind==='imputacion')h.movimientos.find(m=>m.clave==='imputacion-posterior').registradoEn='2024-01-04T11:26:00.000Z';
+   else {const r=structuredClone(h.revisiones[1]);r.clave='revision-posterior-baja';r.numero=3;r.creadaEn='2024-01-04T11:23:00.000Z';r.plan.nombre='Plan original posterior';r.plan.version=8;r.plan.total='140';r.plan.cuotas[1].monto='90';Object.assign(r.autorizacion,{clave:'autorizacion-posterior-baja',solicitadaEn:'2024-01-04T11:21:00.000Z',decididaEn:'2024-01-04T11:22:00.000Z',pagosArrastrados:['cobro-anterior','cobro-posterior'],creditoPorCuota:[{numero:1,monto:'50'},{numero:2,monto:'10'}],totalCobrado:'60',saldoAnterior:'60',nuevoSaldo:'80'});h.revisiones.push(r);}
+   require('./helpers/historical-cash-session').validateHistoricalCashSession(p.turno);for(const row of p.historias)require('./helpers/historical-revisions').validateHistoricalRevisions(row.fuente);const raw=JSON.stringify(p);await assert.rejects(run(pool,p),e=>e.statusCode===409);assert.deepEqual(await state(pool),before);assert.equal(JSON.stringify(p),raw);await assert.rejects(run(pool,p),e=>e.statusCode===409);assert.deepEqual(await state(pool),before);
+  }
+  assert.equal((await run(pool,base)).cierres_financieros_bajas_verificados,1);assert.equal((await run(pool,base)).reaplicado,true);
  }finally{db.__test.setPool(null);await pool.close();}
 });

@@ -36,8 +36,10 @@ function validateHistoricalCashPackageSource(p){
  }
  const requests=new Map(),withdrawn=new Set();for(const b of p.bajas){if(!histories.has(b.historiaClave)||withdrawn.has(b.historiaClave))throw fail();validateHistoricalWithdrawal(b,histories.get(b.historiaClave));const id=b.solicitud.id.toLowerCase();if(requests.has(id))throw fail();requests.set(id,b);withdrawn.add(b.historiaClave);}
  for(const m of p.turno.movimientos.filter(m=>m.tipo==='devolucion')){const b=requests.get(m.solicitudId.toLowerCase());if(!b||m.montoCentavos!==b.ejecucion.devolucion_pendiente_centavos||timestamp(m.registradoEn)<timestamp(b.ejecucion.ejecutada_en))throw fail();}
- // Un pago no puede anularse después de ejecutada su baja (regla normal vigente).
- for(const b of p.bajas){const h=histories.get(b.historiaClave);if(h.movimientos.some(m=>m.tipo==='anulacion'&&timestamp(m.registradoEn)>timestamp(b.ejecucion.ejecutada_en)))throw fail();}
+ // Sin una reincorporación documentada (fuera de este formato), Caja y las
+ // cuentas normales no permiten nuevos cobros, imputaciones ni refinanciaciones
+ // después de ejecutar la baja. El banco sí puede acreditar un cobro anterior.
+ for(const b of p.bajas){const h=histories.get(b.historiaClave),end=timestamp(b.ejecucion.ejecutada_en);if(h.movimientos.some(m=>['cobro','imputacion','anulacion'].includes(m.tipo)&&timestamp(m.registradoEn)>end)||h.revisiones.some(r=>timestamp(r.creadaEn)>end))throw fail();}
  return {histories,movements,links,annulments,requests,bankLinks};
 }
 module.exports={validateHistoricalCashPackageSource};
