@@ -85,3 +85,24 @@ test('migración conserva fuente, huella, snapshot V1, instantes y replay sin ha
   assert.deepEqual(source,f.source);assert.equal((await f.pool.query('select count(*)::int as n from pasajero_responsables')).rows[0].n,0);
  }finally{await finish(f.pool);}
 });
+
+
+test('0078 rechaza herencia vinculada incompatible sin asignar tipo ni reparar filas',async()=>{
+ for(const [tipo,numero]of [['Pasaporte','00990070'],['DNI','00990071']]){
+  const f=await setup({hasta:77});try{
+   const client=await f.pool.connect();try{await client.query('begin');await applyHistoricalTutors(client,f.source,{lote:'herencia-incompatible'});await client.query('commit');}finally{client.release();}
+   const other=await addPassenger(f.pool,f.passengerId,tipo,numero);
+   await f.pool.query('update fichas_tutor set pasajero_id=$1',[other]);
+   const before=(await f.pool.query('select to_jsonb(f) as row from fichas_tutor f')).rows;
+   const events=(await f.pool.query('select to_jsonb(e) as row from eventos_administrativos e order by id')).rows;
+   await assert.rejects(f.pool.migrate(),error=>{
+    assert.equal(error.code,'23514');assert.equal(error.constraint,'eaa_tutor_heredado_identidad');
+    assert.equal(error.message,'La migración requiere revisar solicitudes de tutor con identidad vinculada incompatible.');return true;
+   });
+   assert.equal((await f.pool.query("select 1 from information_schema.columns where table_schema='public' and table_name='fichas_tutor' and column_name='pasajero_tipo_documento'")).rows.length,0);
+   assert.deepEqual((await f.pool.query('select to_jsonb(f) as row from fichas_tutor f')).rows,before);
+   assert.deepEqual((await f.pool.query('select to_jsonb(e) as row from eventos_administrativos e order by id')).rows,events);
+   assert.equal((await f.pool.query('select count(*)::int as n from pasajero_responsables')).rows[0].n,0);
+  }finally{await finish(f.pool);}
+ }
+});
