@@ -24,7 +24,7 @@ async function readAccount(client,{pasajeroId,corteUtc}){
  const {rows:[clock]}=await client.query(`select ($1::timestamptz at time zone 'America/Argentina/Cordoba')::date::text as fecha,${us('transaction_timestamp()')} as ahora`,[corteUtc]);
  if(at>time(clock.ahora))reject('corte_posterior_a_copia');
  const {rows:passengers}=await client.query('select estado from pasajeros where id=$1',[pasajeroId]);if(passengers.length!==1)reject('referencia_invalida');
- const {rows:accounts}=await client.query(`select id,plan_id,contrato_id,revision_cuenta,refinanciacion_id,moneda,total_centavos::text,cronograma,actor_username,${us('created_at')} as tiempo from cuentas_pasajeros where pasajero_id=$1 order by revision_cuenta`,[pasajeroId]);
+ const {rows:accounts}=await client.query(`select id,plan_id,contrato_id,revision_cuenta,refinanciacion_id,moneda,total_centavos::text,cronograma,actor_username,${us('created_at')} as tiempo,to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as creada_utc from cuentas_pasajeros where pasajero_id=$1 order by revision_cuenta`,[pasajeroId]);
  if(!accounts.length)reject('cuenta_ausente');
  if(accounts.length>2000)reject('limite_historia');
  for(const [i,a]of accounts.entries()){
@@ -32,7 +32,7 @@ async function readAccount(client,{pasajeroId,corteUtc}){
   if(a.revision_cuenta!==i+1||a.moneda!=='ARS'||a.contrato_id!==accounts[0].contrato_id||(i&&a.time<=accounts[i-1].time))reject('revisiones_incompletas');
   if(nativeLegacy(a.actor_username))reject('fuente_sin_cronologia_original');
  }
- const effective=accounts.filter(a=>a.time<=at).at(-1);if(!effective)reject('corte_anterior_a_cuenta');
+ const effective=accounts.filter(a=>a.time<=at).at(-1);
  const ids=accounts.map(a=>a.id),byAccount=unique(accounts,'id','cuenta_duplicada');
  const {rows:quotas}=await client.query(`select id,cuenta_id,numero,vencimiento::text,monto_centavos::text,credito_arrastrado_centavos::text from cuotas_pasajeros where cuenta_id=any($1::uuid[]) order by cuenta_id,numero`,[ids]);
  const {rows:payments}=await client.query(`select id,estado,moneda,medio,monto_centavos::text,actor_username,${us('created_at')} as tiempo from pagos_manuales where pasajero_id=$1 order by id`,[pasajeroId]);
@@ -84,6 +84,7 @@ async function readAccount(client,{pasajeroId,corteUtc}){
   if(!current||current.id!==a.id||carry.some(c=>c.pago_id===p.id&&byAccount.get(c.cuenta_id).time<=i.time))reject('imputacion_inconsistente');
   assignedByPayment.set(p.id,(assignedByPayment.get(p.id)||0n)+i.amount);if(assignedByPayment.get(p.id)>p.amount)reject('imputacion_inconsistente');
  }
+ if(!effective){const first=accounts[0];return {estado:'cuenta_posterior_al_corte',corte_utc:corteUtc,creada_utc:first.creada_utc,cuenta:{id:first.id,contrato_id:first.contrato_id,revision_cuenta:1}};}
  const paid=payments.filter(p=>activeAt(p,at)).reduce((n,p)=>n+p.amount,0n);
  const pendingCredit=payments.filter(p=>activeAt(p,at)&&p.medio==='transferencia'&&(p.credit===undefined||p.credit>at)).reduce((n,p)=>n+p.amount,0n);
  if(passengers[0].estado==='baja'&&!withdrawals.length)reject('baja_sin_evidencia');
@@ -100,7 +101,8 @@ async function readHistoricalContractAt(client,{contratoId,corteUtc}={}){
  try{
   const {rows}=await client.query(`select distinct pasajero_id from cuentas_pasajeros where contrato_id=$1 order by pasajero_id`,[contratoId]);if(!rows.length)reject('cuenta_ausente');if(rows.length>2000)reject('limite_historia');
   const cuentas=[];for(const p of rows)cuentas.push(await readHistoricalAccountAt(client,{pasajeroId:p.pasajero_id,corteUtc}));
-  const active=cuentas.filter(a=>!a.baja),sum=key=>String(active.reduce((n,a)=>n+BigInt(key==='total_centavos'?a.cuenta[key]:a[key]),0n));
+  if(cuentas.every(a=>a.estado==='cuenta_posterior_al_corte'))return {estado:'cuentas_posteriores_al_corte',corte_utc:corteUtc,cuentas};
+  const active=cuentas.filter(a=>a.estado!=='cuenta_posterior_al_corte'&&!a.baja),sum=key=>String(active.reduce((n,a)=>n+BigInt(key==='total_centavos'?a.cuenta[key]:a[key]),0n));
   return {corte_utc:corteUtc,moneda:'ARS',cuentas,total_centavos:sum('total_centavos'),pagado_centavos:sum('pagado_centavos'),saldo_centavos:sum('saldo_centavos'),saldo_favor_centavos:sum('saldo_favor_centavos'),vencido_centavos:sum('vencido_centavos'),sin_imputar_centavos:sum('sin_imputar_centavos'),pendiente_acreditar_centavos:sum('pendiente_acreditar_centavos')};
  }catch(error){if(error.code==='EAA_HISTORICAL_ASOF')throw error;throw fail('evidencia_no_disponible');}
 }
