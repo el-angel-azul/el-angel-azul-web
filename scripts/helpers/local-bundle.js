@@ -135,7 +135,7 @@ async function catalogDependencies(client) {
         if(!linked.has(row.viaje_id+'\0'+photo.url.slice(prefix.length))) {
           throw fail('Una imagen del catálogo no coincide con su archivo y paquete registrados.');
         }
-      } else if(photo.url.startsWith('assets/')) assets.add(photo.url);
+      } else if(/^assets\//i.test(photo.url)) assets.add(photo.url);
       else external.add(photo.url);
     }
     if(data.video_url)videos.add(data.video_url);

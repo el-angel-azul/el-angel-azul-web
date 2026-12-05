@@ -33,7 +33,8 @@ async function replaceBase(manifest,pool) {
 const rejectSafe=error=>{assert.equal(error.code,'EAA_LOCAL_BUNDLE');assert.doesNotMatch(JSON.stringify(error),/Texto privado|example|cataratas|privados\/|fotos\//);return true;};
 
 test('galería administrada legítima conserva bytes, hashes y relaciones en formatos v1/v2',async()=>{
- const {pool,storage,image}=await fixture();try{
+ const {pool,storage,image,first}=await fixture();try{
+  await pool.query('update viajes_turismo_detalle set fotos=$2 where viaje_id=$1',[first,JSON.stringify([{url:image.url.toUpperCase(),principal:true}])]);
   const before=await state(pool),objects=storage.entries(),exported=await exportLocalBundle(pool,storage),source=Buffer.from(exported.bytes);
   const wire=decode(source);assert.deepEqual(Object.keys(wire).sort(),['base','formato','objetos','version']);
   assert.deepEqual(exported.resumen.dependencias_no_empaquetadas,zero);assert.equal(wire.objetos.length,1);
@@ -77,12 +78,12 @@ test('assets, HTTPS y videos se contabilizan como dependencias distintas sin des
  const {pool,storage,first,second}=await fixture(),fetchOriginal=globalThis.fetch;let network=0;
  try{
   const local='assets/img/turismo/hero/cataratas-iguazu.webp',remote='https://fotos.example.invalid/privada.png?token=privado';
-  const photos=[{url:local,alt:'Dato privado'},{url:remote},{url:remote}];
+  const photos=[{url:local,alt:'Dato privado'},{url:'ASSETS/img/foto-ficticia-inexistente.webp'},{url:remote},{url:remote}];
   await pool.query('update viajes_turismo_detalle set fotos=$2,video_url=$3 where viaje_id=$1',[first,JSON.stringify(photos),'https://youtu.be/abcdefghijk']);
   await pool.query('update viajes_turismo_detalle set fotos=$2,video_url=$3 where viaje_id=$1',[second,JSON.stringify([{url:local}]),'https://www.youtube-nocookie.com/embed/abcdefghijk']);
   const before=await state(pool),objects=storage.entries();globalThis.fetch=async()=>{network++;throw Error('Red prohibida');};
   const exported=await exportLocalBundle(pool,storage),wire=decode(exported.bytes);
-  const expected={imagenes_del_sitio:1,imagenes_externas:1,videos_externos:1};
+  const expected={imagenes_del_sitio:2,imagenes_externas:1,videos_externos:1};
   assert.deepEqual(exported.resumen.dependencias_no_empaquetadas,expected);
   assert.equal(wire.objetos.length,1,'conserva también la foto administrada aunque no aparezca en la galería actual');
   assert.doesNotMatch(JSON.stringify(exported.resumen),/Dato privado|example|privado|cataratas|https?:\/\/|assets\//);
