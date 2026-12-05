@@ -103,16 +103,32 @@ function field([key,label,type,required], row, packages) {
   return `<label>${label}${control}</label>`;
 }
 
-async function request(url, body) {
+const directoryMounts=new WeakMap();
+
+async function request(url, body, guard) {
+  if(guard&&!guard.active()) return null;
   const response = await fetch(url, body ? {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
   } : {cache:'no-store'});
+  if(guard&&!guard.active()) {void response.body?.cancel().catch(()=>{});return null;}
+  if(guard&&response.status===401) {
+    void response.body?.cancel().catch(()=>{});
+    guard.lost();
+    return null;
+  }
   const data = await response.json();
+  if(guard&&!guard.active()) return null;
   if (!response.ok) throw new Error(data.error || 'No pudimos completar la operación.');
   return data;
 }
 
 export async function mountBusinessDirectory(root, kind, params) {
+  const token={},hash=location.hash;
+  directoryMounts.set(root,token);
+  let sessionLost=false;
+  const active=()=>root.isConnected&&directoryMounts.get(root)===token&&location.hash===hash&&!sessionLost;
+  const guard={active,lost:()=>{sessionLost=true;window.dispatchEvent(new Event('eaa-admin-session-lost'));}};
+  const callRequest=(url,body)=>request(url,body,guard);
   const report = kind==='reservas' && params.get('informe')==='1';
   const config = report ? {...modules.reservas,title:'Reporte de reservas',
     intro:'Consultá la cantidad de reservas y plazas por paquete y estado.',
@@ -124,17 +140,18 @@ export async function mountBusinessDirectory(root, kind, params) {
   const offset = Number(filters.offset || 0);
 
   async function load(message='') {
+    if(!active()) return;
     root.innerHTML = heading+'<p role="status">Cargando registros…</p>';
     let data;
-    try { data = await request(endpoint+'?'+new URLSearchParams({...filters,...(report?{informe:'1'}:{})})); }
+    try { data = await callRequest(endpoint+'?'+new URLSearchParams({...filters,...(report?{informe:'1'}:{})})); }
     catch (error) {
-      if (!root.isConnected) return;
+      if (!active()||!root.isConnected) return;
       root.innerHTML = heading+'<p role="alert"></p><button class="at-button at-secondary" type="button">Volver a consultar</button>';
       root.querySelector('[role=alert]').textContent = error.message;
       root.querySelector('button').onclick = () => load();
       return;
     }
-    if (!root.isConnected) return;
+    if (!active()||!root.isConnected||!data) return;
     if(kind==='inicio'){
       const links=[
         ['paquetes','Paquetes activos',''],
@@ -188,15 +205,15 @@ export async function mountBusinessDirectory(root, kind, params) {
       try {
         const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
         const excel=exportButton.dataset.reservationExport==='xlsx'?await import('./report-export.js'):null;
-        if(!exportButton.isConnected) return;
+        if(!active()||!exportButton.isConnected) return;
         if(excel) {
           excel.requireReportExcel();
           query.set('resumen','1');
         }
         const [result,{csvText,csvFilters,downloadCsv}]=await Promise.all([
-          request(endpoint+'?'+query),import('/assets/js/modules/financial-csv.js')
+          callRequest(endpoint+'?'+query),import('/assets/js/modules/financial-csv.js')
         ]);
-        if(!exportButton.isConnected) return;
+        if(!active()||!exportButton.isConnected||!result) return;
         const columns=['Paquete','Destino','Estado','Reservas','Plazas'];
         const rows=result.rows.map(row=>[row.paquete,row.destino,labels[row.estado],row.reservas,row.plazas]);
         if(excel) {
@@ -212,18 +229,20 @@ export async function mountBusinessDirectory(root, kind, params) {
         ]);
         status.textContent='Exportación preparada.';
       } catch(error) {
-        if(exportButton.isConnected) status.textContent=error.message;
+        if(active()&&exportButton.isConnected) status.textContent=error.message;
       } finally {
         exportButton.disabled=false;
       }
     };
     root.querySelector('[data-directory-filter]').onsubmit = event => {
       event.preventDefault();
+      if(!active()) return;
       location.hash = href({...Object.fromEntries(new FormData(event.currentTarget)),
         ...(filters.destino?{destino:filters.destino}:{}),...(filters.paquete?{paquete:filters.paquete}:{})});
     };
     const editor=root.querySelector('[data-directory-editor]');
     function edit(row, trigger) {
+      if(!active()) return;
       const id = row?.id || crypto.randomUUID();
       editor.innerHTML = `<form class="admin-pasajeros-form" data-directory-form>
         <fieldset class="admin-payment-fields"><legend>${row?'Editar':'Crear'} ${config.item}</legend>
@@ -240,16 +259,16 @@ export async function mountBusinessDirectory(root, kind, params) {
       form.querySelector('[data-directory-cancel]').onclick=()=>{editor.replaceChildren();trigger.focus();};
       form.onsubmit=async event=>{
         event.preventDefault();
-        if (fields.disabled) return;
+        if (!active()||fields.disabled) return;
         const body={...Object.fromEntries(new FormData(form)),id,...(row?{version:row.version}:{})};
         if(kind==='reservas') body.pasajeros=body.pasajeros.split(/\r?\n/).map(name=>name.trim()).filter(Boolean);
         fields.disabled=true;
         form.querySelector('[role=alert]').textContent='';
         try {
-          await request(endpoint,body);
-          if (root.isConnected) await load('Cambios guardados.');
+          const result=await callRequest(endpoint,body);
+          if (active()&&root.isConnected&&result) await load('Cambios guardados.');
         } catch (error) {
-          if (form.isConnected) form.querySelector('[role=alert]').textContent=error.message;
+          if (active()&&form.isConnected) form.querySelector('[role=alert]').textContent=error.message;
         } finally {fields.disabled=false;}
       };
     }

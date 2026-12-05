@@ -2,31 +2,46 @@ const endpoint='/api/admin/configuracion/cuentas-bancarias';
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const href=filters=>'#/admin/configuracion?'+new URLSearchParams({vista:'cuentas-financieras',...filters});
 
-async function request(query,body) {
-  let response,data;
-  try {
-    response=await fetch(endpoint+query,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
-    data=await response.json();
-  } catch {throw new Error('No pudimos confirmar la operación. Revisá los datos y volvé a intentar.');}
-  if(!response.ok) throw new Error(data.error||'No pudimos consultar las cuentas bancarias.');
-  return data;
-}
+const mounts=new WeakMap();
 
 export async function mountBankAccounts(root,params) {
+  const token={},hash=location.hash;
+  mounts.set(root,token);
+  let sessionLost=false;
+  const active=()=>root.isConnected&&mounts.get(root)===token&&location.hash===hash&&!sessionLost;
+  const discard=response=>{void response.body?.cancel().catch(()=>{});};
+  async function request(query,body) {
+    if(!active()) return null;
+    let response,data;
+    try {
+      response=await fetch(endpoint+query,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+      if(!active()) {discard(response);return null;}
+      if(response.status===401) {
+        discard(response);sessionLost=true;
+        window.dispatchEvent(new Event('eaa-admin-session-lost'));
+        return null;
+      }
+      data=await response.json();
+    } catch {throw new Error('No pudimos confirmar la operación. Revisá los datos y volvé a intentar.');}
+    if(!active()) return null;
+    if(!response.ok) throw new Error(data.error||'No pudimos consultar las cuentas bancarias.');
+    return data;
+  }
   const filters={q:params.get('q')||'',estado:params.get('estado')||'',moneda:params.get('moneda')||''};
   const offset=Number(params.get('offset')||0);
   async function load(message='') {
+    if(!active()) return;
     root.innerHTML='<p role="status">Consultando cuentas bancarias…</p>';
     let data;
     try {data=await request('?'+new URLSearchParams({...filters,offset}));}
     catch(error) {
-      if(root.isConnected) {
+      if(active()) {
         root.innerHTML=`<h1>Cuentas financieras</h1><p role="alert">${esc(error.message)}</p><button class="at-button at-secondary" type="button" data-retry>Volver a consultar</button>`;
         root.querySelector('[data-retry]').onclick=()=>load();
       }
       return;
     }
-    if(!root.isConnected) return;
+    if(!active()||!data) return;
     root.innerHTML=`<h1>Cuentas financieras</h1>
       <p>Administrá las cuentas bancarias de la agencia y su moneda.</p>
       <p><a class="at-button at-secondary" href="#/admin/configuracion?vista=totales-cuentas">Consultar totales conciliados</a></p>
@@ -44,10 +59,12 @@ export async function mountBankAccounts(root,params) {
         ${data.siguiente!==null?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:data.siguiente}))}">Siguiente</a>`:''}</nav>`;
     root.querySelector('[data-bank-filter]').onsubmit=event=>{
       event.preventDefault();
+      if(!active()) return;
       location.hash=href(Object.fromEntries(new FormData(event.currentTarget)));
     };
     const editor=root.querySelector('[data-bank-editor]');
     function edit(row,trigger) {
+      if(!active()) return;
       const id=row?.id||crypto.randomUUID();
       editor.innerHTML=`<form class="admin-pasajeros-form" data-bank-form><fieldset class="admin-payment-fields">
         <legend>${row?'Editar cuenta bancaria':'Nueva cuenta bancaria'}</legend>
@@ -64,15 +81,15 @@ export async function mountBankAccounts(root,params) {
       form.querySelector('[data-bank-cancel]').onclick=()=>{editor.replaceChildren();trigger.focus();};
       form.onsubmit=async event=>{
         event.preventDefault();
-        if(fieldset.disabled) return;
+        if(!active()||fieldset.disabled) return;
         const values=Object.fromEntries(new FormData(form));
         fieldset.disabled=true;
         form.querySelector('[role=alert]').textContent='';
         try {
-          await request('',{...values,id,version:row?.version??null,activa:values.activa==='true'});
-          if(root.isConnected) await load('Cuenta guardada.');
+          const result=await request('',{...values,id,version:row?.version??null,activa:values.activa==='true'});
+          if(active()&&result) await load('Cuenta guardada.');
         } catch(error) {
-          if(form.isConnected) form.querySelector('[role=alert]').textContent=error.message;
+          if(active()&&form.isConnected) form.querySelector('[role=alert]').textContent=error.message;
         } finally {fieldset.disabled=false;}
       };
     }
