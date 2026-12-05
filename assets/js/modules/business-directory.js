@@ -194,7 +194,7 @@ export async function mountBusinessDirectory(root, kind, params) {
           `<a href="#/admin/turismo?${esc(new URLSearchParams({vista:'disponibilidad',destino:row.destino}))}">${esc(row.destino)}</a>`:
           kind==='salidas'&&key==='titulo'?`<a href="#/admin/turismo?vista=reservas&amp;paquete=${esc(row.id)}">${esc(row.titulo)}</a>`:
           kind==='salidas'&&key.startsWith('fecha_')&&row[key]?esc(row[key].split('-').reverse().join('/')):
-          esc(row[key] ?? '—')}</td>`).join('')}${config.states.length?`<td>${esc(labels[row.estado])}</td>`:''}
+          (row[key] === '' ? '—' : esc(row[key] ?? '—'))}</td>`).join('')}${config.states.length?`<td>${esc(labels[row.estado])}</td>`:''}
           ${canWrite?`<td>${row.categoria==='mixto'?'<span>Gestionado en Catálogo</span>':`<button type="button" class="at-button at-secondary" data-directory-edit="${esc(row.id)}" aria-label="Editar ${esc(row[config.columns[0][0]])}">Editar</button>`}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p>No encontramos registros para esta búsqueda.</p>'}
       <nav aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
       ${next!==null?`<a class="at-button at-secondary" href="${esc(href({...filters,offset:next}))}">Siguiente</a>`:''}</nav>`;

@@ -122,9 +122,10 @@
             ${data.salida.activo&&data.actual.length?`<h4>Lista actual</h4><p>${data.actual.length} pasajeros activos · ${pending} con pendientes</p>
               ${renderRows(data.actual)}
               ${canAuthorize?`<form data-authorize-list>
+                <p>${saved?'Volver a autorizar la lista actual':'Autorizar la lista actual'}</p>
                 <label>Observación${pending?' obligatoria':''}<textarea name="observaciones" rows="2" maxlength="2000"
                   ${pending?'required minlength="3"':''}></textarea></label>
-                <label><input type="checkbox" name="confirmada" required> Confirmo que revisé la lista</label>
+                <label><input type="checkbox" name="confirmada" required> ${data.actual.length===1?'Revisé el pasajero y sus pendientes.':`Revisé los ${data.actual.length} pasajeros y los pendientes.`}</label>
                 <button type="submit">Autorizar lista revisada</button><p role="alert"></p>
               </form>`:''}`:''}
             <button type="button" data-list-refresh>Actualizar lista</button>`;
@@ -161,7 +162,7 @@
             try {
               await request(path,{...attempt,confirmada:form.elements.confirmada.checked,
                 revision:saved?.revision??0,huella:data.huella});
-              await refresh('Lista autorizada.');
+              await refresh('Autorización guardada.');
             } catch(error) {
               if(form.isConnected) show(form.querySelector('[role=alert]'),error);
             } finally {

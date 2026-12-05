@@ -486,9 +486,12 @@ async function run(){
     const listPanel=operations.locator('[data-authorized-list]');
     await listPanel.getByText(/Apellido corregido ficticio/).waitFor();
     await listPanel.getByLabel('Observación obligatoria').fill('Comprobar documentos en persona.');
-    await listPanel.getByLabel('Confirmo que revisé la lista').check();
+    await listPanel.getByText('Autorizar la lista actual',{exact:true}).waitFor();
+    await listPanel.getByRole('checkbox').check();
     await listPanel.getByRole('button',{name:'Autorizar lista revisada'}).click();
     await listPanel.getByText('Revisión 1 autorizada',{exact:true}).waitFor();
+    await listPanel.getByText('Autorización guardada.',{exact:true}).waitFor();
+    await listPanel.getByText('Volver a autorizar la lista actual',{exact:true}).waitFor();
     await pool.query("update personas set apellido='Apellido actualizado ficticio' where id=$1",[rename.id]);
     await listPanel.getByRole('button',{name:'Actualizar lista'}).click();
     await listPanel.getByText(/Lista desactualizada/).waitFor();
