@@ -242,11 +242,12 @@
 
   function validarFichaTutor(input, { hoy = new Date() } = {}) {
     if (!input || typeof input !== "object") input = {};
-    const val = crearValidador(input, hoy);
+    // El formulario anterior no enviaba el tipo del pasajero: conserva DNI.
+    const typedInput = Object.hasOwn(input, "pasajeroTipoDocumento") ? input : { ...input, pasajeroTipoDocumento: "DNI" };
+    const val = crearValidador(typedInput, hoy);
     val.nombre("pasajeroNombre");
     val.nombre("pasajeroApellido");
-    val.datos.pasajeroNumeroDocumento = digitos(input.pasajeroNumeroDocumento);
-    if (!/^\d{7,8}$/.test(val.datos.pasajeroNumeroDocumento)) val.error("pasajeroNumeroDocumento", "Documento del pasajero: DNI de 7 u 8 dígitos.");
+    val.documento("pasajeroTipoDocumento", "pasajeroNumeroDocumento");
     val.nombre("nombre");
     val.nombre("apellido");
     val.documento("tipoDocumento", "numeroDocumento");

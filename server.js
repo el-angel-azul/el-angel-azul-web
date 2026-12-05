@@ -15,8 +15,10 @@ const db = require("./lib/db");
 const fichaValidation = require("./assets/js/modules/ficha-validation.js");
 const fichaPdf = require("./lib/ficha-pdf");
 const email = require("./lib/email");
+const fichaEmailResend = require("./lib/ficha-email-resend");
 const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
+const adminUsers = require("./lib/admin-users");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
@@ -110,6 +112,17 @@ for (const username of String(process.env.EAA_OPERACIONES_USERS || '').split(','
     throw new Error('EAA_OPERACIONES_USERS admite agentes sin otro rol específico.');
   }
   ADMIN_USERS[username].role='operaciones';
+}
+function configuredAdminUsers() {
+  return Object.entries(ADMIN_USERS).map(([usuario,user])=>({
+    usuario,nombre:user.label,perfil:user.role,configurada:Boolean(user.password)
+  }));
+}
+function configuredAdminUser(username) {
+  return configuredAdminUsers().find(account=>account.usuario===username);
+}
+function revokeAdminSessions(username) {
+  for(const [token,session] of adminSessions) if(session.user===username) adminSessions.delete(token);
 }
 const adminSessions = new Map();
 
@@ -267,7 +280,7 @@ function diagnosticoIp(req) {
 const SCHEMA = {
   GRUPOS: ["id", "nivel", "viaje", "colegio", "colegio_id", "curso", "division", "pasajeros_esperados", "estado", "created_at", "updated_at"],
   CONTRATOS: ["id", "codigo_contrato", "colegio_id", "colegio_nombre", "grupo_id", "nivel", "viaje", "curso", "division", "estado", "fecha_creacion", "observaciones", "created_at", "updated_at"],
-  PASAJEROS: ["id", "grupo_id", "contrato_id", "codigo_contrato", "nombre", "dni", "nacimiento", "telefono", "responsable_nombre", "responsable_dni", "responsable_telefono", "vinculo", "responsable_cuil_cuit", "estado", "documentacion_estado", "ficha_medica_estado", "pago_estado", "observaciones", "created_at", "updated_at", "apellido", "responsable_apellido", "responsable_email", "plan_pago_id", "plan_nombre", "plan_cuotas"],
+  PASAJEROS: ["id", "pasajero_uuid", "grupo_id", "contrato_id", "codigo_contrato", "nombre", "dni", "nacimiento", "telefono", "responsable_nombre", "responsable_dni", "responsable_telefono", "vinculo", "responsable_cuil_cuit", "estado", "documentacion_estado", "ficha_medica_estado", "pago_estado", "observaciones", "created_at", "updated_at", "apellido", "responsable_apellido", "responsable_email", "plan_pago_id", "plan_nombre", "plan_cuotas"],
   FICHAS_ADHESION: [
     "id", "tipo", "pasajero_dni", "pasajero_nombre", "pasajero_apellido", "pasajero_tipo_documento", "pasajero_nacimiento", "pasajero_sexo",
     "responsable_nombre", "responsable_apellido", "responsable_tipo_documento", "responsable_numero_documento", "responsable_nacimiento",
@@ -794,7 +807,11 @@ async function handleSheets(req, res, url) {
       return json(res, 413, { ok: false, error: "Demasiadas eliminaciones para una sola escritura" });
     }
 
-    rows = sanitizeRows(rows, SCHEMA[sheet]);
+    const autoNumber = sheet === "CONTRATOS" && rows.some(row => row?.generar_codigo === "1");
+    if (autoNumber && (!POSTGRES_MIGRATION_ENABLED || adminSession?.role !== "admin")) {
+      return json(res, 403, { ok: false, error: "Solo Administración puede generar códigos de contrato grupal." });
+    }
+    rows = sanitizeRows(rows, autoNumber ? [...SCHEMA[sheet], "generar_codigo"] : SCHEMA[sheet]);
     deleteIds = sanitizeDeleteIds(deleteIds);
     // Permisos: el rol agencia crea y edita, pero solo el administrador elimina registros
     // (grupos, contratos, pasajeros, planes, viajes de Turismo, etc.). La baja de un colegio
@@ -885,12 +902,23 @@ async function handleAdminAuth(req, res, url) {
       return json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
     }
     const password = String(payload.password || "").slice(0, 1000);
-    const user = ADMIN_USERS[username];
-    const configuredPassword = user?.password || "disabled-account-placeholder";
-    if (!user?.password || !safePasswordEqual(configuredPassword, password)) {
+    const user = Object.hasOwn(ADMIN_USERS,username) ? ADMIN_USERS[username] : null;
+    let metadata=null;
+    if(!user && POSTGRES_MIGRATION_ENABLED && adminUsers.credentialName(username)) {
+      metadata=await adminUsers.read(username);
+    }
+    const credential=user?.password || (metadata?.credencial_env && process.env[metadata.credencial_env]);
+    const configuredPassword = credential || "disabled-account-placeholder";
+    if (!credential || !safePasswordEqual(configuredPassword, password)) {
       registerFailedLogin(ip);
       registerFailedLogin(userKey);
       return json(res, 401, { ok: false, error: "Usuario o contraseña incorrectos" });
+    }
+    if(user && POSTGRES_MIGRATION_ENABLED) metadata=await adminUsers.read(username,configuredAdminUser(username));
+    if(metadata && !metadata.activo) {
+      registerFailedLogin(ip);
+      registerFailedLogin(userKey);
+      return json(res,401,{ok:false,error:"Usuario o contraseña incorrectos"});
     }
     clearLoginAttempts(ip);
     clearLoginAttempts(userKey);
@@ -902,8 +930,9 @@ async function handleAdminAuth(req, res, url) {
     const token = crypto.randomBytes(32).toString("base64url");
     const session = {
       user: username,
-      role: user.role,
-      label: user.label,
+      role: metadata?.perfil || user.role,
+      label: metadata?.nombre || user?.label || username,
+      metadataVersion:metadata?.version ?? null,
       createdAt: Date.now(),
       expiresAt: Date.now() + ADMIN_SESSION_TTL_MS
     };
@@ -1070,8 +1099,9 @@ const MAX_FICHA_BODY_BYTES = 400_000;
 // Genera el PDF y envía el correo de una ficha ya guardada. Nunca lanza: el
 // resultado queda en fichas_adhesion.email_estado para verlo en el admin.
 // El PDF espera la firma como data URL: si está en Storage se descarga acá.
-async function conFirmaEmbebida(fila) {
-  const bytes = await storage.bytesFirma(fila.firma_data_url);
+async function conFirmaEmbebida(fila,signatureReader=storage) {
+  const bytes = await signatureReader.bytesFirma(fila.firma_data_url,{bucket:fila.firma_bucket});
+  delete fila.firma_bucket;
   fila.firma_data_url = bytes ? `data:image/png;base64,${bytes.toString("base64")}` : "";
   return fila;
 }
@@ -1083,22 +1113,23 @@ function conFirmaPorUrl(filas) {
   ));
 }
 
-async function procesarCorreoFicha(id, idempotencyKey) {
+async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false, signatureReader=storage } = {}) {
   try {
     if (!email.correoConfigurado()) {
-      await db.setFichaEmailResultado(id, { estado: "sin_configurar" });
+      await db.setFichaEmailResultado(id, { estado: "sin_configurar", reenvio });
       return;
     }
-    const [fila] = await db.listFichasAdmin(id);
+    const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
     if (!fila) return;
-    await conFirmaEmbebida(fila);
+    await conFirmaEmbebida(fila,signatureReader);
     const pdf = await fichaPdf.generarPdfFicha(fila);
     await email.enviarCorreoFicha(fila, pdf, idempotencyKey ? { idempotencyKey } : {});
-    await db.setFichaEmailResultado(id, { estado: "enviado" });
+    await db.setFichaEmailResultado(id, { estado: "enviado", reenvio });
   } catch (error) {
     console.error("Error al enviar el correo de la ficha:", safeErrorForLog(error));
     await db.setFichaEmailResultado(id, {
       estado: "error",
+      reenvio,
       error: error.friendlyMessage || "No se pudo generar o enviar el correo."
     }).catch(() => {});
   }
@@ -1107,12 +1138,20 @@ async function procesarCorreoFicha(id, idempotencyKey) {
 async function recuperarCorreosPendientes() {
   if (!email.correoConfigurado()) return;
   try {
-    const pendientes = await db.listFichaEmailsPendientes(25);
-    for (const ficha of pendientes) {
-      await procesarCorreoFicha(ficha.id, `ficha-${ficha.id}`);
+    const batchSize = 25;
+    let cursor = null;
+    let processed = 0;
+    while (true) {
+      const pendientes = await db.listFichaEmailsPendientes(batchSize, cursor);
+      for (const ficha of pendientes) {
+        await procesarCorreoFicha(ficha.id, `ficha-${ficha.id}`);
+      }
+      processed += pendientes.length;
+      if (pendientes.length < batchSize) break;
+      cursor = pendientes.at(-1);
     }
-    if (pendientes.length) {
-      console.log(`Correos pendientes procesados al iniciar: ${pendientes.length}`);
+    if (processed) {
+      console.log(`Correos pendientes procesados al iniciar: ${processed}`);
     }
   } catch (error) {
     // El sitio debe seguir disponible aunque la recuperación de correo falle.
@@ -1120,7 +1159,7 @@ async function recuperarCorreosPendientes() {
   }
 }
 
-async function handlePublicFicha(req, res) {
+async function handlePublicFicha(req, res,signatureReader=storage) {
   if (requireSameOrigin(req, res)) return;
   const ip = clientIp(req);
   if (fichaSubmitRateLimited(ip)) {
@@ -1207,7 +1246,7 @@ async function handlePublicFicha(req, res) {
     emailDestino: email.enmascararEmail(validacion.datos.responsableEmail),
     emailEstado: email.correoConfigurado() ? "pendiente" : "sin_configurar"
   });
-  setImmediate(() => procesarCorreoFicha(guardada.id));
+  setImmediate(() => procesarCorreoFicha(guardada.id,undefined,{signatureReader}));
 }
 
 async function handlePublicFichaTutor(req, res) {
@@ -1234,7 +1273,7 @@ async function handlePublicFichaTutor(req, res) {
 
 // /api/admin/fichas/:id/pdf y /api/admin/fichas/:id/reenviar-correo.
 // Devuelve false si la ruta no es de este handler.
-async function handleAdminFicha(req, res, url) {
+async function handleAdminFicha(req, res, url,signatureReader=storage) {
   const match = /^\/api\/admin\/fichas\/([^/]+)\/(pdf|reenviar-correo|firma)$/.exec(url.pathname);
   if (!match) return false;
   if (!currentAdminSession(req)) {
@@ -1247,12 +1286,12 @@ async function handleAdminFicha(req, res, url) {
     return true;
   }
   if (accion === "pdf" && req.method === "GET") {
-    const [fila] = await db.listFichasAdmin(id);
+    const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
     if (!fila) {
       json(res, 404, { ok: false, error: "Ficha no encontrada." });
       return true;
     }
-    const pdf = await fichaPdf.generarPdfFicha(await conFirmaEmbebida(fila));
+    const pdf = await fichaPdf.generarPdfFicha(await conFirmaEmbebida(fila,signatureReader));
     res.writeHead(200, {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${fichaPdf.nombreArchivoPdf(fila)}"`,
@@ -1263,8 +1302,8 @@ async function handleAdminFicha(req, res, url) {
     return true;
   }
   if (accion === "firma" && req.method === "GET") {
-    const [fila] = await db.listFichasAdmin(id);
-    const bytes = fila && await storage.bytesFirma(fila.firma_data_url);
+    const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
+    const bytes = fila && await signatureReader.bytesFirma(fila.firma_data_url,{bucket:fila.firma_bucket});
     if (!bytes) {
       json(res, 404, { ok: false, error: "Firma no encontrada." });
       return true;
@@ -1275,9 +1314,25 @@ async function handleAdminFicha(req, res, url) {
   }
   if (accion === "reenviar-correo" && req.method === "POST") {
     if (requireSameOrigin(req, res)) return true;
-    await procesarCorreoFicha(id, `ficha-${id}-reenvio-${Date.now()}`);
-    const [fila] = await db.listFichasAdmin(id);
-    json(res, 200, { ok: true, email_estado: fila?.email_estado || "", email_error: fila?.email_error || "" });
+    try {
+      const result=await fichaEmailResend.resend(id,await readJsonBody(req,2000),currentAdminSession(req).user,{
+        configured:()=>email.correoConfigurado(),
+        prepare:async enabled=>{
+          const [fila]=await db.listFichasAdmin(id,{includeFirmaMetadata:true});
+          if(!fila) throw Object.assign(new Error('Ficha no encontrada.'),{statusCode:404});
+          if(!enabled) return {hash:null};
+          await conFirmaEmbebida(fila,signatureReader);
+          const pdf=await fichaPdf.generarPdfFicha(fila);
+          const hash=crypto.createHash('sha256').update(JSON.stringify(email.armarCorreoFicha(fila,pdf))).digest('hex');
+          return {fila,pdf,hash};
+        },
+        send:(prepared,idempotencyKey)=>email.enviarCorreoFicha(prepared.fila,prepared.pdf,{idempotencyKey})
+      });
+      json(res,200,{ok:true,...result});
+    } catch(error) {
+      if(!error.statusCode) throw error;
+      json(res,error.statusCode,{ok:false,error:error.message,nuevo_intento_requerido:Boolean(error.nuevoIntentoRequerido)});
+    }
     return true;
   }
   json(res, 405, { ok: false, error: "Método no permitido" });
@@ -1363,6 +1418,17 @@ async function handleAdminPayments(req, res, url) {
   }
 }
 
+async function auditReportExport(reporte,params,session,filas,keys,corte,recordId=null) {
+  const filtros=Object.fromEntries(keys.flatMap(key=>{
+    const value=params.get(key);
+    return value?[[key,value]]:[];
+  }));
+  await db.getPool().query(`insert into eventos_administrativos(entidad,accion,actor_username,detalle,entidad_id)
+    values('reporte','exportar',$1,$2::jsonb,$3)`,
+    [session.user,JSON.stringify({reporte,filtros,filas,corte}),recordId]);
+  return filtros;
+}
+
 async function handleAcademic(req,res,url) {
   const session=currentAdminSession(req);
   if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para administrar promociones y salidas."});
@@ -1370,8 +1436,15 @@ async function handleAcademic(req,res,url) {
   if(req.method==="POST" && requireSameOrigin(req,res))return;
   try {
     if(url.pathname==="/api/admin/academico" && req.method==="GET")return json(res,200,{ok:true,...await academic.metadata()});
-    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET")
-      return json(res,200,{ok:true,...await academic.departureDirectory(url.searchParams)});
+    if (url.pathname==="/api/admin/academico/salidas" && req.method==="GET") {
+      const corte=new Date().toISOString();
+      const report=await academic.departureDirectory(url.searchParams);
+      if (url.searchParams.get('exportar')==='1') {
+        report.filtros=await auditReportExport('operativo',url.searchParams,session,report.salidas.length,
+          ['q','estado','desde','hasta','colegio','temporada','alertas'],corte);
+      }
+      return json(res,200,{ok:true,...report,corte});
+    }
     const logistics=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/logistica$/.exec(url.pathname);
     if (logistics) {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a logística."});
@@ -1383,10 +1456,44 @@ async function handleAcademic(req,res,url) {
         return json(res,result.creada?201:200,{ok:true,...result});
       }
     }
+    const list=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/lista$/.exec(url.pathname);
+    if (list) {
+      if (!['admin','agencia','operaciones'].includes(session.role)) {
+        return json(res,403,{ok:false,error:'Tu cuenta no tiene acceso a la lista de salida.'});
+      }
+      const id=safeDecode(list[1]);
+      if (req.method==='GET') {
+        const revision=url.searchParams.get('exportarRevision');
+        if (revision===null) return json(res,200,{ok:true,...await academic.departureList(id)});
+        const snapshot=await academic.departureListSnapshot(id,revision);
+        await auditReportExport('lista_autorizada',url.searchParams,session,snapshot.autorizacion.pasajeros.length,
+          ['exportarRevision'],new Date().toISOString(),id);
+        return json(res,200,{ok:true,...snapshot});
+      }
+      if (req.method==='POST') {
+        if (session.role==='agencia') return json(res,403,{ok:false,error:'Tu cuenta solo puede consultar la lista de salida.'});
+        const result=await academic.authorizeDepartureList(id,await readJsonBody(req,10000),session.user);
+        return json(res,result.creada?201:200,{ok:true,...result});
+      }
+    }
+    const closing=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/cierre$/.exec(url.pathname);
+    if (closing && req.method==='POST') {
+      if (session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede cerrar una salida.'});
+      const result=await academic.closeDeparture(safeDecode(closing[1]),await readJsonBody(req,2000),session.user);
+      return json(res,200,{ok:true,...result});
+    }
     const control=/^\/api\/admin\/academico\/contingentes\/([^/]+)\/control$/.exec(url.pathname);
     if (control && req.method==="GET") {
       if (!["admin","agencia","operaciones"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso al control de salida."});
-      return json(res,200,{ok:true,...await academic.departureControl(control[1],url.searchParams,{showAmounts:session.role!=="operaciones"})});
+      const exportList=url.searchParams.get("exportar")==="1";
+      const corte=new Date().toISOString();
+      const report=await academic.departureControl(control[1],url.searchParams,
+        {showAmounts:!exportList&&session.role!=="operaciones",exportList});
+      if (exportList) {
+        await auditReportExport('listado_operativo',url.searchParams,session,report.pasajeros.length,
+          ['pendiente'],corte,control[1]);
+      }
+      return json(res,200,{ok:true,...report});
     }
 
     if(req.method!=="POST")return json(res,405,{ok:false,error:"Método no permitido"});
@@ -1408,6 +1515,16 @@ async function handleAcademic(req,res,url) {
   }
 }
 
+function sendPrivateDocument(res,file) {
+  const filename=encodeURIComponent(file.nombre).replace(/[!'()*]/g,char=>"%"+char.charCodeAt(0).toString(16));
+  res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
+}
+
+const documentTemplates = new Map([
+  ["adhesion", ["assets/pdf/ficha-adhesion-template.pdf", "plantilla-ficha-adhesion.pdf"]],
+  ["medica", ["lib/templates/ficha-medica-oficio.pdf", "plantilla-ficha-medica-oficio.pdf"]]
+]);
+
 async function handleDocuments(req,res,url) {
   if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"Los documentos privados requieren la base habilitada."});
   const adminRoute=url.pathname.startsWith("/api/admin/");
@@ -1424,8 +1541,7 @@ async function handleDocuments(req,res,url) {
       const documentId=safeDecode(operationalFile?operationalFile[2]:download[adminRoute?1:2]);
       const file=await documents.download(documentId,{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),
         actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja",departureId:operationalFile?safeDecode(operationalFile[1]):null});
-      const filename=encodeURIComponent(file.nombre).replace(/[!'()*]/g,char=>"%"+char.charCodeAt(0).toString(16));
-      res.writeHead(200,{"Content-Type":file.mime,"Content-Length":file.bytes.length,"Content-Disposition":`attachment; filename="documento.${file.mime==="application/pdf"?"pdf":file.mime==="image/png"?"png":"jpg"}"; filename*=UTF-8''${filename}`,"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'","Cross-Origin-Resource-Policy":"same-origin"});return res.end(file.bytes);
+      return sendPrivateDocument(res,file);
     }
     if(adminList||portalList) {
       const type=adminList?adminList[1]:"pasajeros",id=safeDecode(adminList?adminList[2]:portalList[1]);
@@ -1460,7 +1576,7 @@ function portalCookie(token,req) {
   const age=token?passengerPortal.SESSION_SECONDS:0;
   return `${passengerPortal.COOKIE}=${token}; HttpOnly; ${isHttpsRequest(req)?"Secure; ":""}SameSite=Strict; Path=/api/portal; Max-Age=${age}`;
 }
-async function handlePassengerPortal(req,res,url) {
+async function handlePassengerPortal(req,res,url,signatureReader=storage) {
   if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"El portal privado todavía no está habilitado."});
   const adminRoute = url.pathname.startsWith("/api/admin/portal/");
   const admin = adminRoute ? currentAdminSession(req) : null;
@@ -1504,9 +1620,9 @@ async function handlePassengerPortal(req,res,url) {
       if(resource[2]==="solicitudes")return json(res,200,{ok:true,solicitudes:await passengerPortal.requests(identity,resource[1])});
       if(resource[2]==="chequera.pdf")return sendBooklet(req,res,await passengerPortal.booklet(identity,resource[1]));
       if(resource[2]==="pagos")return json(res,200,{ok:true,pagos:await passengerPortal.payments(identity,resource[1])});
-      const id=await passengerPortal.fichaId(identity,resource[1]);const [row]=await db.listFichasAdmin(id);
+      const id=await passengerPortal.fichaId(identity,resource[1]);const [row]=await db.listFichasAdmin(id,{includeFirmaMetadata:true});
       if(!row)return json(res,404,{ok:false,error:"Ficha no encontrada."});
-      const pdf=await fichaPdf.generarPdfFicha(await conFirmaEmbebida(row));
+      const pdf=await fichaPdf.generarPdfFicha(await conFirmaEmbebida(row,signatureReader));
       res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="${fichaPdf.nombreArchivoPdf(row)}"`,"Cache-Control":"no-store",...securityHeaders(req)});return res.end(Buffer.from(pdf));
     }
     return json(res,405,{ok:false,error:"Método no permitido"});
@@ -1535,7 +1651,26 @@ async function handleStudentAccounts(req, res, url) {
     if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
     if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
-      return json(res,200,{ok:true,...await studentAccounts.portfolio(url.searchParams)});
+      const corte=new Date().toISOString();
+      const exporting=url.searchParams.get('exportar');
+      if (exporting!==null && !['cartera','movimientos','vencimientos','anulaciones'].includes(exporting)) {
+        return json(res,400,{ok:false,error:'Elegí un reporte de cartera válido.'});
+      }
+      const report=await studentAccounts.portfolio(url.searchParams);
+      if (exporting) {
+        const filters=new URLSearchParams(url.searchParams);
+        filters.set('desde',report.desde);
+        filters.set('hasta',report.hasta);
+        const exports={
+          cartera:['cartera_estudiantil',report.filas.length],
+          movimientos:['movimientos_cartera',report.movimientos.length+(report.anulaciones?.length||0)],
+          vencimientos:['vencimientos_cartera',report.proyeccionMensual.length],
+          anulaciones:['detalle_anulaciones_cartera',report.detalleAnulaciones?.length||0]
+        };
+        const [name,rows]=exports[exporting];
+        await auditReportExport(name,filters,session,rows,['q','desde','hasta','colegio','temporada'],corte);
+      }
+      return json(res,200,{ok:true,...report});
     }
     const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
     if (rule && req.method === "GET") return json(res,200,{ok:true,...await studentDelinquency.calendarOverview(rule[1])});
@@ -1543,12 +1678,33 @@ async function handleStudentAccounts(req, res, url) {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo el administrador puede configurar la mora."});
       return json(res,201,{ok:true,regla:await studentDelinquency.configure(rule[1],body,session.user)});
     }
+    const observe = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([a-f0-9-]{36})\/observar$/i.exec(url.pathname);
+    if (observe && req.method === "POST") {
+      if (session.role!=="admin") return json(res,403,{ok:false,error:"Solo Administración puede registrar observaciones de mora."});
+      const result=await studentAccounts.recordDelinquency(observe[1]);
+      return json(res,result.registrado?201:200,{ok:true,...result});
+    }
     const release = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([^/]+)\/rehabilitar$/.exec(url.pathname);
     if (release && req.method === "POST") {
       if (session.role!=="caja") return json(res,403,{ok:false,error:"Solo el perfil Caja puede rehabilitar viajes."});
       return json(res,201,{ok:true,rehabilitacion:await studentAccounts.rehabilitate(safeDecode(release[1]),body,session.user)});
     }
+    const history = /^\/api\/admin\/finanzas\/planes\/([^/]+)\/historial$/.exec(url.pathname);
+    if (history && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el historial de precios."});
+      return json(res,200,{ok:true,historial:await studentAccounts.priceHistory(safeDecode(history[1]))});
+    }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
+    const groupSimulation = /^\/api\/admin\/finanzas\/contratos\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
+    if (groupSimulation && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      return json(res,200,{ok:true,...await studentAccounts.simulateGroupSecondDue(safeDecode(groupSimulation[1]),url.searchParams.get("fecha"))});
+    }
+    const simulation = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
+    if (simulation && req.method === "GET") {
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      return json(res,200,{ok:true,cuotas:await studentAccounts.simulateSecondDue(safeDecode(simulation[1]),url.searchParams.get("fecha"))});
+    }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
     if (plan && req.method === "POST") return json(res,200,{ok:true,plan:await studentAccounts.configure(safeDecode(plan[1]),body,session.user)});
@@ -1582,7 +1738,9 @@ async function handleCommercial(req,res,url) {
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   const base='/api/admin/comercial';
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
-  const sellers=Object.keys(ADMIN_USERS).filter(user=>['admin','vendedor'].includes(ADMIN_USERS[user].role));
+  const sellers=(await adminUsers.list(configuredAdminUsers()))
+    .filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil))
+    .map(account=>account.usuario);
   try {
     const meetingPath=/^\/([a-f0-9-]{36})\/reuniones(?:\/([a-f0-9-]{36}))?$/i.exec(url.pathname.slice(base.length));
     if (meetingPath?.slice(1).some(value=>value && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)))
@@ -1600,8 +1758,15 @@ async function handleCommercial(req,res,url) {
       const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
       return json(res,result.creada?201:200,{ok:true,...result});
     }
-    if (req.method==='GET' && url.pathname===base+'/reportes')
-      return json(res,200,{ok:true,...await commercial.report(url.searchParams,session),filtroVendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && url.pathname===base+'/reportes') {
+      const corte=new Date().toISOString();
+      const report=await commercial.report(url.searchParams,session);
+      if (url.searchParams.get('exportar')==='1') {
+        report.filtros=await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
+          ['vendedor','colegio','temporada','destino','q'],corte);
+      }
+      return json(res,200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
+    }
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)
@@ -1629,14 +1794,17 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
- const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar|\/asignar)?$/i.exec(path);
+ const reminder=/^\/recordatorios\/([a-f0-9-]{36})\/completar$/i.exec(path);
+ if(reminder&&req.method==='POST')return json(res,200,{ok:true,...await attention.completeReminder(reminder[1],session.user)});
+ if(path==='/recordatorios'&&req.method==='GET')return json(res,200,{ok:true,...await attention.reminders(url.searchParams)});
+ const benefitPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/liberados(\/confirmar|\/asignar|\/observar)?$/i.exec(path);
  if(benefitPath) {
   if(req.method==='GET'&&!benefitPath[2])return json(res,200,{ok:true,...await studentBenefits.read(benefitPath[1])});
   if(req.method==='POST') {
-   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede configurar, confirmar y asignar liberados.'});
+   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar cambios en liberados.'});
    const input=await readJsonBody(req,10000);
    if(benefitPath[2]) {
-    const save=benefitPath[2]==='/asignar'?studentBenefits.assign:studentBenefits.confirm;
+    const save={'/asignar':studentBenefits.assign,'/confirmar':studentBenefits.confirm,'/observar':studentBenefits.observe}[benefitPath[2].toLowerCase()];
     const saved=await save(benefitPath[1],input,session.user);
     return json(res,saved.creada?201:200,{ok:true,...saved});
    }
@@ -1655,6 +1823,14 @@ async function handleAttention(req,res,url) {
   const result=await groupContract.recordSigned(signedContract[1],await readJsonBody(req,60000),session.user);
   return json(res,result.creada?201:200,{ok:true,...result});
  }
+ const contractSummary=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/ficha-operativa\.pdf$/.exec(path);
+ if(contractSummary && req.method==='GET') {
+  if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede descargar la ficha operativa.'});
+  const pdf=await groupContract.downloadSummary(contractSummary[1]);
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="ficha-operativa-contrato.pdf"',
+    "Cache-Control":"no-store, private",...securityHeaders(req)});
+  return res.end(pdf);
+ }
  const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
  if(contractDetail && req.method==='GET') {
   return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),editable:session.role==='admin'});
@@ -1668,16 +1844,46 @@ async function handleAttention(req,res,url) {
   if(receipt)return await sendPaymentReceipt(req,res,await paymentsLedger.receipt(receipt[2],false,receipt[1]));
   const booklet=/^\/pasajeros\/([0-9a-f-]+)\/chequera\.pdf$/.exec(path);
   if(booklet)return sendBooklet(req,res,await attention.booklet(booklet[1]));
+  const accountExport=/^\/pasajeros\/([0-9a-f-]+)\/cuenta-exportacion$/i.exec(path);
+  if(accountExport) {
+   const corte=new Date().toISOString();
+   const report=await attention.accountExport(accountExport[1]);
+   const {cuenta,pagos,liquidacion}=report;
+   const supplemental=pagos.reduce((count,payment)=>count+Number(payment.medio==='transferencia')+
+    Number(Boolean(payment.moneda_recibida)),0);
+   const rows=1+cuenta.cuotas.length+pagos.length+supplemental+
+    Number(Boolean(liquidacion))+Number(Boolean(liquidacion?.devolucion_fecha));
+   await auditReportExport('cuenta_individual',url.searchParams,session,rows,[],corte,accountExport[1]);
+   return json(res,200,{ok:true,...report});
+  }
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
-  if(statement)return json(res,200,{ok:true,...await attention.contractStatement(statement[1])});
+  if(statement) {
+   const corte=new Date().toISOString();
+   const exporting=url.searchParams.get('exportar')==='1';
+   const report=await attention.contractStatement(statement[1],
+    {includeAccounts:exporting||url.searchParams.get('detalle')==='1'});
+   if(exporting) {
+    await auditReportExport('cuenta_grupal',url.searchParams,session,
+     1+report.cuentas_detalle.length+report.bajas_detalle.length,[],corte,statement[1]);
+   }
+   return json(res,200,{ok:true,...report});
+  }
   if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams)});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
+ }
+ const financingPdf=/^\/pasajeros\/([0-9a-f-]+)\/refinanciaciones\/([0-9a-f-]+)\.pdf$/i.exec(path);
+ if(financingPdf&&req.method==='GET'){
+  const row=await refinancing.appliedRecord(financingPdf[1],financingPdf[2]);
+  const pdf=await require('./lib/refinancing-pdf').generate(row);
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="refinanciacion-v${row.revision_cuenta}.pdf"`,
+    "Cache-Control":"no-store",...securityHeaders(req)});
+  return res.end(pdf);
  }
  const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/(decision|aplicar|reemplazar))?$/i.exec(path);
  if(refinancingPath) {
@@ -1698,6 +1904,24 @@ async function handleAttention(req,res,url) {
    const result=await refinancing.create(passengerId,input,session.user);
    return json(res,result.creada?201:200,{ok:true,...result});
   }
+ }
+ const liquidationPdf=/^\/pasajeros\/([0-9a-f-]+)\/bajas\/([0-9a-f-]+)\/liquidaciones\/([0-9a-f-]+)\.pdf$/i.exec(path);
+ if(liquidationPdf&&req.method==='GET'){
+  const row=await withdrawals.approvedLiquidation(...liquidationPdf.slice(1));
+  const pdf=await require('./lib/withdrawal-liquidation-pdf').generate(row);
+  res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="liquidacion-baja-r${row.revision}.pdf"`,
+    "Cache-Control":"no-store",...securityHeaders(req)});
+  return res.end(pdf);
+ }
+ const writtenFile=/^\/pasajeros\/([0-9a-f-]{36})\/bajas\/escritos(?:\/([0-9a-f-]{36}))?$/i.exec(path);
+ if(writtenFile&&req.method==='GET') {
+  const [,passengerId,requestId]=writtenFile;
+  if(!requestId) {
+   const list=await documents.list('pasajeros',passengerId,{antes:url.searchParams.get('antes'),privateWrittenOnly:true});
+   return json(res,200,{ok:true,documentos:list.documentos,siguiente:list.siguiente});
+  }
+  const documentId=await withdrawals.writtenDocument(passengerId,requestId);
+  return sendPrivateDocument(res,await documents.download(documentId,{actor:session.user}));
  }
  const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar))?$/.exec(path);
  if(withdrawalsPath) {
@@ -1721,7 +1945,7 @@ async function handleAttention(req,res,url) {
  const match=/^\/(fichas|pasajeros)\/([0-9a-f-]+)(?:\/(notas|revision))?$/.exec(path);
  if(!match)return json(res,404,{ok:false,error:"No encontramos esa opción de Atención."});
  const [,kind,id,action]=match;
- if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await (kind==='fichas'?attention.ficha(id):attention.passenger(id))});
+ if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await (kind==='fichas'?attention.ficha(id):attention.passenger(id,url.searchParams))});
  if(req.method==='GET'&&action==='notas')return json(res,200,{ok:true,...await attention.notes(kind,id,url.searchParams)});
  if(req.method==='POST') {
   const body=await readJsonBody(req,20000);
@@ -1743,18 +1967,85 @@ async function handleAttention(req,res,url) {
 }
 
 const businessDirectory = require('./lib/business-directory');
+const bankAccounts = require('./lib/bank-accounts');
+
+async function handleLocalHistoricalImport(req,res,url,session,localBundleStorage) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar Importaciones.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede ensayar importaciones.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  const localImport=require('./lib/local-historical-import');
+  let pool;
+  try {pool=db.getPool();} catch {}
+  if(req.method==='GET'&&url.pathname==='/api/admin/importaciones/local') return json(res,200,localImport.capabilities(pool,localBundleStorage));
+  if(req.method==='GET'&&url.pathname==='/api/admin/importaciones/local/copia') {
+    try {
+      const bytes=await localImport.exportCopy(pool,localBundleStorage);
+      res.writeHead(200,{'Content-Type':'application/gzip','Content-Length':bytes.length,
+        'Content-Disposition':'attachment; filename="copia-local.eaa-local.gz"','Cache-Control':'no-store, private',
+        'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});
+      return res.end(bytes);
+    } catch(error) {return json(res,error.statusCode||400,localImport.diagnostic(error));}
+  }
+  const operations={
+    '/api/admin/importaciones/local/ensayar':localImport.rehearse,
+    '/api/admin/importaciones/local/revisiones':localImport.rehearseRevisions,
+    '/api/admin/importaciones/local/contratos':localImport.rehearseContract,
+    '/api/admin/importaciones/local/numeraciones':localImport.rehearseIdentifiers,
+    '/api/admin/importaciones/local/tutores':localImport.rehearseTutors,
+    '/api/admin/importaciones/local/estado-grupal':localImport.contrastGroupCopy,
+    '/api/admin/importaciones/local/caja-historica':localImport.rehearseCashPackage
+  };
+  if(req.method!=='POST'||!Object.hasOwn(operations,url.pathname)) return json(res,405,{ok:false,error:'Método no permitido.'});
+  if(!localImport.capabilities(pool).disponible) return json(res,409,{ok:false,error:'El ensayo requiere una base PGlite local y una copia de prueba.'});
+  try {
+    const input=await readJsonBody(req,localImport.requestLimit);
+    const result=await operations[url.pathname](pool,input,localBundleStorage);
+    return json(res,url.pathname==='/api/admin/importaciones/local/estado-grupal'?200:result.ok?200:400,result);
+  } catch(error) {
+    return json(res,error.statusCode||400,localImport.diagnostic(error));
+  }
+}
+
+async function handleBankAccounts(req,res,url,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar las cuentas bancarias.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar las cuentas bancarias.'});
+  if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Las cuentas bancarias requieren la base de datos habilitada.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  try {
+    if(req.method==='GET') return json(res,200,{ok:true,...await bankAccounts.list(url.searchParams)});
+    if(req.method==='POST') {
+      const result=await bankAccounts.save(await readJsonBody(req,10000),session.user);
+      return json(res,result.creada?201:200,{ok:true,...result});
+    }
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch(error) {
+    if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if(error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración de cuentas bancarias.'});
+    throw error;
+  }
+}
 
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
-  const canRead = kind==='productos' ? ['admin','vendedor'].includes(session.role) : ['admin','agencia'].includes(session.role);
-  const canWrite = canRead && session.role!=='vendedor';
+  const canRead = kind==='sucursales' ? session.role==='admin'
+    : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia'].includes(session.role);
+  const canWrite = canRead && session.role!=='vendedor' && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
   if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   try {
-    if (req.method==='GET') return json(res,200,{ok:true,canWrite,...await businessDirectory.list(kind,url.searchParams)});
+    if (req.method==='GET') {
+      const corte=new Date().toISOString();
+      const report=await businessDirectory.list(kind,url.searchParams,session);
+      const reservationReport=kind==='reservas' && url.searchParams.get('informe')==='1';
+      if (reservationReport && url.searchParams.get('exportar')==='1') {
+        report.filtros=await auditReportExport('turismo_reservas',url.searchParams,session,report.rows.length,
+          ['estado','paquete'],corte);
+      }
+      return json(res,200,{ok:true,canWrite,...report,...(reservationReport?{corte}:{})});
+    }
     if (req.method==='POST') {
-      await businessDirectory.save(kind,await readJsonBody(req,10000),session.user);
+      await businessDirectory.save(kind,await readJsonBody(req,kind==='reservas'?320000:10000),session.user);
       return json(res,200,{ok:true});
     }
     return json(res,405,{ok:false,error:'Método no permitido.'});
@@ -1766,13 +2057,28 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   }
 }
 
-function createAppServer() {
-  return http.createServer(async (req, res) => {
+function createAppServer({localBundleStorage}={}) {
+  const local=process.env.NODE_ENV==='test';
+  if(!local) localBundleStorage=undefined;
+  // Un reader por instancia: otra demo no reemplaza sus objetos privados y
+  // una firma ausente en local nunca intenta consultar un servicio real.
+  const signatureReader=local?storage.createLocalSignatureReader(
+    require('./scripts/helpers/local-bundle').isMemoryStorage(localBundleStorage)?localBundleStorage.forBucket('fichas'):null
+  ):storage;
+  const server = http.createServer(async (req, res) => {
     res.req = req;
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     try {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
+      }
+      const storedSession=currentAdminSession(req);
+      if(storedSession && POSTGRES_MIGRATION_ENABLED && url.pathname.startsWith('/api/')) {
+        const configured=configuredAdminUser(storedSession.user);
+        const metadata=await adminUsers.read(storedSession.user,configured);
+        if(!metadata || !metadata.activo || !metadata.configurada || metadata.version!==storedSession.metadataVersion || metadata.perfil!==storedSession.role) {
+          adminSessions.delete(storedSession.token);
+        }
       }
       const attentionSession=currentAdminSession(req);
       if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
@@ -1796,7 +2102,7 @@ function createAppServer() {
         const allowed=['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
           (req.method==='GET' && (url.pathname==='/api/admin/academico/salidas' ||
             /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/control$/i.test(url.pathname))) ||
-          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/logistica$/i.test(url.pathname)) ||
+          (['GET','POST'].includes(req.method) && /^\/api\/admin\/academico\/contingentes\/[a-f0-9-]{36}\/(?:logistica|lista)$/i.test(url.pathname)) ||
           (['GET','POST'].includes(req.method) && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}$/i.test(url.pathname)) ||
           (req.method==='GET' && /^\/api\/admin\/documentos\/contingentes\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/archivo$/i.test(url.pathname));
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Operaciones.'});
@@ -1806,8 +2112,47 @@ function createAppServer() {
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
       }
-      const directory = /^\/api\/admin\/(?:comercial\/(productos)|turismo\/(reservas|proveedores))$/.exec(url.pathname);
-      if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2],attentionSession);
+      const template=/^\/api\/admin\/configuracion\/plantillas\/([a-z]+)\.pdf$/.exec(url.pathname);
+      if(template && req.method==="GET") {
+        if(!attentionSession) return json(res,401,{ok:false,error:"Iniciá sesión para consultar las plantillas."});
+        if(attentionSession.role!=="admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar las plantillas."});
+        const file=documentTemplates.get(template[1]);
+        if(!file) return json(res,404,{ok:false,error:"No encontramos esa plantilla."});
+        const [relative,nombre]=file;
+        const bytes=await fs.promises.readFile(path.join(__dirname,relative));
+        return sendPrivateDocument(res,{bytes,nombre,mime:"application/pdf"});
+      }
+      const userAccount=/^\/api\/admin\/usuarios(?:\/([a-z][a-z0-9_]{2,31}))?$/.exec(url.pathname);
+      if(userAccount) {
+        if(!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para administrar cuentas.'});
+        if(attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar cuentas.'});
+        if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'La gestión de cuentas requiere la base habilitada.'});
+        try {
+          if(req.method==='GET' && !userAccount[1]) {
+            return json(res,200,{ok:true,cuentas:await adminUsers.list(configuredAdminUsers())});
+          }
+          if(req.method==='POST' && !userAccount[1]) {
+            if(requireSameOrigin(req,res)) return;
+            const result=await adminUsers.create(await readJsonBody(req,10000),attentionSession.user);
+            return json(res,result.creada?201:200,{ok:true,...result});
+          }
+          if(req.method==='POST' && userAccount[1]) {
+            if(requireSameOrigin(req,res)) return;
+            const result=await adminUsers.save(userAccount[1],await readJsonBody(req,10000),
+              configuredAdminUser(userAccount[1]),attentionSession.user);
+            if(result.cambiada) revokeAdminSessions(userAccount[1]);
+            return json(res,200,{ok:true,...result,sesion_revocada:result.cambiada && userAccount[1]===attentionSession.user});
+          }
+          return json(res,405,{ok:false,error:'Método no permitido.'});
+        } catch(error) {
+          if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+          throw error;
+        }
+      }
+      if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones','/api/admin/importaciones/local/contratos','/api/admin/importaciones/local/numeraciones','/api/admin/importaciones/local/tutores','/api/admin/importaciones/local/estado-grupal','/api/admin/importaciones/local/caja-historica'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
+      if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
+      const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
+      if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);
       if (url.pathname==='/api/admin/estado-sistema' && req.method==='GET') {
         if (!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el estado del sistema.'});
@@ -1830,25 +2175,42 @@ function createAppServer() {
               (select count(*)::int from caja_sesiones where cerrada_en is not null) as cierres,
               (select count(*)::int from contratos_estudiantiles) as contratos_activos,
               exists(select 1 from numeracion_estudiantil where clave='cliente') as numeracion_clientes,
+              (select jsonb_build_object('siguiente',n.siguiente::text,'paso',n.paso,'temporada',n.temporada_grupal,'ocupado',
+                exists(select 1 from contratos c where c.codigo_contrato=n.siguiente::text))
+                from numeracion_estudiantil n where n.clave='contrato_grupal') as numeracion_grupal,
               (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados,
               (select count(*)::int from contratos_estudiantiles c where ${attention.COVERED_CONTRACT_SQL}) as contratos_con_calendario`);
-            const {contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario,...counts}=row;
-            operacion={contratos_activos,numeracion_clientes,contratos_numerados,contratos_con_calendario};
+            const {contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,contratos_con_calendario,...counts}=row;
+            operacion={contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,contratos_con_calendario};
             conteos=counts;
             base='conectada';
           } catch(error) {
             console.error('Error al consultar estado de la base:',safeErrorForLog(error));
           }
         }
-        const cuentas=Object.entries(ADMIN_USERS).map(([usuario,{role,password}])=>({
-          usuario,perfil:role,habilitada:Boolean(password)
-        }));
+        const configured=configuredAdminUsers();
+        let cuentas=null;
+        try {
+          const accounts=POSTGRES_MIGRATION_ENABLED ? await adminUsers.list(configured) : configured;
+          cuentas=accounts.map(account=>({usuario:account.usuario,perfil:account.perfil,
+            origen_perfil:account.origen_perfil || 'servidor',
+            habilitada:account.configurada && account.activo!==false}));
+        } catch(error) {
+          console.error('Error al consultar cuentas del sistema:',safeErrorForLog(error));
+        }
         return json(res,200,{ok:true,base,conteos,cuentas,operacion,
           entorno:process.env.NODE_ENV==='test'?'pruebas':'servidor',
           sesion_horas:ADMIN_SESSION_TTL_MS/3600000,
-          cuentas_habilitadas:cuentas.filter(user=>user.habilitada).length,
+          cuentas_habilitadas:cuentas?.filter(user=>user.habilitada).length ?? null,
           correo_configurado:email.correoConfigurado(),
-          firmas_configuradas:storage.storageConfigurado()
+          firmas_configuradas:storage.storageConfigurado(),
+          medios_pago:paymentsLedger.MEDIOS,
+          automatizaciones:{
+            observaciones_mora:POSTGRES_MIGRATION_ENABLED && studentAccounts.automaticDelinquencyHistory(),
+            intervalo_mora_minutos:MORA_OBSERVATION_INTERVAL_MS/60000,
+            ejecucion_mora:delinquencyObservationStatus(server),
+            ultima_ejecucion_mora:delinquencyObservationLast(server)
+          }
         });
       }
       if (url.pathname==='/api/admin/auditoria' && req.method==='GET') {
@@ -1975,13 +2337,13 @@ function createAppServer() {
         return json(res,200,{ok:true,contrato:await enrollment.configure(id,body,session.user)});
       }
       if (url.pathname === "/api/admin/academico" || url.pathname.startsWith("/api/admin/academico/")) return await handleAcademic(req,res,url);
-      if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/admin/portal/")) return await handlePassengerPortal(req,res,url);
+      if (url.pathname.startsWith("/api/portal/") || url.pathname.startsWith("/api/admin/portal/")) return await handlePassengerPortal(req,res,url,signatureReader);
       if (url.pathname.startsWith("/api/admin/finanzas/")) return await handleStudentAccounts(req,res,url);
       if (url.pathname === "/api/admin/caja/turismo" || url.pathname.startsWith("/api/admin/caja/turismo/")) return await handleAdminPayments(req, res, url);
       if (url.pathname === "/api/admin/caja" || url.pathname.startsWith("/api/admin/caja/")) return await handleCashRegister(req, res, url);
       if (url.pathname === "/api/admin/pagos" || url.pathname.startsWith("/api/admin/pagos/")) return await handleAdminPayments(req, res, url);
       if (url.pathname.startsWith("/api/admin/fichas/")) {
-        if (await handleAdminFicha(req, res, url)) return;
+        if (await handleAdminFicha(req, res, url,signatureReader)) return;
       }
       if (url.pathname.startsWith("/api/admin/")) return await handleAdminAuth(req, res, url);
       if (url.pathname === "/api/public/colegios" && req.method === "GET") {
@@ -1999,7 +2361,7 @@ function createAppServer() {
         });
         return json(res, 200, { ok: true, contrato: contexto.contrato, planes: contexto.planes, estado: contexto.estado, seleccion: contexto.seleccion });
       }
-      if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res);
+      if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res,signatureReader);
       if (url.pathname === "/api/public/fichas-tutor" && req.method === "POST") return await handlePublicFichaTutor(req, res);
       if (url.pathname === "/api/google-sheets") return await handleSheets(req, res, url);
       return staticFile(req, res, url);
@@ -2010,6 +2372,61 @@ function createAppServer() {
       return json(res, status, { ok: false, error: message });
     }
   });
+  return server;
+}
+
+const MORA_OBSERVATION_INTERVAL_MS=15*60*1000;
+
+const delinquencyObservationRuns = new WeakMap();
+
+function delinquencyObservationStatus(server) {
+  const run = delinquencyObservationRuns.get(server);
+  if(!run) return {estado:'no_iniciado',inicio:null,fin:null,resultado:null,error_codigo:null};
+  const {ultima,...current}=run;
+  return {...current,resultado:current.resultado?{...current.resultado}:null};
+}
+
+function delinquencyObservationLast(server) {
+  const last=delinquencyObservationRuns.get(server)?.ultima;
+  return last?{...last}:null;
+}
+
+function startDelinquencyObservations(server,{databaseEnabled=POSTGRES_MIGRATION_ENABLED}={}) {
+  if (!databaseEnabled || !studentAccounts.automaticDelinquencyHistory() || delinquencyObservationRuns.has(server)) return;
+  const state={estado:'pendiente',inicio:null,fin:null,resultado:null,error_codigo:null,ultima:null};
+  delinquencyObservationRuns.set(server,state);
+  let running=false;
+  let stopped=false;
+  const run=async()=>{
+    if(running||stopped) return;
+    running=true;
+    Object.assign(state,{estado:'ejecutando',inicio:new Date().toISOString(),fin:null,resultado:null,error_codigo:null});
+    try {
+      const result=await studentAccounts.observeDelinquency({shouldStop:()=>stopped});
+      const count=value=>Number.isSafeInteger(value)&&value>=0?value:0;
+      state.resultado={observados:count(result.observados),registrados:count(result.registrados),errores:count(result.errores)};
+      state.estado=stopped?'interrumpida':state.resultado.errores?'con_errores':'completada';
+      if(state.resultado.errores) console.error("Observaciones de mora pendientes de reintento",state.resultado.errores);
+    } catch(error) {
+      state.estado=stopped?'interrumpida':'fallida';
+      state.error_codigo='OBSERVACION_FALLIDA';
+      console.error("Error al registrar observaciones de mora",safeErrorForLog(error));
+    } finally {
+      state.fin=new Date().toISOString();
+      if(!stopped) state.ultima=state.resultado
+        ?{fecha:state.fin,estado:state.resultado.errores?'parcial':'completa',
+          observadas:state.resultado.observados,registradas:state.resultado.registrados,errores:state.resultado.errores}
+        :{fecha:state.fin,estado:'fallida'};
+      running=false;
+    }
+  };
+  const timer=setInterval(run,MORA_OBSERVATION_INTERVAL_MS).unref();
+  server.once("close",()=>{
+    stopped=true;
+    if(!running) state.estado='detenida';
+    clearInterval(timer);
+  });
+  return run();
 }
 
 // Algunos hosts cargan el Entry file mediante un wrapper en vez de ejecutar
@@ -2017,9 +2434,10 @@ function createAppServer() {
 // solo se evita el auto-listen cuando la suite importa el módulo con
 // NODE_ENV=test para levantar un puerto efímero controlado.
 if (process.env.NODE_ENV !== "test" || require.main === module) {
-  createAppServer().listen(PORT, "0.0.0.0", () => {
+  const server=createAppServer().listen(PORT, "0.0.0.0", () => {
     console.log(`El Ángel Azul server listening on ${PORT}`);
     setImmediate(recuperarCorreosPendientes);
+    startDelinquencyObservations(server);
   });
 }
 
@@ -2032,6 +2450,9 @@ module.exports = {
     safePasswordEqual,
     safeErrorForLog,
     recuperarCorreosPendientes,
+    startDelinquencyObservations,
+    delinquencyObservationStatus,
+    delinquencyObservationLast,
     clientIp,
     readBody,
     proxyHops

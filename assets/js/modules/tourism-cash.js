@@ -29,6 +29,7 @@ export async function mountTourismCash(root, cashRoot, {canAnnul}) {
   let sessionId = '';
   let busy = false;
   let filters=new URLSearchParams();
+  if(route.has('turismoQ')) filters.set('q',route.get('turismoQ'));
   let historyVersion=0;
   let operationId = crypto.randomUUID();
 

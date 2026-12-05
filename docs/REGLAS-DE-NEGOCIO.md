@@ -23,3 +23,20 @@
   durante el día. El arqueo compara los montos de efectivo por moneda.
 - Bajas y refinanciaciones conservan pagos, documentos y condiciones previas.
   Los liberados y las liquidaciones dependen de las cláusulas confirmadas.
+
+### Segundo vencimiento en la auditoría de finalización
+
+El contrato puede pactar una segunda fecha y una diferencia por cuota.
+La proyección local acepta una fecha de activación explícita y calcula
+por separado el saldo principal y la diferencia en centavos. Se prueba
+con cuotas impagas, parciales, ya cubiertas e importes personalizados.
+Es un escenario de consulta. El importe contable sigue determinado por
+el cronograma confirmado y los movimientos asentados.
+
+### Cierre operativo local
+
+Administración confirma que el viaje terminó una vez pasada la fecha de
+regreso. El cierre registra quién y cuándo, conserva el contingente y sus
+pasajeros y mantiene las cuentas consultables. Es distinto de desactivar
+una salida. Se usó la fecha de Córdoba y se reservó el permiso a
+Administración hasta que se confirme la delegación para Operaciones.

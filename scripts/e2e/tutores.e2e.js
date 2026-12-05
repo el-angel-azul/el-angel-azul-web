@@ -17,7 +17,19 @@ async function caso(name,run){try{await run();results.push(['ok',name]);}catch(e
   await open();await form.locator('[name="observaciones"]').fill('Mi borrador de revisión');const current=(await(await context.request.get(base+'/api/google-sheets?sheet=FICHAS_TUTOR')).json()).rows[0];await save('FICHAS_TUTOR',{...current,observaciones:'Revisión de otro administrador'});await form.locator('[data-tutor-refresh]').click();await page.locator('.admin-fichas-message').filter({hasText:'Solicitudes consultadas'}).waitFor();assert.equal(await form.locator('[name="observaciones"]').inputValue(),'Mi borrador de revisión');await form.locator('[type="submit"]').click();await form.locator('[data-tutor-review-message][role="alert"]').filter({hasText:'Otro usuario modificó'}).waitFor();assert.equal((await pool.query('select observaciones from fichas_tutor where id=$1',[tutor])).rows[0].observaciones,'Revisión de otro administrador');await form.locator('[data-tutor-discard]').click();await open();assert.equal(await form.locator('[name="observaciones"]').inputValue(),'Revisión de otro administrador');
  });
  await caso('El perfil muestra al tutor verificado únicamente en su viaje',async()=>{
-  await page.goto(base+'/admin/#/admin/pasajeros');await page.locator('tr').filter({hasText:'Bariloche 2027'}).locator('[data-admin-pasajeros-open-profile]').click();await page.getByText('Tutor de Prueba, Carlos',{exact:false}).waitFor();await page.locator('[data-admin-pasajeros-close-profile]').click();await page.locator('tr').filter({hasText:'Bariloche 2028'}).locator('[data-admin-pasajeros-open-profile]').click();await page.getByText('Sin tutores adicionales registrados.',{exact:true}).waitFor();assert.equal(await page.getByText('Tutor de Prueba, Carlos',{exact:false}).count(),0);await page.goto(base+'/admin/#/admin/fichas');await page.locator('[data-admin-fichas-tipo="tutor"]').click();await open();
+  await page.goto(base+'/admin/#/admin/pasajeros');
+  const verifiedTutor=page.getByRole('heading',{name:'Carlos Tutor de Prueba',exact:true});
+  await page.getByRole('row').filter({hasText:'Bariloche 2027'}).getByRole('link',{name:'Ver ficha',exact:true}).click();
+  await page.getByRole('link',{name:'Datos y tutor',exact:true}).click();
+  await verifiedTutor.waitFor();
+  await page.getByRole('link',{name:'Padrón de pasajeros',exact:true}).click();
+  await page.getByRole('row').filter({hasText:'Bariloche 2028'}).getByRole('link',{name:'Ver ficha',exact:true}).click();
+  await page.getByRole('link',{name:'Datos y tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Tutores vinculados',exact:true}).waitFor();
+  assert.equal(await verifiedTutor.count(),0);
+  await page.goto(base+'/admin/#/admin/fichas');
+  await page.locator('[data-admin-fichas-tipo="tutor"]').click();
+  await open();
  });
  for(const width of [1440,390,320])await caso(width+'px: datos del tutor y formulario legibles sin controles recortados',async()=>{
   await page.setViewportSize({width,height:960});const geometry=await form.evaluate(root=>({overflow:document.documentElement.scrollWidth>innerWidth+1,cut:[...root.querySelectorAll('button,input,select,textarea')].filter(node=>{const r=node.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1||(node.type!=='checkbox'&&r.height<43.5));}).map(node=>node.name||node.textContent)}));assert.equal(geometry.overflow,false,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await form.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'tutores-'+width+'.png')});}

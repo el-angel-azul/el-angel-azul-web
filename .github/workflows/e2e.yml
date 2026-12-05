@@ -1,5 +1,5 @@
 # Corre los guiones de navegador de `scripts/e2e/` con Chrome en cada PR hacia main.
-# No usa secretos ni toca Supabase: el servidor corre con PGlite en memoria y datos ficticios.
+# Usa PGlite o PostgreSQL temporal según la suite, siempre con datos ficticios.
 # Playwright y la biblioteca XLSX se instalan en una carpeta temporal del runner (no son dependencias del repo).
 name: e2e
 
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -31,9 +31,14 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/e2e-tools" playwright@1.49.1 xlsx@0.18.5
           echo "PLAYWRIGHT_PATH=$RUNNER_TEMP/e2e-tools/node_modules/playwright" >> "$GITHUB_ENV"
           echo "E2E_XLSX_PATH=$RUNNER_TEMP/e2e-tools/node_modules/xlsx/dist/xlsx.full.min.js" >> "$GITHUB_ENV"
+          echo "EAA_XLSX_PATH=$RUNNER_TEMP/e2e-tools/node_modules/xlsx" >> "$GITHUB_ENV"
           echo "PLAYWRIGHT_CHANNEL=chrome" >> "$GITHUB_ENV"
       - name: Correr los guiones e2e
+        env:
+          EAA_TEST_POSTGRES_LOCAL: '1'
+          EAA_TEST_POSTGRES_BIN: /usr/lib/postgresql/16/bin
         run: |
+          test -x "$EAA_TEST_POSTGRES_BIN/initdb"
           fallos=0
           for f in scripts/e2e/*.e2e.js; do
             echo "::group::$f"

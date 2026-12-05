@@ -1,3 +1,5 @@
+import { csvMoney, csvText, downloadCsv } from './financial-csv.js';
+
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
 }[char]));
@@ -55,7 +57,7 @@ async function request(action, body) {
     ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'No se pudo consultar Caja.');
+  if (!response.ok) throw Object.assign(new Error(data.error || 'No se pudo consultar Caja.'),{status:response.status});
   return data;
 }
 
@@ -73,20 +75,72 @@ function counts(form) {
   return values;
 }
 
+function transferAccountTable(rows,caption) {
+  return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+    <caption>${escape(caption)}</caption>
+    <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Total</th></tr></thead>
+    <tbody>${rows.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
+      <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+export async function mountFinancialAccounts(root) {
+  root.innerHTML=`<h2>Totales conciliados por cuenta</h2>
+    <p>Totales históricos de transferencias confirmadas y conciliadas por cuenta receptora y moneda.</p>
+    <p><a class="at-button at-secondary" href="#/admin/caja?panel=transferencias">Abrir conciliaciones en Caja</a></p>
+    <div data-financial-accounts-result aria-live="polite"><p>Consultando cuentas…</p></div>`;
+  const result=root.querySelector('[data-financial-accounts-result]');
+  try {
+    const {resumen}=await request('/transferencias?resumen=1');
+    if(!result.isConnected) return;
+    result.innerHTML=resumen.length?transferAccountTable(resumen,'Transferencias conciliadas por cuenta'):
+      '<p>Todavía no hay transferencias conciliadas.</p>';
+  } catch(error) {
+    if(!result.isConnected) return;
+    const notice=document.createElement('p');
+    notice.setAttribute('role','alert');
+    notice.textContent=error.message;
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.className='admin-secondary-action';
+    retry.textContent='Volver a consultar';
+    retry.onclick=()=>mountFinancialAccounts(root);
+    result.replaceChildren(notice,retry);
+  }
+}
+
+const transferRequests=new WeakMap();
+
 async function showTransfers(root, notice = '', filters = new URLSearchParams()) {
   const search=filters.get('q')||'';
+  const offset=Number(filters.get('offset')||0);
+  const state=filters.get('estado')||'';
+  const returnPortfolio=filters.get('volverCartera')||'';
+  const states=[['','Todos los estados'],['pendiente','Pendiente de conciliación'],['conciliada','Conciliada'],['anulada','Anulada']];
   if (!root.isConnected) return;
+  transferRequests.set(root,filters);
+  const current=()=>root.isConnected&&transferRequests.get(root)===filters;
   try {
-    const {transferencias,resumen} = await request('/transferencias?'+filters);
-    if (!root.isConnected) return;
+    const query=new URLSearchParams(filters);
+    query.delete('volverCartera');
+    const {transferencias,resumen,pendientes=[],siguiente,contrato} = await request('/transferencias?'+query);
+    if (!current()) return;
     root.innerHTML = `<p role="status">${escape(notice)}</p>
+      ${returnPortfolio.startsWith('#/admin/pagos?')?`<p><a href="${escape(returnPortfolio)}">Volver a Cartera</a></p>`:''}
       <p>Compará la transferencia registrada con el extracto. Conciliar conserva el cobro y su saldo.</p>
+      ${filters.has('contrato')?`<p>Contrato seleccionado: <strong>${escape(contrato||'Sin resultados')}</strong>.
+        ${filters.get('cobradoDesde')&&filters.get('cobradoHasta')?`Cobros del ${escape(filters.get('cobradoDesde'))} al ${escape(filters.get('cobradoHasta'))}.`:''}
+        <a href="#/admin/caja?panel=transferencias">Ver transferencias de todos los contratos</a></p>`:''}
       <form class="at-search" data-transfer-search>
+        ${['contrato','cobradoDesde','cobradoHasta','volverCartera'].filter(key=>filters.has(key)).map(key=>
+          `<input type="hidden" name="${key}" value="${escape(filters.get(key))}">`).join('')}
         <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
         <label>Unidad<select name="unidad"><option value="">Todas las unidades</option>
           <option value="estudiantil" ${filters.get('unidad')==='estudiantil'?'selected':''}>Estudiantil</option>
           <option value="turismo" ${filters.get('unidad')==='turismo'?'selected':''}>Turismo tradicional</option>
         </select></label>
+        <label>Estado de la transferencia<select name="estado">${states.map(([value,label])=>
+          `<option value="${value}" ${value===state?'selected':''}>${label}</option>`).join('')}</select></label>
         <label>Acreditadas desde<input name="desde" type="date" value="${escape(filters.get('desde')||'')}"></label>
         <label>Acreditadas hasta<input name="hasta" type="date" value="${escape(filters.get('hasta')||'')}"></label>
         <button type="submit" class="at-button admin-filter-button">Buscar transferencias</button>
@@ -94,16 +148,17 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
 
       </form>
 
+      ${pendientes.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+        <caption>Totales pendientes de conciliación de la búsqueda</caption>
+        <thead><tr><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Importe recibido</th></tr></thead>
+        <tbody>${pendientes.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
+      </table></div>`:''}
       ${resumen.length?`<details><summary>Totales conciliados por cuenta</summary>
-        <div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-          <caption>Transferencias confirmadas y conciliadas de la búsqueda</caption>
-          <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Movimientos</th><th scope="col">Total</th></tr></thead>
-          <tbody>${resumen.map(row=>`<tr><td>${escape(row.cuenta)}</td><td>${escape(row.moneda)}</td>
-            <td>${row.cantidad}</td><td>${amount(row.centavos)}</td></tr>`).join('')}</tbody>
-        </table></div><button type="button" class="admin-pasajeros-secondary" data-transfer-export>Descargar totales conciliados en CSV</button></details>`:''}
+        ${transferAccountTable(resumen,'Transferencias confirmadas y conciliadas de la búsqueda')}
+        <button type="button" class="admin-pasajeros-secondary" data-transfer-export>Descargar totales conciliados en CSV</button></details>`:''}
       ${filters.get('desde')||filters.get('hasta')?'<p>El rango muestra transferencias con fecha de acreditación registrada.</p>':''}
       ${transferencias.length ? `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-        <caption>Transferencias pendientes primero, hasta 100 movimientos</caption>
+        <caption>Transferencias pendientes primero, hasta 100 movimientos por página</caption>
         <thead><tr><th>Cobro</th><th>Importe recibido</th><th>Estado</th><th>Extracto bancario</th></tr></thead>
         <tbody>${transferencias.map(row=>`<tr>
           <td>${escape(row.detalle)}<span>${row.unidad === 'turismo' ? 'Turismo tradicional' : 'Estudiantil'} · ${escape(row.fecha.split('-').reverse().join('/'))}</span>
@@ -122,13 +177,29 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
                   <button type="submit" class="admin-pasajeros-primary">Guardar conciliación</button>
                 </fieldset><p role="alert"></p>
               </form></details>`}</td></tr>`).join('')}</tbody>
-        </table></div>` : search||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}`;
+        </table></div>` : search||state||filters.get('unidad')||filters.get('desde')||filters.get('hasta')?'<p>No hay transferencias con esa búsqueda.</p>':'<p>Todavía no hay transferencias registradas.</p>'}
+      ${offset>0||siguiente!=null?`<nav class="at-pagination" aria-label="Páginas de transferencias">
+        ${offset>0?`<button type="button" class="admin-pasajeros-secondary" data-transfer-page="${Math.max(0,offset-100)}">Página anterior</button>`:''}
+        ${siguiente!=null?`<button type="button" class="admin-pasajeros-secondary" data-transfer-page="${siguiente}">Página siguiente</button>`:''}
+      </nav>`:''}`;
+    for(const button of root.querySelectorAll('[data-transfer-page]')) {
+      button.onclick=()=>{
+        const next=new URLSearchParams(filters);
+        next.set('offset',button.dataset.transferPage);
+        root.querySelectorAll('[data-transfer-page]').forEach(control=>{control.disabled=true;});
+        void showTransfers(root,'',next);
+      };
+    }
     root.querySelector('[data-transfer-export]')?.addEventListener('click',()=>{
       const scope=[filters.get('desde')||'',filters.get('hasta')||'',
         unitNames[filters.get('unidad')]||'Todas las unidades',csvText(search)];
-      downloadCashCsv('totales-transferencias-conciliadas.csv',[
-        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total'],
-        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos)])
+      const byContract=filters.has('contrato');
+      const contractScope=byContract?[csvText(contrato),filters.get('cobradoDesde')||'',filters.get('cobradoHasta')||'']:[];
+      const contractHeaders=byContract?['Contrato','Cobros desde','Cobros hasta']:[];
+      downloadCsv('totales-transferencias-conciliadas.csv',[
+        ['Acreditadas desde','Acreditadas hasta','Unidad','Búsqueda','Cuenta','Moneda','Movimientos','Total','Estado filtrado',...contractHeaders],
+        ...resumen.map(row=>[...scope,csvText(row.cuenta),csvCurrency(row.moneda),row.cantidad,csvMoney(row.centavos),
+          states.find(([value])=>value===state)?.[1]||'',...contractScope])
       ]);
     });
     root.querySelector('[data-transfer-search]').onsubmit=event=>{
@@ -156,7 +227,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
             moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
-          await showTransfers(root,'Transferencia conciliada.',filters);
+          await showTransfers(root,'Transferencia conciliada.',new URLSearchParams(transferRequests.get(root)));
         } catch (error) {
           alert.textContent = error.message;
         } finally {
@@ -165,10 +236,10 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       };
     }
   } catch (error) {
-    if (!root.isConnected) return;
+    if (!current()) return;
     root.innerHTML = '<p role="alert"></p><button type="button" class="admin-pasajeros-secondary">Volver a consultar</button>';
     root.querySelector('p').textContent = error.message;
-    root.querySelector('button').onclick = () => showTransfers(root,'',filters);
+    root.querySelector('button').onclick = () => showTransfers(root,'',new URLSearchParams(filters));
   }
 }
 
@@ -235,12 +306,16 @@ async function showPaymentEvidence(root, notice = '') {
 }
 
 function refundList(rows = []) {
-  return rows.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
+  return rows?.length ? `<ul>${rows.map(row=>`<li>${escape(means[row.medio])} · ${escape(row.moneda)} ${amount(row.monto_centavos)} · ${escape(row.referencia)} · ${escape(row.actor)}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}</li>`).join('')}</ul>` : '<p>Sin devoluciones registradas.</p>';
 }
 
 function cashCurrencies(initial, expected, closing) {
-  return [...new Set([...Object.keys(initial || {}), ...Object.keys(expected), ...Object.keys(closing?.contado || {})])];
+  return [...new Set([...Object.keys(initial || {}), ...Object.keys(expected || {}), ...Object.keys(closing?.contado || {}), ...Object.keys(closing?.diferencia || {})])];
 }
+
+const recordedCents = value => /^-?[0-9]+$/.test(String(value));
+const recordedAmount = value => recordedCents(value) ? amount(value) : 'Sin registro';
+const recordedCsv = value => recordedCents(value) ? csvMoney(value) : '';
 
 function cashCountTable(initial, expected, closing) {
   const codes = cashCurrencies(initial, expected, closing);
@@ -249,14 +324,14 @@ function cashCountTable(initial, expected, closing) {
     <thead><tr><th scope="col">Moneda</th><th scope="col">Apertura</th><th scope="col">Esperado</th>
       ${closing ? '<th scope="col">Contado</th><th scope="col">Diferencia</th>' : ''}</tr></thead>
     <tbody>${codes.map(code => `<tr><th scope="row">${escape(code)}</th>
-      <td>${amount(initial?.[code] || 0)}</td><td>${amount(expected[code] || 0)}</td>
-      ${closing ? `<td>${amount(closing.contado[code])}</td><td>${amount(closing.diferencia[code])}</td>` : ''}</tr>`).join('')}</tbody>
+      <td>${amount(initial?.[code] || 0)}</td><td>${recordedAmount(expected?.[code] ?? (closing ? null : 0))}</td>
+      ${closing ? `<td>${recordedAmount(closing.contado?.[code])}</td><td>${recordedAmount(closing.diferencia?.[code])}</td>` : ''}</tr>`).join('')}</tbody>
   </table></div>`;
 }
 
 function expenseList(rows) {
   if (!rows?.length) return '<p>Todavía no hay egresos.</p>';
-  return `<ul>${rows.map(row=>`<li>${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}
+  return `<ul>${rows.map(row=>`<li>${row.tipo==='retiro' ? 'Retiro · ' : ''}${escape(row.concepto)} · ${escape(row.moneda)} ${amount(row.monto_centavos)}
     ${row.referencia ? ` · Ref. ${escape(row.referencia)}` : ''}
     ${row.actor ? ` · ${escape(row.actor)}` : ''}${row.creado_en ? ` · ${escape(date(row.creado_en))}` : ''}
     ${row.id ? `<div>Movimiento: ${escape(row.id)}</div>` : ''}</li>`).join('')}</ul>`;
@@ -265,7 +340,7 @@ function expenseList(rows) {
 const unitNames={turismo:'Turismo tradicional',estudiantil:'Estudiantil',sin_desglose:'Cierre sin desglose'};
 
 function incomeByUnit(rows,title='Ingresos por unidad') {
-  if (!rows?.length) return '';
+  if (!Array.isArray(rows) || !rows.length) return '';
   return `<details><summary>${escape(title)}</summary>
     <ul>${rows.map(row=>`<li>${escape(unitNames[row.unidad] || row.unidad)} ·
       ${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>
@@ -273,8 +348,8 @@ function incomeByUnit(rows,title='Ingresos por unidad') {
 }
 
 function closedSession(session,index) {
-  const {arqueo} = session;
-  const income = arqueo.ingresos.map(row=>`
+  const arqueo = session.arqueo || {};
+  const income = (Array.isArray(arqueo.ingresos) ? arqueo.ingresos : []).map(row=>`
     <li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`);
   return `<details data-cash-closed>
     <summary>${escape(date(session.cerrada_en))} · ${escape(session.cerrada_por)}</summary>
@@ -283,10 +358,10 @@ function closedSession(session,index) {
     <button type="button" class="admin-pasajeros-secondary" data-cash-shift-export="${index}">Descargar arqueo del turno en CSV</button>
     ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
 
-    <h4>Ingresos</h4><ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>
+    <h4>Ingresos</h4>${!Array.isArray(arqueo.ingresos) ? '<p>Sin registro de ingresos.</p>' : `<ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>`}
     ${incomeByUnit(arqueo.ingresosPorUnidad)}
-    <h4>Egresos</h4>${expenseList(arqueo.egresos)}
-    <h4>Devoluciones</h4>${refundList(arqueo.devoluciones)}
+    <h4>Egresos</h4>${!Array.isArray(arqueo.egresos) ? '<p>Sin registro de egresos.</p>' : expenseList(arqueo.egresos)}
+    <h4>Devoluciones</h4>${!Array.isArray(arqueo.devoluciones) ? '<p>Sin registro de devoluciones.</p>' : refundList(arqueo.devoluciones)}
   </details>`;
 }
 
@@ -294,9 +369,9 @@ function closedSummary(rows) {
   if (!rows.length) return '';
   return `<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
     <caption>Totales de los cierres del período</caption>
-    <thead><tr><th>Moneda</th><th>Medio</th><th>Ingresos</th><th>Egresos</th><th>Devoluciones</th></tr></thead>
+    <thead><tr><th scope="col">Moneda</th><th scope="col">Medio</th><th scope="col">Ingresos</th><th scope="col">Egresos</th><th scope="col">De los cuales, retiros</th><th scope="col">Devoluciones</th></tr></thead>
     <tbody>${rows.map(row=>`<tr><td>${escape(row.moneda)}</td><td>${escape(means[row.medio] || row.medio)}</td>
-      <td>${amount(row.ingresos)}</td><td>${amount(row.egresos)}</td><td>${amount(row.devoluciones)}</td></tr>`).join('')}</tbody>
+      <td>${amount(row.ingresos)}</td><td>${amount(row.egresos)}</td><td>${amount(row.retiros ?? 0)}</td><td>${amount(row.devoluciones)}</td></tr>`).join('')}</tbody>
   </table></div>`;
 }
 
@@ -317,40 +392,27 @@ function closingDifferences(arqueos, corrections) {
 }
 
 const csvCurrency=value=>/^[A-Z]{3}$/.test(value)?value:'';
-const csvMoney=value=>amount(value).replaceAll('.','');
-const csvText=value=>{
-  const text=String(value??'');
-  return /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(text) ? "'"+text : text;
-};
-
-function downloadCashCsv(filename, sheet) {
-  const csv=sheet.map(row=>row.map(cell=>`"${String(cell).replaceAll('"','""')}"`).join(';')).join('\r\n');
-  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
-  const download=document.createElement('a');
-  download.href=url;
-  download.download=filename;
-  download.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
 function exportShift(session) {
-  const {inicial,arqueo}=session;
+  const {inicial}=session;
+  const arqueo=session.arqueo || {};
   const rows=cashCurrencies(inicial,arqueo.esperado,arqueo).map(code=>[
     session.id,date(session.abierta_en),date(session.cerrada_en),csvCurrency(code),
-    csvMoney(inicial?.[code]||0),csvMoney(arqueo.esperado[code]||0),
-    csvMoney(arqueo.contado[code]),csvMoney(arqueo.diferencia[code]),
+    csvMoney(inicial?.[code]||0),recordedCsv(arqueo.esperado?.[code]),
+    recordedCsv(arqueo.contado?.[code]),recordedCsv(arqueo.diferencia?.[code]),
     csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion)
   ]);
-  downloadCashCsv('arqueo-caja-'+session.id+'.csv',[
+  downloadCsv('arqueo-caja-'+session.id+'.csv',[
     ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre'],
     ...rows
   ]);
 }
 
-function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections) {
+function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, corrections, incompletos) {
   const range=[query.get('desde')||'',query.get('hasta')||''];
   const rows=[
-    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['Devoluciones',row.devoluciones]]
+    ...(query.get('diferencia') ? [['Filtro: solo cierres con diferencias','','','','']] : []),
+    ...(incompletos ? [['Cierres con datos incompletos','','',incompletos,'']] : []),
+    ...resumen.flatMap(row=>[['Ingresos',row.ingresos],['Egresos',row.egresos],['De los cuales, retiros',row.retiros ?? 0],['Devoluciones',row.devoluciones]]
       .map(([type,value])=>[type,csvCurrency(row.moneda),means[row.medio]||'Otro','',csvMoney(value)])),
     ...ingresosPorUnidad.map(row=>['Desglose de ingresos',csvCurrency(row.moneda),
       means[row.medio]||'Otro','',csvMoney(row.centavos),unitNames[row.unidad]||'Cierre sin desglose']),
@@ -358,7 +420,7 @@ function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, correc
       .map(([type,value])=>[type,csvCurrency(row.moneda),'Efectivo',row.cierres,csvMoney(value)])),
     ...corrections.map(row=>['Anulaciones posteriores',csvCurrency(row.moneda),means[row.medio]||'Otro',row.cantidad,csvMoney(row.centavos)])
   ];
-  downloadCashCsv('resumen-cierres-caja.csv',[
+  downloadCsv('resumen-cierres-caja.csv',[
     ['Desde','Hasta','Concepto','Moneda','Medio','Cantidad','Importe','Unidad'],
     ...rows.map(row=>[...range,...row.slice(0,5),row[5]||''])
   ]);
@@ -367,7 +429,7 @@ function exportClosingSummary(query, resumen, ingresosPorUnidad, arqueos, correc
 function bindHistory(panel) {
   const form = panel.querySelector('form');
   const results = panel.querySelector('[data-cash-history-results]');
-  let filters = new URLSearchParams();
+  let filters = new URLSearchParams(new FormData(form));
   let searched = false;
 
   async function search(page) {
@@ -377,14 +439,14 @@ function bindHistory(panel) {
     try {
       const query = new URLSearchParams(filters);
       query.set('pagina',page);
-      const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones} = await request('/cierres?'+query);
-      const hasSummary=resumen.length||arqueos.length||correcciones.length;
-      results.innerHTML = `${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || '<p>No hay cierres para estas fechas.</p>'}
+      const {cierres,pagina,haySiguiente,resumen,ingresosPorUnidad,arqueos,correcciones,incompletos} = await request('/cierres?'+query);
+      const hasSummary=resumen.length||arqueos.length||correcciones.length||incompletos;
+      results.innerHTML = `${incompletos ? `<p>Totales calculados con los datos disponibles. Cierres con datos incompletos: ${incompletos}.</p>` : ''}${hasSummary?'<button type="button" class="admin-pasajeros-secondary" data-cash-history-export>Descargar resumen de cierres en CSV</button>':''}${closedSummary(resumen)}${incomeByUnit(ingresosPorUnidad,'Ingresos por unidad del período')}${closingDifferences(arqueos,correcciones)}${cierres.map(closedSession).join('') || (query.get('diferencia')?'<p>No hay cierres con diferencias para estas fechas.</p>':'<p>No hay cierres para estas fechas.</p>')}
         <p>Página ${pagina}</p>
         ${pagina > 1 ? '<button type="button" class="admin-pasajeros-secondary" data-cash-prev>Anterior</button>' : ''}
         ${haySiguiente ? '<button type="button" class="admin-pasajeros-secondary" data-cash-next>Siguiente</button>' : ''}`;
       results.querySelector('[data-cash-history-export]')?.addEventListener('click',
-        ()=>exportClosingSummary(query,resumen,ingresosPorUnidad,arqueos,correcciones));
+        ()=>exportClosingSummary(query,resumen,ingresosPorUnidad,arqueos,correcciones,incompletos));
       for(const button of results.querySelectorAll('[data-cash-shift-export]')) {
         button.addEventListener('click',()=>exportShift(cierres[Number(button.dataset.cashShiftExport)]));
       }
@@ -408,9 +470,11 @@ function bindHistory(panel) {
   };
 }
 
-export async function mountCashRegister(root, onSession, { panel, transferQuery = '' } = {}) {
+export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', transferContract = '', receivedFrom = '', receivedUntil = '', returnPortfolio = '', onlyDifferences = false } = {}) {
   const heading = '<h2>Caja</h2>';
-  let operationId = crypto.randomUUID();
+  let openingId = crypto.randomUUID();
+  let expenseAttempt = null;
+  let closingDraft = null;
   let saving = false;
   async function refresh(message = '') {
     if (!root.isConnected) return;
@@ -429,6 +493,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           ${expenseList(actual.egresos)}
           <form data-cash-action="/egreso" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Registrar egreso</legend>
+            <label>Tipo de egreso<select name="tipo"><option value="gasto">Gasto</option><option value="retiro">Retiro de efectivo</option></select></label>
             <label>Moneda<select name="moneda" required>${Object.keys(actual.esperado).map(code=>`<option>${escape(code)}</option>`).join('')}</select></label>
             <label>Importe<input name="monto" inputmode="decimal" required></label>
             <label>Concepto<input name="concepto" minlength="3" maxlength="200" required></label>
@@ -451,6 +516,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <legend>Arqueo y cierre</legend>
             <p class="admin-payment-wide">Contá el efectivo físico e ingresá el total por moneda, incluso si es cero. El cierre guarda la diferencia.</p>
             <label class="admin-payment-wide">Efectivo contado, un importe por renglón<textarea name="conteo" rows="3" required placeholder="${escape(Object.keys(actual.esperado).map(code=>code+' 0').join('\n'))}"></textarea></label>
+            <p class="admin-payment-wide" data-cash-count-preview role="status"></p>
             <label class="admin-payment-wide">Observación del cierre (opcional)<textarea name="observacion" maxlength="500" rows="2"></textarea></label>
             <div><button type="submit" class="admin-pasajeros-primary">Confirmar cierre</button></div>
           </fieldset><p role="alert"></p></form>` : `<form data-cash-action="/abrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
@@ -465,14 +531,16 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
         ${correcciones.length ? `<details><summary>Correcciones posteriores al cierre</summary><ul>
           ${correcciones.map(row=>`<li><strong>${escape(row.concepto)}${row.paquete_turismo ? ' · '+escape(row.paquete_turismo) : ''}</strong> ·
             ${escape(row.moneda)} ${amount(row.monto_centavos)} · Cierre: ${escape(date(row.cerrada_en))}<br>
-            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}</li>`).join('')}
+            ${escape(row.motivo)} · ${escape(row.actor)} · ${escape(date(row.creada_en))}<br>
+            <a href="${row.unidad==='turismo'?'/api/admin/caja/turismo':'/api/admin/pagos'}/${encodeURIComponent(row.pago_id)}/comprobante.pdf">Descargar comprobante anulado</a></li>`).join('')}
         </ul></details>` : ''}
         <details data-cash-history>
           <summary>Historial de cierres</summary>
           <form class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
-            <legend>Filtrar por fecha de cierre</legend>
+            <legend>Filtrar cierres</legend>
             <label>Desde<input type="date" name="desde"></label>
             <label>Hasta<input type="date" name="hasta"></label>
+            <label><input type="checkbox" name="diferencia" value="1" ${onlyDifferences?'checked':''}> Solo cierres con diferencias</label>
             <div><button type="submit" class="admin-pasajeros-primary admin-filter-button">Buscar cierres</button></div>
           </fieldset></form>
           <div data-cash-history-results aria-live="polite"></div>
@@ -487,7 +555,14 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       const transferPanel = root.querySelector('[data-cash-transfers]');
       transferPanel.ontoggle = () => {
         if (transferPanel.open) {
-          const filters = new URLSearchParams(transferQuery ? {q:transferQuery} : {});
+          const filters = new URLSearchParams();
+          if(transferQuery) filters.set('q',transferQuery);
+          if(transferState) filters.set('estado',transferState);
+          if(transferUnit) filters.set('unidad',transferUnit);
+          if(transferContract) filters.set('contrato',transferContract);
+          if(receivedFrom) filters.set('cobradoDesde',receivedFrom);
+          if(receivedUntil) filters.set('cobradoHasta',receivedUntil);
+          if(returnPortfolio) filters.set('volverCartera',returnPortfolio);
           void showTransfers(transferPanel.querySelector('div'),'',filters);
         }
       };
@@ -496,6 +571,37 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       if (panel==='devoluciones') (root.querySelector('[data-cash-refunds]')||root.querySelector('h2')).scrollIntoView({block:'nearest'});
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
+        if (form.dataset.cashAction==='/cerrar') {
+          const preview=form.querySelector('[data-cash-count-preview]');
+          form.oninput=()=>{
+            closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
+          };
+          form.elements.conteo.addEventListener('input',()=>{
+            preview.textContent='';
+            if (!form.elements.conteo.value.trim()) return;
+            try {
+              const entries=Object.entries(counts(form));
+              if (entries.some(([,value])=>!/^\d{1,9}(?:\.\d{1,2})?$/.test(value))) return;
+              const missing=Object.keys(actual.esperado).filter(code=>!entries.some(([currency])=>currency===code));
+              const differences=entries.map(([code,value])=>{
+                const [whole,decimal='']=value.split('.');
+                const counted=BigInt(whole)*100n+BigInt(decimal.padEnd(2,'0'));
+                const diff=counted-BigInt(actual.esperado[code]??0);
+                if (diff===0n) return code+' sin diferencia';
+                return code+' '+(diff<0n?'faltante ':'sobrante ')+amount(diff<0n?-diff:diff);
+              });
+              preview.textContent='Comparación preliminar: '+differences.join(' · ')+
+                (missing.length?' · Falta contar '+missing.join(', '):'')+'.';
+            } catch {
+              // Un renglón incompleto se puede corregir sin interrumpir el conteo.
+            }
+          });
+          if (closingDraft?.id===actual.id) {
+            form.elements.conteo.value=closingDraft.conteo;
+            form.elements.observacion.value=closingDraft.observacion;
+            form.elements.conteo.dispatchEvent(new Event('input'));
+          }
+        }
         form.onsubmit = async event => {
           event.preventDefault();
           if (saving) return;
@@ -505,10 +611,16 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           error.textContent = '';
           try {
             let body;
-            if (action === '/abrir') body = {id:operationId,inicial:counts(form)};
-            if (action === '/cerrar') body = {sesionId:actual.id,contado:counts(form),observacion:form.elements.observacion.value};
+            if (action === '/abrir') body = {id:openingId,inicial:counts(form)};
+            if (action === '/cerrar') {
+              closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
+              body={sesionId:actual.id,contado:counts(form),observacion:closingDraft.observacion,revisionArqueo:actual.revision_arqueo};
+            }
             if (action === '/egreso') {
-              body = {id:operationId,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
+              if (expenseAttempt?.sessionId !== actual.id) {
+                expenseAttempt = {sessionId:actual.id,id:crypto.randomUUID()};
+              }
+              body = {id:expenseAttempt.id,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
               body.monto = body.monto.trim().replace(',','.');
             }
             if (action === '/devoluciones') {
@@ -521,11 +633,16 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             saving = true;
             fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
             await request(action,body);
-            operationId = crypto.randomUUID();
+            if (action === '/abrir') openingId = crypto.randomUUID();
+            if (action === '/egreso') expenseAttempt = null;
+            if (action === '/cerrar') closingDraft = null;
             await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
             if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;
           } catch (failure) {
-            error.textContent = failure.message;
+            if (action==='/cerrar'&&failure.status===409) {
+              await refresh(failure.message);
+              root.querySelector('[data-cash-action="/cerrar"] [name="conteo"]')?.focus();
+            } else error.textContent = failure.message;
           } finally {
             saving = false;
             fieldsets.forEach(fieldset=>{fieldset.disabled=false;});

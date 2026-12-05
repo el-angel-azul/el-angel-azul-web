@@ -42,20 +42,45 @@ async function caso(name,run){try{await run();results.push(['ok',name]);}catch(e
  await caso('Lectura fallida conserva el contexto y ofrece reintento de documentos',async()=>{await client.route('**/api/portal/pasajeros/*/documentos',route=>route.abort());await client.reload();await own.getByRole('button',{name:'Volver a consultar documentos'}).waitFor();assert.equal(await own.locator('[data-document-upload]').count(),0);await client.unroute('**/api/portal/pasajeros/*/documentos');await own.getByRole('button',{name:'Volver a consultar documentos'}).click();await own.locator('[data-document-upload]').waitFor();});
  await page.goto(base+'/admin/#/admin/pasajeros');
  await page.locator('[data-admin-pasajeros-open-profile="45111220"]').click();
- await page.locator('[data-pax-tab="documentos"]').click();
- await widget.locator('[data-document-upload]').waitFor();
+ await page.getByRole('link',{name:'Documentación',exact:true}).click();
+ const passengerFiles=page.locator('[data-at-documents]');
+ await passengerFiles.locator('[data-document-upload]').waitFor();
  for(const width of [1440,390,320])await caso(width+'px: archivos, nombres y controles completos en portal y perfil',async()=>{
-  for(const [p,root]of[[client,own],[page,widget]]){await p.setViewportSize({width,height:960});const geometry=await root.evaluate(root=>({overflow:document.documentElement.scrollWidth>innerWidth+1,cut:[...root.querySelectorAll('button,input,select,textarea')].filter(node=>{const r=node.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1||(node.type!=='checkbox'&&r.height<43.5));}).map(node=>node.name||node.textContent)}));assert.equal(geometry.overflow,false,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));}
+  for(const [p,root]of[[client,own],[page,passengerFiles]]){await p.setViewportSize({width,height:960});const geometry=await root.evaluate(root=>({overflow:document.documentElement.scrollWidth>innerWidth+1,cut:[...root.querySelectorAll('button,input,select,textarea')].filter(node=>{const r=node.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1||(node.type!=='checkbox'&&r.height<43.5));}).map(node=>node.name||node.textContent)}));assert.equal(geometry.overflow,false,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));}
   await client.evaluate(()=>document.fonts.ready);await own.evaluate(node=>node.scrollIntoView({block:'start'}));await client.evaluate(()=>scrollBy(0,-110));if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await client.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'documentos-'+width+'.png')});}
  });
  await caso('Cerrar sesión retira documentos y descarta selecciones privadas sin guardarlas en el navegador',async()=>{await own.locator('[name="tipo"]').selectOption('otro');await own.locator('[name="archivo"]').setInputFiles(file);await client.locator('[data-portal-logout]').click();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-documents]').count(),0);await client.goto(await invite());await client.locator('[data-portal-passenger]').selectOption(pax[0]);await own.locator('[data-document-selection]').filter({hasText:'Ningún archivo seleccionado.'}).waitFor();});
  await caso('La ficha de Atención abre el mismo archivo del pasajero para Administración',async()=>{
-  await page.getByRole('link',{name:'Abrir en Atención',exact:true}).click();
+  assert.equal(await page.locator('[data-pax-tab="documentos"]').count(),0);
+  await page.getByRole('link',{name:'Resumen',exact:true}).click();
+  await page.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
+  const passengerId=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
+  assert.equal(passengerId,pax[0]);
   await page.getByRole('link',{name:'Documentación',exact:true}).click();
   const files=page.locator('[data-at-documents]');
   await files.getByText('Foto ficticia.jpg',{exact:true}).waitFor();
   await files.locator('[data-document-upload]').waitFor();
   await page.locator('[data-at-document-requirements]').getByRole('heading',{name:'Documentación requerida'}).waitFor();
+  await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
+  const search=page.getByRole('dialog',{name:'Buscar en el panel'});
+  await search.getByRole('searchbox').fill('45111220');
+  await search.getByRole('button',{name:'Buscar',exact:true}).click();
+  const result=search.locator('[data-search-results] a').filter({hasText:/Lucía 0/}).first();
+  assert.equal(new URLSearchParams((await result.getAttribute('href')).split('?')[1]).get('id'),pax[0]);
+  await result.click();
+  await page.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
+ });
+ await caso('El padrón abre la ficha principal y conserva el acceso a edición',async()=>{
+  await page.goto(base+'/admin/#/admin/pasajeros');
+  const passengerRow=page.getByRole('row').filter({hasText:'45111220'});
+  await passengerRow.getByRole('link',{name:'Ver ficha',exact:true}).click();
+  await page.getByRole('heading',{name:'Resumen del pasajero'}).waitFor();
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id'),pax[0]);
+  await page.getByRole('link',{name:'Datos y tutor',exact:true}).click();
+  await page.getByRole('link',{name:'Padrón de pasajeros',exact:true}).click();
+  await passengerRow.getByRole('button',{name:'Gestión administrativa',exact:true}).click();
+  await page.getByRole('button',{name:'Editar ficha',exact:true}).click();
+  await page.locator('[data-admin-pasajeros-edit-form]').waitFor();
  });
  assert.deepEqual(errors,[]);console.log(`${results.filter(row=>row[0]==='ok').length}/${results.length} aprobados; solo PGlite y objetos ficticios.`);if(results.some(row=>row[0]!=='ok'))process.exitCode=1;
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});

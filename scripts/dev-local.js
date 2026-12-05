@@ -1,5 +1,6 @@
 // Servidor local para ver la web con una base en memoria (PGlite) y datos de
-// prueba. No toca Supabase ni necesita DATABASE_URL. Al cortarlo, los datos se pierden.
+// prueba. No toca Supabase ni necesita DATABASE_URL. Exportá un paquete local
+// para conservar la base y sus documentos compatibles antes de cerrar.
 // Uso: npm run dev; npm run dev -- --libre para entrar directo al admin.
 // El acceso libre solo existe en este servidor de prueba, enlazado a 127.0.0.1.
 require("./helpers/sin-secretos");
@@ -31,6 +32,25 @@ process.env.PORT = String(PORT);
 const { randomUUID } = require("node:crypto");
 const db = require("../lib/db");
 const { crearPoolLocal } = require("./helpers/pglite-pool");
+const localBundle = require("./helpers/local-bundle");
+const restoreFlags=process.argv.flatMap((value,index)=>value==='--restaurar-paquete'?[index]:[]);
+const restorePath=restoreFlags.length===1?process.argv[restoreFlags[0]+1]:null;
+if(process.argv.some(value=>value.startsWith('--restaurar-paquete='))||restoreFlags.length>1||(restoreFlags.length&&(!restorePath||restorePath.startsWith('--')))||
+  (restorePath&&['--nucleo','--mora','--cartera','--aprobacion-parcial','--turismo-caja'].some(flag=>process.argv.includes(flag)))) {
+  console.error('Para restaurar, usá --restaurar-paquete archivo.eaa-local.gz sin opciones de sembrado.');
+  process.exit(1);
+}
+function readLocalBundle(file) {
+  const fs=require('node:fs'),descriptor=fs.openSync(file,'r');
+  try {
+    const stat=fs.fstatSync(descriptor);
+    if(!stat.isFile()||stat.size<1||stat.size>localBundle.limits.comprimido) throw Error('Copia inválida');
+    const bytes=Buffer.alloc(stat.size);let offset=0;
+    while(offset<bytes.length) {const read=fs.readSync(descriptor,bytes,offset,bytes.length-offset,null);if(!read)throw Error('Copia incompleta');offset+=read;}
+    if(fs.readSync(descriptor,Buffer.alloc(1),0,1,null)!==0)throw Error('La copia cambió');
+    return bytes;
+  } finally {fs.closeSync(descriptor);}
+}
 
 async function sembrar(pool) {
   const colegios = [
@@ -153,21 +173,24 @@ async function sembrar(pool) {
 }
 
 (async () => {
-  const pool = await crearPoolLocal();
+  let restored;
+  if(restorePath) {
+    try {
+      restored=await localBundle.restoreLocalBundle(readLocalBundle(restorePath));
+      await require('./helpers/local-schema').assertLocalSchema(restored.pool);
+    } catch {
+      if(restored) await restored.pool.close().catch(()=>{});
+      console.error('No pudimos abrir ese paquete local o su esquema no es compatible. Se conservó el archivo; no se migró ni se sembró.');
+      process.exitCode=1;return;
+    }
+  }
+  const pool = restored?.pool||await crearPoolLocal();
   db.__test.setPool(pool);
-  // Objetos efímeros separados. Nunca llama a Supabase Storage.
-  const fakeStorage = () => {
-    const files = new Map();
-    return { configured: () => true,
-      put: async (path, bytes) => { files.set(path, Buffer.from(bytes)); },
-      get: async path => { if (!files.has(path)) throw new Error("Archivo local no encontrado."); return Buffer.from(files.get(path)); },
-      remove: async path => { files.delete(path); }
-    };
-  };
-  require("../lib/documents").__test.setStorage(fakeStorage());
-  require("../lib/catalog-media").__test.setStorage(fakeStorage());
-  await sembrar(pool);
-  if (process.argv.includes("--nucleo")) {
+  const localBundleStorage=restored?.storage||localBundle.createMemoryStorage();
+  require("../lib/documents").__test.setStorage(localBundleStorage.forBucket('documentos'));
+  require("../lib/catalog-media").__test.setStorage(localBundleStorage.forBucket('catalogo'));
+  if(!restored) await sembrar(pool);
+  if (!restored&&process.argv.includes("--nucleo")) {
     await require("./helpers/demo-estudiantil").seedStudentDemo(pool, {
       withDeparture:true, withDelinquency:process.argv.includes("--mora")
     });
@@ -192,7 +215,7 @@ async function sembrar(pool) {
       },session);
     }
   }
-  const server = require("../server").createAppServer();
+  const server = require("../server").createAppServer({localBundleStorage});
   if (accesoLibre) {
     // La autenticación normal del servidor se conserva. Solo este adaptador
     // local añade una sesión ficticia a los pedidos; nada se envía al navegador.
@@ -254,9 +277,9 @@ async function sembrar(pool) {
     if (process.argv.includes("--aprobacion-parcial")) {
       console.log("Atención: abrí Aprobaciones incompletas y buscá a Alicia para completar la ficha.");
     }
-    console.log("Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
+    console.log(restored?'Paquete local restaurado con sus documentos y firmas compatibles. Sin sembrar ni migrar; sin servicios reales.':"Datos de prueba: 3 colegios, Bariloche 2027, 5° B de Escuela Normal N° 1 con contrato LOCAL-001 y 2 planes. Un pasajero ficticio con promoción, salida y cuenta de 12 cuotas de $100. Archivos en memoria, sin servicios reales.");
     if (process.argv.includes("--cartera") && [null, "admin"].includes(perfil)) {
-      console.log("Pagos → Cartera: buscá LOCAL-001 para ver un cobro ficticio de $25 pendiente de imputar.");
+      console.log("Pagos → Cartera: buscá LOCAL-001 para probar un cobro ficticio de $25 pendiente de acreditar e imputar.");
     }
     if (process.argv.includes("--turismo-caja")) {
       console.log("Caja de Turismo: encontrá a Sofía López y Mateo Díaz, un cobro anónimo y un cierre ficticio en pesos y dólares.");

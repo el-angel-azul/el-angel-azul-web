@@ -33,10 +33,23 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root,undefined,'')).status,401);
     const start = {id:randomUUID(),inicial:{ARS:'100.05',USD:'20.00'}};
     assert.equal((await call(root+'/abrir',start,cookie,'https://example.invalid')).status,403);
-    const concurrent = await Promise.all([call(root+'/abrir',start),call(root+'/abrir',{...start,id:randomUUID()})]);
-    assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+    const otherStart = {...start,id:randomUUID()};
+    const attempts = [start,otherStart,start,otherStart];
+    const concurrent = await Promise.all(attempts.map(input=>call(root+'/abrir',input)));
     const current = async () => (await (await call(root)).json()).actual;
     const sessionId = (await current()).id;
+    assert.ok(attempts.some(input=>input.id===sessionId));
+    assert.deepEqual(concurrent.map(response=>response.status),
+      attempts.map(input=>input.id===sessionId?200:409));
+    for (const response of concurrent.filter(response=>response.ok)) {
+      assert.equal((await response.json()).registro.id,sessionId);
+    }
+    const changedCounts={id:sessionId,inicial:{...start.inicial,ARS:'100.06'}};
+    assert.equal((await call(root+'/abrir',changedCounts)).status,409);
+    assert.deepEqual((await current()).inicial,{ARS:'10005',USD:'2000'});
+    const {rows:[openingAudit]}=await pool.query(`select count(*)::int as total from eventos_administrativos
+      where entidad='caja' and accion='abrir' and entidad_id=$1`,[sessionId]);
+    assert.equal(openingAudit.total,1);
     const create = (id,medio,monto) => call('/api/admin/pagos',{id,pasajeroId:pax,fecha:'2027-07-10',monto,medio,concepto:'Pago ficticio Caja',cajaSesionId:sessionId});
     const movement = randomUUID();
     assert.equal((await create(movement,'efectivo','50.01')).status,201);
@@ -124,6 +137,15 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(afterAnnul.find(row=>row.id===anonymous.id).estado,'anulado');
     assert.equal(afterAnnul.find(row=>row.id===transferId).referencia,bank.referencia);
     assert.deepEqual(byAccount,[{cuenta:bank.cuenta,moneda:'ARS',cantidad:1,centavos:'7090'}]);
+    const onlyTotals=await (await call(root+'/transferencias?resumen=1')).json();
+    assert.deepEqual(onlyTotals.transferencias,[]);
+    assert.equal(onlyTotals.siguiente,null);
+    assert.deepEqual(onlyTotals.resumen,byAccount);
+    const filteredTransfers=async state=>(await (await call(root+'/transferencias?estado='+state)).json());
+    assert.deepEqual((await filteredTransfers('conciliada')).transferencias.map(row=>row.id),[transferId]);
+    assert.deepEqual((await filteredTransfers('anulada')).transferencias.map(row=>row.id),[anonymous.id]);
+    assert.deepEqual((await filteredTransfers('pendiente')).transferencias,[]);
+    assert.equal((await call(root+'/transferencias?estado=otro')).status,400);
     const bankDay=await (await call(root+'/transferencias?desde=2027-07-11&hasta=2027-07-11')).json();
     assert.deepEqual(bankDay.resumen,byAccount);
     assert.ok(bankDay.transferencias.every(row=>row.fecha_acreditacion==='2027-07-11'));
@@ -131,7 +153,15 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/transferencias?desde=2027-07-12&hasta=2027-07-11')).status,400);
 
     const searchedTransfers=(await (await call(root+'/transferencias?q=mov-ficticio-002')).json()).transferencias;
-    assert.deepEqual(searchedTransfers.map(row=>[row.id,row.estado]),[[anonymous.id,'anulado']]);
+    assert.deepEqual(searchedTransfers.map(row=>[row.id,row.estado,row.referencia]),
+      [[anonymous.id,'anulado','MOV-FICTICIO-002']]);
+    const annulledBank={...bank,pagoId:anonymous.id,monto:'30',referencia:'MOV-FICTICIO-002'};
+    assert.equal((await call(root+'/conciliar',annulledBank)).status,200);
+    const afterRetry=await (await call(root+'/transferencias?q=MOV-FICTICIO-002')).json();
+    assert.deepEqual(afterRetry.resumen,[]);
+    assert.equal(afterRetry.transferencias[0].estado,'anulado');
+    assert.equal((await pool.query(`select count(*)::int as n from eventos_administrativos
+      where entidad_id=$1 and accion='conciliar_transferencia'`,[anonymous.id])).rows[0].n,1);
     assert.equal((await call(root+'/transferencias?q='+'x'.repeat(121))).status,400);
 
     assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='conciliar_transferencia'",[transferId])).rows[0].n,1);
@@ -140,6 +170,8 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
 
     const expense = {id:randomUUID(),sesionId:sessionId,moneda:'USD',monto:'5.55',concepto:'Gasto operativo ficticio'};
     assert.equal((await call(root+'/egreso',expense)).status,200);
+    assert.equal((await call(root+'/egreso',{...expense,tipo:'retiro'})).status,409);
+    assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),tipo:'otro'})).status,400);
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,id:randomUUID(),monto:'50'})).status,409);
     assert.deepEqual((await current()).esperado,{ARS:'17006',USD:'1546'});
@@ -155,9 +187,16 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const close = {sesionId:sessionId,contado:{ARS:'170',USD:'15.46'},observacion:' Diferencia ficticia al contar. '};
     assert.equal((await call(root+'/cerrar',{...close,observacion:'x'.repeat(501)})).status,400);
 
-    assert.equal((await call(root+'/cerrar',close)).status,200);
-    assert.equal((await call(root+'/cerrar',close)).status,200);
+    const closeAttempts=await Promise.all([
+      call(root+'/cerrar',close),
+      call(root+'/cerrar',{...close,contado:{USD:'15.46',ARS:'170.00'}})
+    ]);
+    assert.deepEqual(closeAttempts.map(response=>response.status),[200,200]);
+    const [firstClose,repeatedClose]=await Promise.all(closeAttempts.map(response=>response.json()));
+    assert.deepEqual(repeatedClose.registro,firstClose.registro);
+    assert.ok(firstClose.registro.cerrada_en);
     assert.equal((await call(root+'/cerrar',{...close,observacion:'Otro cierre'})).status,409);
+    assert.equal((await call(root+'/cerrar',{...close,contado:{ARS:'170.01',USD:'15.46'}})).status,409);
     assert.equal((await current()),null);
     assert.equal((await call(root+'/egreso',expense)).status,200);
     assert.equal((await call(root+'/egreso',{...expense,monto:'5.56'})).status,409);
@@ -196,6 +235,16 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'11'}})).status,200);
     assert.deepEqual((await current()).esperado,{ARS:'1100'});
 
+    const legacyShift=randomUUID();
+    await pool.query(`insert into caja_sesiones(id,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values($1,'admin','{}',now(),'admin','{"diferencia":{"ARS":"0"}}')`,[legacyShift]);
+    const legacyClose=await call(root+'/cerrar',{sesionId:legacyShift,contado:{ARS:'0'}});
+    assert.equal(legacyClose.status,409);
+    assert.equal((await legacyClose.json()).error,'La caja ya fue cerrada. Consultá su arqueo.');
+    assert.deepEqual((await pool.query('select arqueo from caja_sesiones where id=$1',[legacyShift])).rows[0].arqueo,
+      {diferencia:{ARS:'0'}});
+    await pool.query('delete from caja_sesiones where id=$1',[legacyShift]);
+
     const cierres = root+'/cierres';
     assert.equal((await call(cierres,undefined,'')).status,401);
     for (const query of ['?desde=2027-02-30','?desde=2027-08-02&hasta=2027-08-01','?pagina=0']) {
@@ -203,9 +252,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     }
     await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
       select gen_random_uuid(),timestamp with time zone '2027-08-02 02:00Z','ficticio','{}',
-        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then $1::jsonb-'ingresosPorUnidad'
+        timestamp with time zone '2027-08-02 02:59Z','ficticio',case when n=1 then ($1::jsonb-'ingresosPorUnidad') #- '{egresos,0,tipo}'
           when n=2 then jsonb_set($1::jsonb,'{ingresosPorUnidad}','[]')
           when n=3 then jsonb_set($1::jsonb,'{ingresosPorUnidad}','null')
+          when n=4 then jsonb_set($1::jsonb,'{egresos,0,tipo}',to_jsonb('retiro'::text))
           else $1::jsonb end
       from generate_series(1,22) n`,
       [JSON.stringify(history[0].arqueo)]);
@@ -238,13 +288,38 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
       {moneda:'USD',cierres:22,sobrante:'0',faltante:'0'}
     ]);
     assert.deepEqual(first.correcciones,[]);
+    const legacyArqueo={ingresos:{},egresos:null,devoluciones:'sin registro',diferencia:{ARS:'sin registro'}};
+    await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial,cerrada_en,cerrada_por,arqueo)
+      values(gen_random_uuid(),'2027-08-03 14:00Z','ficticio','{}','2027-08-03 15:00Z','ficticio',$1::jsonb)`,
+      [JSON.stringify(legacyArqueo)]);
+    const legacyReport=await call(cierres+'?desde=2027-08-03&hasta=2027-08-03');
+    assert.equal(legacyReport.status,200);
+    const archived=await legacyReport.json();
+    assert.equal(archived.cierres.length,1);
+    assert.deepEqual(archived.cierres[0].arqueo,legacyArqueo);
+    assert.deepEqual(archived.resumen,[]);
+    assert.deepEqual(archived.ingresosPorUnidad,[]);
+    assert.deepEqual(archived.arqueos,[]);
+    assert.equal(archived.incompletos,1);
+    await pool.query(`update caja_sesiones
+      set arqueo='{"ingresos":[],"egresos":[],"devoluciones":[],"diferencia":{"ARS":null,"USD":"-25"}}'
+      where id=$1`,[archived.cierres[0].id]);
+    const partialDifference = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
+    assert.equal(partialDifference.incompletos,1);
+    assert.deepEqual(partialDifference.arqueos,[{moneda:'USD',cierres:1,sobrante:'0',faltante:'25'}]);
+    await pool.query(`update caja_sesiones set arqueo =
+      (arqueo #- '{diferencia,ARS}') || '{"esperado":{"ARS":"100","USD":"200"}}'
+      where id=$1`,[archived.cierres[0].id]);
+    const missingCurrency = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
+    assert.equal(missingCurrency.incompletos,1);
+    assert.deepEqual(missingCurrency.arqueos,partialDifference.arqueos);
     const allClosings = await (await call(cierres)).json();
     assert.ok(allClosings.correcciones.some(row=>row.cantidad===1&&row.centavos==='5001'));
     assert.deepEqual(first.resumen.find(row=>row.medio==='qr'),{
-      moneda:'ARS',medio:'qr',ingresos:String(3321*22),egresos:'0',devoluciones:'0'
+      moneda:'ARS',medio:'qr',ingresos:String(3321*22),egresos:'0',retiros:'0',devoluciones:'0'
     });
     assert.deepEqual(first.resumen.find(row=>row.moneda==='USD'),{
-      moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),devoluciones:'0'
+      moneda:'USD',medio:'efectivo',ingresos:String(101*22),egresos:String(555*22),retiros:'555',devoluciones:'0'
     });
     assert.ok([...first.cierres,...second.cierres].some(row=>!Object.hasOwn(row.arqueo,'ingresosPorUnidad')));
 
@@ -318,16 +393,27 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const sharedBankReference={...bank,referencia:'MOV-COMPETIDO-003',fechaAcreditacion:before.fecha};
     const competing=await Promise.all([
       call(root+'/conciliar',{...sharedBankReference,pagoId:currentPayment.id,monto:'25.56'},cashier),
-      call(root+'/conciliar',{...sharedBankReference,pagoId:concurrentTourismId,monto:'30'})
+      call(root+'/conciliar',{...sharedBankReference,pagoId:concurrentTourismId,monto:'30',
+        cuenta:sharedBankReference.cuenta.toUpperCase(),referencia:sharedBankReference.referencia.toLowerCase()})
     ]);
     assert.deepEqual(competing.map(response=>response.status).sort(),[200,409]);
     assert.match((await competing.find(response=>response.status===409).json()).error,/referencia bancaria ya está conciliada/);
     const {rows:bankLinks}=await pool.query(`select c.pago_id,c.actor from conciliaciones_transferencia c
       join eventos_administrativos e on e.entidad_id=c.pago_id and e.actor_username=c.actor
-      where c.referencia=$1 and e.accion='conciliar_transferencia'`,[sharedBankReference.referencia]);
+      where lower(c.referencia)=lower($1) and e.accion='conciliar_transferencia'`,[sharedBankReference.referencia]);
     assert.deepEqual(bankLinks,[competing[0].status===200
       ?{pago_id:currentPayment.id,actor:'agente4'}
       :{pago_id:concurrentTourismId,actor:'admin'}]);
+    const winner=competing[0].status===200?{pagoId:currentPayment.id,monto:'25.56'}:
+      {pagoId:concurrentTourismId,monto:'30'};
+    const retry=await call(root+'/conciliar',{...sharedBankReference,...winner},cashier);
+    assert.equal(retry.status,200);
+    const {rows:[verifiedBank]}=await pool.query(`select c.pago_id,c.actor,count(e.id)::int as eventos
+      from conciliaciones_transferencia c join eventos_administrativos e on e.entidad_id=c.pago_id
+      where lower(c.referencia)=lower($1) and e.accion='conciliar_transferencia' group by c.pago_id,c.actor`,
+      [sharedBankReference.referencia]);
+    assert.deepEqual(verifiedBank,{...bankLinks[0],eventos:1});
+
 
     const {rows:[withoutAccount]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,estado)
       select i.persona_id,i.viaje_id,i.grupo_id,i.contrato_id,'activo' from fichas_adhesion f
@@ -343,19 +429,38 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await pool.query('select id from pagos_manuales where id=$1',[blockedPayment.id])).rowCount,0);
     assert.deepEqual((await current()).esperado,beforeBlocked.esperado);
 
-    const beforeClose = (await current()).esperado;
-    const incoming = {...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
-    const [receipt,closing] = await Promise.all([
+    const reviewed=await current();
+    const cashPayment={...currentPayment,id:randomUUID(),monto:'2.50',medio:'efectivo'};
+    assert.equal((await call(collect,cashPayment,cashier)).status,201);
+    const closeInput={
+      sesionId:activeSession,
+      contado:{...Object.fromEntries(Object.keys(reviewed.esperado).map(code=>[code,'0'])),EUR:'2'}
+    };
+    const stale=await call(root+'/cerrar',{...closeInput,revisionArqueo:reviewed.revision_arqueo},cashier);
+    assert.equal(stale.status,409);
+    assert.match((await stale.json()).error,/efectivo esperado cambió/);
+    const refreshed=await current();
+    assert.equal(refreshed.id,activeSession);
+    assert.equal(BigInt(refreshed.esperado.ARS)-BigInt(reviewed.esperado.ARS),250n);
+    assert.notEqual(refreshed.revision_arqueo,reviewed.revision_arqueo);
+
+    const beforeClose=refreshed.esperado;
+    const incoming={...currentPayment,id:randomUUID(),monto:'1.23',medio:'efectivo'};
+    const [receipt,closing]=await Promise.all([
       call(collect,incoming,cashier),
-      call(root+'/cerrar',{
-        sesionId:activeSession,contado:Object.fromEntries(Object.keys(beforeClose).map(code=>[code,'0']))
-      },cashier)
+      call(root+'/cerrar',{...closeInput,revisionArqueo:refreshed.revision_arqueo},cashier)
     ]);
-    assert.equal(closing.status,200,await closing.clone().text());
     assert.ok([201,409].includes(receipt.status),await receipt.clone().text());
-    const booked = receipt.status===201;
+    const booked=receipt.status===201;
+    assert.equal(closing.status,booked?409:200,await closing.clone().text());
+    if (booked) {
+      const next=await current();
+      assert.equal((await call(root+'/cerrar',{...closeInput,revisionArqueo:next.revision_arqueo},cashier)).status,200);
+    }
     const {rows:[stored]} = await pool.query('select arqueo from caja_sesiones where id=$1',[activeSession]);
-    assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n))});
+    assert.deepEqual(stored.arqueo.esperado,{...beforeClose,ARS:String(BigInt(beforeClose.ARS)+(booked?123n:0n)),EUR:'0'});
+    assert.equal(stored.arqueo.contado.EUR,'200');
+    assert.equal(stored.arqueo.diferencia.EUR,'200');
     assert.equal((await pool.query('select id from pagos_manuales where id=$1',[incoming.id])).rowCount,booked?1:0);
 
     await pool.query(`with nuevas_personas as (

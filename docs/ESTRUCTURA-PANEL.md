@@ -22,6 +22,10 @@ En pantallas pequeñas el menú empieza plegado.
 | Tradicional | Reportes | Ventas, Reservas, Cobranzas |
 | Compartida | Configuración | Usuarios, Roles y permisos, Sucursales, Numeraciones, Medios de pago, Cuentas financieras, Reglas de negocio, Plantillas documentales, Automatizaciones, Integraciones, Importaciones, Auditoría |
 
+El encabezado incluye **Buscar en el panel**. Los resultados pertenecen a la
+unidad activa y al perfil de quien consulta. Cada resultado enlaza con la
+pantalla que administra ese registro.
+
 ## Destinos existentes
 
 - **Comercial.** La agenda, las propuestas y el informe por vendedor
@@ -47,20 +51,52 @@ En pantallas pequeñas el menú empieza plegado.
   La Caja compartida conserva el historial de cierres por unidad.
   Reservas registra cliente, contacto y plazas vinculadas al paquete.
   Proveedores mantiene el directorio de contactos y servicios.
-- **Configuración.** Usuarios, roles, numeraciones, reglas e integraciones
-  llevan a la información disponible en Estado del sistema. Las
-  asignaciones de perfiles siguen en la configuración del servidor.
-  Auditoría conserva su consulta y filtros.
+- **Configuración.** Usuarios permite crear identidades y editar nombres,
+  habilitación y perfiles existentes, con auditoría y revocación de sesiones.
+  Las contraseñas se configuran en el entorno. Roles y permisos muestra
+  13 acciones contrastadas para seis perfiles, sin conceder permisos.
+  Cuentas financieras abre el
+  catálogo bancario, con alta, edición, inactivación, búsqueda y filtros.
+  Sucursales permite cargar, editar e inactivar domicilios y contactos.
+  Numeraciones, reglas e integraciones conservan su información y enlaces.
+  Auditoría conserva su consulta y filtros. Importaciones permite ensayar
+  XLS/XLSX o cuatro CSV en otra copia local, descargar diagnóstico y
+  respaldo, y consultar el historial de lotes con sus totales agregados.
+  El ensayo puede habilitar explícitamente «Crear pasajeros faltantes solo
+  en la copia del ensayo». La plantilla exige pasajero_nombre, apellido
+  informado si corresponde, pasajero_estado=activo, plan_id de un plan
+  existente y pasajero_numeracion=sin_numeracion. Contrato, grupo y viaje
+  deben existir y coincidir; no se modifican personas ni se asignan números
+  comerciales. La opción vuelve a estar apagada al reabrir. La CLI usa
+  --crear-pasajeros con el mismo contrato de entrada y las mismas guardas.
+  Otra opción permite crear un plan histórico separado para un pasajero
+  existente sin historia financiera, con plan_historico explícito y
+  cuota_concepto por cuota. Se conserva el plan anterior y el nuevo queda
+  inactivo fuera de la oferta comercial. Se ensaya por separado de las altas
+  de personas; la CLI usa --crear-planes-historicos. Ambas opciones vuelven
+  a estar apagadas al reabrir el panel y se limitan a copias locales.
+  En la demo con almacenamiento en memoria, «Descargar copia local con
+  documentos» exporta un paquete .eaa-local.gz. Los ensayos preservan sus
+  documentos compatibles. Se puede abrir otra sesión con
+  `PORT=0 node scripts/dev-local.js --libre --restaurar-paquete archivo.eaa-local.gz`.
+  No se combina con opciones de sembrado. No modifica el archivo, no migra
+  el esquema ni reconstruye documentos ausentes. La app exige esquema
+  compatible; las herramientas de copia pueden conservar un esquema antiguo
+  sin prometer que la aplicación actual funcione con él. Firmas externas y
+  documentos anteriores sin metadatos completos requieren revisión.
+  Cuentas financieras también consulta los importes conciliados por cuenta
+  y moneda desde Caja. Plantillas documentales permite descargar los
+  modelos vigentes de adhesión y ficha médica.
 
 ## Submódulos pendientes
 
 - **Estudiantil.** Gestión transversal de transporte, hotelería y coordinadores. Los datos logísticos actuales
   se registran por salida.
-- **Tradicional.** Dashboard general, destinos y disponibilidad independientes,
-  consultas, reporte de reservas, próximas salidas y pasajeros. La disponibilidad de cada paquete se edita en el catálogo.
-- **Configuración.** Pantallas para sucursales, medios de pago, cuentas
-  financieras, plantillas documentales, automatizaciones e importaciones.
-  Los accesos de diagnóstico se limitan a los datos que el sistema ya muestra.
+- **Configuración.** Edición de medios de pago, edición de plantillas
+  documentales y alcance administrativo de las automatizaciones. La
+  importación histórica tiene herramientas de lectura, cotejo y aplicación
+  a copias y un ensayo local integrado al panel. La aceptación de originales
+  y su respaldo operativo siguen pendientes.
 
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).

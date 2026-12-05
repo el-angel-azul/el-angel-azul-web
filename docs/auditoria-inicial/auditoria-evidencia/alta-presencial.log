@@ -1,0 +1,11 @@
+Paso 2 de 4 · Tutor responsable []
+Paso 3 de 4 · Domicilio []
+Paso 4 de 4 · Plan, revisión y firma []
+ok | Se completaron los cuatro pasos y la ficha confirmó el envío
+ok | Firma, canal presencial y actor registrados, sin crear la cuenta antes de revisar
+ok | Atención identifica la aprobación incompleta y abre el pasajero existente
+ok | Atención confirma condiciones, crea el contrato individual y habilita el cobro en Caja
+ok | Caja cobra a la ficha recién aprobada, emite comprobante y cierra con arqueo exacto
+ok | Administración coteja y aprueba el nombre corregido sin cambiar la ficha original
+ok | El tutor autorizado consulta y descarga el mismo comprobante en Mi viaje
+5/5 aprobados; PGlite.

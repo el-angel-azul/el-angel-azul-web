@@ -1,7 +1,10 @@
 # Seguimiento del sistema estudiantil
 
-Rama local de trabajo: `agustin/nucleo-estudiantil`. Base de desarrollo PGlite
-con datos ficticios. El diseño parte del panel simplificado publicado.
+Entrega consolidada en `agustin/paralelo-etapa2`, que conserva los cambios integrados de `agustin/integracion-pr83-circuito` y `agustin/nucleo-estudiantil`. Se usan PGlite y PostgreSQL temporal con datos ficticios.
+
+La auditoría de 251 requisitos registra 210 verificados en local, 36 parciales y 5 faltantes. El circuito del mismo grupo ficticio volvió a completar el cierre del viaje en Chrome. Las migraciones 0001–0077 se verificaron solo en bases ficticias locales; la actualización y restauración se ensayaron sin datos reales. Los estados y sus dependencias están en la [auditoría integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md) y en las [tareas](TAREAS-AUDITORIA.md).
+Prerrequisitos por requisito: [41 pendientes conservados](PENDIENTES-Y-PRERREQUISITOS.md).
+
 Fuentes: [auditoría del prompt maestro](superpowers/plans/2026-12-02-auditoria-prompt-maestro.md)
 y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 
@@ -19,7 +22,7 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
 | Portal del tutor | Viaje, varias personas vinculadas, contrato publicado, chequera, recibos, documentos y solicitudes probadas en Chrome | Probar avisos externos si se habilita el correo |
 | Operaciones | Calendario, contingentes, ocupación, logística y control documental probados con perfil operativo | Validación con el equipo antes de una salida real |
 | Reportes | Comercial, cartera, cierres y salidas con datos de los registros vigentes | Comparar cifras y criterios de negocio con fuentes reales |
-| Usuarios y auditoría | Matriz HTTP de los seis perfiles vigentes y trazabilidad de operaciones | Definir accesos separados de Gerencia y Administración y Contabilidad |
+| Usuarios y auditoría | Alta de identidades, edición y habilitación de cuentas, perfiles efectivos y trazabilidad. Las claves permanecen en el entorno | Definir accesos separados de Gerencia y Administración y Contabilidad |
 | Automatizaciones | Avisos de mora en panel y portal. Correo preparado | Validar remitente y DNS antes de habilitar envíos |
 | Importación histórica | Padrón de colegios con herramienta local. Los históricos financieros requieren revisión | Validar fuente, identidad, correlativos y saldos |
 | Documentación y entrega | Objetivo, reglas, arquitectura y seguimiento versionados | Contrastar los criterios de aceptación al cerrar cada pendiente |
@@ -32,14 +35,19 @@ y [núcleo estudiantil](NUCLEO-ESTUDIANTIL.md).
   financiación configurada, con guardados separados de pasajero y ficha.
   Consolidar esa ruta requiere decidir el tratamiento de fichas antiguas
   sin plan, con asignación incompleta o con aprobación parcial.
-- La verificación integral más reciente cubrió las 350 pruebas de Node y
-  las 21 suites de Chrome sobre `2b467b1`. Se abrió una demo nueva de esa
-  rama y se comprobó en Chrome que Atención muestra la aprobación incompleta
-  de Alicia y que Mi viaje pide el enlace individual. Para reproducirla,
-  usar `PORT=0 npm run dev -- --libre --nucleo --mora --aprobacion-parcial`.
-  El comando informa la dirección local y los casos ficticios disponibles.
-  La evidencia y su alcance están en
-  [criterios de aceptación](CRITERIOS-DE-ACEPTACION.md).
+- Integración congelada en `a4da788`, copia
+  `/private/tmp/eaa-demo-entrega-etapa11`. Demo: http://localhost:58951/admin/,
+  acceso libre y datos ficticios. Conserva la punta ac09f83 de la otra copia
+  y las correcciones posteriores de raíz. Las fechas de cada liquidación
+  quedan preservadas y las consultas conservan sus filtros y origen.
+- Regresión: 453 pruebas generales aprobadas; nueve condicionadas a
+  PostgreSQL cubiertas en la tanda de 83/83. Chrome: 32/32 suites con el
+  mismo grupo hasta el cierre; Bajas, Liberados, alta presencial, Cuentas
+  y Caja también pasaron con PostgreSQL temporal (5/5).
+- La colisión de migraciones se resolvió solo en la integración:
+  0076 conserva reenvíos y 0077 agrega fechas históricas de liquidación.
+  Se probó actualizar de una a otra sin alterar los registros anteriores.
+  Las copias de origen y demos anteriores permanecen intactas.
 
 - Verificado con casos ficticios: aprobación web y presencial, cuenta y
   chequera, comprobantes, Caja con arqueo, acceso del tutor y control de
@@ -2710,3 +2718,57 @@ Pasó la suite de Comercial y las 349 pruebas automatizadas.
   Chrome verificó altas, cambios de estado, persistencia al recargar,
   vista móvil, acceso por rol, separación de unidades y el límite
   de plazas. Ventas tiene acceso de lectura a Productos.
+
+## Finalización iniciada a partir de la auditoría integral
+
+La [línea base](auditoria-inicial/AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md)
+conserva el corte de las 251 funcionalidades. El [registro de 133
+tareas](TAREAS-AUDITORIA.md) conserva sus requisitos y prioridades.
+Se verificaron alta guiada, caja y arqueo, anulación y filtro de
+Operaciones por destino en Chrome con datos ficticios. La proyección
+del segundo vencimiento sigue separada del saldo exigible hasta que
+se defina el devengamiento. Consultá el [estado de la verificación
+remota](VERIFICACION-PRODUCCION.md).
+
+Seguimiento verificado: 357 pruebas Node y 22 suites de Chrome. La matriz
+queda en 128 verificadas, 25 sin verificar, 88 parciales y 10 faltantes.
+
+### Cierre de un mismo grupo ficticio
+
+La suite de alta presencial usa el colegio ficticio Villa Carlos Paz y el
+contrato 66727 para recorrer Comercial, adhesión y revisión, cuenta,
+chequera, Caja, recibo, portal y Operaciones sobre una sola base PGlite.
+Producto, contrato grupal y planes se preparan como fixtures. El flujo
+comprueba sus vínculos y no acredita su alta completa desde la interfaz.
+Al regresar, Administración puede registrar el cierre definitivo de la
+salida. Se conserva la fecha de regreso, el historial del contingente y
+los saldos. El portal muestra «Viaje finalizado».
+
+La migración 0052 se probó únicamente en local. El recargo automático
+sigue desactivado.
+
+Octava etapa: integrada ee306c1 y corregido el control de Liberados con personas intercambiadas. Evidencia y límites en PROGRESO-CODEX.md. Sin cambios de estado en los 251 requisitos.
+
+Novena etapa: altas históricas explícitas sin numeración solo en copias y notas de Atención recuperables sin duplicados. General 461 aprobadas, 9 condicionales; pruebas de navegador afectadas y circuito completo con PGlite y PostgreSQL temporal aprobados. Detalles y límites en PROGRESO-CODEX.md. Q07 en desarrollo aislado, fuera de la demo.
+
+Décima etapa: planes históricos separados en copias y notas con UUID recuperable verificados. General 470 aprobadas, 9 condicionales. Chrome 33 suites y cuatro afectadas repetidas tras la corrección final; Notas también pasó seis escenarios en PostgreSQL temporal. Documentos y cadena de revisiones siguen aislados; no están en la demo.
+
+Undécima etapa: paquete DB y documentos restaurable, guarda de esquema y CLI JSON de revisiones verificados. General 503 aprobadas, 10 condicionales; nueva tanda PG 6/6; Chrome 34/34 y 2 afectadas repetidas tras ajustes. Importador contractual siguiente aislado; sin producción.
+
+Duodécima etapa: revisiones y contratos históricos JSON disponibles desde el panel sobre copias nuevas. Cadena contractual/PDF/firma habitual/adhesión/cuenta conservada. General 518 aprobadas y 11 condicionales; PostgreSQL temporal 12/12. Demo 65445. Se conservan los 251 requisitos y 41 pendientes. Adaptaciones posteriores de la otra copia en worktrees aisladas; sin producción.
+
+Decimotercera etapa: adaptado el código compatible del origen 83acc17 por deltas, sin reemplazar fuentes. Simulación grupal solo lectura, precisión monetaria, consultas por lote, cierres/logística, listas históricas autorizadas y lector reforzado. Chrome 36/36 y administrador 87/87; inventario 0052–0077 sobre91 objetos verificado en bases ficticias. Demo 52441. Detalles y límites en PROGRESO-CODEX.md; siguen251 requisitos/41 pendientes, sin producción.
+
+Cierre integrado de etapa 13: 540 casos, 530 aprobados, 10 condicionales; Chrome 36/36 y administrador 87/87. Upgrade y restauración PG temporal2/2. Sin nuevas migraciones ni producción.
+
+Etapa 14: numeraciones explícitas, acreditaciones históricas ARS y firmas PNG externas en copias v2, sin consumir series ni tocar Caja actual. General: 563 casos, 550 aprobados, 13 condicionales; Chrome 38/38 y seis afectadas repetidas tras el arreglo final. Demo 1ff3cd4 http://localhost:58963/admin/. Siguen 251 requisitos y 41 pendientes; sin producción. Evidencia en PROGRESO-CODEX.md.
+
+Etapa 15: diagnósticos JSON seguros por posición original integrados en API, CLI y panel. 571 aprobadas, 13 condicionales; Chrome 39/39. Demo 8a3a1fd http://localhost:64070/admin/. Se mantienen 251 requisitos y 41 pendientes. Detalles, errores corregidos y evidencia en PROGRESO-CODEX.md. Sin producción.
+
+Etapa 16: recuperación de sesión y respuestas tardías de Configuración; solicitudes históricas de tutor pendientes desde panel/API y revisión normal posterior verificadas. Validador puro de arqueo histórico, todavía sin importador de turno. General 592 aprobadas y 16 condicionales; Chrome 41/41. Demo 8d4c173 http://localhost:49860/admin/. Se conservan 251 requisitos y 41 pendientes, sin producción. Evidencia y límites en PROGRESO-CODEX.md.
+
+Etapa 17: sesiones Bancos/directorios/Usuarios/diagnóstico y respaldo de catálogo verificados; contexto interno Caja conserva divisa/microsegundos y rechaza contaminación sin congelar hijos pendientes. Aún no importador completo de turno. General 606 aprobadas, 17 condicionales; Chrome 43/43. Demo ecdb582 http://localhost:57459/admin/. Nuevas brechas de identidad y as-of declaradas, trabajo siguiente aislado. Siguen 251 requisitos/41 pendientes; sin producción.
+
+Etapa 18 verificada: demo 9a1a4b0 http://localhost:61423/admin/. General final 654 aprobadas, 18 condicionales, cero fallos; Chrome 44/44. Importación tabular con identidad/nacimiento; corte UTC explícito; coordinador y CLI de Caja multimoneda sobre otra copia, con bajas/devoluciones/replay. Revisión cruzada corrigió actividad posterior a baja y primera fila individual descartada como totales. Auditoría conserva 251 requisitos y 41 pendientes. Etapa 19 aislada: contraste grupal en panel e identidades JSON/tutores; ninguna producción.
+
+Etapa 19 verificada (05/12): demo 00753fa http://localhost:53135/admin/. General final 702 aprobadas, 18 condicionales, cero fallos; Chrome 49/49. V2 tipado en historia financiera/numeraciones/tutores; 0078 local con preflight; altas y aprobaciones normales sin fusión; edición y Pagos por UUID sin perder legacy; panel grupal y paquete Caja completos sobre otra copia. Auditoría conserva 251 requisitos: 210 verificados y 41 pendientes de reglas/fuentes/autorizaciones externas, sin simularlos. Sin producción ni datos reales.

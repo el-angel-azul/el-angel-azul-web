@@ -70,3 +70,55 @@
 | Liberados | Se proyectan por contrato. La confirmación exige la revisión vigente y la asignación queda registrada. [Verificación de reglas y asignación](../scripts/student-benefits.test.js) | Confirmar umbrales y efecto financiero por contrato |
 | Documentación y control previo al viaje | Los requisitos publicados se comparan con la documentación del pasajero. El padrón operativo refleja pendientes y el estado del pasajero. [Información contractual](../scripts/contract-information.test.js) y [control previo](../scripts/e2e/operaciones.e2e.js) | Validar requisitos y formatos con el equipo operativo |
 | Reportes | Los informes comerciales, financieros y operativos consultan los registros guardados y aplican filtros de acceso. [Comercial y contratos](../scripts/attention.test.js), [Caja](../scripts/cash-register.test.js) y [Operaciones](../scripts/e2e/operaciones.e2e.js) | Conciliar contra los registros históricos y reportes de la agencia |
+
+
+## Quinta etapa paralela local
+
+La entrega de código 89e803d conserva los criterios anteriores y el mismo
+grupo ficticio hasta su cierre. Regresión general: 439 aprobadas; ocho
+casos condicionados cubiertos por el ensayo separado de PostgreSQL
+temporal, que aprobó 37/37. Chrome: 29/29 suites. Incluye Importaciones
+en copia local con recuperación del último resultado, Liberados frente
+a operaciones concurrentes, reenvío manual tras respuesta perdida y
+sesión vencida, y diagnóstico del observador de mora. El correo se simuló.
+
+La demo http://localhost:50568/admin/ usa una copia fija y datos ficticios.
+No acredita reglas comerciales sin confirmar, históricos oficiales, DNS,
+servicios externos ni preparación aceptada para producción. La evidencia
+y los bloqueos siguen en AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md y
+DECISIONES-PENDIENTES.md.
+
+
+## Sexta etapa paralela local
+
+La aplicación b5a81e7 mantiene el mismo grupo ficticio de principio a fin
+y aprueba 32 suites Chrome. Se verificaron grupos incompletos sin valores
+inventados, 78 combinaciones informativas de acción/perfil contrastadas
+contra API, detalles seguros de auditoría y ocho combinaciones reales
+CLI XLS/XLSX, calendarios 1900/1904 y UTC/Tokyo.
+
+El entorno de pruebas se corrigió en 79fd809 para esperar el cierre de
+once conexiones antes de apagar PostgreSQL. La tanda final aprobó 43/43
+pruebas PostgreSQL y 448 pruebas generales. Los nueve casos omitidos en
+el modo general se ejecutaron en PostgreSQL. No se alteró la aplicación
+posteriormente al ensayo Chrome.
+
+Demo: http://localhost:57304/admin/. Los 41 pendientes no se cierran con
+estos resultados. Su alcance e insumos faltantes están en
+[PENDIENTES-Y-PRERREQUISITOS.md](PENDIENTES-Y-PRERREQUISITOS.md).
+
+
+## Séptima etapa de integración
+
+0b966f1 conserva la punta local ac09f83 y las correcciones de raíz. Se
+contrastó 0076→0077 sin perder reenvíos ni rellenar fechas de liquidaciones
+anteriores. Pasaron 453 pruebas generales y 83 de la tanda PostgreSQL
+(incluidos nueve omitidos en el modo general). Chrome aprobó 32 suites y
+se repitieron Bajas, Liberados, alta presencial, Cuentas y Caja sobre
+PostgreSQL temporal: 5/5. El mismo grupo ficticio conserva cuentas,
+comprobantes, devoluciones, Liberados y el cierre del viaje.
+
+La demo fija es http://localhost:50409/admin/. La aplicación no requiere
+activar recargos para recorrer esos casos. Los estados de los 251 requisitos
+se mantienen y la publicación o carga de datos reales sigue fuera de esta
+etapa autorizada.

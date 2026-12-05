@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=propuestas"],
-          ["script", "assets/js/modules/attention.js?v=contexto-menu"]
+          ["script", "assets/js/modules/attention.js?v=20261205-entrega19"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2215,6 +2215,7 @@
       function adminIconSvg(name, extraClass = "") {
         const paths = {
           space_dashboard: '<path d="M3 3h8v8H3V3Zm10 0h8v5h-8V3ZM3 13h8v8H3v-8Zm10-3h8v11h-8V10Z"/>',
+          search: '<path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.4l4.2 4.2 1.4-1.4-4.2-4.2A7.5 7.5 0 0 0 10.5 3Zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z"/>',
           reports: '<path d="M3 21V3h2v16h16v2H3Zm5-4v-5h3v5H8Zm5 0V8h3v9h-3Zm5 0V5h3v12h-3Z"/>',
           assignment: '<path d="M9 5V3h6v2h3a2 2 0 0 1 2 2v14H4V7a2 2 0 0 1 2-2h3Zm2 0h2V4h-2v1Zm-3 5h8V8H8v2Zm0 4h8v-2H8v2Zm0 4h6v-2H8v2Z"/>',
           groups: '<path d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21v-3c0-3 2.7-5 6-5s6 2 6 5v3H2Zm13.5 0v-3c0-1.4-.5-2.7-1.4-3.8.6-.2 1.2-.2 1.9-.2 3.3 0 6 1.8 6 4.5V21h-6.5Z"/>',
@@ -2246,6 +2247,63 @@
         return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
       }
 
+      const ADMIN_REENVIO_PREFIX="eaa-ficha-reenvio:";
+      const ADMIN_REENVIO_TTL_MS=23*60*60*1000;
+      const adminReenvioNonces=new Map();
+      const adminReenvioBloqueados=new Map();
+      function clearAdminReenvios(keepUser="") {
+        const keepPrefix=keepUser?ADMIN_REENVIO_PREFIX+keepUser+":":null;
+        for(const key of adminReenvioNonces.keys()) if(!keepPrefix||!key.startsWith(keepPrefix)) adminReenvioNonces.delete(key);
+        adminReenvioBloqueados.clear();
+        try {
+          const keys=Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index));
+          for(const key of keys) if(key?.startsWith(ADMIN_REENVIO_PREFIX) && (!keepPrefix||!key.startsWith(keepPrefix))) sessionStorage.removeItem(key);
+        } catch (_) { /* La sesión conserva su limpieza aunque el almacenamiento esté bloqueado. */ }
+      }
+      function clearAdminNoteAttempts(keepUser="") {
+        window.ElAngelAzulAttention?.clearNoteAttempts(keepUser);
+        // Atención se carga a demanda: limpiar también después de recargar Inicio.
+        const prefix="eaa-attention-note:",keepPrefix=keepUser?prefix+keepUser+":":null;
+        try {
+          const keys=Array.from({length:sessionStorage.length},(_,index)=>sessionStorage.key(index));
+          for(const key of keys) if(key?.startsWith(prefix)&&(!keepPrefix||!key.startsWith(keepPrefix))) sessionStorage.removeItem(key);
+        } catch (_) { /* Sin storage alcanza con limpiar el módulo, si estaba cargado. */ }
+      }
+      function adminReenvioKey(fichaId) {
+        return ADMIN_REENVIO_PREFIX+(adminSession?.user||"")+":"+fichaId;
+      }
+      function readAdminReenvio(fichaId) {
+        const key=adminReenvioKey(fichaId);
+        if(adminReenvioNonces.has(key)) return adminReenvioNonces.get(key);
+        try {
+          const value=JSON.parse(sessionStorage.getItem(key)||"null");
+          if(value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id) && Number.isFinite(value.creada)) {
+            adminReenvioNonces.set(key,value);
+            return value;
+          }
+        } catch (_) { /* Los valores inválidos no se utilizan como identificadores. */ }
+        return null;
+      }
+      function removeAdminReenvio(fichaId) {
+        const key=adminReenvioKey(fichaId);
+        adminReenvioNonces.delete(key);
+        try {sessionStorage.removeItem(key);} catch (_) { /* El resultado confirmado se conserva en el servidor. */ }
+      }
+      function prepareAdminReenvio(fichaId) {
+        let value=readAdminReenvio(fichaId);
+        if(value && Date.now()-value.creada>=ADMIN_REENVIO_TTL_MS) {
+          if(!confirm("El intento anterior venció y puede haber sido enviado. ¿Querés preparar y enviar otro correo?")) return null;
+          removeAdminReenvio(fichaId);
+          value=null;
+        }
+        if(!value) {
+          value={id:crypto.randomUUID(),creada:Date.now()};
+          const key=adminReenvioKey(fichaId);
+          adminReenvioNonces.set(key,value);
+          try {sessionStorage.setItem(key,JSON.stringify(value));} catch (_) { /* Se reutiliza el nonce en esta pantalla. */ }
+        }
+        return value.id;
+      }
       let adminSession = null;
       let adminSessionChecked = false;
       const ADMIN_SESION_PERDIDA_KEY = "eaa-admin-sesion-perdida";
@@ -2380,6 +2438,8 @@
               renderAdminLogin(payload.error || "Usuario o contraseña incorrectos.");
               return;
             }
+            clearAdminReenvios(payload.user);
+            clearAdminNoteAttempts(payload.user);
             adminSession = payload;
             adminSessionChecked = true;
             adminLoginNotice = "";
@@ -2423,7 +2483,7 @@
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
         const unitPath = value => value === "estudiantil" ? role === "caja" ? "/admin/caja" : "/admin"
-          : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo";
+          : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo?vista=inicio";
         const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
@@ -2441,6 +2501,7 @@
                 <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
                 ${categories.some(category => category.id === "configuracion") ? `
                   <a class="admin-secondary-action admin-shell-link" href="${adminRouteHref("/admin/configuracion")}" aria-label="Configuración" ${moduleId === "configuracion" ? 'aria-current="page"' : ""}>${adminIconSvg("settings", "admin-nav-icon")}<span>Configuración</span></a>` : ""}
+                <button type="button" data-admin-search data-unit="${unit}" aria-label="Buscar en el panel" title="Buscar en el panel">${adminIconSvg("search","admin-nav-icon")}</button>
                 <button type="button" data-admin-logout>Cerrar sesión</button>
               </div>
             </header>
@@ -2472,10 +2533,11 @@
                   <div class="admin-settings-header">
                     <h1>Configuración</h1>
                     <nav class="admin-settings-tabs" aria-label="Secciones de Configuración">
-                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["auditoria", "Auditoría"]].map(([view, label]) => {
+                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["importaciones", "Importaciones"], ["auditoria", "Auditoría"]].map(([view, label]) => {
                         const selected = params.get("vista") || "";
                         const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
-                          (!view && !["usuarios", "perfiles", "auditoria"].includes(selected));
+                          (view === "cuentas-financieras" && selected === "totales-cuentas") ||
+                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "importaciones", "auditoria"].includes(selected));
                         const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
                         return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
                       }).join("")}
@@ -2516,12 +2578,15 @@
       // Al guardar la ficha médica el servidor la marca «Cargada»: se refleja acá para que un guardado
       // posterior del pasajero no devuelva el estado a «Pendiente» con datos viejos.
       window.addEventListener("eaa-medical-saved", (event) => {
+        const id = event.detail?.id;
+        if (!id) return;
         for (const group of adminPasajerosDemo) {
-          const passenger = (group.pasajeros || []).find((item) => passengerPaymentKey(item, group) === event.detail?.id);
+          const passenger = (group.pasajeros || []).find((item) =>
+            passengerPaymentKey(item, group) === id || item.pasajeroUuid === id);
           if (!passenger) continue;
           passenger.fichaMedica = "Cargada";
           const chip = document.querySelector("[data-pax-medica-chip]");
-          if (chip?.dataset.paxMedicaChip === event.detail?.id) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
+          if (chip?.dataset.paxMedicaChip === passengerPaymentKey(passenger, group)) { chip.textContent = "Ficha médica: Cargada"; chip.className = `admin-pasajeros-status ${adminStatusClass("Cargada")}`; }
         }
       });
 
@@ -2538,6 +2603,12 @@
       function bindAdminShell() {
         adminAccesibilidad();
         const content = document.querySelector(".admin-main");
+        const searchButton = document.querySelector("[data-admin-search]");
+        if (searchButton) searchButton.onclick = async () => {
+          const {openAdminSearch}=await import("./modules/admin-search.js");
+          if(searchButton.isConnected) openAdminSearch(searchButton.closest(".admin-navigation-layout"),
+            {role:adminSession?.role||"admin",unit:searchButton.dataset.unit});
+        };
         const focusContent = () => {
           if (content?.isConnected) content.focus({preventScroll: true});
         };
@@ -2548,7 +2619,9 @@
         });
         if (adminMenuFocusTarget === location.hash) {
           adminMenuFocusTarget = null;
-          requestAnimationFrame(focusContent);
+          requestAnimationFrame(() => {
+            if (!content?.contains(document.activeElement)) focusContent();
+          });
         }
         const sidebar = document.querySelector(".admin-business-sidebar");
         adminMenuViewport?.abort();
@@ -2614,6 +2687,8 @@
           } catch (error) {
             // Si falla el logout remoto, se limpia igual la sesión visual.
           }
+          clearAdminReenvios();
+          clearAdminNoteAttempts();
           window.ElAngelAzulPersistence.clearPrivateCollections();
           window.ElAngelAzulAccounts?.clear();
           window.ElAngelAzulAttention?.clear();
@@ -2763,6 +2838,7 @@
       function adminContratoFromGroup(group = {}, now = "") {
         return {
           id: adminContratoId(group),
+          borradorGrupo: true,
           codigo_contrato: adminContratoCodigo(group),
           colegio_id: adminColegioId(group),
           colegio_nombre: group.colegio || "",
@@ -2894,7 +2970,8 @@
 
       function googleSheetsPassengerRows(now = new Date().toISOString(), rows = adminPasajerosRows()) {
         return rows.map(({ group, passenger }) => ({
-          id: passenger.id || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group.id}`,
+          id: passenger.id || passenger.pasajeroUuid || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group.id}`,
+          pasajero_uuid: passenger.pasajeroUuid || "",
           grupo_id: group.id,
           contrato_id: passenger.contratoId || passenger.contrato_id || "",
           codigo_contrato: passenger.codigoContrato || passenger.codigo_contrato || passenger.contratoCodigo || "",
@@ -2934,6 +3011,7 @@
         return adminContratosDemo.map((contract) => ({
           id: contract.id || "",
           codigo_contrato: contract.codigo_contrato || contract.codigoContrato || "",
+          ...(contract.generar_codigo === "1" ? { generar_codigo:"1" } : {}),
           colegio_id: contract.colegio_id || contract.colegioId || "",
           colegio_nombre: contract.colegio_nombre || contract.colegioNombre || "",
           grupo_id: contract.grupo_id || contract.grupoId || "",
@@ -3202,11 +3280,13 @@
       }
 
       function renderAdminConfiguracion() {
+        const view = currentHashParams().get("vista");
         document.getElementById("app").innerHTML = renderAdminShell("configuracion", `
           <section class="admin-turismo-panel admin-overview admin-settings-overview" data-admin-system>
             <div class="admin-dashboard-head">
               <h2>Estado del sistema</h2>
               <span class="admin-system-badge" data-system-status role="status">Consultando estado…</span>
+              <button type="button" class="admin-secondary-action" data-system-refresh>Actualizar estado</button>
             </div>
             <div class="admin-settings-grid">
               <article><small>Base de datos</small><strong data-system-field="base">—</strong></article>
@@ -3214,15 +3294,23 @@
               <article><small>Duración de la sesión</small><strong data-system-field="sesion">—</strong></article>
               <article><small>Cuentas habilitadas</small><strong data-system-field="cuentas">—</strong></article>
               <article><small>Correo automático</small><strong data-system-field="correo">—</strong></article>
+              ${view==="medios-pago"?`<article><h3>Medios de pago</h3><p>Opciones disponibles al registrar cobros en Caja.</p>
+                <ul data-system-payment-means aria-live="polite"></ul><a href="#/admin/caja?seccion=cobranzas">Abrir cobranzas en Caja</a></article>`:""}
+              <article><small>Observación automática de mora</small><strong data-system-field="observaciones-mora">—</strong>
+                <small data-system-field="intervalo-mora"></small>
+                <span data-system-field="ejecucion-mora" role="status"></span>
+                <p data-system-field="fecha-mora"></p><p data-system-field="resultado-mora"></p>
+                <p data-system-field="ultima-observacion-mora" hidden></p>
+                <p>El diagnóstico corresponde a esta instancia y se reinicia con el servidor. El historial de mora se conserva.</p><a href="#/admin/atencion?vista=mora">Consultar seguimiento de mora</a></article>
               <article><small>Almacenamiento de firmas</small><strong data-system-field="firmas">—</strong></article>
+              <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
-              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a></article>
+              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a>${view==="reglas"?'<a href="#/admin/pagos?vista=reglas-mora">Abrir reglas de mora por contrato</a>':""}</article>
             </div>
           </section>
           <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
             <h2>Cuentas y perfiles</h2>
-            <p>Perfiles asignados en la configuración del servidor.</p>
             <div data-system-users aria-live="polite"><p>Consultando cuentas…</p></div>
           </section>
           <section class="admin-turismo-panel admin-settings-data">
@@ -3238,10 +3326,10 @@
         document.querySelector("[data-admin-download-sheet-data]")?.addEventListener("click", downloadGoogleSheetDataXlsx);
         const system=document.querySelector("[data-admin-system]");
         const counts=document.querySelector("[data-system-counts]");
-        const view = currentHashParams().get("vista");
         const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
-          numeraciones:'[data-system-field="numeracion-clientes"]', reglas:'[data-system-field="calendario-mora"]',
-          integraciones:'[data-system-field="correo"]'};
+          numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-system-field="calendario-mora"]',
+          integraciones:'[data-system-field="correo"]', automatizaciones:'[data-system-field="observaciones-mora"]',
+          'medios-pago':'[data-system-payment-means]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
         const target = selector && document.querySelector(selector);
         if (target?.matches("[data-admin-settings-accounts]")) {
@@ -3250,41 +3338,121 @@
           const card = target.closest("article");
           card?.parentElement.prepend(card);
         }
-        void loadAdminSystemStatus(system,counts,document.querySelector("[data-system-users]"));
+        const users=document.querySelector("[data-system-users]");
+        const refresh=system.querySelector("[data-system-refresh]");
+        const update=()=>loadAdminSystemStatus(system,counts,users,refresh);
+        refresh.addEventListener("click",update);
+        void update();
       }
 
-      async function loadAdminSystemStatus(system,counts,users) {
+      async function loadAdminSystemStatus(system,counts,users,refresh) {
+        if (refresh.getAttribute("aria-disabled")==="true") return;
+        const mountKey=Symbol.for("eaa.admin.system-status-mount-hash");
+        system[mountKey]??=location.hash;
+        const hash=system[mountKey],requestKey=Symbol.for("eaa.admin.system-status-request"),token={};
+        if(!system.isConnected||hash!==location.hash) return;
+        system[requestKey]=token;
+        let sessionLost=false;
+        const active=()=>system.isConnected&&system[requestKey]===token&&location.hash===hash&&!sessionLost;
+        const discard=response=>{void response.body?.cancel().catch(()=>{});};
+        refresh.setAttribute("aria-disabled","true");
         const status=system.querySelector("[data-system-status]");
+        status.setAttribute("role","status");
+        status.textContent="Consultando estado…";
+        status.classList.remove("is-online");
+        for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
+        counts.replaceChildren();
+        system.querySelector("[data-system-payment-means]")?.replaceChildren();
+        users.textContent="Consultando cuentas…";
         const field=(key,value)=>{system.querySelector(`[data-system-field="${key}"]`).textContent=value;};
         try {
           const response=await fetch("/api/admin/estado-sistema",{cache:"no-store"});
+          if(!active()) {discard(response);return;}
           if(response.status===401) {
-            if(system.isConnected) handleAdminSessionLost();
+            discard(response);sessionLost=true;handleAdminSessionLost();
             return;
           }
           if(!response.ok) throw new Error();
           const data=await response.json();
-          if(!system.isConnected) return;
+          if(!active()) return;
           status.textContent=data.base==="conectada"?"Base verificada":"Base sin verificar";
           status.classList.toggle("is-online",data.base==="conectada");
           field("base",{conectada:"Postgres conectado",sin_respuesta:"Sin respuesta",deshabilitada:"Integración deshabilitada"}[data.base]);
           field("entorno",data.entorno==="pruebas"?"Pruebas":"Servidor");
           field("sesion",data.sesion_horas+" horas");
-          field("cuentas",String(data.cuentas_habilitadas));
+          field("cuentas",data.cuentas_habilitadas===null?"Sin verificar":String(data.cuentas_habilitadas));
           field("correo",data.correo_configurado?"Configurado":"Pendiente de configuración");
+          const observations=data.automatizaciones;
+          field("observaciones-mora",observations?observations.observaciones_mora?"Configurada":"Desactivada":"Sin verificar");
+          field("intervalo-mora",observations?.observaciones_mora?`Cada ${observations.intervalo_mora_minutos} minutos`:"");
+          const execution=observations?.ejecucion_mora;
+          const executionLabels={no_iniciado:"Sin ejecución registrada",pendiente:"Esperando ejecución",ejecutando:"En ejecución",
+            completada:"Última ejecución completada",con_errores:"Última ejecución con errores; se reintentará",
+            fallida:"No se pudo completar la última ejecución; se reintentará",interrumpida:"Ejecución interrumpida",detenida:"Proceso detenido"};
+          field("ejecucion-mora",executionLabels[execution?.estado]||"Sin ejecución registrada");
+          const executionDate=value=>{
+            const date=new Date(value);
+            return value&&!Number.isNaN(date.getTime())?date.toLocaleString("es-AR",{timeZone:"America/Argentina/Cordoba"}):"";
+          };
+          field("fecha-mora",execution?.inicio?`Inicio: ${executionDate(execution.inicio)}${execution.fin?` · Fin: ${executionDate(execution.fin)}`:""}`:"");
+          const outcome=execution?.resultado;
+          field("resultado-mora",outcome?`Observados: ${outcome.observados} · Registrados: ${outcome.registrados} · Errores: ${outcome.errores}`:"");
+          const last=observations?.ultima_ejecucion_mora;
+          const previous=system.querySelector('[data-system-field="ultima-observacion-mora"]');
+          previous.hidden=!last||!['ejecutando','interrumpida'].includes(execution?.estado);
+          field("ultima-observacion-mora",last?`Última ejecución terminada: ${executionDate(last.fecha)} · ${{completa:'Completada',parcial:'Con observaciones pendientes',fallida:'Fallida'}[last.estado]||'Sin verificar'}${last.estado==='fallida'?'':` · ${last.observadas} consultadas, ${last.registradas} registradas, ${last.errores} con error`}`:'');
           field("firmas",data.firmas_configuradas?"Configurado":"Pendiente de configuración");
+          const paymentMeans=system.querySelector("[data-system-payment-means]");
+          if(paymentMeans) {
+            const labels={efectivo:"Efectivo",transferencia:"Transferencia",tarjeta:"Tarjeta",mercado_pago:"Mercado Pago",qr:"QR de otro proveedor",otro:"Otro"};
+            paymentMeans.replaceChildren(...(data.medios_pago||[]).map(code=>{
+              const item=document.createElement("li");
+              item.textContent=labels[code]||code;
+              return item;
+            }));
+          }
           if (data.operacion) {
-            const { contratos_activos, numeracion_clientes, contratos_numerados, contratos_con_calendario } = data.operacion;
+            const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados, contratos_con_calendario } = data.operacion;
+            field("numeracion-grupal",numeracion_grupal
+              ? numeracion_grupal.ocupado ? `Código ${numeracion_grupal.siguiente} ya en uso` : `Próximo código: ${numeracion_grupal.siguiente}`
+              : "Pendiente de configuración");
+            field("paso-numeracion-grupal",numeracion_grupal?[numeracion_grupal.temporada&&`Temporada: ${numeracion_grupal.temporada}`,
+              `Incremento: ${numeracion_grupal.paso}`].filter(Boolean).join(" · "):"");
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
-          users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
-            <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Estado</th></tr></thead>
+          if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
+          else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+            <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
-              <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
+              <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
+          const settingsView=currentHashParams().get("vista");
+          if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
+            const userManagement=await import("./modules/admin-users.js?v=20261205-entrega19");
+            if(!active()) return;
+            await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
+            if(!active()) return;
+          }
+          if (settingsView === "perfiles" && adminNavigation) {
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261205-entrega19");
+            if(!active()) return;
+            users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
+            const profileList = Object.entries(roles).map(([role, label]) => {
+              const units = adminNavigation.availableUnits(role);
+              const links = units.map(unit => {
+                const modules = adminNavigation.visibleCategories(unit, role)
+                  .filter(category => category.links.some(link => link.href));
+                return `<li><strong>${escapeHtml(adminNavigation.unitNames[unit])}</strong>
+                  · ${escapeHtml(modules.map(category => category.label).join(", "))}</li>`;
+              }).join("");
+              return `<details><summary>${escapeHtml(label)}</summary><ul>${links}</ul></details>`;
+            }).join("");
+            users.insertAdjacentHTML("beforeend",`<section aria-label="Navegación por perfil">
+              <h3>Navegación por perfil</h3>${profileList}</section>`);
+          }
           if(!data.conteos) {
             counts.textContent="No hay conteos verificados.";
             return;
@@ -3296,11 +3464,15 @@
             counts.append(item);
           }
         } catch (_) {
-          if(!system.isConnected) return;
+          if(!active()) return;
+          for (const value of system.querySelectorAll("[data-system-field]")) value.textContent="—";
           status.setAttribute("role","alert");
+          status.classList.remove("is-online");
           status.textContent="No se pudo comprobar el estado.";
           users.textContent="No se pudieron consultar las cuentas.";
           counts.textContent="No hay conteos verificados.";
+        } finally {
+          if(active()) refresh.removeAttribute("aria-disabled");
         }
       }
 
@@ -3545,6 +3717,7 @@
           planNombre: row.plan_nombre || "",
           planCuotas: row.plan_cuotas || "",
           dni: row.dni || "",
+          tipoDocumento: row.tipo_documento || "DNI",
           contratoId: row.contrato_id || "",
           codigoContrato: row.codigo_contrato || "",
           nacimiento: row.nacimiento || "",
@@ -4192,15 +4365,20 @@
         return [String(apellido || "").trim(), String(nombre || "").trim()].filter(Boolean).join(", ");
       }
 
-      function fichaTutoresAdicionales(dni, pasajeroId = "") {
-        const documento = normalizeFichaDni(dni);
+      function fichaDocumentoKey(tipo, numero) {
+        const documento = String(numero || "").trim();
+        return documento ? JSON.stringify([tipo || "DNI", documento]) : "";
+      }
+
+      function fichaTutoresAdicionales(dni, pasajeroId = "", tipoDocumento = "DNI") {
+        const documento = fichaDocumentoKey(tipoDocumento, dni);
         if (!documento) return [];
         // Un mismo tutor puede registrarse más de una vez: se muestra una sola
         // vez, con su registro más reciente (las filas llegan ordenadas así).
         const vistos = new Set();
         return adminFichasTutor.filter((tutor) => {
-          if (!pasajeroId || tutor.estado_revision !== "revisada" || tutor.pasajero_id !== pasajeroId || normalizeFichaDni(tutor.pasajero_dni) !== documento) return false;
-          const clave = normalizeFichaDni(tutor.numero_documento) || tutor.id;
+          if (!pasajeroId || tutor.estado_revision !== "revisada" || tutor.pasajero_id !== pasajeroId || fichaDocumentoKey(tutor.pasajero_tipo_documento, tutor.pasajero_dni) !== documento) return false;
+          const clave = fichaDocumentoKey(tutor.tipo_documento, tutor.numero_documento) || tutor.id;
           if (vistos.has(clave)) return false;
           vistos.add(clave);
           return true;
@@ -4378,7 +4556,8 @@
                 <p>${renderFichaEmailBadge(ficha)} ${ficha.emailEnviadoAt ? `Enviado el ${escapeHtml(formatFichaApprovalDate({ updatedAt: ficha.emailEnviadoAt }))}` : ""}</p>
                 ${ficha.emailEstado === "sin_configurar" ? `<p>El envío de correos todavía no está activado (falta configurar Resend).</p>` : ""}
                 ${ficha.emailError ? `<p class="admin-fichas-reject-note">${escapeHtml(ficha.emailError)}</p>` : ""}
-                <button type="button" class="admin-pasajeros-secondary-button" data-ficha-reenviar-correo="${escapeHtml(ficha.id)}">Reenviar correo</button>
+                <button type="button" class="admin-pasajeros-secondary-button" data-ficha-reenviar-correo="${escapeHtml(ficha.id)}" ${adminReenvioBloqueados.has(ficha.id)?"disabled":""}>${readAdminReenvio(ficha.id)?"Reintentar envío":"Reenviar correo"}</button>
+                ${adminReenvioBloqueados.has(ficha.id)?`<button type="button" class="admin-pasajeros-secondary-button" data-ficha-nuevo-reenvio="${escapeHtml(ficha.id)}">Preparar otro reenvío</button>`:""}
               </article>
 
               ${assignmentColumn}
@@ -4673,12 +4852,13 @@
           estado_revision:tutor.estado_revision,pasajero_id:tutor.pasajero_id||"",observaciones:tutor.observaciones||"",identidad_verificada:false,version:window.ElAngelAzulPersistence.adminSheetVersion("FICHAS_TUTOR",tutor.id),open:false
         });
         const draft=adminTutorReviewDrafts.get(tutor.id);
-        const matches=adminPasajerosDemo.flatMap(group=>(group.pasajeros||[]).filter(passenger=>normalizeFichaDni(passenger.dni)===normalizeFichaDni(tutor.pasajero_dni)).map(passenger=>({group,passenger})));
-        const label=({group})=>`${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
-        const current=matches.find(({passenger,group})=>passengerPaymentKey(passenger,group)===draft.pasajero_id);
+        const matches=adminPasajerosDemo.flatMap(group=>(group.pasajeros||[]).filter(passenger=>fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)===fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni)).map(passenger=>({group,passenger})));
+        const reviewKey=passenger=>passenger.id||passenger.pasajeroUuid||"";
+        const label=({group,passenger})=>`${passenger.tipoDocumento||"DNI"} ${passenger.dni} · ${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
+        const current=matches.find(({passenger,group})=>reviewKey(passenger)===draft.pasajero_id);
         return `<strong>${escapeHtml({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}[tutor.estado_revision]||tutor.estado_revision)}</strong><details class="admin-tutor-review-details" ${draft.open?"open":""}><summary>Revisar y vincular al viaje</summary><form class="admin-tutor-review" data-tutor-review="${escapeHtml(tutor.id)}"><fieldset ${adminTutorReviewSaving?"disabled":""}>
-          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(passengerPaymentKey(entry.passenger,entry.group))}" ${passengerPaymentKey(entry.passenger,entry.group)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
-          <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del DNI indicado.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
+          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
+          <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del tipo y número de documento indicados.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
           <label>Estado<select name="estado_revision">${Object.entries({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}).map(([value,text])=>`<option value="${value}" ${draft.estado_revision===value?'selected':''}>${text}</option>`).join("")}</select></label>
           <label class="admin-tutor-check"><input type="checkbox" name="identidad_verificada" ${draft.identidad_verificada?'checked':''}>Verifiqué la identidad y autorización de esta persona como responsable del viaje elegido.</label>
           <label>Observaciones<textarea name="observaciones" rows="2" maxlength="1000">${escapeHtml(draft.observaciones)}</textarea></label>
@@ -4691,12 +4871,10 @@
       // pasajero/viaje concreto antes de aparecer como responsables.
       function renderAdminFichasTutorTabla(tutores = adminFichasTutor) {
         const search = normalizeFichaSearchText(adminFichasSearch);
-        const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_dni]
+        const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_tipo_documento, tutor.pasajero_dni]
           .some((value) => normalizeFichaSearchText(value).includes(search)));
-        const dnisConFicha = new Set([
-          ...loadFichasAdhesionDemo().map((ficha) => normalizeFichaDni(ficha.pasajeroNumeroDocumento)),
-          ...adminPasajerosRows().map(({ passenger }) => normalizeFichaDni(passenger.dni))
-        ].filter(Boolean));
+        const documentosConFicha = new Set(adminPasajerosRows()
+          .map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)).filter(Boolean));
         return `
           <div class="admin-pasajeros-table-wrap">
             <table class="admin-pasajeros-table admin-fichas-table admin-tutor-table">
@@ -4718,8 +4896,8 @@
                     </td>
                     <td>
                       <strong>${escapeHtml(fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre))}</strong>
-                      <span>DNI ${escapeHtml(tutor.pasajero_dni)}</span>
-                      ${dnisConFicha.has(normalizeFichaDni(tutor.pasajero_dni))
+                      <span>${escapeHtml(tutor.pasajero_tipo_documento||"DNI")} ${escapeHtml(tutor.pasajero_dni)}</span>
+                      ${documentosConFicha.has(fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni))
                         ? `<span class="admin-pasajeros-status is-ok">Pasajero registrado</span>`
                         : `<span class="admin-pasajeros-status is-pending">Pasajero todavía no registrado</span>`}
                     </td>
@@ -4748,13 +4926,13 @@ ${renderTutorReviewForm(tutor)}
       }
 
       function passengerPaymentKey(passenger, group) {
-        return adminPagoPassengerIds.get(`${group?.id}|${passenger.dni}`) || passenger.id || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
+        return (passenger.pasajeroUuid ? passenger.id || passenger.pasajeroUuid : adminPagoPassengerIds.get(JSON.stringify([group?.id,passenger.tipoDocumento || "DNI",passenger.dni])) || passenger.id) || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
       }
 
       function passengerPaymentData(passenger) {
         const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
         const key = passengerPaymentKey(passenger, group);
-        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => pago.pasajero_legacy_id === key) });
+        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === key) });
         return adminPagosLoaded ? { ...payment, cuentaConsultada: adminCuentasLoaded } : { ...payment, cuentaConsultada: false, pagado: null, saldo: null, registros: 0 };
       }
 
@@ -4787,7 +4965,7 @@ ${renderTutorReviewForm(tutor)}
 
       function passengerPaymentHistory(passenger) {
         const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => pago.pasajero_legacy_id === passengerPaymentKey(passenger, group)) });
+        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === passengerPaymentKey(passenger, group)) });
       }
 
       function renderPaymentHistoryCells(passenger) {
@@ -4918,6 +5096,11 @@ ${renderTutorReviewForm(tutor)}
       function renderAdminPasajerosTableRows(rows) {
         return rows.length ? rows.map(({ group, passenger, payment }) => {
           const isSelected = passengerPaymentKey(passenger,group) === adminPasajerosSelectedKey;
+          const centralProfile = adminCanDelete() && passenger.pasajeroUuid
+            ? adminRouteHref("/admin/atencion?" + new URLSearchParams({
+              vista: "pasajeros", id: passenger.pasajeroUuid, seccion: "resumen", origen: "padron"
+            }))
+            : "";
           return `
             <tr class="${isSelected ? "is-selected" : ""}">
               <td class="admin-pasajeros-passenger-cell">
@@ -4939,8 +5122,9 @@ ${renderTutorReviewForm(tutor)}
               <td><span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">${escapeHtml(passenger.documentacion)}</span></td>
               <td><span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado)}</span></td>
               <td>
+                ${centralProfile ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralProfile)}">Ver ficha</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-profile="${escapeHtml(passenger.dni || "")}" data-admin-pasajeros-record="${escapeHtml(passengerPaymentKey(passenger,group))}">
-                  ${isSelected ? "Ficha abierta" : "Ver ficha"}
+                  ${centralProfile ? "Gestión administrativa" : isSelected ? "Ficha abierta" : "Ver ficha"}
                 </button>
               </td>
             </tr>
@@ -5115,7 +5299,8 @@ ${renderTutorReviewForm(tutor)}
           `;
         }
 
-        const datosHtml = `
+        const centralProfile = adminCanDelete() && passenger.pasajeroUuid;
+        const datosHtml = centralProfile ? "" : `
               <article>
                 <span>Datos personales</span>
                 <dl>
@@ -5137,7 +5322,7 @@ ${renderTutorReviewForm(tutor)}
               </article>
               <article>
                 <span>Tutores adicionales</span>
-                ${fichaTutoresAdicionales(passenger.dni, passengerPaymentKey(passenger, group)).length ? `<dl>${fichaTutoresAdicionales(passenger.dni, passengerPaymentKey(passenger, group)).map((tutor) => `
+                ${fichaTutoresAdicionales(passenger.dni, passenger.id || passenger.pasajeroUuid, passenger.tipoDocumento).length ? `<dl>${fichaTutoresAdicionales(passenger.dni, passenger.id || passenger.pasajeroUuid, passenger.tipoDocumento).map((tutor) => `
                   <div><dt>${escapeHtml(tutor.parentesco)}</dt><dd>${escapeHtml(fichaNombreCompleto(tutor.apellido, tutor.nombre))} · ${escapeHtml(tutor.celular)} · ${escapeHtml(tutor.email)}</dd></div>
                 `).join("")}</dl>` : "<p>Sin tutores adicionales registrados.</p>"}
               </article>
@@ -5163,7 +5348,10 @@ ${renderTutorReviewForm(tutor)}
                 <p>${escapeHtml(passenger.observaciones || "Sin observaciones internas.")}</p>
               </article>
 `;
-        const pagosHtml = `
+        const centralSection = (seccion) => adminRouteHref("/admin/atencion?" + new URLSearchParams({
+          vista: "pasajeros", id: passenger.pasajeroUuid, seccion, origen: "padron"
+        }));
+        const pagosHtml = centralProfile ? "" : `
               <article>
                 <span>Pagos</span>
                 <strong>${escapeHtml(payment.estadoPago)}</strong>
@@ -5189,10 +5377,9 @@ ${renderTutorReviewForm(tutor)}
 `;
         const tabs = [
           { id: "datos", label: "Datos" },
-          { id: "pagos", label: "Pagos" },
-          { id: "documentos", label: "Documentos" },
-          { id: "medica", label: "Ficha médica" },
-          ...(adminCanDelete() ? [{ id: "acceso", label: "Acceso" }] : [])
+          ...(!centralProfile ? [{ id: "pagos", label: "Pagos" }, { id: "documentos", label: "Documentos" }] : []),
+          ...(!centralProfile ? [{ id: "medica", label: "Ficha médica" }] : []),
+          ...(adminCanDelete() && !centralProfile ? [{ id: "acceso", label: "Acceso" }] : [])
         ];
         if (!tabs.some((tab) => tab.id === adminPasajerosTab)) adminPasajerosTab = "datos";
         const panel = (id, inner) => `<div class="admin-pasajeros-profile-grid" role="tabpanel" data-pax-panel="${id}" ${adminPasajerosTab === id ? "" : "hidden"}>${inner}</div>`;
@@ -5206,7 +5393,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>DNI ${escapeHtml(passenger.dni || "Pendiente")} · ${escapeHtml(group.viaje)} · ${escapeHtml(group.colegio)} · ${escapeHtml(group.curso)} ${escapeHtml(group.division)}</p>
               </div>
               <div class="admin-pasajeros-profile-actions">
-                ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/atencion?${escapeHtml(new URLSearchParams({vista:"pasajeros",id:passenger.pasajeroUuid}))}">Abrir en Atención</a>` : ""}
+                ${centralProfile ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection("resumen"))}">Abrir en Atención</a>` : ""}
                 ${passenger.pasajeroUuid ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/configuracion?${escapeHtml(new URLSearchParams({vista:"auditoria",registro:passenger.pasajeroUuid}))}">Ver auditoría</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
@@ -5221,16 +5408,21 @@ ${renderTutorReviewForm(tutor)}
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip="${escapeHtml(passengerPaymentKey(passenger, group))}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
             </div>
 
-            <div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
+            ${!centralProfile ? `<div class="admin-fichas-tabs admin-pasajeros-tabs" role="tablist" aria-label="Secciones de la ficha">
               ${tabs.map((tab) => `<button type="button" role="tab" class="${tab.id === adminPasajerosTab ? "is-active" : ""}" aria-selected="${tab.id === adminPasajerosTab}" data-pax-tab="${tab.id}">${tab.label}</button>`).join("")}
-            </div>
+            </div>` : ""}
+            ${centralProfile ? `<nav class="admin-fichas-tabs admin-pasajeros-tabs" aria-label="Consultar en Atención">
+              ${[["datos", "Datos y tutor"], ["cuenta", "Consultar chequera y pagos"], ["documentos", "Documentación"], ["medica", "Ficha médica"], ["acceso", "Acceso a Mi viaje"]].map(([key, label]) =>
+                `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection(key))}">${label}</a>`
+              ).join("")}
+            </nav>` : ""}
             </div>
 
-            ${panel("datos", datosHtml)}
-            ${panel("pagos", pagosHtml)}
-            ${panel("documentos", documentosHtml)}
-            ${panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`)}
-            ${adminCanDelete() ? panel("acceso", accesoHtml) : ""}
+            ${!centralProfile ? panel("datos", datosHtml) : ""}
+            ${!centralProfile ? panel("pagos", pagosHtml) : ""}
+            ${!centralProfile ? panel("documentos", documentosHtml) : ""}
+            ${!centralProfile ? panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`) : ""}
+            ${adminCanDelete() && !centralProfile ? panel("acceso", accesoHtml) : ""}
           </section>
         `;
       }
@@ -5849,8 +6041,11 @@ ${renderTutorReviewForm(tutor)}
               <form class="admin-contrato-form" data-admin-contrato-edit-form>
                 <label>
                   <span>Código de contrato</span>
-                  <input name="codigo_contrato" value="${escapeHtml(contract.codigo_contrato || "")}" placeholder="Ej: EAA-2026-001" required>
+                  <input name="codigo_contrato" value="${escapeHtml(contract.codigo_contrato || "")}" placeholder="Ej: EAA-2026-001" ${contract.codigo_contrato ? "required" : ""}>
                 </label>
+                ${(contract.borradorGrupo || !contract.codigo_contrato) && adminCanDelete() ? `<label class="admin-contrato-numeracion">
+                  <input type="checkbox" name="generar_codigo" value="1"> Usar la numeración automática
+                </label>` : ""}
                 <label>
                   <span>Estado</span>
                   <select name="estado" required>
@@ -5906,15 +6101,16 @@ ${renderTutorReviewForm(tutor)}
         if (index < 0) return;
         const current = adminContratosDemo[index];
         const formData = new FormData(form);
-        const codigo = String(formData.get("codigo_contrato") || "").trim();
+        const automatico = formData.get("generar_codigo") === "1";
+        const codigo = automatico ? "" : String(formData.get("codigo_contrato") || "").trim();
         const estado = String(formData.get("estado") || "Borrador").trim();
         const observaciones = String(formData.get("observaciones") || "").trim();
-        if (!codigo) {
+        if (!codigo && !automatico) {
           adminContratosEditError = "Cargá el código de contrato antes de guardar.";
           restoreAdminForm(renderAdminContratos, "[data-admin-contrato-edit-form]", formData);
           return;
         }
-        const duplicatedCodigo = adminContratosDemo.some((contract, idx) => idx !== index && contract.codigo_contrato === codigo);
+        const duplicatedCodigo = adminContratosDemo.some((contract, idx) => idx !== index && codigo && contract.codigo_contrato === codigo);
         if (duplicatedCodigo) {
           adminContratosEditError = "Ya existe otro contrato con ese código. El código de contrato debe ser único.";
           restoreAdminForm(renderAdminContratos, "[data-admin-contrato-edit-form]", formData);
@@ -5925,6 +6121,7 @@ ${renderTutorReviewForm(tutor)}
         adminContratosDemo[index] = {
           ...current,
           codigo_contrato: codigo,
+          ...(automatico ? {generar_codigo:"1"} : {}),
           estado,
           observaciones,
           updated_at: now
@@ -5936,6 +6133,10 @@ ${renderTutorReviewForm(tutor)}
           adminContratosEditError = googleSheetsSyncState.message;
           if (currentPath() === "/admin/contratos") restoreAdminForm(renderAdminContratos, "[data-admin-contrato-edit-form]", formData);
           return;
+        }
+        if (automatico) {
+          delete adminContratosDemo[index].generar_codigo;
+          await hydrateGoogleSheetsData(true);
         }
         adminContratosEditId = "";
         adminContratosEditError = "";
@@ -6715,16 +6916,15 @@ ${renderTutorReviewForm(tutor)}
           const selectedContract = contractById(contratoId, group.id);
           const targetGroup = adminPasajerosDemo.find((g) => g.id === group.id);
           if (!targetGroup) return;
-          const passengerIndex = targetGroup.pasajeros.findIndex((p) => String(p.dni) === String(passenger.dni));
+          const passengerIndex = targetGroup.pasajeros.findIndex((p) => p === passenger || passengerPaymentKey(p,targetGroup) === passengerPaymentKey(passenger,group));
           if (passengerIndex === -1) return;
-          const duplicatedDni = adminPasajerosDemo.some((g) => (
-            g.pasajeros.some((item, idx) => (
-              !(g.id === targetGroup.id && idx === passengerIndex) &&
-              normalizeFichaDni(item.dni) === normalizeFichaDni(dni)
-            ))
+          const tipoDocumento = passenger.tipoDocumento || "DNI";
+          const documentKey = value => tipoDocumento === "DNI" ? normalizeFichaDni(value) : String(value || "").trim();
+          const duplicatedDni = targetGroup.pasajeros.some((item, idx) => (
+            idx !== passengerIndex && (item.tipoDocumento || "DNI") === tipoDocumento && documentKey(item.dni) === documentKey(dni)
           ));
           if (duplicatedDni) {
-            adminPasajerosEditError = "Ya existe otro pasajero con ese DNI (el DNI es único en toda la base).";
+            adminPasajerosEditError = "Ya existe otro pasajero con ese tipo y número de documento en este grupo.";
             restoreAdminForm(renderAdminPasajeros, "[data-admin-pasajeros-edit-form]", formData);
             return;
           }
@@ -6864,24 +7064,43 @@ ${renderTutorReviewForm(tutor)}
           adminFichasSelectedId = "";
           renderAdminFichasRecibidas();
         });
+        document.querySelector("[data-ficha-nuevo-reenvio]")?.addEventListener("click",event=>{
+          const id=event.currentTarget.dataset.fichaNuevoReenvio;
+          if(!confirm("El intento anterior puede haber sido enviado. ¿Querés preparar otro reenvío?")) return;
+          const previousError=adminReenvioBloqueados.get(id)||adminFichasMessage;
+          removeAdminReenvio(id);
+          adminReenvioBloqueados.delete(id);
+          adminFichasMessage=previousError+" Se preparó otro intento. Pulsá Reenviar correo para enviarlo.";
+          renderAdminFichasRecibidas();
+        });
         document.querySelector("[data-ficha-reenviar-correo]")?.addEventListener("click", async (event) => {
           const button = event.currentTarget;
           const id = button.dataset.fichaReenviarCorreo;
+          if(button.disabled) return;
+          const operationId=prepareAdminReenvio(id);
+          if(!operationId) return;
           button.disabled = true;
           button.textContent = "Enviando…";
           try {
             const response = await fetch(`/api/admin/fichas/${encodeURIComponent(id)}/reenviar-correo`, {
-              method: "POST",
-              credentials: "same-origin"
+              method: "POST",credentials: "same-origin",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({id:operationId})
             });
+            if(response.status===401) {handleAdminSessionLost();return;}
             const payload = await response.json();
-            adminFichasMessage = payload.email_estado === "enviado"
-              ? "Correo reenviado al tutor."
-              : payload.email_estado === "sin_configurar"
-                ? "El envío de correos todavía no está activado (falta configurar Resend)."
-                : `No se pudo reenviar el correo: ${payload.email_error || payload.error || "error desconocido"}`;
+            if(!response.ok) {
+              adminFichasMessage=payload.error||"No se pudo completar el reenvío.";
+              if(payload.nuevo_intento_requerido) adminReenvioBloqueados.set(id,adminFichasMessage);
+            } else {
+              adminFichasMessage = payload.email_estado === "enviado"
+                ? "Correo reenviado al tutor."
+                : payload.email_estado === "sin_configurar"
+                  ? "El envío de correos todavía no está activado (falta configurar Resend)."
+                  : `No se pudo reenviar el correo: ${payload.email_error || "error desconocido"}`;
+              if(!payload.conservar_intento) removeAdminReenvio(id);
+            }
           } catch (_) {
-            adminFichasMessage = "No se pudo contactar al servidor para reenviar el correo.";
+            adminFichasMessage = "No se pudo confirmar el reenvío. Volvé a intentar para recuperar el mismo envío.";
           }
           await hydrateGoogleSheetsData(true);
           renderAdminFichasRecibidas();
@@ -7076,10 +7295,16 @@ ${renderTutorReviewForm(tutor)}
           if (response.status === 401) handleAdminSessionLost();
           if (!response.ok || !payload.ok || !Array.isArray(payload.pagos)) throw new Error(payload.error || "No se pudo consultar el registro de pagos.");
           const selected = adminPagoDraft?.pasajeroId ? adminPasajerosRows().find(({passenger,group}) => passengerPaymentKey(passenger,group) === adminPagoDraft.pasajeroId) : null;
-          const byGroupAndDni = new Map(passengers.map(row => [`${row.grupo_id}|${row.dni}`, row]));
-          adminPagoPassengerIds = new Map([...byGroupAndDni].map(([key, row]) => [key, row.id]));
+          const byIdentity = new Map(), byId = new Map();
+          for (const row of passengers) {
+            const key = JSON.stringify([row.grupo_id,row.tipo_documento || "DNI",row.dni]);
+            // Una identidad ambigua nunca elige arbitrariamente la última fila.
+            byIdentity.set(key, byIdentity.has(key) ? null : row);
+            for (const id of [row.id,row.pasajero_uuid].filter(Boolean)) byId.set(id,row);
+          }
+          adminPagoPassengerIds = new Map([...byIdentity].filter(([,row])=>row).map(([key,row])=>[key,row.id || row.pasajero_uuid]));
           for (const { group, passenger } of adminPasajerosRows()) {
-            const row = byGroupAndDni.get(`${group.id}|${passenger.dni}`);
+            const row = byId.get(passenger.id) || byId.get(passenger.pasajeroUuid) || byIdentity.get(JSON.stringify([group.id,passenger.tipoDocumento || "DNI",passenger.dni]));
             if (row?.ficha_medica_estado) passenger.fichaMedica = row.ficha_medica_estado;
           }
           if (selected) adminPagoDraft.pasajeroId = passengerPaymentKey(selected.passenger, selected.group);
@@ -7125,7 +7350,7 @@ ${renderTutorReviewForm(tutor)}
                 ${sinTurnoCentavos>0?`<span>Sin turno: ${escapeHtml(formatAdminMoney(sinTurnoCentavos/100))}</span>
                   <span>En turnos de Caja: ${escapeHtml(formatAdminMoney((totalCentavos-sinTurnoCentavos)/100))}</span>`:''}</article>
               <article><strong>${confirmed.length}</strong><span>Pagos confirmados</span></article>
-              <article><strong>${new Set(confirmed.map((pago) => pago.pasajero_legacy_id)).size}</strong><span>Pasajeros con cobros</span></article>
+              <article><strong>${new Set(confirmed.map((pago) => pago.pasajero_legacy_id || pago.pasajero_id)).size}</strong><span>Pasajeros con cobros</span></article>
               <article><strong>${adminPagos.length - confirmed.length}</strong><span>Pagos anulados</span></article>
             </div>` : ""}
             <p>Consultá saldos y vencimientos en «Planes, cuotas y saldos». Los cobros se asignan a cuotas de forma manual.</p>
@@ -7162,12 +7387,12 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete() });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), openMoraRules: currentHashParams().get("vista") === "reglas-mora", canRehabilitate: adminSession?.role === "caja" });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=16').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261205-entrega19').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7352,7 +7577,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=27').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261205-entrega19').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -8897,7 +9122,7 @@ ${renderTutorReviewForm(tutor)}
               planesOpciones.innerHTML = planes.map((plan) => `
                 <label>
                   <input type="radio" name="planPagoId" value="${escapeHtml(plan.id)}">
-                  <span><strong>${escapeHtml(plan.nombre)}</strong> · ${escapeHtml(String(plan.cuotas))} ${Number(plan.cuotas) === 1 ? "cuota" : "cuotas"}${plan.descripcion ? `<small>${escapeHtml(plan.descripcion)}</small>` : ""}</span>
+                  <span><strong>${escapeHtml(plan.nombre)}</strong> · ${escapeHtml(String(plan.cuotas))} ${Number(plan.cuotas) === 1 ? "cuota" : "cuotas"}${plan.total_centavos != null ? `<small>Total del plan: ${escapeHtml(formatAdminMoney(Number(plan.total_centavos) / 100))}</small>` : ""}${plan.descripcion ? `<small>${escapeHtml(plan.descripcion)}</small>` : ""}</span>
                 </label>
               `).join("");
               planesCargados = true;
@@ -9127,7 +9352,7 @@ ${renderTutorReviewForm(tutor)}
               <form class="ficha-adhesion-form" data-ficha-tutor-form novalidate>
                 <fieldset data-reveal-light>
                   <legend>Pasajero a cargo</legend>
-                  <p class="ficha-nombre-aviso">Escribí nombre/s y apellido/s completos, tal como figuran en el DNI y con tildes.</p>
+                  <p class="ficha-nombre-aviso">Escribí nombre/s y apellido/s completos, tal como figuran en el documento y con tildes.</p>
                   <label>Nombre/s del pasajero
                     <input name="pasajeroNombre" autocomplete="off" required>
                     ${fichaCampoError("pasajeroNombre")}
@@ -9136,7 +9361,11 @@ ${renderTutorReviewForm(tutor)}
                     <input name="pasajeroApellido" autocomplete="off" required>
                     ${fichaCampoError("pasajeroApellido")}
                   </label>
-                  <label>DNI del pasajero
+                  <label>Tipo de documento del pasajero
+                    <select name="pasajeroTipoDocumento">${fichaOpciones(validacion.TIPOS_DOCUMENTO, "DNI")}</select>
+                    ${fichaCampoError("pasajeroTipoDocumento")}
+                  </label>
+                  <label>Número de documento del pasajero
                     <input name="pasajeroNumeroDocumento" inputmode="numeric" autocomplete="off" required>
                     ${fichaCampoError("pasajeroNumeroDocumento")}
                   </label>
@@ -9196,7 +9425,14 @@ ${renderTutorReviewForm(tutor)}
         const errorBox = form?.querySelector("[data-ficha-error]");
         if (!validacion || !form || !errorBox) return;
         limpiarErrorAlEditar(form);
-        const CAMPOS = ["pasajeroNombre", "pasajeroApellido", "pasajeroNumeroDocumento", "nombre", "apellido", "tipoDocumento", "numeroDocumento", "cuilCuit", "celular", "email", "parentesco"];
+        const CAMPOS = ["pasajeroNombre", "pasajeroApellido", "pasajeroTipoDocumento", "pasajeroNumeroDocumento", "nombre", "apellido", "tipoDocumento", "numeroDocumento", "cuilCuit", "celular", "email", "parentesco"];
+        const tipoPasajero = form.elements.namedItem("pasajeroTipoDocumento");
+        const documentoPasajero = form.elements.namedItem("pasajeroNumeroDocumento");
+        const actualizarTecladoPasajero = () => {
+          documentoPasajero.inputMode = tipoPasajero.value === "Pasaporte" ? "text" : "numeric";
+        };
+        tipoPasajero.addEventListener("change", actualizarTecladoPasajero);
+        actualizarTecladoPasajero();
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
           const submitButton = form.querySelector(".ficha-adhesion-submit");
@@ -9360,7 +9596,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=4");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261205-entrega19");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9375,13 +9611,13 @@ ${renderTutorReviewForm(tutor)}
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("operaciones",'<section data-operations class="admin-turismo-panel academic-admin"></section>');
             bindAdminShell();
-            await window.ElAngelAzulAcademic.mountOperations(root.querySelector("[data-operations]"),currentHashParams(),{canEdit:["admin","operaciones"].includes(session.role)});
+            await window.ElAngelAzulAcademic.mountOperations(root.querySelector("[data-operations]"),currentHashParams(),{canEdit:["admin","operaciones"].includes(session.role),canClose:session.role==="admin"});
             return;
           }
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=39"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261205-entrega19"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9397,12 +9633,22 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           const directoryView = currentHashParams().get("vista");
-          if ((path === "/admin/comercial" && directoryView === "productos") ||
-              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=1"), loadAttentionResources()]);
+          if(path==="/admin/configuracion"&&directoryView==="cuentas-financieras"&&session.role==="admin") {
+            const [{mountBankAccounts}]=await Promise.all([import("./modules/bank-accounts.js?v=20261205-entrega19"),loadAttentionResources()]);
+            if(!isCurrent()) return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section class="admin-turismo-panel attention" data-bank-accounts></section>');
+            bindAdminShell();
+            await mountBankAccounts(root.querySelector('[data-bank-accounts]'),currentHashParams());
+            return;
+          }
+          if ((path === "/admin/comercial" && ["productos","contactos"].includes(directoryView)) ||
+              (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
+              (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros","inicio"].includes(directoryView))) {
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=20261205-entrega19"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
-            root.innerHTML = renderAdminShell(path === "/admin/comercial" ? "comercial" : "turismo",
+            root.innerHTML = renderAdminShell(path.split("/").at(-1).replace("admin-turismo","turismo"),
               '<section class="admin-turismo-panel attention" data-business-directory></section>');
             bindAdminShell();
             await mountBusinessDirectory(root.querySelector("[data-business-directory]"),directoryView,currentHashParams());
@@ -9411,7 +9657,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=9"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261205-entrega19"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
@@ -9430,7 +9676,7 @@ ${renderTutorReviewForm(tutor)}
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
-              }, { canManagePassenger: session.role === "admin" });
+              }, { canManagePassenger: session.role === "admin", actor: session.user });
             } catch (error) {
               if (!isCurrent()) return;
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;
@@ -9439,7 +9685,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=10");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261205-entrega19");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9449,7 +9695,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && session.role==="admin") {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=5");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261205-entrega19");
             if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
@@ -9457,8 +9703,39 @@ ${renderTutorReviewForm(tutor)}
             await mountPortfolio(root.querySelector("[data-portfolio]"),currentHashParams());
             return;
           }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="plantillas" && session.role==="admin") {
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",`<section class="admin-turismo-panel admin-settings-data">
+              <h2>Plantillas documentales</h2>
+              <p>Descargá los modelos en blanco que usa el sistema.</p>
+              <ul>
+                <li><a href="/api/admin/configuracion/plantillas/adhesion.pdf">Descargar plantilla de adhesión en PDF</a></li>
+                <li><a href="/api/admin/configuracion/plantillas/medica.pdf">Descargar plantilla de ficha médica en PDF · Oficio</a></li>
+              </ul>
+            </section>`);
+            bindAdminShell();
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && session.role==="admin") {
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261205-entrega19");
+            if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
+            bindAdminShell();
+            await mountFinancialAccounts(root.querySelector("[data-financial-accounts]"));
+            return;
+          }
+          if (path === "/admin/configuracion" && currentHashParams().get("vista")==="importaciones" && session.role==="admin") {
+            const {mountHistoricalImport}=await import("./modules/historical-import.js?v=20261205-entrega19");
+            if (!isCurrent() || currentHashParams().get("vista")!=="importaciones") return;
+            const root=document.getElementById("app");
+            root.innerHTML=renderAdminShell("configuracion",'<section data-historical-import class="admin-turismo-panel admin-settings-data"></section>');
+            bindAdminShell();
+            await mountHistoricalImport(root.querySelector("[data-historical-import]"));
+            return;
+          }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
-            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=1");
+            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=20261205-entrega19");
             if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel admin-settings-data"></section>');

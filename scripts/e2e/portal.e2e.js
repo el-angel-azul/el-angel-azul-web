@@ -32,20 +32,79 @@ async function seed(context){
   await client.goto(base+'/#/mi-viaje');await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[name="dni"]').count(),0);assert.equal(await client.locator('[data-portal-passenger]').count(),0);
  });
  await caso('Pasajeros muestra el saldo real y permite generar acceso para un responsable vinculado',async()=>{
-  await page.goto(base+'/admin/#/admin/pasajeros');await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click();await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('[name="destinatario"]').selectOption('0');await widget.locator('[name="verificado"]').check();await widget.locator('[type="submit"]').click();await widget.locator('[data-portal-link]').waitFor();link=await widget.locator('[data-portal-link]').inputValue();assert.equal(new URL(link).origin,base);await page.locator('[data-pax-tab="pagos"]').click();assert.match(await page.locator('[data-admin-pasajeros-profile]').innerText(),/87,67/);
+  await page.goto(base+'/admin/#/admin/pasajeros');await page.locator('[data-admin-pasajeros-open-profile="45111222"]').click();await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();const widget=page.locator('[data-at-portal-access]');await widget.locator('[name="destinatario"]').selectOption('0');await widget.locator('[name="verificado"]').check();await widget.locator('[type="submit"]').click();await widget.locator('[data-portal-link]').waitFor();link=await widget.locator('[data-portal-link]').inputValue();assert.equal(new URL(link).origin,base);await page.getByRole('link',{name:'Chequera y pagos',exact:true}).click();await page.getByRole('heading',{name:'Pagos registrados por Caja'}).waitFor();await page.locator('[data-chequera]').getByText(/87,67/).first().waitFor();await page.getByRole('row').filter({hasText:'Cobro ficticio'}).waitFor();
  });
  await caso('La cuenta confirmada protege plan y contrato sin bloquear las correcciones personales',async()=>{
-  await page.locator('[data-admin-pasajeros-open-edit]').click();const form=page.locator('[data-admin-pasajeros-edit-form]');assert.equal(await form.getByLabel('Contrato confirmado',{exact:true}).getAttribute('readonly'),'');assert.equal(await form.getByLabel('Plan confirmado',{exact:true}).inputValue(),'Dos cuotas de prueba · 2 cuotas');assert.equal(await form.getByLabel('Estado calculado de la cuenta',{exact:true}).inputValue(),'Saldo pendiente');await form.locator('[name="telefono"]').fill('3794999999');await form.locator('[type="submit"]').click();await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.locator('[data-pax-tab="datos"]').click();assert.match(await page.locator('[data-admin-pasajeros-profile]').innerText(),/3794999999/);
-  await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('[name="destinatario"]').selectOption('0');await widget.locator('[name="verificado"]').check();
+  await page.getByRole('link',{name:'Abrir ficha administrativa'}).click();
+  await page.locator('[data-admin-pasajeros-open-edit]').click();const form=page.locator('[data-admin-pasajeros-edit-form]');assert.equal(await form.getByLabel('Contrato confirmado',{exact:true}).getAttribute('readonly'),'');assert.equal(await form.getByLabel('Plan confirmado',{exact:true}).inputValue(),'Dos cuotas de prueba · 2 cuotas');assert.equal(await form.getByLabel('Estado calculado de la cuenta',{exact:true}).inputValue(),'Saldo pendiente');await form.locator('[name="telefono"]').fill('3794999999');await form.locator('[type="submit"]').click();await page.locator('[data-admin-pasajeros-open-edit]').waitFor();await page.getByRole('link',{name:'Datos y tutor',exact:true}).click();await page.getByText('3794999999',{exact:true}).waitFor();
+  await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();const widget=page.locator('[data-at-portal-access]');await widget.locator('[name="destinatario"]').selectOption('0');await widget.locator('[name="verificado"]').check();
  });
  await caso('El enlace abre una sesión privada con dos pasajeros; el valor de acceso desaparece de la dirección',async()=>{
   await client.goto(link);await client.locator('[data-portal-passenger]').waitFor();await client.evaluate(()=>document.fonts.ready);assert.equal(await client.locator('[data-portal-passenger] option').count(),2);assert.equal(client.url().includes('acceso='),false);assert.equal(await client.evaluate(()=>document.cookie.includes('eaa_portal_session')),false);assert.match(await client.locator('[data-portal-balance]').innerText(),/87,67/);assert.match(await client.locator('[data-portal-details]').innerText(),/Cobro ficticio/);
+ });
+ await caso('Caja y el portal calculan el mismo saldo al cobrar y al anular',async()=>{
+  const ledger=require('../../lib/payments-ledger');
+  const accounts=require('../../lib/student-accounts');
+  const today=require('../../lib/student-delinquency').todayInCordoba();
+  const passengerId=pax[0];
+  const endpoint=base+'/api/portal/pasajeros/'+passengerId+'/cuenta?incluir=pagos';
+  const initial=await accounts.summary(passengerId);
+  const compare=async expected=>{
+   const response=await family.request.get(endpoint);
+   assert.equal(response.status(),200);
+   const portalAccount=await response.json();
+   const internal=await accounts.summary(passengerId);
+   assert.equal(portalAccount.saldo_centavos,expected);
+   assert.equal(portalAccount.saldo_centavos,internal.saldo_centavos);
+   assert.equal(portalAccount.pagado_centavos,internal.pagado_centavos);
+   return portalAccount;
+  };
+  await compare(initial.saldo_centavos);
+  const {pago}=await ledger.create({id:require('node:crypto').randomUUID(),pasajeroId:passengerId,
+   fecha:today,monto:'1.23',medio:'efectivo',concepto:'Verificación ficticia de saldo'},'admin');
+  const after=await compare(String(BigInt(initial.saldo_centavos)-123n));
+  assert.ok(after.pagos.some(row=>row.id===pago.id&&row.estado==='confirmado'));
+  await client.reload();
+  await client.locator('[data-portal-balance]').getByText(/86,44/).waitFor();
+  const paymentRow=client.getByRole('row').filter({hasText:'Verificación ficticia de saldo'});
+  const receiptLink=paymentRow.getByRole('link',{name:'Descargar PDF'});
+  const receiptPath=await receiptLink.getAttribute('href');
+  const receipt=async expectedTitle=>{
+   const pending=client.waitForEvent('download');
+   await receiptLink.click();
+   const file=await pending;
+   assert.equal(file.suggestedFilename(),'comprobante-'+pago.id+'.pdf');
+   const bytes=fs.readFileSync(await file.path());
+   const pdf=await require('pdf-lib').PDFDocument.load(bytes);
+   assert.equal(pdf.getTitle(),expectedTitle);
+   assert.ok(pdf.getPageCount()>0);
+  };
+  await receipt('Comprobante de cobro confirmado');
+  assert.equal((await family.request.get(base+receiptPath.replace(passengerId,pax[1]))).status(),404);
+  assert.equal((await admin.request.get(base+receiptPath)).status(),401);
+
+  await ledger.annul(pago.id,{version:pago._version,motivo:'Revertir el cobro ficticio'},'admin');
+  const restored=await compare(initial.saldo_centavos);
+  assert.ok(restored.pagos.some(row=>row.id===pago.id&&row.estado==='anulado'));
+  await client.reload();
+  await client.locator('[data-portal-balance]').getByText(/87,67/).waitFor();
+  await client.getByRole('row').filter({hasText:'Verificación ficticia de saldo'}).getByText('Anulado',{exact:true}).waitFor();
+  await receipt('Comprobante de cobro anulado');
+  assert.match((await family.request.get(base+receiptPath)).headers()['cache-control'],/no-store/);
  });
  await caso('La familia descarga su ficha de adhesión y recibe un PDF real',async()=>{
   const downloaded=client.waitForEvent('download');await client.getByRole('link',{name:'Descargar ficha de adhesión en PDF'}).click();const download=await downloaded;const file=await download.path();assert.equal(fs.readFileSync(file).subarray(0,5).toString(),'%PDF-');
  });
  await caso('Desde el portal móvil se descarga la chequera y se consulta el estado de una solicitud propia',async()=>{
   await client.setViewportSize({width:390,height:844});
+  const financing=client.locator('[data-portal-account]');
+  await financing.getByText('Dos cuotas de prueba',{exact:true}).waitFor();
+  await financing.getByText(/100,01/).waitFor();
+  await financing.getByText(/El segundo importe es informativo/).waitFor();
+  assert.match(await financing.locator('[data-portal-balance]').innerText(),/87,67/);
+  const installments=financing.getByRole('region',{name:'Cuotas y vencimientos'});
+  await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/65,00/).waitFor();
+  await installments.getByRole('row').filter({hasText:'Segunda cuota'}).getByText(/60,01/).first().waitFor();
   const section=client.locator('[data-portal-requests]');
   await section.getByText('En revisión',{exact:false}).waitFor();
   assert.doesNotMatch(await section.innerText(),/Seguimiento interno ficticio/);
@@ -53,7 +112,8 @@ async function seed(context){
   await client.getByRole('link',{name:'Descargar chequera en PDF'}).click();
   const download=await downloaded;
   assert.equal(download.suggestedFilename(),'chequera.pdf');
-  assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
+  const pdf=await require('pdf-lib').PDFDocument.load(fs.readFileSync(await download.path()));
+  assert.equal(pdf.getPageCount(),2);
  });
  await caso('El tutor inicia y firma otra adhesión para el mismo grupo desde Mi viaje',async()=>{
   await pool.query("update pasajeros set estado='activo' where id=$1",[pax[0]]);
@@ -204,6 +264,9 @@ async function seed(context){
    await cash.goto(dashboard);
    await cash.getByRole('link',{name:'Transferencias pendientes de conciliar'}).click();
    const transfers=cash.locator('[data-cash-transfers][open]');
+   assert.equal(await transfers.getByLabel('Estado de la transferencia').inputValue(),'pendiente');
+   assert.equal(await transfers.locator('[name=unidad]').inputValue(),'estudiantil');
+
    const transfer=transfers.getByRole('row').filter({hasText:'12,34'});
    await transfer.getByText('Conciliar transferencia',{exact:true}).click();
    const fields=transfer.locator('form');
@@ -232,6 +295,7 @@ async function seed(context){
    assert.equal(bankAudit.cantidad,1);
    const search=transfers.getByRole('searchbox');
    await search.fill('BANCO-DEMO-0001');
+   await transfers.getByLabel('Estado de la transferencia').selectOption('conciliada');
    await transfers.getByLabel('Acreditadas desde').fill(delinquency.todayInCordoba());
    await transfers.getByLabel('Acreditadas hasta').fill(delinquency.todayInCordoba());
 
@@ -300,10 +364,10 @@ async function seed(context){
   assert.equal(await client.getByText(/20\/10\/2027/).count(),0);
  });
  await caso('Revocar desde el panel invalida la sesión; reabrir un enlace usado no recupera datos',async()=>{
-  await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('details').evaluate(node=>node.open=true);await widget.locator('[data-portal-revoke-reason]').fill('Revocación ficticia de revisión');await widget.locator('[data-portal-revoke]').click();await widget.locator('[data-portal-revoke-message]').filter({hasText:'Accesos revocados'}).waitFor();await client.reload();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);await client.goto(link);await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();
+  await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();const widget=page.locator('[data-at-portal-access]');await widget.locator('[name=destinatario]').selectOption('0');await widget.locator('details').evaluate(node=>node.open=true);await widget.locator('[data-portal-revoke-reason]').fill('Revocación ficticia de revisión');await widget.locator('[data-portal-revoke]').click();await widget.locator('[data-portal-revoke-message]').filter({hasText:'Accesos revocados'}).waitFor();await client.reload();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);await client.goto(link);await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();
  });
  await caso('Cerrar sesión retira la información privada y el servidor rechaza reutilizar la sesión',async()=>{
-  await page.locator('[data-pax-tab="acceso"]').click();const widget=page.locator('[data-portal-access-admin]');await widget.locator('[type="submit"]').click();await widget.locator('[data-portal-link]').waitFor();const newLink=await widget.locator('[data-portal-link]').inputValue();await client.goto(newLink);await client.locator('[data-portal-logout]').click();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);assert.equal((await family.request.get(base+'/api/portal/me')).status(),401);
+  await page.getByRole('link',{name:'Acceso a Mi viaje',exact:true}).click();const widget=page.locator('[data-at-portal-access]');await widget.locator('[name=destinatario]').selectOption('0');await widget.locator('[name=verificado]').check();await widget.locator('[type="submit"]').click();await widget.locator('[data-portal-link]').waitFor();const newLink=await widget.locator('[data-portal-link]').inputValue();await client.goto(newLink);await client.locator('[data-portal-logout]').click();await client.getByRole('heading',{name:'Necesitás tu enlace individual'}).waitFor();assert.equal(await client.locator('[data-portal-passenger]').count(),0);assert.equal((await family.request.get(base+'/api/portal/me')).status(),401);
  });
  await caso('Desde la ficha de Atención se genera el acceso y la familia ve el plazo de gracia',async()=>{
   await page.goto(base+'/admin/#/admin/atencion?'+new URLSearchParams({vista:'pasajeros',id:pax[0]}));

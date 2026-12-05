@@ -39,16 +39,17 @@ export async function mountStudentDashboard(root,renderShell) {
     const data=await response.json();
     if (!response.ok) throw new Error(data.error||'No pudimos consultar el tablero.');
     if (!shell.isConnected) return;
-    const {indicadores:i,salidas,actividad}=data;
+    const {indicadores:i,salidas,reuniones=[],actividad}=data;
     const indicators=[
       ['Contratos activos',i.contratos_activos,attention+'cuenta-grupal&estado=activo'],
+      ['Contratos por completar',i.contratos_por_completar,attention+'cuenta-grupal&estado=borrador'],
       ['Pasajeros activos',i.pasajeros_activos,attention+'pasajeros'],
       ['Inscripciones por resolver',i.fichas_por_resolver,attention+'fichas'],
       ['Cobrado hoy',amount(i.cobrado_hoy),'#/admin/caja'],
       ['Cobrado este mes',amount(i.cobrado_mes),'#/admin/caja'],
       ['Saldo de cuotas vencidas',amount(i.deuda_vencida),attention+'mora'],
       ['Pasajeros sin plan confirmado',i.sin_cuenta,attention+'pasajeros&pendiente=plan'],
-      ['Transferencias pendientes de conciliar',i.transferencias_pendientes,'#/admin/caja?panel=transferencias'],
+      ['Transferencias pendientes de conciliar',i.transferencias_pendientes,'#/admin/caja?panel=transferencias&estado=pendiente&unidadTransferencia=estudiantil'],
       ['Pasajeros con documentación general pendiente',i.documentos_pendientes,attention+'pasajeros&pendiente=documentacion']
     ];
     shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p>${day(i.fecha)}</p></div><div class="admin-payment-actions"><a class="admin-secondary-action" href="#/admin/pagos?informe=cartera">Reporte de cartera</a><a class="admin-secondary-action" href="#/admin/caja?panel=cierres">Informe de cierres de Caja</a></div></div>
@@ -57,14 +58,22 @@ export async function mountStudentDashboard(root,renderShell) {
           <span>${escape(title)}</span><strong>${escape(value)}</strong>
         </a></article>`).join('')}</div>
       <section><h2>Alertas administrativas</h2><ul class="admin-todo">
+        <li><a href="${attention}recordatorios&amp;plazo=hoy">Recordatorios de Atención para hoy</a><strong>${i.recordatorios_hoy}</strong></li>
         <li><a href="#/admin/caja?panel=comprobantes">Comprobantes de transferencia por revisar</a><strong>${i.comprobantes_pendientes}</strong></li>
         <li><a href="${attention}refinanciaciones&amp;estado=pendiente">Refinanciaciones por decidir</a><strong>${i.refinanciaciones_pendientes}</strong></li>
         <li><a href="${attention}refinanciaciones&amp;estado=autorizada">Refinanciaciones por aplicar</a><strong>${i.refinanciaciones_autorizadas}</strong></li>
         <li><a href="${attention}bajas">Solicitudes de baja pendientes</a><strong>${i.bajas_pendientes}</strong></li>
-        <li><a href="#/admin/caja">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
+        <li><a href="#/admin/caja?panel=cierres&amp;diferencia=1">Cierres de Caja con diferencias</a><strong>${i.cierres_con_diferencias}</strong></li>
+        <li><a href="#/admin/caja?panel=devoluciones">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
       </ul></section>
+      <section aria-label="Próximas reuniones"><h2>Próximas reuniones</h2>
+        ${reuniones.length?`<ul class="admin-todo">${reuniones.map(r=>`<li>
+          <a href="#/admin/comercial?${escape(new URLSearchParams({id:r.oportunidad_id}))}">${escape(r.titulo)} · ${escape(r.colegio)}</a>
+          <span>${escape(r.lugar)} · ${escape(r.vendedor)}</span><strong>${escape(time(r.fecha_hora))}</strong>
+        </li>`).join('')}</ul>`:'<p>No hay reuniones programadas.</p>'}
+      </section>
       <section><h2>Próximas salidas</h2>
-        ${salidas.length?`<ul class="admin-todo">${salidas.map(s=>`<li><a href="#/admin/operaciones${s.contingente?'?'+new URLSearchParams({salida:s.id}):''}">${escape(s.titulo)}${s.contingente?' · '+escape(s.contingente):''}</a><strong>${day(s.salida)}</strong></li>`).join('')}</ul>`:'<p>No hay salidas con fecha programada.</p>'}
+        ${salidas.length?`<ul class="admin-todo">${salidas.map(s=>`<li><a href="#/admin/operaciones${s.contingente?'?'+new URLSearchParams({salida:s.id,estado:'proximas'}):'?estado=proximas'}">${escape(s.titulo)}${s.contingente?' · '+escape(s.contingente):''}</a><strong>${day(s.salida)}</strong></li>`).join('')}</ul>`:'<p>No hay salidas con fecha programada.</p>'}
       </section>
       <section><h2>Actividad reciente</h2>
         ${actividad.length?`<ul class="admin-todo">${actividad.map(e=>`<li>${activityLink(e)}

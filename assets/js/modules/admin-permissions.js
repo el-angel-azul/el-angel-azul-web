@@ -1,0 +1,31 @@
+// Información verificada por admin-permission-actions.test.js. No autoriza
+// solicitudes: cada API conserva sus guardas y requisitos propios.
+export const permissionActions = [
+  {id:'consultar-cuentas',label:'Consultar cuentas del panel',method:'GET',path:'/api/admin/usuarios',profiles:['admin'],status:200},
+  {id:'consultar-atencion',label:'Consultar Atención',method:'GET',path:'/api/admin/atencion/inicio',profiles:['admin','atencion'],status:200},
+  {id:'consultar-productos',label:'Consultar productos estudiantiles',method:'GET',path:'/api/admin/comercial/productos',profiles:['admin','vendedor'],status:200},
+  {id:'editar-productos',label:'Crear o editar productos estudiantiles',method:'POST',path:'/api/admin/comercial/productos',profiles:['admin'],status:400},
+  {id:'consultar-caja',label:'Consultar Caja',method:'GET',path:'/api/admin/caja',profiles:['admin','agencia','caja'],status:200},
+  {id:'aprobar-ficha',label:'Aprobar una ficha de adhesión',method:'POST',path:'/api/admin/atencion/fichas/:id/revision',body:{estado:'aprobada'},profiles:['admin','atencion'],status:404},
+  {id:'cobrar',label:'Registrar un cobro estudiantil en Caja',method:'POST',path:'/api/admin/caja/pasajeros/:id/cobrar',profiles:['admin','agencia','caja'],status:400},
+  {id:'anular',label:'Anular un cobro',method:'POST',path:'/api/admin/pagos/:id/anular',profiles:['admin','caja'],status:400},
+  {id:'conciliar',label:'Confirmar una conciliación de transferencia',method:'POST',path:'/api/admin/caja/conciliar',profiles:['admin','agencia','caja'],status:400},
+  {id:'consultar-salidas',label:'Consultar salidas operativas',method:'GET',path:'/api/admin/academico/salidas',profiles:['admin','agencia','operaciones'],status:200},
+  {id:'editar-logistica',label:'Guardar logística de una salida',method:'POST',path:'/api/admin/academico/contingentes/:id/logistica',profiles:['admin','operaciones'],status:400},
+  {id:'autorizar-lista',label:'Confirmar la lista de una salida',method:'POST',path:'/api/admin/academico/contingentes/:id/lista',profiles:['admin','operaciones'],status:400},
+  {id:'decidir-refinanciacion',label:'Registrar la decisión de una refinanciación',method:'POST',path:'/api/admin/atencion/pasajeros/:id/refinanciaciones/:id/decision',profiles:['admin'],status:400}
+];
+const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+export function renderPermissionMatrix(roles) {
+  const profiles=Object.keys(roles);
+  return `<section aria-label="Acciones por perfil" data-permission-matrix>
+    <h3>Acciones por perfil</h3>
+    <p>Habilitado indica que el perfil tiene acceso a esa acción. Cada operación sigue requiriendo una cuenta habilitada, datos válidos, el estado correcto del registro y las confirmaciones del circuito.</p>
+    <p>Esta consulta no concede permisos ni reemplaza la aprobación del dueño cuando corresponde. Incluye las acciones verificadas; los demás permisos se controlan en cada pantalla y en el servidor.</p>
+    <div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Tabla de acciones por perfil; desplazá horizontalmente para ver todos los perfiles">
+      <table class="admin-pasajeros-table"><caption class="sr-only">Acceso por perfil a las acciones verificadas</caption>
+        <thead><tr><th scope="col">Acción</th>${profiles.map(profile=>`<th scope="col">${escape(roles[profile])}</th>`).join('')}</tr></thead>
+        <tbody>${permissionActions.map(action=>`<tr data-permission-action="${action.id}"><th scope="row">${escape(action.label)}</th>${profiles.map(profile=>`<td>${action.profiles.includes(profile)?'Habilitado':'Sin acceso'}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>
+  </section>`;
+}

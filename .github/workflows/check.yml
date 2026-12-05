@@ -1,5 +1,5 @@
 # Corre `npm run check` en cada PR y en cada push a las ramas compartidas.
-# No usa secretos ni toca Supabase: los tests corren con PGlite en memoria.
+# Usa PGlite y PostgreSQL temporal con datos ficticios.
 name: check
 
 on:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -26,4 +26,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Preparar PostgreSQL temporal y lector de Excel
+        run: |
+          postgres_bin=/usr/lib/postgresql/16/bin
+          test -x "$postgres_bin/initdb"
+          test -x "$postgres_bin/pg_restore"
+          npm install --prefix "$RUNNER_TEMP/check-tools" xlsx@0.18.5
+          echo "EAA_TEST_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
+          echo "EAA_XLSX_PATH=$RUNNER_TEMP/check-tools/node_modules/xlsx" >> "$GITHUB_ENV"
       - run: npm run check
+        env:
+          EAA_TEST_POSTGRES_LOCAL: '1'
