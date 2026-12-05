@@ -109,6 +109,39 @@ async function references(client,{allowExternal=true}={}) {
     tamano_bytes as tamano,sha256 from catalogo_multimedia`)).rows);
   return result.sort((a,b)=>key(a).localeCompare(key(b)));
 }
+// El bundle no respalda el checkout ni descarga recursos de terceros. El
+// inventario solo cuenta dependencias distintas, conservando las URL en DB.
+async function catalogDependencies(client) {
+  const {rows:[relations]}=await client.query(`select
+    to_regclass('public.viajes_turismo_detalle') is not null as detalles,
+    to_regclass('public.catalogo_multimedia') is not null as medios,
+    to_regclass('public.catalogo_paquete_medios') is not null as relaciones`);
+  const result={imagenes_del_sitio:0,imagenes_externas:0,videos_externos:0};
+  if(!relations.detalles)return result;
+  const {rows}=await client.query(`select viaje_id,fotos,coalesce(to_jsonb(d)->>'video_url','') as video
+    from viajes_turismo_detalle d order by viaje_id`);
+  const links=relations.medios&&relations.relaciones?(await client.query(`select pm.viaje_id,pm.medio_id
+    from catalogo_paquete_medios pm join catalogo_multimedia m on m.id=pm.medio_id`)).rows:[];
+  const linked=new Set(links.map(row=>row.viaje_id+'\0'+row.medio_id));
+  const assets=new Set(),external=new Set(),videos=new Set();
+  const catalog=require('../../lib/catalog');
+  for(const row of rows) {
+    let data;
+    try {data=catalog.validate({fotos:row.fotos??[],video_url:row.video});}
+    catch {throw fail('Las referencias del catálogo requieren revisión antes de respaldar la copia.');}
+    for(const photo of JSON.parse(data.fotos)) {
+      const prefix='/api/public/catalogo/media/';
+      if(photo.url.startsWith(prefix)) {
+        if(!linked.has(row.viaje_id+'\0'+photo.url.slice(prefix.length))) {
+          throw fail('Una imagen del catálogo no coincide con su archivo y paquete registrados.');
+        }
+      } else if(photo.url.startsWith('assets/')) assets.add(photo.url);
+      else external.add(photo.url);
+    }
+    if(data.video_url)videos.add(data.video_url);
+  }
+  return {imagenes_del_sitio:assets.size,imagenes_externas:external.size,videos_externos:videos.size};
+}
 function validateReferences(refs,items) {
   if(refs.length!==items.length)throw fail('Los archivos de la copia no coinciden con sus registros.');
   const expected=new Map(items.map(item=>[key(item),item]));
@@ -119,16 +152,17 @@ function validateReferences(refs,items) {
   }
   if(expected.size)throw fail('Los archivos de la copia no coinciden con sus registros.');
 }
-function summary(base,items,version=2) {return {version,objetos:items.length,bytes_base:base.length,
-  bytes_objetos:items.reduce((total,item)=>total+item.tamano,0)};}
+function summary(base,items,version,dependencies) {return {version,objetos:items.length,bytes_base:base.length,
+  bytes_objetos:items.reduce((total,item)=>total+item.tamano,0),dependencias_no_empaquetadas:dependencies};}
 async function exportLocalBundle(pool,storage) {
   if(typeof pool?.copiaLocal!=='function'||typeof pool.connect!=='function'||!stores.has(storage)) {
     throw fail('La exportación requiere una copia PGlite y almacenamiento en memoria locales.');
   }
   const client=await pool.connect();
-  let base,items;
+  let base,items,dependencies;
   try {
     const refs=await references(client);
+    dependencies=await catalogDependencies(client);
     if(refs.length>limits.objetos)throw fail('La copia supera la cantidad permitida de archivos.',413);
     items=[];let total=0;
     for(const ref of refs) {
@@ -148,7 +182,7 @@ async function exportLocalBundle(pool,storage) {
   if(json.length>limits.expandido)throw fail('La copia local supera los límites permitidos.',413);
   const bytes=await compress(json);
   if(bytes.length>limits.comprimido)throw fail('La copia local supera los límites permitidos.',413);
-  return {bytes,resumen:summary(base,items)};
+  return {bytes,resumen:summary(base,items,2,dependencies)};
 }
 async function restoreLocalBundle(input) {
   const bytes=boundedBytes(input,limits.comprimido);
@@ -170,9 +204,10 @@ async function restoreLocalBundle(input) {
     // Restauración aislada. crearPoolLocal({copia}) nunca aplica migraciones.
     pool=await require('./pglite-pool').crearPoolLocal({copia:new Blob([base])});
     validateReferences(await references(pool,{allowExternal:manifest.version===2}),items);
+    const dependencies=await catalogDependencies(pool);
     const storage=createMemoryStorage();
     for(const item of items)await storage.forBucket(item.bucket).put(item.path,item.bytes,item.mime);
-    return {pool,storage,resumen:summary(base,items,manifest.version)};
+    return {pool,storage,resumen:summary(base,items,manifest.version,dependencies)};
   } catch(error) {
     if(pool)await pool.close().catch(()=>{});
     if(error.code==='EAA_LOCAL_BUNDLE')throw error;
