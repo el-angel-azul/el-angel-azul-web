@@ -1,13 +1,13 @@
 // Aplica una plantilla conciliable únicamente al pool de una copia PGlite local.
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourceAccreditation,sourceHistoricalPlan}=require('../previsualizar-historicos');
+const {sourceDocumentType,passengerKey,previewTables,contrastTables,normalizedDate,cents,sourceAllocations,sourceAccreditation,sourceHistoricalPlan}=require('../previsualizar-historicos');
 
 const ACTOR='importacion_historica_local';
 const MEDIOS=new Set(['efectivo','transferencia','tarjeta','mercado_pago','qr','otro']);
 const IDENTITY_FIELDS=['pasajero_nombre','pasajero_apellido','pasajero_estado','plan_id','pasajero_numeracion','pasajero_nacimiento'];
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const key=row=>JSON.stringify([row.contrato_codigo,row.pasajero_dni]);
+const key=passengerKey;
 
 function rejection(message,row,statusCode=409) {
   return Object.assign(new Error(message),{
@@ -32,7 +32,6 @@ function validateSource(tables,{crearPasajeros=false,crearPlanesHistoricos=false
     });
   }
   for(const row of tables.PASAJEROS) {
-    if(row.pasajero_tipo_doc.toUpperCase()!=='DNI') throw rejection('Esta aplicación local requiere tipo de documento DNI.',row,400);
     if(row.plan_historico) {
       if(!crearPlanesHistoricos) throw rejection('Los planes históricos requieren habilitar explícitamente su creación local.',row,400);
       if(!sourceHistoricalPlan(row)||!row.total_personalizado||IDENTITY_FIELDS.some(field=>row[field])) {
@@ -112,8 +111,8 @@ async function prepareHistoricalPlan(client,row,tables,lote,{soloLectura=false}=
       join grupos g on g.id=p.grupo_id join viajes v on v.id=p.viaje_id
       join cuentas_pasajeros a on a.pasajero_id=p.id
       join planes_pago historico on historico.id=a.plan_id and historico.contrato_id=c.id
-      where c.codigo_contrato=$1 and pe.tipo_documento='DNI' and pe.numero_documento=$2 and a.plan_id=$3`,
-      [row.contrato_codigo,row.pasajero_dni,planId]);
+      where c.codigo_contrato=$1 and pe.tipo_documento=$4 and pe.numero_documento=$2 and a.plan_id=$3`,
+      [row.contrato_codigo,row.pasajero_dni,planId,sourceDocumentType(row)]);
     const stored=rows[0];
     if(rows.length!==1||stored.plan_historico_activo!==false||stored.plan_pago_id!==planId||stored.grupo_id!==stored.contrato_grupo||
       stored.viaje_id!==stored.contrato_viaje||stored.grupo_viaje!==stored.viaje_id||
@@ -160,7 +159,7 @@ async function ensurePassenger(client,row,lote,{soloLectura=false}={}) {
   if(targets.length!==1) throw rejection('El alta requiere contrato, grupo, viaje y plan existentes con vínculos consistentes.',row);
   const target=targets[0];
   const {rows:people}=await client.query(`select id,nombre,apellido,nacimiento::text as nacimiento from personas
-    where tipo_documento='DNI' and numero_documento=$1 for update`,[row.pasajero_dni]);
+    where tipo_documento=$2 and numero_documento=$1 for update`,[row.pasajero_dni,sourceDocumentType(row)]);
   let person=people[0],created=0;
   if(person&&(person.nombre!==row.pasajero_nombre||(person.apellido||'')!==(row.pasajero_apellido||''))) {
     throw rejection('La identidad existente difiere del nombre o apellido informado. No se modificó la persona.',row);
@@ -171,8 +170,8 @@ async function ensurePassenger(client,row,lote,{soloLectura=false}={}) {
   if(!person) {
     if(soloLectura) throw rejection('La identidad del lote ya no está disponible en la copia.',row);
     const result=await client.query(`insert into personas(id,tipo_documento,numero_documento,nombre,apellido,nacimiento)
-      values($1,'DNI',$2,$3,$4,$5) on conflict(tipo_documento,numero_documento) do nothing returning id`,
-      [stableId(lote,'persona',row),row.pasajero_dni,row.pasajero_nombre,row.pasajero_apellido||null,row.pasajero_nacimiento?normalizedDate(row.pasajero_nacimiento):null]);
+      values($1,$6,$2,$3,$4,$5) on conflict(tipo_documento,numero_documento) do nothing returning id`,
+      [stableId(lote,'persona',row),row.pasajero_dni,row.pasajero_nombre,row.pasajero_apellido||null,row.pasajero_nacimiento?normalizedDate(row.pasajero_nacimiento):null,sourceDocumentType(row)]);
     person=result.rows[0];
     if(!person) throw rejection('La identidad cambió durante el ensayo. Revisá la correspondencia antes de reintentar.',row);
     created=1;
@@ -204,8 +203,8 @@ async function resolvePassenger(client,row) {
     join grupos g on g.id=p.grupo_id
     left join contratos_individuales ci on ci.pasajero_id=p.id
     left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
-    where c.codigo_contrato=$1 and pe.tipo_documento='DNI' and pe.numero_documento=$2
-    for update of p`,[row.contrato_codigo,row.pasajero_dni]);
+    where c.codigo_contrato=$1 and pe.tipo_documento=$3 and pe.numero_documento=$2
+    for update of p`,[row.contrato_codigo,row.pasajero_dni,sourceDocumentType(row)]);
   if(rows.length!==1) throw rejection('No se encontró un único pasajero para el contrato y documento de la fila.',row);
   const passenger=rows[0];
   if(passenger.estado!=='activo'||passenger.contrato_estado!=='activo'||!passenger.plan_pago_id) {
@@ -259,7 +258,7 @@ async function planFor(client,passenger,row,tables) {
 }
 
 async function assertContrast(client,tables) {
-  const report=await contrastTables(tables,client,{moneda:'ARS',tipoDocumento:'DNI'});
+  const report=await contrastTables(tables,client,{moneda:'ARS',tipoDocumento:'por_fila'});
   if(report.contraste.estado!=='sin_diferencias') {
     throw rejection('La conciliación posterior detectó diferencias y se revirtió el lote.');
   }

@@ -24,7 +24,20 @@ const historicalPlanHeader='plan_historico';
 const quotaConceptHeader='cuota_concepto';
 
 const key=(...parts)=>JSON.stringify(parts);
-const passengerKey=row=>key(row.contrato_codigo,row.pasajero_dni);
+// Las hojas antiguas no incluían tipo: su ausencia significa exclusivamente DNI.
+// Tipos canónicos del validador de adhesión; nunca se reescribe la fuente.
+const {TIPOS_DOCUMENTO}=require('../assets/js/modules/ficha-validation');
+function sourceDocumentType(row) {
+  const value=row.pasajero_tipo_doc;
+  if(value===undefined||value==='')return row.hoja==='PASAJEROS'?null:'DNI';
+  return typeof value==='string'?TIPOS_DOCUMENTO.find(type=>type.toUpperCase()===value.toUpperCase())||null:null;
+}
+function validDocument(row) {
+  const type=sourceDocumentType(row),number=row.pasajero_dni;
+  return typeof number==='string'&&(type==='Pasaporte'?/^[A-Z0-9]{6,15}$/.test(number):
+    type==='DNI'?/^\d{7,8}$/.test(number):['LC','LE'].includes(type)&&/^\d{6,8}$/.test(number));
+}
+const passengerKey=row=>key(row.contrato_codigo,sourceDocumentType(row),row.pasajero_dni);
 const groupKey=row=>key(row.viaje_codigo,row.grupo_codigo);
 function sourceHistoricalPlan(row) {
   if(!row[historicalPlanHeader]) return null;
@@ -278,7 +291,7 @@ function readRows(workbook,xlsx,name) {
   const data=xlsx.utils.sheet_to_json(sheet,{header:1,range:0,blankrows:true,defval:'',raw:true});
   const headers=(data.shift()||[]).map(value=>String(value).trim());
   const hasSecond=name==='CUOTAS'&&secondHeaders.some(header=>headers.includes(header));
-  const optional=(name==='PASAJEROS'?[...numberHeaders,...identityHeaders,historicalPlanHeader]:name==='PAGOS'?[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?[carriedCreditHeader,quotaConceptHeader]:[])
+  const optional=(name==='PASAJEROS'?[...numberHeaders,...identityHeaders,historicalPlanHeader]:name==='PAGOS'?['pasajero_tipo_doc',allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]:name==='CUOTAS'?['pasajero_tipo_doc',carriedCreditHeader,quotaConceptHeader]:[])
     .filter(header=>headers.includes(header));
   const expected=[...schemas[name],...(hasSecond?secondHeaders:[]),...optional];
   const entries=expected.map(header=>{
@@ -331,8 +344,21 @@ function previewTables(tables) {
     return map;
   }
 
+  // Una fila antigua puede referir a DNI solo si el contrato/número no es ambiguo.
+  // No se adivina la identidad de una cuota o un pago sin tipo.
+  const sourceTypes=new Map();
+  for(const row of tables.PASAJEROS) {
+    const id=key(row.contrato_codigo,row.pasajero_dni);
+    if(!sourceTypes.has(id))sourceTypes.set(id,new Set());
+    sourceTypes.get(id).add(sourceDocumentType(row));
+  }
+  for(const name of ['CUOTAS','PAGOS'])for(const row of tables[name]) {
+    if(!row.pasajero_tipo_doc&&sourceTypes.get(key(row.contrato_codigo,row.pasajero_dni))?.size>1) {
+      flag(row,'El documento coincide con varios tipos en el contrato; completá pasajero_tipo_doc explícitamente');
+    }
+  }
   const groups=unique(tables.VIAJES_GRUPOS,groupKey,row=>row.viaje_codigo&&row.grupo_codigo);
-  const passengers=unique(tables.PASAJEROS,passengerKey,row=>row.contrato_codigo&&/^\d{7,8}$/.test(row.pasajero_dni));
+  const passengers=unique(tables.PASAJEROS,passengerKey,row=>row.contrato_codigo&&validDocument(row));
   const numbered=[...passengers.values()];
   function flagConflictingAssignments(rows,identifier,owner,motivo) {
     const assignments=new Map();
@@ -349,14 +375,14 @@ function previewTables(tables) {
   }
   flagConflictingAssignments(numbered,row=>row.contrato_codigo,groupKey,
     'Contrato grupal asociado a más de un viaje o grupo');
-  const personKey=row=>key(row.pasajero_tipo_doc.toUpperCase(),row.pasajero_dni);
+  const personKey=row=>key(sourceDocumentType(row),row.pasajero_dni);
   const clients=numbered.filter(row=>row.numero_cliente);
   flagConflictingAssignments(numbered.filter(row=>row.contrato_individual),
     row=>row.contrato_individual,passengerKey,'Contrato individual asignado a más de un pasajero');
   flagConflictingAssignments(clients,row=>row.numero_cliente,personKey,'Número de cliente asignado a más de una persona');
   flagConflictingAssignments(clients,personKey,row=>row.numero_cliente,'Una persona tiene más de un número de cliente');
   const quotas=unique(tables.CUOTAS,row=>key(passengerKey(row),row.cuota_numero),
-    row=>row.contrato_codigo&&row.pasajero_dni&&/^[1-9]\d*$/.test(row.cuota_numero));
+    row=>row.contrato_codigo&&validDocument(row)&&/^[1-9]\d*$/.test(row.cuota_numero));
   const balances=new Map();
   for(const [id,row] of passengers) {
     if(row[historicalPlanHeader]&&!sourceHistoricalPlan(row)) flag(row,'Metadatos de plan histórico incompletos o inválidos');
@@ -393,7 +419,7 @@ function previewTables(tables) {
   }
   const payments=unique(tables.PAGOS,row=>key(passengerKey(row),normalizedDate(row.pago_fecha)||row.pago_fecha,cents(row.pago_monto)?.toString(),
     paymentMedium(row.pago_medio),row.cuota_asociada,row.pago_estado,row[previousRevisionHeader]||'',row[paymentReferenceHeader]||'',
-    row[bankHeaders[0]]||'',row[bankHeaders[1]]||''),row=>row.contrato_codigo&&row.pasajero_dni);
+    row[bankHeaders[0]]||'',row[bankHeaders[1]]||''),row=>row.contrato_codigo&&validDocument(row));
   for(const row of payments.values()) {
     const balance=balances.get(passengerKey(row));
     const amount=cents(row.pago_monto);
@@ -607,8 +633,8 @@ function comparePayments(source,stored) {
 }
 
 async function contrastar(workbook,xlsx,client,{moneda,tipoDocumento}={}) {
-  if(!/^[A-Z]{3}$/.test(moneda||'')||tipoDocumento!=='DNI') {
-    throw new Error('Indicá explícitamente moneda y tipo DNI para contrastar el formato actual.');
+  if(!/^[A-Z]{3}$/.test(moneda||'')||!['DNI','por_fila'].includes(tipoDocumento)) {
+    throw new Error('Indicá explícitamente moneda y tipo DNI o por_fila para contrastar el formato actual.');
   }
   return contrastTables(readTables(workbook,xlsx),client,{moneda,tipoDocumento});
 }
@@ -652,7 +678,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
   const acceptedPassengers=tables.PASAJEROS.filter(row=>accepted.has(row.fila));
   const needsReview=new Set(acceptedPassengers.filter(row=>affected.has(passengerKey(row))).map(row=>row.fila));
   const input=acceptedPassengers.map(row=>({
-    fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()
+    fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:sourceDocumentType(row)
   }));
   const schedules=new Map();
   const invalidSchedule=new Set();
@@ -672,7 +698,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     payments.get(id).push(row);
   }
   const passengersByRow=new Map(acceptedPassengers.map(row=>[row.fila,row]));
-  const unsupported=new Set(input.filter(row=>row.tipo!==tipoDocumento).map(row=>row.fila));
+  const unsupported=new Set(input.filter(row=>!row.tipo||(tipoDocumento!=='por_fila'&&row.tipo!==tipoDocumento)).map(row=>row.fila));
   const {rows}=await client.query(`
     select entrada.fila,c.id as contrato,p.id as pasajero,p.estado,
       p.grupo_id::text,p.viaje_id::text,g.legacy_id as grupo_legacy,v.legacy_id as viaje_legacy,
@@ -685,11 +711,11 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
         'devolucion_pendiente_centavos',case when devolucion.solicitud_id is null then baja.devolucion_pendiente_centavos::text else '0' end,
         'devolucion_registrada_centavos',coalesce(devolucion.monto_centavos,0)::text
       ) end as baja
-    from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text)
+    from jsonb_to_recordset($1::jsonb) entrada(fila integer,codigo text,documento text,tipo text)
     left join contratos c on c.codigo_contrato=entrada.codigo and exists(
       select 1 from viajes v where v.id=c.viaje_id and v.categoria in ('estudiantil','mixto')
     )
-    left join personas pe on pe.tipo_documento=$2 and pe.numero_documento=entrada.documento
+    left join personas pe on pe.tipo_documento=entrada.tipo and pe.numero_documento=entrada.documento
     left join pasajeros p on p.persona_id=pe.id and p.contrato_id=c.id
     left join grupos g on g.id=p.grupo_id
     left join viajes v on v.id=p.viaje_id
@@ -733,7 +759,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
         where item.datos->>'numero'=q.numero::text
       ) termino on true
       where q.cuenta_id=a.id
-    ) cronograma on true order by entrada.fila`,[JSON.stringify(input.filter(row=>!unsupported.has(row.fila))),tipoDocumento]);
+    ) cronograma on true order by entrada.fila`,[JSON.stringify(input.filter(row=>!unsupported.has(row.fila)))]);
   const byRow=new Map();
   for(const row of rows) {
     if(!byRow.has(row.fila)) byRow.set(row.fila,[]);
@@ -795,7 +821,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     }:{})};
   });
   const cuentasAusentes=contratosCompletos?await findMissingAccounts(client,tables.PASAJEROS.filter(row=>row.contrato_codigo)
-    .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:row.pasajero_tipo_doc.toUpperCase()}))):[];
+    .map(row=>({fila:row.fila,codigo:row.contrato_codigo,documento:row.pasajero_dni,tipo:sourceDocumentType(row)}))):[];
   const conciliadas=resultados.filter(row=>row.estado==='totales_coinciden'&&!row.origen_requiere_revision&&
     row.vinculo?.estado==='coincide'&&row.numeracion?.estado!=='distinta'&&row.cronograma?.estado==='coincide'&&row.cobros?.estado==='coincide').length;
   const resumen={
@@ -823,6 +849,8 @@ function templateWorkbook(xlsx) {
     ['Usá fechas de Excel, AAAA-MM-DD o DD/MM/AAAA.'],
     ['PASAJEROS: dejá total_personalizado vacío para usar el total del grupo.'],
     ['PASAJEROS: contrato_individual y numero_cliente son opcionales.'],
+    ['Tipo documental: DNI, Pasaporte, LC o LE. En CUOTAS/PAGOS, pasajero_tipo_doc es opcional solo para DNI; para otros tipos completalo explícitamente. El número debe estar en formato canónico, sin separadores y preservando ceros iniciales.'],
+    ['PASAJEROS: pasajero_nacimiento es una fecha civil opcional para alta local; una fecha explícita distinta en una persona existente se rechaza sin editarla.'],
     ['Plan histórico local opcional: --crear-planes-historicos requiere pasajero existente sin cuenta. plan_historico es JSON con nombre, version entera, moneda ARS, condiciones, fuente, referencia y plan_actual_id explícitos. Completá total_personalizado y cuota_concepto en cada cuota.'],
     ['Se crea un plan separado que queda inactivo. El plan previo se conserva. No reconstruye revisiones anteriores ni se combina con --crear-pasajeros. Fuente y referencia no aparecen en los informes agregados.'],
     ['Alta local opcional: usá --crear-pasajeros y completá pasajero_nombre, pasajero_apellido si corresponde, pasajero_estado=activo, plan_id existente y pasajero_numeracion=sin_numeracion. No genera números comerciales ni cambia identidades existentes. Dejá contrato_individual y numero_cliente vacíos.'],
@@ -844,7 +872,7 @@ function templateWorkbook(xlsx) {
   const guide=xlsx.utils.aoa_to_sheet(instructions);
   guide['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(workbook,guide,'INSTRUCCIONES');
-  const optionalHeaders={CUOTAS:[...secondHeaders,carriedCreditHeader,quotaConceptHeader],PASAJEROS:[...numberHeaders,...identityHeaders,historicalPlanHeader],PAGOS:[allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
+  const optionalHeaders={CUOTAS:['pasajero_tipo_doc',...secondHeaders,carriedCreditHeader,quotaConceptHeader],PASAJEROS:[...numberHeaders,...identityHeaders,historicalPlanHeader],PAGOS:['pasajero_tipo_doc',allocationHeader,previousRevisionHeader,paymentReferenceHeader,accreditationHeader,...bankHeaders,...conversionHeaders]};
   for (const [name,requiredHeaders] of Object.entries(schemas)) {
     const headers=[...requiredHeaders,...(optionalHeaders[name]||[])];
     const sheet=xlsx.utils.aoa_to_sheet([headers]);
@@ -1056,7 +1084,7 @@ async function main(){
   try {
     db.__test.setPool(pool);
     if (demo) await require('./helpers/demo-estudiantil').seedStudentDemo(pool);
-    reportResult(await contrastTables(tables,pool,{moneda:'ARS',tipoDocumento:'DNI',contratosCompletos}),output);
+    reportResult(await contrastTables(tables,pool,{moneda:'ARS',tipoDocumento:'por_fila',contratosCompletos}),output);
   } finally {
     await pool.close();
   }
@@ -1067,5 +1095,5 @@ if(require.main===module) main().catch(error=>{
   process.exitCode=1;
 });
 
-module.exports={sourceHistoricalPlan,preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
+module.exports={sourceDocumentType,passengerKey,sourceHistoricalPlan,preview,contrastar,readHistoricalInput,readTables,previewTables,contrastTables,
   normalizedDate,cents,sourceAllocations,sourceConversion,sourceAccreditation,templateWorkbook,previewRoster,contrastRoster,previewGroupedStatement};
