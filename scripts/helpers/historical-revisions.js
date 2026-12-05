@@ -3,6 +3,7 @@
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {prepareHistoricalCashContext,lockHistoricalCashContext,verifyHistoricalCashSession}=require('./historical-cash-context');
+const {historicalDocument}=require('./historical-identity');
 const {schedule}=require('../../lib/student-accounts');
 const {createHistoricalDiagnostics}=require('./historical-diagnostics');
 const ACTOR='importacion_revisiones_local';
@@ -30,12 +31,12 @@ function validateHistoricalRevisions(source) {
  const diagnostic=createHistoricalDiagnostics('REVISIONES');let position={celda:'estructura',motivo:'validacion'};
  try {
  exact(source,['formato','pasajero','procedencia','revisiones','movimientos']);
- if(source.formato!==1) throw failure('Formato histórico no admitido.');
+ if(![1,2].includes(source.formato)) throw failure('Formato histórico no admitido.');
  position={celda:'pasajero',motivo:'referencias'};
- exact(source.pasajero,['contratoCodigo','dni','grupoId','viajeId','planAsignadoId']);
+ exact(source.pasajero,['contratoCodigo',...(source.formato===1?['dni']:['tipoDocumento','numeroDocumento']),'grupoId','viajeId','planAsignadoId']);
  const identity=source.pasajero;
  text(identity.contratoCodigo,1,100);
- if(typeof identity.dni!=='string'||!/^\d{7,8}$/.test(identity.dni)||!['grupoId','viajeId','planAsignadoId'].every(k=>typeof identity[k]==='string'&&UUID.test(identity[k]))) throw failure('La identidad necesita contrato, DNI y referencias explícitas.');
+ if(!historicalDocument(identity,source.formato)||!['grupoId','viajeId','planAsignadoId'].every(k=>typeof identity[k]==='string'&&UUID.test(identity[k]))) throw failure(source.formato===1?'La identidad necesita contrato, DNI y referencias explícitas.':'La identidad necesita contrato, tipo y número de documento y referencias explícitas.');
  position={celda:'procedencia',motivo:'validacion'};
  exact(source.procedencia,['fuente','referencia']);text(source.procedencia.fuente,2,200);text(source.procedencia.referencia,2,1000);
  position={celda:'revisiones',motivo:'validacion'};
@@ -157,13 +158,13 @@ async function applyHistoricalRevisions(client,source,{lote,cajaHistorica}={}) {
   // También funciona en la copia PGlite cuyo pool presta una única sesión.
   await client.query('select pg_advisory_xact_lock(hashtext($1))',[ACTOR+':'+lote]);
   position={celda:'pasajero',motivo:'referencias'};
-  const i=source.pasajero;
+  const i=source.pasajero,document=historicalDocument(i,source.formato);
   const {rows:targets}=await client.query(`select p.id,p.persona_id,p.plan_pago_id,p.estado,c.id as contrato_id,c.estado as contrato_estado,
    c.grupo_id,c.viaje_id,pe.numero_documento from pasajeros p join personas pe on pe.id=p.persona_id
    join contratos c on c.id=p.contrato_id join grupos g on g.id=p.grupo_id and g.viaje_id=p.viaje_id
    join viajes v on v.id=p.viaje_id and v.categoria in ('estudiantil','mixto')
-   where c.codigo_contrato=$1 and pe.tipo_documento='DNI' and pe.numero_documento=$2
-    and p.grupo_id=$3 and p.viaje_id=$4 and c.grupo_id=p.grupo_id and c.viaje_id=p.viaje_id for update of p`,[i.contratoCodigo,i.dni,i.grupoId,i.viajeId]);
+   where c.codigo_contrato=$1 and pe.tipo_documento=$5 and pe.numero_documento=$2
+    and p.grupo_id=$3 and p.viaje_id=$4 and c.grupo_id=p.grupo_id and c.viaje_id=p.viaje_id for update of p`,[i.contratoCodigo,document.numero,i.grupoId,i.viajeId,document.tipo]);
   if(targets.length!==1)throw failure('No existe un único pasajero con los vínculos de la fuente.');
   const p=targets[0],planIds=source.revisiones.map(r=>stableId(lote,'plan',r.clave));
   const cashState=cash?{metadata:cash.metadata,original:await verifyHistoricalCashSession(client,cash)}:undefined;

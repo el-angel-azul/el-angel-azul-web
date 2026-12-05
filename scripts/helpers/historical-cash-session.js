@@ -1,6 +1,7 @@
 // Valida exclusivamente una fuente explícita. NO importa, conecta, abre Caja ni acepta originales.
 // La secuencia ORIGINAL explícita desempata instantes iguales (incluidos apertura/cierre).
 // Todos los importes son strings de centavos; cotizacionMicros son ARS/unidad * 1.000.000.
+const {historicalDocument}=require('./historical-identity');
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {createHistoricalDiagnostics}=require('./historical-diagnostics');
@@ -21,7 +22,7 @@ function instant(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{
 function date(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw fail();}
 function provenance(v){exact(v,['fuente','referencia']);text(v.fuente,2,200);text(v.referencia,2,1000);}
 function amounts(v,{negative=false,max=MAX}={}){if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length<1||Object.keys(v).length>20)throw fail();for(const [code,n]of Object.entries(v)){currency(code);integer(n,{negative,zero:true,max});}return v;}
-function student(v){exact(v,['unidad','contratoCodigo','dni','grupoId','viajeId']);text(v.contratoCodigo,1,100);if(typeof v.dni!=='string'||!/^\d{7,8}$/.test(v.dni))throw fail();uuid(v.grupoId);uuid(v.viajeId);}
+function student(v,formato){exact(v,['unidad','contratoCodigo',...(formato===1?['dni']:['tipoDocumento','numeroDocumento']),'grupoId','viajeId']);text(v.contratoCodigo,1,100);if(!historicalDocument(v,formato))throw fail();uuid(v.grupoId);uuid(v.viajeId);}
 function tourism(v){exact(v,['unidad','paqueteId','paquete','cliente','tipoCobro']);if(v.paqueteId!==null)uuid(v.paqueteId);text(v.paquete,1,200);if(v.cliente!==null)text(v.cliente,1,120);if(!['sena','total'].includes(v.tipoCobro))throw fail();}
 function add(map,key,value){map.set(key,(map.get(key)||0n)+value);}
 function rows(map,fields){return [...map].map(([key,value])=>({...Object.fromEntries(JSON.parse(key).map((v,i)=>[fields[i],v])),centavos:String(value)})).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));}
@@ -29,7 +30,7 @@ function validateHistoricalCashSession(source){
  const diagnostic=createHistoricalDiagnostics('COPIA');let position={celda:'estructura',motivo:'validacion'};
  try{
   exact(source,['formato','procedencia','movimientosCompletos','sesion','movimientos','arqueo']);
-  if(source.formato!==1||source.movimientosCompletos!==true)throw fail();provenance(source.procedencia);
+  if(![1,2].includes(source.formato)||source.movimientosCompletos!==true)throw fail();provenance(source.procedencia);
   const s=source.sesion;exact(s,['clave','abiertaEn','abiertaPor','secuenciaApertura','cerradaEn','cerradaPor','secuenciaCierre','inicial','observacion']);
   text(s.clave,1,100);text(s.abiertaPor,2,120);text(s.cerradaPor,2,120);text(s.observacion,0,500);
   const opening={time:instant(s.abiertaEn),sequence:sequence(s.secuenciaApertura)},closing={time:instant(s.cerradaEn),sequence:sequence(s.secuenciaCierre)};if(compare(closing,opening)<=0||opening.sequence===closing.sequence)throw fail();amounts(s.inicial);
@@ -46,7 +47,7 @@ function validateHistoricalCashSession(source){
    if(m.tipo==='cobro'){
     date(m.fecha);
     if(!m.vinculo||!['estudiantil','turismo'].includes(m.vinculo.unidad)||!means.has(m.medio))throw fail();
-    if(m.vinculo.unidad==='estudiantil')student(m.vinculo);else tourism(m.vinculo);
+    if(m.vinculo.unidad==='estudiantil')student(m.vinculo,source.formato);else tourism(m.vinculo);
     text(m.concepto,1,200);text(m.referencia,0,120);const ars=integer(m.montoArsCentavos);
     if(m.conversion!==null){exact(m.conversion,['moneda','recibidoCentavos','cotizacionMicros']);currency(m.conversion.moneda);if(m.conversion.moneda==='ARS')throw fail();const received=integer(m.conversion.recibidoCentavos),rate=integer(m.conversion.cotizacionMicros,{max:RATE_MAX});if((received*rate+500000n)/1000000n!==ars)throw fail();}
    }else if(m.tipo==='egreso'){
