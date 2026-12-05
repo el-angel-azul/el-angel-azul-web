@@ -56,7 +56,7 @@ const {createAppServer,__test}=require('../../server');
   console.log('ok | La supervisión está limitada a Administración');
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.screenshot({path:'/private/tmp/eaa-mora-supervision-390.png',fullPage:true});
+  await page.screenshot({path:require('node:os').tmpdir()+'/eaa-mora-supervision-390.png',fullPage:true});
   assert.deepEqual(errors,[]);
   console.log('ok | Diagnóstico legible en móvil, sin desbordamiento ni errores de página');
  }finally{accounts.observeDelinquency=original;if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));await pool.close();}

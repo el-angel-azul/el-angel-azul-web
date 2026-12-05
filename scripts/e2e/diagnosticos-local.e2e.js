@@ -33,7 +33,7 @@ const cases=[
     assert.doesNotMatch(JSON.stringify(report),/Dato privado|0099007|operador_historico|Operador reservado|Referencia secreta|Suscriptor ficticio/);
     assert.deepEqual(await save(success,'Descargar copia del ensayo',scenario.kind+'-despues.eaa-local.gz'),artifact);
     assert.deepEqual((await pool.query('select (select count(*)::int from eventos_administrativos) as eventos,(select count(*)::int from pagos_manuales) as pagos,(select count(*)::int from clientes_estudiantiles) as clientes')).rows[0],before);
-    for(const width of [1440,390]){await page.setViewportSize({width,height:1100});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await results.screenshot({path:'/private/tmp/eaa-etapa15-diagnostico-'+scenario.kind+'-'+width+'.png'});}
+    for(const width of [1440,390]){await page.setViewportSize({width,height:1100});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await results.screenshot({path:require('node:os').tmpdir()+'/eaa-etapa15-diagnostico-'+scenario.kind+'-'+width+'.png'});}
     assert.deepEqual(errors,[]);console.log('ok | '+scenario.kind+': diagnóstico por posición original, descarga sin datos privados y última copia conservada en escritorio y móvil');
    }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));db.__test.setPool(null);await pool.close();}
   }

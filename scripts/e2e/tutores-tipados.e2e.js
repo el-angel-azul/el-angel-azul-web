@@ -84,7 +84,7 @@ async function state(pool){return (await pool.query(`select (select count(*)::in
    assert.equal((await restored.pool.query('select estado_revision from fichas_tutor where id=$1',[row.id])).rows[0].estado_revision,'revisada');
   }
   const verified=await state(restored.pool);assert.equal(verified.vinculos,before.vinculos+4);assert.equal(verified.invitaciones,0);assert.equal(verified.sesiones,0);
-  await page.locator('.admin-tutor-table').screenshot({path:process.env.EAA_E2E_SCREENSHOT||'/private/tmp/eaa-tutores-tipados-ui.png'});
+  await page.locator('.admin-tutor-table').screenshot({path:process.env.EAA_E2E_SCREENSHOT||require('node:os').tmpdir()+'/eaa-tutores-tipados-ui.png'});
   console.log('ok | Revisión UI real: cuatro tipos/igual número muestran solo su candidato, label correcto y exigen verificación humana antes de vincular');
   // Una adhesión recibida aún no crea el pasajero: el estado debe ser verificable.
   const pendingTarget=(await restored.pool.query('select p.*,g.colegio_id,c.inscripcion_codigo from pasajeros p join grupos g on g.id=p.grupo_id join contratos c on c.id=p.contrato_id where p.id=$1',[source.passengers[0]])).rows[0];

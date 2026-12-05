@@ -52,7 +52,7 @@ const db=require('../../lib/db'),bundle=require('../helpers/local-bundle');
   assert.doesNotMatch(JSON.stringify([report,failure]),/00990070|12345678|familia@example|María|Referencia privada/);
   assert.deepEqual(await save(success,'Descargar copia del ensayo','conservada.eaa-local.gz'),last);
   assert.deepEqual(await state(pool),before);assert.equal(JSON.stringify(source),raw);assert.deepEqual(fs.readFileSync(backup),artifact);
-  for(const width of [1440,390]){await page.setViewportSize({width,height:1100});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.locator('[data-import-form]').screenshot({path:'/private/tmp/eaa-etapa16-tutores-'+width+'.png'});}
+  for(const width of [1440,390]){await page.setViewportSize({width,height:1100});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.locator('[data-import-form]').screenshot({path:require('node:os').tmpdir()+'/eaa-etapa16-tutores-'+width+'.png'});}
   assert.deepEqual(errors,[]);
   console.log('ok | Ensayo de tutor desde el menú descarga copia pendiente sin vínculos/acceso, coteja replay y conserva la última copia ante error; escritorio y móvil');
  }finally{await browser?.close();if(server?.listening)await new Promise(resolve=>server.close(resolve));db.__test.setPool(null);await pool.close();fs.rmSync(dir,{recursive:true,force:true});}

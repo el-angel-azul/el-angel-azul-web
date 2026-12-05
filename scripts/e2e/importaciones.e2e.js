@@ -124,7 +124,7 @@ const {createAppServer}=require('../../server');
       });
       assert.deepEqual(optInLayout,{sameLine:true,separated:true,inside:true});
       }
-      await page.screenshot({path:'/private/tmp/eaa-importaciones-panel-'+width+'.png',fullPage:true});
+      await page.screenshot({path:require('node:os').tmpdir()+'/eaa-importaciones-panel-'+width+'.png',fullPage:true});
     }
     const previousDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar copia del ensayo'}).click();
     const previousFile=path.join(directory,'ultimo-exitoso.tar.gz');await(await previousDownload).saveAs(previousFile);
