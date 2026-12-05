@@ -37,3 +37,14 @@ test('tipo inválido, ficha discordante y límite no crean números ni devuelven
  const big=payload();big.numeraciones.procedencia.referencia='x'.repeat(8*1024*1024);assert.equal((await request(endpoint,big)).status,413);
  assert.equal((await request(endpoint,{...payload(),crearPasajeros:true})).status,400);assert.deepEqual(await state(pool),before);
 });
+
+
+test('un conflicto tardío en la segunda entrada mantiene su posición y deja intactos los números anteriores',async()=>{
+ const {rows:[prior]}=await pool.query('select p.persona_id,pe.numero_documento as dni from pasajeros p join personas pe on pe.id=p.persona_id where p.id<>$1 limit 1',[fixture.passengerId]);
+ await pool.query('insert into clientes_estudiantiles(persona_id,numero) values($1,43002)',[prior.persona_id]);
+ try {
+  const before=await state(pool),input=payload(),second={...input.numeraciones.entradas[0],dni:prior.dni,numeroCliente:'43003'};delete second.individual;input.numeraciones.entradas.push(second);
+  const response=await request(endpoint,input);assert.equal(response.status,409);const data=await response.json();assert.equal(data.observaciones[0].hoja,'NUMERACIONES');assert.equal(data.observaciones[0].fila,2);assert.equal(data.observaciones[0].celda,'numeroCliente');
+  assert.equal(data.paqueteBase64,undefined);assert.doesNotMatch(JSON.stringify(data),/43002|43003|00990070|operador_historico|Referencia privada/);assert.deepEqual(await state(pool),before);
+ }finally{await pool.query('delete from clientes_estudiantiles where persona_id=$1',[prior.persona_id]);}
+});

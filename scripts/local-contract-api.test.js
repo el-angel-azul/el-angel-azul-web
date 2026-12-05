@@ -44,7 +44,7 @@ test('contrato explícito genera otra copia, planes y suscriptores sin inventar 
   }finally{db.__test.setPool(pool);}
  }finally{await restored.pool.close();}
  const retry=await request(endpoint,{...input,paqueteBase64});assert.equal(retry.status,200);assert.equal((await retry.json()).reaplicado,true);
- const changed=structuredClone(input);changed.contrato.condiciones+=' cambio';const conflict=await request(endpoint,{...changed,paqueteBase64});assert.equal(conflict.status,409);assert.equal((await conflict.json()).paqueteBase64,undefined);
+ const changed=structuredClone(input);changed.contrato.condiciones+=' cambio';const conflict=await request(endpoint,{...changed,paqueteBase64});assert.equal(conflict.status,409);const conflictData=await conflict.json();assert.equal(conflictData.paqueteBase64,undefined);assert.equal(conflictData.observaciones[0].celda,'replay');assert.equal(Object.hasOwn(conflictData.observaciones[0],'fila'),false);
  assert.deepEqual(await counts(pool),before);assert.deepEqual(storage.entries(),objects);assert.equal(JSON.stringify(input),raw);
 });
 test('datos incompletos, fuentes grandes y conflicto tardío rechazan sin artefacto ni cambios en el origen',async()=>{
@@ -56,4 +56,21 @@ test('datos incompletos, fuentes grandes y conflicto tardío rechazan sin artefa
  const detail=await response.json();assert.equal(detail.paqueteBase64,undefined);assert.equal(detail.copiaBase64,undefined);assert.doesNotMatch(JSON.stringify(detail),/99001101|Suscriptor ficticio|Referencia ficticia/);
  assert.equal((await request(endpoint,{...payload(),crearPasajeros:true})).status,400);
  assert.deepEqual(await counts(pool),before);
+});
+
+
+test('el diagnóstico HTTP conserva plan y cuota de origen sin filtrar los datos del archivo',async()=>{
+ const before=await counts(pool),input=payload();input.contrato.planes[1].cuotas[1].monto='Dato privado ficticio';
+ const response=await request(endpoint,input);assert.equal(response.status,409);const data=await response.json();
+ assert.equal(data.observaciones[0].hoja,'PLANES');assert.equal(data.observaciones[0].fila,2);assert.equal(data.observaciones[0].celda,'cuotas[1].monto');
+ assert.equal(data.paqueteBase64,undefined);assert.doesNotMatch(JSON.stringify(data),/Dato privado|Suscriptor ficticio|99001101|Referencia ficticia/);
+ const conflict=payload();conflict.contrato.codigo='70027';const existing=await request(endpoint,conflict);assert.equal(existing.status,409);const result=await existing.json();assert.equal(result.observaciones[0].hoja,'CONTRATO');assert.equal(result.observaciones[0].celda,'codigo');assert.equal(Object.hasOwn(result.observaciones[0],'fila'),false);
+ assert.deepEqual(await counts(pool),before);
+});
+
+
+test('un validador compartido sin código propio conserva posición segura y su respuesta HTTP previa',async()=>{
+ const before=await counts(pool),input=payload();input.contrato.suscriptores[1].email='Correo privado inválido';
+ const response=await request(endpoint,input);assert.equal(response.status,400);const data=await response.json();assert.match(data.error,/No pudimos completar el ensayo local/);
+ assert.equal(data.observaciones[0].hoja,'CONTRATO');assert.equal(data.observaciones[0].celda,'suscriptores');assert.doesNotMatch(JSON.stringify(data),/Correo privado|Suscriptor ficticio|99001102/);assert.equal(data.paqueteBase64,undefined);assert.deepEqual(await counts(pool),before);
 });

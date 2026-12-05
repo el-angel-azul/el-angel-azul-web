@@ -62,10 +62,10 @@ for(const format of ['pglite','eaa-local-bundle'])test('CLI real '+format+' cons
 
 test('fallo tardío, fuente modificada y destinos existentes no publican copia ni pisan entradas',async()=>{
  const late=structuredClone(source);late.movimientos.at(-1).monto='100';const file=store('fuente-tardia.json',Buffer.from(JSON.stringify(late)));const bytes=fs.readFileSync(file);
- const failure=execute('fallo-tardio',{file,backup:packaged});assert.equal(failure.status,1);assert.equal(failure.result.ok,false);assert.equal(fs.existsSync(failure.output),false);checkReport(failure);assert.deepEqual(fs.readFileSync(file),bytes);originalsUnchanged();
+ const failure=execute('fallo-tardio',{file,backup:packaged});assert.equal(failure.status,1);assert.equal(failure.result.ok,false);assert.equal(failure.result.observaciones[0].hoja,'MOVIMIENTOS');assert.equal(failure.result.observaciones[0].fila,4);assert.equal(fs.existsSync(failure.output),false);checkReport(failure);assert.deepEqual(fs.readFileSync(file),bytes);originalsUnchanged();
  const success=execute('base-para-conflicto');assert.equal(success.status,0,success.stdout);
  const changed=structuredClone(source);changed.revisiones[0].plan.nombre='Plan distinto documentado';const altered=store('fuente-distinta.json',Buffer.from(JSON.stringify(changed)));
- const conflict=execute('lote-modificado',{file:altered,backup:success.output});assert.equal(conflict.status,1);assert.equal(fs.existsSync(conflict.output),false);checkReport(conflict);
+ const conflict=execute('lote-modificado',{file:altered,backup:success.output});assert.equal(conflict.status,1);assert.equal(conflict.result.observaciones[0].celda,'replay');assert.equal(Object.hasOwn(conflict.result.observaciones[0],'fila'),false);assert.equal(fs.existsSync(conflict.output),false);checkReport(conflict);
  const collision=execute('sin-sobrescritura',{output:sourceFile});assert.equal(collision.status,1);assert.deepEqual(fs.readFileSync(sourceFile),sourceBytes);originalsUnchanged();
  const failedPublish=execute('publicacion-revertida',{report:path.join(dir,'directorio-ausente','informe.json')});assert.equal(failedPublish.status,1);assert.equal(fs.existsSync(failedPublish.output),false);assert.equal(failedPublish.result.informe_guardado,false);
  const preexisting=store('destino-existente.gz',Buffer.from('Resultado anterior ficticio'));
@@ -84,4 +84,13 @@ test('rechaza UTF8/JSON inválidos, límites, archivos remotos o no-PGlite, refe
  try{await altered.query('drop trigger pasajero_cuenta_vinculos on pasajeros');bad=store('esquema-incompatible.tar.gz',Buffer.from(await(await altered.copiaLocal()).arrayBuffer()));}finally{await altered.close();}
  const mismatch=execute('esquema-rechazado',{backup:bad});assert.equal(mismatch.status,1);assert.match(mismatch.result.motivo,/esquema actual/);assert.equal(fs.existsSync(mismatch.output),false);
  originalsUnchanged();
+});
+
+
+test('el informe CLI señala fila y campo JSON sin exponer el valor inválido ni modificar los archivos',()=>{
+ const changed=structuredClone(source);changed.revisiones[1].plan.cuotas[1].monto='Valor privado ficticio del campo';
+ const file=store('diagnostico-cuota.json',Buffer.from(JSON.stringify(changed)));const before=fs.readFileSync(file);
+ const run=execute('diagnostico-cuota',{file,backup:packaged});assert.equal(run.status,1);assert.equal(run.result.ok,false);
+ assert.equal(run.result.observaciones[0].hoja,'REVISIONES');assert.equal(run.result.observaciones[0].fila,2);assert.equal(run.result.observaciones[0].celda,'plan.cuotas[1].monto');
+ assert.doesNotMatch(run.stdout,/Valor privado ficticio|sha256|base64/);assert.equal(fs.existsSync(run.output),false);checkReport(run);assert.deepEqual(fs.readFileSync(file),before);originalsUnchanged();
 });

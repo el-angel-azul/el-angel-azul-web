@@ -92,3 +92,9 @@ test('la API conserva una acreditación original entre revisiones sin tocar Caja
  const changed=structuredClone(input);changed.historia.movimientos.at(-1).monto='40.01';assert.equal((await request(endpoint,{...changed,paqueteBase64})).status,409);
  assert.deepEqual(await counts(pool),before);assert.equal((await pool.query('select count(*)::int as n from conciliaciones_transferencia')).rows[0].n,0);assert.equal(JSON.stringify(input),raw);
 });
+
+
+test('un movimiento reordenado por fecha conserva la fila original en el diagnóstico HTTP',async()=>{
+ const before=await counts(pool),input=payload();const invalid=input.historia.movimientos[3];invalid.monto='100';input.historia.movimientos=[invalid,...input.historia.movimientos.slice(0,3)];
+ const response=await request(endpoint,input);assert.equal(response.status,409);const data=await response.json();assert.equal(data.observaciones[0].hoja,'MOVIMIENTOS');assert.equal(data.observaciones[0].fila,1);assert.equal(data.observaciones[0].celda,'registro');assert.equal(data.paqueteBase64,undefined);assert.doesNotMatch(JSON.stringify(data),/00990070|Operador reservado|Referencia secreta|autorizacion-documentada/);assert.deepEqual(await counts(pool),before);
+});

@@ -68,7 +68,9 @@ async function main(argv=process.argv.slice(2)) {
  try{options=argumentsFor(argv);result=await runLocalRevisions(options);}
  catch(error){
   const known=['EAA_HISTORICAL_REVISIONS','EAA_HISTORICAL_REVISIONS_CLI','EAA_HISTORICAL_IMPORT','EAA_LOCAL_SCHEMA','EAA_LOCAL_BUNDLE'].includes(error.code);
-  result={ok:false,estado:'error',motivo:known?error.message:'No se pudo completar la reconstrucción local. Revisá la fuente, la copia y los destinos nuevos.'};
+  const observations=error.code==='EAA_HISTORICAL_REVISIONS'?require('./helpers/historical-diagnostics').safeHistoricalObservations(error.observaciones):[];
+  result={ok:false,estado:'error',motivo:known?error.message:'No se pudo completar la reconstrucción local. Revisá la fuente, la copia y los destinos nuevos.',
+   ...(observations.length?{observaciones:observations}:{})};
  }
  if(!result.ok){result=persistFailure(result,options);process.exitCode=1;}
  process.stdout.write(JSON.stringify(result,null,2)+'\n');

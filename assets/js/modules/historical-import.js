@@ -104,6 +104,7 @@ export async function mountHistoricalImport(root) {
       </div><p data-import-source-help>Podés elegir un Excel o los cuatro CSV de la plantilla. Cada archivo admite hasta 8 MiB y la copia hasta 16 MiB.</p>
       <p>Si dejás la copia vacía, se toma una instantánea de la demo local. Para reintentar, elegí la copia descargada y conservá el lote y el archivo de origen.</p>
       ${config.paqueteCompleto?'<p>El paquete .eaa-local.gz conserva la base y sus documentos compatibles. Podés restaurarlo en otra sesión local sin sembrar datos. Una base .tar.gz sola no reconstruye archivos privados ausentes. Para una firma externa hace falta su archivo PNG compatible en la copia. Los documentos antiguos sin metadatos completos requieren revisión.</p>':''}
+      <p data-import-json-diagnostic-help hidden>En el diagnóstico JSON, la fila indica la posición del registro en su sección original, empezando desde 1. No es la línea del archivo, un DNI ni un número de cuota. Los índices entre corchetes empiezan desde 0. Si no aparece una fila, revisá el lote o la copia completos.</p>
       <div data-import-legacy><p>El contrato, grupo y viaje deben existir. Por defecto, el plan asignado y su calendario deben coincidir con la planilla.</p>
       <label class="admin-import-optin"><input name="crearPasajeros" type="checkbox"><span>Crear pasajeros faltantes solo en la copia del ensayo</span></label>
       <p>Dejalo desmarcado para exigir pasajeros existentes. Para crear uno, completá nombre, estado activo, plan_id y pasajero_numeracion = sin_numeracion en la plantilla. El apellido se conserva tal como lo informás. No se generan números comerciales ni se modifican identidades existentes.</p>
@@ -151,6 +152,7 @@ export async function mountHistoricalImport(root) {
     root.querySelector('[data-import-source-label]').textContent=kind==='numeraciones'?'Numeraciones históricas JSON':kind==='contrato'?'Contrato histórico JSON':json?'Historia de revisiones JSON':'Planilla histórica';
     sourceHelp.textContent=json?'Elegí un archivo JSON UTF-8 de hasta 8 MiB. La copia opcional admite hasta 16 MiB.':defaultHelp;
     root.querySelector('[data-import-legacy]').hidden=json;
+    root.querySelector('[data-import-json-diagnostic-help]').hidden=!json;
     root.querySelector('[data-import-revisions-help]').hidden=kind!=='revisiones';
     root.querySelector('[data-import-contract-help]').hidden=kind!=='contrato';
     root.querySelector('[data-import-identifiers-help]').hidden=kind!=='numeraciones';
