@@ -51,6 +51,10 @@ const {createAppServer}=require('../../server');
     await page.getByRole('button',{name:'Editar cuenta agente1',exact:true}).click();
     await form.getByRole('checkbox',{name:'Cuenta habilitada'}).check();
     await form.getByRole('button',{name:'Guardar cuenta',exact:true}).click();
+    // El mensaje de la primera edición puede seguir visible mientras se guarda esta.
+    // Esperar el estado actualizado antes de intentar el nuevo ingreso.
+    await accounts.getByRole('row').filter({hasText:'agente1'})
+      .getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
     await page.getByText('Cuenta guardada. Se cerraron sus sesiones anteriores.',{exact:true}).waitFor();
     assert.equal((await (await agent.request.get(origin+'/api/admin/me')).json()).authenticated,false);
     await login(agent,'agente1');
