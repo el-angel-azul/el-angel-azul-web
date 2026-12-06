@@ -136,6 +136,8 @@ body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="sea
 .attention [data-group-contract] > label { max-width:260px; }
 .attention [data-group-contract] > button { justify-self:start; }
 @media(max-width:600px) { .attention [data-group-contract] fieldset { grid-template-columns:1fr; } }
+/* En 320 px las tablas cortas solo entran con menos relleno lateral. */
+@media (max-width:360px) { .attention .at-table-scroll table:not(:has(thead th:nth-child(5))) :is(th,td) { padding-inline:4px; } }
 
 @media print {
  body:has([data-chequera]) { background:white; }

@@ -498,7 +498,7 @@ async function seed(context){
   assert.ok(annulled.includes('"Anulación ficticia de revisión"'));
   await page.getByText('Los cobros anulados conservan el importe original',{exact:false}).waitFor();
  });
- for(const width of [390])await caso(`${width}px: la cuenta grupal se usa con el pulgar sin tablas cortadas`,async()=>{
+ for(const width of [390,320])await caso(`${width}px: la cuenta grupal se usa con el pulgar sin tablas cortadas`,async()=>{
   await page.setViewportSize({width,height:844});
   try {
    const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
