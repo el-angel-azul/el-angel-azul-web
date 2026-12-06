@@ -148,3 +148,11 @@ test("la edad mínima se calcula con la fecha de Argentina, no UTC", () => {
   const ok = v.validarFichaPax({ pasajeroNacimiento: "2021-09-14" }, { hoy });
   assert.equal(ok.errores.pasajeroNacimiento, undefined);
 });
+
+test("referencia de ficha: 8 caracteres en mayúscula tomados del id, vacía si el id no sirve", () => {
+  assert.equal(v.referenciaFicha("3f1c2a8e-5b6d-4c7e-8f9a-0b1c2d3e4f5a"), "3F1C2A8E");
+  assert.equal(v.referenciaFicha("  3F1C2A8E5B6D4C7E8F9A0B1C2D3E4F5A "), "3F1C2A8E");
+  assert.equal(v.referenciaFicha(""), "");
+  assert.equal(v.referenciaFicha("no-es-un-uuid"), "");
+  assert.equal(v.referenciaFicha(null), "");
+});

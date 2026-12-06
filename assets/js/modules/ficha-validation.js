@@ -57,6 +57,12 @@
   const digitos = (valor) => String(valor ?? "").replace(/\D+/g, "");
   const aceptado = (valor) => valor === true || String(valor ?? "").trim().toLowerCase() === "true" || valor === "si";
 
+  // Número corto para que la familia cite su ficha: el comienzo del id, en mayúscula.
+  function referenciaFicha(id) {
+    const hex = String(id ?? "").trim().replace(/-/g, "").toUpperCase();
+    return /^[0-9A-F]{32}$/.test(hex) ? hex.slice(0, 8) : "";
+  }
+
   function cuilValido(valor, dni) {
     const d = digitos(valor);
     if (d.length !== 11 || !["20", "23", "24", "27"].includes(d.slice(0, 2))) return false;
@@ -261,6 +267,6 @@
 
   return {
     PROVINCIAS, TIPOS_DOCUMENTO, SEXOS, PARENTESCOS, NIVELES, GRADOS, ETIQUETAS,
-    cuilValido, sugerenciaEmail, validarFichaPax, validarFichaTutor
+    cuilValido, sugerenciaEmail, referenciaFicha, validarFichaPax, validarFichaTutor
   };
 });
