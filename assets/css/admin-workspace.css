@@ -1202,3 +1202,7 @@ body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-mat
 body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-matrix] tbody th {
   min-width: 220px;
 }
+/* Celular: los desplegables del contenido se abren con el pulgar (44 px de alto como mínimo). */
+@media (max-width: 600px) {
+  body[data-app-entry="admin"] #admin-content summary { min-height: 44px; align-content: center; box-sizing: border-box; }
+}
