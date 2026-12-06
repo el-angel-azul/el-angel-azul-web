@@ -498,6 +498,31 @@ async function seed(context){
   assert.ok(annulled.includes('"Anulación ficticia de revisión"'));
   await page.getByText('Los cobros anulados conservan el importe original',{exact:false}).waitFor();
  });
+ for(const width of [390])await caso(`${width}px: la cuenta grupal se usa con el pulgar sin tablas cortadas`,async()=>{
+  await page.setViewportSize({width,height:844});
+  try {
+   const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
+   await page.goto(base+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+passenger.id);
+   await page.getByRole('link',{name:'Consultar cuenta grupal',exact:true}).click();
+   await page.getByRole('heading',{name:'Cuenta grupal · CUENTAS-UI-001'}).waitFor();
+   const geometry=await page.locator('main').evaluate(root=>{
+    root.querySelectorAll('details').forEach(node=>{if(!node.closest('nav'))node.open=true;});
+    const size=node=>node.getBoundingClientRect();
+    const visible=node=>node.getClientRects().length>0&&!node.closest('nav');
+    return {
+     pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
+     narrowTables:[...root.querySelectorAll('.at-table-scroll')].filter(node=>node.querySelectorAll('thead th').length<=4&&node.scrollWidth>node.clientWidth+1)
+      .map(node=>node.getAttribute('aria-label')),
+     smallSummaries:[...root.querySelectorAll('summary')].filter(node=>visible(node)&&size(node).height<43.5).map(node=>node.textContent.trim()),
+     smallCheckLabels:[...root.querySelectorAll('label:has(input[type=checkbox])')].filter(node=>visible(node)&&size(node).height<43.5).map(node=>node.textContent.trim())
+    };
+   });
+   assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));
+   assert.deepEqual(geometry.narrowTables,[],JSON.stringify(geometry));
+   assert.deepEqual(geometry.smallSummaries,[],JSON.stringify(geometry));
+   assert.deepEqual(geometry.smallCheckLabels,[],JSON.stringify(geometry));
+  } finally {await page.setViewportSize({width:1440,height:960});}
+ });
  await caso('El detalle de anulaciones distingue una corrección de caja cerrada',async()=>{
   const cash=require('../../lib/cash-register');
   const ledger=require('../../lib/payments-ledger');

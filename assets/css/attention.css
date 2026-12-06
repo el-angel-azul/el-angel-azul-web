@@ -121,6 +121,12 @@ body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="sea
  .attention .at-tabs a { padding:10px 12px; font-size:12px; }
  .attention .at-table-scroll table { min-width:640px; }
  .attention .at-review .at-table-scroll table { min-width:340px; }
+ /* Las tablas cortas (hasta 4 columnas) entran en el ancho del celular sin desplazarse. */
+ .attention .at-table-scroll table:not(:has(thead th:nth-child(5))) { min-width:0; }
+ .attention .at-table-scroll table:not(:has(thead th:nth-child(5))) :is(th,td) { white-space:normal; padding-inline:12px; }
+ /* Áreas táctiles de 44 px para abrir secciones y marcar casillas con el pulgar. */
+ .attention summary { min-height:44px; padding:10px 0; box-sizing:border-box; }
+ .attention label:has(> input[type="checkbox"]) { display:flex; align-items:center; gap:8px; min-height:44px; }
  .attention .at-contract { align-items:flex-start; flex-direction:column; gap:16px; }
 }
 
