@@ -112,6 +112,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
     <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
     <section class="attention"><div class="at-content">
+      ${tourism?'<h1>Caja de Turismo</h1>':''}
       ${params.get('seccion')==='cobranzas'&&!tourism?'<h1>Cobranzas estudiantiles</h1>':''}
       ${params.get('seccion')==='rehabilitaciones'&&!tourism?'<h1>Reincorporaciones</h1><p>Buscá al pasajero y revisá sus cuotas vencidas. Caja puede rehabilitarlo cuando el saldo vencido esté regularizado.</p>':''}<div data-cash-desk class="at-section"></div>
       <section data-cash-client class="at-section"><p role="alert"></p></section></div></section>`);
