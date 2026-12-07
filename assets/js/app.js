@@ -9685,7 +9685,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261205-entrega19");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=inicio-pulido");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
