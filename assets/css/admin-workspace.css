@@ -126,6 +126,18 @@ body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-
 body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-rechazar], .admin-action-danger):not(:disabled):hover { background: #fff1f3; border-color: var(--admin-danger); }
 body[data-app-entry="admin"] .admin-layout button:disabled { background: #edf0f4; border-color: var(--admin-line); color: #526575; cursor: not-allowed; opacity: 1; transform: none; }
 body[data-app-entry="admin"] .admin-layout :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; box-shadow: none; }
+/* Superficies del navegador con la paleta del panel: selección, cursor de texto, casillas y cifras en tablas. */
+body[data-app-entry="admin"] ::selection { background: #cfe0f4; color: var(--admin-text); }
+body[data-app-entry="admin"] .admin-layout :is(input, textarea) { caret-color: var(--admin-accent); }
+body[data-app-entry="admin"] .admin-layout :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--admin-accent); }
+body[data-app-entry="admin"] #admin-content :is(td, th) { font-variant-numeric: tabular-nums; }
+/* Desplegables del contenido: flecha dibujada que gira al abrir, en lugar del triángulo del navegador. */
+body[data-app-entry="admin"] #admin-content details > summary { list-style: none; cursor: pointer; }
+body[data-app-entry="admin"] #admin-content details > summary::-webkit-details-marker { display: none; }
+body[data-app-entry="admin"] #admin-content details > summary::before { content: ""; display: inline-block; flex: none; width: .45em; height: .45em; margin: 0 .7em .12em .15em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--admin-button-motion); vertical-align: middle; }
+body[data-app-entry="admin"] #admin-content details[open] > summary::before { transform: rotate(45deg); }
+body[data-app-entry="admin"] #admin-content details > summary:hover { color: var(--admin-accent-hover); }
+@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] #admin-content details > summary::before { transition: none; } }
 body[data-app-entry="admin"] .admin-shell-session button { min-height: 44px; background: transparent; color: white; border-color: #8caac8; }
 body[data-app-entry="admin"] .admin-shell-session button:hover { background: #174d8b; border-color: white; }
 body[data-app-entry="admin"] .admin-layout :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
