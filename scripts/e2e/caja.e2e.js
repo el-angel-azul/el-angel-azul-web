@@ -683,6 +683,8 @@ async function run() {
     const tourismPage=await context.newPage();
     await tourismPage.goto(origin+'/admin/#/admin/caja?unidad=turismo');
     const pendingTourism=tourismPage.locator('[data-tourism-payment]');
+    await tourismPage.locator('main h1',{hasText:'Caja de Turismo'}).waitFor();
+    assert.equal(await tourismPage.locator('main h1').count(),1,'Caja de Turismo tiene un solo h1');
     await pendingTourism.locator('[name=paqueteId]').selectOption(catalogPackage.id);
     await pendingTourism.getByLabel('Importe recibido').fill('2,34');
     await pendingTourism.getByLabel('Medio de pago').selectOption('efectivo');
