@@ -4716,7 +4716,6 @@
         const needle = normalizeFichaSearchText(search);
         if (!needle) return true;
         return [
-          ficha.id,
           ficha.pasajeroNombre,
           ficha.pasajeroApellido,
           ficha.pasajeroNumeroDocumento,
@@ -4726,7 +4725,8 @@
           ficha.responsableCelular,
           ficha.colegio
         ].some((value) => normalizeFichaSearchText(value).includes(needle))
-          // El número que ve la familia al enviar: se busca completo, no por pedazos.
+          // El id (lo usa Atención cuando no hay documento) y el número que ve la familia se buscan completos, no por pedazos.
+          || normalizeFichaSearchText(ficha.id) === needle
           || window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id).toLowerCase() === needle.replace(/\s+/g, "");
       }
 

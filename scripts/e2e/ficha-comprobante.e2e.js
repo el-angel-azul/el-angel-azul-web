@@ -53,12 +53,19 @@ async function caso(nombre, run) {
     await page.goto(`${base}/admin/#/admin/fichas`);
     const filas = (nombre) => page.locator("tr", { hasText: nombre });
 
+    // waitForFunction usa eval y la CSP del panel lo bloquea: se consulta con evaluate.
+    const sinFila = async (texto) => {
+      for (let intentos = 0; await page.evaluate((t) => [...document.querySelectorAll("tr")].some((tr) => tr.textContent.includes(t)), texto); intentos++) {
+        assert.ok(intentos < 80, `La fila «${texto}» sigue en la tabla`);
+        await page.waitForTimeout(100);
+      }
+    };
     await caso("Buscar por el número de ficha deja solo esa ficha", async () => {
       await filas("Lucía").first().waitFor();
       await filas("Otra").first().waitFor();
       await page.locator("[data-admin-fichas-search]").fill(primera.referencia.toLowerCase());
       await filas("Lucía").first().waitFor();
-      await page.waitForFunction(() => ![...document.querySelectorAll("tr")].some((tr) => tr.textContent.includes("Otra")));
+      await sinFila("Otra");
     });
     await caso("El detalle de la ficha muestra el número de ficha", async () => {
       await filas("Lucía").locator("[data-ficha-select]").click();
@@ -67,8 +74,11 @@ async function caso(nombre, run) {
       assert.match(await dato.first().textContent(), new RegExp(primera.referencia));
     });
     await caso("Un pedazo del número no trae fichas de más", async () => {
+      // El detalle es un diálogo que tapa la lista: se cierra antes de volver a buscar.
+      await page.locator("[data-ficha-cerrar]").click();
+      await page.locator("[data-admin-fichas-detail]").waitFor({ state: "hidden" });
       await page.locator("[data-admin-fichas-search]").fill(primera.referencia.slice(0, 4));
-      await page.waitForFunction(() => ![...document.querySelectorAll("tr")].some((tr) => tr.textContent.includes("Lucía")));
+      await sinFila("Lucía");
     });
     assert.deepEqual(errores, []);
   } finally {
