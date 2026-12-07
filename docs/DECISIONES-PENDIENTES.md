@@ -33,6 +33,28 @@ Para el cierre operativo nuevo quedan por confirmar la delegación a
 Operaciones y las condiciones de una eventual reapertura. Cerrar un viaje
 no liquida saldos ni corrige documentación de manera automática.
 
+## Respuestas del dueño (2026-12-07)
+
+| Tema | Decisión | Requisitos que destraba |
+|---|---|---|
+| Liberados | El umbral (uno cada N pasajeros) lo define cada contrato grupal. | M-06, M-11 |
+| Bajas y devoluciones | La retención de la seña o del anticipo y desde cuándo aplica los define la cláusula de cada contrato. | L-04, L-07, L-09 |
+| Cargos, bonificaciones y ajustes | Solo el perfil Administrador los autoriza, con motivo y auditoría. | H-03, H-06, H-09, H-10 |
+| Refinanciación | Se define por colegio: cada contrato indica si admite refinanciación y en qué condiciones. | K |
+| Roles internos | Hugo, Elena, Fernando, Guille y Mano tienen acceso total con el perfil Administrador. No hacen falta perfiles separados de Gerencia ni de Contabilidad. | A-06, A-09 |
+| Históricos | El dueño entrega los Excel originales en la próxima reunión. | D-04, Q |
+
+Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan un valor general.
+
+## Preguntas para la próxima reunión
+
+1. **Segundo vencimiento.** Si la familia paga después del primer vencimiento, ¿la diferencia es un importe fijo, un porcentaje de la cuota, ninguna, o la elige cada contrato?
+2. **Pagos parciales y adelantados.** ¿La familia puede pagar menos que una cuota o adelantar cuotas futuras? ¿Lo decide cada plan?
+3. **Reapertura de Caja.** Si un turno ya cerró y hay que corregir, ¿quién lo reabre: solo Administrador, Caja con autorización, o nunca se reabre y se corrige en el turno siguiente?
+4. **Turismo tradicional.** ¿Alcanza con la venta presencial registrada en Caja o se suman módulos de reservas con cupos, operaciones y proveedores?
+5. **Cancelación de un viaje completo.** ¿Quién registra la decisión y qué pasa con adhesiones, cuotas, cobros y devoluciones del grupo?
+6. **Excel históricos.** Traer contratos, padrones, cuentas y pagos originales.
+
 ## Requisitos sin implementar
 
 | Matriz | Confirmación necesaria | Evidencia funcional requerida |
