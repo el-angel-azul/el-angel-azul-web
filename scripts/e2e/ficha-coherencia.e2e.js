@@ -54,6 +54,9 @@ async function caso(nombre, run) {
     const errores = []; page.on("pageerror", (e) => errores.push(e.message));
     await page.goto(`${base}/admin/#/admin/fichas`);
     const validacion = async (nombre) => {
+      // El detalle de la ficha es un diálogo que tapa la tabla: se cierra antes de abrir otra.
+      const cerrar = page.locator("[data-ficha-cerrar]");
+      if (await cerrar.isVisible()) { await cerrar.click(); await cerrar.waitFor({ state: "hidden" }); }
       await page.locator("tr", { hasText: nombre }).locator("[data-ficha-select]").click();
       return page.locator('[aria-label="Resultado de validación"]');
     };
