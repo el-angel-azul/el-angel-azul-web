@@ -844,6 +844,28 @@ async function capture(page,name) {
     assert.equal(denied.status(),403);
     await agent.close();
   });
+  await caso('Móvil: los desplegables del panel miden al menos 44 px de alto',async()=>{
+    await page.setViewportSize({width:390,height:844});
+    try {
+      const small=[];
+      for (const route of ['#/admin/pagos','#/admin/configuracion?vista=perfiles']) {
+        await page.goto(base+'/admin/'+route);
+        await page.waitForLoadState('networkidle');
+        // waitForFunction usa eval y la CSP del panel lo bloquea: se consulta con evaluate.
+        for (let tries=0; !(await page.evaluate(()=>[...document.querySelectorAll('#admin-content summary')].some(node=>node.getClientRects().length))); tries++) {
+          assert.ok(tries<80,'No cargaron los desplegables de '+route);
+          await page.waitForTimeout(100);
+        }
+        small.push(...await page.locator('main').evaluate((root,route)=>[...root.querySelectorAll('summary')]
+          .filter(node=>!node.closest('nav')&&node.getClientRects().length&&node.getBoundingClientRect().height<43.5)
+          .map(node=>route+' · '+node.textContent.trim().slice(0,40)),route));
+      }
+      assert.deepEqual(small,[]);
+    } finally {
+      await page.setViewportSize({width:1440,height:900});
+    }
+  });
+
   assert.deepEqual(errors,[],'Errores de JavaScript');
   const failures=results.filter(r=>r[0]==='FALLA').length;
   console.log(`${results.length-failures}/${results.length} aprobados; solo PGlite.`);
