@@ -41,7 +41,8 @@ no liquida saldos ni corrige documentación de manera automática.
 | Bajas y devoluciones | La retención de la seña o del anticipo y desde cuándo aplica los define la cláusula de cada contrato. | L-04, L-07, L-09 |
 | Cargos, bonificaciones y ajustes | Solo el perfil Administrador los autoriza, con motivo y auditoría. | H-03, H-06, H-09, H-10 |
 | Refinanciación | Se define por colegio: cada contrato indica si admite refinanciación y en qué condiciones. | K |
-| Roles internos | Hugo, Elena, Fernando, Guille y Mano tienen acceso total con el perfil Administrador. No hacen falta perfiles separados de Gerencia ni de Contabilidad. | A-06, A-09 |
+| Roles internos | Los perfiles se arman con cuentas nominales. Hugo, Elena, Fernando, Guille y Mano tienen acceso total con el perfil Administrador. No hacen falta perfiles separados de Gerencia ni de Contabilidad. | A-06, A-09 |
+| Panel de Hugo | Hugo es el rango más alto. Su panel suma una sección propia para la caja que hoy lleva en Excel, de modo que el sistema le cierre sus números. La lógica se arma a partir de sus planillas; no se implementa antes de recibirlas. | A-06, P |
 | Históricos | El dueño entrega los Excel originales en la próxima reunión. | D-04, Q |
 
 Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan un valor general.
@@ -54,6 +55,7 @@ Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan 
 4. **Turismo tradicional.** ¿Alcanza con la venta presencial registrada en Caja o se suman módulos de reservas con cupos, operaciones y proveedores?
 5. **Cancelación de un viaje completo.** ¿Quién registra la decisión y qué pasa con adhesiones, cuotas, cobros y devoluciones del grupo?
 6. **Excel históricos.** Traer contratos, padrones, cuentas y pagos originales.
+7. **Excel de Hugo.** Traer las planillas con las que Hugo lleva su caja, para relevar qué cuentas, columnas y cálculos usa y cómo cierra sus números.
 
 ## Requisitos sin implementar
 
