@@ -82,6 +82,37 @@ test("edades: pasajero 5–25 y tutor mayor de edad", () => {
   assert.ok(v.validarFichaPax(fichaValida({ pasajeroNacimiento: "2009-02-30" }), { hoy: HOY }).errores.pasajeroNacimiento);
 });
 
+test("pasajero y tutor no pueden tener el mismo documento", () => {
+  const igual = v.validarFichaPax(fichaValida({ pasajeroNumeroDocumento: "12.345.678" }), { hoy: HOY });
+  assert.equal(igual.ok, false);
+  assert.match(igual.errores.responsableNumeroDocumento, /mismo documento/i);
+  assert.equal(igual.errores.pasajeroNumeroDocumento, undefined);
+  const otroTipo = v.validarFichaPax(fichaValida({ pasajeroNumeroDocumento: "12345678", responsableTipoDocumento: "LC" }), { hoy: HOY });
+  assert.equal(otroTipo.errores.responsableNumeroDocumento, undefined);
+  assert.equal(v.validarFichaPax(fichaValida(), { hoy: HOY }).errores.responsableNumeroDocumento, undefined);
+});
+
+test("edad que no corresponde al curso avisa pero no bloquea", () => {
+  const chico = v.validarFichaPax(fichaValida({ pasajeroNacimiento: "2018-03-14" }), { hoy: HOY });
+  assert.equal(chico.ok, true);
+  assert.match(chico.sugerencias.pasajeroNacimiento, /8 años.*5° de secundaria/);
+  const grande = v.validarFichaPax(fichaValida({ nivel: "Primaria", grado: "7°" }), { hoy: HOY });
+  assert.equal(grande.ok, true);
+  assert.match(grande.sugerencias.pasajeroNacimiento, /17 años.*7° de primaria/);
+});
+
+test("edad esperada para el curso o con uno o dos años de desfasaje no avisa", () => {
+  assert.equal(v.validarFichaPax(fichaValida(), { hoy: HOY }).sugerencias.pasajeroNacimiento, undefined);
+  assert.equal(v.validarFichaPax(fichaValida({ pasajeroNacimiento: "2007-03-14" }), { hoy: HOY }).sugerencias.pasajeroNacimiento, undefined);
+  assert.equal(v.validarFichaPax(fichaValida({ nivel: "Primaria", grado: "1°", pasajeroNacimiento: "2020-03-14" }), { hoy: HOY }).sugerencias.pasajeroNacimiento, undefined);
+});
+
+test("el aviso de edad no tapa el error de una fecha inválida", () => {
+  const r = v.validarFichaPax(fichaValida({ pasajeroNacimiento: "1990-01-01" }), { hoy: HOY });
+  assert.ok(r.errores.pasajeroNacimiento);
+  assert.equal(r.sugerencias.pasajeroNacimiento, undefined);
+});
+
 test("nombres admiten tildes, ñ y apóstrofo, pero no números", () => {
   assert.equal(v.validarFichaPax(fichaValida({ pasajeroApellido: "O'Higgins Muñoz" }), { hoy: HOY }).ok, true);
   assert.ok(v.validarFichaPax(fichaValida({ pasajeroNombre: "Juan2" }), { hoy: HOY }).errores.pasajeroNombre);
@@ -147,4 +178,12 @@ test("la edad mínima se calcula con la fecha de Argentina, no UTC", () => {
   assert.ok(r.errores.pasajeroNacimiento);
   const ok = v.validarFichaPax({ pasajeroNacimiento: "2021-09-14" }, { hoy });
   assert.equal(ok.errores.pasajeroNacimiento, undefined);
+});
+
+test("referencia de ficha: 8 caracteres en mayúscula tomados del id, vacía si el id no sirve", () => {
+  assert.equal(v.referenciaFicha("3f1c2a8e-5b6d-4c7e-8f9a-0b1c2d3e4f5a"), "3F1C2A8E");
+  assert.equal(v.referenciaFicha("  3F1C2A8E5B6D4C7E8F9A0B1C2D3E4F5A "), "3F1C2A8E");
+  assert.equal(v.referenciaFicha(""), "");
+  assert.equal(v.referenciaFicha("no-es-un-uuid"), "");
+  assert.equal(v.referenciaFicha(null), "");
 });

@@ -1243,6 +1243,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   json(res, 201, {
     ok: true,
     id: guardada.id,
+    referencia: fichaValidation.referenciaFicha(guardada.id),
     emailDestino: email.enmascararEmail(validacion.datos.responsableEmail),
     emailEstado: email.correoConfigurado() ? "pendiente" : "sin_configurar"
   });
@@ -2348,6 +2349,9 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname.startsWith("/api/admin/")) return await handleAdminAuth(req, res, url);
       if (url.pathname === "/api/public/colegios" && req.method === "GET") {
         return json(res, 200, { ok: true, colegios: await db.listColegiosPublicos() });
+      }
+      if (url.pathname === "/api/public/viajes" && req.method === "GET") {
+        return json(res, 200, { ok: true, viajes: await db.listViajesInscripcion() });
       }
       if (url.pathname === "/api/public/inscripcion-context" && req.method === "GET") {
         const params = url.searchParams;
