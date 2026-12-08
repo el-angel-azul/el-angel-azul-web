@@ -11,7 +11,13 @@ const { createAppServer } = require("../../server");
 const COLEGIO = "3f1c2a8e-5b6d-4c7e-8f9a-0b1c2d3e4f5a";
 const PLAN = "11111111-2222-4333-8444-555555555555";
 const guardadas = { pax: [], tutor: [] };
-const sim = { planes: [{ id: PLAN, nombre: "Plan 6 cuotas", cuotas: 6 }], contextoFalla: 0, insertFalla: false };
+const VIAJES = [
+  { nivel: "Primaria", destino: "Carlos Paz 2027" },
+  { nivel: "Secundaria", destino: "Bariloche 2027" },
+  { nivel: "Secundaria", destino: "Bariloche 2028" },
+  { nivel: "Secundaria", destino: "Camboriú 2028" }
+];
+const sim = { viajes: VIAJES, planes: [{ id: PLAN, nombre: "Plan 6 cuotas", cuotas: 6 }], contextoFalla: 0, insertFalla: false };
 db.contextoInscripcion = async () => {
   if (sim.contextoFalla > 0) { sim.contextoFalla -= 1; throw new Error("db caída"); }
   return { contrato: { codigo: "C-1" }, grupoId: null, planes: sim.planes };
@@ -25,6 +31,7 @@ db.insertFichaTutor = async (datos) => {
   guardadas.tutor.push(datos); return { id: String(guardadas.tutor.length) };
 };
 db.setFichaEmailResultado = async () => {};
+db.listViajesInscripcion = async () => { if (!sim.viajes) throw new Error("db caída"); return sim.viajes; };
 db.listColegiosPublicos = async () => [{ id: COLEGIO, nombre: "Escuela Normal N° 1", localidad: "Goya" }];
 
 const PAX_URL = (extra = "") => `/#/inscripcion/ficha-adhesion?nivel=Secundaria&destino=Bariloche&anio=2027&colegioId=${COLEGIO}&grado=5%C2%B0&division=B${extra}`;
@@ -93,6 +100,113 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
     await page.route("**/apis.datos.gob.ar/**", (route) => route.fulfill({ json: { localidades: [{ nombre: "Corrientes" }, { nombre: "Capital" }] } }));
     return page;
   };
+
+  const opciones = (page, campo) => page.locator(`[data-inscripcion-${campo}] option`).allTextContents();
+  const abrirSelector = async (page, query = "") => {
+    const lista = page.waitForResponse("**/api/public/viajes");
+    await page.goto(`${base}/#/inscripcion${query}`);
+    await lista;
+    if (!query) await page.locator("[data-inscripcion-tipo-pax]").click();
+  };
+
+  await caso("Viajes: el selector ofrece solo destinos y años habilitados", async () => {
+    const page = await nuevaPagina();
+    await abrirSelector(page);
+    assert.deepEqual(await opciones(page, "destino"), ["Bariloche", "Camboriú"]);
+    assert.deepEqual(await opciones(page, "anio"), ["2027", "2028"]);
+    await page.locator("[data-inscripcion-destino]").selectOption("Camboriú");
+    assert.deepEqual(await opciones(page, "anio"), ["2028"]);
+    await page.locator("[data-inscripcion-nivel]").selectOption("Primaria");
+    assert.deepEqual(await opciones(page, "destino"), ["Carlos Paz"]);
+    assert.deepEqual(await opciones(page, "anio"), ["2027"]);
+  });
+
+  await caso("Viajes: volver al selector conserva destino y año elegidos", async () => {
+    const page = await nuevaPagina();
+    await abrirSelector(page, "?nivel=Secundaria&destino=Bariloche&anio=2028&colegioTexto=Escuela%20X&grado=5%C2%B0&division=B");
+    assert.equal(await page.locator("[data-inscripcion-destino]").inputValue(), "Bariloche");
+    assert.equal(await page.locator("[data-inscripcion-anio]").inputValue(), "2028");
+  });
+
+  await caso("Viajes: conserva un viaje que no está entre las opciones de respaldo", async () => {
+    sim.viajes = [...VIAJES, { nivel: "Secundaria", destino: "Cataratas 2029" }];
+    try {
+      const page = await nuevaPagina();
+      await abrirSelector(page, "?nivel=Secundaria&destino=Cataratas&anio=2029&colegioTexto=Escuela%20X&grado=5%C2%B0&division=B");
+      await page.locator('[data-inscripcion-destino] option[value="Cataratas"]').waitFor({ state: "attached" });
+      assert.equal(await page.locator("[data-inscripcion-destino]").inputValue(), "Cataratas");
+      assert.equal(await page.locator("[data-inscripcion-anio]").inputValue(), "2029");
+    } finally { sim.viajes = VIAJES; }
+  });
+
+  await caso("Viajes: sin viajes habilitados avisa en el primer paso y no abre la ficha", async () => {
+    sim.viajes = [];
+    try {
+      const page = await nuevaPagina();
+      await abrirSelector(page);
+      const aviso = page.locator("[data-inscripcion-sin-viajes]");
+      await aviso.waitFor();
+      assert.match(await aviso.innerText(), /Todavía no hay viajes habilitados/);
+      assert.equal(await aviso.locator("a").count(), 1);
+      await page.locator("[data-inscripcion-colegio-no-esta]").check();
+      await page.locator("[data-inscripcion-colegio-texto]").fill("Escuela X");
+      await page.locator("[data-inscripcion-grado]").selectOption("5°");
+      await page.locator("[data-inscripcion-division]").fill("B");
+      await page.locator("[data-inscripcion-next]").click();
+      await page.locator("[data-inscripcion-error]:not([hidden])").waitFor();
+      assert.equal(new URL(page.url()).hash, "#/inscripcion");
+    } finally { sim.viajes = VIAJES; }
+  });
+
+  await caso("Viajes: si la lista falla, la familia puede continuar igual", async () => {
+    sim.viajes = null;
+    try {
+      const page = await nuevaPagina();
+      await abrirSelector(page);
+      assert.deepEqual(await opciones(page, "destino"), ["Bariloche", "Carlos Paz", "Camboriú"]);
+      assert.equal(await page.locator("[data-inscripcion-sin-viajes]").isVisible(), false);
+    } finally { sim.viajes = VIAJES; }
+  });
+
+  await caso("Borrador: sobrevive a cambiar de viaje y recargar, sin firma ni aceptación; se borra al enviar", async () => {
+    const page = await nuevaPagina();
+    const url = `${base}${PAX_URL("&colegioNombre=Escuela%20Normal%20N%C2%B0%201")}`;
+    await page.goto(url);
+    await page.locator('[name="planPagoId"]').first().waitFor();
+    await llenar(page, PAX);
+    await fecha(page, "pasajeroNacimiento", "14", "03", "2009");
+    await fecha(page, "responsableNacimiento", "02", "05", "1980");
+    await page.locator(".adhesion-optional-address summary").click();
+    await page.locator('[name="domicilioBarrio"]').fill("Centro");
+    await page.locator('[name="planPagoId"]').check();
+    await page.locator('[name="aceptaCondiciones"]').check();
+    await page.locator('[name="firmaTexto"]').fill("María Núñez");
+    const comprobar = async () => {
+      await page.locator('[name="planPagoId"]:checked').waitFor();
+      for (const [name, valor] of Object.entries({ ...PAX, domicilioBarrio: "Centro", pasajeroNacimiento: "2009-03-14" })) {
+        assert.equal(await page.locator(`[name="${name}"]`).inputValue(), valor, name);
+      }
+      assert.equal(await page.locator('[data-dob-group="responsableNacimiento"] [data-dob-year]').inputValue(), "1980");
+      assert.equal(await page.locator('[name="domicilioBarrio"]').isVisible(), true);
+      assert.equal(await page.locator('[name="aceptaCondiciones"]').isChecked(), false);
+      assert.equal(await page.locator('[name="firmaTexto"]').inputValue(), "");
+    };
+    await page.locator(".ficha-adhesion-context-edit").click();
+    await page.locator("[data-inscripcion-next]").click();
+    await page.locator("[data-ficha-adhesion-form]").waitFor();
+    await comprobar();
+    await page.reload();
+    await comprobar();
+    await page.locator('[name="aceptaCondiciones"]').check();
+    await firmar(page);
+    const antes = guardadas.pax.length;
+    await page.locator(".ficha-adhesion-submit").click();
+    await page.locator("[data-ficha-exito]").waitFor();
+    assert.equal(guardadas.pax.length, antes + 1);
+    await page.goto(url);
+    await page.reload();
+    assert.equal(await page.locator('[name="pasajeroNombre"]').inputValue(), "");
+  });
 
   for (const width of [1280, 768, 390, 320]) {
     await caso(`Ficha (${width}px): selección directa, errores, edición y campos accesibles`, async () => {
@@ -173,6 +287,25 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
     await page.locator("[data-ficha-adhesion-form]").waitFor();
     assert.match(await page.locator(".ficha-adhesion-context").innerText(), /Colegio de prueba manual/);
     await page.close();
+  });
+  const dimensionesPng = (url) => { const bytes = Buffer.from(url.split(",")[1], "base64"); return { ancho: bytes.readUInt32BE(16), alto: bytes.readUInt32BE(20) }; };
+  await caso("Firma dibujada: se envía recortada al trazo, no el lienzo entero (720×220)", async () => {
+    const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);
+    const antes = guardadas.pax.length; await submit(page); await okTexto(page);
+    const { ancho, alto } = dimensionesPng(guardadas.pax[antes].firma);
+    assert.ok(ancho > 20 && ancho < 400 && alto > 10 && alto < 150, `firma de ${ancho}×${alto}`);
+  });
+  await caso("Firma escrita: también se envía recortada al texto", async () => {
+    const page = await nuevaPagina(); await abrirPax(page);
+    await llenar(page, PAX);
+    await fecha(page, "pasajeroNacimiento", "14", "03", "2009");
+    await fecha(page, "responsableNacimiento", "02", "05", "1980");
+    await page.locator('input[name="planPagoId"]').first().check().catch(() => {});
+    await page.locator('[name="aceptaCondiciones"]').check();
+    await page.locator('[name="firmaTexto"]').fill("María Núñez");
+    const antes = guardadas.pax.length; await submit(page); await okTexto(page);
+    const { ancho, alto } = dimensionesPng(guardadas.pax[antes].firma);
+    assert.ok(ancho > 20 && ancho < 700 && alto > 10 && alto < 200, `firma de ${ancho}×${alto}`);
   });
   await caso("Firma por texto: envío accesible sin dibujar en canvas", async () => {
     const page = await nuevaPagina(); await abrirPax(page);
@@ -347,9 +480,33 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
   });
   await caso("Colegio fuera de lista (texto) sin planes → envío válido", async () => {
     const page = await nuevaPagina();
-    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=6%C2%B0&division=A`);
+    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Secundaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=5%C2%B0&division=A`);
     await page.waitForSelector("[data-ficha-adhesion-form]"); await completarPax(page); await submit(page);
     await okTexto(page);
+  });
+  await caso("Edad que no corresponde al curso: frena una vez, avisa y el segundo envío sigue", async () => {
+    const page = await nuevaPagina();
+    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=6%C2%B0&division=A`);
+    await page.waitForSelector("[data-ficha-adhesion-form]"); await completarPax(page);
+    const antes = guardadas.pax.length;
+    await submit(page);
+    await page.locator('[data-error-for="pasajeroNacimiento"].is-sugerencia:not([hidden])').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('[data-error-for="pasajeroNacimiento"]').textContent(), /17 años y cursa 6° de primaria/);
+    assert.match(await page.locator("[data-ficha-error]").textContent(), /Revisá la fecha de nacimiento/);
+    assert.equal(guardadas.pax.length, antes);
+    assert.equal(await exito(page), false);
+    await submit(page); await okTexto(page);
+    assert.equal(guardadas.pax.length - antes, 1);
+  });
+  await caso("Tutor con el mismo documento que el pasajero → error en el campo y no se envía", async () => {
+    const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);
+    await page.locator('[name="pasajeroNumeroDocumento"]').fill("12345678");
+    const antes = guardadas.pax.length;
+    await submit(page);
+    await page.locator('[data-error-for="responsableNumeroDocumento"]:not([hidden])').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('[data-error-for="responsableNumeroDocumento"]').textContent(), /mismo documento que el pasajero/);
+    assert.equal(guardadas.pax.length, antes);
+    assert.equal(await exito(page), false);
   });
   await caso("Contexto manipulado (hash inválido) → vuelve a /inscripcion", async () => {
     const page = await nuevaPagina(); await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&grado=9%C2%B0`);
