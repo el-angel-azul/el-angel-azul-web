@@ -1,5 +1,11 @@
 -- Auditoría 08/12: blindaje de permisos y de Caja. Aplicar en la base oficial solo con autorización.
 -- Es re-ejecutable: las funciones se reemplazan y los triggers se recrean.
+-- En producción: correrla en un horario sin uso de Caja, dentro de
+--   begin; set local lock_timeout = '5s'; <esta migración> commit;
+-- (los drop/create trigger toman un lock exclusivo breve sobre 5 tablas). Después, revisar
+--   select pg_get_userbyid(defaclrole), defaclobjtype, defaclacl from pg_default_acl
+--   where defaclnamespace = 'public'::regnamespace;
+-- por si quedan permisos por defecto de otro rol (por ejemplo supabase_admin).
 
 -- DB-1: el único cliente es server.js con la conexión del servidor. Los roles de la API
 -- pública de Supabase (anon, authenticated) no necesitan ningún permiso sobre public:
@@ -18,6 +24,9 @@ begin
     end if;
   end loop;
 end $$;
+-- anon y authenticated heredan el EXECUTE que PUBLIC tiene por defecto sobre las funciones.
+revoke execute on all functions in schema public from public;
+alter default privileges in schema public revoke execute on functions from public;
 
 -- DB-9: misma convención que el resto de las funciones de trigger.
 alter function public.proteger_identidad_administrativa() set search_path = public;
