@@ -1,4 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');
+const {adulterar}=require('./helpers/adulterar');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-portal-local-42',EAA_AGENTE1_PASSWORD:'Prueba-portal-agencia-42'});
 const db=require('../lib/db');const {crearPoolLocal}=require('./helpers/pglite-pool');const {createAppServer}=require('../server');
 let pool,server,base,admin,agency,guardian,otherGuardian,school,plan;const pax=[];let cookie;
@@ -148,7 +149,7 @@ if(process.env.EAA_TEST_POSTGRES_LOCAL==='1') test('el portal conserva el mismo 
   assert.ok(after.pagos.some(row=>row.id===operationId));
  } finally {
   db.__test.setPool(pool);
-  await pool.query('delete from pagos_manuales where id=$1',[operationId]);
+  await adulterar(pool,'delete from pagos_manuales where id=$1',[operationId]);
  }
 });
 test('el tutor consulta solicitudes propias con fechas locales y sin notas de Atención',async()=>{

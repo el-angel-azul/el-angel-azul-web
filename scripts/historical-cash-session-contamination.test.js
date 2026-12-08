@@ -1,4 +1,5 @@
 require('./helpers/sin-secretos');
+const {adulterar}=require('./helpers/adulterar');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-caja-contaminacion-ficticia'});
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID,createHash}=require('node:crypto');
 const {applyHistoricalRevisions:apply}=require('./helpers/historical-revisions');
@@ -90,8 +91,8 @@ test('replay rechaza movimientos ajenos materializados en la sesión original y 
      values($1,null,'2024-01-04',100,'ARS','qr','Turismo ajeno ficticio','EXTRA-TURISMO',$2,'2024-01-04T14:00:00Z',$3,'Otro paquete ficticio',null,'sena')`,[randomUUID(),ACTOR,f.prepared.sesion.id])],
    ['egreso no declarado',async c=>c.query(`insert into caja_egresos(id,sesion_id,moneda,monto_centavos,tipo,concepto,referencia,actor,creado_en)
      values($1,$2,'ARS',5,'gasto','Egreso ajeno ficticio','EXTRA-EGRESO',$3,'2024-01-04T14:00:00Z')`,[randomUUID(),f.prepared.sesion.id,ACTOR])],
-   ['egreso declarado alterado',async c=>c.query('update caja_egresos set monto_centavos=monto_centavos+1 where id=$1',[f.prepared.sesion.arqueo.egresos[0].id])],
-   ['fecha de egreso declarado alterada un microsegundo',async c=>c.query("update caja_egresos set creado_en=creado_en+interval '0.000001 second' where id=$1",[f.prepared.sesion.arqueo.egresos[0].id])]
+   ['egreso declarado alterado',async c=>adulterar(c,'update caja_egresos set monto_centavos=monto_centavos+1 where id=$1',[f.prepared.sesion.arqueo.egresos[0].id])],
+   ['fecha de egreso declarado alterada un microsegundo',async c=>adulterar(c,"update caja_egresos set creado_en=creado_en+interval '0.000001 second' where id=$1",[f.prepared.sesion.arqueo.egresos[0].id])]
   ];
   for(const [name,edit] of cases)await t.test(name,async()=>{
    const c=await pool.connect();try{

@@ -1,4 +1,5 @@
 require('./helpers/sin-secretos');
+const {adulterar}=require('./helpers/adulterar');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-ficticio'});
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {crearPoolLocal}=require('./helpers/pglite-pool');
@@ -195,7 +196,7 @@ test('acreditación ARS original entre revisiones conserva origen, saldos, copia
   if(pool.copiaLocal){const copy=await crearPoolLocal({copia:await pool.copiaLocal()});try{assert.equal((await run(copy,source)).reaplicado,true);}finally{await copy.close();}}
   const changed=structuredClone(source);changed.movimientos.at(-1).procedencia.referencia='Otro folio ficticio';await assert.rejects(run(pool,changed),/fuente o la historia/);
   for(const change of ["cuenta='Cuenta alterada'","referencia='REF-ALTERADA'","monto_centavos=4001","fecha_acreditacion='2024-01-18'","actor='actor-alterado'","creada_en=creada_en+interval '1 second'"]){
-   const client=await pool.connect();try{await client.query('BEGIN');await client.query('update conciliaciones_transferencia set '+change);await assert.rejects(applyHistoricalRevisions(client,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);}finally{await client.query('ROLLBACK');client.release();}
+   const client=await pool.connect();try{await client.query('BEGIN');await adulterar(client,'update conciliaciones_transferencia set '+change);await assert.rejects(applyHistoricalRevisions(client,source,{lote:'revisiones-ficticias'}),/fuente o la historia/);}finally{await client.query('ROLLBACK');client.release();}
   }
  }finally{db.__test.setPool(null);await pool.close();}
 });
@@ -218,7 +219,7 @@ test('extracto ya existente provoca rollback tardío completo, sin eliminar hist
    select $1,id,'2024-01-01',4000,'transferencia','Cobro ajeno ficticio','admin' from pasajeros`,[randomUUID()]);
   const person=(await pool.query("insert into personas(nombre,numero_documento) values('Otra persona ficticia','00990113') returning id")).rows[0];
   const other=(await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado) select $1,viaje_id,grupo_id,contrato_id,plan_pago_id,'activo' from pasajeros limit 1 returning id`,[person.id])).rows[0];
-  await pool.query('update pagos_manuales set pasajero_id=$1',[other.id]);
+  await adulterar(pool,'update pagos_manuales set pasajero_id=$1',[other.id]);
   await pool.query("insert into conciliaciones_transferencia(pago_id,cuenta,referencia,moneda,monto_centavos,fecha_acreditacion,actor) select id,'cuenta ficticia histórica','extracto-ficticio','ARS',4000,'2024-01-19','admin' from pagos_manuales");
   const baseline=await snapshot(pool),bank=(await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows;
   await assert.rejects(run(pool,source),e=>{assert.match(e.message,/se revirtió/);assert.equal(e.observaciones[0].hoja,'MOVIMIENTOS');assert.equal(e.observaciones[0].fila,8);assert.equal(e.observaciones[0].celda,'registro');return true;});assert.deepEqual(await snapshot(pool),baseline);assert.deepEqual((await pool.query('select to_jsonb(c) as item from conciliaciones_transferencia c')).rows,bank);
