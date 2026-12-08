@@ -1449,6 +1449,7 @@ async function handleAdminPayments(req, res, url) {
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, { ok: false, error: "Iniciá sesión para ver los pagos." });
   if (tourism && !["admin","agencia","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a cobranzas de Turismo."});
+  if (!tourism && path === "/api/admin/pagos" && !["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a los pagos estudiantiles."});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, { ok: false, error: "Los pagos manuales requieren la base de datos habilitada." });
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   try {
@@ -1711,7 +1712,10 @@ async function handleStudentAccounts(req, res, url) {
   try {
     const body = req.method === "POST" ? await readJsonBody(req,100000) : null;
     if (req.method === "POST" && (!body || typeof body !== "object" || Array.isArray(body))) return json(res,400,{ok:false,error:"Enviá un objeto con los datos de la cuenta."});
-    if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
+    if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") {
+      if (!["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a las cuentas de pasajeros."});
+      return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
+    }
     if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
       const corte=new Date().toISOString();
@@ -1770,6 +1774,9 @@ async function handleStudentAccounts(req, res, url) {
     }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
+    if ((plan || passenger?.[2]) && req.method === "POST" && session.role !== "admin") {
+      return json(res,403,{ok:false,error:plan?"Solo Administración puede configurar planes.":"Solo Administración puede confirmar cuentas."});
+    }
     if (plan && req.method === "POST") return json(res,200,{ok:true,plan:await studentAccounts.configure(safeDecode(plan[1]),body,session.user)});
     if (passenger && !passenger[2] && req.method === "GET") return json(res,200,{ok:true,...await studentAccounts.summary(safeDecode(passenger[1]))});
     if (passenger && passenger[2] && req.method === "POST") {
@@ -1777,6 +1784,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,result.creada?201:200,{ok:true,...result});
     }
     if (url.pathname === "/api/admin/finanzas/imputaciones" && req.method === "POST") {
+      if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Administración y Caja pueden imputar pagos."});
       const result = await studentAccounts.allocate(body,session.user);
       return json(res,result.creada?201:200,{ok:true,...result});
     }
@@ -2152,6 +2160,12 @@ function createAppServer({localBundleStorage}={}) {
         }
       }
       const attentionSession=currentAdminSession(req);
+      // Denegar por defecto: un perfil que el código no conoce no hereda el acceso amplio de Agencia.
+      if(attentionSession && !adminUsers.PROFILES.includes(attentionSession.role) &&
+        (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets') &&
+        !['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname)) {
+        return json(res,403,{ok:false,error:'Tu cuenta no tiene un perfil habilitado. Pedí a Administración que lo revise.'});
+      }
       if(attentionSession?.role==='atencion_turismo' &&
         (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
