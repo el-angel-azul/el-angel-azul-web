@@ -66,7 +66,7 @@ El barrido automático detectó 3 fotos del carrusel de "Momentos reales" como n
 
 | Hallazgo | Severidad | Detalle |
 |---|---|---|
-| Contraseña histórica hardcodeada expuesta en git | **Alto (sin confirmar si ya se mitigó)** | El repo es **público** en GitHub (confirmado ahora vía API). Una contraseña vieja (`aguselmejor1`, fallback que ya se sacó del código) sigue visible para siempre en el historial de commits — cualquiera puede verla con `git log`. Esto **ya se sabía** de auditorías anteriores; lo que no pude confirmar hoy es si `EAA_ADMIN_PASSWORD`/`EAA_AGENCIA_PASSWORD` ya se rotaron en Railway a un valor nuevo que no sea ese. **Hay que confirmar esto antes de entregar, es lo más urgente de esta sección.** |
+| Contraseña histórica hardcodeada expuesta en git | **Alto (sin confirmar si ya se mitigó)** | El repo es **público** en GitHub (confirmado ahora vía API). Una contraseña vieja (rotada en nov-2026, fallback que ya se sacó del código) sigue visible para siempre en el historial de commits — cualquiera puede verla con `git log`. Esto **ya se sabía** de auditorías anteriores; lo que no pude confirmar hoy es si `EAA_ADMIN_PASSWORD`/`EAA_AGENCIA_PASSWORD` ya se rotaron en Railway a un valor nuevo que no sea ese. **Hay que confirmar esto antes de entregar, es lo más urgente de esta sección.** |
 | Credenciales/secretos en el repo | Ninguno encontrado | Grep completo del código: no hay contraseñas, API keys ni tokens reales hardcodeados. El único match fue un placeholder obvio (`EAA_CHANGE_ME`) en una plantilla de Google Apps Script que se descarga para configurar, no un secreto real. |
 | `.env` / archivos de credenciales en git | Ninguno encontrado | Confirmado con `git ls-files`: nada trackeado. `.gitignore` cubre `.env`, `.env.*`, archivos de service account. |
 | Exposición de `DATABASE_URL` al navegador | Ninguna | Grep sobre todo lo que llega al cliente (`assets/`, `index.html`, `admin/`): cero menciones de `DATABASE_URL`, `postgres://` ni el host de Supabase. La conexión a Postgres es 100% server-side. |
@@ -135,11 +135,11 @@ No se tocó nada de RLS (ya estaba bien, confirmado en la auditoría anterior), 
 
 **Pasos necesarios** (los tiene que hacer Franco o quien tenga acceso a Railway):
 1. Entrar a Railway → el proyecto → pestaña **Variables**.
-2. Editar `EAA_ADMIN_PASSWORD` y `EAA_AGENCIA_PASSWORD`, poniendo valores nuevos (fuertes, que no sean la contraseña vieja `aguselmejor1` ni ninguna variación obvia de esa).
+2. Editar `EAA_ADMIN_PASSWORD` y `EAA_AGENCIA_PASSWORD`, poniendo valores nuevos (fuertes, que no sean la contraseña vieja (rotada en nov-2026) ni ninguna variación obvia de esa).
 3. Guardar — Railway redeploya solo al cambiar una variable, no hace falta hacer push de código.
 4. Avisar a todos los que usan el admin que la contraseña cambió (van a quedar deslogueados igual, por el cambio de variable).
 
-**Riesgo de no rotarlas**: el repo es público en GitHub. La contraseña vieja `aguselmejor1` (que ya se sacó del código como fallback, pero sigue en el historial de commits para siempre) es un dato que cualquiera puede encontrar buscando en el repo. Si el valor real configurado hoy en Railway sigue siendo ese mismo string, cualquiera que lea el historial de git tiene acceso completo al panel admin — con datos personales de menores de edad (DNI, teléfono, nombres de responsables). Es la única vulnerabilidad de esta auditoría que sigue sin poder confirmarse ni corregirse desde acá.
+**Riesgo de no rotarlas**: el repo es público en GitHub. La contraseña vieja (rotada en nov-2026; que ya se sacó del código como fallback, pero sigue en el historial de commits para siempre) es un dato que cualquiera puede encontrar buscando en el repo. Si el valor real configurado hoy en Railway sigue siendo ese mismo string, cualquiera que lea el historial de git tiene acceso completo al panel admin — con datos personales de menores de edad (DNI, teléfono, nombres de responsables). Es la única vulnerabilidad de esta auditoría que sigue sin poder confirmarse ni corregirse desde acá.
 
 ### Verificaciones finales realizadas
 - `node --check` en los 2 archivos tocados (`server.js`, `lib/db.js`): limpio.
