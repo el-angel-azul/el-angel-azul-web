@@ -288,6 +288,25 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
     assert.match(await page.locator(".ficha-adhesion-context").innerText(), /Colegio de prueba manual/);
     await page.close();
   });
+  const dimensionesPng = (url) => { const bytes = Buffer.from(url.split(",")[1], "base64"); return { ancho: bytes.readUInt32BE(16), alto: bytes.readUInt32BE(20) }; };
+  await caso("Firma dibujada: se envía recortada al trazo, no el lienzo entero (720×220)", async () => {
+    const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);
+    const antes = guardadas.pax.length; await submit(page); await okTexto(page);
+    const { ancho, alto } = dimensionesPng(guardadas.pax[antes].firma);
+    assert.ok(ancho > 20 && ancho < 400 && alto > 10 && alto < 150, `firma de ${ancho}×${alto}`);
+  });
+  await caso("Firma escrita: también se envía recortada al texto", async () => {
+    const page = await nuevaPagina(); await abrirPax(page);
+    await llenar(page, PAX);
+    await fecha(page, "pasajeroNacimiento", "14", "03", "2009");
+    await fecha(page, "responsableNacimiento", "02", "05", "1980");
+    await page.locator('input[name="planPagoId"]').first().check().catch(() => {});
+    await page.locator('[name="aceptaCondiciones"]').check();
+    await page.locator('[name="firmaTexto"]').fill("María Núñez");
+    const antes = guardadas.pax.length; await submit(page); await okTexto(page);
+    const { ancho, alto } = dimensionesPng(guardadas.pax[antes].firma);
+    assert.ok(ancho > 20 && ancho < 700 && alto > 10 && alto < 200, `firma de ${ancho}×${alto}`);
+  });
   await caso("Firma por texto: envío accesible sin dibujar en canvas", async () => {
     const page = await nuevaPagina(); await abrirPax(page);
     await llenar(page, PAX);

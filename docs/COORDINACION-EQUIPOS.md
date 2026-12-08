@@ -828,3 +828,9 @@ pruebas de restauración es usar la versión persistida de agente2 en
 restauracion-local.test.js, ya que 0080 materializa las cuentas heredadas.
 No se elimina ni se relaja el control de versiones ni se editan las dos
 pruebas históricas reservadas para Franco.
+
+Integración adicional de main ba0eac32 (PR #100, PDF de ficha de Franco).
+Se conserva íntegro su cambio de PDF y sus pruebas. Se usan sus versiones
+de entrada HTML; no se mantienen cambios propios sobre esos once archivos.
+El servidor revalida app.js con ETag/no-cache y los módulos nominales tienen
+su propia versión. Así no se bloquean próximos PR por sellos de recursos.
