@@ -34,3 +34,24 @@ test('las cuentas confirmadas alimentan el saldo y las cuotas sin inventar un cr
  const passenger={cuenta:{plan_nombre:'Plan originalmente confirmado',total_centavos:'10001',pagado_centavos:'4000',saldo_centavos:'6001',cuotas:[{numero:1,vencimiento:'2027-01-10',monto_centavos:'4000',estado:'pagada'},{numero:2,vencimiento:'2027-02-10',monto_centavos:'6001',estado:'pendiente'}]},cobros:[{estado:'confirmado',monto_centavos:'4000'}]};
  const payment=window.ElAngelAzulPayments.paymentData(passenger);assert.equal(payment.planPago,'Plan originalmente confirmado');assert.equal(payment.valorViaje,100.01);assert.equal(payment.pagado,40);assert.equal(payment.saldo,60.01);assert.equal(payment.cuotas,2);assert.equal(payment.estadoPago,'Saldo pendiente');assert.equal(window.ElAngelAzulPayments.installmentSummary(passenger),'1/2 pagadas');
 });
+
+test('una cuenta dada de baja muestra cuotas canceladas y estado «Dado de baja», no «Al día»',()=>{
+ const passenger={cuenta:{plan_nombre:'Plan',total_centavos:'10000',pagado_centavos:'4000',saldo_centavos:'0',baja:true,cuotas:[{numero:1,vencimiento:'2027-01-10',monto_centavos:'4000',estado:'pagada'},{numero:2,vencimiento:'2027-02-10',monto_centavos:'6000',estado:'cancelada'}]}};
+ assert.deepEqual(payments.installments(passenger).map(row=>row.status),['Pagada','Cancelada']);
+ assert.equal(payments.paymentData(passenger).estadoPago,'Dado de baja');
+ assert.equal(payments.paymentData({estado:'Baja',pago:'Al día'}).estadoPago,'Dado de baja');
+ assert.equal(payments.paymentData({cuenta:{...passenger.cuenta,baja:false}}).estadoPago,'Al día');
+});
+
+test('si no se pudo consultar la cuenta no se cae a montos ni cronograma de planilla',()=>{
+ const passenger={cuentaError:true,pago:'Al día',valorViaje:'1000',cuotasDetalle:[{number:1,status:'Pagada'}]};
+ const p=payments.paymentData(passenger);
+ assert.equal(p.estadoPago,'No se pudo consultar la cuenta');assert.equal(p.valorViaje,null);assert.equal(p.saldo,null);
+ assert.equal(payments.installments(passenger).length,0);
+ assert.equal(payments.installmentSummary(passenger),'No se pudo consultar la cuenta');
+});
+
+test('la fecha de hoy se calcula en hora de Córdoba aunque el navegador esté en otra zona',()=>{
+ assert.equal(payments.todayInCordoba(new Date('2026-12-09T02:30:00Z')),'2026-12-08');
+ assert.equal(payments.todayInCordoba(new Date('2026-12-09T03:30:00Z')),'2026-12-09');
+});
