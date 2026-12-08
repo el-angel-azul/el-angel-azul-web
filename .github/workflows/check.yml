@@ -18,7 +18,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # npm run check con PostgreSQL ya tarda entre 6 y 10 minutos.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,3 +38,7 @@ jobs:
       - run: npm run check
         env:
           EAA_TEST_POSTGRES_LOCAL: '1'
+      # La CLI de estado grupal restaura una copia PGlite: ese test se omite con
+      # PostgreSQL y se corre acá aparte, sin EAA_TEST_POSTGRES_LOCAL.
+      - name: Estado grupal histórico con PGlite
+        run: node --test --import ./scripts/helpers/sin-secretos.js scripts/historical-group-as-of.test.js
