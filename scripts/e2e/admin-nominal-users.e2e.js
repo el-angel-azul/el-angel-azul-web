@@ -27,7 +27,7 @@ const {createAppServer}=require('../../server');
  await form.getByRole('combobox',{name:'Perfil',exact:true}).selectOption('admin');
  await form.getByRole('button',{name:'Crear cuenta',exact:true}).click();
  await page.getByRole('button',{name:'Editar cuenta hugo',exact:true}).waitFor();
- await page.screenshot({path:'/private/tmp/eaa-usuarios-nominales-admin.png',fullPage:true});
+ await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'eaa-usuarios-nominales-admin.png'),fullPage:true});
  await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();
  await login('hugo',process.env.EAA_USUARIO_HUGO_PASSWORD);
  await page.getByRole('button',{name:'Editar cuenta hugo',exact:true}).waitFor();
@@ -58,7 +58,7 @@ const {createAppServer}=require('../../server');
  assert.equal(await page.getByRole('link',{name:'Configuración',exact:true}).count(),0);
  assert.equal(await page.getByRole('link',{name:'Cobranzas',exact:true}).count(),0);
  const hidden=await context.request.get(origin+'/api/admin/caja');assert.equal(hidden.status(),403);
- await page.screenshot({path:'/private/tmp/eaa-usuarios-nominales-turismo.png',fullPage:true});
+ await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'eaa-usuarios-nominales-turismo.png'),fullPage:true});
  console.log('ok | Atención y Turismo abre Reservas, Proveedores y catálogo; Caja permanece restringida');
  assert.deepEqual(errors,[]);await context.close();console.log('3/3 recorridos nominales aprobados en Chrome local.');
  }finally{await browser?.close();if(server.listening)await new Promise(resolve=>server.close(resolve));await pool.close();}
