@@ -469,6 +469,13 @@ async function capture(page,name) {
   await caso('Ficha: un error al crear pasajero no aprueba; un error posterior permite completar sin duplicar',async()=>{
     await page.goto(base+'/#/admin/fichas');await page.reload();
     await page.locator('[data-ficha-select]').first().click();
+    // «Ver ficha» deja el detalle a la vista y el foco en su título (ISSUE-003: antes el detalle quedaba fuera de pantalla).
+    const detalle=page.locator('[data-admin-fichas-detail]');
+    await detalle.waitFor();
+    const altoVentana=page.viewportSize().height;
+    const arriba=await detalle.evaluate(nodo=>Math.round(nodo.getBoundingClientRect().top));
+    assert.ok(arriba>=-1&&arriba<altoVentana*0.4,'el detalle de la ficha tiene que quedar arriba en la vista, quedó a '+arriba+' px');
+    assert.equal(await page.evaluate(()=>document.activeElement?.matches('[data-admin-fichas-detail] h2')),true,'el foco tiene que ir al título del detalle');
     await page.locator('[data-ficha-start-review]').click();
     await page.locator('[data-ficha-aprobar]').waitFor();
     if(await page.locator('[data-ficha-aprobar]').isDisabled()) {
