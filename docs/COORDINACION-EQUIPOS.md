@@ -822,3 +822,9 @@ Decisión confirmada: Mano=Manito, Denise=Sergio Denis; Maca/Maira Atención,
 Juliana/Sergio Atención y Turismo. Admin será reemplazada, sin borrarla ni
 deshabilitarla hasta comprobar otro administrador nominal habilitado.
 Solo código y pruebas ficticias locales; sin Supabase, Hostinger ni main.
+
+Revisión de integración con main f026e416: la única modificación adicional a
+pruebas de restauración es usar la versión persistida de agente2 en
+restauracion-local.test.js, ya que 0080 materializa las cuentas heredadas.
+No se elimina ni se relaja el control de versiones ni se editan las dos
+pruebas históricas reservadas para Franco.

@@ -29,8 +29,11 @@ test('0079/0080 conservan oportunidades anteriores desde 0078 y sus identidades'
  const prior=await createPool({hasta:78});
  try{const school=randomUUID(),opportunity=randomUUID();
  await prior.query("insert into colegios(id,nombre) values($1,'Colegio ficticio anterior')",[school]);
+ await prior.query("insert into admin_usuarios(username,nombre,rol,activo,perfil_asignado) values('agente1','Identidad anterior conservada','agencia',false,'atencion')");
+ const before=(await prior.query("select * from admin_usuarios where username='agente1'")).rows[0];
  await prior.query("insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor) values($1,$2,'Oportunidad anterior','agente1')",[opportunity,school]);
  await prior.migrate(80);
+ assert.deepEqual((await prior.query("select * from admin_usuarios where username='agente1'")).rows[0],before);
  assert.equal((await prior.query('select vendedor from oportunidades_estudiantiles where id=$1',[opportunity])).rows[0].vendedor,'agente1');
  await prior.query("update admin_usuarios set activo=false where username='agente1'");
  await prior.query("update oportunidades_estudiantiles set titulo='Historial conservado' where id=$1",[opportunity]);
@@ -107,4 +110,17 @@ test('admin se retira sin borrado solo después de habilitar un reemplazo; no pe
  assert.equal((await save('hugo',{activo:false},hugo)).status,409);
  assert.equal((await save('hugo',{perfil:'atencion'},hugo)).status,409);
  assert.equal((await pool.query("select count(*)::int as n from admin_usuarios where username='admin'")).rows[0].n,1);
+});
+
+// Dos decisiones concurrentes tampoco pueden retirar el último acceso total.
+test('el retiro simultáneo de los dos administradores conserva un acceso habilitado',async()=>{
+ assert.equal((await save('elena',{activo:true},hugo)).status,200);
+ const elena=(await login('elena')).cookie;
+ const h=await account('hugo',hugo),e=await account('elena',elena);
+ const responses=await Promise.all([
+  api('/api/admin/usuarios/hugo',{nombre:h.nombre,activo:false,version:h.version},hugo),
+  api('/api/admin/usuarios/elena',{nombre:e.nombre,activo:false,version:e.version},elena)
+ ]);
+ assert.deepEqual(responses.map(response=>response.status).sort(),[200,409]);
+ assert.equal((await pool.query("select count(*)::int as n from admin_usuarios where activo and perfil_asignado='admin'")).rows[0].n,1);
 });

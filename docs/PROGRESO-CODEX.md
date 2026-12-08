@@ -28,6 +28,17 @@ incluyen las cuentas confirmadas y el orden obligatorio de producción.
 Se mantienen los 251 requisitos de la auditoría sin declararlos completos.
 
 
+Verificación final de la rama integrada con main f026e416: `npm run check`
+733 casos, 715 aprobados, 18 condicionales y cero fallos. XLSX se toma de
+la herramienta local externa, sin agregar dependencias. Ocho casos nominales
+adicionales pasaron en PostgreSQL temporal, incluida la concurrencia entre
+los dos últimos administradores y la conservación exacta del usuario heredado.
+Siete suites Chrome aprobadas: admin-users, admin-identities, comercial,
+admin-nominal-users, admin-profiles, admin-permission-actions y ficha (64/64).
+La prueba de restauración usa la versión persistida, preserva chequera,
+comprobantes, arqueo y ficha médica, sin relajar su control de concurrencia.
+El PR es de desarrollo: migraciones, variables, altas y corte real pendientes.
+
 ## Preparación de publicación — 05/12/2026
 
 Rama `agustin/publicacion-etapa19`: integra `d320c26` y el main publicado
