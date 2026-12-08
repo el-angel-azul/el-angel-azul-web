@@ -797,6 +797,8 @@ async function capture(page,name) {
     await pending.waitFor();
     assert.equal(await pending.getAttribute('aria-description'),String(drafts.total+2));
     assert.match(await pending.getAttribute('href'),/estado=borrador/);
+    assert.equal(await pending.locator('xpath=..').getAttribute('data-pendiente'),'','Un indicador con pendientes se destaca');
+    assert.equal(await page.getByRole('link',{name:'Cobrado hoy'}).locator('xpath=..').getAttribute('data-pendiente'),null,'El resumen no se marca como pendiente');
     const meetings=page.getByRole('region',{name:'Próximas reuniones'});
     await meetings.getByText('Reunión en la escuela · admin').waitFor();
     assert.doesNotMatch(await meetings.innerText(),/cancelada de prueba|pasada de prueba/);
