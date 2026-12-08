@@ -2707,6 +2707,7 @@
           adminPagos = [];
           adminCuentas.clear();
           adminCuentasLoaded = false;
+          adminCuentasFailed = false;
           adminPagosLoaded = false;
           googleSheetsHydrated = false;
           adminSession = null;
@@ -2720,7 +2721,7 @@
       function renderAdminHome() {
         const fichas = loadFichasAdhesionDemo();
         const passengerRows = adminPasajerosRows();
-        const paymentRows = passengerRows.map(({ passenger }) => passengerPaymentData(passenger));
+        const paymentRows = passengerRows.map(({ payment }) => payment);
         const fichasNuevas = fichas.filter((ficha) => (ficha.estadoRevision || "pendiente") === "pendiente").length;
         const pasajerosActivos = passengerRows.filter(({ passenger }) => String(passenger.estado || "").toLowerCase().includes("activo")).length;
         const pasajerosConCobros = paymentRows.filter((payment) => payment.registros > 0).length;
@@ -2901,6 +2902,7 @@
       function buildGoogleSheetMigrationRows() {
         const now = new Date().toISOString();
         const passengerRows = adminPasajerosRows();
+        const paymentIndex = adminPaymentIndex();
         const groupRows = adminPasajerosDemo.map((group) => ({
           id: group.id,
           nivel: group.nivel,
@@ -2937,7 +2939,7 @@
               created_at: now
             });
           });
-          passengerInstallments(passenger).forEach((installment) => {
+          passengerInstallments(passenger, paymentIndex).forEach((installment) => {
             cuotas.push({
               id: `cuota-${passenger.dni || "sin-dni"}-${installment.number}`,
               pasajero_id: passengerId,
@@ -3438,7 +3440,7 @@
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261205-entrega19");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261208-usuarios-nominales");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -4183,6 +4185,11 @@
         const dniDuplicate = duplicates.passenger.length > 0 || duplicates.ficha.length > 0;
         const missingFields = fichaRequiredMissingFields(ficha);
         const dataComplete = missingFields.length === 0;
+        const dniPasajero = normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni);
+        const mismoDocumentoTutor = Boolean(dniPasajero)
+          && dniPasajero === normalizeFichaDni(ficha.responsableNumeroDocumento || ficha.responsableDni)
+          && (ficha.pasajeroTipoDocumento || "DNI") === (ficha.responsableTipoDocumento || "DNI");
+        const avisoEdadCurso = window.ElAngelAzulFichaValidation.avisoEdadCurso(ficha.nivel, ficha.grado, ficha.pasajeroNacimiento);
         let suggested = "Lista para aprobar";
         if ((ficha.estadoRevision || "") === "duplicada") {
           suggested = "Duplicada";
@@ -4190,10 +4197,12 @@
           suggested = "Bloqueada";
         } else if (dniDuplicate) {
           suggested = "Duplicada";
-        } else if (!dataComplete) {
+        } else if (!dataComplete || mismoDocumentoTutor) {
           suggested = "Observada";
         }
         return {
+          mismoDocumentoTutor,
+          avisoEdadCurso,
           context,
           contract,
           contractFound,
@@ -4244,6 +4253,16 @@
                 Datos completos: ${validationYesNo(result.dataComplete)}
                 ${result.missingFields.length ? `<small>Falta: ${escapeHtml(result.missingFields.join(", "))}</small>` : ""}
               </li>
+              <li class="${result.mismoDocumentoTutor ? "is-missing" : "is-ok"}" data-ficha-check="documento-tutor">
+                <span aria-hidden="true">${result.mismoDocumentoTutor ? "!" : "✓"}</span>
+                Tutor con documento propio: ${validationYesNo(!result.mismoDocumentoTutor)}
+                ${result.mismoDocumentoTutor ? "<small>El tutor y el pasajero tienen el mismo documento.</small>" : ""}
+              </li>
+              <li class="${result.avisoEdadCurso ? "is-missing" : "is-ok"}" data-ficha-check="edad-curso">
+                <span aria-hidden="true">${result.avisoEdadCurso ? "!" : "✓"}</span>
+                Edad acorde al curso: ${validationYesNo(!result.avisoEdadCurso)}
+                ${result.avisoEdadCurso ? `<small>${escapeHtml(result.avisoEdadCurso)} Solo es un aviso: no impide aprobar.</small>` : ""}
+              </li>
             </ul>
             <div class="admin-fichas-assigned-note">
               <span>Estado sugerido</span>
@@ -4259,7 +4278,8 @@
           { key: "contrato", label: "Contrato activo", ok: result.contractFound && result.contractActive },
           { key: "grupo", label: "Grupo válido", ok: result.groupFound },
           { key: "dni", label: "DNI no duplicado", ok: !result.dniDuplicate && Boolean(normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni)) },
-          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete }
+          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete },
+          { key: "documento-tutor", label: "Tutor con documento propio", ok: !result.mismoDocumentoTutor }
         ];
       }
 
@@ -4473,6 +4493,7 @@
               <article class="admin-fichas-detail-card admin-fichas-detail-card--wide admin-fichas-pertenencia">
                 <h3>Pertenencia</h3>
                 <dl class="admin-fichas-pertenencia-grid">
+                  ${renderFichaValue("Número de ficha", window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id))}
                   ${renderFichaValue("Colegio", ficha.colegio)}
                   ${renderFichaValue("Curso", ficha.nivel)}
                   ${renderFichaValue("Grado/Año", ficha.grado)}
@@ -4566,6 +4587,17 @@
             </div>
           </section>
         `;
+      }
+
+      // Aprobar crea el pasajero y la agencia no puede eliminarlo: se confirma con el resumen de dónde queda.
+      function textoConfirmarAprobacion(id) {
+        const ficha = loadFichasAdhesionDemo().find((item) => item.id === id) || {};
+        const { assignedGroup: grupo, codigoContrato } = fichaAssignmentContext(ficha);
+        const destino = grupo
+          ? [grupo.colegio, grupo.viaje, [grupo.curso, grupo.division].filter(Boolean).join(" ")].filter(Boolean).join(" · ")
+          : "sin asignar";
+        const pasajero = fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "este pasajero";
+        return `¿Aprobar la ficha de ${pasajero} y crear el pasajero?\n\nGrupo: ${destino}\nContrato: ${codigoContrato || "pendiente"}\n\nDespués, solo un administrador puede eliminarlo.`;
       }
 
       async function approveFichaAdhesionAndCreatePassenger(id) {
@@ -4717,7 +4749,6 @@
         const needle = normalizeFichaSearchText(search);
         if (!needle) return true;
         return [
-          ficha.id,
           ficha.pasajeroNombre,
           ficha.pasajeroApellido,
           ficha.pasajeroNumeroDocumento,
@@ -4726,7 +4757,10 @@
           ficha.responsableApellido,
           ficha.responsableCelular,
           ficha.colegio
-        ].some((value) => normalizeFichaSearchText(value).includes(needle));
+        ].some((value) => normalizeFichaSearchText(value).includes(needle))
+          // El id (lo usa Atención cuando no hay documento) y el número que ve la familia se buscan completos, no por pedazos.
+          || normalizeFichaSearchText(ficha.id) === needle
+          || window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id).toLowerCase() === needle.replace(/\s+/g, "");
       }
 
       function fichaFilterValue(ficha, field) {
@@ -4740,7 +4774,7 @@
         return `
           <div class="admin-fichas-filters" aria-label="Filtros de fichas">
             <label>Buscar por nombre, apellido, DNI o colegio
-              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666" data-admin-fichas-search>
+              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666 o número de ficha" data-admin-fichas-search>
             </label>
             <details class="admin-fichas-more" ${activos ? "open" : ""}>
               <summary>Más filtros${activos ? ` (${activos})` : ""}</summary>
@@ -4849,6 +4883,17 @@
         }).join("");
       }
 
+      // El tutor escribe el nombre a mano: se compara sin tildes, mayúsculas ni
+      // orden contra el de la persona con ese DNI. Avisa, no bloquea.
+      function nombreComparable(nombre, apellido) {
+        return normalizeFichaSearchText(`${nombre || ""} ${apellido || ""}`).split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+      }
+
+      function avisoNombreTutor(tutor, persona) {
+        if (nombreComparable(tutor.pasajero_nombre, tutor.pasajero_apellido) === nombreComparable(persona.nombre, persona.apellido)) return "";
+        return `El nombre no coincide: el tutor escribió «${fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre)}» y con ese documento figura «${fichaNombreCompleto(persona.apellido, persona.nombre)}».`;
+      }
+
       function renderTutorReviewForm(tutor) {
         if (!adminTutorReviewDrafts.has(tutor.id)) adminTutorReviewDrafts.set(tutor.id, {
           estado_revision:tutor.estado_revision,pasajero_id:tutor.pasajero_id||"",observaciones:tutor.observaciones||"",identidad_verificada:false,version:window.ElAngelAzulPersistence.adminSheetVersion("FICHAS_TUTOR",tutor.id),open:false
@@ -4858,9 +4903,11 @@
         const reviewKey=passenger=>passenger.id||passenger.pasajeroUuid||"";
         const label=({group,passenger})=>`${passenger.tipoDocumento||"DNI"} ${passenger.dni} · ${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
         const current=matches.find(({passenger,group})=>reviewKey(passenger)===draft.pasajero_id);
+        const aviso=current?avisoNombreTutor(tutor,current.passenger):"";
         return `<strong>${escapeHtml({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}[tutor.estado_revision]||tutor.estado_revision)}</strong><details class="admin-tutor-review-details" ${draft.open?"open":""}><summary>Revisar y vincular al viaje</summary><form class="admin-tutor-review" data-tutor-review="${escapeHtml(tutor.id)}"><fieldset ${adminTutorReviewSaving?"disabled":""}>
-          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
+          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" data-aviso="${escapeHtml(avisoNombreTutor(tutor,entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
           <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del tipo y número de documento indicados.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
+          <p role="alert" data-tutor-name-warning ${aviso?"":"hidden"}>${escapeHtml(aviso)}</p>
           <label>Estado<select name="estado_revision">${Object.entries({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}).map(([value,text])=>`<option value="${value}" ${draft.estado_revision===value?'selected':''}>${text}</option>`).join("")}</select></label>
           <label class="admin-tutor-check"><input type="checkbox" name="identidad_verificada" ${draft.identidad_verificada?'checked':''}>Verifiqué la identidad y autorización de esta persona como responsable del viaje elegido.</label>
           <label>Observaciones<textarea name="observaciones" rows="2" maxlength="1000">${escapeHtml(draft.observaciones)}</textarea></label>
@@ -4875,8 +4922,21 @@
         const search = normalizeFichaSearchText(adminFichasSearch);
         const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_tipo_documento, tutor.pasajero_dni]
           .some((value) => normalizeFichaSearchText(value).includes(search)));
-        const documentosConFicha = new Set(adminPasajerosRows()
-          .map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)).filter(Boolean));
+        const pasajeros = adminPasajerosRows().map(({ passenger }) => passenger);
+        const fichas = loadFichasAdhesionDemo();
+        // Tener una ficha no es estar dado de alta: son dos etiquetas distintas.
+        const estadoPasajero = (tutor) => {
+          const documento = fichaDocumentoKey(tutor.pasajero_tipo_documento, tutor.pasajero_dni);
+          const altas = documento ? pasajeros.filter((passenger) => fichaDocumentoKey(passenger.tipoDocumento, passenger.dni) === documento) : [];
+          const personas = altas.length ? altas : !documento ? [] : fichas
+            .filter((ficha) => fichaDocumentoKey(ficha.pasajeroTipoDocumento, ficha.pasajeroNumeroDocumento) === documento)
+            .map((ficha) => ({ nombre: ficha.pasajeroNombre, apellido: ficha.pasajeroApellido }));
+          const estado = altas.length ? ["is-ok", "Pasajero registrado"]
+            : personas.length ? ["is-pending", "Tiene ficha, todavía no es pasajero"]
+            : ["is-pending", "Pasajero todavía no registrado"];
+          const avisos = personas.map((persona) => avisoNombreTutor(tutor, persona));
+          return `<span class="admin-pasajeros-status ${estado[0]}">${estado[1]}</span>${avisos.length && avisos.every(Boolean) ? `<span class="admin-tutor-name-alert">${escapeHtml(avisos[0])}</span>` : ""}`;
+        };
         return `
           <div class="admin-pasajeros-table-wrap">
             <table class="admin-pasajeros-table admin-fichas-table admin-tutor-table">
@@ -4899,9 +4959,7 @@
                     <td>
                       <strong>${escapeHtml(fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre))}</strong>
                       <span>${escapeHtml(tutor.pasajero_tipo_documento||"DNI")} ${escapeHtml(tutor.pasajero_dni)}</span>
-                      ${documentosConFicha.has(fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni))
-                        ? `<span class="admin-pasajeros-status is-ok">Pasajero registrado</span>`
-                        : `<span class="admin-pasajeros-status is-pending">Pasajero todavía no registrado</span>`}
+                      ${estadoPasajero(tutor)}
                     </td>
                     <td>
                       <strong>${escapeHtml(tutor.celular)}</strong>
@@ -4931,26 +4989,36 @@ ${renderTutorReviewForm(tutor)}
         return (passenger.pasajeroUuid ? passenger.id || passenger.pasajeroUuid : adminPagoPassengerIds.get(JSON.stringify([group?.id,passenger.tipoDocumento || "DNI",passenger.dni])) || passenger.id) || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
       }
 
-      function passengerPaymentData(passenger) {
-        const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        const key = passengerPaymentKey(passenger, group);
-        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === key) });
+      // Se arma en cada llamada (O(P+pagos)) para no depender de invalidar ante mutaciones en el lugar.
+      function adminPaymentIndex() {
+        const groups = new Map(), pagos = new Map();
+        for (const group of adminPasajerosDemo) for (const passenger of group.pasajeros || []) if (!groups.has(passenger)) groups.set(passenger, group);
+        for (const pago of adminPagos) {
+          const key = pago.pasajero_legacy_id || pago.pasajero_id;
+          if (!pagos.has(key)) pagos.set(key, []);
+          pagos.get(key).push(pago);
+        }
+        return { groups, pagos };
+      }
+
+      function passengerPaymentData(passenger, index = adminPaymentIndex()) {
+        const key = passengerPaymentKey(passenger, index.groups.get(passenger));
+        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cuentaError: adminCuentasFailed, cobros: index.pagos.get(key) || [] });
         return adminPagosLoaded ? { ...payment, cuentaConsultada: adminCuentasLoaded } : { ...payment, cuentaConsultada: false, pagado: null, saldo: null, registros: 0 };
       }
 
-      function passengerInstallments(passenger) {
-        const group = adminPasajerosDemo.find(item => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.installments({ ...passenger, cuenta: adminCuentas.get(passengerPaymentKey(passenger, group)) });
+      function passengerInstallments(passenger, index = adminPaymentIndex()) {
+        return window.ElAngelAzulPayments.installments({ ...passenger, cuenta: adminCuentas.get(passengerPaymentKey(passenger, index.groups.get(passenger))), cuentaError: adminCuentasFailed });
       }
 
       function installmentSummary(passenger) {
         const rows = passengerInstallments(passenger);
-        return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : "Cronograma pendiente";
+        return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : adminCuentasFailed ? "No se pudo consultar la cuenta" : "Cronograma pendiente";
       }
 
       function renderInstallmentCells(passenger) {
         const installments = passengerInstallments(passenger);
-        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada");
+        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada");
         const startIndex = Math.max(0, firstUnpaidIndex === -1 ? installments.length - 4 : firstUnpaidIndex - 1);
         const visibleInstallments = installments.slice(startIndex, startIndex + 4);
         const hiddenCount = installments.length - visibleInstallments.length;
@@ -4965,9 +5033,8 @@ ${renderTutorReviewForm(tutor)}
         `;
       }
 
-      function passengerPaymentHistory(passenger) {
-        const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === passengerPaymentKey(passenger, group)) });
+      function passengerPaymentHistory(passenger, index = adminPaymentIndex()) {
+        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: index.pagos.get(passengerPaymentKey(passenger, index.groups.get(passenger))) || [] });
       }
 
       function renderPaymentHistoryCells(passenger) {
@@ -5007,7 +5074,8 @@ ${renderTutorReviewForm(tutor)}
       window.ElAngelAzulPassengerModules = passengerArchitecture;
 
       function adminPasajerosRows() {
-        return window.ElAngelAzulPassengers.rows(adminPasajerosDemo, passengerPaymentData);
+        const index = adminPaymentIndex();
+        return window.ElAngelAzulPassengers.rows(adminPasajerosDemo, (passenger) => passengerPaymentData(passenger, index));
       }
 
       function adminPasajerosFilteredRows() {
@@ -5184,7 +5252,7 @@ ${renderTutorReviewForm(tutor)}
         const account = adminCuentas.get(passengerPaymentKey(passenger, group));
         const installments = passengerInstallments(passenger);
         const paidInstallments = installments.filter((installment) => installment.status === "Pagada").length;
-        const pendingInstallments = installments.length - paidInstallments;
+        const pendingInstallments = installments.filter((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada").length;
         const isEditing = adminPasajerosEditMode;
         const editError = adminPasajerosEditError;
 
@@ -5362,7 +5430,7 @@ ${renderTutorReviewForm(tutor)}
                   <div><dt>Pagado</dt><dd>${escapeHtml(formatAdminMoney(payment.pagado))}</dd></div>
                   <div><dt>Saldo</dt><dd>${escapeHtml(formatAdminMoney(payment.saldo, payment.cuentaConsultada ? "Sin definir" : "Sin consultar"))}</dd></div>
                   <div><dt>Cuotas</dt><dd>${escapeHtml(installmentSummary(passenger))}</dd></div>
-                  <div><dt>Estado cuotas</dt><dd>${passengerInstallments(passenger).length ? `${paidInstallments} pagas · ${pendingInstallments} pendientes` : "Cronograma pendiente"}</dd></div>
+                  <div><dt>Estado cuotas</dt><dd>${installments.length ? `${paidInstallments} pagas · ${pendingInstallments} pendientes` : escapeHtml(installmentSummary(passenger))}</dd></div>
                 </dl>
               </article>
               <article class="admin-payment-wide">
@@ -5628,8 +5696,9 @@ ${renderTutorReviewForm(tutor)}
         if (!colegioGroups.some((group) => group.id === adminPasajerosGrupoId)) adminPasajerosGrupoId = colegioGroups[0]?.id || "";
         const selectedGroup = colegioGroups.find((group) => group.id === adminPasajerosGrupoId) || colegioGroups[0] || adminPasajerosDemo[0];
         const contextPassengers = selectedGroup?.pasajeros || [];
+        const contextPaymentIndex = adminPaymentIndex();
         const contextPaymentSummary = contextPassengers.reduce((summary, passenger) => {
-          const payment = passengerPaymentData(passenger);
+          const payment = passengerPaymentData(passenger, contextPaymentIndex);
           if (payment.estadoPago === "Al día") summary.alDia += 1;
           if (payment.estadoPago !== "Al día") summary.pagoPendiente += 1;
           if (passenger.documentacion !== "Completa") summary.documentacionPendiente += 1;
@@ -7151,7 +7220,7 @@ ${renderTutorReviewForm(tutor)}
           const read=()=>{draft.error="";form.querySelector("[data-tutor-review-message]").textContent="";draft.estado_revision=form.elements.estado_revision.value;draft.pasajero_id=form.elements.pasajero_id.value;draft.observaciones=form.elements.observaciones.value;draft.identidad_verificada=form.elements.identidad_verificada.checked;};
           form.oninput=read;
           form.onchange=event=>{
-            if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";}
+            if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";const warning=form.querySelector("[data-tutor-name-warning]");warning.textContent=option?.dataset.aviso||"";warning.hidden=!warning.textContent;}
             read();
           };
           form.onsubmit=async event=>{
@@ -7178,6 +7247,7 @@ ${renderTutorReviewForm(tutor)}
         document.querySelectorAll("[data-tutor-discard]").forEach(button=>button.onclick=()=>{adminTutorReviewDrafts.delete(button.dataset.tutorDiscard);renderAdminFichasRecibidas();});
         document.querySelectorAll("[data-ficha-aprobar]").forEach((button) => {
           button.addEventListener("click", async () => {
+            if (!window.confirm(textoConfirmarAprobacion(button.dataset.fichaAprobar))) return;
             button.disabled = true;
             await approveFichaAdhesionAndCreatePassenger(button.dataset.fichaAprobar);
           });
@@ -7254,6 +7324,7 @@ ${renderTutorReviewForm(tutor)}
       let adminPagos = [];
       let adminCuentas = new Map();
       let adminCuentasLoaded = false;
+      let adminCuentasFailed = false;
       let adminPagoPassengerIds = new Map();
       let adminPagosError = "";
       let adminPagosLoaded = false;
@@ -7268,18 +7339,24 @@ ${renderTutorReviewForm(tutor)}
       const adminPagoMedios = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", mercado_pago: "Mercado Pago", qr: "QR de otro proveedor", otro: "Otro" };
 
       function newAdminPagoDraft() {
-        const today = new Date();
-        return { id: crypto.randomUUID(), pasajeroId: "", fecha: new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
+        return { id: crypto.randomUUID(), pasajeroId: "", fecha: window.ElAngelAzulPayments.todayInCordoba(), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
       }
 
       async function loadAdminCuentas() {
         try {
           const response = await fetch("/api/admin/finanzas/cuentas", { credentials: "same-origin", cache: "no-store" });
+          if (response.status === 401) handleAdminSessionLost();
           const payload = await response.json();
-          if (!response.ok || !payload.ok || !Array.isArray(payload.cuentas)) throw new Error("No se pudieron consultar las cuentas.");
+          if (!response.ok || !payload.ok || !Array.isArray(payload.cuentas)) throw new Error(payload.error || "No se pudieron consultar las cuentas.");
           adminCuentas = new Map(payload.cuentas.flatMap(account => [[account.legacy_id, account], [account.pasajero_id, account]]));
           adminCuentasLoaded = true;
-        } catch (_) { adminCuentas.clear(); adminCuentasLoaded = false; }
+          adminCuentasFailed = false;
+        } catch (error) {
+          console.error("No se pudieron consultar las cuentas de pasajeros.", error);
+          adminCuentas.clear();
+          adminCuentasLoaded = false;
+          adminCuentasFailed = true;
+        }
       }
       window.addEventListener("eaa-cuentas-cambiadas", async () => {
         await loadAdminCuentas();
@@ -8816,12 +8893,21 @@ ${renderTutorReviewForm(tutor)}
               <section class="ficha-adhesion-panel ficha-adhesion-success-screen">
                 <div class="ficha-adhesion-progress ficha-adhesion-progress--complete" aria-label="Progreso de inscripción">
                   <div>
-                    <span>100% completado</span>
+                    <span>Envío completado</span>
                     <strong>Ficha enviada</strong>
                   </div>
                   <i aria-hidden="true"></i>
                 </div>
                 <div class="ficha-adhesion-success ficha-adhesion-success-large" role="status" tabindex="-1" data-ficha-exito>Recibimos tu ficha correctamente.</div>
+                ${exito.referencia ? `
+                  <div class="ficha-adhesion-comprobante" data-ficha-comprobante>
+                    <p class="ficha-adhesion-comprobante-numero">Número de ficha <strong>${escapeHtml(exito.referencia)}</strong></p>
+                    <p>Guardalo: te lo van a pedir si nos escribís por esta ficha.</p>
+                    <dl>
+                      ${[["Pasajero", exito.resumen?.pasajero], ["Colegio", exito.resumen?.colegio], ["Curso", exito.resumen?.curso], ["Viaje", exito.resumen?.viaje], ["Tutor", exito.resumen?.responsable]]
+                        .filter(([, valor]) => valor).map(([titulo, valor]) => `<div><dt>${titulo}</dt><dd>${escapeHtml(valor)}</dd></div>`).join("")}
+                    </dl>
+                  </div>` : ""}
                 ${exito.emailEstado === "pendiente" && exito.emailDestino ? `<p>La copia por correo está pendiente de envío a <strong>${escapeHtml(exito.emailDestino)}</strong>. Si no llega, consultanos: tu ficha ya quedó guardada.</p>` : ""}
                 <p>Queda pendiente de revisión por administración. Te contactaremos si necesitamos validar algún dato.</p>
                 <a class="ficha-adhesion-home-link" href="${presencial ? "#/admin/atencion?vista=fichas" : "#/inscripcion"}">${presencial ? "Ir a Inscripciones" : "Volver al inicio"}</a>
@@ -9170,6 +9256,7 @@ ${renderTutorReviewForm(tutor)}
         // espera a que los planes estén cargados: si no, el servidor los exigiría
         // sin que el usuario viera dónde elegirlos.
         let planesCargados = !contextoInscripcion.colegioId;
+        let avisoEdadConfirmado = "";
         let planesEnCurso = null;
         const cargarPlanes = () => {
           if (planesCargados) return Promise.resolve(true);
@@ -9388,6 +9475,17 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           mostrarErroresFormulario(form, errorBox, {}, local.sugerencias);
+          // Un año mal tipeado en el nacimiento es lo más común: se frena una vez y
+          // el segundo envío con el mismo aviso sigue (puede ser un repitente real).
+          const avisoEdad = local.sugerencias.pasajeroNacimiento || "";
+          if (avisoEdad && avisoEdadConfirmado !== avisoEdad) {
+            avisoEdadConfirmado = avisoEdad;
+            errorBox.hidden = false;
+            errorBox.textContent = "Revisá la fecha de nacimiento del pasajero. Si está bien, tocá «Enviar ficha» otra vez.";
+            const campoNacimiento = form.querySelector('[data-error-for="pasajeroNacimiento"]')?.closest(".ficha-campo, label") || errorBox;
+            campoNacimiento.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
           submitButton.disabled = true;
           submitButton.textContent = "Enviando…";
           try {
@@ -9399,7 +9497,15 @@ ${renderTutorReviewForm(tutor)}
             const payload = await response.json().catch(() => ({}));
             if (response.status === 201 && payload.ok) {
               guardarBorradorFicha(null);
-              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "" });
+              const datos = local.datos;
+              const resumen = {
+                pasajero: `${datos.pasajeroNombre} ${datos.pasajeroApellido}`,
+                colegio: contextoInscripcion.colegioNombre,
+                curso: [datos.nivel, datos.grado, datos.division].filter(Boolean).join(" "),
+                viaje: `${datos.destino} ${datos.anio}`,
+                responsable: `${datos.responsableNombre} ${datos.responsableApellido}`
+              };
+              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "", referencia: payload.referencia || "", resumen });
               window.scrollTo({ top: 0 });
               document.querySelector("[data-ficha-exito]")?.focus({ preventScroll: true });
               return;
@@ -9783,7 +9889,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261205-entrega19");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=inicio-pulido");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{

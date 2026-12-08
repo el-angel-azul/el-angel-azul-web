@@ -94,7 +94,7 @@ async function state(pool){return (await pool.query(`select (select count(*)::in
   const request=await db.insertFichaTutor({pasajeroTipoDocumento:'Pasaporte',pasajeroNumeroDocumento:'AB009975',pasajeroNombre:pendingData.pasajeroNombre,pasajeroApellido:pendingData.pasajeroApellido,...source.tutors.solicitudes[0].tutor});
   await page.reload();await page.locator('[data-admin-fichas-tipo=tutor]').click();
   let edgeForm=page.locator(`[data-tutor-review="${request.id}"]`),edgeRow=edgeForm.locator('xpath=ancestor::tr');await edgeForm.waitFor({state:'attached'});
-  assert.equal(await edgeRow.locator('.admin-pasajeros-status').innerText(),'Pasajero todavía no registrado');
+  assert.equal(await edgeRow.locator('.admin-pasajeros-status').innerText(),'Tiene ficha, todavía no es pasajero');
   assert.equal(await edgeForm.locator('[name=pasajero_id] option').count(),1);
   assert.equal((await restored.pool.query('select i.pasajero_id from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id where f.id=$1',[adhesion.id])).rows[0].pasajero_id,null);
   const pendingDetail=await attention.ficha(adhesion.id),approved=await attention.review(adhesion.id,{estado:'aprobada',version:pendingDetail.version,familiaConfirmo:true,planCondicionesVersion:pendingDetail.plan.version,planVersion:pendingDetail.plan.planVersion},'admin');

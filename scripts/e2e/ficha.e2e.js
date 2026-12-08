@@ -24,7 +24,7 @@ db.contextoInscripcion = async () => {
 };
 db.insertFichaPublica = async (datos) => {
   if (sim.insertFalla) throw new Error("db caída");
-  guardadas.pax.push(datos); return { id: String(guardadas.pax.length) };
+  guardadas.pax.push(datos); return { id: `3f1c2a8e-5b6d-4c7e-8f9a-${String(guardadas.pax.length).padStart(12, "0")}` };
 };
 db.insertFichaTutor = async (datos) => {
   if (sim.insertFalla) throw new Error("db caída");
@@ -436,6 +436,21 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
     await submit(page); await page.locator("[data-ficha-error]:not([hidden])").waitFor({ timeout: 5000 });
     assert.equal(await exito(page), false);
   });
+  await caso("Comprobante: al enviar muestra número de ficha y resumen de lo cargado, sin datos sensibles", async () => {
+    const page = await nuevaPagina(); await abrirPax(page, "&colegioNombre=Escuela%20Normal%20N%C2%B0%201"); await completarPax(page);
+    await submit(page); await okTexto(page);
+    const comprobante = page.locator("[data-ficha-comprobante]");
+    await comprobante.waitFor({ timeout: 5000 });
+    const texto = (await comprobante.textContent()).replace(/\s+/g, " ");
+    assert.match(texto, /Número de ficha 3F1C2A8E/);
+    assert.match(texto, /José María Fernández Núñez/);
+    assert.match(texto, /Escuela Normal N° 1/);
+    assert.match(texto, /Secundaria 5° B/);
+    assert.match(texto, /Bariloche 2027/);
+    assert.match(texto, /María Núñez/);
+    for (const privado of ["45123456", "12345678", "3794", "Av. 3 de Abril"]) assert.ok(!texto.includes(privado), `no debe mostrar ${privado}`);
+    assert.doesNotMatch(await page.locator(".ficha-adhesion-success-screen").textContent(), /100% completado/);
+  });
   await caso("Doble clic en Enviar → una sola ficha", async () => {
     const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);
     const antes = guardadas.pax.length;
@@ -465,9 +480,33 @@ const okTexto = (page) => page.getByText("Recibimos tu ficha correctamente.").wa
   });
   await caso("Colegio fuera de lista (texto) sin planes → envío válido", async () => {
     const page = await nuevaPagina();
-    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=6%C2%B0&division=A`);
+    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Secundaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=5%C2%B0&division=A`);
     await page.waitForSelector("[data-ficha-adhesion-form]"); await completarPax(page); await submit(page);
     await okTexto(page);
+  });
+  await caso("Edad que no corresponde al curso: frena una vez, avisa y el segundo envío sigue", async () => {
+    const page = await nuevaPagina();
+    await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&destino=Bariloche&anio=2027&colegioTexto=Escuela%20Normal%202&grado=6%C2%B0&division=A`);
+    await page.waitForSelector("[data-ficha-adhesion-form]"); await completarPax(page);
+    const antes = guardadas.pax.length;
+    await submit(page);
+    await page.locator('[data-error-for="pasajeroNacimiento"].is-sugerencia:not([hidden])').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('[data-error-for="pasajeroNacimiento"]').textContent(), /17 años y cursa 6° de primaria/);
+    assert.match(await page.locator("[data-ficha-error]").textContent(), /Revisá la fecha de nacimiento/);
+    assert.equal(guardadas.pax.length, antes);
+    assert.equal(await exito(page), false);
+    await submit(page); await okTexto(page);
+    assert.equal(guardadas.pax.length - antes, 1);
+  });
+  await caso("Tutor con el mismo documento que el pasajero → error en el campo y no se envía", async () => {
+    const page = await nuevaPagina(); await abrirPax(page); await completarPax(page);
+    await page.locator('[name="pasajeroNumeroDocumento"]').fill("12345678");
+    const antes = guardadas.pax.length;
+    await submit(page);
+    await page.locator('[data-error-for="responsableNumeroDocumento"]:not([hidden])').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('[data-error-for="responsableNumeroDocumento"]').textContent(), /mismo documento que el pasajero/);
+    assert.equal(guardadas.pax.length, antes);
+    assert.equal(await exito(page), false);
   });
   await caso("Contexto manipulado (hash inválido) → vuelve a /inscripcion", async () => {
     const page = await nuevaPagina(); await page.goto(`${base}/#/inscripcion/ficha-adhesion?nivel=Primaria&grado=9%C2%B0`);

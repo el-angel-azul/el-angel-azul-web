@@ -1,7 +1,8 @@
 require('./helpers/sin-secretos');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-ficticio'});
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{createHash,randomUUID}=require('node:crypto'),{spawnSync}=require('node:child_process');
-const xlsx=require(process.env.EAA_XLSX_PATH),preview=require('./previsualizar-historicos'),db=require('../lib/db');
+// Sin EAA_XLSX_PATH (entorno local vacío) se omite el archivo; CI lo define y lo corre.
+const test=process.env.EAA_XLSX_PATH?require('node:test'):require('node:test').skip,assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{createHash,randomUUID}=require('node:crypto'),{spawnSync}=require('node:child_process');
+const xlsx=process.env.EAA_XLSX_PATH?require(process.env.EAA_XLSX_PATH):null,preview=require('./previsualizar-historicos'),db=require('../lib/db');
 const cli=path.resolve(__dirname,'previsualizar-historicos.js'),hash=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const makePool=()=>process.env.EAA_TEST_POSTGRES_LOCAL==='1'?require('./helpers/postgres-local').crearPostgresLocal():require('./helpers/pglite-pool').crearPoolLocal();
 const book=rows=>{const workbook=xlsx.utils.book_new();xlsx.utils.book_append_sheet(workbook,xlsx.utils.aoa_to_sheet([['Contrato|Numero','Nombre privado ignorado','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'],[],...rows.map(([number,...values])=>[number,'NOMBRE PRIVADO FICTICIO',...values])]),'Cuenta');return workbook;};

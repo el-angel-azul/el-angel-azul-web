@@ -238,6 +238,46 @@ function clearLoginAttempts(ip) {
   loginAttempts.delete(ip);
 }
 
+// Auditoría 08/12 (SEC-2): el tope por usuario dejaba que cualquiera bloqueara
+// la cuenta del dueño mandando claves malas. Un navegador donde la cuenta ya
+// entró bien recibe una cookie firmada que saltea los topes por IP y por usuario;
+// el dispositivo tiene su propio tope, así una cookie robada no da intentos libres.
+// La firma usa un secreto del servidor e incluye un hash de la clave: rotar la
+// clave invalida los dispositivos y una cookie robada no sirve para adivinarla.
+// Sin EAA_DEVICE_SECRET el secreto cambia en cada reinicio: los dispositivos se
+// pierden y se recuperan en el próximo ingreso correcto.
+const DEVICE_COOKIE_PREFIX = "eaa_disp_";
+const DEVICE_COOKIE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const DEVICE_SECRET = process.env.EAA_DEVICE_SECRET || crypto.randomBytes(32).toString("base64url");
+
+function deviceSignature(username, credential, expiresAt) {
+  const credentialHash = crypto.createHash("sha256").update(String(credential)).digest("base64url");
+  return crypto.createHmac("sha256", DEVICE_SECRET).update(`${username}.${expiresAt}.${credentialHash}`).digest("base64url");
+}
+
+// Solo valores con la forma de una cookie emitida: lo demás no saltea el corte temprano.
+function deviceCookieValue(req, username) {
+  if (!/^[a-z][a-z0-9_]{0,31}$/.test(username)) return "";
+  const value = String(parseCookies(req)[DEVICE_COOKIE_PREFIX + username] || "");
+  return /^\d{13}\.[\w-]{43}$/.test(value) ? value : "";
+}
+
+// Devuelve la firma si la cookie del pedido es válida para esta cuenta y clave.
+function trustedDevice(req, username, credential) {
+  if (!credential) return null;
+  const [expiresAt, signature] = deviceCookieValue(req, username).split(".");
+  if (!signature || Number(expiresAt) < Date.now()) return null;
+  const expected = Buffer.from(deviceSignature(username, credential, expiresAt));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received) ? signature : null;
+}
+
+function deviceCookie(req, username, credential) {
+  const expiresAt = String(Date.now() + DEVICE_COOKIE_TTL_MS);
+  const secureFlag = isHttpsRequest(req) ? " Secure;" : "";
+  return `${DEVICE_COOKIE_PREFIX}${username}=${expiresAt}.${deviceSignature(username, credential, expiresAt)}; HttpOnly;${secureFlag} SameSite=Strict; Path=/api/admin/login; Max-Age=${Math.floor(DEVICE_COOKIE_TTL_MS / 1000)}`;
+}
+
 // Cantidad de proxies de confianza delante del servidor (los que agregan una
 // IP al final de X-Forwarded-For). Hostinger no lo documenta: medirlo (ver HANDOFF, Paso 2). Por defecto 1.
 // Si el hosting suma un proxy más (CDN, balanceador), subir EAA_PROXY_HOPS; si
@@ -902,8 +942,10 @@ async function handleAdminAuth(req, res, url) {
     const payload = await readJsonBody(req, 20_000);
     const username = String(payload.username || "").trim().toLowerCase().slice(0, 100);
     const userKey = `user:${username}`;
-    if (loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT)) {
-      return json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
+    const tooManyAttempts = () => json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
+    // Sin cookie de dispositivo, el pedido bloqueado se corta antes de consultar la base.
+    if (!deviceCookieValue(req, username) && (loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT))) {
+      return tooManyAttempts();
     }
     const password = String(payload.password || "").slice(0, 1000);
     const user = Object.hasOwn(ADMIN_USERS,username) ? ADMIN_USERS[username] : null;
@@ -912,20 +954,33 @@ async function handleAdminAuth(req, res, url) {
       metadata=await adminUsers.read(username);
     }
     const credential=user?.password || (metadata?.credencial_env && process.env[metadata.credencial_env]);
-    const configuredPassword = credential || "disabled-account-placeholder";
-    if (!credential || !safePasswordEqual(configuredPassword, password)) {
+    const device = trustedDevice(req, username, credential);
+    const deviceKeyName = device ? `device:${username}:${device}` : null;
+    const limited = device
+      ? loginRateLimited(deviceKeyName)
+      : loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT);
+    if (limited) return tooManyAttempts();
+    const failed = () => {
       registerFailedLogin(ip);
       registerFailedLogin(userKey);
+      if (deviceKeyName) registerFailedLogin(deviceKeyName);
+    };
+    const configuredPassword = credential || "disabled-account-placeholder";
+    if (!credential || !safePasswordEqual(configuredPassword, password)) {
+      failed();
       return json(res, 401, { ok: false, error: "Usuario o contraseña incorrectos" });
     }
     if(user && POSTGRES_MIGRATION_ENABLED) metadata=await adminUsers.read(username,configuredAdminUser(username));
     if(metadata && !metadata.activo) {
-      registerFailedLogin(ip);
-      registerFailedLogin(userKey);
+      failed();
       return json(res,401,{ok:false,error:"Usuario o contraseña incorrectos"});
     }
-    clearLoginAttempts(ip);
-    clearLoginAttempts(userKey);
+    // Entrar con el dispositivo no renueva los intentos de quien ataca rotando IP.
+    if (deviceKeyName) clearLoginAttempts(deviceKeyName);
+    else {
+      clearLoginAttempts(ip);
+      clearLoginAttempts(userKey);
+    }
     // Una cuenta mantiene una sola sesión activa. Un nuevo ingreso invalida
     // tokens anteriores (útil al rotar claves o cerrar una sesión olvidada).
     for (const [existingToken, existingSession] of adminSessions) {
@@ -943,7 +998,10 @@ async function handleAdminAuth(req, res, url) {
     adminSessions.set(token, session);
     auditSession("ingresar", session);
     return jsonWithHeaders(req, res, 200, { ok: true, ...adminSessionPayload(session) }, {
-      "Set-Cookie": sessionCookie(token, Math.floor(ADMIN_SESSION_TTL_MS / 1000), isHttpsRequest(req))
+      "Set-Cookie": [
+        sessionCookie(token, Math.floor(ADMIN_SESSION_TTL_MS / 1000), isHttpsRequest(req)),
+        deviceCookie(req, username, credential)
+      ]
     });
   }
   if (url.pathname === "/api/admin/logout" && req.method === "POST") {
@@ -1009,14 +1067,14 @@ function staticFile(req, res, url) {
   // estar realmente adentro). Exigir el separador de carpeta después cierra
   // ese caso sin cambiar el comportamiento para pedidos legítimos.
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
-    res.writeHead(403);
+    res.writeHead(403, securityHeaders(req));
     return res.end("Forbidden");
   }
   const target = fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()
     ? path.join(filePath, "index.html")
     : filePath;
   if (!fs.existsSync(target)) {
-    res.writeHead(404);
+    res.writeHead(404, securityHeaders(req));
     return res.end("Not found");
   }
   const ext = path.extname(target);
@@ -1247,6 +1305,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   json(res, 201, {
     ok: true,
     id: guardada.id,
+    referencia: fichaValidation.referenciaFicha(guardada.id),
     emailDestino: email.enmascararEmail(validacion.datos.responsableEmail),
     emailEstado: email.correoConfigurado() ? "pendiente" : "sin_configurar"
   });
@@ -2072,7 +2131,13 @@ function createAppServer({localBundleStorage}={}) {
   ):storage;
   const server = http.createServer(async (req, res) => {
     res.req = req;
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    let url;
+    try {
+      url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    } catch {
+      // Un Host o una ruta que no forman una URL no deben llegar a un rechazo sin manejar.
+      return json(res, 400, { ok: false, error: "Solicitud inválida" });
+    }
     try {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });

@@ -477,6 +477,8 @@ body[data-app-entry="admin"] .admin-tutor-table th:last-child { width:42%; }
 .admin-tutor-review .admin-tutor-check { display:flex; align-items:center; gap:12px; min-height:44px; }
 .admin-tutor-review input[type="checkbox"] { width:22px; min-width:22px; height:22px; min-height:22px; accent-color:#07528d; }
 .admin-tutor-review [role="alert"] { color:#a02b35; }
+.admin-tutor-table .admin-tutor-name-alert,.admin-tutor-table .admin-tutor-review [data-tutor-name-warning] { color:#a02b35; font-weight:600; }
+.admin-tutor-table .admin-tutor-name-alert { display:block; margin-top:8px; white-space:normal; overflow-wrap:anywhere; }
 @media(max-width:900px) {
  body[data-app-entry="admin"] .admin-tutor-table thead { display:none; }
  body[data-app-entry="admin"] .admin-tutor-table,body[data-app-entry="admin"] .admin-tutor-table tbody { display:block; width:100%; }
@@ -728,6 +730,17 @@ body[data-app-entry="admin"] .admin-student-indicators a {
 body[data-app-entry="admin"] .admin-student-indicators a:hover { background: var(--admin-selected); }
 body[data-app-entry="admin"] .admin-student-indicators span { font-size: 14px; line-height: 1.35; }
 body[data-app-entry="admin"] .admin-student-indicators strong { line-height: 1.15; overflow-wrap: anywhere; }
+/* Inicio: resumen y pendientes separados; lo que pide acción se destaca y lo que está en cero se atenúa. */
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-group { border-top: 0; padding-top: 0; }
+body[data-app-entry="admin"] .admin-student-group > h2 { margin: 24px 0 12px; font-size: 17px; }
+body[data-app-entry="admin"] .admin-student-group + section:not(.admin-student-group) { margin-top: 32px; }
+@media (min-width: 900px) { body[data-app-entry="admin"] .admin-student-indicators.admin-student-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+body[data-app-entry="admin"] .admin-student-indicators article[data-pendiente] { background: #f3f8fd; border-color: #b9d2ec; }
+body[data-app-entry="admin"] .admin-student-indicators article[data-pendiente] strong { color: var(--admin-accent); }
+body[data-app-entry="admin"] .admin-student-indicators article[data-al-dia] strong { color: var(--admin-muted); font-weight: 500; }
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-alerts li > strong { min-width: 28px; padding: 2px 10px; border-radius: 999px; color: var(--admin-muted); font-weight: 500; text-align: center; }
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-alerts li[data-pendiente] > strong { background: var(--admin-accent); color: #fff; font-weight: 600; }
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-alerts li[data-pendiente] > a { font-weight: 600; }
 body[data-app-entry="admin"] .admin-student-dashboard .admin-todo { margin-top: 8px; }
 body[data-app-entry="admin"] .admin-student-dashboard .admin-todo li {
   display: grid;

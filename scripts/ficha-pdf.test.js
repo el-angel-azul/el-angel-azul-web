@@ -90,3 +90,12 @@ test("una firma grande o con mucho margen entra en el recuadro sin deformarse", 
     assert.ok(Math.abs(caja.y + caja.alto - (FIRMA.y + FIRMA.alto)) < 1e-9);
   }
 });
+
+test("el fondo se procesa una sola vez: las fichas siguientes no bloquean el servidor", async () => {
+  await generarPdfFicha(fila);
+  const inicio = process.hrtime.bigint();
+  for (let i = 0; i < 5; i++) await generarPdfFicha({ ...fila, pasajero_dni: String(45123456 + i) });
+  const promedioMs = Number(process.hrtime.bigint() - inicio) / 1e6 / 5;
+  // Antes ~100 ms en una máquina rápida y ~1 s en el hosting; con el PDF base ronda 1-5 ms.
+  assert.ok(promedioMs < 100, `promedio ${promedioMs.toFixed(1)} ms`);
+});

@@ -35,6 +35,10 @@ NODE_ENV=production
 # Proxies de confianza delante del servidor (por defecto 1). Subir a 2 solo si el diagnóstico
 # /api/admin/diagnostico-ip muestra la IP de un proxy en vez de la del visitante.
 EAA_PROXY_HOPS=1
+# Secreto largo y aleatorio para firmar el "dispositivo conocido" del login: quien ya entró
+# desde ese navegador no queda bloqueado por un ataque de claves malas. Sin esta variable
+# funciona igual, pero cada reinicio obliga a volver a entrar una vez para recuperar el dispositivo.
+EAA_DEVICE_SECRET=
 # Activar juntos después de descargar el certificado CA desde Supabase:
 EAA_POSTGRES_TLS_VERIFY_FULL=true
 SUPABASE_DB_CA_CERT="-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----"

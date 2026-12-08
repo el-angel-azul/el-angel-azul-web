@@ -1,6 +1,7 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const amount=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(Number(value)/100);
 const day=value=>value.split('-').reverse().join('/');
+const longDay=value=>{const text=new Date(value+'T12:00:00Z').toLocaleDateString('es-AR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'});return text.charAt(0).toUpperCase()+text.slice(1);};
 const time=value=>new Date(value).toLocaleString('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',timeStyle:'short',hourCycle:'h23'});
 const attention='#/admin/atencion?vista=';
 const destinations={
@@ -40,31 +41,39 @@ export async function mountStudentDashboard(root,renderShell) {
     if (!response.ok) throw new Error(data.error||'No pudimos consultar el tablero.');
     if (!shell.isConnected) return;
     const {indicadores:i,salidas,reuniones=[],actividad}=data;
-    const indicators=[
+    const summary=[
       ['Contratos activos',i.contratos_activos,attention+'cuenta-grupal&estado=activo'],
-      ['Contratos por completar',i.contratos_por_completar,attention+'cuenta-grupal&estado=borrador'],
       ['Pasajeros activos',i.pasajeros_activos,attention+'pasajeros'],
-      ['Inscripciones por resolver',i.fichas_por_resolver,attention+'fichas'],
       ['Cobrado hoy',amount(i.cobrado_hoy),'#/admin/caja'],
-      ['Cobrado este mes',amount(i.cobrado_mes),'#/admin/caja'],
-      ['Saldo de cuotas vencidas',amount(i.deuda_vencida),attention+'mora'],
-      ['Pasajeros sin plan confirmado',i.sin_cuenta,attention+'pasajeros&pendiente=plan'],
-      ['Transferencias pendientes de conciliar',i.transferencias_pendientes,'#/admin/caja?panel=transferencias&estado=pendiente&unidadTransferencia=estudiantil'],
-      ['Pasajeros con documentación general pendiente',i.documentos_pendientes,attention+'pasajeros&pendiente=documentacion']
+      ['Cobrado este mes',amount(i.cobrado_mes),'#/admin/caja']
     ];
-    shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p>${day(i.fecha)}</p></div><div class="admin-payment-actions"><a class="admin-secondary-action" href="#/admin/pagos?informe=cartera">Reporte de cartera</a><a class="admin-secondary-action" href="#/admin/caja?panel=cierres">Informe de cierres de Caja</a></div></div>
-      <div class="admin-payment-dashboard admin-student-indicators">${indicators.map(([title,value,url])=>`
-        <article><a href="${escape(url)}" aria-label="${escape(title)}" aria-description="${escape(value)}">
+    // El cuarto valor es la cantidad cruda: si es mayor que cero, la tarjeta se destaca como pendiente.
+    const pending=[
+      ['Inscripciones por resolver',i.fichas_por_resolver,attention+'fichas',i.fichas_por_resolver],
+      ['Contratos por completar',i.contratos_por_completar,attention+'cuenta-grupal&estado=borrador',i.contratos_por_completar],
+      ['Saldo de cuotas vencidas',amount(i.deuda_vencida),attention+'mora',i.deuda_vencida],
+      ['Pasajeros sin plan confirmado',i.sin_cuenta,attention+'pasajeros&pendiente=plan',i.sin_cuenta],
+      ['Transferencias pendientes de conciliar',i.transferencias_pendientes,'#/admin/caja?panel=transferencias&estado=pendiente&unidadTransferencia=estudiantil',i.transferencias_pendientes],
+      ['Pasajeros con documentación general pendiente',i.documentos_pendientes,attention+'pasajeros&pendiente=documentacion',i.documentos_pendientes]
+    ];
+    const tile=([title,value,url,count])=>`
+        <article${count===undefined?'':Number(count)>0?' data-pendiente':' data-al-dia'}><a href="${escape(url)}" aria-label="${escape(title)}" aria-description="${escape(value)}">
           <span>${escape(title)}</span><strong>${escape(value)}</strong>
-        </a></article>`).join('')}</div>
-      <section><h2>Alertas administrativas</h2><ul class="admin-todo">
-        <li><a href="${attention}recordatorios&amp;plazo=hoy">Recordatorios de Atención para hoy</a><strong>${i.recordatorios_hoy}</strong></li>
-        <li><a href="#/admin/caja?panel=comprobantes">Comprobantes de transferencia por revisar</a><strong>${i.comprobantes_pendientes}</strong></li>
-        <li><a href="${attention}refinanciaciones&amp;estado=pendiente">Refinanciaciones por decidir</a><strong>${i.refinanciaciones_pendientes}</strong></li>
-        <li><a href="${attention}refinanciaciones&amp;estado=autorizada">Refinanciaciones por aplicar</a><strong>${i.refinanciaciones_autorizadas}</strong></li>
-        <li><a href="${attention}bajas">Solicitudes de baja pendientes</a><strong>${i.bajas_pendientes}</strong></li>
-        <li><a href="#/admin/caja?panel=cierres&amp;diferencia=1">Cierres de Caja con diferencias</a><strong>${i.cierres_con_diferencias}</strong></li>
-        <li><a href="#/admin/caja?panel=devoluciones">Devoluciones pendientes de registrar</a><strong>${i.devoluciones_pendientes}</strong></li>
+        </a></article>`;
+    const alert=(href,label,count)=>`<li${Number(count)>0?' data-pendiente':''}><a href="${href}">${label}</a><strong>${count}</strong></li>`;
+    shell.innerHTML=`<div class="admin-dashboard-head"><div><h1>Inicio estudiantil</h1><p><time datetime="${escape(i.fecha)}">${escape(longDay(i.fecha))}</time></p></div><div class="admin-payment-actions"><a class="admin-secondary-action" href="#/admin/pagos?informe=cartera">Reporte de cartera</a><a class="admin-secondary-action" href="#/admin/caja?panel=cierres">Informe de cierres de Caja</a></div></div>
+      <section class="admin-student-group" aria-labelledby="inicio-resumen"><h2 id="inicio-resumen">Resumen</h2>
+        <div class="admin-payment-dashboard admin-student-indicators admin-student-summary">${summary.map(tile).join('')}</div></section>
+      <section class="admin-student-group" aria-labelledby="inicio-pendientes"><h2 id="inicio-pendientes">Para resolver</h2>
+        <div class="admin-payment-dashboard admin-student-indicators">${pending.map(tile).join('')}</div></section>
+      <section><h2>Alertas administrativas</h2><ul class="admin-todo admin-student-alerts">
+        ${alert(attention+'recordatorios&amp;plazo=hoy','Recordatorios de Atención para hoy',i.recordatorios_hoy)}
+        ${alert('#/admin/caja?panel=comprobantes','Comprobantes de transferencia por revisar',i.comprobantes_pendientes)}
+        ${alert(attention+'refinanciaciones&amp;estado=pendiente','Refinanciaciones por decidir',i.refinanciaciones_pendientes)}
+        ${alert(attention+'refinanciaciones&amp;estado=autorizada','Refinanciaciones por aplicar',i.refinanciaciones_autorizadas)}
+        ${alert(attention+'bajas','Solicitudes de baja pendientes',i.bajas_pendientes)}
+        ${alert('#/admin/caja?panel=cierres&amp;diferencia=1','Cierres de Caja con diferencias',i.cierres_con_diferencias)}
+        ${alert('#/admin/caja?panel=devoluciones','Devoluciones pendientes de registrar',i.devoluciones_pendientes)}
       </ul></section>
       <section aria-label="Próximas reuniones"><h2>Próximas reuniones</h2>
         ${reuniones.length?`<ul class="admin-todo">${reuniones.map(r=>`<li>
