@@ -4489,6 +4489,7 @@
               <article class="admin-fichas-detail-card admin-fichas-detail-card--wide admin-fichas-pertenencia">
                 <h3>Pertenencia</h3>
                 <dl class="admin-fichas-pertenencia-grid">
+                  ${renderFichaValue("Número de ficha", window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id))}
                   ${renderFichaValue("Colegio", ficha.colegio)}
                   ${renderFichaValue("Curso", ficha.nivel)}
                   ${renderFichaValue("Grado/Año", ficha.grado)}
@@ -4744,7 +4745,6 @@
         const needle = normalizeFichaSearchText(search);
         if (!needle) return true;
         return [
-          ficha.id,
           ficha.pasajeroNombre,
           ficha.pasajeroApellido,
           ficha.pasajeroNumeroDocumento,
@@ -4753,7 +4753,10 @@
           ficha.responsableApellido,
           ficha.responsableCelular,
           ficha.colegio
-        ].some((value) => normalizeFichaSearchText(value).includes(needle));
+        ].some((value) => normalizeFichaSearchText(value).includes(needle))
+          // El id (lo usa Atención cuando no hay documento) y el número que ve la familia se buscan completos, no por pedazos.
+          || normalizeFichaSearchText(ficha.id) === needle
+          || window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id).toLowerCase() === needle.replace(/\s+/g, "");
       }
 
       function fichaFilterValue(ficha, field) {
@@ -4767,7 +4770,7 @@
         return `
           <div class="admin-fichas-filters" aria-label="Filtros de fichas">
             <label>Buscar por nombre, apellido, DNI o colegio
-              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666" data-admin-fichas-search>
+              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666 o número de ficha" data-admin-fichas-search>
             </label>
             <details class="admin-fichas-more" ${activos ? "open" : ""}>
               <summary>Más filtros${activos ? ` (${activos})` : ""}</summary>
@@ -8844,12 +8847,21 @@ ${renderTutorReviewForm(tutor)}
               <section class="ficha-adhesion-panel ficha-adhesion-success-screen">
                 <div class="ficha-adhesion-progress ficha-adhesion-progress--complete" aria-label="Progreso de inscripción">
                   <div>
-                    <span>100% completado</span>
+                    <span>Envío completado</span>
                     <strong>Ficha enviada</strong>
                   </div>
                   <i aria-hidden="true"></i>
                 </div>
                 <div class="ficha-adhesion-success ficha-adhesion-success-large" role="status" tabindex="-1" data-ficha-exito>Recibimos tu ficha correctamente.</div>
+                ${exito.referencia ? `
+                  <div class="ficha-adhesion-comprobante" data-ficha-comprobante>
+                    <p class="ficha-adhesion-comprobante-numero">Número de ficha <strong>${escapeHtml(exito.referencia)}</strong></p>
+                    <p>Guardalo: te lo van a pedir si nos escribís por esta ficha.</p>
+                    <dl>
+                      ${[["Pasajero", exito.resumen?.pasajero], ["Colegio", exito.resumen?.colegio], ["Curso", exito.resumen?.curso], ["Viaje", exito.resumen?.viaje], ["Tutor", exito.resumen?.responsable]]
+                        .filter(([, valor]) => valor).map(([titulo, valor]) => `<div><dt>${titulo}</dt><dd>${escapeHtml(valor)}</dd></div>`).join("")}
+                    </dl>
+                  </div>` : ""}
                 ${exito.emailEstado === "pendiente" && exito.emailDestino ? `<p>La copia por correo está pendiente de envío a <strong>${escapeHtml(exito.emailDestino)}</strong>. Si no llega, consultanos: tu ficha ya quedó guardada.</p>` : ""}
                 <p>Queda pendiente de revisión por administración. Te contactaremos si necesitamos validar algún dato.</p>
                 <a class="ficha-adhesion-home-link" href="${presencial ? "#/admin/atencion?vista=fichas" : "#/inscripcion"}">${presencial ? "Ir a Inscripciones" : "Volver al inicio"}</a>
@@ -9439,7 +9451,15 @@ ${renderTutorReviewForm(tutor)}
             const payload = await response.json().catch(() => ({}));
             if (response.status === 201 && payload.ok) {
               guardarBorradorFicha(null);
-              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "" });
+              const datos = local.datos;
+              const resumen = {
+                pasajero: `${datos.pasajeroNombre} ${datos.pasajeroApellido}`,
+                colegio: contextoInscripcion.colegioNombre,
+                curso: [datos.nivel, datos.grado, datos.division].filter(Boolean).join(" "),
+                viaje: `${datos.destino} ${datos.anio}`,
+                responsable: `${datos.responsableNombre} ${datos.responsableApellido}`
+              };
+              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "", referencia: payload.referencia || "", resumen });
               window.scrollTo({ top: 0 });
               document.querySelector("[data-ficha-exito]")?.focus({ preventScroll: true });
               return;
