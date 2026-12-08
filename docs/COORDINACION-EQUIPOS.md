@@ -805,3 +805,20 @@ contador, alta temporal sin recarga, tutores e invitación/portal reales con dat
 ficticios. No se simularon reglas del dueño ni aceptación de originales. Los
 41 pendientes requieren definiciones/fuentes/autorización externa antes del
 trabajo que dependa de ellas. Ninguna migración remota, main, push o despliegue.
+
+
+## Usuarios nominales — reserva del 08/12/2026
+
+Codex trabaja en `agustin/usuarios-nominales` desde `origin/main` d32c9ac1.
+Reserva 0079 para administradores nominales y el perfil combinado Atención/Turismo
+confirmado por el dueño; 0080 para la referencia de vendedor a admin_usuarios.
+0081 (permisos/Caja) y 0082 (fecha de cobro) siguen reservadas para Franco.
+Se editarán admin-users, Comercial, filtros de Atención y sus interfaces/pruebas.
+En server.js: configuración de cuentas, permisos del perfil combinado y retiro
+seguro de admin; se conservan el handler, login, bloqueo y staticFile de Franco.
+El menú/app.js solo se ajustan para ese perfil y la carga del catálogo.
+No se edita lib/db.js, pruebas históricas ni Caja de Hugo.
+Decisión confirmada: Mano=Manito, Denise=Sergio Denis; Maca/Maira Atención,
+Juliana/Sergio Atención y Turismo. Admin será reemplazada, sin borrarla ni
+deshabilitarla hasta comprobar otro administrador nominal habilitado.
+Solo código y pruebas ficticias locales; sin Supabase, Hostinger ni main.

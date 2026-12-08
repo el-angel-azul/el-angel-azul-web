@@ -742,6 +742,8 @@ async function handleSheets(req, res, url) {
     const sheet = String(url.searchParams.get("sheet") || "");
     if (!Object.hasOwn(SCHEMA, sheet)) return json(res, 400, { ok: false, error: "Hoja no permitida" });
     const adminSession = currentAdminSession(req);
+    if(adminSession?.role==='atencion_turismo' && sheet!=='TURISMO')
+      return json(res,403,{ok:false,error:'Tu cuenta solo puede consultar o editar el catálogo de Turismo desde esta ruta.'});
     if (!PUBLIC_READ_SHEETS.has(sheet) && !adminSession) {
       return json(res, 401, { ok: false, error: "Necesitás iniciar sesión para ver esta información" });
     }
@@ -793,6 +795,8 @@ async function handleSheets(req, res, url) {
     if (!WRITE_ALLOWED.has(sheet)) return json(res, 403, { ok: false, error: "Escritura no habilitada para esta hoja" });
 
     const adminSession = currentAdminSession(req);
+    if(adminSession?.role==='atencion_turismo' && sheet!=='TURISMO')
+      return json(res,403,{ok:false,error:'Tu cuenta solo puede consultar o editar el catálogo de Turismo desde esta ruta.'});
     const isAdmin = Boolean(adminSession);
     if (!PUBLIC_WRITE_SHEETS.has(sheet) && !isAdmin) {
       return json(res, 401, { ok: false, error: "Necesitás iniciar sesión para modificar esta información" });
@@ -1170,7 +1174,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   if (body?.modalidad === "presencial" && !presencial) {
     return json(res,401,{ok:false,error:"Iniciá sesión en Atención para registrar una inscripción presencial."});
   }
-  if (presencial && !["admin","atencion"].includes(presencial.role)) {
+  if (presencial && !["admin","atencion","atencion_turismo"].includes(presencial.role)) {
     return json(res,403,{ok:false,error:"Tu cuenta no puede registrar inscripciones presenciales."});
   }
   if (presencial && !body.inscripcionCodigo) {
@@ -1738,25 +1742,26 @@ async function handleCommercial(req,res,url) {
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   const base='/api/admin/comercial';
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
-  const sellers=(await adminUsers.list(configuredAdminUsers()))
-    .filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil))
-    .map(account=>account.usuario);
+  const accounts=await adminUsers.list(configuredAdminUsers());
+  const sellers=accounts.filter(account=>account.activo).map(account=>account.usuario);
+  const names=Object.fromEntries(accounts.map(account=>[account.usuario,account.nombre]));
+  const respond=(status,data)=>json(res,status,{...data,nombresUsuarios:names});
   try {
     const meetingPath=/^\/([a-f0-9-]{36})\/reuniones(?:\/([a-f0-9-]{36}))?$/i.exec(url.pathname.slice(base.length));
     if (meetingPath?.slice(1).some(value=>value && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)))
-      return json(res,400,{ok:false,error:'Identificador de reunión inválido.'});
+      return respond(400,{ok:false,error:'Identificador de reunión inválido.'});
     const proposalPath=/^\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/propuestas(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/autorizar)?$/i.exec(url.pathname.slice(base.length));
     if (req.method==='POST' && proposalPath) {
       const input=(await readJsonBody(req,45000))||{};
       const result=proposalPath[2] ? await commercial.authorizeProposal(proposalPath[1],proposalPath[2],input,session)
         : await commercial.saveProposal(proposalPath[1],input,session);
-      return json(res,result.creada?201:200,{ok:true,...result});
+      return respond(result.creada?201:200,{ok:true,...result});
     }
     if (req.method==='GET' && url.pathname===base+'/reuniones')
-      return json(res,200,{ok:true,reuniones:await commercial.meetings(session)});
+      return respond(200,{ok:true,reuniones:await commercial.meetings(session)});
     if (req.method==='POST' && meetingPath) {
       const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
-      return json(res,result.creada?201:200,{ok:true,...result});
+      return respond(result.creada?201:200,{ok:true,...result});
     }
     if (req.method==='GET' && url.pathname===base+'/reportes') {
       const corte=new Date().toISOString();
@@ -1765,21 +1770,21 @@ async function handleCommercial(req,res,url) {
         report.filtros=await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
           ['vendedor','colegio','temporada','destino','q'],corte);
       }
-      return json(res,200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
+      return respond(200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
     }
     if (req.method==='GET' && url.pathname===base+'/colegios')
-      return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
+      return respond(200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)
-      return json(res,200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
-    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),propuestas:await commercial.proposals(id,session),vendedores:session.role==='admin'?sellers:[]});
+      return respond(200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && id) return respond(200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),propuestas:await commercial.proposals(id,session),vendedores:session.role==='admin'?sellers:[]});
     if (req.method==='POST' && (id || url.pathname===base)) {
       const body=(await readJsonBody(req,10000))||{};
       const result=id ? await commercial.record(id,body,session,sellers) : await commercial.create(body,session,sellers);
-      return json(res,result.creada?201:200,{ok:true,...result});
+      return respond(result.creada?201:200,{ok:true,...result});
     }
-    return json(res,404,{ok:false,error:'No encontramos esa sección comercial.'});
+    return respond(404,{ok:false,error:'No encontramos esa sección comercial.'});
   } catch (error) {
-    if (error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if (error.statusCode) return respond(error.statusCode,{ok:false,error:error.message});
     throw error;
   }
 }
@@ -1789,7 +1794,7 @@ const studentBenefits=require('./lib/student-benefits');
 async function handleAttention(req,res,url) {
  const session=currentAdminSession(req);
  if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para acceder a Atención."});
- if(!['admin','atencion'].includes(session.role))return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a Atención."});
+ if(!['admin','atencion','atencion_turismo'].includes(session.role))return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a Atención."});
  if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"Atención requiere la base de datos habilitada."});
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
@@ -1833,7 +1838,7 @@ async function handleAttention(req,res,url) {
  }
  const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
  if(contractDetail && req.method==='GET') {
-  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),editable:session.role==='admin'});
+  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),nombresUsuarios:Object.fromEntries((await adminUsers.list(configuredAdminUsers())).map(account=>[account.usuario,account.nombre])),editable:session.role==='admin'});
  }
  if(contractDetail && req.method==='POST') {
   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede editar el contrato grupal.'});
@@ -1872,7 +1877,7 @@ async function handleAttention(req,res,url) {
    }
    return json(res,200,{ok:true,...report});
   }
-  if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams)});
+  if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams),vendedores:(await adminUsers.list(configuredAdminUsers())).map(account=>({usuario:account.usuario,nombre:account.nombre,activo:account.activo}))});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
@@ -2028,7 +2033,7 @@ async function handleBankAccounts(req,res,url,session) {
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
-    : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia'].includes(session.role);
+    : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia','atencion_turismo'].includes(session.role);
   const canWrite = canRead && session.role!=='vendedor' && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
   if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
@@ -2081,6 +2086,17 @@ function createAppServer({localBundleStorage}={}) {
         }
       }
       const attentionSession=currentAdminSession(req);
+      if(attentionSession?.role==='atencion_turismo' &&
+        (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
+        const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
+          /^\/api\/admin\/turismo\/(?:reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)$/.test(url.pathname) ||
+          url.pathname==='/api/google-sheets' || url.pathname==='/api/admin/catalogo/multimedia' ||
+          /^\/api\/admin\/paquetes\/[^/]+\/duplicar$/.test(url.pathname) ||
+          ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
+          (req.method==='GET' && /^\/api\/admin\/pasajeros\/[a-f0-9-]{36}\/informacion$/i.test(url.pathname)) ||
+          (req.method==='GET' && /^\/api\/admin\/fichas\/[0-9a-f-]+\/pdf$/.test(url.pathname));
+        if(!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso a Atención y Turismo, sin Caja ni Configuración.'});
+      }
       if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||

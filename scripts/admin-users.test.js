@@ -40,7 +40,7 @@ test('solo Administración consulta y edita las seis cuentas sin publicar creden
   assert.equal(data.cuentas.length,6);
   assert.equal(data.cuentas.find(row=>row.usuario==='agente2').perfil,'caja');
   assert.equal(data.cuentas.find(row=>row.usuario==='agente4').configurada,false);
-  assert.equal(data.cuentas.find(row=>row.usuario==='agente1').version,null);
+  assert.ok(data.cuentas.find(row=>row.usuario==='agente1').version);
   assert.equal(data.cuentas.find(row=>row.usuario==='agente1').nombre,'Agente 1');
   for(const row of data.cuentas) assert.deepEqual(Object.keys(row).sort(),['usuario','nombre','perfil','perfil_servidor','perfil_asignado','origen_perfil','configurada','provisionada','credencial_env','activo','version'].sort());
   for(const username of ['agente1','agente2','agente3']) {
@@ -53,7 +53,7 @@ test('solo Administración consulta y edita las seis cuentas sin publicar creden
   for(const changes of [{nombre:''},{nombre:'x'.repeat(121)},{activo:'false'},{version:42}]) assert.equal((await save(current,changes)).status,400);
   const missing=await request('/api/admin/usuarios/agente1',{nombre:'Nombre ficticio',activo:true});
   assert.equal(missing.status,400);
-  assert.equal((await save(await account('admin'),{activo:false})).status,400);
+  assert.equal((await save(await account('admin'),{activo:false})).status,409);
   assert.equal((await account('admin')).activo,true);
 });
 
@@ -98,7 +98,7 @@ test('deshabilitar impide entrar y reactivar exige una sesión nueva',async()=>{
 
 test('el cambio persistido por otro proceso invalida tokens y el alta concurrente no pisa metadatos',async()=>{
   const cookie=await login('agente3');
-  await pool.query("insert into admin_usuarios(username,nombre,rol,activo) values('agente3','Vendedor ficticio','agencia',true)");
+  await pool.query("update admin_usuarios set nombre='Vendedor ficticio' where username='agente3'");
   assert.equal((await (await request('/api/admin/me',undefined,cookie)).json()).authenticated,false);
   const current=await account('agente4');
   const responses=await Promise.all([save(current,{nombre:'Operador ficticio A'}),save(current,{nombre:'Operador ficticio B'})]);
@@ -121,11 +121,13 @@ test('si falla la auditoría se revierte el metadato junto con su cambio de esta
   }});
   try {
     await assert.rejects(require('../lib/admin-users').save('agente5',{
-      nombre:'Cuenta que debe revertirse',activo:false,version:null
+      nombre:'Cuenta que debe revertirse',activo:false,version:(await account('agente5')).version
     },configured,'admin'),/Auditoría ficticia indisponible/);
   } finally {db.__test.setPool(pool);}
   const {rows:[count]}=await pool.query("select count(*)::int as n from admin_usuarios where username='agente5'");
-  assert.equal(count.n,0);
+  assert.equal(count.n,1);
+  assert.equal((await account('agente5')).activo,true);
+  assert.equal((await account('agente5')).nombre,'Agente 5');
 });
 
 test('sin token vigente ni en archivos estáticos se consulta el metadato de autenticación',async()=>{

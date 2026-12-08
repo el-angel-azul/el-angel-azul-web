@@ -1,5 +1,33 @@
 # Progreso de Agustín y Codex
 
+## Usuarios personales del panel — 08/12/2026
+
+Rama `agustin/usuarios-nominales`, base `origin/main` d32c9ac1. El dueño
+confirmó Mano=Manito, Denise=Sergio Denis; Maca y Maira usan Atención,
+Juliana y Sergio usan Atención y Turismo; Hugo, Elena, Fernando, Guille y
+Manito tienen acceso total. Admin no se conserva como emergencia. Sigue
+pendiente únicamente el apellido de Manito, sin inventar un dato.
+
+0079 permite administradores personales y el perfil combinado; 0080 conserva
+las identidades provisorias y referencia al vendedor por admin_usuarios.
+No modifica los vendedores de oportunidades existentes. Se preservan nombres,
+estados y perfiles que ya estuvieran cargados. Las altas personales se hacen
+explícitamente desde Usuarios después de preparar sus variables en Hostinger.
+La aplicación permite retirar admin solo cuando queda otro administrador
+activo con clave configurada, y bloquea el retiro del último administrador.
+Los cambios quedan auditados y revocan las sesiones afectadas.
+
+Comercial asigna cualquier cuenta activa y muestra su nombre, también en
+exportaciones. Atención obtiene los vendedores del mismo directorio. El
+perfil combinado no recibe Caja, Configuración ni eliminación de registros.
+El corte real y las deshabilitaciones siguen pendientes: no se conectó a
+Supabase/Hostinger ni se desplegó. No se cambió lib/db.js, el login, el bloqueo
+de acceso, staticFile, las pruebas históricas reservadas ni Caja de Hugo.
+0081 y 0082 continúan reservadas para Franco. README y ESTRUCTURA-PANEL
+incluyen las cuentas confirmadas y el orden obligatorio de producción.
+Se mantienen los 251 requisitos de la auditoría sin declararlos completos.
+
+
 ## Preparación de publicación — 05/12/2026
 
 Rama `agustin/publicacion-etapa19`: integra `d320c26` y el main publicado

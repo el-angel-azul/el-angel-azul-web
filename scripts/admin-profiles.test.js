@@ -85,7 +85,7 @@ test('asignar Vendedor revoca Caja y conecta el perfil efectivo con las oportuni
   assert.equal((await request('/api/admin/comercial/'+input.id)).status,200);
   assert.equal((await request('/api/admin/comercial',{...input,id:randomUUID()})).status,400);
   assert.equal((await save(await account('agente4'),{perfil:'vendedor'})).status,200);
-  assert.equal((await (await request('/api/admin/comercial')).json()).vendedores.includes('agente4'),false);
+  assert.equal((await (await request('/api/admin/comercial')).json()).vendedores.includes('agente4'),true);
 });
 
 test('omitir perfil conserva la asignación y quitarla recupera el rol del entorno con una sesión nueva',async()=>{
@@ -106,7 +106,7 @@ test('omitir perfil conserva la asignación y quitarla recupera el rol del entor
   assert.equal(cashier.session.role,'caja');
   assert.equal((await request('/api/admin/caja',undefined,cashier.cookie)).status,200);
   assert.equal((await request('/api/admin/comercial',undefined,cashier.cookie)).status,403);
-  assert.equal((await (await request('/api/admin/comercial')).json()).vendedores.includes('agente2'),false);
+  assert.equal((await (await request('/api/admin/comercial')).json()).vendedores.includes('agente2'),true);
 });
 
 test('un cambio de perfil persistido fuera del servidor de la sesión invalida su acceso',async()=>{

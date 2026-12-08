@@ -1,3 +1,5 @@
+let userNames={};
+const sellerName=value=>userNames[value]||value;
 import { csvMoney } from './financial-csv.js';
 
 const api='/api/admin/comercial';
@@ -18,6 +20,7 @@ async function request(path,body) {
     throw new Error(body?'No recibimos la confirmación. Podés reintentar el mismo envío con los datos tal como quedaron.':'No pudimos consultar Comercial. Volvé a intentar.');
   }
   if (!response.ok) throw new Error(data.error||'No pudimos consultar Comercial.');
+  if(data.nombresUsuarios) userNames=data.nombresUsuarios;
   return data;
 }
 
@@ -102,7 +105,7 @@ async function showReport(params,show,content) {
   const page=nextOffset=>escape(link({...Object.fromEntries(filters),...reportSection,offset:nextOffset}));
   if (!show(`<a class="at-back" href="${route}">Volver a Comercial</a><h1>${reportSection.seccion?'Vendedores':'Reportes comerciales'}</h1>
     <form class="at-search"><label>Buscar colegio, oportunidad o contrato<input type="search" name="q" maxlength="100" value="${escape(filters.get('q'))}"></label>
-      ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,v])],filters.get('vendedor'))}</select></label>`:''}
+      ${filtroVendedores.length?`<label>Vendedor<select name="vendedor">${options([['','Todos'],...filtroVendedores.map(v=>[v,sellerName(v)])],filters.get('vendedor'))}</select></label>`:''}
       <label>Colegio<select name="colegio" aria-label="Colegio exacto">${options([['','Todos'],...colegios.map(row=>[row.id,row.nombre])],filters.get('colegio'))}</select></label>
       <label>Destino del contrato<input type="search" name="destino" maxlength="160" value="${escape(filters.get('destino'))}"></label>
       <label>Temporada de los contratos<input name="temporada" inputmode="numeric" pattern="[1-9][0-9]{3}|sin-temporada" placeholder="Ej. 2027" value="${escape(filters.get('temporada'))}"></label>
@@ -110,13 +113,13 @@ async function showReport(params,show,content) {
     ${corte?`<p>Fecha de corte: <time data-report-cutoff datetime="${escape(corte)}">${escape(date(corte))}</time></p>`:''}
     <p>La conversión se calcula sobre oportunidades cerradas. Los filtros de destino y temporada se aplican a los contratos ganados. Si el contrato está firmado, se usan los datos de la firma.</p>
     ${reportTable('Conversión por vendedor',['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
-      vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
+      vendedores.map(row=>{const closed=row.ganadas+row.perdidas;return [escape(sellerName(row.vendedor)),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
         closed?(row.ganadas/closed).toLocaleString('es-AR',{style:'percent',maximumFractionDigits:1}):'—'];}))}
     ${reportTable('Contratos ganados por temporada',['Temporada','Contratos','Colegios'],
       temporadas.map(row=>[escape(row.temporada||'Sin temporada'),row.contratos,row.colegios]))}
     ${reportTable('Contratos por colegio',['Contrato','Colegio','Vendedor','Temporada','Estimados del grupo','Inscriptos activos','Destino'],
       contratos.map(row=>[`<a href="${escape(link({id:row.id}))}">${escape(row.codigo_contrato||row.titulo)}</a>`,escape(row.colegio),
-        escape(row.vendedor),escape(row.temporada||'Sin temporada'),row.pasajeros_esperados??'—',row.inscriptos,escape(row.destino||'—')]))}
+        escape(sellerName(row.vendedor)),escape(row.temporada||'Sin temporada'),row.pasajeros_esperados??'—',row.inscriptos,escape(row.destino||'—')]))}
     ${contratos.length?'<button class="at-button at-secondary" type="button" data-commercial-export>Exportar contratos filtrados</button> <button class="at-button at-secondary" type="button" data-commercial-export="xlsx">Exportar contratos a Excel</button><p role="status" data-commercial-export-status></p>':''}
     ${offset?`<a class="at-button at-secondary" href="${page(Math.max(0,offset-40))}">Anterior</a>`:''}
     ${next===null?'':`<a class="at-button at-secondary" href="${page(next)}">Siguiente</a>`}`)) return;
@@ -137,7 +140,7 @@ async function showReport(params,show,content) {
       const [result,csv]=await Promise.all([request('/reportes?'+query),import('/assets/js/modules/financial-csv.js')]);
       if(!exportButton.isConnected) return;
       const columns=['Contrato','Colegio','Vendedor','Temporada','Estimados','Inscriptos','Destino'];
-      const rows=result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,row.vendedor,row.temporada,
+      const rows=result.contratos.map(row=>[row.codigo_contrato||row.titulo,row.colegio,sellerName(row.vendedor),row.temporada,
         row.pasajeros_esperados,row.inscriptos,row.destino]);
       if(excel) {
         excel.downloadReport('contratos_comerciales',{titulo:'Contratos comerciales',corte:result.corte,
@@ -145,7 +148,7 @@ async function showReport(params,show,content) {
           {nombre:'Conversión',columnas:['Vendedor','Oportunidades','Abiertas','Ganadas','Perdidas','Conversión'],
             filas:result.vendedores.map(row=>{
               const closed=row.ganadas+row.perdidas;
-              return [row.vendedor,row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
+              return [sellerName(row.vendedor),row.oportunidades,row.abiertas,row.ganadas,row.perdidas,
                 closed?(row.ganadas/closed).toLocaleString('es-AR',{style:'percent',maximumFractionDigits:1}):'—'];
             })},
           {nombre:'Temporadas',columnas:['Temporada','Contratos','Colegios'],
@@ -202,7 +205,7 @@ export async function mountCommercial(root,renderShell) {
     const entries=Object.entries(states).filter(([key])=>
       (key!=='asignacion'||vendedores.length) && (key!=='ganada'||row.contratos_disponibles.length));
     if (!show(`<a class="at-back" href="${route}">Volver a oportunidades</a>
-      <h1>${escape(row.titulo)}</h1><p>${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>
+      <h1>${escape(row.titulo)}</h1><p>${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(sellerName(row.vendedor))}</p>
       ${row.codigo_contrato?`<p>Contrato grupal: <strong>${escape(row.codigo_contrato)}</strong>
         ${vendedores.length?` · <a href="#/admin/atencion?${new URLSearchParams({vista:'cuenta-grupal',id:row.contrato_id})}">Abrir cuenta grupal</a>`:''}</p>`:''}
       ${['ganada','perdida'].includes(row.estado)?'':`<section class="at-section">
@@ -213,7 +216,7 @@ export async function mountCommercial(root,renderShell) {
             <option value="">Seleccioná un contrato</option>
             ${options(row.contratos_disponibles.map(ct=>[ct.id,[ct.codigo_contrato,ct.titulo,ct.curso,ct.division].filter(Boolean).join(' · ')]))}
           </select></label>
-          <label data-seller hidden>Vendedor<select name="vendedor" disabled>${options(vendedores.map(v=>[v,v]),row.vendedor)}</select></label>
+          <label data-seller hidden>Vendedor<select name="vendedor" disabled>${options(vendedores.map(v=>[v,sellerName(v)]),row.vendedor)}</select></label>
           <label class="admin-payment-wide">Detalle<textarea name="detalle" required minlength="3" maxlength="2000"></textarea></label>
           <div><button class="admin-pasajeros-primary" type="submit">Guardar actividad</button></div>
         </fieldset><p role="alert"></p></form>
@@ -227,7 +230,7 @@ export async function mountCommercial(root,renderShell) {
       </section>
       <section class="at-section"><h2>Historial comercial</h2>
         ${row.actividades.map(a=>`<article><h3>${escape(meetingActions[a.datos.accion]||states[a.tipo])}</h3><p>${escape(a.detalle)}</p>
-          <small>${escape(date(a.creado_en))} · ${escape(a.actor)}${a.datos.fecha?` · ${escape(a.datos.fecha.replace('T',' '))} · ${escape(a.datos.lugar)}`:''}${a.tipo==='asignacion'?' · '+escape(a.datos.vendedor):''}</small></article>`).join('')}
+          <small>${escape(date(a.creado_en))} · ${escape(sellerName(a.actor))}${a.datos.fecha?` · ${escape(a.datos.fecha.replace('T',' '))} · ${escape(a.datos.lugar)}`:''}${a.tipo==='asignacion'?' · '+escape(sellerName(a.datos.vendedor)):''}</small></article>`).join('')}
       </section>`)) return;
     const form=content.querySelector('[data-activity]');
     if (form) {
@@ -288,7 +291,7 @@ export async function mountCommercial(root,renderShell) {
         <button class="admin-pasajeros-secondary admin-filter-button" type="submit">Buscar en el padrón</button><p role="status"></p></form>
       <form data-create class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
         <label>Colegio<select name="colegioId" required><option value="">Buscá un colegio</option></select></label>
-        ${vendedores.length?`<label>Vendedor<select name="vendedor">${options(vendedores.map(v=>[v,v]))}</select></label>`:''}
+        ${vendedores.length?`<label>Vendedor<select name="vendedor">${options(vendedores.map(v=>[v,sellerName(v)]))}</select></label>`:''}
         <label>Título<input name="titulo" required minlength="3" maxlength="120"></label>
         <label class="admin-payment-wide">Primer contacto<textarea name="detalle" required minlength="3" maxlength="2000"></textarea></label>
         <div><button class="admin-pasajeros-primary" type="submit">Crear oportunidad</button></div>
@@ -299,7 +302,7 @@ export async function mountCommercial(root,renderShell) {
       <button class="admin-pasajeros-secondary admin-filter-button" type="submit">Filtrar</button></form>
     <section class="at-section"><h2>Oportunidades</h2>
       ${view==='propuestas'?'<p>Elegí una oportunidad para consultar sus propuestas o crear una nueva versión.</p>':''}
-      ${rows.map(row=>`<p><a href="${escape(link({id:row.id,...(view==='propuestas'?{vista:view}:{})}))}">${escape(row.titulo)}</a> · ${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(row.vendedor)}</p>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}
+      ${rows.map(row=>`<p><a href="${escape(link({id:row.id,...(view==='propuestas'?{vista:view}:{})}))}">${escape(row.titulo)}</a> · ${escape(row.colegio)} · ${escape(states[row.estado])} · ${escape(sellerName(row.vendedor))}</p>`).join('')||'<p>No hay oportunidades con estos filtros.</p>'}
       ${offset?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,vista:view,offset:Math.max(0,offset-40)}))}">Anterior</a>`:''}
       ${next!==null?`<a class="at-button at-secondary" href="${escape(link({q,estado:state,vista:view,offset:next}))}">Siguiente</a>`:''}
     </section>`)) return;
@@ -318,7 +321,7 @@ export async function mountCommercial(root,renderShell) {
       const pending=reuniones.filter(row=>row.pendiente_resultado);
       const future=reuniones.filter(row=>!row.pendiente_resultado);
       const rows=items=>items.map(r=>`<li><a href="${escape(link({id:r.oportunidad_id}))}">${escape(r.colegio)} · ${escape(r.titulo)}</a>
-        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(r.vendedor)}</li>`).join('');
+        · ${escape(date(r.fecha_hora))} · ${escape(r.lugar)} · ${escape(sellerName(r.vendedor))}</li>`).join('');
       agendaContent.innerHTML=`
         ${pending.length?`<section aria-label="Reuniones sin resultado"><h2>Reuniones sin resultado</h2>
           <ul>${rows(pending)}</ul></section>`:''}
