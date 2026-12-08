@@ -4566,6 +4566,17 @@
         `;
       }
 
+      // Aprobar crea el pasajero y la agencia no puede eliminarlo: se confirma con el resumen de dónde queda.
+      function textoConfirmarAprobacion(id) {
+        const ficha = loadFichasAdhesionDemo().find((item) => item.id === id) || {};
+        const { assignedGroup: grupo, codigoContrato } = fichaAssignmentContext(ficha);
+        const destino = grupo
+          ? [grupo.colegio, grupo.viaje, [grupo.curso, grupo.division].filter(Boolean).join(" ")].filter(Boolean).join(" · ")
+          : "sin asignar";
+        const pasajero = fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "este pasajero";
+        return `¿Aprobar la ficha de ${pasajero} y crear el pasajero?\n\nGrupo: ${destino}\nContrato: ${codigoContrato || "pendiente"}\n\nDespués, solo un administrador puede eliminarlo.`;
+      }
+
       async function approveFichaAdhesionAndCreatePassenger(id) {
         const now = new Date().toISOString();
         const fichas = loadFichasAdhesionDemo();
@@ -7176,6 +7187,7 @@ ${renderTutorReviewForm(tutor)}
         document.querySelectorAll("[data-tutor-discard]").forEach(button=>button.onclick=()=>{adminTutorReviewDrafts.delete(button.dataset.tutorDiscard);renderAdminFichasRecibidas();});
         document.querySelectorAll("[data-ficha-aprobar]").forEach((button) => {
           button.addEventListener("click", async () => {
+            if (!window.confirm(textoConfirmarAprobacion(button.dataset.fichaAprobar))) return;
             button.disabled = true;
             await approveFichaAdhesionAndCreatePassenger(button.dataset.fichaAprobar);
           });
