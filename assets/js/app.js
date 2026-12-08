@@ -4181,6 +4181,11 @@
         const dniDuplicate = duplicates.passenger.length > 0 || duplicates.ficha.length > 0;
         const missingFields = fichaRequiredMissingFields(ficha);
         const dataComplete = missingFields.length === 0;
+        const dniPasajero = normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni);
+        const mismoDocumentoTutor = Boolean(dniPasajero)
+          && dniPasajero === normalizeFichaDni(ficha.responsableNumeroDocumento || ficha.responsableDni)
+          && (ficha.pasajeroTipoDocumento || "DNI") === (ficha.responsableTipoDocumento || "DNI");
+        const avisoEdadCurso = window.ElAngelAzulFichaValidation.avisoEdadCurso(ficha.nivel, ficha.grado, ficha.pasajeroNacimiento);
         let suggested = "Lista para aprobar";
         if ((ficha.estadoRevision || "") === "duplicada") {
           suggested = "Duplicada";
@@ -4188,10 +4193,12 @@
           suggested = "Bloqueada";
         } else if (dniDuplicate) {
           suggested = "Duplicada";
-        } else if (!dataComplete) {
+        } else if (!dataComplete || mismoDocumentoTutor) {
           suggested = "Observada";
         }
         return {
+          mismoDocumentoTutor,
+          avisoEdadCurso,
           context,
           contract,
           contractFound,
@@ -4242,6 +4249,16 @@
                 Datos completos: ${validationYesNo(result.dataComplete)}
                 ${result.missingFields.length ? `<small>Falta: ${escapeHtml(result.missingFields.join(", "))}</small>` : ""}
               </li>
+              <li class="${result.mismoDocumentoTutor ? "is-missing" : "is-ok"}" data-ficha-check="documento-tutor">
+                <span aria-hidden="true">${result.mismoDocumentoTutor ? "!" : "✓"}</span>
+                Tutor con documento propio: ${validationYesNo(!result.mismoDocumentoTutor)}
+                ${result.mismoDocumentoTutor ? "<small>El tutor y el pasajero tienen el mismo documento.</small>" : ""}
+              </li>
+              <li class="${result.avisoEdadCurso ? "is-missing" : "is-ok"}" data-ficha-check="edad-curso">
+                <span aria-hidden="true">${result.avisoEdadCurso ? "!" : "✓"}</span>
+                Edad acorde al curso: ${validationYesNo(!result.avisoEdadCurso)}
+                ${result.avisoEdadCurso ? `<small>${escapeHtml(result.avisoEdadCurso)} Solo es un aviso: no impide aprobar.</small>` : ""}
+              </li>
             </ul>
             <div class="admin-fichas-assigned-note">
               <span>Estado sugerido</span>
@@ -4257,7 +4274,8 @@
           { key: "contrato", label: "Contrato activo", ok: result.contractFound && result.contractActive },
           { key: "grupo", label: "Grupo válido", ok: result.groupFound },
           { key: "dni", label: "DNI no duplicado", ok: !result.dniDuplicate && Boolean(normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni)) },
-          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete }
+          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete },
+          { key: "documento-tutor", label: "Tutor con documento propio", ok: !result.mismoDocumentoTutor }
         ];
       }
 
@@ -4471,6 +4489,7 @@
               <article class="admin-fichas-detail-card admin-fichas-detail-card--wide admin-fichas-pertenencia">
                 <h3>Pertenencia</h3>
                 <dl class="admin-fichas-pertenencia-grid">
+                  ${renderFichaValue("Número de ficha", window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id))}
                   ${renderFichaValue("Colegio", ficha.colegio)}
                   ${renderFichaValue("Curso", ficha.nivel)}
                   ${renderFichaValue("Grado/Año", ficha.grado)}
@@ -4564,6 +4583,17 @@
             </div>
           </section>
         `;
+      }
+
+      // Aprobar crea el pasajero y la agencia no puede eliminarlo: se confirma con el resumen de dónde queda.
+      function textoConfirmarAprobacion(id) {
+        const ficha = loadFichasAdhesionDemo().find((item) => item.id === id) || {};
+        const { assignedGroup: grupo, codigoContrato } = fichaAssignmentContext(ficha);
+        const destino = grupo
+          ? [grupo.colegio, grupo.viaje, [grupo.curso, grupo.division].filter(Boolean).join(" ")].filter(Boolean).join(" · ")
+          : "sin asignar";
+        const pasajero = fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "este pasajero";
+        return `¿Aprobar la ficha de ${pasajero} y crear el pasajero?\n\nGrupo: ${destino}\nContrato: ${codigoContrato || "pendiente"}\n\nDespués, solo un administrador puede eliminarlo.`;
       }
 
       async function approveFichaAdhesionAndCreatePassenger(id) {
@@ -4715,7 +4745,6 @@
         const needle = normalizeFichaSearchText(search);
         if (!needle) return true;
         return [
-          ficha.id,
           ficha.pasajeroNombre,
           ficha.pasajeroApellido,
           ficha.pasajeroNumeroDocumento,
@@ -4724,7 +4753,10 @@
           ficha.responsableApellido,
           ficha.responsableCelular,
           ficha.colegio
-        ].some((value) => normalizeFichaSearchText(value).includes(needle));
+        ].some((value) => normalizeFichaSearchText(value).includes(needle))
+          // El id (lo usa Atención cuando no hay documento) y el número que ve la familia se buscan completos, no por pedazos.
+          || normalizeFichaSearchText(ficha.id) === needle
+          || window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id).toLowerCase() === needle.replace(/\s+/g, "");
       }
 
       function fichaFilterValue(ficha, field) {
@@ -4738,7 +4770,7 @@
         return `
           <div class="admin-fichas-filters" aria-label="Filtros de fichas">
             <label>Buscar por nombre, apellido, DNI o colegio
-              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666" data-admin-fichas-search>
+              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666 o número de ficha" data-admin-fichas-search>
             </label>
             <details class="admin-fichas-more" ${activos ? "open" : ""}>
               <summary>Más filtros${activos ? ` (${activos})` : ""}</summary>
@@ -7176,6 +7208,7 @@ ${renderTutorReviewForm(tutor)}
         document.querySelectorAll("[data-tutor-discard]").forEach(button=>button.onclick=()=>{adminTutorReviewDrafts.delete(button.dataset.tutorDiscard);renderAdminFichasRecibidas();});
         document.querySelectorAll("[data-ficha-aprobar]").forEach((button) => {
           button.addEventListener("click", async () => {
+            if (!window.confirm(textoConfirmarAprobacion(button.dataset.fichaAprobar))) return;
             button.disabled = true;
             await approveFichaAdhesionAndCreatePassenger(button.dataset.fichaAprobar);
           });
@@ -8301,7 +8334,8 @@ ${renderTutorReviewForm(tutor)}
         Primaria: ["Carlos Paz"],
         Secundaria: ["Bariloche", "Carlos Paz", "Camboriú"]
       };
-      const inscripcionAnios = ["2026", "2027", "2028"];
+      // Respaldo si no se puede consultar /api/public/viajes: el envío vuelve a validar.
+      const inscripcionAnios = ["2027", "2028"];
 
       function renderAdhesionSteps(actual) {
         return `<ol class="adhesion-steps" aria-label="Pasos de la ficha de adhesión">
@@ -8344,11 +8378,10 @@ ${renderTutorReviewForm(tutor)}
                     </label>
                     <label>Destino<select data-inscripcion-destino required></select></label>
                     <label>Año del viaje
-                      <select data-inscripcion-anio required>
-                        ${inscripcionAnios.map((anio) => `<option>${escapeHtml(anio)}</option>`).join("")}
-                      </select>
+                      <select data-inscripcion-anio required></select>
                     </label>
                   </div>
+                  <p class="inscripcion-field-hint" data-inscripcion-sin-viajes role="status" hidden></p>
                   <div class="public-inscripcion-grid">
                     <label class="public-inscripcion-colegio" data-colegio-buscar-wrap>Colegio
                       <input data-inscripcion-colegio-buscar list="colegios-lista" placeholder="Escribí el nombre y elegí una opción" autocomplete="off" aria-describedby="adhesion-colegio-help">
@@ -8407,6 +8440,10 @@ ${renderTutorReviewForm(tutor)}
         let contrato = null;
         let contractRequest = 0;
         let contractTimer = null;
+        // null = sin lista (cargando o falló): se ofrecen las opciones de respaldo.
+        let viajes = null;
+        const sinViajes = document.querySelector("[data-inscripcion-sin-viajes]");
+        const prev = fichaAdhesionContextFromParams();
         const requiredMessage = "Revisá el colegio, el grado/año y la división. Completá los datos que falten para abrir la ficha.";
 
         tipoPaxButton.addEventListener("click", () => {
@@ -8442,6 +8479,41 @@ ${renderTutorReviewForm(tutor)}
             colegiosError = true;
             update();
           });
+
+        // Cada viaje se guarda como "Destino AAAA" en un solo texto.
+        const viajesDelNivel = () => {
+          if (!viajes) return (inscripcionDestinosPorNivel[nivelField.value] || [])
+            .flatMap((destino) => inscripcionAnios.map((anio) => ({ destino, anio })));
+          return viajes
+            .filter((viaje) => comparable(viaje.nivel) === comparable(nivelField.value))
+            .map((viaje) => /^(?<destino>.+?)\s+(?<anio>20\d{2})$/.exec(String(viaje.destino).trim())?.groups)
+            .filter(Boolean);
+        };
+
+        // Lo pedido (enlace o última elección) gana sobre lo que quedó marcado
+        // mientras se mostraban las opciones de respaldo.
+        const llenarOpciones = (field, valores, preferido) => {
+          const unicos = [...new Set(valores)];
+          const elegido = [preferido, field.value].find((valor) => unicos.includes(valor)) || unicos[0];
+          field.innerHTML = unicos.map((valor) => `<option value="${escapeHtml(valor)}"${valor === elegido ? " selected" : ""}>${escapeHtml(valor)}</option>`).join("");
+        };
+
+        const renderViajes = () => {
+          const disponibles = viajesDelNivel();
+          llenarOpciones(destinoField, disponibles.map((viaje) => viaje.destino), prev.destino);
+          llenarOpciones(anioField, disponibles.filter((viaje) => viaje.destino === destinoField.value).map((viaje) => viaje.anio).sort(), prev.anio);
+          sinViajes.hidden = disponibles.length > 0;
+          sinViajes.innerHTML = disponibles.length ? "" : `Todavía no hay viajes habilitados para ${escapeHtml(nivelField.value)}. <a href="${escapeHtml(whatsappLink(`Hola, quiero inscribirme y todavía no figura mi viaje. Nivel: ${nivelField.value}.`))}" target="_blank" rel="noopener">Escribinos por WhatsApp</a>`;
+        };
+
+        const viajesCargados = fetch("/api/public/viajes", { cache: "no-store" })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (!Array.isArray(payload?.viajes)) return;
+            viajes = payload.viajes;
+            refreshContract();
+          })
+          .catch(() => { /* sin lista se sigue con las opciones de respaldo */ });
 
         const renderGrados = () => {
           const grados = validacion.GRADOS[nivelField.value] || [];
@@ -8534,10 +8606,7 @@ ${renderTutorReviewForm(tutor)}
         };
 
         const update = (source = "") => {
-          const destinos = inscripcionDestinosPorNivel[nivelField.value] || [];
-          if (source === "nivel" || !destinos.includes(destinoField.value)) {
-            destinoField.innerHTML = destinos.map((destino, index) => `<option value="${escapeHtml(destino)}"${index === 0 ? " selected" : ""}>${escapeHtml(destino)}</option>`).join("");
-          }
+          renderViajes();
           if (source === "nivel" || !gradoField.options.length) renderGrados();
           buscarWrap.hidden = colegioNoEsta.checked;
           textoWrap.hidden = !colegioNoEsta.checked;
@@ -8578,8 +8647,8 @@ ${renderTutorReviewForm(tutor)}
         };
 
         nivelField.addEventListener("change", () => { update("nivel"); refreshContract(); });
-        destinoField.addEventListener("change", () => { update(); refreshContract(); });
-        anioField.addEventListener("change", () => { update(); refreshContract(); });
+        destinoField.addEventListener("change", () => { prev.destino = destinoField.value; update(); refreshContract(); });
+        anioField.addEventListener("change", () => { prev.anio = anioField.value; update(); refreshContract(); });
         colegioBuscar.addEventListener("input", refreshContract);
         colegioTexto.addEventListener("input", () => update());
         colegioNoEsta.addEventListener("change", () => {
@@ -8595,9 +8664,10 @@ ${renderTutorReviewForm(tutor)}
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
           if (nextButton.disabled) return;
+          await viajesCargados;
           const s = seleccion();
           if (!seleccionValida(s)) {
-            errorMessage.textContent = requiredMessage;
+            errorMessage.textContent = viajesDelNivel().length ? requiredMessage : "Todavía no se puede completar la ficha: no hay viajes habilitados para ese nivel.";
             errorMessage.hidden = false;
             errorMessage.focus();
             return;
@@ -8621,11 +8691,8 @@ ${renderTutorReviewForm(tutor)}
         });
         form.addEventListener("input", () => { errorMessage.hidden = true; });
         form.addEventListener("change", () => { errorMessage.hidden = true; });
-        const prev = fichaAdhesionContextFromParams();
         if ([...nivelField.options].some((option) => option.value === prev.nivel)) nivelField.value = prev.nivel;
-        if (inscripcionAnios.includes(prev.anio)) anioField.value = prev.anio;
         update("nivel");
-        if (prev.destino && [...destinoField.options].some((option) => option.value === prev.destino)) destinoField.value = prev.destino;
         gradoField.value = prev.grado;
         divisionField.value = prev.division;
         colegioBuscar.value = prev.colegioNombre;
@@ -8757,6 +8824,19 @@ ${renderTutorReviewForm(tutor)}
         form.addEventListener("change", limpiar);
       }
 
+      // Borrador de la ficha: vive solo en la pestaña (sessionStorage) y se borra
+      // al enviar. La firma y la aceptación no se guardan: se dan sobre los datos finales.
+      const FICHA_BORRADOR_KEY = "eaa_ficha_borrador";
+      function leerBorradorFicha() {
+        try { return JSON.parse(sessionStorage.getItem(FICHA_BORRADOR_KEY)) || {}; } catch (_) { return {}; }
+      }
+      function guardarBorradorFicha(datos) {
+        try {
+          if (datos) sessionStorage.setItem(FICHA_BORRADOR_KEY, JSON.stringify(datos));
+          else sessionStorage.removeItem(FICHA_BORRADOR_KEY);
+        } catch (_) { /* sin sessionStorage la ficha funciona igual, sin borrador */ }
+      }
+
       function renderFichaAdhesion(exito = null) {
         const validacion = window.ElAngelAzulFichaValidation;
         const contexto = fichaAdhesionContextFromParams();
@@ -8767,12 +8847,21 @@ ${renderTutorReviewForm(tutor)}
               <section class="ficha-adhesion-panel ficha-adhesion-success-screen">
                 <div class="ficha-adhesion-progress ficha-adhesion-progress--complete" aria-label="Progreso de inscripción">
                   <div>
-                    <span>100% completado</span>
+                    <span>Envío completado</span>
                     <strong>Ficha enviada</strong>
                   </div>
                   <i aria-hidden="true"></i>
                 </div>
                 <div class="ficha-adhesion-success ficha-adhesion-success-large" role="status" tabindex="-1" data-ficha-exito>Recibimos tu ficha correctamente.</div>
+                ${exito.referencia ? `
+                  <div class="ficha-adhesion-comprobante" data-ficha-comprobante>
+                    <p class="ficha-adhesion-comprobante-numero">Número de ficha <strong>${escapeHtml(exito.referencia)}</strong></p>
+                    <p>Guardalo: te lo van a pedir si nos escribís por esta ficha.</p>
+                    <dl>
+                      ${[["Pasajero", exito.resumen?.pasajero], ["Colegio", exito.resumen?.colegio], ["Curso", exito.resumen?.curso], ["Viaje", exito.resumen?.viaje], ["Tutor", exito.resumen?.responsable]]
+                        .filter(([, valor]) => valor).map(([titulo, valor]) => `<div><dt>${titulo}</dt><dd>${escapeHtml(valor)}</dd></div>`).join("")}
+                    </dl>
+                  </div>` : ""}
                 ${exito.emailEstado === "pendiente" && exito.emailDestino ? `<p>La copia por correo está pendiente de envío a <strong>${escapeHtml(exito.emailDestino)}</strong>. Si no llega, consultanos: tu ficha ya quedó guardada.</p>` : ""}
                 <p>Queda pendiente de revisión por administración. Te contactaremos si necesitamos validar algún dato.</p>
                 <a class="ficha-adhesion-home-link" href="${presencial ? "#/admin/atencion?vista=fichas" : "#/inscripcion"}">${presencial ? "Ir a Inscripciones" : "Volver al inicio"}</a>
@@ -9027,6 +9116,31 @@ ${renderTutorReviewForm(tutor)}
           };
         };
         const textoFirma = form.querySelector("[data-ficha-signature-text]");
+        // Recorta la imagen al trazo (con un margen): así el PDF apoya la firma sobre la
+        // línea y no queda un garabato chico flotando en un lienzo casi vacío.
+        const recortarFirma = (origen) => {
+          const { width, height } = origen;
+          const { data } = origen.getContext("2d").getImageData(0, 0, width, height);
+          let x0 = width, y0 = height, x1 = -1, y1 = -1;
+          for (let y = 0; y < height; y += 1) {
+            for (let x = 0; x < width; x += 1) {
+              if (data[(y * width + x) * 4 + 3] === 0) continue;
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+          }
+          if (x1 < 0) return origen.toDataURL("image/png");
+          const margen = 8;
+          x0 = Math.max(0, x0 - margen); y0 = Math.max(0, y0 - margen);
+          x1 = Math.min(width - 1, x1 + margen); y1 = Math.min(height - 1, y1 + margen);
+          const recorte = document.createElement("canvas");
+          recorte.width = x1 - x0 + 1;
+          recorte.height = y1 - y0 + 1;
+          recorte.getContext("2d").drawImage(origen, x0, y0, recorte.width, recorte.height, 0, 0, recorte.width, recorte.height);
+          return recorte.toDataURL("image/png");
+        };
         // Alternativa sin mouse ni pantalla táctil: el nombre escrito se dibuja
         // en un canvas y sale el mismo PNG que la firma a mano (mismo contrato).
         const firmaDesdeTexto = (texto) => {
@@ -9044,7 +9158,7 @@ ${renderTutorReviewForm(tutor)}
             g.font = `italic ${tamano}px "Brush Script MT", "Segoe Script", cursive`;
           }
           g.fillText(texto, lienzo.width / 2, lienzo.height / 2);
-          return lienzo.toDataURL("image/png");
+          return recortarFirma(lienzo);
         };
         const nombreFirmaValido = () => textoFirma.value.trim().split(/\s+/).filter(Boolean).length >= 2;
         textoFirma.addEventListener("input", () => {
@@ -9096,6 +9210,7 @@ ${renderTutorReviewForm(tutor)}
         // espera a que los planes estén cargados: si no, el servidor los exigiría
         // sin que el usuario viera dónde elegirlos.
         let planesCargados = !contextoInscripcion.colegioId;
+        let avisoEdadConfirmado = "";
         let planesEnCurso = null;
         const cargarPlanes = () => {
           if (planesCargados) return Promise.resolve(true);
@@ -9125,6 +9240,8 @@ ${renderTutorReviewForm(tutor)}
                   <span><strong>${escapeHtml(plan.nombre)}</strong> · ${escapeHtml(String(plan.cuotas))} ${Number(plan.cuotas) === 1 ? "cuota" : "cuotas"}${plan.total_centavos != null ? `<small>Total del plan: ${escapeHtml(formatAdminMoney(Number(plan.total_centavos) / 100))}</small>` : ""}${plan.descripcion ? `<small>${escapeHtml(plan.descripcion)}</small>` : ""}</span>
                 </label>
               `).join("");
+              const planGuardado = leerBorradorFicha().planPagoId;
+              planesOpciones.querySelectorAll('[name="planPagoId"]').forEach((radio) => { radio.checked = radio.value === planGuardado; });
               planesCargados = true;
               return true;
             })
@@ -9191,13 +9308,33 @@ ${renderTutorReviewForm(tutor)}
           "domicilioCalle", "domicilioNumero", "domicilioPiso", "domicilioDepartamento", "domicilioBarrio", "domicilioLocalidad",
           "domicilioProvincia", "domicilioCodigoPostal", "planPagoId"
         ];
+        const borrador = leerBorradorFicha();
+        CAMPOS.filter((campo) => campo !== "planPagoId" && borrador[campo]).forEach((campo) => {
+          form.elements[campo].value = borrador[campo];
+        });
+        form.querySelectorAll("[data-dob-group]").forEach((group) => {
+          const partes = String(borrador[group.dataset.dobGroup] || "").split("-");
+          if (partes.length !== 3) return;
+          [group.querySelector("[data-dob-year]").value, group.querySelector("[data-dob-month]").value, group.querySelector("[data-dob-day]").value] = partes;
+        });
+        if (borrador.domicilioPiso || borrador.domicilioDepartamento || borrador.domicilioBarrio) form.querySelector(".adhesion-optional-address").open = true;
+        const guardarBorrador = () => {
+          const formData = new FormData(form);
+          const datos = Object.fromEntries(CAMPOS.map((campo) => [campo, String(formData.get(campo) || "")]));
+          // Mientras los planes cargan no hay radios: se mantiene el elegido antes.
+          datos.planPagoId = datos.planPagoId || leerBorradorFicha().planPagoId || "";
+          guardarBorradorFicha(datos);
+        };
+        form.addEventListener("input", guardarBorrador);
+        form.addEventListener("change", guardarBorrador);
+
         const leerFormulario = () => {
           const formData = new FormData(form);
           return {
             ...contextoInscripcion,
             ...Object.fromEntries(CAMPOS.map((campo) => [campo, String(formData.get(campo) || "")])),
             aceptaCondiciones: formData.get("aceptaCondiciones") === "si",
-            firma: nombreFirmaValido() ? firmaDesdeTexto(textoFirma.value.trim()) : hasSignature ? canvas.toDataURL("image/png") : ""
+            firma: nombreFirmaValido() ? firmaDesdeTexto(textoFirma.value.trim()) : hasSignature ? recortarFirma(canvas) : ""
           };
         };
 
@@ -9278,6 +9415,7 @@ ${renderTutorReviewForm(tutor)}
               return;
             }
           }
+          guardarBorrador();
           const ficha = leerFormulario();
           const local = validacion.validarFichaPax(ficha, { planesDisponibles });
           if (!local.ok) {
@@ -9291,6 +9429,17 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           mostrarErroresFormulario(form, errorBox, {}, local.sugerencias);
+          // Un año mal tipeado en el nacimiento es lo más común: se frena una vez y
+          // el segundo envío con el mismo aviso sigue (puede ser un repitente real).
+          const avisoEdad = local.sugerencias.pasajeroNacimiento || "";
+          if (avisoEdad && avisoEdadConfirmado !== avisoEdad) {
+            avisoEdadConfirmado = avisoEdad;
+            errorBox.hidden = false;
+            errorBox.textContent = "Revisá la fecha de nacimiento del pasajero. Si está bien, tocá «Enviar ficha» otra vez.";
+            const campoNacimiento = form.querySelector('[data-error-for="pasajeroNacimiento"]')?.closest(".ficha-campo, label") || errorBox;
+            campoNacimiento.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
           submitButton.disabled = true;
           submitButton.textContent = "Enviando…";
           try {
@@ -9301,7 +9450,16 @@ ${renderTutorReviewForm(tutor)}
             });
             const payload = await response.json().catch(() => ({}));
             if (response.status === 201 && payload.ok) {
-              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "" });
+              guardarBorradorFicha(null);
+              const datos = local.datos;
+              const resumen = {
+                pasajero: `${datos.pasajeroNombre} ${datos.pasajeroApellido}`,
+                colegio: contextoInscripcion.colegioNombre,
+                curso: [datos.nivel, datos.grado, datos.division].filter(Boolean).join(" "),
+                viaje: `${datos.destino} ${datos.anio}`,
+                responsable: `${datos.responsableNombre} ${datos.responsableApellido}`
+              };
+              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "", referencia: payload.referencia || "", resumen });
               window.scrollTo({ top: 0 });
               document.querySelector("[data-ficha-exito]")?.focus({ preventScroll: true });
               return;
