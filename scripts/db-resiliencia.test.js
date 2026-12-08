@@ -127,8 +127,8 @@ test("una consulta que supera statement_timeout falla con un error controlado (P
 });
 
 test("con el pooler en modo transacción no se manda el SET de sesión", async () => {
-  assert.equal(__test.usesTransactionPooler("postgresql://u:p@aws-0-sa-east-1.pooler.supabase.com:6543/postgres"), true);
-  assert.equal(__test.usesTransactionPooler("postgresql://u:p@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"), false);
+  assert.equal(__test.usesTransactionPooler("postgresql://db.ejemplo.invalid:6543/postgres"), true);
+  assert.equal(__test.usesTransactionPooler("postgresql://db.ejemplo.invalid:5432/postgres"), false);
   assert.equal(__test.usesTransactionPooler("no es una url"), false);
   const pool = new EventEmitter();
   const client = clienteFalso();
