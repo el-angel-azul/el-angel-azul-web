@@ -469,6 +469,13 @@ async function capture(page,name) {
   await caso('Ficha: un error al crear pasajero no aprueba; un error posterior permite completar sin duplicar',async()=>{
     await page.goto(base+'/#/admin/fichas');await page.reload();
     await page.locator('[data-ficha-select]').first().click();
+    // «Ver ficha» deja el detalle a la vista y el foco en su título (ISSUE-003: antes el detalle quedaba fuera de pantalla).
+    const detalle=page.locator('[data-admin-fichas-detail]');
+    await detalle.waitFor();
+    const altoVentana=page.viewportSize().height;
+    const arriba=await detalle.evaluate(nodo=>Math.round(nodo.getBoundingClientRect().top));
+    assert.ok(arriba>=-1&&arriba<altoVentana*0.4,'el detalle de la ficha tiene que quedar arriba en la vista, quedó a '+arriba+' px');
+    assert.equal(await page.evaluate(()=>document.activeElement?.matches('[data-admin-fichas-detail] h2')),true,'el foco tiene que ir al título del detalle');
     await page.locator('[data-ficha-start-review]').click();
     await page.locator('[data-ficha-aprobar]').waitFor();
     if(await page.locator('[data-ficha-aprobar]').isDisabled()) {
@@ -478,6 +485,17 @@ async function capture(page,name) {
     }
     assert.equal(await page.locator('[data-ficha-aprobar]').isEnabled(),true,await page.locator('.admin-fichas-detail').innerText());
     const before=Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n);
+    // Aprobar crea el pasajero y la agencia no puede eliminarlo: pide confirmar con el resumen, y cancelar no cambia nada.
+    let aceptar=false;const dialogos=[];
+    page.on('dialog',dialog=>{dialogos.push(dialog.message());return aceptar?dialog.accept():dialog.dismiss();});
+    await page.locator('[data-ficha-aprobar]').click();
+    for(let intento=0;intento<30&&!dialogos.length;intento+=1)await page.waitForTimeout(100);
+    assert.equal(dialogos.length,1,'Aprobar tiene que pedir confirmación');
+    assert.match(dialogos[0],/¿Aprobar la ficha de .+ y crear el pasajero\?/);
+    assert.match(dialogos[0],/Contrato/);
+    assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before);
+    assert.equal(await page.locator('[data-ficha-aprobar]').isEnabled(),true,'cancelar deja el botón disponible');
+    aceptar=true;
     let failSheet='PASAJEROS';
     await page.route('**/api/google-sheets',route=>route.request().method()==='POST'&&route.request().postDataJSON().sheet===failSheet?route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({ok:false,error:'Fallo simulado de aprobación'})}):route.continue());
     await page.locator('[data-ficha-aprobar]').click();
