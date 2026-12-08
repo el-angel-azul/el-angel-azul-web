@@ -37,3 +37,7 @@ jobs:
       - run: npm run check
         env:
           EAA_TEST_POSTGRES_LOCAL: '1'
+      # La CLI de estado grupal restaura una copia PGlite: ese test se omite con
+      # PostgreSQL y se corre acá aparte, sin EAA_TEST_POSTGRES_LOCAL.
+      - name: Estado grupal histórico con PGlite
+        run: node --test --import ./scripts/helpers/sin-secretos.js scripts/historical-group-as-of.test.js
