@@ -1802,7 +1802,8 @@ async function handleCommercial(req,res,url) {
   const base='/api/admin/comercial';
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
   const accounts=await adminUsers.list(configuredAdminUsers());
-  const sellers=accounts.filter(account=>account.activo).map(account=>account.usuario);
+  // Solo se asigna a quien puede entrar a Comercial; el filtro del informe conserva a los responsables anteriores.
+  const sellers=accounts.filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil)).map(account=>account.usuario);
   const names=Object.fromEntries(accounts.map(account=>[account.usuario,account.nombre]));
   const respond=(status,data)=>json(res,status,{...data,nombresUsuarios:names});
   try {
@@ -1829,7 +1830,7 @@ async function handleCommercial(req,res,url) {
         report.filtros=await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
           ['vendedor','colegio','temporada','destino','q'],corte);
       }
-      return respond(200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
+      return respond(200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?accounts.map(account=>account.usuario):[]});
     }
     if (req.method==='GET' && url.pathname===base+'/colegios')
       return respond(200,{ok:true,colegios:await commercial.schools(url.searchParams)});

@@ -79,7 +79,7 @@ export async function mount(root,{onSessionLost}={}) {
       <fieldset><label>Nombre<input name="nombre" value="${escape(editing.nombre)}" required minlength="2" maxlength="120" autocomplete="off"></label>
       ${editing.usuario!=='admin'?`<label>Perfil<select name="perfil">
         ${!editing.provisionada?`<option value="" ${editing.perfil_asignado===null?'selected':''}>Usar perfil del servidor (${escape(roles[editing.perfil_servidor]||editing.perfil_servidor)})</option>`:''}
-        ${Object.entries(roles).filter(([value])=>value!=='admin'||editing?.provisionada).map(([value,label])=>`<option value="${value}" ${editing.perfil_asignado===value?'selected':''}>${escape(label)}</option>`).join('')}
+        ${Object.entries(roles).filter(([value])=>!['admin','atencion_turismo'].includes(value)||editing?.provisionada).map(([value,label])=>`<option value="${value}" ${editing.perfil_asignado===value?'selected':''}>${escape(label)}</option>`).join('')}
       </select></label>`:''}
       <label><input name="activo" type="checkbox" ${editing.activo?'checked':''}> Cuenta habilitada</label>
       ${editing.usuario==='admin'?'<p>Para retirar esta cuenta debe haber otro administrador habilitado con su clave configurada.</p>':''}
