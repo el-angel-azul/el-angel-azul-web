@@ -1785,7 +1785,7 @@ async function handleStudentAccounts(req, res, url) {
     }
     if (url.pathname === "/api/admin/finanzas/imputaciones" && req.method === "POST") {
       if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Administración y Caja pueden imputar pagos."});
-      const result = await studentAccounts.allocate(body,session.user);
+      const result = await studentAccounts.allocate(body,session.user,{turnoCaja:session.role==='caja'});
       return json(res,result.creada?201:200,{ok:true,...result});
     }
     return json(res,405,{ok:false,error:"Método no permitido"});
