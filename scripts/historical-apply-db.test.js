@@ -1,4 +1,5 @@
 const test=require('node:test');
+const {adulterar}=require('./helpers/adulterar');
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const {crearPoolLocal}=require('./helpers/pglite-pool');
@@ -118,7 +119,7 @@ test('importa la acreditación explícita y conserva la transferencia anulada co
     const report=await contrastTables(modified,pool,{moneda:'ARS',tipoDocumento:'DNI'});
     assert.deepEqual(report.contraste.resultados[0].cobros.diferencias,[{fila:2,estado:'referencia_de_extracto_distinta'}]);
     assert.doesNotMatch(JSON.stringify(report),/Cuenta reservada|EXTRACTO-001|OTRO-EXTRACTO/);
-    await pool.query("update conciliaciones_transferencia set monto_centavos=monto_centavos+1 where referencia='EXTRACTO-001'");
+    await adulterar(pool,"update conciliaciones_transferencia set monto_centavos=monto_centavos+1 where referencia='EXTRACTO-001'");
     await assert.rejects(apply(pool,tables),error=>/conciliación posterior/.test(error.message));
   } finally {await pool.close();}
 });
@@ -215,7 +216,7 @@ test('una cuenta existente o una copia alterada impiden reaplicar el lote',async
     const tables=source();
     await apply(pool,tables);
     const {rows:[payment]}=await pool.query("select id from pagos_manuales where estado='confirmado'");
-    await pool.query("update pagos_manuales set estado='anulado',anulado_por='admin',motivo_anulacion='Cambio ficticio posterior' where id=$1",[payment.id]);
+    await adulterar(pool,"update pagos_manuales set estado='anulado',anulado_por='admin',motivo_anulacion='Cambio ficticio posterior' where id=$1",[payment.id]);
     await assert.rejects(apply(pool,tables),error=>/conciliación posterior/.test(error.message));
     assert.equal((await counts(pool)).lotes,1);
   } finally {await pool.close();}

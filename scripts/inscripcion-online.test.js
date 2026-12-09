@@ -63,6 +63,26 @@ test.after(async () => {
   if (pool) await pool.close();
 });
 
+test("viajes habilitados: la ficha pública lista solo los estudiantiles cargados", async () => {
+  await pool.query("insert into viajes (categoria, destino, titulo) values ('turismo', 'Iguazú', 'Iguazú')");
+  const respuesta = await request("/api/public/viajes");
+  assert.equal(respuesta.status, 200);
+  assert.deepEqual(await respuesta.json(), { ok: true, viajes: [{ nivel: "Secundaria", destino: "Bariloche 2027" }] });
+});
+
+test("un viaje inactivo no se ofrece, pausa su contrato y no recibe fichas", async () => {
+  const estado = (valor) => pool.query("update viajes set estado = $1 where destino = 'Bariloche 2027'", [valor]);
+  await estado("inactivo");
+  try {
+    assert.deepEqual((await (await request("/api/public/viajes")).json()).viajes, []);
+    const params = new URLSearchParams({ colegioId: COLEGIO, nivel: "Secundaria", viaje: "Bariloche 2027", grado: "5°", division: "B" });
+    assert.equal((await (await request(`/api/public/inscripcion-context?${params}`)).json()).estado, "pausada");
+    const envio = await request("/api/public/fichas", require("./helpers/ficha-ficticia")({ colegioId: COLEGIO, planPagoId: "" }));
+    assert.equal(envio.status, 400);
+    assert.match((await envio.json()).error, /todavía no está habilitado/);
+  } finally { await estado("borrador"); }
+});
+
 test("inscripción online: selección, validación, guardado, tutor, admin y PDF", async () => {
   const listado = await (await request("/api/public/colegios")).json();
   assert.equal(listado.colegios[0].nombre, "Colegio San José");
@@ -92,6 +112,9 @@ test("inscripción online: selección, validación, guardado, tutor, admin y PDF
   assert.equal(enviada.status, 201, JSON.stringify(recibo));
   const [guardada] = await rows("FICHAS_ADHESION");
   assert.equal(guardada.id, recibo.id);
+  // La familia recibe un número corto para citar la ficha; es el comienzo del id.
+  assert.match(recibo.referencia, /^[0-9A-F]{8}$/);
+  assert.equal(recibo.referencia, guardada.id.replace(/-/g, "").slice(0, 8).toUpperCase());
   for (const [campo, valor] of Object.entries({ colegio: "Colegio San José", grado: "5°", division: "B", plan_nombre: "Plan 6 cuotas", pasajero_nombre: "José María", pasajero_apellido: "Fernández Núñez", responsable_cuil_cuit: "20123456786", domicilio_numero: "S/N", domicilio_codigo_postal: "W3450ABC" })) {
     assert.equal(guardada[campo], valor, campo);
   }

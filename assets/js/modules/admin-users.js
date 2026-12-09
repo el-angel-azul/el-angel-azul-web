@@ -1,5 +1,5 @@
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const roles={admin:'Administrador',agencia:'Agencia',atencion:'Atención',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones'};
+const roles={admin:'Administrador',agencia:'Agencia',atencion:'Atención',atencion_turismo:'Atención y Turismo',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones'};
 
 const mounts=new WeakMap();
 
@@ -79,10 +79,10 @@ export async function mount(root,{onSessionLost}={}) {
       <fieldset><label>Nombre<input name="nombre" value="${escape(editing.nombre)}" required minlength="2" maxlength="120" autocomplete="off"></label>
       ${editing.usuario!=='admin'?`<label>Perfil<select name="perfil">
         ${!editing.provisionada?`<option value="" ${editing.perfil_asignado===null?'selected':''}>Usar perfil del servidor (${escape(roles[editing.perfil_servidor]||editing.perfil_servidor)})</option>`:''}
-        ${Object.entries(roles).filter(([value])=>value!=='admin').map(([value,label])=>`<option value="${value}" ${editing.perfil_asignado===value?'selected':''}>${escape(label)}</option>`).join('')}
+        ${Object.entries(roles).filter(([value])=>!['admin','atencion_turismo'].includes(value)||editing?.provisionada).map(([value,label])=>`<option value="${value}" ${editing.perfil_asignado===value?'selected':''}>${escape(label)}</option>`).join('')}
       </select></label>`:''}
-      <label><input name="activo" type="checkbox" ${editing.activo?'checked':''} ${editing.usuario==='admin'?'disabled':''}> Cuenta habilitada</label>
-      ${editing.usuario==='admin'?'<p>Administración debe permanecer habilitada.</p>':''}
+      <label><input name="activo" type="checkbox" ${editing.activo?'checked':''}> Cuenta habilitada</label>
+      ${editing.usuario==='admin'?'<p>Para retirar esta cuenta debe haber otro administrador habilitado con su clave configurada.</p>':''}
       <div class="admin-pasajeros-form-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar cuenta</button>
       <button type="button" class="admin-pasajeros-secondary-button" data-user-cancel>Cancelar</button></div></fieldset>
       <p data-user-error role="alert"></p></form>`;
@@ -120,7 +120,7 @@ export async function mount(root,{onSessionLost}={}) {
       <p id="user-name-help">Usá letras minúsculas, números y guion bajo. Empezá con una letra.</p>
       <label>Nombre<input name="nombre" required minlength="2" maxlength="120" autocomplete="off"></label>
       <label>Perfil<select name="perfil" required><option value="">Elegí un perfil</option>
-        ${Object.entries(roles).filter(([value])=>value!=='admin').map(([value,label])=>`<option value="${value}">${escape(label)}</option>`).join('')}
+        ${Object.entries(roles).map(([value,label])=>`<option value="${value}">${escape(label)}</option>`).join('')}
       </select></label>
       <p data-user-credential aria-live="polite"></p>
       <div class="admin-pasajeros-form-actions"><button type="submit" class="admin-pasajeros-primary-button">Crear cuenta</button>

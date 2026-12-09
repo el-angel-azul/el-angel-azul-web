@@ -1,5 +1,7 @@
 // Sector independiente: no hidrata ni persiste las colecciones masivas del admin.
 (() => {
+  let userNames={};
+  const sellerName=value=>userNames[value]||value;
   const API='/api/admin/atencion', BASE='/admin/#/admin/atencion';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const decimalUnits=(value,scale=2)=>{
@@ -118,7 +120,7 @@
       throw Object.assign(Error('Tu sesión terminó. Ingresá de nuevo.'),{status:401});
     }
     const data=await response.json().catch(()=>null);
-    if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});return data;
+    if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});if(data.nombresUsuarios)userNames=data.nombresUsuarios;return data;
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
@@ -311,7 +313,7 @@
           const contract=info.contract;
           const signed=info.firmado;
           const signedBody=signed?`<p>Firmado el ${date(signed.fecha_firma)}. Registrado por ${esc(signed.registrado_por)} el ${date(signed.registrado_en)}.</p>
-            ${dl([['Colegio acordado',signed.datos.colegio],['Producto acordado',signed.datos.producto],['Temporada',signed.datos.temporada],['Vendedor',signed.datos.vendedor],
+            ${dl([['Colegio acordado',signed.datos.colegio],['Producto acordado',signed.datos.producto],['Temporada',signed.datos.temporada],['Vendedor',sellerName(signed.datos.vendedor)],
               ...(signed.datos.precio_propuesta_centavos ? [['Precio de la propuesta al registrar la firma',money(signed.datos.precio_propuesta_centavos)]] : []),
               ['Salida acordada',date(signed.datos.fecha_salida)],['Regreso acordado',date(signed.datos.fecha_regreso)],
               ['Fecha límite de pago',date(signed.datos.fecha_limite_pago?.slice(0,10))],
@@ -383,7 +385,7 @@
               <a class="at-button at-secondary" href="${link('bajas',{q:data.codigo_contrato,estado:'autorizada'})}">Consultar liquidaciones</a>
             </section>`:''}
             ${contract.oportunidad_id?`<section class="at-section"><h2>Origen comercial</h2>
-              ${dl([['Oportunidad',contract.oportunidad],['Vendedor',contract.vendedor],['Propuesta autorizada',contract.propuesta_id?`Versión ${contract.propuesta_revision} · ${contract.propuesta}`:'Sin propuesta vinculada']])}
+              ${dl([['Oportunidad',contract.oportunidad],['Vendedor',sellerName(contract.vendedor)],['Propuesta autorizada',contract.propuesta_id?`Versión ${contract.propuesta_revision} · ${contract.propuesta}`:'Sin propuesta vinculada']])}
               ${info.editable?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id})}">Abrir oportunidad</a>`:''}
               ${info.editable&&contract.propuesta_id?`<a class="at-button at-secondary" href="#/admin/comercial?${new URLSearchParams({id:contract.oportunidad_id,propuesta:contract.propuesta_id})}">Ver propuesta aprobada</a>`:''}
             </section>`:''}
@@ -509,14 +511,14 @@
             vendedor:params.get('vendedor')||'',pendiente:params.get('pendiente')||'',offset:params.get('offset')||'0'});
           const data=await request(API+'/contratos/listado?'+filters);
           const states={activo:'Activo',borrador:'Borrador',inactivo:'Inactivo'};
-          const sellers={'':'Todos',admin:'Admin',...Object.fromEntries([1,2,3,4,5].map(n=>['agente'+n,'Agente '+n])),'sin-asignar':'Sin vendedor'};
+          const sellers={'':'Todos',...Object.fromEntries((data.vendedores||[]).map(account=>[account.usuario,account.nombre+(account.activo?'':' (inactivo)')])),'sin-asignar':'Sin vendedor'};
           const options=(values,current)=>Object.entries(values).map(([key,value])=>
             `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(value)}</option>`).join('');
           const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{...Object.fromEntries(filters),...(params.get('seccion')==='liberados'?{seccion:'liberados'}:{}),id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
             <small>${esc(states[row.estado])} · ${row.inscripcion_abierta?'Adhesión abierta':'Adhesión cerrada'}</small></td>
             <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
             <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
-            <td>${esc(sellers[row.vendedor]||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td>
+            <td>${esc(sellers[row.vendedor]||row.vendedor||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td>
             <td>${row.cuentas?`<strong>${money(row.pendiente)}</strong><small>Pendiente · ${money(row.pagado)} cobrado</small>
               ${BigInt(row.favor)>0n?`<small>${money(row.favor)} a favor</small>`:''}`:'Sin cuentas vigentes'}</td></tr>`);
           if (!show(`<section class="at-section"><h1>${params.get('seccion')==='liberados'?'Liberados por contrato':'Contratos grupales'}</h1>

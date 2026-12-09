@@ -41,7 +41,7 @@ test('el alta exige Administración, origen, usuario estable y perfil existente,
   for(const username of ['admin','agencia','agente1','agente5','ab','Nombre','con-guion','con espacio','a'.repeat(33),'__proto__']) {
     assert.equal((await request('/api/admin/usuarios',{...original,username})).status,400,username);
   }
-  for(const changes of [{perfil:'admin'},{perfil:null},{perfil:'gerencia'},{version:'otra'},
+  for(const changes of [{perfil:'inexistente'},{perfil:null},{perfil:'gerencia'},{version:'otra'},
     {nombre:''},{nombre:'x'.repeat(121)},{id:'inválido'},
     {credencial_env:'EAA_ADMIN_PASSWORD'},{password:dummy}]) {
     assert.equal((await request('/api/admin/usuarios',{...original,...changes})).status,400);
@@ -84,7 +84,7 @@ test('la clave de prueba solo en el entorno habilita el perfil y las ediciones r
   const metadata=await account(original.username);
   assert.equal(metadata.configurada,true);
   assert.equal((await save(metadata,{perfil:null})).status,400);
-  assert.equal((await save(metadata,{perfil:'admin'})).status,400);
+  assert.equal((await save(metadata,{perfil:'inexistente'})).status,400);
   const response=await save(metadata,{nombre:'Vendedor ficticio actualizado',perfil:'vendedor'});
   assert.equal(response.status,200);
   assert.equal((await request('/api/admin/caja',undefined,session.cookie)).status,401);
@@ -136,7 +136,7 @@ test('altas simultáneas conservan una identidad y las solicitudes con otro iden
   assert.equal(count.n,1);
   await assert.rejects(pool.query("update admin_usuarios set username='otro_nombre' where username=$1",[input.username]),{code:'23514'});
   await assert.rejects(pool.query('delete from admin_usuarios where username=$1',[input.username]),{code:'23514'});
-  await assert.rejects(pool.query("update admin_usuarios set perfil_asignado='admin' where username=$1",[input.username]),{code:'23514'});
+  await assert.rejects(pool.query("update admin_usuarios set perfil_asignado='inexistente' where username=$1",[input.username]),{code:'23514'});
 });
 
 test('si falla la auditoría el alta y su solicitud se revierten juntas',async()=>{

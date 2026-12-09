@@ -112,6 +112,8 @@ export const configuration = ['configuracion', 'Configuración', 'settings', [
 ]];
 
 export function visibleCategories(unit, role) {
+  if(role==='atencion_turismo') return visibleCategories(unit,unit==='estudiantil'?'atencion':'agencia')
+    .map(category=>({...category,links:category.links.filter(link=>!link.href?.includes('/admin/caja')&&!link.href?.includes('vista=cobranzas'))})).filter(category=>category.links.length);
   return [...navigation[unit], ...(role === 'admin' ? [configuration] : [])].flatMap(([id, label, icon, items]) => {
     const links = items.flatMap(([title, href, roles, alternate, alternateRoles = []]) => {
       if (href && alternate && alternateRoles.includes(role)) return [{title, href: alternate}];

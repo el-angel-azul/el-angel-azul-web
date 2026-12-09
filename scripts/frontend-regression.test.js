@@ -256,7 +256,7 @@ test("el estado operativo de Turismo aparece primero y Configuración queda como
   assert.match(stylesSource, /\.admin-turismo-form \.admin-turismo-check--featured:has\(input:checked\)/);
 });
 
-test("los CTA internos desplazan a secciones reales sin romper las rutas hash", () => {
+test("los CTA internos desplazan a secciones reales sin romper las rutas públicas", () => {
   for (const [route, target] of [
     ["/turismo", "turismo-catalogo"],
     ["/estudiantil", "viajes-estudiantiles"],
@@ -264,7 +264,7 @@ test("los CTA internos desplazan a secciones reales sin romper las rutas hash", 
     ["/estudiantil/secundaria-bariloche", "experiencias-bariloche"],
     ["/estudiantil/secundaria-carlos-paz", "detalles-del-viaje"]
   ]) {
-    assert.match(appSource, new RegExp(`href="#${route}" data-scroll-target="${target}"`));
+    assert.match(appSource, new RegExp(`href="${route}" data-scroll-target="${target}"`));
   }
   assert.doesNotMatch(appSource, /href="#(?:turismo-catalogo|viajes-estudiantiles|detalles-del-viaje|experiencias-bariloche)"/);
   assert.match(appSource, /function bindInternalSectionLinks\(\)[\s\S]*?event\.preventDefault\(\)/);
@@ -383,8 +383,10 @@ test("la firma de la ficha tiene alternativa por teclado con el mismo PNG", () =
   const render = functionSource("renderFichaAdhesion", "bindFichaAdhesion");
   assert.match(render, /<label>[^<]*firma\s*<input name="firmaTexto"[^>]*data-error-target="firma"[^>]*data-ficha-signature-text>\s*<\/label>/);
   const bind = functionSource("bindFichaAdhesion", "renderFichaTutor");
-  assert.match(bind, /const firmaDesdeTexto = [\s\S]*?fillText\([\s\S]*?return lienzo\.toDataURL\("image\/png"\);/);
-  assert.match(bind, /firma: nombreFirmaValido\(\) \? firmaDesdeTexto\(textoFirma\.value\.trim\(\)\) : hasSignature \? canvas\.toDataURL\("image\/png"\) : ""/);
+  assert.match(bind, /const firmaDesdeTexto = [\s\S]*?fillText\([\s\S]*?return recortarFirma\(lienzo\);/);
+  // Dibujada o escrita, la firma sale como PNG recortado a su trazo (el PDF la apoya sobre la línea).
+  assert.match(bind, /const recortarFirma = [\s\S]*?return recorte\.toDataURL\("image\/png"\);/);
+  assert.match(bind, /firma: nombreFirmaValido\(\) \? firmaDesdeTexto\(textoFirma\.value\.trim\(\)\) : hasSignature \? recortarFirma\(canvas\) : ""/);
   // "Limpiar firma" borra el trazo y el nombre escrito.
   assert.match(bind, /clearButton\?\.addEventListener\("click", \(\) => \{\s*context\.clearRect[^;]*;\s*hasSignature = false;\s*textoFirma\.value = "";/);
   // El servidor no cambia: sigue recibiendo firma como PNG base64 (CAMPOS no incluye firmaTexto).
@@ -523,7 +525,7 @@ test("el inicio rediseñado conserva sus decisiones: dos entradas, Camboriú, fo
 test("Turismo: seis destacados, página con todos los paquetes y filtros, detalle de ficha, sin viajes inventados ni contenido escondido", () => {
   const landing = functionSource("renderTurismo", "renderPackageDetail");
   assert.match(landing, /packages\.slice\(0, 6\)/, "la landing muestra 6 paquetes destacados");
-  assert.match(landing, /href="#\/turismo\/paquetes"/, "y lleva a la página con todos");
+  assert.match(landing, /href="\/turismo\/paquetes"/, "y lleva a la página con todos");
   assert.match(landing, /renderTurismoEmptyState\(true\)/, "sin viajes se ve el estado vacío, no viajes de demostración");
   for (const gancho of ["data-hero-slide", "data-fit", "data-process-row"]) assert.match(landing, new RegExp(gancho));
   assert.doesNotMatch(landing, /autoAlpha|data-reveal-light/, "nada se esconde hasta el scroll");
@@ -533,7 +535,7 @@ test("Turismo: seis destacados, página con todos los paquetes y filtros, detall
   assert.match(appSource, /path === "\/turismo\/paquetes"/, "la ruta existe antes de la del detalle");
 
   const tarjeta = functionSource("renderTurismoPackageCard", "bindTurismoCardCarousels");
-  for (const gancho of ["tur-card-link", "tur-price", "tur-card-go", "#/turismo/"]) assert.match(tarjeta, new RegExp(gancho));
+  for (const gancho of ["tur-card-link", "tur-price", "tur-card-go", 'href="/turismo/']) assert.match(tarjeta, new RegExp(gancho));
 
   const detalle = functionSource("renderPackageDetail", "bindPackageDetailItinerario");
   for (const gancho of ["tur-d-card", "data-itinerario-toggle", "tur-related", "package-sticky-bar", "turismoWhatsappForPackage"]) assert.match(detalle, new RegExp(gancho));
@@ -548,7 +550,7 @@ test("el menú público identifica la Ficha de adhesión y distingue al pasajero
   const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   const nav = html.slice(html.indexOf('<nav class="site-nav"'), html.indexOf("</nav>", html.indexOf('<nav class="site-nav"')));
   const enlaces = [...nav.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)/g)].map(([, href, texto]) => `${href} ${texto.trim()}`);
-  assert.deepEqual(enlaces, ["#/ Inicio", "#/turismo Turismo", "#/inscripcion Ficha de adhesión", "/admin/ Iniciar sesión"]);
+  assert.deepEqual(enlaces, ["/ Inicio", "/turismo Turismo", "#/inscripcion Ficha de adhesión", "/admin/ Iniciar sesión"]);
   assert.match(appSource, /<strong>Ficha del pasajero<\/strong>/);
   assert.doesNotMatch(appSource, /Pasajero \(PAX\)/);
 });

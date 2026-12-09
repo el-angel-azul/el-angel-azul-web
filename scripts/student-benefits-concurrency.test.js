@@ -1,4 +1,5 @@
 const test=require('node:test');
+const {adulterar}=require('./helpers/adulterar');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'postgres-temporal-ficticio'});
@@ -23,7 +24,7 @@ for(const operation of ['cobro','anulación','imputación','refinanciación','as
     const control={finished:false};
     try {
       await seedStudentDemo(pool);
-      await pool.query('update pagos_manuales set fecha=$1',[todayInCordoba()]);
+      await adulterar(pool,'update pagos_manuales set fecha=$1',[todayInCordoba()]);
       const {rows:[contract]}=await pool.query("select id,viaje_id from contratos where codigo_contrato='66727'");
       const {rows:[passenger]}=await pool.query("select p.id from pasajeros p join personas pe on pe.id=p.persona_id where pe.numero_documento='45996701'");
       const passengerId=passenger.id;

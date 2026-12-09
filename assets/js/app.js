@@ -21,9 +21,34 @@
         return "/admin";
       }
 
+      // URLs públicas reales (SEO-1): estas secciones viven en la ruta sin #. El panel,
+      // el portal de pasajeros y la ficha de adhesión siguen con #/.
+      const PUBLIC_PAGE_PATTERN = /^\/(?:turismo(?:\/[^/]+)?|estudiantil(?:\/(?:primaria-carlos-paz|secundaria-bariloche|secundaria-carlos-paz))?|nosotros|contacto)?$/;
+      const PUBLIC_PAGE_TITLES = {
+        "/": "El Ángel Azul · Viajes estudiantiles y turismo en Corrientes",
+        "/turismo": "Turismo · El Ángel Azul",
+        "/estudiantil": "Viajes estudiantiles · El Ángel Azul",
+        "/nosotros": "Nosotros · El Ángel Azul",
+        "/contacto": "Contacto · El Ángel Azul"
+      };
+      function publicPathname() {
+        const pathname = location.pathname.replace(/\/+$/, "") || "/";
+        return PUBLIC_PAGE_PATTERN.test(pathname) ? pathname : "";
+      }
+
+      // Un enlace viejo #/turismo... en la entrada pública pasa a /turismo... sin recargar.
+      function publicUrlFromHash() {
+        if (!publicPathname()) return "";
+        const [route, ...query] = location.hash.replace("#", "").split("?");
+        const pathname = route.replace(/(.)\/+$/, "$1");
+        if (!route.startsWith("/") || !PUBLIC_PAGE_PATTERN.test(pathname)) return "";
+        return pathname + (query.length ? `?${query.join("?")}` : "");
+      }
+
       function currentPath() {
         const hashPath = location.hash.replace("#", "");
         if (hashPath) return hashPath.split("?")[0];
+        if (publicPathname()) return publicPathname();
         if (location.pathname.replace(/\/+$/, "").includes("/admin")) return adminPathFromLocation();
         if (isAdminEntry()) return adminPathFromLocation();
         return "/";
@@ -31,6 +56,7 @@
 
       function currentHashParams() {
         const hashPath = location.hash.replace("#", "");
+        if (!hashPath && publicPathname()) return new URLSearchParams(location.search);
         const query = hashPath.includes("?") ? hashPath.split("?").slice(1).join("?") : "";
         return new URLSearchParams(query);
       }
@@ -48,8 +74,8 @@
       function loadAttentionResources() {
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
-          ["link", "assets/css/attention.css?v=propuestas"],
-          ["script", "assets/js/modules/attention.js?v=20261205-entrega19"]
+          ["link", "assets/css/attention.css?v=contratos-celular"],
+          ["script", "assets/js/modules/attention.js?v=20261208-usuarios-nominales"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -101,8 +127,8 @@
           ["bariloche-centro-civico-grupo-hero", "Grupo de El Ángel Azul en el Centro Cívico de Bariloche", "Bariloche, una foto en el Centro Cívico"]
         ];
         const works = [
-          { id: "bariloche", name: "Bariloche", tag: "Secundaria", text: "Nieve, lagos y tu grupo. El viaje que se espera todo el año.", href: "#/estudiantil/secundaria-bariloche", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/bariloche-lago-montana-grupo.webp", thumb: "assets/img/home/carrusel-viajes/bariloche-nieve-panoramica-grupo.webp", alt: "Estudiantes en las montañas nevadas de Bariloche" },
-          { id: "carlos-paz", name: "Carlos Paz", tag: "Primaria", text: "La aventura de viajar juntos, con cuidado en cada detalle.", href: "#/estudiantil/primaria-carlos-paz", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/carlos-paz-escape-room-grupo.webp", thumb: "assets/img/home/carrusel-viajes/carlos-paz-reloj-cucu-grupo.webp", alt: "Nuestro grupo de primaria en Villa Carlos Paz" },
+          { id: "bariloche", name: "Bariloche", tag: "Secundaria", text: "Nieve, lagos y tu grupo. El viaje que se espera todo el año.", href: "/estudiantil/secundaria-bariloche", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/bariloche-lago-montana-grupo.webp", thumb: "assets/img/home/carrusel-viajes/bariloche-nieve-panoramica-grupo.webp", alt: "Estudiantes en las montañas nevadas de Bariloche" },
+          { id: "carlos-paz", name: "Carlos Paz", tag: "Primaria", text: "La aventura de viajar juntos, con cuidado en cada detalle.", href: "/estudiantil/primaria-carlos-paz", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/carlos-paz-escape-room-grupo.webp", thumb: "assets/img/home/carrusel-viajes/carlos-paz-reloj-cucu-grupo.webp", alt: "Nuestro grupo de primaria en Villa Carlos Paz" },
           { id: "camboriu", name: "Camboriú", tag: "Egresados", text: "El viaje de egresados, en Brasil.", href: whatsappLink("Hola, quiero consultar por el viaje de egresados a Camboriú, Brasil, con El Ángel Azul."), external: true, cta: "Consultá por WhatsApp", bg: homePhotos.camboriu, thumb: homePhotos.camboriu, alt: "Costa de Brasil, foto de reemplazo para el viaje de egresados a Camboriú" }
         ];
         const moments = [
@@ -128,8 +154,8 @@
                     <p class="eaa-hero-claim" data-rise>El viaje pasa.<br>La historia queda.</p>
                     <p class="eaa-hero-sub" data-rise>Viajes estudiantiles y turismo, organizados desde Corrientes con acompañamiento real.</p>
                     <div class="eaa-actions" data-rise>
-                      <a class="eaa-button eaa-button-fill" href="#/estudiantil" data-scroll-target="eaa-destinos">Viajes estudiantiles ${arrow}</a>
-                      <a class="eaa-button eaa-button-line" href="#/turismo" data-scroll-target="eaa-turismo">Turismo ${arrow}</a>
+                      <a class="eaa-button eaa-button-fill" href="/estudiantil" data-scroll-target="eaa-destinos">Viajes estudiantiles ${arrow}</a>
+                      <a class="eaa-button eaa-button-line" href="/turismo" data-scroll-target="eaa-turismo">Turismo ${arrow}</a>
                     </div>
                   </div>
                   <div class="eaa-hero-panel" role="group" aria-label="Fotos del inicio">
@@ -149,7 +175,7 @@
               <div class="eaa-wrap eaa-intro-grid">
                 <div class="eaa-intro-side" data-rise>
                   <div class="eaa-intro-photo">${img("assets/img/home/experiencia/bariloche-retrato-lago.webp", "Estudiante de El Ángel Azul frente al lago, en Bariloche", 'width="560" height="700" loading="lazy"')}</div>
-                  <a class="eaa-button eaa-button-line" href="#/nosotros">Conocé a El Ángel Azul</a>
+                  <a class="eaa-button eaa-button-line" href="/nosotros">Conocé a El Ángel Azul</a>
                 </div>
                 <div class="eaa-intro-main">
                   <h2 id="eaa-intro-title" class="visually-hidden">Quiénes somos</h2>
@@ -189,7 +215,7 @@
                     <h2 id="eaa-turismo-title" data-split>También viajamos en familia</h2>
                     <p data-rise>Escapadas en familia, en pareja o en grupo, con asesoramiento claro antes de reservar.</p>
                     <div class="eaa-actions" data-rise>
-                      <a class="eaa-button eaa-button-fill" href="#/turismo">Ver turismo ${arrow}</a>
+                      <a class="eaa-button eaa-button-fill" href="/turismo">Ver turismo ${arrow}</a>
                       <a class="eaa-button eaa-button-ink" href="${whatsappLink("Hola, quiero que me asesoren para elegir un viaje turístico con El Ángel Azul.")}" target="_blank" rel="noopener">Pedir asesoramiento</a>
                     </div>
                   </div>
@@ -264,7 +290,7 @@
             const item = document.createElement("li");
             const link = document.createElement("a");
             link.className = "eaa-trip";
-            link.href = `#/turismo/${encodeURIComponent(trip.slug)}`;
+            link.href = `/turismo/${encodeURIComponent(trip.slug)}`;
             if (trip.image) {
               const photo = document.createElement("img");
               photo.src = trip.image;
@@ -756,7 +782,7 @@
         const image = escapeHtml(safeMediaUrl(packageItem.image || (packageItem.gallery && packageItem.gallery[0])));
         return `
           <article class="tur-card turismo-package-card">
-            <a class="tur-card-link" href="#/turismo/${encodeURIComponent(String(packageItem.slug || ""))}">
+            <a class="tur-card-link" href="/turismo/${encodeURIComponent(String(packageItem.slug || ""))}">
               <span class="tur-card-media">
                 <img src="${image}" alt="" loading="lazy" width="800" height="600">
                 <span class="tur-card-tag">${packageItem.destacado ? "Destacado" : escapeHtml(packageItem.categoria)}</span>
@@ -879,7 +905,7 @@
             <section class="tur-all-head eaa-dark" aria-labelledby="tur-all-title">
               <div class="eaa-grain" aria-hidden="true"></div>
               <div class="eaa-wrap">
-                <nav class="tur-crumbs" aria-label="Ruta"><a href="#/turismo">Turismo</a><span aria-hidden="true">/</span><span aria-current="page">Todos los paquetes</span></nav>
+                <nav class="tur-crumbs" aria-label="Ruta"><a href="/turismo">Turismo</a><span aria-hidden="true">/</span><span aria-current="page">Todos los paquetes</span></nav>
                 <h1 id="tur-all-title" class="tur-all-title">Todos los paquetes</h1>
                 <p>Filtrá por cantidad de personas, tipo de viaje, duración y precio. Elegí el que más te guste y consultanos.</p>
               </div>
@@ -929,7 +955,7 @@
           const { resultado, filtros } = filtrarOrdenarTurismo(packages, selection);
           const url = new URLSearchParams();
           Object.entries(filtros).forEach(([clave, valor]) => { if (valor && !(clave === "orden" && valor === "destacados")) url.set(clave, valor); });
-          history.replaceState(null, "", `#/turismo/paquetes${url.toString() ? `?${url}` : ""}`);
+          history.replaceState(null, "", `/turismo/paquetes${url.toString() ? `?${url}` : ""}`);
           const total = resultado.length;
           contador.textContent = turismoPublicLoadError ? "No pudimos consultar los viajes" : !packages.length ? "Todavía no hay viajes publicados" : total === 1 ? "1 viaje" : `${total} viajes`;
           const visibles = resultado.slice(0, estado.visibles);
@@ -1000,7 +1026,7 @@
                     <p class="eaa-hero-claim" data-rise>Tu próximo viaje,<br>planificado y acompañado.</p>
                     <p class="eaa-hero-sub" data-rise>Escapadas en familia, en pareja o en grupo, con asesoramiento claro antes de reservar y alguien que responde en cada paso.</p>
                     <div class="eaa-actions" data-rise>
-                      <a class="eaa-button eaa-button-fill" href="#/turismo" data-scroll-target="turismo-catalogo">Ver viajes ${arrow}</a>
+                      <a class="eaa-button eaa-button-fill" href="/turismo" data-scroll-target="turismo-catalogo">Ver viajes ${arrow}</a>
                       <a class="eaa-button eaa-button-line" href="${whatsappLink("Hola, quiero que me asesoren para elegir un viaje turístico con El Ángel Azul.")}" target="_blank" rel="noopener">Pedir asesoramiento ${arrow}</a>
                     </div>
                   </div>
@@ -1033,12 +1059,12 @@
               <div class="eaa-wrap">
                 <div class="tur-featured-head">
                   <h2 id="tur-featured-title" data-split>Paquetes destacados</h2>
-                  ${packages.length ? `<a class="eaa-link tur-featured-all" href="#/turismo/paquetes">Ver todos los paquetes ${arrow}</a>` : ""}
+                  ${packages.length ? `<a class="eaa-link tur-featured-all" href="/turismo/paquetes">Ver todos los paquetes ${arrow}</a>` : ""}
                 </div>
                 <div class="tur-grid" data-turismo-package-grid>
                   ${destacados.length ? destacados.map(renderTurismoPackageCard).join("") : renderTurismoEmptyState(true)}
                 </div>
-                ${packages.length ? `<div class="tur-more"><a class="eaa-button eaa-button-ink" href="#/turismo/paquetes">Ver todos los paquetes ${arrow}</a></div>` : ""}
+                ${packages.length ? `<div class="tur-more"><a class="eaa-button eaa-button-ink" href="/turismo/paquetes">Ver todos los paquetes ${arrow}</a></div>` : ""}
               </div>
             </section>
 
@@ -1096,7 +1122,7 @@
               <div class="eaa-grain" aria-hidden="true"></div>
               <div class="tur-d-hero-shade" aria-hidden="true"></div>
               <div class="eaa-wrap tur-d-hero-inner">
-                <nav class="tur-crumbs" aria-label="Ruta"><a href="#/turismo">Turismo</a><span aria-hidden="true">/</span><a href="#/turismo/paquetes">Paquetes</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(packageItem.destino)}</span></nav>
+                <nav class="tur-crumbs" aria-label="Ruta"><a href="/turismo">Turismo</a><span aria-hidden="true">/</span><a href="/turismo/paquetes">Paquetes</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(packageItem.destino)}</span></nav>
                 <h1 id="tur-d-title" class="tur-d-title">${escapeHtml(titulo)}</h1>
                 <ul class="tur-d-pills" aria-label="Datos principales">
                   ${packageItem.duracion ? `<li>${escapeHtml(packageItem.duracion)}</li>` : ""}
@@ -1165,7 +1191,7 @@
                     ${desglose.length ? `<dl class="tur-d-breakdown">${desglose.map(([etiqueta, valor]) => `<div><dt>${etiqueta}</dt><dd>${valor}</dd></div>`).join("")}</dl>` : ""}
                     <dl class="tur-d-facts">${datos.map(([etiqueta, valor]) => `<div><dt>${etiqueta}</dt><dd>${escapeHtml(valor)}</dd></div>`).join("")}</dl>
                     <a class="eaa-button eaa-button-fill" href="${whatsappHref}" target="_blank" rel="noopener">Consultar disponibilidad ${arrow}</a>
-                    <a class="eaa-button eaa-button-ink" href="#/turismo/paquetes">Ver todos los paquetes</a>
+                    <a class="eaa-button eaa-button-ink" href="/turismo/paquetes">Ver todos los paquetes</a>
                   </div>
                 </aside>
               </div>
@@ -1176,7 +1202,7 @@
               <div class="eaa-wrap">
                 <div class="tur-featured-head">
                   <h2 id="tur-related-title">Otros viajes que te pueden gustar</h2>
-                  <a class="eaa-link tur-featured-all" href="#/turismo/paquetes">Ver todos los paquetes ${arrow}</a>
+                  <a class="eaa-link tur-featured-all" href="/turismo/paquetes">Ver todos los paquetes ${arrow}</a>
                 </div>
                 <div class="tur-grid">${relacionados.map(renderTurismoPackageCard).join("")}</div>
               </div>
@@ -1771,7 +1797,7 @@
                     <p>Vista previa</p>
                     <h3>Card pública</h3>
                   </div>
-                  <span>#/turismo/${escapeHtml(normalizedTrip.slug || adminTurismoSlug(normalizedTrip.titulo || normalizedTrip.destino))}</span>
+                  <span>/turismo/${escapeHtml(normalizedTrip.slug || adminTurismoSlug(normalizedTrip.titulo || normalizedTrip.destino))}</span>
                 </div>
                 <div class="admin-turismo-real-card-preview eaa-home">
                   ${renderTurismoPackageCard(previewPackage)}
@@ -2237,11 +2263,12 @@
       }
 
       const adminRoleHome = {
-        atencion: "/admin/atencion", operaciones: "/admin/operaciones",
+        atencion: "/admin/atencion", atencion_turismo: "/admin/atencion", operaciones: "/admin/operaciones",
         caja: "/admin/caja", vendedor: "/admin/comercial"
       };
 
       function adminCanAccessPath(path, role) {
+        if(role==="atencion_turismo") return ["/admin/atencion","/admin/turismo","/admin-turismo"].includes(path) && !(currentHashParams().get("vista")==="cobranzas");
         if (Object.hasOwn(adminRoleHome, role)) return path === adminRoleHome[role];
         if (role === "admin") return true;
         return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
@@ -2482,9 +2509,9 @@
         const expanded = state.expanded?.[unit] || [];
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
-        const unitPath = value => value === "estudiantil" ? role === "caja" ? "/admin/caja" : "/admin"
+        const unitPath = value => value === "estudiantil" ? role === "atencion_turismo" ? "/admin/atencion" : role === "caja" ? "/admin/caja" : "/admin"
           : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo?vista=inicio";
-        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
+        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
@@ -2706,6 +2733,7 @@
           adminPagos = [];
           adminCuentas.clear();
           adminCuentasLoaded = false;
+          adminCuentasFailed = false;
           adminPagosLoaded = false;
           googleSheetsHydrated = false;
           adminSession = null;
@@ -2719,7 +2747,7 @@
       function renderAdminHome() {
         const fichas = loadFichasAdhesionDemo();
         const passengerRows = adminPasajerosRows();
-        const paymentRows = passengerRows.map(({ passenger }) => passengerPaymentData(passenger));
+        const paymentRows = passengerRows.map(({ payment }) => payment);
         const fichasNuevas = fichas.filter((ficha) => (ficha.estadoRevision || "pendiente") === "pendiente").length;
         const pasajerosActivos = passengerRows.filter(({ passenger }) => String(passenger.estado || "").toLowerCase().includes("activo")).length;
         const pasajerosConCobros = paymentRows.filter((payment) => payment.registros > 0).length;
@@ -2900,6 +2928,7 @@
       function buildGoogleSheetMigrationRows() {
         const now = new Date().toISOString();
         const passengerRows = adminPasajerosRows();
+        const paymentIndex = adminPaymentIndex();
         const groupRows = adminPasajerosDemo.map((group) => ({
           id: group.id,
           nivel: group.nivel,
@@ -2936,7 +2965,7 @@
               created_at: now
             });
           });
-          passengerInstallments(passenger).forEach((installment) => {
+          passengerInstallments(passenger, paymentIndex).forEach((installment) => {
             cuotas.push({
               id: `cuota-${passenger.dni || "sin-dni"}-${installment.number}`,
               pasajero_id: passengerId,
@@ -3422,7 +3451,7 @@
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
-          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
+          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
           else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
@@ -3431,13 +3460,13 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261205-entrega19");
+            const userManagement=await import("./modules/admin-users.js?v=20261208-usuarios-nominales");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261205-entrega19");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261208-permisos-deny");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -3839,30 +3868,31 @@
         if (googleSheetsHydrated && !force) return null;
         try {
           const adminEntry = isAdminEntry();
+          const studentEntry=adminEntry && adminSession?.role!=="atencion_turismo";
           // Las colecciones de administración solo se consultan desde el panel.
           // Una lectura fallida devuelve null. Una respuesta vacía también es
           // válida y reemplaza la colección de la consulta anterior.
           const [grupos, contratos, pasajeros, fichas, turismo, fichasTutor, colegios, planesPago] = await Promise.all([
-            adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
-            adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
-            adminEntry
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_ADHESION").catch(() => null)
-              : Promise.resolve(null),
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             adminEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("TURISMO").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_TUTOR").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("COLEGIOS").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PLANES_PAGO").catch(() => null)
-              : Promise.resolve(null)
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null)
           ]);
           if (grupos === null || contratos === null) {
             googleSheetsSyncState = {
@@ -4181,6 +4211,11 @@
         const dniDuplicate = duplicates.passenger.length > 0 || duplicates.ficha.length > 0;
         const missingFields = fichaRequiredMissingFields(ficha);
         const dataComplete = missingFields.length === 0;
+        const dniPasajero = normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni);
+        const mismoDocumentoTutor = Boolean(dniPasajero)
+          && dniPasajero === normalizeFichaDni(ficha.responsableNumeroDocumento || ficha.responsableDni)
+          && (ficha.pasajeroTipoDocumento || "DNI") === (ficha.responsableTipoDocumento || "DNI");
+        const avisoEdadCurso = window.ElAngelAzulFichaValidation.avisoEdadCurso(ficha.nivel, ficha.grado, ficha.pasajeroNacimiento);
         let suggested = "Lista para aprobar";
         if ((ficha.estadoRevision || "") === "duplicada") {
           suggested = "Duplicada";
@@ -4188,10 +4223,12 @@
           suggested = "Bloqueada";
         } else if (dniDuplicate) {
           suggested = "Duplicada";
-        } else if (!dataComplete) {
+        } else if (!dataComplete || mismoDocumentoTutor) {
           suggested = "Observada";
         }
         return {
+          mismoDocumentoTutor,
+          avisoEdadCurso,
           context,
           contract,
           contractFound,
@@ -4242,6 +4279,16 @@
                 Datos completos: ${validationYesNo(result.dataComplete)}
                 ${result.missingFields.length ? `<small>Falta: ${escapeHtml(result.missingFields.join(", "))}</small>` : ""}
               </li>
+              <li class="${result.mismoDocumentoTutor ? "is-missing" : "is-ok"}" data-ficha-check="documento-tutor">
+                <span aria-hidden="true">${result.mismoDocumentoTutor ? "!" : "✓"}</span>
+                Tutor con documento propio: ${validationYesNo(!result.mismoDocumentoTutor)}
+                ${result.mismoDocumentoTutor ? "<small>El tutor y el pasajero tienen el mismo documento.</small>" : ""}
+              </li>
+              <li class="${result.avisoEdadCurso ? "is-missing" : "is-ok"}" data-ficha-check="edad-curso">
+                <span aria-hidden="true">${result.avisoEdadCurso ? "!" : "✓"}</span>
+                Edad acorde al curso: ${validationYesNo(!result.avisoEdadCurso)}
+                ${result.avisoEdadCurso ? `<small>${escapeHtml(result.avisoEdadCurso)} Solo es un aviso: no impide aprobar.</small>` : ""}
+              </li>
             </ul>
             <div class="admin-fichas-assigned-note">
               <span>Estado sugerido</span>
@@ -4257,7 +4304,8 @@
           { key: "contrato", label: "Contrato activo", ok: result.contractFound && result.contractActive },
           { key: "grupo", label: "Grupo válido", ok: result.groupFound },
           { key: "dni", label: "DNI no duplicado", ok: !result.dniDuplicate && Boolean(normalizeFichaDni(ficha.pasajeroNumeroDocumento || ficha.pasajeroDni)) },
-          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete }
+          { key: "data", label: "Datos mínimos completos", ok: result.dataComplete },
+          { key: "documento-tutor", label: "Tutor con documento propio", ok: !result.mismoDocumentoTutor }
         ];
       }
 
@@ -4471,6 +4519,7 @@
               <article class="admin-fichas-detail-card admin-fichas-detail-card--wide admin-fichas-pertenencia">
                 <h3>Pertenencia</h3>
                 <dl class="admin-fichas-pertenencia-grid">
+                  ${renderFichaValue("Número de ficha", window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id))}
                   ${renderFichaValue("Colegio", ficha.colegio)}
                   ${renderFichaValue("Curso", ficha.nivel)}
                   ${renderFichaValue("Grado/Año", ficha.grado)}
@@ -4564,6 +4613,17 @@
             </div>
           </section>
         `;
+      }
+
+      // Aprobar crea el pasajero y la agencia no puede eliminarlo: se confirma con el resumen de dónde queda.
+      function textoConfirmarAprobacion(id) {
+        const ficha = loadFichasAdhesionDemo().find((item) => item.id === id) || {};
+        const { assignedGroup: grupo, codigoContrato } = fichaAssignmentContext(ficha);
+        const destino = grupo
+          ? [grupo.colegio, grupo.viaje, [grupo.curso, grupo.division].filter(Boolean).join(" ")].filter(Boolean).join(" · ")
+          : "sin asignar";
+        const pasajero = fichaNombreCompleto(ficha.pasajeroApellido, ficha.pasajeroNombre) || "este pasajero";
+        return `¿Aprobar la ficha de ${pasajero} y crear el pasajero?\n\nGrupo: ${destino}\nContrato: ${codigoContrato || "pendiente"}\n\nDespués, solo un administrador puede eliminarlo.`;
       }
 
       async function approveFichaAdhesionAndCreatePassenger(id) {
@@ -4715,7 +4775,6 @@
         const needle = normalizeFichaSearchText(search);
         if (!needle) return true;
         return [
-          ficha.id,
           ficha.pasajeroNombre,
           ficha.pasajeroApellido,
           ficha.pasajeroNumeroDocumento,
@@ -4724,7 +4783,10 @@
           ficha.responsableApellido,
           ficha.responsableCelular,
           ficha.colegio
-        ].some((value) => normalizeFichaSearchText(value).includes(needle));
+        ].some((value) => normalizeFichaSearchText(value).includes(needle))
+          // El id (lo usa Atención cuando no hay documento) y el número que ve la familia se buscan completos, no por pedazos.
+          || normalizeFichaSearchText(ficha.id) === needle
+          || window.ElAngelAzulFichaValidation.referenciaFicha(ficha.id).toLowerCase() === needle.replace(/\s+/g, "");
       }
 
       function fichaFilterValue(ficha, field) {
@@ -4738,7 +4800,7 @@
         return `
           <div class="admin-fichas-filters" aria-label="Filtros de fichas">
             <label>Buscar por nombre, apellido, DNI o colegio
-              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666" data-admin-fichas-search>
+              <input type="search" value="${escapeHtml(adminFichasSearch)}" placeholder="Ej: Benítez, 47555666 o número de ficha" data-admin-fichas-search>
             </label>
             <details class="admin-fichas-more" ${activos ? "open" : ""}>
               <summary>Más filtros${activos ? ` (${activos})` : ""}</summary>
@@ -4847,6 +4909,17 @@
         }).join("");
       }
 
+      // El tutor escribe el nombre a mano: se compara sin tildes, mayúsculas ni
+      // orden contra el de la persona con ese DNI. Avisa, no bloquea.
+      function nombreComparable(nombre, apellido) {
+        return normalizeFichaSearchText(`${nombre || ""} ${apellido || ""}`).split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+      }
+
+      function avisoNombreTutor(tutor, persona) {
+        if (nombreComparable(tutor.pasajero_nombre, tutor.pasajero_apellido) === nombreComparable(persona.nombre, persona.apellido)) return "";
+        return `El nombre no coincide: el tutor escribió «${fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre)}» y con ese documento figura «${fichaNombreCompleto(persona.apellido, persona.nombre)}».`;
+      }
+
       function renderTutorReviewForm(tutor) {
         if (!adminTutorReviewDrafts.has(tutor.id)) adminTutorReviewDrafts.set(tutor.id, {
           estado_revision:tutor.estado_revision,pasajero_id:tutor.pasajero_id||"",observaciones:tutor.observaciones||"",identidad_verificada:false,version:window.ElAngelAzulPersistence.adminSheetVersion("FICHAS_TUTOR",tutor.id),open:false
@@ -4856,9 +4929,11 @@
         const reviewKey=passenger=>passenger.id||passenger.pasajeroUuid||"";
         const label=({group,passenger})=>`${passenger.tipoDocumento||"DNI"} ${passenger.dni} · ${group.viaje} · ${group.colegio} · ${group.curso} ${group.division||""}`;
         const current=matches.find(({passenger,group})=>reviewKey(passenger)===draft.pasajero_id);
+        const aviso=current?avisoNombreTutor(tutor,current.passenger):"";
         return `<strong>${escapeHtml({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}[tutor.estado_revision]||tutor.estado_revision)}</strong><details class="admin-tutor-review-details" ${draft.open?"open":""}><summary>Revisar y vincular al viaje</summary><form class="admin-tutor-review" data-tutor-review="${escapeHtml(tutor.id)}"><fieldset ${adminTutorReviewSaving?"disabled":""}>
-          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
+          <label>Pasajero y viaje<select name="pasajero_id"><option value="">Elegí el viaje del pasajero</option>${matches.map(entry=>`<option value="${escapeHtml(reviewKey(entry.passenger))}" data-aviso="${escapeHtml(avisoNombreTutor(tutor,entry.passenger))}" ${reviewKey(entry.passenger)===draft.pasajero_id?'selected':''}>${escapeHtml(label(entry))}</option>`).join("")}</select></label>
           <p data-tutor-trip-context>${escapeHtml(current?label(current):matches.length?"Se muestran únicamente los viajes del tipo y número de documento indicados.":"Primero registrá al pasajero en su grupo y viaje.")}</p>
+          <p role="alert" data-tutor-name-warning ${aviso?"":"hidden"}>${escapeHtml(aviso)}</p>
           <label>Estado<select name="estado_revision">${Object.entries({pendiente:"Pendiente",revisada:"Verificado y vinculado",observada:"Requiere corrección",rechazada:"Rechazado"}).map(([value,text])=>`<option value="${value}" ${draft.estado_revision===value?'selected':''}>${text}</option>`).join("")}</select></label>
           <label class="admin-tutor-check"><input type="checkbox" name="identidad_verificada" ${draft.identidad_verificada?'checked':''}>Verifiqué la identidad y autorización de esta persona como responsable del viaje elegido.</label>
           <label>Observaciones<textarea name="observaciones" rows="2" maxlength="1000">${escapeHtml(draft.observaciones)}</textarea></label>
@@ -4873,8 +4948,21 @@
         const search = normalizeFichaSearchText(adminFichasSearch);
         const visibles = tutores.filter((tutor) => !search || [tutor.nombre, tutor.apellido, tutor.numero_documento, tutor.pasajero_nombre, tutor.pasajero_apellido, tutor.pasajero_tipo_documento, tutor.pasajero_dni]
           .some((value) => normalizeFichaSearchText(value).includes(search)));
-        const documentosConFicha = new Set(adminPasajerosRows()
-          .map(({ passenger }) => fichaDocumentoKey(passenger.tipoDocumento,passenger.dni)).filter(Boolean));
+        const pasajeros = adminPasajerosRows().map(({ passenger }) => passenger);
+        const fichas = loadFichasAdhesionDemo();
+        // Tener una ficha no es estar dado de alta: son dos etiquetas distintas.
+        const estadoPasajero = (tutor) => {
+          const documento = fichaDocumentoKey(tutor.pasajero_tipo_documento, tutor.pasajero_dni);
+          const altas = documento ? pasajeros.filter((passenger) => fichaDocumentoKey(passenger.tipoDocumento, passenger.dni) === documento) : [];
+          const personas = altas.length ? altas : !documento ? [] : fichas
+            .filter((ficha) => fichaDocumentoKey(ficha.pasajeroTipoDocumento, ficha.pasajeroNumeroDocumento) === documento)
+            .map((ficha) => ({ nombre: ficha.pasajeroNombre, apellido: ficha.pasajeroApellido }));
+          const estado = altas.length ? ["is-ok", "Pasajero registrado"]
+            : personas.length ? ["is-pending", "Tiene ficha, todavía no es pasajero"]
+            : ["is-pending", "Pasajero todavía no registrado"];
+          const avisos = personas.map((persona) => avisoNombreTutor(tutor, persona));
+          return `<span class="admin-pasajeros-status ${estado[0]}">${estado[1]}</span>${avisos.length && avisos.every(Boolean) ? `<span class="admin-tutor-name-alert">${escapeHtml(avisos[0])}</span>` : ""}`;
+        };
         return `
           <div class="admin-pasajeros-table-wrap">
             <table class="admin-pasajeros-table admin-fichas-table admin-tutor-table">
@@ -4897,9 +4985,7 @@
                     <td>
                       <strong>${escapeHtml(fichaNombreCompleto(tutor.pasajero_apellido, tutor.pasajero_nombre))}</strong>
                       <span>${escapeHtml(tutor.pasajero_tipo_documento||"DNI")} ${escapeHtml(tutor.pasajero_dni)}</span>
-                      ${documentosConFicha.has(fichaDocumentoKey(tutor.pasajero_tipo_documento,tutor.pasajero_dni))
-                        ? `<span class="admin-pasajeros-status is-ok">Pasajero registrado</span>`
-                        : `<span class="admin-pasajeros-status is-pending">Pasajero todavía no registrado</span>`}
+                      ${estadoPasajero(tutor)}
                     </td>
                     <td>
                       <strong>${escapeHtml(tutor.celular)}</strong>
@@ -4929,26 +5015,36 @@ ${renderTutorReviewForm(tutor)}
         return (passenger.pasajeroUuid ? passenger.id || passenger.pasajeroUuid : adminPagoPassengerIds.get(JSON.stringify([group?.id,passenger.tipoDocumento || "DNI",passenger.dni])) || passenger.id) || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
       }
 
-      function passengerPaymentData(passenger) {
-        const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        const key = passengerPaymentKey(passenger, group);
-        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === key) });
+      // Se arma en cada llamada (O(P+pagos)) para no depender de invalidar ante mutaciones en el lugar.
+      function adminPaymentIndex() {
+        const groups = new Map(), pagos = new Map();
+        for (const group of adminPasajerosDemo) for (const passenger of group.pasajeros || []) if (!groups.has(passenger)) groups.set(passenger, group);
+        for (const pago of adminPagos) {
+          const key = pago.pasajero_legacy_id || pago.pasajero_id;
+          if (!pagos.has(key)) pagos.set(key, []);
+          pagos.get(key).push(pago);
+        }
+        return { groups, pagos };
+      }
+
+      function passengerPaymentData(passenger, index = adminPaymentIndex()) {
+        const key = passengerPaymentKey(passenger, index.groups.get(passenger));
+        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cuentaError: adminCuentasFailed, cobros: index.pagos.get(key) || [] });
         return adminPagosLoaded ? { ...payment, cuentaConsultada: adminCuentasLoaded } : { ...payment, cuentaConsultada: false, pagado: null, saldo: null, registros: 0 };
       }
 
-      function passengerInstallments(passenger) {
-        const group = adminPasajerosDemo.find(item => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.installments({ ...passenger, cuenta: adminCuentas.get(passengerPaymentKey(passenger, group)) });
+      function passengerInstallments(passenger, index = adminPaymentIndex()) {
+        return window.ElAngelAzulPayments.installments({ ...passenger, cuenta: adminCuentas.get(passengerPaymentKey(passenger, index.groups.get(passenger))), cuentaError: adminCuentasFailed });
       }
 
       function installmentSummary(passenger) {
         const rows = passengerInstallments(passenger);
-        return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : "Cronograma pendiente";
+        return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : adminCuentasFailed ? "No se pudo consultar la cuenta" : "Cronograma pendiente";
       }
 
       function renderInstallmentCells(passenger) {
         const installments = passengerInstallments(passenger);
-        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada");
+        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada");
         const startIndex = Math.max(0, firstUnpaidIndex === -1 ? installments.length - 4 : firstUnpaidIndex - 1);
         const visibleInstallments = installments.slice(startIndex, startIndex + 4);
         const hiddenCount = installments.length - visibleInstallments.length;
@@ -4963,9 +5059,8 @@ ${renderTutorReviewForm(tutor)}
         `;
       }
 
-      function passengerPaymentHistory(passenger) {
-        const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === passengerPaymentKey(passenger, group)) });
+      function passengerPaymentHistory(passenger, index = adminPaymentIndex()) {
+        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: index.pagos.get(passengerPaymentKey(passenger, index.groups.get(passenger))) || [] });
       }
 
       function renderPaymentHistoryCells(passenger) {
@@ -5005,7 +5100,8 @@ ${renderTutorReviewForm(tutor)}
       window.ElAngelAzulPassengerModules = passengerArchitecture;
 
       function adminPasajerosRows() {
-        return window.ElAngelAzulPassengers.rows(adminPasajerosDemo, passengerPaymentData);
+        const index = adminPaymentIndex();
+        return window.ElAngelAzulPassengers.rows(adminPasajerosDemo, (passenger) => passengerPaymentData(passenger, index));
       }
 
       function adminPasajerosFilteredRows() {
@@ -5187,7 +5283,7 @@ ${renderTutorReviewForm(tutor)}
         const account = adminCuentas.get(passengerPaymentKey(passenger, group));
         const installments = passengerInstallments(passenger);
         const paidInstallments = installments.filter((installment) => installment.status === "Pagada").length;
-        const pendingInstallments = installments.length - paidInstallments;
+        const pendingInstallments = installments.filter((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada").length;
         const isEditing = adminPasajerosEditMode;
         const editError = adminPasajerosEditError;
 
@@ -5365,7 +5461,7 @@ ${renderTutorReviewForm(tutor)}
                   <div><dt>Pagado</dt><dd>${escapeHtml(formatAdminMoney(payment.pagado))}</dd></div>
                   <div><dt>Saldo</dt><dd>${escapeHtml(formatAdminMoney(payment.saldo, payment.cuentaConsultada ? "Sin definir" : "Sin consultar"))}</dd></div>
                   <div><dt>Cuotas</dt><dd>${escapeHtml(installmentSummary(passenger))}</dd></div>
-                  <div><dt>Estado cuotas</dt><dd>${passengerInstallments(passenger).length ? `${paidInstallments} pagas · ${pendingInstallments} pendientes` : "Cronograma pendiente"}</dd></div>
+                  <div><dt>Estado cuotas</dt><dd>${installments.length ? `${paidInstallments} pagas · ${pendingInstallments} pendientes` : escapeHtml(installmentSummary(passenger))}</dd></div>
                 </dl>
               </article>
               <article class="admin-payment-wide">
@@ -5631,10 +5727,12 @@ ${renderTutorReviewForm(tutor)}
         if (!colegioGroups.some((group) => group.id === adminPasajerosGrupoId)) adminPasajerosGrupoId = colegioGroups[0]?.id || "";
         const selectedGroup = colegioGroups.find((group) => group.id === adminPasajerosGrupoId) || colegioGroups[0] || adminPasajerosDemo[0];
         const contextPassengers = selectedGroup?.pasajeros || [];
+        const contextPaymentIndex = adminPaymentIndex();
         const contextPaymentSummary = contextPassengers.reduce((summary, passenger) => {
-          const payment = passengerPaymentData(passenger);
+          const payment = passengerPaymentData(passenger, contextPaymentIndex);
           if (payment.estadoPago === "Al día") summary.alDia += 1;
-          if (payment.estadoPago !== "Al día") summary.pagoPendiente += 1;
+          // Una baja no debe nada y una cuenta sin consultar no se cuenta como deuda.
+          else if (!["Dado de baja", "No se pudo consultar la cuenta"].includes(payment.estadoPago)) summary.pagoPendiente += 1;
           if (passenger.documentacion !== "Completa") summary.documentacionPendiente += 1;
           return summary;
         }, { alDia: 0, pagoPendiente: 0, documentacionPendiente: 0 });
@@ -7154,7 +7252,7 @@ ${renderTutorReviewForm(tutor)}
           const read=()=>{draft.error="";form.querySelector("[data-tutor-review-message]").textContent="";draft.estado_revision=form.elements.estado_revision.value;draft.pasajero_id=form.elements.pasajero_id.value;draft.observaciones=form.elements.observaciones.value;draft.identidad_verificada=form.elements.identidad_verificada.checked;};
           form.oninput=read;
           form.onchange=event=>{
-            if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";}
+            if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";const warning=form.querySelector("[data-tutor-name-warning]");warning.textContent=option?.dataset.aviso||"";warning.hidden=!warning.textContent;}
             read();
           };
           form.onsubmit=async event=>{
@@ -7181,6 +7279,7 @@ ${renderTutorReviewForm(tutor)}
         document.querySelectorAll("[data-tutor-discard]").forEach(button=>button.onclick=()=>{adminTutorReviewDrafts.delete(button.dataset.tutorDiscard);renderAdminFichasRecibidas();});
         document.querySelectorAll("[data-ficha-aprobar]").forEach((button) => {
           button.addEventListener("click", async () => {
+            if (!window.confirm(textoConfirmarAprobacion(button.dataset.fichaAprobar))) return;
             button.disabled = true;
             await approveFichaAdhesionAndCreatePassenger(button.dataset.fichaAprobar);
           });
@@ -7257,6 +7356,7 @@ ${renderTutorReviewForm(tutor)}
       let adminPagos = [];
       let adminCuentas = new Map();
       let adminCuentasLoaded = false;
+      let adminCuentasFailed = false;
       let adminPagoPassengerIds = new Map();
       let adminPagosError = "";
       let adminPagosLoaded = false;
@@ -7271,18 +7371,24 @@ ${renderTutorReviewForm(tutor)}
       const adminPagoMedios = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", mercado_pago: "Mercado Pago", qr: "QR de otro proveedor", otro: "Otro" };
 
       function newAdminPagoDraft() {
-        const today = new Date();
-        return { id: crypto.randomUUID(), pasajeroId: "", fecha: new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
+        return { id: crypto.randomUUID(), pasajeroId: "", fecha: window.ElAngelAzulPayments.todayInCordoba(), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
       }
 
       async function loadAdminCuentas() {
         try {
           const response = await fetch("/api/admin/finanzas/cuentas", { credentials: "same-origin", cache: "no-store" });
+          if (response.status === 401) handleAdminSessionLost();
           const payload = await response.json();
-          if (!response.ok || !payload.ok || !Array.isArray(payload.cuentas)) throw new Error("No se pudieron consultar las cuentas.");
+          if (!response.ok || !payload.ok || !Array.isArray(payload.cuentas)) throw new Error(payload.error || "No se pudieron consultar las cuentas.");
           adminCuentas = new Map(payload.cuentas.flatMap(account => [[account.legacy_id, account], [account.pasajero_id, account]]));
           adminCuentasLoaded = true;
-        } catch (_) { adminCuentas.clear(); adminCuentasLoaded = false; }
+          adminCuentasFailed = false;
+        } catch (error) {
+          console.error("No se pudieron consultar las cuentas de pasajeros.", error);
+          adminCuentas.clear();
+          adminCuentasLoaded = false;
+          adminCuentasFailed = true;
+        }
       }
       window.addEventListener("eaa-cuentas-cambiadas", async () => {
         await loadAdminCuentas();
@@ -7392,7 +7498,7 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), openMoraRules: currentHashParams().get("vista") === "reglas-mora", canRehabilitate: adminSession?.role === "caja" });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canManageAccounts: adminCanDelete(), openMoraRules: currentHashParams().get("vista") === "reglas-mora", canRehabilitate: adminSession?.role === "caja" });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
@@ -7570,7 +7676,7 @@ ${renderTutorReviewForm(tutor)}
         const onCash = currentHashParams().get("vista") === "cobranzas";
         const tabs = `<nav class="admin-section-tabs" aria-label="Secciones de Turismo tradicional">
           <a href="#/admin/turismo" ${onCash ? "" : 'class="is-active" aria-current="page"'}>Paquetes</a>
-          <a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>
+          ${adminSession?.role!=="atencion_turismo"?`<a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>`:""}
         </nav>`;
         const content = onCash ? `
           <section class="admin-turismo-panel"><h1>Cobranzas de Turismo</h1><p>Registrá señas y pagos totales en la Caja compartida.</p></section>
@@ -7975,7 +8081,7 @@ ${renderTutorReviewForm(tutor)}
                 <h1>Información clara para elegir el viaje del curso</h1>
                 <p>Propuestas para primaria y secundaria con destinos separados, datos simples y acceso directo a inscripción cuando el grupo ya está decidido.</p>
                 <div class="estudiantil-hero-actions">
-                  <a href="#/estudiantil" data-scroll-target="viajes-estudiantiles">Ver viajes</a>
+                  <a href="/estudiantil" data-scroll-target="viajes-estudiantiles">Ver viajes</a>
                   <a href="#/inscripcion">Inscribirse</a>
                 </div>
               </div>
@@ -8000,21 +8106,21 @@ ${renderTutorReviewForm(tutor)}
                     meta: "📍 Carlos Paz · 5 días / 4 noches",
                     variant: "primary-carlos-paz",
                     text: "Una experiencia cuidada para el primer gran viaje de egresados, con actividades, coordinación y acompañamiento.",
-                    href: "#/estudiantil/primaria-carlos-paz"
+                    href: "/estudiantil/primaria-carlos-paz"
                   },
                   {
                     title: "Secundaria Bariloche",
                     meta: "📍 Bariloche · 7 días / 6 noches",
                     variant: "secondary-bariloche",
                     text: "El viaje clásico de egresados a Bariloche, con experiencias, salidas, coordinación y asesoramiento.",
-                    href: "#/estudiantil/secundaria-bariloche"
+                    href: "/estudiantil/secundaria-bariloche"
                   },
                   {
                     title: "Secundaria Carlos Paz",
                     meta: "📍 Carlos Paz · 5 días / 4 noches",
                     variant: "secondary-carlos-paz",
                     text: "Una alternativa cercana y completa para grupos de secundaria que buscan viaje de egresados con organización clara.",
-                    href: "#/estudiantil/secundaria-carlos-paz"
+                    href: "/estudiantil/secundaria-carlos-paz"
                   }
                 ].map(path => `
                   <article class="student-path-card">
@@ -8062,7 +8168,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>Viaje pensado para que el grupo viva una experiencia segura, organizada y acompañada en Carlos Paz.</p>
                 <div class="student-detail-hero-actions">
                   <a href="#/inscripcion">Inscribirse</a>
-                  <a href="#/estudiantil/primaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
+                  <a href="/estudiantil/primaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
                 </div>
               </div>
             </section>
@@ -8151,7 +8257,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>El viaje de egresados a Bariloche presentado con experiencias, actividades y consulta directa.</p>
                 <div class="student-detail-hero-actions">
                   <a href="#/inscripcion">Inscribirse</a>
-                  <a href="#/estudiantil/secundaria-bariloche" data-scroll-target="experiencias-bariloche">Ver experiencias</a>
+                  <a href="/estudiantil/secundaria-bariloche" data-scroll-target="experiencias-bariloche">Ver experiencias</a>
                 </div>
               </div>
             </section>
@@ -8184,7 +8290,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>Una propuesta estudiantil clara y cercana para grupos de secundaria que eligen Carlos Paz.</p>
                 <div class="student-detail-hero-actions">
                   <a href="#/inscripcion">Inscribirse</a>
-                  <a href="#/estudiantil/secundaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
+                  <a href="/estudiantil/secundaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
                 </div>
               </div>
             </section>
@@ -8224,8 +8330,8 @@ ${renderTutorReviewForm(tutor)}
                 <h1>El Ángel Azul</h1>
                 <p>Una empresa de viajes enfocada en turismo y experiencias estudiantiles, con atención cercana desde la consulta hasta la inscripción.</p>
                 <div class="institutional-actions">
-                  <a href="#/turismo">Ver Turismo</a>
-                  <a href="#/estudiantil">Ver Estudiantil</a>
+                  <a href="/turismo">Ver Turismo</a>
+                  <a href="/estudiantil">Ver Estudiantil</a>
                 </div>
               </div>
               <img class="institutional-logo" src="${companyData.logo}" alt="El Ángel Azul">
@@ -8236,13 +8342,13 @@ ${renderTutorReviewForm(tutor)}
                 <p class="section-kicker">Turismo</p>
                 <h2>Viajes para familias, parejas y grupos</h2>
                 <p>Paquetes nacionales e internacionales con consulta directa y acompañamiento para elegir la mejor opción.</p>
-                <a href="#/turismo">Explorar paquetes</a>
+                <a href="/turismo">Explorar paquetes</a>
               </article>
               <article>
                 <p class="section-kicker">Estudiantil</p>
                 <h2>Información clara para colegios y cursos</h2>
                 <p>Propuestas separadas por destino y nivel para que cada grupo encuentre rápido su viaje correspondiente.</p>
-                <a href="#/estudiantil">Ver viajes estudiantiles</a>
+                <a href="/estudiantil">Ver viajes estudiantiles</a>
               </article>
             </section>
 
@@ -8306,7 +8412,8 @@ ${renderTutorReviewForm(tutor)}
         Primaria: ["Carlos Paz"],
         Secundaria: ["Bariloche", "Carlos Paz", "Camboriú"]
       };
-      const inscripcionAnios = ["2026", "2027", "2028"];
+      // Respaldo si no se puede consultar /api/public/viajes: el envío vuelve a validar.
+      const inscripcionAnios = ["2027", "2028"];
 
       function renderAdhesionSteps(actual) {
         return `<ol class="adhesion-steps" aria-label="Pasos de la ficha de adhesión">
@@ -8349,11 +8456,10 @@ ${renderTutorReviewForm(tutor)}
                     </label>
                     <label>Destino<select data-inscripcion-destino required></select></label>
                     <label>Año del viaje
-                      <select data-inscripcion-anio required>
-                        ${inscripcionAnios.map((anio) => `<option>${escapeHtml(anio)}</option>`).join("")}
-                      </select>
+                      <select data-inscripcion-anio required></select>
                     </label>
                   </div>
+                  <p class="inscripcion-field-hint" data-inscripcion-sin-viajes role="status" hidden></p>
                   <div class="public-inscripcion-grid">
                     <label class="public-inscripcion-colegio" data-colegio-buscar-wrap>Colegio
                       <input data-inscripcion-colegio-buscar list="colegios-lista" placeholder="Escribí el nombre y elegí una opción" autocomplete="off" aria-describedby="adhesion-colegio-help">
@@ -8412,6 +8518,10 @@ ${renderTutorReviewForm(tutor)}
         let contrato = null;
         let contractRequest = 0;
         let contractTimer = null;
+        // null = sin lista (cargando o falló): se ofrecen las opciones de respaldo.
+        let viajes = null;
+        const sinViajes = document.querySelector("[data-inscripcion-sin-viajes]");
+        const prev = fichaAdhesionContextFromParams();
         const requiredMessage = "Revisá el colegio, el grado/año y la división. Completá los datos que falten para abrir la ficha.";
 
         tipoPaxButton.addEventListener("click", () => {
@@ -8447,6 +8557,41 @@ ${renderTutorReviewForm(tutor)}
             colegiosError = true;
             update();
           });
+
+        // Cada viaje se guarda como "Destino AAAA" en un solo texto.
+        const viajesDelNivel = () => {
+          if (!viajes) return (inscripcionDestinosPorNivel[nivelField.value] || [])
+            .flatMap((destino) => inscripcionAnios.map((anio) => ({ destino, anio })));
+          return viajes
+            .filter((viaje) => comparable(viaje.nivel) === comparable(nivelField.value))
+            .map((viaje) => /^(?<destino>.+?)\s+(?<anio>20\d{2})$/.exec(String(viaje.destino).trim())?.groups)
+            .filter(Boolean);
+        };
+
+        // Lo pedido (enlace o última elección) gana sobre lo que quedó marcado
+        // mientras se mostraban las opciones de respaldo.
+        const llenarOpciones = (field, valores, preferido) => {
+          const unicos = [...new Set(valores)];
+          const elegido = [preferido, field.value].find((valor) => unicos.includes(valor)) || unicos[0];
+          field.innerHTML = unicos.map((valor) => `<option value="${escapeHtml(valor)}"${valor === elegido ? " selected" : ""}>${escapeHtml(valor)}</option>`).join("");
+        };
+
+        const renderViajes = () => {
+          const disponibles = viajesDelNivel();
+          llenarOpciones(destinoField, disponibles.map((viaje) => viaje.destino), prev.destino);
+          llenarOpciones(anioField, disponibles.filter((viaje) => viaje.destino === destinoField.value).map((viaje) => viaje.anio).sort(), prev.anio);
+          sinViajes.hidden = disponibles.length > 0;
+          sinViajes.innerHTML = disponibles.length ? "" : `Todavía no hay viajes habilitados para ${escapeHtml(nivelField.value)}. <a href="${escapeHtml(whatsappLink(`Hola, quiero inscribirme y todavía no figura mi viaje. Nivel: ${nivelField.value}.`))}" target="_blank" rel="noopener">Escribinos por WhatsApp</a>`;
+        };
+
+        const viajesCargados = fetch("/api/public/viajes", { cache: "no-store" })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (!Array.isArray(payload?.viajes)) return;
+            viajes = payload.viajes;
+            refreshContract();
+          })
+          .catch(() => { /* sin lista se sigue con las opciones de respaldo */ });
 
         const renderGrados = () => {
           const grados = validacion.GRADOS[nivelField.value] || [];
@@ -8539,10 +8684,7 @@ ${renderTutorReviewForm(tutor)}
         };
 
         const update = (source = "") => {
-          const destinos = inscripcionDestinosPorNivel[nivelField.value] || [];
-          if (source === "nivel" || !destinos.includes(destinoField.value)) {
-            destinoField.innerHTML = destinos.map((destino, index) => `<option value="${escapeHtml(destino)}"${index === 0 ? " selected" : ""}>${escapeHtml(destino)}</option>`).join("");
-          }
+          renderViajes();
           if (source === "nivel" || !gradoField.options.length) renderGrados();
           buscarWrap.hidden = colegioNoEsta.checked;
           textoWrap.hidden = !colegioNoEsta.checked;
@@ -8583,8 +8725,8 @@ ${renderTutorReviewForm(tutor)}
         };
 
         nivelField.addEventListener("change", () => { update("nivel"); refreshContract(); });
-        destinoField.addEventListener("change", () => { update(); refreshContract(); });
-        anioField.addEventListener("change", () => { update(); refreshContract(); });
+        destinoField.addEventListener("change", () => { prev.destino = destinoField.value; update(); refreshContract(); });
+        anioField.addEventListener("change", () => { prev.anio = anioField.value; update(); refreshContract(); });
         colegioBuscar.addEventListener("input", refreshContract);
         colegioTexto.addEventListener("input", () => update());
         colegioNoEsta.addEventListener("change", () => {
@@ -8600,9 +8742,10 @@ ${renderTutorReviewForm(tutor)}
         form.addEventListener("submit", async (event) => {
           event.preventDefault();
           if (nextButton.disabled) return;
+          await viajesCargados;
           const s = seleccion();
           if (!seleccionValida(s)) {
-            errorMessage.textContent = requiredMessage;
+            errorMessage.textContent = viajesDelNivel().length ? requiredMessage : "Todavía no se puede completar la ficha: no hay viajes habilitados para ese nivel.";
             errorMessage.hidden = false;
             errorMessage.focus();
             return;
@@ -8626,11 +8769,8 @@ ${renderTutorReviewForm(tutor)}
         });
         form.addEventListener("input", () => { errorMessage.hidden = true; });
         form.addEventListener("change", () => { errorMessage.hidden = true; });
-        const prev = fichaAdhesionContextFromParams();
         if ([...nivelField.options].some((option) => option.value === prev.nivel)) nivelField.value = prev.nivel;
-        if (inscripcionAnios.includes(prev.anio)) anioField.value = prev.anio;
         update("nivel");
-        if (prev.destino && [...destinoField.options].some((option) => option.value === prev.destino)) destinoField.value = prev.destino;
         gradoField.value = prev.grado;
         divisionField.value = prev.division;
         colegioBuscar.value = prev.colegioNombre;
@@ -8762,6 +8902,19 @@ ${renderTutorReviewForm(tutor)}
         form.addEventListener("change", limpiar);
       }
 
+      // Borrador de la ficha: vive solo en la pestaña (sessionStorage) y se borra
+      // al enviar. La firma y la aceptación no se guardan: se dan sobre los datos finales.
+      const FICHA_BORRADOR_KEY = "eaa_ficha_borrador";
+      function leerBorradorFicha() {
+        try { return JSON.parse(sessionStorage.getItem(FICHA_BORRADOR_KEY)) || {}; } catch (_) { return {}; }
+      }
+      function guardarBorradorFicha(datos) {
+        try {
+          if (datos) sessionStorage.setItem(FICHA_BORRADOR_KEY, JSON.stringify(datos));
+          else sessionStorage.removeItem(FICHA_BORRADOR_KEY);
+        } catch (_) { /* sin sessionStorage la ficha funciona igual, sin borrador */ }
+      }
+
       function renderFichaAdhesion(exito = null) {
         const validacion = window.ElAngelAzulFichaValidation;
         const contexto = fichaAdhesionContextFromParams();
@@ -8772,12 +8925,21 @@ ${renderTutorReviewForm(tutor)}
               <section class="ficha-adhesion-panel ficha-adhesion-success-screen">
                 <div class="ficha-adhesion-progress ficha-adhesion-progress--complete" aria-label="Progreso de inscripción">
                   <div>
-                    <span>100% completado</span>
+                    <span>Envío completado</span>
                     <strong>Ficha enviada</strong>
                   </div>
                   <i aria-hidden="true"></i>
                 </div>
                 <div class="ficha-adhesion-success ficha-adhesion-success-large" role="status" tabindex="-1" data-ficha-exito>Recibimos tu ficha correctamente.</div>
+                ${exito.referencia ? `
+                  <div class="ficha-adhesion-comprobante" data-ficha-comprobante>
+                    <p class="ficha-adhesion-comprobante-numero">Número de ficha <strong>${escapeHtml(exito.referencia)}</strong></p>
+                    <p>Guardalo: te lo van a pedir si nos escribís por esta ficha.</p>
+                    <dl>
+                      ${[["Pasajero", exito.resumen?.pasajero], ["Colegio", exito.resumen?.colegio], ["Curso", exito.resumen?.curso], ["Viaje", exito.resumen?.viaje], ["Tutor", exito.resumen?.responsable]]
+                        .filter(([, valor]) => valor).map(([titulo, valor]) => `<div><dt>${titulo}</dt><dd>${escapeHtml(valor)}</dd></div>`).join("")}
+                    </dl>
+                  </div>` : ""}
                 ${exito.emailEstado === "pendiente" && exito.emailDestino ? `<p>La copia por correo está pendiente de envío a <strong>${escapeHtml(exito.emailDestino)}</strong>. Si no llega, consultanos: tu ficha ya quedó guardada.</p>` : ""}
                 <p>Queda pendiente de revisión por administración. Te contactaremos si necesitamos validar algún dato.</p>
                 <a class="ficha-adhesion-home-link" href="${presencial ? "#/admin/atencion?vista=fichas" : "#/inscripcion"}">${presencial ? "Ir a Inscripciones" : "Volver al inicio"}</a>
@@ -9032,6 +9194,31 @@ ${renderTutorReviewForm(tutor)}
           };
         };
         const textoFirma = form.querySelector("[data-ficha-signature-text]");
+        // Recorta la imagen al trazo (con un margen): así el PDF apoya la firma sobre la
+        // línea y no queda un garabato chico flotando en un lienzo casi vacío.
+        const recortarFirma = (origen) => {
+          const { width, height } = origen;
+          const { data } = origen.getContext("2d").getImageData(0, 0, width, height);
+          let x0 = width, y0 = height, x1 = -1, y1 = -1;
+          for (let y = 0; y < height; y += 1) {
+            for (let x = 0; x < width; x += 1) {
+              if (data[(y * width + x) * 4 + 3] === 0) continue;
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+          }
+          if (x1 < 0) return origen.toDataURL("image/png");
+          const margen = 8;
+          x0 = Math.max(0, x0 - margen); y0 = Math.max(0, y0 - margen);
+          x1 = Math.min(width - 1, x1 + margen); y1 = Math.min(height - 1, y1 + margen);
+          const recorte = document.createElement("canvas");
+          recorte.width = x1 - x0 + 1;
+          recorte.height = y1 - y0 + 1;
+          recorte.getContext("2d").drawImage(origen, x0, y0, recorte.width, recorte.height, 0, 0, recorte.width, recorte.height);
+          return recorte.toDataURL("image/png");
+        };
         // Alternativa sin mouse ni pantalla táctil: el nombre escrito se dibuja
         // en un canvas y sale el mismo PNG que la firma a mano (mismo contrato).
         const firmaDesdeTexto = (texto) => {
@@ -9049,7 +9236,7 @@ ${renderTutorReviewForm(tutor)}
             g.font = `italic ${tamano}px "Brush Script MT", "Segoe Script", cursive`;
           }
           g.fillText(texto, lienzo.width / 2, lienzo.height / 2);
-          return lienzo.toDataURL("image/png");
+          return recortarFirma(lienzo);
         };
         const nombreFirmaValido = () => textoFirma.value.trim().split(/\s+/).filter(Boolean).length >= 2;
         textoFirma.addEventListener("input", () => {
@@ -9101,6 +9288,7 @@ ${renderTutorReviewForm(tutor)}
         // espera a que los planes estén cargados: si no, el servidor los exigiría
         // sin que el usuario viera dónde elegirlos.
         let planesCargados = !contextoInscripcion.colegioId;
+        let avisoEdadConfirmado = "";
         let planesEnCurso = null;
         const cargarPlanes = () => {
           if (planesCargados) return Promise.resolve(true);
@@ -9130,6 +9318,8 @@ ${renderTutorReviewForm(tutor)}
                   <span><strong>${escapeHtml(plan.nombre)}</strong> · ${escapeHtml(String(plan.cuotas))} ${Number(plan.cuotas) === 1 ? "cuota" : "cuotas"}${plan.total_centavos != null ? `<small>Total del plan: ${escapeHtml(formatAdminMoney(Number(plan.total_centavos) / 100))}</small>` : ""}${plan.descripcion ? `<small>${escapeHtml(plan.descripcion)}</small>` : ""}</span>
                 </label>
               `).join("");
+              const planGuardado = leerBorradorFicha().planPagoId;
+              planesOpciones.querySelectorAll('[name="planPagoId"]').forEach((radio) => { radio.checked = radio.value === planGuardado; });
               planesCargados = true;
               return true;
             })
@@ -9196,13 +9386,33 @@ ${renderTutorReviewForm(tutor)}
           "domicilioCalle", "domicilioNumero", "domicilioPiso", "domicilioDepartamento", "domicilioBarrio", "domicilioLocalidad",
           "domicilioProvincia", "domicilioCodigoPostal", "planPagoId"
         ];
+        const borrador = leerBorradorFicha();
+        CAMPOS.filter((campo) => campo !== "planPagoId" && borrador[campo]).forEach((campo) => {
+          form.elements[campo].value = borrador[campo];
+        });
+        form.querySelectorAll("[data-dob-group]").forEach((group) => {
+          const partes = String(borrador[group.dataset.dobGroup] || "").split("-");
+          if (partes.length !== 3) return;
+          [group.querySelector("[data-dob-year]").value, group.querySelector("[data-dob-month]").value, group.querySelector("[data-dob-day]").value] = partes;
+        });
+        if (borrador.domicilioPiso || borrador.domicilioDepartamento || borrador.domicilioBarrio) form.querySelector(".adhesion-optional-address").open = true;
+        const guardarBorrador = () => {
+          const formData = new FormData(form);
+          const datos = Object.fromEntries(CAMPOS.map((campo) => [campo, String(formData.get(campo) || "")]));
+          // Mientras los planes cargan no hay radios: se mantiene el elegido antes.
+          datos.planPagoId = datos.planPagoId || leerBorradorFicha().planPagoId || "";
+          guardarBorradorFicha(datos);
+        };
+        form.addEventListener("input", guardarBorrador);
+        form.addEventListener("change", guardarBorrador);
+
         const leerFormulario = () => {
           const formData = new FormData(form);
           return {
             ...contextoInscripcion,
             ...Object.fromEntries(CAMPOS.map((campo) => [campo, String(formData.get(campo) || "")])),
             aceptaCondiciones: formData.get("aceptaCondiciones") === "si",
-            firma: nombreFirmaValido() ? firmaDesdeTexto(textoFirma.value.trim()) : hasSignature ? canvas.toDataURL("image/png") : ""
+            firma: nombreFirmaValido() ? firmaDesdeTexto(textoFirma.value.trim()) : hasSignature ? recortarFirma(canvas) : ""
           };
         };
 
@@ -9283,6 +9493,7 @@ ${renderTutorReviewForm(tutor)}
               return;
             }
           }
+          guardarBorrador();
           const ficha = leerFormulario();
           const local = validacion.validarFichaPax(ficha, { planesDisponibles });
           if (!local.ok) {
@@ -9296,6 +9507,17 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           mostrarErroresFormulario(form, errorBox, {}, local.sugerencias);
+          // Un año mal tipeado en el nacimiento es lo más común: se frena una vez y
+          // el segundo envío con el mismo aviso sigue (puede ser un repitente real).
+          const avisoEdad = local.sugerencias.pasajeroNacimiento || "";
+          if (avisoEdad && avisoEdadConfirmado !== avisoEdad) {
+            avisoEdadConfirmado = avisoEdad;
+            errorBox.hidden = false;
+            errorBox.textContent = "Revisá la fecha de nacimiento del pasajero. Si está bien, tocá «Enviar ficha» otra vez.";
+            const campoNacimiento = form.querySelector('[data-error-for="pasajeroNacimiento"]')?.closest(".ficha-campo, label") || errorBox;
+            campoNacimiento.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
           submitButton.disabled = true;
           submitButton.textContent = "Enviando…";
           try {
@@ -9306,7 +9528,16 @@ ${renderTutorReviewForm(tutor)}
             });
             const payload = await response.json().catch(() => ({}));
             if (response.status === 201 && payload.ok) {
-              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "" });
+              guardarBorradorFicha(null);
+              const datos = local.datos;
+              const resumen = {
+                pasajero: `${datos.pasajeroNombre} ${datos.pasajeroApellido}`,
+                colegio: contextoInscripcion.colegioNombre,
+                curso: [datos.nivel, datos.grado, datos.division].filter(Boolean).join(" "),
+                viaje: `${datos.destino} ${datos.anio}`,
+                responsable: `${datos.responsableNombre} ${datos.responsableApellido}`
+              };
+              renderFichaAdhesion({ emailDestino: payload.emailDestino || "", emailEstado: payload.emailEstado || "", referencia: payload.referencia || "", resumen });
               window.scrollTo({ top: 0 });
               document.querySelector("[data-ficha-exito]")?.focus({ preventScroll: true });
               return;
@@ -9487,10 +9718,34 @@ ${renderTutorReviewForm(tutor)}
       }
 
       let renderRevision = 0;
+      let announcedRoute = null;
       async function render() {
+        const target = publicUrlFromHash();
+        if (target) history.replaceState(history.state, "", target);
+        await renderRoute();
+        announcePublicRoute();
+      }
+
+      // A11Y-1: al cambiar de ruta pública, el título de la pestaña y el foco
+      // acompañan al encabezado nuevo. La primera carga no mueve el foco.
+      function announcePublicRoute() {
+        const path = currentPath();
+        const route = location.pathname + location.hash.split("?")[0];
+        if (route === announcedRoute) return;
+        const initial = announcedRoute === null;
+        announcedRoute = route;
+        if (isAdminPath(path) || ["/portal-pasajeros", "/pasajeros", "/mi-viaje"].includes(path)) return;
+        const heading = document.querySelector("#app h1");
+        document.title = PUBLIC_PAGE_TITLES[path] || `${heading?.textContent.trim() || "Inicio"} · El Ángel Azul`;
+        if (initial || !heading) return;
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+
+      async function renderRoute() {
         const revision = ++renderRevision;
-        const hash = location.hash;
-        const isCurrent = () => revision === renderRevision && hash === location.hash;
+        const where = location.pathname + location.hash;
+        const isCurrent = () => revision === renderRevision && where === location.pathname + location.hash;
         const path = currentPath();
         window.ElAngelAzulAttention?.clear();
         if (path === "/" || path.startsWith("/turismo")) turismoPublicPackagesCache = null;
@@ -9601,7 +9856,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261205-entrega19");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261208-usuarios-nominales");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9622,12 +9877,12 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261205-entrega19"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261208-permisos-deny"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
                 bindAdminShell();
-              },{canAnnul:["admin","caja"].includes(session.role),canOpenPassenger:session.role==="admin",canRehabilitate:session.role==="caja"});
+              },{canAnnul:["admin","caja"].includes(session.role),canAllocate:["admin","caja"].includes(session.role),canOpenPassenger:session.role==="admin",canRehabilitate:session.role==="caja"});
             } catch (error) {
               if (isCurrent()) {
                 const message=root.querySelector('[data-cash-client]');
@@ -9662,7 +9917,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261205-excel-diferido"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261209-carga-panel"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
@@ -9690,7 +9945,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261205-entrega19");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=inicio-pulido");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9823,13 +10078,13 @@ ${renderTutorReviewForm(tutor)}
         document.getElementById("app").innerHTML = `
           <div class="not-found-page">
             <section class="not-found-card" aria-labelledby="not-found-title">
-              <a class="not-found-logo" href="#/" aria-label="El Ángel Azul - Inicio">
+              <a class="not-found-logo" href="/" aria-label="El Ángel Azul - Inicio">
                 <img src="assets/img/logo-completo-azul.svg" alt="El Ángel Azul">
               </a>
               <p class="not-found-kicker">Página no encontrada</p>
               <h1 id="not-found-title">Esta página no existe</h1>
               <p>El enlace puede estar mal escrito o la sección ya no está disponible. Volvé al inicio para seguir navegando por El Ángel Azul.</p>
-              <a class="not-found-action" href="#/">Volver al inicio</a>
+              <a class="not-found-action" href="/">Volver al inicio</a>
             </section>
           </div>
         `;
@@ -9938,12 +10193,30 @@ ${renderTutorReviewForm(tutor)}
         }
       });
       window.addEventListener("scroll", syncHeaderState, { passive: true });
-      window.addEventListener("hashchange", async () => {
+      async function renderAndScrollTop() {
         await render();
         if (!isAdminPath(currentPath())) {
           if (window.__lenisInstance) window.__lenisInstance.scrollTo(0, { immediate: true });
           else window.scrollTo({ top: 0, behavior: "instant" });
         }
+      }
+      // Las rutas con # se siguen pintando con hashchange, como siempre. popstate solo
+      // atiende el botón atrás/adelante entre URLs públicas sin #, así nada se pinta dos veces.
+      window.addEventListener("hashchange", () => { if (location.hash) renderAndScrollTop(); });
+      window.addEventListener("popstate", () => { if (!location.hash) renderAndScrollTop(); });
+      // Los enlaces a secciones públicas navegan con History API, sin recargar la página.
+      document.addEventListener("click", (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest("a[href]");
+        if (!link || link.target || link.hasAttribute("download") || !publicPathname()) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !PUBLIC_PAGE_PATTERN.test(url.pathname.replace(/(.)\/+$/, "$1"))) return;
+        // En la portada, los enlaces #/ quedan en manos del navegador (hashchange), igual que antes.
+        if (url.hash && (!url.hash.startsWith("#/") || location.pathname === url.pathname)) return;
+        event.preventDefault();
+        if (url.href === location.href) return;
+        history.pushState(null, "", url.pathname + url.search + url.hash);
+        renderAndScrollTop();
       });
       render();
       syncHeaderState();

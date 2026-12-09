@@ -88,7 +88,7 @@ function allocations(data) {
     <p class="admin-payment-wide" data-allocation-preview aria-live="polite">El importe se aplica a la cuota elegida.</p>`)}</form>`;
 }
 
-export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate}) {
+export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=params.get('unidad')==='turismo';
   const q=params.get('q')||'',offset=Number(params.get('offset')||0);
@@ -112,6 +112,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
   renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
     <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
     <section class="attention"><div class="at-content">
+      ${tourism?'<h1>Caja de Turismo</h1>':''}
       ${params.get('seccion')==='cobranzas'&&!tourism?'<h1>Cobranzas estudiantiles</h1>':''}
       ${params.get('seccion')==='rehabilitaciones'&&!tourism?'<h1>Reincorporaciones</h1><p>Buscá al pasajero y revisá sus cuotas vencidas. Caja puede rehabilitarlo cuando el saldo vencido esté regularizado.</p>':''}<div data-cash-desk class="at-section"></div>
       <section data-cash-client class="at-section"><p role="alert"></p></section></div></section>`);
@@ -172,7 +173,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       const collectionBlock=p.estado==='baja'?'El pasajero está dado de baja. Consultá el historial de cobros y devoluciones.'
         :p.estado!=='activo'?'Atención debe revisar y aprobar la ficha antes de cobrar.'
         :'El pasajero está registrado, pero falta confirmar su plan. Derivalo a Atención antes de cobrar.';
-      const allocationHTML=allocations(data);
+      const allocationHTML=canAllocate?allocations(data):'';
       const hasUnallocatedPayments=BigInt(data.sin_imputar_centavos||0)>0n;
       const overdue=data.mora?.estado==='suspendido'&&!hasUnallocatedPayments ? data.mora.vencido_centavos : null;
       client.innerHTML=`<a class="at-back" href="${escape(searchLink)}">Volver a buscar</a>

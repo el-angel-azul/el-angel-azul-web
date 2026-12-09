@@ -24,6 +24,7 @@ const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
 const catalogMedia = require("./lib/catalog-media");
+const seoPublico = require("./lib/seo-publico");
 
 const PORT = Number(process.env.PORT || 8080);
 const ROOT = __dirname;
@@ -236,6 +237,46 @@ function registerFailedLogin(ip) {
 
 function clearLoginAttempts(ip) {
   loginAttempts.delete(ip);
+}
+
+// Auditoría 08/12 (SEC-2): el tope por usuario dejaba que cualquiera bloqueara
+// la cuenta del dueño mandando claves malas. Un navegador donde la cuenta ya
+// entró bien recibe una cookie firmada que saltea los topes por IP y por usuario;
+// el dispositivo tiene su propio tope, así una cookie robada no da intentos libres.
+// La firma usa un secreto del servidor e incluye un hash de la clave: rotar la
+// clave invalida los dispositivos y una cookie robada no sirve para adivinarla.
+// Sin EAA_DEVICE_SECRET el secreto cambia en cada reinicio: los dispositivos se
+// pierden y se recuperan en el próximo ingreso correcto.
+const DEVICE_COOKIE_PREFIX = "eaa_disp_";
+const DEVICE_COOKIE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const DEVICE_SECRET = process.env.EAA_DEVICE_SECRET || crypto.randomBytes(32).toString("base64url");
+
+function deviceSignature(username, credential, expiresAt) {
+  const credentialHash = crypto.createHash("sha256").update(String(credential)).digest("base64url");
+  return crypto.createHmac("sha256", DEVICE_SECRET).update(`${username}.${expiresAt}.${credentialHash}`).digest("base64url");
+}
+
+// Solo valores con la forma de una cookie emitida: lo demás no saltea el corte temprano.
+function deviceCookieValue(req, username) {
+  if (!/^[a-z][a-z0-9_]{0,31}$/.test(username)) return "";
+  const value = String(parseCookies(req)[DEVICE_COOKIE_PREFIX + username] || "");
+  return /^\d{13}\.[\w-]{43}$/.test(value) ? value : "";
+}
+
+// Devuelve la firma si la cookie del pedido es válida para esta cuenta y clave.
+function trustedDevice(req, username, credential) {
+  if (!credential) return null;
+  const [expiresAt, signature] = deviceCookieValue(req, username).split(".");
+  if (!signature || Number(expiresAt) < Date.now()) return null;
+  const expected = Buffer.from(deviceSignature(username, credential, expiresAt));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received) ? signature : null;
+}
+
+function deviceCookie(req, username, credential) {
+  const expiresAt = String(Date.now() + DEVICE_COOKIE_TTL_MS);
+  const secureFlag = isHttpsRequest(req) ? " Secure;" : "";
+  return `${DEVICE_COOKIE_PREFIX}${username}=${expiresAt}.${deviceSignature(username, credential, expiresAt)}; HttpOnly;${secureFlag} SameSite=Strict; Path=/api/admin/login; Max-Age=${Math.floor(DEVICE_COOKIE_TTL_MS / 1000)}`;
 }
 
 // Cantidad de proxies de confianza delante del servidor (los que agregan una
@@ -742,6 +783,8 @@ async function handleSheets(req, res, url) {
     const sheet = String(url.searchParams.get("sheet") || "");
     if (!Object.hasOwn(SCHEMA, sheet)) return json(res, 400, { ok: false, error: "Hoja no permitida" });
     const adminSession = currentAdminSession(req);
+    if(adminSession?.role==='atencion_turismo' && sheet!=='TURISMO')
+      return json(res,403,{ok:false,error:'Tu cuenta solo puede consultar o editar el catálogo de Turismo desde esta ruta.'});
     if (!PUBLIC_READ_SHEETS.has(sheet) && !adminSession) {
       return json(res, 401, { ok: false, error: "Necesitás iniciar sesión para ver esta información" });
     }
@@ -793,6 +836,8 @@ async function handleSheets(req, res, url) {
     if (!WRITE_ALLOWED.has(sheet)) return json(res, 403, { ok: false, error: "Escritura no habilitada para esta hoja" });
 
     const adminSession = currentAdminSession(req);
+    if(adminSession?.role==='atencion_turismo' && sheet!=='TURISMO')
+      return json(res,403,{ok:false,error:'Tu cuenta solo puede consultar o editar el catálogo de Turismo desde esta ruta.'});
     const isAdmin = Boolean(adminSession);
     if (!PUBLIC_WRITE_SHEETS.has(sheet) && !isAdmin) {
       return json(res, 401, { ok: false, error: "Necesitás iniciar sesión para modificar esta información" });
@@ -898,8 +943,10 @@ async function handleAdminAuth(req, res, url) {
     const payload = await readJsonBody(req, 20_000);
     const username = String(payload.username || "").trim().toLowerCase().slice(0, 100);
     const userKey = `user:${username}`;
-    if (loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT)) {
-      return json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
+    const tooManyAttempts = () => json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
+    // Sin cookie de dispositivo, el pedido bloqueado se corta antes de consultar la base.
+    if (!deviceCookieValue(req, username) && (loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT))) {
+      return tooManyAttempts();
     }
     const password = String(payload.password || "").slice(0, 1000);
     const user = Object.hasOwn(ADMIN_USERS,username) ? ADMIN_USERS[username] : null;
@@ -908,20 +955,33 @@ async function handleAdminAuth(req, res, url) {
       metadata=await adminUsers.read(username);
     }
     const credential=user?.password || (metadata?.credencial_env && process.env[metadata.credencial_env]);
-    const configuredPassword = credential || "disabled-account-placeholder";
-    if (!credential || !safePasswordEqual(configuredPassword, password)) {
+    const device = trustedDevice(req, username, credential);
+    const deviceKeyName = device ? `device:${username}:${device}` : null;
+    const limited = device
+      ? loginRateLimited(deviceKeyName)
+      : loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT);
+    if (limited) return tooManyAttempts();
+    const failed = () => {
       registerFailedLogin(ip);
       registerFailedLogin(userKey);
+      if (deviceKeyName) registerFailedLogin(deviceKeyName);
+    };
+    const configuredPassword = credential || "disabled-account-placeholder";
+    if (!credential || !safePasswordEqual(configuredPassword, password)) {
+      failed();
       return json(res, 401, { ok: false, error: "Usuario o contraseña incorrectos" });
     }
     if(user && POSTGRES_MIGRATION_ENABLED) metadata=await adminUsers.read(username,configuredAdminUser(username));
     if(metadata && !metadata.activo) {
-      registerFailedLogin(ip);
-      registerFailedLogin(userKey);
+      failed();
       return json(res,401,{ok:false,error:"Usuario o contraseña incorrectos"});
     }
-    clearLoginAttempts(ip);
-    clearLoginAttempts(userKey);
+    // Entrar con el dispositivo no renueva los intentos de quien ataca rotando IP.
+    if (deviceKeyName) clearLoginAttempts(deviceKeyName);
+    else {
+      clearLoginAttempts(ip);
+      clearLoginAttempts(userKey);
+    }
     // Una cuenta mantiene una sola sesión activa. Un nuevo ingreso invalida
     // tokens anteriores (útil al rotar claves o cerrar una sesión olvidada).
     for (const [existingToken, existingSession] of adminSessions) {
@@ -939,7 +999,10 @@ async function handleAdminAuth(req, res, url) {
     adminSessions.set(token, session);
     auditSession("ingresar", session);
     return jsonWithHeaders(req, res, 200, { ok: true, ...adminSessionPayload(session) }, {
-      "Set-Cookie": sessionCookie(token, Math.floor(ADMIN_SESSION_TTL_MS / 1000), isHttpsRequest(req))
+      "Set-Cookie": [
+        sessionCookie(token, Math.floor(ADMIN_SESSION_TTL_MS / 1000), isHttpsRequest(req)),
+        deviceCookie(req, username, credential)
+      ]
     });
   }
   if (url.pathname === "/api/admin/logout" && req.method === "POST") {
@@ -1005,14 +1068,14 @@ function staticFile(req, res, url) {
   // estar realmente adentro). Exigir el separador de carpeta después cierra
   // ese caso sin cambiar el comportamiento para pedidos legítimos.
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
-    res.writeHead(403);
+    res.writeHead(403, securityHeaders(req));
     return res.end("Forbidden");
   }
   const target = fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()
     ? path.join(filePath, "index.html")
     : filePath;
   if (!fs.existsSync(target)) {
-    res.writeHead(404);
+    res.writeHead(404, securityHeaders(req));
     return res.end("Not found");
   }
   const ext = path.extname(target);
@@ -1024,7 +1087,12 @@ function staticFile(req, res, url) {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
-    ".webp": "image/webp"
+    ".webp": "image/webp",
+    ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".ico": "image/x-icon"
   };
   // CSS y JS se revalidan con ETag: el navegador pregunta en cada visita pero recibe 304 sin cuerpo si no cambiaron,
   // así un deploy nuevo se ve enseguida sin volver a bajar ~400 KB. HTML y JSON siguen sin guardarse.
@@ -1059,6 +1127,41 @@ function staticFile(req, res, url) {
     res.destroy();
   });
   stream.pipe(res);
+}
+
+// URLs públicas reales (SEO-1): index.html con el <head> de cada ruta. Un slug
+// sin paquete publicado da 404 con el HTML del sitio para que la SPA muestre su página.
+async function publicPage(req, res, url) {
+  const base = seoPublico.origin(req.headers.host, isHttpsRequest(req));
+  let packages = [];
+  if (seoPublico.slugOf(url.pathname)) {
+    try { packages = await catalog.list(); } catch (error) {
+      console.error("No se pudo leer el catálogo para la página pública", safeErrorForLog(error));
+      packages = null;
+    }
+  }
+  const meta = seoPublico.page(url.pathname, base, packages);
+  const body = seoPublico.html(await fs.promises.readFile(path.join(ROOT, "index.html"), "utf8"), meta);
+  res.writeHead(meta.status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache, no-store, must-revalidate", ...securityHeaders(req) });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
+
+async function seoFile(req, res, url) {
+  const base = seoPublico.origin(req.headers.host, isHttpsRequest(req));
+  let body;
+  if (url.pathname === "/robots.txt") body = seoPublico.robots(base);
+  else {
+    let packages;
+    try { packages = await catalog.list(); } catch (error) {
+      // Un sitemap sin los paquetes haría que los buscadores los den de baja: mejor un 503 y que reintenten.
+      console.error("No se pudo leer el catálogo para el sitemap", safeErrorForLog(error));
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "300", ...securityHeaders(req) });
+      return res.end("Sitemap no disponible");
+    }
+    body = seoPublico.sitemap(base, packages);
+  }
+  res.writeHead(200, { "Content-Type": url.pathname === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8", "Cache-Control": "no-store", ...securityHeaders(req) });
+  res.end(req.method === "HEAD" ? undefined : body);
 }
 
 // Auditoría 23/07: loginAttempts/fichaSubmitAttempts/apiAttempts solo se
@@ -1170,7 +1273,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   if (body?.modalidad === "presencial" && !presencial) {
     return json(res,401,{ok:false,error:"Iniciá sesión en Atención para registrar una inscripción presencial."});
   }
-  if (presencial && !["admin","atencion"].includes(presencial.role)) {
+  if (presencial && !["admin","atencion","atencion_turismo"].includes(presencial.role)) {
     return json(res,403,{ok:false,error:"Tu cuenta no puede registrar inscripciones presenciales."});
   }
   if (presencial && !body.inscripcionCodigo) {
@@ -1243,6 +1346,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   json(res, 201, {
     ok: true,
     id: guardada.id,
+    referencia: fichaValidation.referenciaFicha(guardada.id),
     emailDestino: email.enmascararEmail(validacion.datos.responsableEmail),
     emailEstado: email.correoConfigurado() ? "pendiente" : "sin_configurar"
   });
@@ -1386,6 +1490,7 @@ async function handleAdminPayments(req, res, url) {
   const session = currentAdminSession(req);
   if (!session) return json(res, 401, { ok: false, error: "Iniciá sesión para ver los pagos." });
   if (tourism && !["admin","agencia","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a cobranzas de Turismo."});
+  if (!tourism && path === "/api/admin/pagos" && !["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a los pagos estudiantiles."});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, { ok: false, error: "Los pagos manuales requieren la base de datos habilitada." });
   if (req.method === "POST" && requireSameOrigin(req, res)) return;
   try {
@@ -1648,7 +1753,10 @@ async function handleStudentAccounts(req, res, url) {
   try {
     const body = req.method === "POST" ? await readJsonBody(req,100000) : null;
     if (req.method === "POST" && (!body || typeof body !== "object" || Array.isArray(body))) return json(res,400,{ok:false,error:"Enviá un objeto con los datos de la cuenta."});
-    if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
+    if (url.pathname === "/api/admin/finanzas/cuentas" && req.method === "GET") {
+      if (!["admin","agencia"].includes(session.role)) return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a las cuentas de pasajeros."});
+      return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
+    }
     if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
       if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
       const corte=new Date().toISOString();
@@ -1707,6 +1815,9 @@ async function handleStudentAccounts(req, res, url) {
     }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
+    if ((plan || passenger?.[2]) && req.method === "POST" && session.role !== "admin") {
+      return json(res,403,{ok:false,error:plan?"Solo Administración puede configurar planes.":"Solo Administración puede confirmar cuentas."});
+    }
     if (plan && req.method === "POST") return json(res,200,{ok:true,plan:await studentAccounts.configure(safeDecode(plan[1]),body,session.user)});
     if (passenger && !passenger[2] && req.method === "GET") return json(res,200,{ok:true,...await studentAccounts.summary(safeDecode(passenger[1]))});
     if (passenger && passenger[2] && req.method === "POST") {
@@ -1714,7 +1825,8 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,result.creada?201:200,{ok:true,...result});
     }
     if (url.pathname === "/api/admin/finanzas/imputaciones" && req.method === "POST") {
-      const result = await studentAccounts.allocate(body,session.user);
+      if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Administración y Caja pueden imputar pagos."});
+      const result = await studentAccounts.allocate(body,session.user,{turnoCaja:session.role==='caja'});
       return json(res,result.creada?201:200,{ok:true,...result});
     }
     return json(res,405,{ok:false,error:"Método no permitido"});
@@ -1738,25 +1850,27 @@ async function handleCommercial(req,res,url) {
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
   const base='/api/admin/comercial';
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
-  const sellers=(await adminUsers.list(configuredAdminUsers()))
-    .filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil))
-    .map(account=>account.usuario);
+  const accounts=await adminUsers.list(configuredAdminUsers());
+  // Solo se asigna a quien puede entrar a Comercial; el filtro del informe conserva a los responsables anteriores.
+  const sellers=accounts.filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil)).map(account=>account.usuario);
+  const names=Object.fromEntries(accounts.map(account=>[account.usuario,account.nombre]));
+  const respond=(status,data)=>json(res,status,{...data,nombresUsuarios:names});
   try {
     const meetingPath=/^\/([a-f0-9-]{36})\/reuniones(?:\/([a-f0-9-]{36}))?$/i.exec(url.pathname.slice(base.length));
     if (meetingPath?.slice(1).some(value=>value && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)))
-      return json(res,400,{ok:false,error:'Identificador de reunión inválido.'});
+      return respond(400,{ok:false,error:'Identificador de reunión inválido.'});
     const proposalPath=/^\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/propuestas(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/autorizar)?$/i.exec(url.pathname.slice(base.length));
     if (req.method==='POST' && proposalPath) {
       const input=(await readJsonBody(req,45000))||{};
       const result=proposalPath[2] ? await commercial.authorizeProposal(proposalPath[1],proposalPath[2],input,session)
         : await commercial.saveProposal(proposalPath[1],input,session);
-      return json(res,result.creada?201:200,{ok:true,...result});
+      return respond(result.creada?201:200,{ok:true,...result});
     }
     if (req.method==='GET' && url.pathname===base+'/reuniones')
-      return json(res,200,{ok:true,reuniones:await commercial.meetings(session)});
+      return respond(200,{ok:true,reuniones:await commercial.meetings(session)});
     if (req.method==='POST' && meetingPath) {
       const result=await commercial.recordMeeting(meetingPath[1],meetingPath[2],(await readJsonBody(req,10000))||{},session);
-      return json(res,result.creada?201:200,{ok:true,...result});
+      return respond(result.creada?201:200,{ok:true,...result});
     }
     if (req.method==='GET' && url.pathname===base+'/reportes') {
       const corte=new Date().toISOString();
@@ -1765,21 +1879,21 @@ async function handleCommercial(req,res,url) {
         report.filtros=await auditReportExport('comercial',url.searchParams,session,report.contratos.length,
           ['vendedor','colegio','temporada','destino','q'],corte);
       }
-      return json(res,200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?sellers:[]});
+      return respond(200,{ok:true,...report,corte,filtroVendedores:session.role==='admin'?accounts.map(account=>account.usuario):[]});
     }
     if (req.method==='GET' && url.pathname===base+'/colegios')
-      return json(res,200,{ok:true,colegios:await commercial.schools(url.searchParams)});
+      return respond(200,{ok:true,colegios:await commercial.schools(url.searchParams)});
     if (req.method==='GET' && url.pathname===base)
-      return json(res,200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
-    if (req.method==='GET' && id) return json(res,200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),propuestas:await commercial.proposals(id,session),vendedores:session.role==='admin'?sellers:[]});
+      return respond(200,{ok:true,...await commercial.list(url.searchParams,session),vendedores:session.role==='admin'?sellers:[]});
+    if (req.method==='GET' && id) return respond(200,{ok:true,oportunidad:await commercial.read(id,session),reuniones:await commercial.meetings(session,id),propuestas:await commercial.proposals(id,session),vendedores:session.role==='admin'?sellers:[]});
     if (req.method==='POST' && (id || url.pathname===base)) {
       const body=(await readJsonBody(req,10000))||{};
       const result=id ? await commercial.record(id,body,session,sellers) : await commercial.create(body,session,sellers);
-      return json(res,result.creada?201:200,{ok:true,...result});
+      return respond(result.creada?201:200,{ok:true,...result});
     }
-    return json(res,404,{ok:false,error:'No encontramos esa sección comercial.'});
+    return respond(404,{ok:false,error:'No encontramos esa sección comercial.'});
   } catch (error) {
-    if (error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if (error.statusCode) return respond(error.statusCode,{ok:false,error:error.message});
     throw error;
   }
 }
@@ -1789,7 +1903,7 @@ const studentBenefits=require('./lib/student-benefits');
 async function handleAttention(req,res,url) {
  const session=currentAdminSession(req);
  if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para acceder a Atención."});
- if(!['admin','atencion'].includes(session.role))return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a Atención."});
+ if(!['admin','atencion','atencion_turismo'].includes(session.role))return json(res,403,{ok:false,error:"Tu cuenta no tiene acceso a Atención."});
  if(!POSTGRES_MIGRATION_ENABLED)return json(res,503,{ok:false,error:"Atención requiere la base de datos habilitada."});
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
@@ -1833,7 +1947,7 @@ async function handleAttention(req,res,url) {
  }
  const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
  if(contractDetail && req.method==='GET') {
-  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),editable:session.role==='admin'});
+  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),nombresUsuarios:Object.fromEntries((await adminUsers.list(configuredAdminUsers())).map(account=>[account.usuario,account.nombre])),editable:session.role==='admin'});
  }
  if(contractDetail && req.method==='POST') {
   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede editar el contrato grupal.'});
@@ -1872,7 +1986,7 @@ async function handleAttention(req,res,url) {
    }
    return json(res,200,{ok:true,...report});
   }
-  if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams)});
+  if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams),vendedores:(await adminUsers.list(configuredAdminUsers())).map(account=>({usuario:account.usuario,nombre:account.nombre,activo:account.activo}))});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
@@ -2028,7 +2142,7 @@ async function handleBankAccounts(req,res,url,session) {
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
-    : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia'].includes(session.role);
+    : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia','atencion_turismo'].includes(session.role);
   const canWrite = canRead && session.role!=='vendedor' && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
   if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
@@ -2067,7 +2181,13 @@ function createAppServer({localBundleStorage}={}) {
   ):storage;
   const server = http.createServer(async (req, res) => {
     res.req = req;
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    let url;
+    try {
+      url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    } catch {
+      // Un Host o una ruta que no forman una URL no deben llegar a un rechazo sin manejar.
+      return json(res, 400, { ok: false, error: "Solicitud inválida" });
+    }
     try {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
@@ -2081,6 +2201,23 @@ function createAppServer({localBundleStorage}={}) {
         }
       }
       const attentionSession=currentAdminSession(req);
+      // Denegar por defecto: un perfil que el código no conoce no hereda el acceso amplio de Agencia.
+      if(attentionSession && !adminUsers.PROFILES.includes(attentionSession.role) &&
+        (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets') &&
+        !['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname)) {
+        return json(res,403,{ok:false,error:'Tu cuenta no tiene un perfil habilitado. Pedí a Administración que lo revise.'});
+      }
+      if(attentionSession?.role==='atencion_turismo' &&
+        (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
+        const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
+          /^\/api\/admin\/turismo\/(?:reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)$/.test(url.pathname) ||
+          url.pathname==='/api/google-sheets' || url.pathname==='/api/admin/catalogo/multimedia' ||
+          /^\/api\/admin\/paquetes\/[^/]+\/duplicar$/.test(url.pathname) ||
+          ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
+          (req.method==='GET' && /^\/api\/admin\/pasajeros\/[a-f0-9-]{36}\/informacion$/i.test(url.pathname)) ||
+          (req.method==='GET' && /^\/api\/admin\/fichas\/[0-9a-f-]+\/pdf$/.test(url.pathname));
+        if(!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso a Atención y Turismo, sin Caja ni Configuración.'});
+      }
       if(attentionSession?.role==='atencion' && (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets')) {
         const allowed=url.pathname.startsWith('/api/admin/atencion/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname) ||
@@ -2349,6 +2486,9 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname === "/api/public/colegios" && req.method === "GET") {
         return json(res, 200, { ok: true, colegios: await db.listColegiosPublicos() });
       }
+      if (url.pathname === "/api/public/viajes" && req.method === "GET") {
+        return json(res, 200, { ok: true, viajes: await db.listViajesInscripcion() });
+      }
       if (url.pathname === "/api/public/inscripcion-context" && req.method === "GET") {
         const params = url.searchParams;
         const contexto = await db.contextoInscripcion({
@@ -2364,6 +2504,12 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res,signatureReader);
       if (url.pathname === "/api/public/fichas-tutor" && req.method === "POST") return await handlePublicFichaTutor(req, res);
       if (url.pathname === "/api/google-sheets") return await handleSheets(req, res, url);
+      // Estas páginas consultan el catálogo en la base: mismo límite que /api/.
+      if (["GET", "HEAD"].includes(req.method) && (url.pathname === "/sitemap.xml" || seoPublico.slugOf(url.pathname)) && apiRateLimited(req)) {
+        return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
+      }
+      if (["GET", "HEAD"].includes(req.method) && ["/robots.txt", "/sitemap.xml"].includes(url.pathname)) return await seoFile(req, res, url);
+      if (["GET", "HEAD"].includes(req.method) && seoPublico.isPublicRoute(url.pathname)) return await publicPage(req, res, url);
       return staticFile(req, res, url);
     } catch (error) {
       const status = Number(error.statusCode || 500);

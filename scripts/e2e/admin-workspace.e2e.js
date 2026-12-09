@@ -469,6 +469,13 @@ async function capture(page,name) {
   await caso('Ficha: un error al crear pasajero no aprueba; un error posterior permite completar sin duplicar',async()=>{
     await page.goto(base+'/#/admin/fichas');await page.reload();
     await page.locator('[data-ficha-select]').first().click();
+    // «Ver ficha» deja el detalle a la vista y el foco en su título (ISSUE-003: antes el detalle quedaba fuera de pantalla).
+    const detalle=page.locator('[data-admin-fichas-detail]');
+    await detalle.waitFor();
+    const altoVentana=page.viewportSize().height;
+    const arriba=await detalle.evaluate(nodo=>Math.round(nodo.getBoundingClientRect().top));
+    assert.ok(arriba>=-1&&arriba<altoVentana*0.4,'el detalle de la ficha tiene que quedar arriba en la vista, quedó a '+arriba+' px');
+    assert.equal(await page.evaluate(()=>document.activeElement?.matches('[data-admin-fichas-detail] h2')),true,'el foco tiene que ir al título del detalle');
     await page.locator('[data-ficha-start-review]').click();
     await page.locator('[data-ficha-aprobar]').waitFor();
     if(await page.locator('[data-ficha-aprobar]').isDisabled()) {
@@ -478,6 +485,17 @@ async function capture(page,name) {
     }
     assert.equal(await page.locator('[data-ficha-aprobar]').isEnabled(),true,await page.locator('.admin-fichas-detail').innerText());
     const before=Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n);
+    // Aprobar crea el pasajero y la agencia no puede eliminarlo: pide confirmar con el resumen, y cancelar no cambia nada.
+    let aceptar=false;const dialogos=[];
+    page.on('dialog',dialog=>{dialogos.push(dialog.message());return aceptar?dialog.accept():dialog.dismiss();});
+    await page.locator('[data-ficha-aprobar]').click();
+    for(let intento=0;intento<30&&!dialogos.length;intento+=1)await page.waitForTimeout(100);
+    assert.equal(dialogos.length,1,'Aprobar tiene que pedir confirmación');
+    assert.match(dialogos[0],/¿Aprobar la ficha de .+ y crear el pasajero\?/);
+    assert.match(dialogos[0],/Contrato/);
+    assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before);
+    assert.equal(await page.locator('[data-ficha-aprobar]').isEnabled(),true,'cancelar deja el botón disponible');
+    aceptar=true;
     let failSheet='PASAJEROS';
     await page.route('**/api/google-sheets',route=>route.request().method()==='POST'&&route.request().postDataJSON().sheet===failSheet?route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({ok:false,error:'Fallo simulado de aprobación'})}):route.continue());
     await page.locator('[data-ficha-aprobar]').click();
@@ -784,6 +802,8 @@ async function capture(page,name) {
     await pending.waitFor();
     assert.equal(await pending.getAttribute('aria-description'),String(drafts.total+2));
     assert.match(await pending.getAttribute('href'),/estado=borrador/);
+    assert.equal(await pending.locator('xpath=..').getAttribute('data-pendiente'),'','Un indicador con pendientes se destaca');
+    assert.equal(await page.getByRole('link',{name:'Cobrado hoy'}).locator('xpath=..').getAttribute('data-pendiente'),null,'El resumen no se marca como pendiente');
     const meetings=page.getByRole('region',{name:'Próximas reuniones'});
     await meetings.getByText('Reunión en la escuela · admin').waitFor();
     assert.doesNotMatch(await meetings.innerText(),/cancelada de prueba|pasada de prueba/);
@@ -849,6 +869,28 @@ async function capture(page,name) {
     assert.equal(denied.status(),403);
     await agent.close();
   });
+  await caso('Móvil: los desplegables del panel miden al menos 44 px de alto',async()=>{
+    await page.setViewportSize({width:390,height:844});
+    try {
+      const small=[];
+      for (const route of ['#/admin/pagos','#/admin/configuracion?vista=perfiles']) {
+        await page.goto(base+'/admin/'+route);
+        await page.waitForLoadState('networkidle');
+        // waitForFunction usa eval y la CSP del panel lo bloquea: se consulta con evaluate.
+        for (let tries=0; !(await page.evaluate(()=>[...document.querySelectorAll('#admin-content summary')].some(node=>node.getClientRects().length))); tries++) {
+          assert.ok(tries<80,'No cargaron los desplegables de '+route);
+          await page.waitForTimeout(100);
+        }
+        small.push(...await page.locator('main').evaluate((root,route)=>[...root.querySelectorAll('summary')]
+          .filter(node=>!node.closest('nav')&&node.getClientRects().length&&node.getBoundingClientRect().height<43.5)
+          .map(node=>route+' · '+node.textContent.trim().slice(0,40)),route));
+      }
+      assert.deepEqual(small,[]);
+    } finally {
+      await page.setViewportSize({width:1440,height:900});
+    }
+  });
+
   assert.deepEqual(errors,[],'Errores de JavaScript');
   const failures=results.filter(r=>r[0]==='FALLA').length;
   console.log(`${results.length-failures}/${results.length} aprobados; solo PGlite.`);

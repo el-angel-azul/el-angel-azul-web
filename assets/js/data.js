@@ -27,10 +27,10 @@
           title: "Home",
           description: "Entrada principal. El usuario elige entre Turismo o Viajes Estudiantiles.",
           links: [
-            ["Turismo", "#/turismo"],
-            ["Estudiantil", "#/estudiantil"],
-            ["Nosotros", "#/nosotros"],
-            ["Contacto", "#/contacto"]
+            ["Turismo", "/turismo"],
+            ["Estudiantil", "/estudiantil"],
+            ["Nosotros", "/nosotros"],
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Hero principal",
@@ -45,10 +45,10 @@
           title: "Turismo",
           description: "Listado de paquetes turísticos. En V0 solo se valida el recorrido.",
           links: [
-            ["Bariloche", "#/turismo/bariloche"],
-            ["Mendoza", "#/turismo/mendoza"],
-            ["Cataratas", "#/turismo/cataratas"],
-            ["Contacto", "#/contacto"]
+            ["Bariloche", "/turismo/bariloche"],
+            ["Mendoza", "/turismo/mendoza"],
+            ["Cataratas", "/turismo/cataratas"],
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Catálogo de paquetes",
@@ -61,9 +61,9 @@
           title: "Estudiantil",
           description: "Índice de Viajes Estudiantiles. Divide Primaria y Secundaria.",
           links: [
-            ["Primaria Carlos Paz", "#/estudiantil/primaria-carlos-paz"],
-            ["Secundaria Bariloche", "#/estudiantil/secundaria-bariloche"],
-            ["Secundaria Carlos Paz", "#/estudiantil/secundaria-carlos-paz"]
+            ["Primaria Carlos Paz", "/estudiantil/primaria-carlos-paz"],
+            ["Secundaria Bariloche", "/estudiantil/secundaria-bariloche"],
+            ["Secundaria Carlos Paz", "/estudiantil/secundaria-carlos-paz"]
           ],
           map: [
             "Camino Primaria",
@@ -75,8 +75,8 @@
           title: "Primaria Carlos Paz",
           description: "Página propia para producto de primaria.",
           links: [
-            ["Volver a Estudiantil", "#/estudiantil"],
-            ["Contacto", "#/contacto"]
+            ["Volver a Estudiantil", "/estudiantil"],
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Presentación",
@@ -90,8 +90,8 @@
           title: "Secundaria Bariloche",
           description: "Página propia para producto de secundaria.",
           links: [
-            ["Volver a Estudiantil", "#/estudiantil"],
-            ["Contacto", "#/contacto"]
+            ["Volver a Estudiantil", "/estudiantil"],
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Experiencia",
@@ -106,8 +106,8 @@
           title: "Secundaria Carlos Paz",
           description: "Página propia para producto de secundaria.",
           links: [
-            ["Volver a Estudiantil", "#/estudiantil"],
-            ["Contacto", "#/contacto"]
+            ["Volver a Estudiantil", "/estudiantil"],
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Experiencia",
@@ -123,7 +123,7 @@
           description: "Página institucional básica.",
           links: [
             ["Home", "#/"],
-            ["Contacto", "#/contacto"]
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Quiénes somos",
@@ -137,8 +137,8 @@
           description: "Página de contacto. En V0 solo marca el lugar del recorrido.",
           links: [
             ["Home", "#/"],
-            ["Turismo", "#/turismo"],
-            ["Estudiantil", "#/estudiantil"]
+            ["Turismo", "/turismo"],
+            ["Estudiantil", "/estudiantil"]
           ],
           map: [
             "WhatsApp",
@@ -151,7 +151,7 @@
           description: "Consulta del estado de inscripción, viaje, documentación y pagos.",
           links: [
             ["Home", "#/"],
-            ["Contacto", "#/contacto"]
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Acceso por DNI + contrato demo",
@@ -165,8 +165,8 @@
           description: "Inicio público para completar la ficha de adhesión digital.",
           links: [
             ["Completar ficha de adhesión", "#/inscripcion/ficha-adhesion"],
-            ["Estudiantil", "#/estudiantil"],
-            ["Contacto", "#/contacto"]
+            ["Estudiantil", "/estudiantil"],
+            ["Contacto", "/contacto"]
           ],
           map: [
             "Inicio de inscripción",
@@ -360,7 +360,7 @@
         mark: "assets/img/esfera-rosa.svg",
         colors: {
           blue: "#0d69a1",
-          pink: "#eb3e8f"
+          pink: "#c42774"
         },
         packageExampleImages: [
           "assets/img/paquete-ejemplo-1.png",
@@ -496,27 +496,27 @@
           title: "EL MEJOR VIAJE DE TU VIDA",
           subtitle: "Experiencias únicas, destinos inolvidables y momentos que vas a recordar para siempre.",
           buttons: [
-            ["Ver viajes estudiantiles", "#/estudiantil"],
-            ["Ver turismo", "#/turismo"],
-            ["Consultar por WhatsApp", "#/contacto"]
+            ["Ver viajes estudiantiles", "/estudiantil"],
+            ["Ver turismo", "/turismo"],
+            ["Consultar por WhatsApp", "/contacto"]
           ]
         },
         paths: [
           {
             title: "Viajes Estudiantiles",
             text: "Primaria y secundaria con destinos pensados para vivir una experiencia inolvidable.",
-            button: ["Ver estudiantiles", "#/estudiantil"]
+            button: ["Ver estudiantiles", "/estudiantil"]
           },
           {
             title: "Turismo",
             text: "Paquetes nacionales e internacionales para viajar solo, en pareja, en familia o en grupo.",
-            button: ["Ver paquetes", "#/turismo"]
+            button: ["Ver paquetes", "/turismo"]
           }
         ],
         featured: [
-          ["Primaria Carlos Paz", "#/estudiantil/primaria-carlos-paz"],
-          ["Secundaria Bariloche", "#/estudiantil/secundaria-bariloche"],
-          ["Turismo Nacional", "#/turismo"]
+          ["Primaria Carlos Paz", "/estudiantil/primaria-carlos-paz"],
+          ["Secundaria Bariloche", "/estudiantil/secundaria-bariloche"],
+          ["Turismo Nacional", "/turismo"]
         ],
         benefits: [
           "Atención personalizada",
@@ -527,7 +527,7 @@
         finalCta: {
           title: "El viaje de egresados empieza con una charla",
           text: "Escribinos por WhatsApp y diseñamos juntos una experiencia inolvidable para tu grupo, con destinos, financiación y acompañamiento real en cada etapa.",
-          button: ["Consultar por WhatsApp", "#/contacto"]
+          button: ["Consultar por WhatsApp", "/contacto"]
         }
       };
 
@@ -685,12 +685,12 @@
           {
             title: "Primaria",
             text: "Viajes diseñados para que los chicos disfruten, aprendan y compartan experiencias únicas junto a sus compañeros.",
-            button: ["Ver viajes de primaria", "#/estudiantil/primaria-carlos-paz"]
+            button: ["Ver viajes de primaria", "/estudiantil/primaria-carlos-paz"]
           },
           {
             title: "Secundaria",
             text: "Experiencias de egresados y viajes estudiantiles pensados para crear recuerdos que duran toda la vida.",
-            button: ["Ver viajes de secundaria", "#/estudiantil/secundaria-bariloche"]
+            button: ["Ver viajes de secundaria", "/estudiantil/secundaria-bariloche"]
           }
         ],
         benefits: [

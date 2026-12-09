@@ -35,6 +35,13 @@ NODE_ENV=production
 # Proxies de confianza delante del servidor (por defecto 1). Subir a 2 solo si el diagnóstico
 # /api/admin/diagnostico-ip muestra la IP de un proxy en vez de la del visitante.
 EAA_PROXY_HOPS=1
+# Dominio público para canonical, Open Graph y sitemap (por ejemplo https://elangelazul.tur.ar).
+# Sin esta variable se usa el Host del pedido, que detrás de un proxy puede no ser el público.
+PUBLIC_ORIGIN=
+# Secreto largo y aleatorio para firmar el "dispositivo conocido" del login: quien ya entró
+# desde ese navegador no queda bloqueado por un ataque de claves malas. Sin esta variable
+# funciona igual, pero cada reinicio obliga a volver a entrar una vez para recuperar el dispositivo.
+EAA_DEVICE_SECRET=
 # Activar juntos después de descargar el certificado CA desde Supabase:
 EAA_POSTGRES_TLS_VERIFY_FULL=true
 SUPABASE_DB_CA_CERT="-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----"
@@ -116,11 +123,50 @@ node --env-file=.env scripts/db-check.js
 
 ## Usuarios internos
 
-- `admin`: rol administrador, único con acceso a Configuración.
-- `agente1` a `agente5`: rol agencia.
+Cada persona usa su propia cuenta. Los perfiles confirmados el 08/12/2026 son:
 
-Una cuenta sin su variable de contraseña queda deshabilitada. No existen
-contraseñas por defecto.
+| Usuario | Nombre | Perfil |
+|---|---|---|
+| hugo | Hugo Sanchez | Administrador |
+| elena | Elena Ojeda | Administrador |
+| fernando | Fernando Lacuanza | Administrador |
+| guille | Guille Gilbert | Administrador |
+| manito | Manito (apellido pendiente) | Administrador |
+| maira | Maira Cubilla | Atención |
+| maca | Maca Viesca | Atención |
+| juliana | Juliana Gargano | Atención y Turismo |
+| sergio | Sergio Denis | Atención y Turismo |
+
+Mano y Manito son la misma persona; Denise corresponde a Sergio Denis.
+Los administradores tienen el mismo rango de acceso total. Atención y Turismo
+combina la atención estudiantil con catálogo, consultas, reservas y proveedores;
+no habilita Caja, Configuración ni la eliminación de registros.
+No se implementa la Caja de Hugo, pendiente de sus planillas.
+
+**Alta:** un administrador entra a Configuración → Usuarios → Nueva cuenta,
+indica usuario permanente, nombre y perfil. La clave se carga exclusivamente
+en Hostinger mediante `EAA_USUARIO_<USUARIO>_PASSWORD`; nunca en el panel,
+la base, archivos ni el repositorio. Sin esa variable no puede iniciar sesión.
+El perfil Administrador solo lo asigna otro administrador. Las altas, cambios
+de perfil y deshabilitaciones quedan en `eventos_administrativos`.
+
+**Puesta en producción, solo con autorización:**
+
+1. Aplicar 0079 y 0080 antes de integrar a main (Hostinger publica main automáticamente).
+2. El administrador carga las variables de las cuentas personales en Hostinger.
+3. Integrar el PR y comprobar el despliegue.
+4. Crear las identidades desde Configuración → Usuarios y comprobar cada acceso.
+5. Deshabilitar agente1–agente5 y después admin, sin borrarlos. Para retirar
+   admin debe existir otro administrador activo con clave configurada. La
+   aplicación también impide deshabilitar o degradar al último administrador
+   disponible. Guardar cambios cierra las sesiones de la cuenta modificada.
+
+El dueño confirmó que admin no quedará como emergencia. Hasta completar el
+reemplazo se conserva para evitar el bloqueo del equipo. Las variables antiguas
+`EAA_*_USERS` y `EAA_AGENTE*_PASSWORD` siguen siendo compatibles; retirarlas
+requiere el corte confirmado y otro PR. No modificar identidades ni actividades
+históricas: una oportunidad antigua conserva su vendedor aunque esté inactivo.
+Las nuevas asignaciones solo aceptan cuentas activas y muestran sus nombres.
 
 ## Rutas principales
 

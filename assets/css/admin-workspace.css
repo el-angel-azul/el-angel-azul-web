@@ -126,6 +126,36 @@ body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-
 body[data-app-entry="admin"] .admin-layout :is([data-admin-delete], [data-ficha-rechazar], .admin-action-danger):not(:disabled):hover { background: #fff1f3; border-color: var(--admin-danger); }
 body[data-app-entry="admin"] .admin-layout button:disabled { background: #edf0f4; border-color: var(--admin-line); color: #526575; cursor: not-allowed; opacity: 1; transform: none; }
 body[data-app-entry="admin"] .admin-layout :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; box-shadow: none; }
+/* Superficies del navegador con la paleta del panel: selección, cursor de texto, casillas y cifras en tablas. */
+body[data-app-entry="admin"] ::selection { background: #cfe0f4; color: var(--admin-text); }
+body[data-app-entry="admin"] .admin-layout :is(input, textarea) { caret-color: var(--admin-accent); }
+body[data-app-entry="admin"] .admin-layout :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--admin-accent); }
+body[data-app-entry="admin"] #admin-content :is(td, th) { font-variant-numeric: tabular-nums; }
+/* Desplegables del contenido: flecha dibujada que gira al abrir, en lugar del triángulo del navegador. */
+body[data-app-entry="admin"] #admin-content details > summary { list-style: none; cursor: pointer; }
+body[data-app-entry="admin"] #admin-content details > summary::-webkit-details-marker { display: none; }
+body[data-app-entry="admin"] #admin-content details > summary::before { content: ""; display: inline-block; flex: none; width: .45em; height: .45em; margin: 0 .7em .12em .15em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--admin-button-motion); vertical-align: middle; }
+body[data-app-entry="admin"] #admin-content details[open] > summary::before { transform: rotate(45deg); }
+body[data-app-entry="admin"] #admin-content details > summary:hover { color: var(--admin-accent-hover); }
+@media (prefers-reduced-motion: reduce) { body[data-app-entry="admin"] #admin-content details > summary::before { transition: none; } }
+/* Caja (estudiantil y Turismo): menos líneas y más aire; formularios alineados al título y herramientas como lista. */
+body[data-app-entry="admin"] .admin-section-tabs + .attention { border-top: 0; padding-top: 8px; }
+body[data-app-entry="admin"] [data-cash-desk] > h2 { margin: 0 0 4px; }
+body[data-app-entry="admin"] [data-cash-desk] > p[role="status"]:empty { display: none; }
+body[data-app-entry="admin"] .admin-layout [data-cash-desk] .admin-pasajeros-form fieldset { padding: 12px 0 0; }
+body[data-app-entry="admin"] .admin-layout [data-cash-desk] .admin-pasajeros-form legend { padding: 0; font-size: 17px; font-weight: 600; color: var(--admin-text); }
+body[data-app-entry="admin"] .admin-layout [data-cash-desk] .admin-pasajeros-form textarea[name="conteo"][rows] { max-width: 26rem; }
+body[data-app-entry="admin"] [data-cash-desk] fieldset > p { margin: -8px 0 0; color: var(--admin-muted); font-size: 14px; }
+body[data-app-entry="admin"] [data-cash-desk] > :is(h3, form, [data-cash-refresh]) { margin-top: 28px; }
+body[data-app-entry="admin"] [data-cash-desk] > h2 + p + form { margin-top: 12px; }
+body[data-app-entry="admin"] [data-cash-desk] > h3 { margin-bottom: 4px; font-size: 17px; }
+body[data-app-entry="admin"] [data-cash-desk] > p { margin-block: 2px; }
+body[data-app-entry="admin"] [data-cash-desk] table { margin-top: 12px; }
+body[data-app-entry="admin"] [data-cash-desk] caption { padding: 12px 16px 4px; text-align: left; font-weight: 600; color: var(--admin-text); }
+body[data-app-entry="admin"] [data-cash-desk] > details { border-top: 1px solid var(--admin-line); }
+body[data-app-entry="admin"] [data-cash-desk] > [data-cash-refresh] + details { margin-top: 20px; }
+body[data-app-entry="admin"] [data-cash-desk] > details > summary { padding-block: 12px; }
+body[data-app-entry="admin"] [data-cash-desk] > details[open] { padding-bottom: 16px; }
 body[data-app-entry="admin"] .admin-shell-session button { min-height: 44px; background: transparent; color: white; border-color: #8caac8; }
 body[data-app-entry="admin"] .admin-shell-session button:hover { background: #174d8b; border-color: white; }
 body[data-app-entry="admin"] .admin-layout :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
@@ -447,6 +477,8 @@ body[data-app-entry="admin"] .admin-tutor-table th:last-child { width:42%; }
 .admin-tutor-review .admin-tutor-check { display:flex; align-items:center; gap:12px; min-height:44px; }
 .admin-tutor-review input[type="checkbox"] { width:22px; min-width:22px; height:22px; min-height:22px; accent-color:#07528d; }
 .admin-tutor-review [role="alert"] { color:#a02b35; }
+.admin-tutor-table .admin-tutor-name-alert,.admin-tutor-table .admin-tutor-review [data-tutor-name-warning] { color:#a02b35; font-weight:600; }
+.admin-tutor-table .admin-tutor-name-alert { display:block; margin-top:8px; white-space:normal; overflow-wrap:anywhere; }
 @media(max-width:900px) {
  body[data-app-entry="admin"] .admin-tutor-table thead { display:none; }
  body[data-app-entry="admin"] .admin-tutor-table,body[data-app-entry="admin"] .admin-tutor-table tbody { display:block; width:100%; }
@@ -698,6 +730,17 @@ body[data-app-entry="admin"] .admin-student-indicators a {
 body[data-app-entry="admin"] .admin-student-indicators a:hover { background: var(--admin-selected); }
 body[data-app-entry="admin"] .admin-student-indicators span { font-size: 14px; line-height: 1.35; }
 body[data-app-entry="admin"] .admin-student-indicators strong { line-height: 1.15; overflow-wrap: anywhere; }
+/* Inicio: resumen y pendientes separados; lo que pide acción se destaca y lo que está en cero se atenúa. */
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-group { border-top: 0; padding-top: 0; }
+body[data-app-entry="admin"] .admin-student-group > h2 { margin: 24px 0 12px; font-size: 17px; }
+body[data-app-entry="admin"] .admin-student-group + section:not(.admin-student-group) { margin-top: 32px; }
+@media (min-width: 900px) { body[data-app-entry="admin"] .admin-student-indicators.admin-student-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+body[data-app-entry="admin"] .admin-student-indicators article[data-pendiente] { background: #f3f8fd; border-color: #b9d2ec; }
+body[data-app-entry="admin"] .admin-student-indicators article[data-pendiente] strong { color: var(--admin-accent); }
+body[data-app-entry="admin"] .admin-student-indicators article[data-al-dia] strong { color: var(--admin-muted); font-weight: 500; }
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-alerts li > strong { min-width: 28px; padding: 2px 10px; border-radius: 999px; color: var(--admin-muted); font-weight: 500; text-align: center; }
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-alerts li[data-pendiente] > strong { background: var(--admin-accent); color: #fff; font-weight: 600; }
+body[data-app-entry="admin"] .admin-student-dashboard .admin-student-alerts li[data-pendiente] > a { font-weight: 600; }
 body[data-app-entry="admin"] .admin-student-dashboard .admin-todo { margin-top: 8px; }
 body[data-app-entry="admin"] .admin-student-dashboard .admin-todo li {
   display: grid;
@@ -1201,4 +1244,9 @@ body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-mat
 }
 body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-matrix] tbody th {
   min-width: 220px;
+}
+
+/* Celular: los desplegables del contenido se abren con el pulgar (44 px de alto como mínimo). */
+@media (max-width: 600px) {
+  body[data-app-entry="admin"] #admin-content summary { min-height: 44px; align-content: center; box-sizing: border-box; }
 }
