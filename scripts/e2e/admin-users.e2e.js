@@ -72,7 +72,7 @@ const {createAppServer}=require('../../server');
 
     await page.getByRole('button',{name:'Editar cuenta agente2',exact:true}).click();
     await form.getByRole('textbox',{name:'Nombre',exact:true}).fill('Borrador conservado');
-    await pool.query("insert into admin_usuarios(username,nombre,rol,activo) values('agente2','Edición concurrente','agencia',true)");
+    await pool.query("update admin_usuarios set nombre='Edición concurrente' where username='agente2'");
     await form.getByRole('button',{name:'Guardar cuenta',exact:true}).click();
     await form.getByText('La cuenta cambió en otra sesión. Actualizá la lista antes de guardar.',{exact:true}).waitFor();
     assert.equal(await form.getByRole('textbox',{name:'Nombre',exact:true}).inputValue(),'Borrador conservado');
@@ -82,7 +82,7 @@ const {createAppServer}=require('../../server');
     console.log('ok | Un conflicto conserva el formulario y actualizar recupera la versión vigente');
 
     await page.getByRole('button',{name:'Editar cuenta admin',exact:true}).click();
-    assert.equal(await form.getByRole('checkbox',{name:'Cuenta habilitada'}).isDisabled(),true);
+    assert.equal(await form.getByRole('checkbox',{name:'Cuenta habilitada'}).isDisabled(),false);
     assert.equal(await form.getByRole('checkbox',{name:'Cuenta habilitada'}).isChecked(),true);
     for(const width of [1440,390,320]) {
       await page.setViewportSize({width,height:900});

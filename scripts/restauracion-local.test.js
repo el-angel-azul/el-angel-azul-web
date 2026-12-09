@@ -92,7 +92,8 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     await attention.completeReminder(completedNote.id,'admin');
     const configuredUser={usuario:'agente2',nombre:'Caja ficticia',perfil:'caja',configurada:true};
     const assignedUser=await adminUsers.save('agente2',{
-      nombre:'Agente ficticio de respaldo',activo:true,perfil:'vendedor',version:null
+      nombre:'Agente ficticio de respaldo',activo:true,perfil:'vendedor',
+      version:(await adminUsers.read('agente2',configuredUser)).version
     },configuredUser,'admin');
     restaurado=native?origen.restoreCopy():await crearPoolLocal({copia:await origen.copiaLocal()});
     db.__test.setPool(restaurado);

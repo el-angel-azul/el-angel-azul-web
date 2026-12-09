@@ -30,9 +30,11 @@ test('cada celda informativa coincide con la guarda HTTP real y las sondas no es
     headers:{Origin:base,...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},
     ...(action.method==='POST'?{body:JSON.stringify(action.body||{})}:{})});
   for(const action of permissionActions) assert.equal((await request(action)).status,401,action.id+' requiere sesión');
-  const profiles=[['admin','admin'],['agente1','atencion'],['agente2','caja'],['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia']];
+  process.env.EAA_USUARIO_JULIANA_PASSWORD='Prueba-permisos-combinados-42';
+  await require('../lib/admin-users').create({id:randomUUID(),username:'juliana',nombre:'Juliana ficticia',perfil:'atencion_turismo',version:null},'admin');
+  const profiles=[['admin','admin'],['agente1','atencion'],['agente2','caja'],['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia'],['juliana','atencion_turismo']];
   for(const [user,profile] of profiles) {
-    const login=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:user,password:process.env['EAA_'+user.toUpperCase()+'_PASSWORD']})});
+    const login=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:user,password:process.env[user==='juliana'?'EAA_USUARIO_JULIANA_PASSWORD':'EAA_'+user.toUpperCase()+'_PASSWORD']})});
     assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
     for(let tries=0;;tries++) {
       if((await pool.query("select 1 from eventos_administrativos where entidad='sesion_admin' and accion='ingresar' and actor_username=$1",[user])).rows.length) break;

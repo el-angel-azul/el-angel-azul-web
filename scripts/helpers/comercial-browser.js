@@ -151,7 +151,7 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await seller.getByRole('button',{name:'Exportar contratos filtrados',exact:true}).click();
   const download=await downloadReady;
   const csv=require('node:fs').readFileSync(await download.path(),'utf8');
-  assert.match(csv,/"66727";"[^"]+";"agente3";"2027"/);
+  assert.match(csv,/"66727";"[^"]+";"Agente 3";"2027"/);
   assert.match(csv,/"Villa Carlos Paz 2027"/);
   assert.equal(csv.split('\r\n').length,2);
   if(process.env.EAA_XLSX_PATH && process.env.E2E_XLSX_PATH) {
@@ -169,7 +169,7 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
     assert.equal(rows.length,2);
     assert.equal(rows[1][0],'66727');
     const conversion=workbook.utils.sheet_to_json(book.Sheets['Conversión'],{header:1});
-    assert.ok(conversion.some(row=>row[0]==='agente3'&&row[3]>=1));
+    assert.ok(conversion.some(row=>row[0]==='Agente 3'&&row[3]>=1));
     const seasons=workbook.utils.sheet_to_json(book.Sheets.Temporadas,{header:1});
     assert.ok(seasons.some(row=>String(row[0])==='2027'&&row[1]===1));
   }
@@ -230,7 +230,7 @@ async function exerciseCommercial({pool, origin, browser, sellerPassword, adminP
   await admin.getByRole('button',{name:'Filtrar',exact:true}).click();
   await admin.waitForURL(/seccion=vendedores.*vendedor=agente3/);
   const conversions=admin.getByRole('region',{name:'Conversión por vendedor'});
-  await conversions.getByRole('row',{name:/agente3 2 1 1 0/}).waitFor();
+  await conversions.getByRole('row',{name:/Agente 3 2 1 1 0/}).waitFor();
   console.log('ok | Administración reasigna una oportunidad y el reporte refleja la cartera actualizada');
   assert.deepEqual(errors, []);
   console.log('ok | El cierre conserva el vínculo entre contrato y propuesta y aparece en reportes');

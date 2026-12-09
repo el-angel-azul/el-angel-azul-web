@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=contratos-celular"],
-          ["script", "assets/js/modules/attention.js?v=20261205-entrega19"]
+          ["script", "assets/js/modules/attention.js?v=20261208-usuarios-nominales"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2237,11 +2237,12 @@
       }
 
       const adminRoleHome = {
-        atencion: "/admin/atencion", operaciones: "/admin/operaciones",
+        atencion: "/admin/atencion", atencion_turismo: "/admin/atencion", operaciones: "/admin/operaciones",
         caja: "/admin/caja", vendedor: "/admin/comercial"
       };
 
       function adminCanAccessPath(path, role) {
+        if(role==="atencion_turismo") return ["/admin/atencion","/admin/turismo","/admin-turismo"].includes(path) && !(currentHashParams().get("vista")==="cobranzas");
         if (Object.hasOwn(adminRoleHome, role)) return path === adminRoleHome[role];
         if (role === "admin") return true;
         return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
@@ -2482,9 +2483,9 @@
         const expanded = state.expanded?.[unit] || [];
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
-        const unitPath = value => value === "estudiantil" ? role === "caja" ? "/admin/caja" : "/admin"
+        const unitPath = value => value === "estudiantil" ? role === "atencion_turismo" ? "/admin/atencion" : role === "caja" ? "/admin/caja" : "/admin"
           : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo?vista=inicio";
-        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
+        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
@@ -3424,7 +3425,7 @@
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
-          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
+          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
           else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
@@ -3433,13 +3434,13 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261205-entrega19");
+            const userManagement=await import("./modules/admin-users.js?v=20261208-usuarios-nominales");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261205-entrega19");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261208-usuarios-nominales");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -3841,30 +3842,31 @@
         if (googleSheetsHydrated && !force) return true;
         try {
           const adminEntry = isAdminEntry();
+          const studentEntry=adminEntry && adminSession?.role!=="atencion_turismo";
           // Las colecciones de administración solo se consultan desde el panel.
           // Una lectura fallida devuelve null. Una respuesta vacía también es
           // válida y reemplaza la colección de la consulta anterior.
           const [grupos, contratos, pasajeros, fichas, turismo, fichasTutor, colegios, planesPago] = await Promise.all([
-            adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
-            adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
-            adminEntry
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_ADHESION").catch(() => null)
-              : Promise.resolve(null),
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             adminEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("TURISMO").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_TUTOR").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("COLEGIOS").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PLANES_PAGO").catch(() => null)
-              : Promise.resolve(null)
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null)
           ]);
           if (grupos === null || contratos === null) {
             googleSheetsSyncState = {
@@ -7643,7 +7645,7 @@ ${renderTutorReviewForm(tutor)}
         const onCash = currentHashParams().get("vista") === "cobranzas";
         const tabs = `<nav class="admin-section-tabs" aria-label="Secciones de Turismo tradicional">
           <a href="#/admin/turismo" ${onCash ? "" : 'class="is-active" aria-current="page"'}>Paquetes</a>
-          <a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>
+          ${adminSession?.role!=="atencion_turismo"?`<a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>`:""}
         </nav>`;
         const content = onCash ? `
           <section class="admin-turismo-panel"><h1>Cobranzas de Turismo</h1><p>Registrá señas y pagos totales en la Caja compartida.</p></section>
@@ -9799,7 +9801,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261205-entrega19");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261208-usuarios-nominales");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9860,7 +9862,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261205-entrega19"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261208-usuarios-nominales"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
