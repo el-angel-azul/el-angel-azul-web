@@ -20,6 +20,9 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
   const pool = process.env.EAA_TEST_POSTGRES_LOCAL === '1'
     ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
+  // Un solo turno por día: para abrir otro, los turnos de hoy pasan a ayer.
+  const pasarAlDiaSiguiente = () => adulterar(pool,`update caja_sesiones set abierta_en=abierta_en-interval '1 day'
+    where (abierta_en at time zone 'America/Argentina/Cordoba')::date=(now() at time zone 'America/Argentina/Cordoba')::date`);
   const server = createAppServer();
   try {
     await seedStudentDemo(pool);
@@ -237,6 +240,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(corrected.correcciones[0].monto_centavos,'5001');
     const correctionAudit = (await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='corregir_cobro_cerrado'",[movement])).rows[0].n;
     assert.equal(correctionAudit,1);
+    const sameDay = await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'11'}});
+    assert.equal(sameDay.status,409);
+    assert.equal((await sameDay.json()).error,'Ya se abrió la caja hoy: hay un solo turno por día.');
+    await pasarAlDiaSiguiente();
     assert.equal((await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'11'}})).status,200);
     assert.deepEqual((await current()).esperado,{ARS:'1100'});
 
@@ -491,6 +498,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
       Array.from({length:45},(_,index)=>String(58000001+index)));
     assert.ok(passengers.every(row=>row.habilitado===false));
 
+    await pasarAlDiaSiguiente();
     const opened=await call(root+'/abrir',{id:randomUUID(),inicial:{ARS:'0'}},cashier);
     assert.equal(opened.status,200);
     const {registro:{id:directorySession}}=await opened.json();

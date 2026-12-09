@@ -2,6 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-atencion-local-42',EAA_AGENTE1_PASSWORD:'Prueba-atencion-agente-42',EAA_AGENTE2_PASSWORD:'Prueba-agencia-local-42',EAA_ATENCION_USERS:'agente1',EAA_VENTAS_USERS:'agente3',EAA_AGENTE3_PASSWORD:'Prueba-ventas-local-42'});
 const db=require('../lib/db'),{crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server'),fixture=require('./helpers/ficha-ficticia');
 const accounts=require('../lib/student-accounts');
+const {adulterar}=require('./helpers/adulterar');
 let pool,server,base,cookie,agency,admin,seller,school,group,trip,contract,plan,fichaId,detail,pax,configured;
 async function request(path,body,session=cookie,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
 async function get(path){const r=await request('/api/admin/atencion'+path);assert.equal(r.status,200,await r.clone().text());return r.json();}
@@ -336,6 +337,8 @@ test('Caja registra una devolución exacta una sola vez y la conserva en el arqu
  assert.equal((await request(route,data,agency)).status,409);
  assert.equal((await request(root+'/cerrar',{sesionId:sessionId,contado:{ARS:'40',USD:'20'}},agency)).status,200);
  data.sesionId=randomUUID();
+ // Un solo turno por día: el turno cerrado pasa a ayer para abrir el siguiente.
+ await adulterar(pool,"update caja_sesiones set abierta_en=abierta_en-interval '1 day' where id=$1",[sessionId]);
  assert.equal((await request(root+'/abrir',{id:data.sesionId,inicial:{ARS:'200',USD:'20'}},agency)).status,200);
  const results=await Promise.all([0,1].map(()=>request(route,data,agency)));
  for(const result of results) assert.equal(result.status,200,await result.clone().text());

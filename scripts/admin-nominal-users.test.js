@@ -20,7 +20,8 @@ async function create(username,nombre,perfil){process.env['EAA_USUARIO_'+usernam
  assert.equal(response.status,201);return (await response.json()).cuenta;}
 async function save(username,changes,cookie=bootstrap){const row=await account(username,cookie);
  return api('/api/admin/usuarios/'+username,{nombre:row.nombre,activo:row.activo,version:row.version,...changes},cookie);}
-test.before(async()=>{pool=await createPool();db.__test.setPool(pool);server=createAppServer();
+// keepAliveTimeout alto: el test de 0079/0080 tarda más de 5 s y fetch reusaría un socket ya cerrado (ECONNRESET).
+test.before(async()=>{pool=await createPool();db.__test.setPool(pool);server=createAppServer();server.keepAliveTimeout=60000;
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
  bootstrap=(await login('admin',process.env.EAA_ADMIN_PASSWORD)).cookie;});
 test.after(async()=>{await new Promise(resolve=>server.close(resolve));await pool.close();});

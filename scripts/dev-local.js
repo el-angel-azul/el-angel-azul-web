@@ -100,7 +100,9 @@ async function sembrar(pool) {
     const cash = require("../lib/cash-register");
     const ledger = require("../lib/payments-ledger");
     const { todayInCordoba } = require("../lib/student-delinquency");
-    const shift = await cash.open({ id: randomUUID(), inicial: { ARS: "0" } }, "admin");
+    // Turno ficticio de ayer: hay un solo turno por día y --turismo-caja abre el de hoy.
+    const { rows: [shift] } = await pool.query(`insert into caja_sesiones(id,abierta_en,abierta_por,inicial)
+      values($1,now()-interval '1 day','admin','{"ARS":"0"}') returning id`, [randomUUID()]);
     await ledger.create({
       id: randomUUID(), pasajeroId: pax, fecha: todayInCordoba(), cajaSesionId: shift.id,
       monto: "25", medio: "transferencia", concepto: "Cobro ficticio pendiente de imputar"

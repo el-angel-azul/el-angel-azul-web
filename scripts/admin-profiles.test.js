@@ -26,7 +26,8 @@ test.before(async()=>{
   pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
     ? await require('./helpers/postgres-local').crearPostgresLocal() : await require('./helpers/pglite-pool').crearPoolLocal();
   db.__test.setPool(pool);
-  server=createAppServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  // keepAliveTimeout alto: un test arma el esquema anterior (>5 s) y fetch reusaría un socket ya cerrado (ECONNRESET).
+  server=createAppServer();server.keepAliveTimeout=60000;await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   origin='http://127.0.0.1:'+server.address().port;
   admin=(await login('admin')).cookie;
 });

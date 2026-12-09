@@ -10,6 +10,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {pasarTurnosAlDiaAnterior}=require('../helpers/adulterar');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
 const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
@@ -534,6 +535,7 @@ async function run() {
     assert.match(await overdue.innerText(),/268[.\s]000/);
 
     assert.equal(await client.locator('[data-release]').count(),0);
+    await pasarTurnosAlDiaAnterior(pool);
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
@@ -755,6 +757,7 @@ async function run() {
     const received=BigInt(beforeExtra.saldo_centavos)+500n;
     const entered=`${received/100n},${String(received%100n).padStart(2,'0')}`;
     await page.goto(origin+'/admin/#/admin/caja?'+new URLSearchParams({id:passengerId}));
+    await pasarTurnosAlDiaAnterior(pool);
     await desk.locator('[data-cash-action="/abrir"] [name="conteo"]').fill('ARS 0');
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
