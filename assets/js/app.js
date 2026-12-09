@@ -5700,7 +5700,8 @@ ${renderTutorReviewForm(tutor)}
         const contextPaymentSummary = contextPassengers.reduce((summary, passenger) => {
           const payment = passengerPaymentData(passenger, contextPaymentIndex);
           if (payment.estadoPago === "Al día") summary.alDia += 1;
-          if (payment.estadoPago !== "Al día") summary.pagoPendiente += 1;
+          // Una baja no debe nada y una cuenta sin consultar no se cuenta como deuda.
+          else if (!["Dado de baja", "No se pudo consultar la cuenta"].includes(payment.estadoPago)) summary.pagoPendiente += 1;
           if (passenger.documentacion !== "Completa") summary.documentacionPendiente += 1;
           return summary;
         }, { alDia: 0, pagoPendiente: 0, documentacionPendiente: 0 });
