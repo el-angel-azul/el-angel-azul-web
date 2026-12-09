@@ -92,6 +92,30 @@
         return attentionResources;
       }
 
+      // En index.html los módulos y estilos del portal, la ficha y el panel esperan en
+      // <template data-panel-resources>: se cargan en el mismo orden recién al entrar a esas rutas.
+      // Las páginas del panel (admin/*.html) los traen en el HTML y no tienen el template.
+      let panelResources = null;
+      function loadPanelResources() {
+        const template = document.querySelector("[data-panel-resources]");
+        if (!template) return Promise.resolve();
+        panelResources ??= Promise.all([...template.content.children].map(source => new Promise((resolve, reject) => {
+          const node = document.createElement(source.localName);
+          for (const { name, value } of source.attributes) node.setAttribute(name, value);
+          node.dataset.panelResource = "true";
+          if (node.localName === "script") node.async = false;
+          node.onload = resolve;
+          // Como un <link> del HTML: si un estilo no llega, la pantalla igual se muestra.
+          node.onerror = node.localName === "link" ? resolve : () => reject(new Error("No pudimos cargar esta sección. Revisá tu conexión y volvé a intentar."));
+          document.head.append(node);
+        }))).catch(error => {
+          panelResources = null;
+          document.querySelectorAll("[data-panel-resource]").forEach(node => node.remove());
+          throw error;
+        });
+        return panelResources;
+      }
+
       function isAdminPath(path) {
         return path === "/admin/operaciones" || path === "/admin/caja" || path === "/admin/comercial" || path === "/admin/atencion" || path === "/admin" ||
           path === "/admin-turismo" ||
@@ -139,11 +163,19 @@
           ["bariloche-centro-civico-grupo", "Grupo de El Ángel Azul en el Centro Cívico", "Una foto, mil historias"]
         ];
         const img = (src, alt, extra = "") => `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" ${extra}>`;
+        // Las fotos del hero existen también en 800 y 1600 px (carrusel-viajes). El hero ocupa todo el alto
+        // con object-fit: cover y fotos 3:2, así que su ancho real es el mayor entre 100vw y 1,5 × el alto.
+        // Debe coincidir con el preload de index.html.
+        const heroSrcset = (name) => {
+          const base = name.replace(/-hero$/, "");
+          return `assets/img/home/carrusel-viajes/${base}-800.webp 800w, assets/img/home/carrusel-viajes/${base}.webp 1600w, assets/img/home/hero-carousel/${name}.webp 2000w`;
+        };
+        const heroSizes = "max(100vw, 150vh, 960px)";
         document.getElementById("app").innerHTML = `
           <div class="eaa-home">
             <section class="eaa-hero eaa-dark" aria-label="El Ángel Azul" data-hero>
               <div class="eaa-hero-slides" data-hero-slides>
-                ${heroSlides.map(([name, alt, caption], i) => `<figure class="eaa-hero-slide${i === 0 ? " is-active" : ""}" data-hero-slide data-caption="${escapeHtml(caption)}">${img(`assets/img/home/hero-carousel/${name}.webp`, alt, `width="2000" height="1333"${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}`)}</figure>`).join("")}
+                ${heroSlides.map(([name, alt, caption], i) => `<figure class="eaa-hero-slide${i === 0 ? " is-active" : ""}" data-hero-slide data-caption="${escapeHtml(caption)}">${img(`assets/img/home/hero-carousel/${name}.webp`, alt, `srcset="${heroSrcset(name)}" sizes="${heroSizes}" width="2000" height="1333"${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}`)}</figure>`).join("")}
               </div>
               <div class="eaa-grain" aria-hidden="true"></div>
               <div class="eaa-hero-shade" aria-hidden="true"></div>
@@ -541,57 +573,6 @@
             : { duration: 0.7, stagger: 0.045 }), before.length ? "-=0.3" : 0);
           if (after.length) tl.from(after, blockVars, "-=0.25");
           if (tl.scrollTrigger) homeScrollTriggers.push(tl.scrollTrigger);
-        });
-      }
-
-      // Carrusel premium de viajes (Swiper, cargado por CDN). Si Swiper no está
-      // disponible (CDN caído / bloqueado), el .swiper queda como una fila con
-      // scroll-snap horizontal via CSS -> las fotos siguen siendo navegables,
-      // no se rompe nada. Se destruye la instancia anterior antes de crear una
-      // nueva por si se vuelve a Inicio en la misma sesión.
-      let viajesSwiper = null;
-      function bindViajesCarousel() {
-        if (viajesSwiper && typeof viajesSwiper.destroy === "function") {
-          viajesSwiper.destroy(true, true);
-          viajesSwiper = null;
-        }
-        const root = document.querySelector("[data-viajes-carousel]");
-        if (!root || typeof Swiper === "undefined") return;
-        const swiperEl = root.querySelector(".swiper");
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        viajesSwiper = new Swiper(swiperEl, {
-          slidesPerView: 1.15,
-          spaceBetween: 16,
-          centeredSlides: true,
-          loop: true,
-          grabCursor: true,
-          speed: 600,
-          // observer/observeParents + los update() de abajo evitan que Swiper
-          // quede con un ancho mal medido si se inicializa antes de que el
-          // layout o las imágenes (lazy) terminen de resolver su tamaño.
-          observer: true,
-          observeParents: true,
-          autoplay: reduceMotion ? false : { delay: 4200, disableOnInteraction: false, pauseOnMouseEnter: true },
-          keyboard: { enabled: true },
-          a11y: { prevSlideMessage: "Foto anterior", nextSlideMessage: "Foto siguiente" },
-          navigation: {
-            prevEl: root.querySelector(".viajes-carousel-prev"),
-            nextEl: root.querySelector(".viajes-carousel-next")
-          },
-          pagination: {
-            el: root.querySelector("[data-viajes-pagination]"),
-            clickable: true
-          },
-          breakpoints: {
-            720: { slidesPerView: 1.6, spaceBetween: 22 },
-            1040: { slidesPerView: 2.2, spaceBetween: 26 }
-          }
-        });
-        const refresh = () => { if (viajesSwiper && typeof viajesSwiper.update === "function") viajesSwiper.update(); };
-        requestAnimationFrame(refresh);
-        window.addEventListener("load", refresh, { once: true });
-        swiperEl.querySelectorAll("img").forEach((img) => {
-          if (!img.complete) img.addEventListener("load", refresh, { once: true });
         });
       }
 
@@ -9807,6 +9788,14 @@ ${renderTutorReviewForm(tutor)}
           renderContacto();
           return;
         }
+        // De acá en adelante (portal, ficha, panel y 404) hacen falta los módulos del panel.
+        try {
+          await loadPanelResources();
+        } catch (error) {
+          if (isCurrent()) document.getElementById("app").innerHTML = `<main class="layout"><h1>No pudimos abrir esta sección</h1><p role="alert">${escapeHtml(error.message)}</p></main>`;
+          return;
+        }
+        if (!isCurrent()) return;
         // El portal utiliza una sesión propia; nunca hidrata colecciones del administrador.
         if (path === "/portal-pasajeros" || path === "/pasajeros" || path === "/mi-viaje") {
           await renderPortalPasajeros();
