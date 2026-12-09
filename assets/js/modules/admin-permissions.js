@@ -2,11 +2,11 @@
 // solicitudes: cada API conserva sus guardas y requisitos propios.
 export const permissionActions = [
   {id:'consultar-cuentas',label:'Consultar cuentas del panel',method:'GET',path:'/api/admin/usuarios',profiles:['admin'],status:200},
-  {id:'consultar-atencion',label:'Consultar Atención',method:'GET',path:'/api/admin/atencion/inicio',profiles:['admin','atencion'],status:200},
+  {id:'consultar-atencion',label:'Consultar Atención',method:'GET',path:'/api/admin/atencion/inicio',profiles:['admin','atencion','atencion_turismo'],status:200},
   {id:'consultar-productos',label:'Consultar productos estudiantiles',method:'GET',path:'/api/admin/comercial/productos',profiles:['admin','vendedor'],status:200},
   {id:'editar-productos',label:'Crear o editar productos estudiantiles',method:'POST',path:'/api/admin/comercial/productos',profiles:['admin'],status:400},
   {id:'consultar-caja',label:'Consultar Caja',method:'GET',path:'/api/admin/caja',profiles:['admin','agencia','caja'],status:200},
-  {id:'aprobar-ficha',label:'Aprobar una ficha de adhesión',method:'POST',path:'/api/admin/atencion/fichas/:id/revision',body:{estado:'aprobada'},profiles:['admin','atencion'],status:404},
+  {id:'aprobar-ficha',label:'Aprobar una ficha de adhesión',method:'POST',path:'/api/admin/atencion/fichas/:id/revision',body:{estado:'aprobada'},profiles:['admin','atencion','atencion_turismo'],status:404},
   {id:'cobrar',label:'Registrar un cobro estudiantil en Caja',method:'POST',path:'/api/admin/caja/pasajeros/:id/cobrar',profiles:['admin','agencia','caja'],status:400},
   {id:'anular',label:'Anular un cobro',method:'POST',path:'/api/admin/pagos/:id/anular',profiles:['admin','caja'],status:400},
   {id:'conciliar',label:'Confirmar una conciliación de transferencia',method:'POST',path:'/api/admin/caja/conciliar',profiles:['admin','agencia','caja'],status:400},

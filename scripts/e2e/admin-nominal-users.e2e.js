@@ -1,0 +1,65 @@
+require('../helpers/sin-secretos');
+const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
+ EAA_ADMIN_PASSWORD:'Ficticia-bootstrap-nominal-42',EAA_USUARIO_HUGO_PASSWORD:'Ficticia-nominal-navegador-42',
+ EAA_USUARIO_JULIANA_PASSWORD:'Ficticia-nominal-navegador-42'});
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+(async()=>{const pool=await require('../helpers/pglite-pool').crearPoolLocal();db.__test.setPool(pool);
+ const server=createAppServer();let browser;
+ try{await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true});
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+ const page=await context.newPage();page.setDefaultTimeout(12000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const login=async(username,password)=>{await page.goto(origin+'/admin/#/admin/configuracion?vista=usuarios');
+ await page.getByRole('textbox',{name:'Usuario',exact:true}).fill(username);
+ await page.getByLabel('Contraseña',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Ingresar al panel',exact:true}).click();
+ await page.getByRole('button',{name:'Cerrar sesión',exact:true}).waitFor();
+ if(username!=='juliana') await page.goto(origin+'/admin/#/admin/configuracion?vista=usuarios');};
+ await login('admin',process.env.EAA_ADMIN_PASSWORD);
+ await page.getByRole('button',{name:'Nueva cuenta',exact:true}).click();const form=page.locator('[data-user-create-form]');
+ await form.getByRole('textbox',{name:'Usuario',exact:true}).fill('hugo');
+ await form.getByRole('textbox',{name:'Nombre',exact:true}).fill('Hugo Sanchez');
+ await form.getByRole('combobox',{name:'Perfil',exact:true}).selectOption('admin');
+ await form.getByRole('button',{name:'Crear cuenta',exact:true}).click();
+ await page.getByRole('button',{name:'Editar cuenta hugo',exact:true}).waitFor();
+ await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'eaa-usuarios-nominales-admin.png'),fullPage:true});
+ await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();
+ await login('hugo',process.env.EAA_USUARIO_HUGO_PASSWORD);
+ await page.getByRole('button',{name:'Editar cuenta hugo',exact:true}).waitFor();
+ console.log('ok | Alta desde Usuarios con perfil Administrador e ingreso personal a Configuración');
+ const created=await context.request.post(origin+'/api/admin/usuarios',{headers:{Origin:origin},data:{id:randomUUID(),username:'juliana',nombre:'Juliana Gargano',perfil:'atencion_turismo',version:null}});
+ assert.equal(created.status(),201);
+ const school=randomUUID();await pool.query("insert into colegios(id,nombre) values($1,'Colegio ficticio nominal')",[school]);
+ await page.goto(origin+'/admin/#/admin/comercial');await page.getByText('Nueva oportunidad',{exact:true}).click();
+ await page.locator('[data-school-search] input').fill('Colegio ficticio nominal');
+ await page.getByRole('button',{name:'Buscar en el padrón',exact:true}).click();
+ const opportunity=page.locator('[data-create]');
+ await opportunity.locator('[name=colegioId]').selectOption(school);
+ await opportunity.locator('[name=titulo]').fill('Oportunidad personal ficticia');
+ await opportunity.locator('[name=detalle]').fill('Contacto ficticio con el colegio.');
+ await opportunity.getByRole('combobox',{name:'Vendedor',exact:true}).selectOption('hugo');
+ assert.equal(await opportunity.getByRole('option',{name:'Hugo Sanchez',exact:true}).count(),1);
+ await opportunity.getByRole('button',{name:'Crear oportunidad',exact:true}).click();
+ await page.getByRole('heading',{name:'Oportunidad personal ficticia',exact:true}).waitFor();
+ assert.match(await page.locator('#app').innerText(),/Hugo Sanchez/);
+ console.log('ok | Comercial muestra nombres personales y crea la oportunidad sin error');
+ await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();
+ await login('juliana',process.env.EAA_USUARIO_JULIANA_PASSWORD);
+ await page.waitForURL(/admin\/atencion/);await page.waitForLoadState('networkidle');
+ for(const [path,heading] of [['/admin/turismo?vista=reservas','Reservas'],['/admin/turismo?vista=proveedores','Proveedores']]){
+ await page.goto(origin+'/admin/#'+path);await page.getByRole('heading',{name:heading,exact:true}).waitFor();}
+ await page.goto(origin+'/admin/#/admin/turismo');await page.waitForLoadState('networkidle');
+ assert.equal(await page.getByRole('button',{name:'Ingresar al panel',exact:true}).count(),0);
+ assert.equal(await page.getByRole('link',{name:'Configuración',exact:true}).count(),0);
+ assert.equal(await page.getByRole('link',{name:'Cobranzas',exact:true}).count(),0);
+ const hidden=await context.request.get(origin+'/api/admin/caja');assert.equal(hidden.status(),403);
+ await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'eaa-usuarios-nominales-turismo.png'),fullPage:true});
+ console.log('ok | Atención y Turismo abre Reservas, Proveedores y catálogo; Caja permanece restringida');
+ assert.deepEqual(errors,[]);await context.close();console.log('3/3 recorridos nominales aprobados en Chrome local.');
+ }finally{await browser?.close();if(server.listening)await new Promise(resolve=>server.close(resolve));await pool.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

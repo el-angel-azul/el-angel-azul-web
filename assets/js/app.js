@@ -49,7 +49,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=contratos-celular"],
-          ["script", "assets/js/modules/attention.js?v=20261205-entrega19"]
+          ["script", "assets/js/modules/attention.js?v=20261208-usuarios-nominales"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2237,11 +2237,12 @@
       }
 
       const adminRoleHome = {
-        atencion: "/admin/atencion", operaciones: "/admin/operaciones",
+        atencion: "/admin/atencion", atencion_turismo: "/admin/atencion", operaciones: "/admin/operaciones",
         caja: "/admin/caja", vendedor: "/admin/comercial"
       };
 
       function adminCanAccessPath(path, role) {
+        if(role==="atencion_turismo") return ["/admin/atencion","/admin/turismo","/admin-turismo"].includes(path) && !(currentHashParams().get("vista")==="cobranzas");
         if (Object.hasOwn(adminRoleHome, role)) return path === adminRoleHome[role];
         if (role === "admin") return true;
         return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
@@ -2482,9 +2483,9 @@
         const expanded = state.expanded?.[unit] || [];
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
-        const unitPath = value => value === "estudiantil" ? role === "caja" ? "/admin/caja" : "/admin"
+        const unitPath = value => value === "estudiantil" ? role === "atencion_turismo" ? "/admin/atencion" : role === "caja" ? "/admin/caja" : "/admin"
           : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo?vista=inicio";
-        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", vendedor:"Vendedor", operaciones:"Operaciones"};
+        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
@@ -2706,6 +2707,7 @@
           adminPagos = [];
           adminCuentas.clear();
           adminCuentasLoaded = false;
+          adminCuentasFailed = false;
           adminPagosLoaded = false;
           googleSheetsHydrated = false;
           adminSession = null;
@@ -2719,7 +2721,7 @@
       function renderAdminHome() {
         const fichas = loadFichasAdhesionDemo();
         const passengerRows = adminPasajerosRows();
-        const paymentRows = passengerRows.map(({ passenger }) => passengerPaymentData(passenger));
+        const paymentRows = passengerRows.map(({ payment }) => payment);
         const fichasNuevas = fichas.filter((ficha) => (ficha.estadoRevision || "pendiente") === "pendiente").length;
         const pasajerosActivos = passengerRows.filter(({ passenger }) => String(passenger.estado || "").toLowerCase().includes("activo")).length;
         const pasajerosConCobros = paymentRows.filter((payment) => payment.registros > 0).length;
@@ -2900,6 +2902,7 @@
       function buildGoogleSheetMigrationRows() {
         const now = new Date().toISOString();
         const passengerRows = adminPasajerosRows();
+        const paymentIndex = adminPaymentIndex();
         const groupRows = adminPasajerosDemo.map((group) => ({
           id: group.id,
           nivel: group.nivel,
@@ -2936,7 +2939,7 @@
               created_at: now
             });
           });
-          passengerInstallments(passenger).forEach((installment) => {
+          passengerInstallments(passenger, paymentIndex).forEach((installment) => {
             cuotas.push({
               id: `cuota-${passenger.dni || "sin-dni"}-${installment.number}`,
               pasajero_id: passengerId,
@@ -3422,7 +3425,7 @@
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
-          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
+          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones"};
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
           else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
@@ -3431,13 +3434,13 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261205-entrega19");
+            const userManagement=await import("./modules/admin-users.js?v=20261208-usuarios-nominales");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261205-entrega19");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261208-usuarios-nominales");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -3839,30 +3842,31 @@
         if (googleSheetsHydrated && !force) return true;
         try {
           const adminEntry = isAdminEntry();
+          const studentEntry=adminEntry && adminSession?.role!=="atencion_turismo";
           // Las colecciones de administración solo se consultan desde el panel.
           // Una lectura fallida devuelve null. Una respuesta vacía también es
           // válida y reemplaza la colección de la consulta anterior.
           const [grupos, contratos, pasajeros, fichas, turismo, fichasTutor, colegios, planesPago] = await Promise.all([
-            adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
-            adminEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
-            adminEntry
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_ADHESION").catch(() => null)
-              : Promise.resolve(null),
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             adminEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("TURISMO").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_TUTOR").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("COLEGIOS").catch(() => null)
-              : Promise.resolve(null),
-            adminEntry
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
+            studentEntry
               ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PLANES_PAGO").catch(() => null)
-              : Promise.resolve(null)
+              : adminEntry ? Promise.resolve([]) : Promise.resolve(null)
           ]);
           if (grupos === null || contratos === null) {
             googleSheetsSyncState = {
@@ -4985,26 +4989,36 @@ ${renderTutorReviewForm(tutor)}
         return (passenger.pasajeroUuid ? passenger.id || passenger.pasajeroUuid : adminPagoPassengerIds.get(JSON.stringify([group?.id,passenger.tipoDocumento || "DNI",passenger.dni])) || passenger.id) || `pasajero-${passenger.dni || sheetMigrationSlug(passenger.nombre || "sin-dni")}-${group?.id || ""}`;
       }
 
-      function passengerPaymentData(passenger) {
-        const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        const key = passengerPaymentKey(passenger, group);
-        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === key) });
+      // Se arma en cada llamada (O(P+pagos)) para no depender de invalidar ante mutaciones en el lugar.
+      function adminPaymentIndex() {
+        const groups = new Map(), pagos = new Map();
+        for (const group of adminPasajerosDemo) for (const passenger of group.pasajeros || []) if (!groups.has(passenger)) groups.set(passenger, group);
+        for (const pago of adminPagos) {
+          const key = pago.pasajero_legacy_id || pago.pasajero_id;
+          if (!pagos.has(key)) pagos.set(key, []);
+          pagos.get(key).push(pago);
+        }
+        return { groups, pagos };
+      }
+
+      function passengerPaymentData(passenger, index = adminPaymentIndex()) {
+        const key = passengerPaymentKey(passenger, index.groups.get(passenger));
+        const payment = window.ElAngelAzulPayments.paymentData({ ...passenger, cuenta: adminCuentas.get(key), cuentaError: adminCuentasFailed, cobros: index.pagos.get(key) || [] });
         return adminPagosLoaded ? { ...payment, cuentaConsultada: adminCuentasLoaded } : { ...payment, cuentaConsultada: false, pagado: null, saldo: null, registros: 0 };
       }
 
-      function passengerInstallments(passenger) {
-        const group = adminPasajerosDemo.find(item => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.installments({ ...passenger, cuenta: adminCuentas.get(passengerPaymentKey(passenger, group)) });
+      function passengerInstallments(passenger, index = adminPaymentIndex()) {
+        return window.ElAngelAzulPayments.installments({ ...passenger, cuenta: adminCuentas.get(passengerPaymentKey(passenger, index.groups.get(passenger))), cuentaError: adminCuentasFailed });
       }
 
       function installmentSummary(passenger) {
         const rows = passengerInstallments(passenger);
-        return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : "Cronograma pendiente";
+        return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : adminCuentasFailed ? "No se pudo consultar la cuenta" : "Cronograma pendiente";
       }
 
       function renderInstallmentCells(passenger) {
         const installments = passengerInstallments(passenger);
-        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada");
+        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada");
         const startIndex = Math.max(0, firstUnpaidIndex === -1 ? installments.length - 4 : firstUnpaidIndex - 1);
         const visibleInstallments = installments.slice(startIndex, startIndex + 4);
         const hiddenCount = installments.length - visibleInstallments.length;
@@ -5019,9 +5033,8 @@ ${renderTutorReviewForm(tutor)}
         `;
       }
 
-      function passengerPaymentHistory(passenger) {
-        const group = adminPasajerosDemo.find((item) => item.pasajeros.includes(passenger));
-        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: adminPagos.filter((pago) => (pago.pasajero_legacy_id || pago.pasajero_id) === passengerPaymentKey(passenger, group)) });
+      function passengerPaymentHistory(passenger, index = adminPaymentIndex()) {
+        return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: index.pagos.get(passengerPaymentKey(passenger, index.groups.get(passenger))) || [] });
       }
 
       function renderPaymentHistoryCells(passenger) {
@@ -5061,7 +5074,8 @@ ${renderTutorReviewForm(tutor)}
       window.ElAngelAzulPassengerModules = passengerArchitecture;
 
       function adminPasajerosRows() {
-        return window.ElAngelAzulPassengers.rows(adminPasajerosDemo, passengerPaymentData);
+        const index = adminPaymentIndex();
+        return window.ElAngelAzulPassengers.rows(adminPasajerosDemo, (passenger) => passengerPaymentData(passenger, index));
       }
 
       function adminPasajerosFilteredRows() {
@@ -5238,7 +5252,7 @@ ${renderTutorReviewForm(tutor)}
         const account = adminCuentas.get(passengerPaymentKey(passenger, group));
         const installments = passengerInstallments(passenger);
         const paidInstallments = installments.filter((installment) => installment.status === "Pagada").length;
-        const pendingInstallments = installments.length - paidInstallments;
+        const pendingInstallments = installments.filter((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada").length;
         const isEditing = adminPasajerosEditMode;
         const editError = adminPasajerosEditError;
 
@@ -5416,7 +5430,7 @@ ${renderTutorReviewForm(tutor)}
                   <div><dt>Pagado</dt><dd>${escapeHtml(formatAdminMoney(payment.pagado))}</dd></div>
                   <div><dt>Saldo</dt><dd>${escapeHtml(formatAdminMoney(payment.saldo, payment.cuentaConsultada ? "Sin definir" : "Sin consultar"))}</dd></div>
                   <div><dt>Cuotas</dt><dd>${escapeHtml(installmentSummary(passenger))}</dd></div>
-                  <div><dt>Estado cuotas</dt><dd>${passengerInstallments(passenger).length ? `${paidInstallments} pagas · ${pendingInstallments} pendientes` : "Cronograma pendiente"}</dd></div>
+                  <div><dt>Estado cuotas</dt><dd>${installments.length ? `${paidInstallments} pagas · ${pendingInstallments} pendientes` : escapeHtml(installmentSummary(passenger))}</dd></div>
                 </dl>
               </article>
               <article class="admin-payment-wide">
@@ -5682,10 +5696,12 @@ ${renderTutorReviewForm(tutor)}
         if (!colegioGroups.some((group) => group.id === adminPasajerosGrupoId)) adminPasajerosGrupoId = colegioGroups[0]?.id || "";
         const selectedGroup = colegioGroups.find((group) => group.id === adminPasajerosGrupoId) || colegioGroups[0] || adminPasajerosDemo[0];
         const contextPassengers = selectedGroup?.pasajeros || [];
+        const contextPaymentIndex = adminPaymentIndex();
         const contextPaymentSummary = contextPassengers.reduce((summary, passenger) => {
-          const payment = passengerPaymentData(passenger);
+          const payment = passengerPaymentData(passenger, contextPaymentIndex);
           if (payment.estadoPago === "Al día") summary.alDia += 1;
-          if (payment.estadoPago !== "Al día") summary.pagoPendiente += 1;
+          // Una baja no debe nada y una cuenta sin consultar no se cuenta como deuda.
+          else if (!["Dado de baja", "No se pudo consultar la cuenta"].includes(payment.estadoPago)) summary.pagoPendiente += 1;
           if (passenger.documentacion !== "Completa") summary.documentacionPendiente += 1;
           return summary;
         }, { alDia: 0, pagoPendiente: 0, documentacionPendiente: 0 });
@@ -7309,6 +7325,7 @@ ${renderTutorReviewForm(tutor)}
       let adminPagos = [];
       let adminCuentas = new Map();
       let adminCuentasLoaded = false;
+      let adminCuentasFailed = false;
       let adminPagoPassengerIds = new Map();
       let adminPagosError = "";
       let adminPagosLoaded = false;
@@ -7323,18 +7340,24 @@ ${renderTutorReviewForm(tutor)}
       const adminPagoMedios = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", mercado_pago: "Mercado Pago", qr: "QR de otro proveedor", otro: "Otro" };
 
       function newAdminPagoDraft() {
-        const today = new Date();
-        return { id: crypto.randomUUID(), pasajeroId: "", fecha: new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
+        return { id: crypto.randomUUID(), pasajeroId: "", fecha: window.ElAngelAzulPayments.todayInCordoba(), monto: "", moneda: "ARS", cotizacion: "", cotizacionConfirmada: false, medio: "", concepto: "", referencia: "" };
       }
 
       async function loadAdminCuentas() {
         try {
           const response = await fetch("/api/admin/finanzas/cuentas", { credentials: "same-origin", cache: "no-store" });
+          if (response.status === 401) handleAdminSessionLost();
           const payload = await response.json();
-          if (!response.ok || !payload.ok || !Array.isArray(payload.cuentas)) throw new Error("No se pudieron consultar las cuentas.");
+          if (!response.ok || !payload.ok || !Array.isArray(payload.cuentas)) throw new Error(payload.error || "No se pudieron consultar las cuentas.");
           adminCuentas = new Map(payload.cuentas.flatMap(account => [[account.legacy_id, account], [account.pasajero_id, account]]));
           adminCuentasLoaded = true;
-        } catch (_) { adminCuentas.clear(); adminCuentasLoaded = false; }
+          adminCuentasFailed = false;
+        } catch (error) {
+          console.error("No se pudieron consultar las cuentas de pasajeros.", error);
+          adminCuentas.clear();
+          adminCuentasLoaded = false;
+          adminCuentasFailed = true;
+        }
       }
       window.addEventListener("eaa-cuentas-cambiadas", async () => {
         await loadAdminCuentas();
@@ -7622,7 +7645,7 @@ ${renderTutorReviewForm(tutor)}
         const onCash = currentHashParams().get("vista") === "cobranzas";
         const tabs = `<nav class="admin-section-tabs" aria-label="Secciones de Turismo tradicional">
           <a href="#/admin/turismo" ${onCash ? "" : 'class="is-active" aria-current="page"'}>Paquetes</a>
-          <a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>
+          ${adminSession?.role!=="atencion_turismo"?`<a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>`:""}
         </nav>`;
         const content = onCash ? `
           <section class="admin-turismo-panel"><h1>Cobranzas de Turismo</h1><p>Registrá señas y pagos totales en la Caja compartida.</p></section>
@@ -9778,7 +9801,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261205-entrega19");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261208-usuarios-nominales");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {
@@ -9839,7 +9862,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261205-entrega19"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261208-usuarios-nominales"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
