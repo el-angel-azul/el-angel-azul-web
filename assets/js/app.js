@@ -4782,23 +4782,6 @@ ${renderTutorReviewForm(tutor)}
         return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : adminCuentasFailed ? "No se pudo consultar la cuenta" : "Cronograma pendiente";
       }
 
-      function renderInstallmentCells(passenger) {
-        const installments = passengerInstallments(passenger);
-        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada");
-        const startIndex = Math.max(0, firstUnpaidIndex === -1 ? installments.length - 4 : firstUnpaidIndex - 1);
-        const visibleInstallments = installments.slice(startIndex, startIndex + 4);
-        const hiddenCount = installments.length - visibleInstallments.length;
-        const cells = visibleInstallments.map((installment) => `
-          <span class="admin-installment-pill ${adminStatusClass(installment.status)}">
-            C${installment.number}: ${escapeHtml(installment.status)}
-          </span>
-        `).join("");
-        return `
-          ${cells || '<span class="admin-installment-pill is-neutral">Cronograma pendiente</span>'}
-          ${hiddenCount > 0 ? `<span class="admin-installment-pill is-neutral">+${hiddenCount} cuotas en detalle</span>` : ""}
-        `;
-      }
-
       function passengerPaymentHistory(passenger, index = adminPaymentIndex()) {
         return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: index.pagos.get(passengerPaymentKey(passenger, index.groups.get(passenger))) || [] });
       }
