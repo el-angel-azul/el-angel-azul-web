@@ -203,111 +203,12 @@
           blue: "#0d69a1",
           pink: "#c42774"
         },
-        packageExampleImages: [
-          "assets/img/paquete-ejemplo-1.png",
-          "assets/img/paquete-ejemplo-2.png",
-          "assets/img/paquete-ejemplo-3.png"
-        ],
-        brandingImages: {
-          turismo: "assets/img/brand-turismo-destinos.png",
-          estudiantil: "assets/img/brand-estudiantil-egresados.png"
-        },
         instagram: {
           estudiantil: "https://www.instagram.com/elangelazul.estudiantil/",
           turismo: "https://www.instagram.com/turismoelangelazul/"
         },
         whatsapp: "5493794331380",
-        address: "Córdoba 6660, Corrientes Capital",
-        pending: [
-          "email oficial confirmado",
-          "años de experiencia si corresponde",
-          "habilitaciones o datos de confianza si corresponde",
-          "texto corto de quiénes son"
-        ]
-      };
-
-      const contentComponentSchemas = {
-        gallery: {
-          title: "Texto de título",
-          photos: "Lista de fotos con src, alt y caption"
-        },
-        video: {
-          title: "Texto de título",
-          url: "Link o archivo del video",
-          poster: "Imagen de portada opcional"
-        },
-        testimonials: {
-          title: "Texto de título",
-          items: "Lista de testimonios reales con text y author"
-        },
-        itinerary: {
-          title: "Texto de título",
-          items: "Lista de etapas, días o momentos con title y text"
-        },
-        faq: {
-          title: "Texto de título",
-          questions: "Lista de preguntas reales con question y answer"
-        }
-      };
-
-      const internalMaterialsChecklist = {
-        title: "MATERIALES NECESARIOS",
-        turismo: [
-          "paquetes disponibles",
-          "destino",
-          "precio desde",
-          "temporada",
-          "duración",
-          "qué incluye",
-          "fotos",
-          "videos si hay"
-        ],
-        estudiantil: {
-          "Primaria Carlos Paz": [
-            "itinerario real",
-            "servicios incluidos",
-            "financiación",
-            "fotos reales",
-            "videos reales",
-            "testimonios",
-            "preguntas frecuentes"
-          ],
-          "Secundaria Bariloche": [
-            "itinerario real",
-            "servicios incluidos",
-            "financiación",
-            "fotos reales",
-            "videos reales",
-            "testimonios",
-            "preguntas frecuentes"
-          ],
-          "Secundaria Carlos Paz": [
-            "itinerario real",
-            "servicios incluidos",
-            "financiación",
-            "fotos reales",
-            "videos reales",
-            "testimonios",
-            "preguntas frecuentes"
-          ]
-        },
-        empresa: [
-          "logo",
-          "colores",
-          "redes",
-          "WhatsApp",
-          "dirección",
-          "años de experiencia si corresponde",
-          "habilitaciones o datos de confianza si corresponde"
-        ],
-        recibidos: {
-          logo: companyData.logo,
-          branding: companyData.brandingImages,
-          instagramEstudiantil: companyData.instagram.estudiantil,
-          instagramTurismo: companyData.instagram.turismo,
-          whatsapp: companyData.whatsapp,
-          paqueteEjemplo: companyData.packageExampleImages
-        }
+        address: "Córdoba 6660, Corrientes Capital"
       };
 
       const trustSectionData = {
@@ -330,46 +231,6 @@
             text: "Comunicación directa para resolver dudas y orientar cada consulta según la necesidad."
           }
         ]
-      };
-
-      const homeData = {
-        hero: {
-          title: "EL MEJOR VIAJE DE TU VIDA",
-          subtitle: "Experiencias únicas, destinos inolvidables y momentos que vas a recordar para siempre.",
-          buttons: [
-            ["Ver viajes estudiantiles", "/estudiantil"],
-            ["Ver turismo", "/turismo"],
-            ["Consultar por WhatsApp", "/contacto"]
-          ]
-        },
-        paths: [
-          {
-            title: "Viajes Estudiantiles",
-            text: "Primaria y secundaria con destinos pensados para vivir una experiencia inolvidable.",
-            button: ["Ver estudiantiles", "/estudiantil"]
-          },
-          {
-            title: "Turismo",
-            text: "Paquetes nacionales e internacionales para viajar solo, en pareja, en familia o en grupo.",
-            button: ["Ver paquetes", "/turismo"]
-          }
-        ],
-        featured: [
-          ["Primaria Carlos Paz", "/estudiantil/primaria-carlos-paz"],
-          ["Secundaria Bariloche", "/estudiantil/secundaria-bariloche"],
-          ["Turismo Nacional", "/turismo"]
-        ],
-        benefits: [
-          "Atención personalizada",
-          "Financiación disponible",
-          "Destinos nacionales",
-          "Acompañamiento para grupos"
-        ],
-        finalCta: {
-          title: "El viaje de egresados empieza con una charla",
-          text: "Escribinos por WhatsApp y diseñamos juntos una experiencia inolvidable para tu grupo, con destinos, financiación y acompañamiento real en cada etapa.",
-          button: ["Consultar por WhatsApp", "/contacto"]
-        }
       };
 
       const turismoData = {
