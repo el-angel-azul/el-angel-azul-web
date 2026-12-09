@@ -40,3 +40,12 @@ regreso. El cierre registra quién y cuándo, conserva el contingente y sus
 pasajeros y mantiene las cuentas consultables. Es distinto de desactivar
 una salida. Se usó la fecha de Córdoba y se reservó el permiso a
 Administración hasta que se confirme la delegación para Operaciones.
+- Fecha de un cobro cargado desde el panel (Pagos y Caja). La regla la configura
+  el administrador en Configuración: solo hoy (por defecto), hasta N días atrás
+  o fecha futura hasta N días adelante, con N entre 1 y 90 y «hoy» en hora de
+  Córdoba. No aplica a importaciones. Cada cambio de modalidad queda auditado.
+  Si un cobro con fecha anterior cambia una suspensión por mora ya ocurrida,
+  queda registrado en el historial de mora.
+- Caja imputa con su turno abierto: cobros de ese turno o créditos sin turno,
+  nunca cobros de otro turno. Configurar planes, confirmar cuentas e imputar
+  desde Pagos es solo del administrador.

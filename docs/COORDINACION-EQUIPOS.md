@@ -834,3 +834,10 @@ Se conserva íntegro su cambio de PDF y sus pruebas. Se usan sus versiones
 de entrada HTML; no se mantienen cambios propios sobre esos once archivos.
 El servidor revalida app.js con ETag/no-cache y los módulos nominales tienen
 su propia versión. Así no se bloquean próximos PR por sellos de recursos.
+
+## Estado al 09/12/2026
+
+- Las ramas de Agustín `usuarios-nominales` (#108) y `rendimiento-carga-panel` (#93) se continuaron en `main` con sus commits intactos (#118 y #123).
+- Migraciones: 0079 y 0080 (usuarios nominales), 0081 (permisos y Caja) y 0082 (regla de fecha de cobro) están en `main`. La 0082 falta aplicar en Supabase. La siguiente libre es 0083.
+- La base de trabajo pasó a `main`. Ver `AGENTS.md`.
+

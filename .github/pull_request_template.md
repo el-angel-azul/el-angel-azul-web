@@ -9,4 +9,4 @@
 - [ ] `git add` por nombre de archivo, sin secretos ni `.env`.
 - [ ] Sin conexión ni escrituras en Supabase (o con OK del dueño, indicado acá).
 - [ ] `docs/HANDOFF-CODEX.md` actualizado (fila de «En curso» y pasos).
-- [ ] Base del PR: `feat/colegios-padron` (a `main` solo con OK del dueño).
+- [ ] Base del PR: `main`. El merge, con OK del dueño; las migraciones se aplican en Supabase antes (Hostinger publica `main` solo).

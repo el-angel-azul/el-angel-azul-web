@@ -123,8 +123,8 @@ Antes de publicar: autorización para merge y migraciones 0009–0017; revisión
 ## 1. Qué es y dónde está
 - Web de viajes estudiantiles: sitio público, ficha de adhesión online (PAX y Tutor) y panel de administración. Node sin framework (`server.js`) + una SPA en `assets/js/app.js` (~9.500 líneas: **no la leas entera**, usá `grep -n` y leé el rango). Datos en Postgres (Supabase).
 - Repo: https://github.com/Render-audiovisual/el-angel-azul-web (privado: pedí acceso a la organización).
-- **Rama de trabajo: `feat/colegios-padron`**. Está abierto el PR #3 hacia `main` (no mergear sin OK del dueño). Hostinger arma una vista previa por cada push: https://hushed-teal-stingray-74.hostingersite.com (no verificado a qué base apunta; confirmalo antes de usarla con datos).
-- **Nada está desplegado todavía.** Todo se trabajó en local.
+- **Base de trabajo: `main`** (desde el 08/12/2026; `feat/colegios-padron` ya se integró). Un paso = una rama = un PR hacia `main`; el merge, con OK del dueño. Hostinger arma una vista previa por cada push: https://hushed-teal-stingray-74.hostingersite.com (no verificado a qué base apunta; confirmalo antes de usarla con datos).
+- Producción: Hostinger despliega `main` automáticamente. El estado al 09/12/2026 está en `docs/HANDOFF-SESION.md`.
 - Lo escrito antes de noviembre de 2026 está desactualizado (`contexto proyecto/*` habla de Railway). Vigentes: `AGENTS.md`, este archivo, `docs/ARQUITECTURA.md`, `docs/correcciones-del-angel.md` y `docs/CONSIGNAS-CLIENTE.md`. Referencia histórica: `docs/superpowers/plans/2026-11-10-plan-mejora-angel-azul.md`.
 
 ## 2. Reglas del dueño (no negociables)
@@ -138,7 +138,7 @@ Antes de publicar: autorización para merge y migraciones 0009–0017; revisión
 ```bash
 git clone https://github.com/Render-audiovisual/el-angel-azul-web.git
 cd el-angel-azul-web
-git checkout feat/colegios-padron
+git checkout main
 npm ci
 npm run check     # tests y guardas, sin red ni base real (usa PGlite en memoria)
 npm run dev       # web local en http://localhost:3057
@@ -203,7 +203,7 @@ Cada paso termina con `npm run check` en verde y un commit chico. Si tocás algo
 
 **Paso 6 – Correo.** Verificar el dominio en Resend, cargar las tres variables en Hostinger, probar un envío y revisar que la ficha llegue con todos los datos. El footer ya no muestra el mail de contacto (`contacto@elangelazul.com.ar` no existe): cuando haya un mail oficial, volver a ponerlo en `index.html`. Al arrancar, el servidor reenvía solo 25 correos atrasados por vez (`listFichaEmailsPendientes`).
 
-**Paso 7 – Entrega.** Hosting real: Hostinger (confirmado por el dueño). El 26/11 se cambiaron README, comentarios y mensajes que decían Render o Railway. Queda `render.yaml`: es de un servicio Render que quizás sigue conectado al repo; borrarlo solo con OK del dueño. Con OK del dueño: mergear el PR #3, cargar las variables en Hostinger (`EAA_POSTGRES_MIGRATION_ENABLED=true`), rotar `EAA_ADMIN_PASSWORD` y `EAA_AGENTE*_PASSWORD` (la vieja está en el historial público de git).
+**Paso 7 – Entrega.** Hosting real: Hostinger (confirmado por el dueño). El 26/11 se cambiaron README, comentarios y mensajes que decían Render o Railway. El archivo de configuración de Render se borró el 09/12/2026 (el servicio no se usa). Con OK del dueño: mergear el PR #3, cargar las variables en Hostinger (`EAA_POSTGRES_MIGRATION_ENABLED=true`), rotar `EAA_ADMIN_PASSWORD` y `EAA_AGENTE*_PASSWORD` (la vieja está en el historial público de git).
 
 **Paso 8 – Al final: frontend.** La portada pública la rediseña el PR #8 (Agustín): no tocarla desde acá. Acordado con el dueño (26/11): solo detalles de accesibilidad y uso en admin y ficha, en PRs chicos.
 - [x] Resumen de la inscripción duplicado en el segundo tramo (se oculta «Tu inscripción»; test en `scripts/frontend-regression.test.js`).
@@ -233,7 +233,7 @@ Ramas, reparto, checklist de inicio y cierre y qué puede hacer un agente: ver `
 | Rama | Qué es |
 |---|---|
 | `main` | Producción. Último commit 01/10/2026. |
-| `feat/colegios-padron` | Trabajo actual (PR #3): suma el importador del Padrón y los documentos de traspaso a `integracion/abc`. |
+| `feat/colegios-padron` | Histórica: sumó el importador del Padrón y los documentos de traspaso. Ya integrada en `main`. |
 | `integracion/abc` | Reúne las ramas de noviembre (estabilización de la ficha, Colegios admin, firma en Storage, doble envío, accesibilidad). |
 | `feat/ficha-estabilizacion` | Rama A; tiene docs de contexto (`b65f7ef`) que no están en `integracion/abc`. |
 | `feat/colegios-admin`, `feat/storage-firma`, `feat/db-doble-envio`, `feat/frontend-pasajeros-a11y` | Ya incluidas en `integracion/abc`. |

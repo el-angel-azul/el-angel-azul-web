@@ -22,20 +22,20 @@ Si una regla nueva se puede chequear, agregala a `scripts/guardas.test.js` en ve
 
 ## Inicio de sesión
 1. Ubicate en la carpeta del repo: `git rev-parse --show-toplevel` tiene que responder sin error.
-2. `git fetch --prune`, después `git log --oneline -5 origin/feat/colegios-padron` y `git branch -r` (ramas nuevas del otro programador).
+2. `git fetch --prune`, después `git log --oneline -5 origin/main` y `git branch -r` (ramas nuevas del otro programador).
 3. Leé el tablero «En curso» y la sección 5 de `docs/HANDOFF-CODEX.md`.
-4. Creá tu rama: `git switch -c <persona>/<tema> origin/feat/colegios-padron`.
+4. Creá tu rama: `git switch -c <persona>/<tema> origin/main`.
 5. `npm ci && npm run check`.
 
 ## Cierre de sesión
 1. `npm run check` en verde.
 2. `git add <archivos>` por nombre y commit chico.
 3. Actualizá `docs/HANDOFF-CODEX.md`: tu fila del tablero, pasos hechos y lo que sigue.
-4. `git push -u origin <tu-rama>` y abrí el PR hacia `feat/colegios-padron`.
+4. `git push -u origin <tu-rama>` y abrí el PR hacia `main`. Con el CI en verde y el OK del dueño se mergea: Hostinger publica `main` solo.
 
 ## Ramas y reparto
-- Una rama por persona o agente (`fran/<tema>`, `agustin/<tema>`), salida de `feat/colegios-padron`. Nunca dos en la misma rama.
-- Un paso = una rama = un PR chico hacia `feat/colegios-padron`. A `main` solo entra el PR #3, con OK del dueño.
+- Una rama por persona o agente (`fran/<tema>`, `agustin/<tema>`), salida de `main`. Nunca dos en la misma rama.
+- Un paso = una rama = un PR chico hacia `main`. El merge lo hace quien tenga el OK explícito del dueño, y las migraciones del PR se aplican en Supabase antes de mergear (con OK propio).
 - Reparto por archivos: servidor y base (`server.js`, `lib/`, `supabase/migrations/`, tests de servidor) vs. frontend (`assets/`, HTML, CSS).
 - Si un cambio toca las dos zonas, primero va el PR de servidor y después el de frontend.
 - Antes de tocar archivos de la zona del otro, anotalo en el tablero y avisá.
@@ -48,8 +48,8 @@ Si una regla nueva se puede chequear, agregala a `scripts/guardas.test.js` en ve
 |---|---|---|
 | Leer, buscar, correr tests, `npm run dev`, Playwright local | Cualquier conexión a Supabase, incluida la simulación del Padrón | Pedir, mostrar o pegar secretos |
 | Código y commits en su propia rama; push de su rama | Migraciones, importar con `--aplicar`, cargar datos reales | `git add .` |
-| Abrir PR hacia `feat/colegios-padron` | Mergear PRs (hasta que el dueño defina otra regla) | `git push --force` en ramas compartidas |
-| Actualizar `docs/HANDOFF-CODEX.md` y los docs del paso que trabaja | Cualquier cosa en `main`, incluido el merge del PR #3 | Tests o pruebas contra la base real |
+| Abrir PR hacia `main` | Mergear PRs a `main` | `git push --force` en ramas compartidas |
+| Actualizar `docs/HANDOFF-CODEX.md` y los docs del paso que trabaja | Cualquier push a `main` o merge (despliega solo) | Tests o pruebas contra la base real |
 | | Variables de Hostinger, DNS y Resend; rotar contraseñas | |
 | | Dependencias nuevas; cambiar este archivo o las guardas; configuración de GitHub; borrar ramas | |
 

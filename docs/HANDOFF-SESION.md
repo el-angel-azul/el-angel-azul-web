@@ -1,55 +1,50 @@
-# Handoff – El Ángel Azul (13/11/2026)
+# Handoff – El Ángel Azul (09/12/2026)
 
 Para arrancar una sesión nueva de Claude Code, pegar:
-"Leé docs/HANDOFF-SESION.md, docs/ARQUITECTURA.md y docs/superpowers/plans/2026-11-10-plan-mejora-angel-azul.md y seguí desde 'Qué falta'."
+"Leé AGENTS.md, docs/HANDOFF-SESION.md y docs/ARQUITECTURA.md y seguí desde 'Qué falta'."
 
-## Contexto en 5 líneas
-- Web de viajes estudiantiles. Repo `Render-audiovisual/el-angel-azul-web` (**público**: nunca commitear `.env`, claves ni datos de familias).
-- Node sin framework (`server.js`) + SPA `assets/js/app.js` (~9500 líneas, no leer entero) + Postgres en Supabase "Angel Azul base" (`gruwkiuswpnbzywcoftz`).
-- Producción: Hostinger con **deploy automático desde `main`**. Hacer push a `main` = publicar.
-- Objetivo actual: estabilizar la Ficha de Adhesión (12 consignas del cliente) antes de la carga real. Rediseño al final.
-- El dueño aprueba cada escritura en Supabase de producción y cada push a `main`.
+## Contexto
+- Web de viajes estudiantiles y turismo: sitio público, ficha de adhesión online, portal de pasajeros y panel de administración. Repo `Render-audiovisual/el-angel-azul-web` (**público**: nunca commitear `.env`, claves ni datos de familias).
+- Node sin framework (`server.js`) + SPA `assets/js/app.js` (~9.500 líneas, no leer entera: `grep -n` y rangos) + Postgres en Supabase.
+- Producción: Hostinger con **deploy automático desde `main`**. Mergear a `main` = publicar. El dueño aprueba cada merge y cada migración en Supabase.
+- Base de trabajo: `main`. Un paso = una rama = un PR hacia `main`, con el CI en verde (`npm run check` y los e2e).
 
-## Dónde está el trabajo
-- **Rama de trabajo: `integracion/abc`.** Tiene todo lo hecho, 113/113 tests. `main` está 18+ commits atrás y **no** se tocó (para no desplegar sin migraciones).
-- Ramas de origen (ya mergeadas en `integracion/abc`, se pueden borrar más adelante): `feat/ficha-estabilizacion`, `feat/colegios-admin`, `feat/storage-firma`, `feat/db-doble-envio`, `feat/frontend-pasajeros-a11y`.
+## Auditoría integral del 08/12/2026 (resumen)
+Se auditó `main` con ECC y se corrigió por olas. Informe, plan y reportes por especialidad en la carpeta de auditoría que guardó el dueño (`auditoria-2026-12-08`).
+- **Ola 1:** el servidor no se cae con URLs inválidas (JS-1), cookie de dispositivo en el login para que un ataque no bloquee al dueño (SEC-2), la base no tira el proceso y corta consultas colgadas (JS-2, DB-3), `npm run check` en verde sin `EAA_XLSX_PATH`, clave vieja fuera de los docs.
+- **Ola 2:** PDF de la ficha precargado, tests de las guardas de dinero, panel de finanzas (bajas, errores, búsqueda), usuarios con nombre propio (migraciones 0079 y 0080), blindaje de la base y de Caja (0081), permisos denegados por defecto y Caja que imputa solo con turno abierto.
+- **Ola 3:** URLs públicas reales con SEO por página, `robots.txt` y `sitemap.xml`, rosa `#c42774` y animaciones accesibles.
+- **Ola 4:** regla de fecha de cobro configurable (0082), correo y Storage con reintento y límite de tiempo, respuestas no JSON del servidor en el panel, Excel fuera de la carga inicial, portada de 5,4 a 2,4 MB.
+- **Ola 5:** limpieza de código muerto y de esta documentación.
 
-## Hecho
-- Ficha PAX y Tutor: validación compartida cliente/servidor, planes de pago, dirección, CUIL, PDF, Excel (28 columnas), correo Resend (apagado hasta configurar).
-- Pantalla Colegios en admin, Tutor en la pertenencia del pasajero.
-- Firma en Supabase Storage (bucket privado `fichas`, migración 0005; apagada sin `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`).
-- Seguridad: cookie mal formada sin 500, límite de login por usuario, `firma_bucket` correcto.
-- Plan de mejora Fase A (13/11):
-  - T1 migración 0006: índices únicos contra doble envío; error 23505 → 409.
-  - T2 una ficha pública no pisa nacimiento/teléfono de una persona ya cargada; edad calculada con fecha Argentina.
-  - T3 si la ficha falla, se borra la firma subida a Storage.
-  - T4 selector de grupo en Pasajeros (sin grupo: error, no guarda).
-  - T5 firma por teclado (nombre escrito → mismo PNG).
-  - T6 foco en la pantalla de éxito; errores fuera del `<label>` con `aria-describedby`.
+## Variables de entorno nuevas
+- `EAA_DEVICE_SECRET` (opcional): firma el «dispositivo conocido» del login. Sin ella, cada reinicio obliga a volver a entrar una vez para recuperarlo.
+- `PUBLIC_ORIGIN` (recomendada): dominio público para canonical, Open Graph y sitemap, por ejemplo `https://elangelazul.tur.ar`. Sin ella se usa el Host del pedido.
+- `EAA_USUARIO_<USUARIO>_PASSWORD`: una por persona con cuenta propia del panel (ver README).
+
+## Migraciones
+Hasta 0082. Se aplican a mano en el SQL editor de Supabase, siempre antes de mergear el código que las usa. 0079, 0080 y 0081 las aplicó el dueño el 08/12/2026. **0082 (regla de fecha de cobro) está pendiente**: hasta entonces los cobros usan «solo hoy» y no se puede cambiar la modalidad.
 
 ## Qué falta (en orden)
-1. **Consignas del cliente (12 puntos):** pegarlas en `docs/CONSIGNAS-CLIENTE.md`, cruzarlas con lo hecho (Task 8 del plan) y convertir las pendientes en tareas.
-2. **Deploy (con OK del dueño):** aplicar migraciones 0005 y 0006 en Supabase → merge `integracion/abc` a `main` → push → en Hostinger `EAA_POSTGRES_MIGRATION_ENABLED=true`. Las migraciones van junto con el deploy, no antes.
-3. **Carga real en Supabase:** colegios, viajes ("Bariloche 2027" exacto), grupos, contratos, planes. Todo registro con `legacy_id`. Hoy hay 0 contratos/planes/grupos: sin eso nadie puede enviar la ficha.
-4. **Correo:** `RESEND_API_KEY`, `EAA_EMAIL_FROM`, `EAA_EMAIL_COPIA` + DNS de `elangelazul.tur.ar`.
-5. **Endurecer:** IP real tras el proxy de Hostinger, admin sin pasajeros demo si falla la base, calle sin HTML, rotar `EAA_ADMIN_PASSWORD`/`EAA_AGENCIA_PASSWORD`, decidir `admin/colegios/index.html`.
-6. **Mejoras de tests sugeridas por revisores:** test HTTP real del borrado de firma en Storage; tests de frontend por comportamiento (hoy buscan texto en el código).
-7. Pendientes viejos sin priorizar: placeholder de Bariloche en Sheets, Sucursales en Home, rediseño.
+1. Aplicar 0082 en Supabase.
+2. Cargar en Hostinger las contraseñas personales (`EAA_USUARIO_*`), dar de alta las identidades desde Configuración → Usuarios y deshabilitar `agente1`–`agente5` y después `admin`. Faltan los perfiles de Sergio, Maira, Juliana y Maca, y el apellido de Manito.
+3. Fijar `PUBLIC_ORIGIN` y, si se quiere, `EAA_DEVICE_SECRET`; después probar el sitemap y el Rich Results Test de Google.
+4. Medir con `GET /api/admin/diagnostico-ip` cuántos proxies hay delante en Hostinger y fijar `EAA_PROXY_HOPS`.
+5. Imagen de 1200×630 para compartir, y confirmar el teléfono del JSON-LD.
+6. Backlog de la auditoría: fuente única del saldo (CR-5), paginación (DB-5, PERF-3, PERF-4), compresión (PERF-5), registro de la suspensión retroactiva al anular un cobro, y revisar los `.json()` sin `.catch` que quedan en módulos menores.
 
-## Arrancar en una máquina nueva (Mac)
+## Arrancar en una máquina nueva
 ```bash
 git clone https://github.com/Render-audiovisual/el-angel-azul-web.git
 cd el-angel-azul-web
-git checkout integracion/abc
 npm ci            # requiere Node >= 20
-npm test          # esperado: 113 pass, 0 fail
+npm run check
 ```
-- `.env` no está en el repo: pedirlo al dueño o copiarlo a mano (nunca por chat ni commit). Para tests no hace falta: usan PGlite en memoria.
-- Servidor local con base en memoria: los tests ya la levantan solos (`scripts/helpers/pglite-pool.js`). Para usar la app en el navegador hace falta un `DATABASE_URL` (local o Supabase).
-- Finales de línea: en Windows los archivos están en CRLF; en Mac quedan en LF. Git lo maneja solo; no convertir a mano.
+- `.env` no está en el repo: pedirlo al dueño o copiarlo a mano (nunca por chat ni commit). Los tests no lo necesitan: usan PGlite en memoria.
+- Servidor local con base en memoria: `npm run dev`.
 
 ## Reglas de trabajo
 - Un agente = una rama (o un worktree). Nunca `git add .`: agregar archivos por nombre.
-- Cada tarea: test que falla → arreglo → `npm run check` en verde → commit.
-- Si algo falla dos veces: Plan B de la tarea (está escrito en el plan) o marcarla bloqueada y seguir.
+- Cada tarea: test que falla, arreglo, `npm run check` en verde, commit.
+- Si cambia un JS o CSS que cargan los HTML, subir su `?v=` en todos los HTML que lo referencian (el CDN de Hostinger no revalida).
 - Respuestas al dueño: español, cortas.
