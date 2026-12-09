@@ -7,11 +7,13 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[char]));
   async function request(path, body) {
     let response;
+    const unconfirmed='No recibimos la confirmación. Conservamos tu selección: volvé a consultar antes de repetir el envío.';
     try { response=await fetch(path,{cache:'no-store',credentials:'same-origin',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}); }
-    catch (_) { throw Error('No recibimos la confirmación. Conservamos tu selección: volvé a consultar antes de repetir el envío.'); }
-    const data=await response.json();
+    catch (_) { throw Error(unconfirmed); }
+    const data=await response.json().catch(()=>null);
     if(response.status===401 && path.startsWith('/api/admin/'))window.dispatchEvent(new Event('eaa-admin-session-lost'));
-    if(!response.ok||!data.ok)throw Object.assign(Error(data.error||'No pudimos consultar los documentos.'),{status:response.status});
+    if(!data&&body)throw Object.assign(Error(unconfirmed),{status:response.status});
+    if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar los documentos.'),{status:response.status});
     return data;
   }
   async function mount(root,{mode='admin',type='pasajeros',id,onSessionLost=()=>{},canUpload=true,onUpdated=()=>{}}) {
@@ -30,7 +32,7 @@
       const url=portal||operational?`${path}/${encodeURIComponent(doc.id)}/archivo`:`/api/admin/documentos/${encodeURIComponent(doc.id)}/archivo`;
       try {
         const response=await fetch(url,{credentials:'same-origin',cache:'no-store'});
-        if(!response.ok){if(response.status===401&&!portal)window.dispatchEvent(new Event('eaa-admin-session-lost'));const result=await response.json();throw Object.assign(Error(result.error||'No pudimos descargar el archivo.'),{status:response.status});}
+        if(!response.ok){if(response.status===401&&!portal)window.dispatchEvent(new Event('eaa-admin-session-lost'));const result=await response.json().catch(()=>({}));throw Object.assign(Error(result.error||'No pudimos descargar el archivo.'),{status:response.status});}
         const blob=await response.blob(),object=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=object;anchor.download=doc.nombre_original;anchor.click();setTimeout(()=>URL.revokeObjectURL(object),1000);
       } catch(error){notice(root.querySelector('[data-document-notice]'),error);}
     };
