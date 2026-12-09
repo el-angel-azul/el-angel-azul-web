@@ -69,3 +69,71 @@ test("la recuperación recorre más de 25 fichas y usa una clave estable por fic
   assert.equal(resultados.get("25"), "error");
   assert.equal(resultados.get("27"), "enviado");
 });
+
+// Auditoría 08/12 (SF-4): el correo que salió no se marca «error» ni se reenvía
+// porque falle el registro de «enviado»; cada falla deja un log sin datos personales.
+function correoSimulado(t, { registrar }) {
+  const email = require("../lib/email");
+  const pdf = require("../lib/ficha-pdf");
+  const envios = [];
+  const estados = [];
+  const logs = [];
+  t.mock.method(db, "listFichaEmailsPendientes", async (_limit, after) => (after ? [] : [{ id: "ficha-sf4" }]));
+  t.mock.method(db, "listFichasAdmin", async (id) => (id === "ficha-sf4" ? [{ id }] : []));
+  t.mock.method(db, "setFichaEmailResultado", async (id, { estado }) => {
+    estados.push(estado);
+    await registrar(estado, estados.length);
+  });
+  t.mock.method(pdf, "generarPdfFicha", async () => Buffer.from("%PDF"));
+  t.mock.method(email, "correoConfigurado", () => true);
+  t.mock.method(email, "enviarCorreoFicha", async (_fila, _pdf, { idempotencyKey }) => { envios.push(idempotencyKey); });
+  t.mock.method(console, "error", (...args) => logs.push(JSON.stringify(args)));
+  return { envios, estados, logs };
+}
+const errorConDatos = () => Object.assign(new Error("conexión cortada responsable@example.invalid DNI 45111411"), { code: "ECONNRESET" });
+
+test("si el correo salió y falla registrar «enviado», se reintenta el registro sin reenviar", async (t) => {
+  const { recuperarCorreosPendientes } = require("../server").__test;
+  const sim = correoSimulado(t, { registrar: async (estado, n) => { if (n === 1) throw errorConDatos(); } });
+  await recuperarCorreosPendientes();
+  assert.deepEqual(sim.envios, ["ficha-ficha-sf4"]);
+  assert.deepEqual(sim.estados, ["enviado", "enviado"]);
+  assert.equal(sim.logs.length, 1);
+  assert.match(sim.logs[0], /ficha-sf4/);
+  assert.match(sim.logs[0], /ECONNRESET/);
+  assert.doesNotMatch(sim.logs.join(), /example\.invalid|45111411/);
+});
+
+test("si nunca se puede registrar «enviado», no se marca error ni se reenvía y queda logueado", async (t) => {
+  const { recuperarCorreosPendientes } = require("../server").__test;
+  const sim = correoSimulado(t, { registrar: async () => { throw errorConDatos(); } });
+  await recuperarCorreosPendientes();
+  assert.deepEqual(sim.envios, ["ficha-ficha-sf4"]);
+  assert.ok(sim.estados.length > 1 && sim.estados.length <= 3, "reintento acotado");
+  assert.ok(sim.estados.every((estado) => estado === "enviado"));
+  assert.match(sim.logs.at(-1), /enviado/);
+  assert.doesNotMatch(sim.logs.join(), /example\.invalid|45111411/);
+});
+
+test("si falla el envío y también el registro del error, ambos quedan logueados", async (t) => {
+  const { recuperarCorreosPendientes } = require("../server").__test;
+  const email = require("../lib/email");
+  const sim = correoSimulado(t, { registrar: async () => { throw errorConDatos(); } });
+  email.enviarCorreoFicha.mock.mockImplementation(async () => { throw errorConDatos(); });
+  await recuperarCorreosPendientes();
+  assert.deepEqual(sim.estados, ["error"]);
+  assert.equal(sim.logs.length, 2);
+  assert.match(sim.logs[1], /ficha-sf4/);
+  assert.doesNotMatch(sim.logs.join(), /example\.invalid|45111411/);
+});
+
+test("si la ficha ya no existe, se loguea sin registrar ni enviar", async (t) => {
+  const { recuperarCorreosPendientes } = require("../server").__test;
+  const sim = correoSimulado(t, { registrar: async () => {} });
+  db.listFichasAdmin.mock.mockImplementation(async () => []);
+  await recuperarCorreosPendientes();
+  assert.deepEqual(sim.envios, []);
+  assert.deepEqual(sim.estados, []);
+  assert.equal(sim.logs.length, 1);
+  assert.match(sim.logs[0], /ficha-sf4/);
+});

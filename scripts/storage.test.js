@@ -63,3 +63,20 @@ test("si la ficha no se guarda, el servidor borra la firma ya subida", () => {
   const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.match(server, /if \(firmaSubida\)[\s\S]{0,80}storage\.borrarFirma\(firmaSubida\)/);
 });
+
+// Auditoría 08/12 (JS-4/SF-6): Storage colgado no deja colgado el envío de la ficha.
+test("cada llamada a Storage lleva timeout y falla con error controlado si no responde", async () => {
+  const señales = [];
+  const colgado = (_url, { signal }) => {
+    señales.push(signal);
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  };
+  const opciones = { env, fetchImpl: colgado, timeoutMs: 20 };
+  const controlado = (e) => e.statusCode === 502 && /no respondió/.test(e.message);
+  await assert.rejects(storage.subirFirma(PNG, "abc", opciones), controlado);
+  await assert.rejects(storage.descargarFirma("firmas/abc.png", opciones), controlado);
+  await assert.rejects(storage.borrarFirma("firmas/abc.png", opciones), controlado);
+  assert.equal(señales.length, 3);
+  assert.ok(señales.every((s) => s instanceof AbortSignal && s.aborted));
+  assert.ok(storage.STORAGE_TIMEOUT_MS >= 15000 && storage.STORAGE_TIMEOUT_MS <= 30000);
+});

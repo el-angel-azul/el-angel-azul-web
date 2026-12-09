@@ -1223,18 +1223,41 @@ async function procesarCorreoFicha(id, idempotencyKey, { reenvio = false, signat
       return;
     }
     const [fila] = await db.listFichasAdmin(id,{includeFirmaMetadata:true});
-    if (!fila) return;
+    if (!fila) {
+      console.error("Correo de ficha sin enviar: la ficha no existe", id);
+      return;
+    }
     await conFirmaEmbebida(fila,signatureReader);
     const pdf = await fichaPdf.generarPdfFicha(fila);
     await email.enviarCorreoFicha(fila, pdf, idempotencyKey ? { idempotencyKey } : {});
-    await db.setFichaEmailResultado(id, { estado: "enviado", reenvio });
   } catch (error) {
-    console.error("Error al enviar el correo de la ficha:", safeErrorForLog(error));
+    console.error("Error al enviar el correo de la ficha:", id, safeErrorForLog(error));
     await db.setFichaEmailResultado(id, {
       estado: "error",
       reenvio,
       error: error.friendlyMessage || "No se pudo generar o enviar el correo."
-    }).catch(() => {});
+    }).catch((dbError) => console.error("No se pudo registrar el error del correo de la ficha:", id, safeErrorForLog(dbError)));
+    return;
+  }
+  await registrarCorreoEnviado(id, reenvio);
+}
+
+// Auditoría 08/12 (SF-4): el correo ya salió; si falla registrar «enviado» no
+// se marca «error» (el admin lo reenviaría duplicado). Reintento acotado y log.
+const REGISTRO_ENVIADO_ESPERAS_MS = [250, 1000];
+async function registrarCorreoEnviado(id, reenvio) {
+  for (let intento = 0; ; intento++) {
+    try {
+      await db.setFichaEmailResultado(id, { estado: "enviado", reenvio });
+      return;
+    } catch (error) {
+      const espera = REGISTRO_ENVIADO_ESPERAS_MS[intento];
+      console.error(espera === undefined
+        ? "Correo de ficha enviado pero no se pudo registrar «enviado»; queda pendiente sin reenviar:"
+        : "Correo de ficha enviado; reintentando registrar «enviado»:", id, safeErrorForLog(error));
+      if (espera === undefined) return;
+      await new Promise((resolve) => setTimeout(resolve, espera));
+    }
   }
 }
 
