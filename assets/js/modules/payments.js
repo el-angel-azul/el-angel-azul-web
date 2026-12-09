@@ -15,7 +15,8 @@
     const confirmados=cobros.filter(p=>p.estado==='confirmado');
     const centavos=confirmados.reduce((sum,p)=>sum+Number(p.monto_centavos||0),0);
     const account=passenger.cuenta;
-    const baja=account?.baja===true||String(passenger.estado||'').toLowerCase()==='baja';
+    // Solo una baja ejecutada (la cuenta la informa) muestra «Dado de baja»; el texto de una planilla no alcanza.
+    const baja=account?.baja===true;
     if(passenger.cuentaError&&!account)return {planPago:passenger.planNombre||passenger.planPago||'Sin plan asignado',cuotas:passenger.planCuotas||passenger.cuotas||'',valorViaje:null,pagado:centavos/100,saldo:null,sena:null,proximaCuota:'',estadoPago:baja?'Dado de baja':accountError,registros:confirmados.length};
     const valorViaje=account?Number(account.total_centavos)/100:passenger.valorViaje!==''&&passenger.valorViaje!=null?parseMoney(passenger.valorViaje):null;
     return {
@@ -26,7 +27,7 @@
       registros:confirmados.length
     };
   }
-  function installments(passenger = {}) {if(passenger.cuentaError&&!passenger.cuenta)return [];if(passenger.cuenta)return passenger.cuenta.cuotas.map(row=>({number:row.numero,date:row.vencimiento,amount:Number(row.monto_centavos)/100,status:{pagada:'Pagada',pendiente:'Pendiente',vencida:'Vencida',cancelada:'Cancelada'}[row.estado]}));return Array.isArray(passenger.cuotasDetalle)?passenger.cuotasDetalle:[];}
+  function installments(passenger = {}) {if(passenger.cuentaError&&!passenger.cuenta)return [];if(passenger.cuenta)return passenger.cuenta.cuotas.map(row=>({number:row.numero,date:row.vencimiento,amount:Number(row.monto_centavos)/100,status:{pagada:'Pagada',pendiente:'Pendiente',vencida:'Vencida',cancelada:'Cancelada por baja'}[row.estado]}));return Array.isArray(passenger.cuotasDetalle)?passenger.cuotasDetalle:[];}
   function installmentSummary(passenger = {}) {
     const rows=installments(passenger);
     if(!rows.length)return passenger.cuentaError&&!passenger.cuenta?accountError:'Cronograma pendiente';

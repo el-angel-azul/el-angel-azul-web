@@ -37,9 +37,9 @@ test('las cuentas confirmadas alimentan el saldo y las cuotas sin inventar un cr
 
 test('una cuenta dada de baja muestra cuotas canceladas y estado «Dado de baja», no «Al día»',()=>{
  const passenger={cuenta:{plan_nombre:'Plan',total_centavos:'10000',pagado_centavos:'4000',saldo_centavos:'0',baja:true,cuotas:[{numero:1,vencimiento:'2027-01-10',monto_centavos:'4000',estado:'pagada'},{numero:2,vencimiento:'2027-02-10',monto_centavos:'6000',estado:'cancelada'}]}};
- assert.deepEqual(payments.installments(passenger).map(row=>row.status),['Pagada','Cancelada']);
+ assert.deepEqual(payments.installments(passenger).map(row=>row.status),['Pagada','Cancelada por baja']);
  assert.equal(payments.paymentData(passenger).estadoPago,'Dado de baja');
- assert.equal(payments.paymentData({estado:'Baja',pago:'Al día'}).estadoPago,'Dado de baja');
+ assert.notEqual(payments.paymentData({estado:'Baja',pago:'Al día'}).estadoPago,'Dado de baja','sin baja ejecutada no se muestra la baja');
  assert.equal(payments.paymentData({cuenta:{...passenger.cuenta,baja:false}}).estadoPago,'Al día');
 });
 
