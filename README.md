@@ -35,6 +35,9 @@ NODE_ENV=production
 # Proxies de confianza delante del servidor (por defecto 1). Subir a 2 solo si el diagnóstico
 # /api/admin/diagnostico-ip muestra la IP de un proxy en vez de la del visitante.
 EAA_PROXY_HOPS=1
+# Dominio público para canonical, Open Graph y sitemap (por ejemplo https://elangelazul.tur.ar).
+# Sin esta variable se usa el Host del pedido, que detrás de un proxy puede no ser el público.
+PUBLIC_ORIGIN=
 # Secreto largo y aleatorio para firmar el "dispositivo conocido" del login: quien ya entró
 # desde ese navegador no queda bloqueado por un ataque de claves malas. Sin esta variable
 # funciona igual, pero cada reinicio obliga a volver a entrar una vez para recuperar el dispositivo.
