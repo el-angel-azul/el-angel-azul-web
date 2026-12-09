@@ -9,6 +9,10 @@ Object.assign(process.env, {
 const db = require('../lib/db');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
 const {seedStudentDemo} = require('./helpers/demo-estudiantil');
+const {todayInCordoba} = require('../lib/student-delinquency');
+// Los cobros por API llevan la fecha de hoy (regla de fecha de cobro por defecto, 0082).
+const dayFromToday = days => {const date=new Date(todayInCordoba()+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10);};
+const D0=dayFromToday(0),D1=dayFromToday(1),D2=dayFromToday(2);
 
 const {createAppServer} = require('../server');
 
@@ -51,13 +55,13 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const {rows:[openingAudit]}=await pool.query(`select count(*)::int as total from eventos_administrativos
       where entidad='caja' and accion='abrir' and entidad_id=$1`,[sessionId]);
     assert.equal(openingAudit.total,1);
-    const create = (id,medio,monto) => call('/api/admin/pagos',{id,pasajeroId:pax,fecha:'2027-07-10',monto,medio,concepto:'Pago ficticio Caja',cajaSesionId:sessionId});
+    const create = (id,medio,monto) => call('/api/admin/pagos',{id,pasajeroId:pax,fecha:D0,monto,medio,concepto:'Pago ficticio Caja',cajaSesionId:sessionId});
     const movement = randomUUID();
     assert.equal((await create(movement,'efectivo','50.01')).status,201);
     assert.equal((await create(movement,'efectivo','50.01')).status,200);
     const transferId = randomUUID();
     assert.equal((await create(transferId,'transferencia','70.90')).status,201);
-    const foreign = {id:randomUUID(),pasajeroId:pax,fecha:'2027-07-10',monto:'1.01',
+    const foreign = {id:randomUUID(),pasajeroId:pax,fecha:D0,monto:'1.01',
       medio:'efectivo',concepto:'Cobro ficticio en dólares',moneda:'USD',
       cajaSesionId:sessionId,cotizacion:'1000.50',cotizacionConfirmada:true};
     assert.equal((await call('/api/admin/pagos',{...foreign,cotizacionConfirmada:false})).status,400);
@@ -75,14 +79,14 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal(total,'113142');
     const packageId = (await pool.query("insert into viajes(categoria,destino,titulo,estado) values('turismo','Iguazú','Paquete de prueba','activo') returning id")).rows[0].id;
     const tourismPath = root+'/turismo';
-    const tourism = {id:randomUUID(),paqueteId:packageId,cliente:'Cliente López ficticio',tipo:'sena',fecha:'2027-07-10',monto:'20',medio:'efectivo',cajaSesionId:sessionId};
+    const tourism = {id:randomUUID(),paqueteId:packageId,cliente:'Cliente López ficticio',tipo:'sena',fecha:D0,monto:'20',medio:'efectivo',cajaSesionId:sessionId};
     const catalog = await (await call(tourismPath)).json();
     assert.ok(catalog.paquetes.some(row=>row.id===packageId));
     assert.equal((await call(tourismPath,tourism)).status,201);
     await pool.query("update viajes set titulo='Nombre posterior',estado='inactivo' where id=$1",[packageId]);
     assert.equal((await call(tourismPath,tourism)).status,200);
     assert.equal((await call(tourismPath,{...tourism,id:randomUUID()})).status,409);
-    const anonymous = {id:randomUUID(),paquete:'Paquete manual',tipo:'total',fecha:'2027-07-10',monto:'30',medio:'transferencia',cajaSesionId:sessionId};
+    const anonymous = {id:randomUUID(),paquete:'Paquete manual',tipo:'total',fecha:D0,monto:'30',medio:'transferencia',cajaSesionId:sessionId};
     assert.equal((await call(tourismPath,anonymous)).status,201);
     const tourismLedger = (await (await call(tourismPath)).json()).pagos;
     assert.equal(tourismLedger.length,2);
@@ -97,14 +101,14 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(tourismPath+'?tipo=cuota')).status,400);
     assert.equal((await call(tourismPath+'?desde=2027-02-30')).status,400);
     const summary=async suffix=>(await (await call(tourismPath+suffix)).json()).resumen;
-    const day='?desde=2027-07-10&hasta=2027-07-10';
+    const day=`?desde=${D0}&hasta=${D0}`;
     const totals=await summary(day);
     assert.deepEqual(totals,[
       {tipo:'sena',moneda:'ARS',cantidad:1,recibido_centavos:'2000'},
       {tipo:'total',moneda:'ARS',cantidad:1,recibido_centavos:'3000'}
     ]);
     assert.deepEqual(await summary(day+'&offset=1'),totals);
-    assert.deepEqual(await summary('?desde=2027-07-11'),[]);
+    assert.deepEqual(await summary(`?desde=${D1}`),[]);
     assert.deepEqual(await summary(day+'&estado=anulado'),[]);
     assert.equal((await call(tourismPath+'/'+tourism.id+'/comprobante.pdf')).status,200);
     assert.equal((await call('/api/admin/pagos/'+tourism.id+'/comprobante.pdf')).status,404);
@@ -113,7 +117,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const quota = (await pool.query('select id from cuotas_pasajeros limit 1')).rows[0];
     await assert.rejects(pool.query('insert into imputaciones_pagos(id,pago_id,cuota_id,monto_centavos,actor_username) values($1,$2,$3,1,$4)',[randomUUID(),tourism.id,quota.id,'admin']), error=>error.code==='23514');
     const bank = {pagoId:transferId,cuenta:'Cuenta ficticia 1',referencia:'MOV-FICTICIO-001',
-      moneda:'ARS',monto:'70.90',fechaAcreditacion:'2027-07-11'};
+      moneda:'ARS',monto:'70.90',fechaAcreditacion:D1};
     assert.equal((await call(root+'/conciliar',{...bank,monto:'70.91'})).status,409);
     assert.equal((await call(root+'/conciliar',{...bank,moneda:'USD'})).status,409);
     assert.equal((await call(root+'/conciliar',{...bank,pagoId:movement,monto:'50.01'})).status,404);
@@ -147,11 +151,11 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual((await filteredTransfers('anulada')).transferencias.map(row=>row.id),[anonymous.id]);
     assert.deepEqual((await filteredTransfers('pendiente')).transferencias,[]);
     assert.equal((await call(root+'/transferencias?estado=otro')).status,400);
-    const bankDay=await (await call(root+'/transferencias?desde=2027-07-11&hasta=2027-07-11')).json();
+    const bankDay=await (await call(root+`/transferencias?desde=${D1}&hasta=${D1}`)).json();
     assert.deepEqual(bankDay.resumen,byAccount);
-    assert.ok(bankDay.transferencias.every(row=>row.fecha_acreditacion==='2027-07-11'));
-    assert.deepEqual((await (await call(root+'/transferencias?hasta=2027-07-10')).json()).transferencias,[]);
-    assert.equal((await call(root+'/transferencias?desde=2027-07-12&hasta=2027-07-11')).status,400);
+    assert.ok(bankDay.transferencias.every(row=>row.fecha_acreditacion===D1));
+    assert.deepEqual((await (await call(root+`/transferencias?hasta=${D0}`)).json()).transferencias,[]);
+    assert.equal((await call(root+`/transferencias?desde=${D2}&hasta=${D1}`)).status,400);
 
     const searchedTransfers=(await (await call(root+'/transferencias?q=mov-ficticio-002')).json()).transferencias;
     assert.deepEqual(searchedTransfers.map(row=>[row.id,row.estado,row.referencia]),
@@ -358,7 +362,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await call(root+'/pasajeros?q=x',undefined,cashier)).status,400);
     const activeSession=(await current()).id;
     const collect=root+'/pasajeros/'+pax+'/cobrar';
-    const payment={id:randomUUID(),fecha:'2027-07-10',monto:'16.01',medio:'efectivo',concepto:'Cobro ficticio por operador'};
+    const payment={id:randomUUID(),fecha:D0,monto:'16.01',medio:'efectivo',concepto:'Cobro ficticio por operador'};
     assert.equal((await call(collect,payment,cashier)).status,400);
     const cashierPayment=await call(collect,{...payment,cajaSesionId:activeSession},cashier);
     assert.equal(cashierPayment.status,201,await cashierPayment.clone().text());

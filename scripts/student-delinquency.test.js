@@ -214,6 +214,13 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.deepEqual((await attention.passenger(pax[1])).rehabilitaciones,[]);
     await allocate(pax[1],await pay(pax[1],'2024-06-18'));
     assert.equal((await accounts.summary(pax[1])).mora.estado,'al_dia');
+    // CR-2: cobros fechados en 2024 e imputados hoy cambiaron suspensiones ya ocurridas; quedan en el historial
+    // aunque la observación automática esté apagada. La de pax[1] se levantó sin rehabilitación.
+    const retroactive=(await pool.query('select pasajero_id,estado from historial_estados_mora order by id')).rows;
+    assert.deepEqual(retroactive.filter(item=>item.pasajero_id===pax[0]).map(item=>item.estado),
+      ['suspendido','pendiente_rehabilitacion','suspendido','pendiente_rehabilitacion']);
+    assert.deepEqual(retroactive.filter(item=>item.pasajero_id===pax[1]).map(item=>item.estado),['suspendido','al_dia']);
+    await pool.query('delete from historial_estados_mora');
     await require('../lib/contract-information').save(contract.id,{revision:0,requisitos:['autorizacion'],avisos:[]},'admin');
     const missing = (await inspectDeparture()).find(row=>row.id===pax[1]);
     assert.deepEqual(missing.requisitos,[{tipo:'autorizacion',estado:'faltante'}]);

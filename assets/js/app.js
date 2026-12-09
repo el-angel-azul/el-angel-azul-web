@@ -3338,6 +3338,7 @@
               <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a>${view==="reglas"?'<a href="#/admin/pagos?vista=reglas-mora">Abrir reglas de mora por contrato</a>':""}</article>
             </div>
           </section>
+          ${view==="reglas"?'<section class="admin-turismo-panel admin-settings-data" data-payment-date-rule aria-live="polite"></section>':""}
           <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
             <h2>Cuentas y perfiles</h2>
             <div data-system-users aria-live="polite"><p>Consultando cuentas…</p></div>
@@ -3367,6 +3368,8 @@
           const card = target.closest("article");
           card?.parentElement.prepend(card);
         }
+        const dateRule=document.querySelector("[data-payment-date-rule]");
+        if (dateRule) void import("./modules/payment-date-rule.js?v=20261208-fecha-cobro").then(module=>module.mountPaymentDateRule(dateRule));
         const users=document.querySelector("[data-system-users]");
         const refresh=system.querySelector("[data-system-refresh]");
         const update=()=>loadAdminSystemStatus(system,counts,users,refresh);
@@ -3466,7 +3469,7 @@
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261208-permisos-deny");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261208-fecha-cobro");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
