@@ -58,17 +58,21 @@
   }
   function revealOnFocus(el, tween) { el.addEventListener("focusin", () => tween.progress(1)); }
 
-  // Fotos del hero: cambia sola cada pocos segundos (se detiene si la persona usa las flechas o tras unas vueltas),
+  // Fotos del hero: cambia sola cada pocos segundos (se detiene si la persona usa las flechas, la pausa o tras unas vueltas),
   // con contador, barra de progreso y descripción. Funciona también con "reducir movimiento" (sin avance automático).
+  // Sin el panel de controles a la vista (celular) no hay cómo pausar, así que tampoco avanza sola (WCAG 2.2.2).
+  const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   function initHero(root) {
     const slides = [...root.querySelectorAll("[data-hero-slide]")];
     if (slides.length < 2) return;
     const bar = root.querySelector("[data-hero-bar]");
     const count = root.querySelector("[data-hero-count]");
     const caption = root.querySelector("[data-hero-caption]");
+    const panel = root.querySelector(".eaa-hero-panel");
     const DURATION = 5500;
     const MAX_AUTO = slides.length * 2;
-    let index = 0, autoplay = !reduced(), steps = 0, animation = null, timer = null;
+    let index = 0, autoplay = !reduced() && Boolean(panel?.offsetParent), steps = 0, animation = null, timer = null, pause = null;
     const show = (next) => {
       slides[index].classList.remove("is-active");
       index = (next + slides.length) % slides.length;
@@ -80,11 +84,23 @@
     function schedule() {
       clearTimeout(timer);
       if (animation) animation.cancel();
-      if (!autoplay || steps >= MAX_AUTO) { if (bar) bar.style.transform = "scaleX(0)"; return; }
+      if (steps >= MAX_AUTO) autoplay = false;
+      if (pause) { pause.setAttribute("aria-pressed", String(!autoplay)); pause.innerHTML = autoplay ? PAUSE_ICON : PLAY_ICON; }
+      if (!autoplay) { if (bar) bar.style.transform = "scaleX(0)"; return; }
       if (bar && bar.animate) animation = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: DURATION, easing: "linear", fill: "forwards" });
       timer = setTimeout(() => { steps += 1; show(index + 1); }, DURATION);
     }
     const stopAuto = () => { autoplay = false; schedule(); };
+    const controls = root.querySelector(".eaa-hero-controls");
+    if (autoplay && controls) {
+      // Botón de alternancia con nombre fijo: aria-pressed="true" = fotos en pausa.
+      pause = document.createElement("button");
+      pause.type = "button";
+      pause.dataset.heroPause = "";
+      pause.setAttribute("aria-label", "Pausar fotos");
+      pause.addEventListener("click", () => { if (autoplay) { stopAuto(); return; } autoplay = true; steps = 0; schedule(); });
+      controls.querySelector("[data-hero-next]")?.after(pause);
+    }
     root.querySelector("[data-hero-prev]")?.addEventListener("click", () => { stopAuto(); show(index - 1); });
     root.querySelector("[data-hero-next]")?.addEventListener("click", () => { stopAuto(); show(index + 1); });
     const onVisibility = () => { if (document.hidden) { clearTimeout(timer); animation?.pause(); } else if (autoplay) schedule(); };
@@ -121,8 +137,12 @@
   function initScrubText(root) {
     root.querySelectorAll("[data-scrub-words]").forEach((el) => {
       const words = el.textContent.trim().split(/\s+/);
-      el.setAttribute("aria-label", words.join(" "));
       el.textContent = "";
+      // El lector lee este texto oculto (aria-label en un <p> se ignora); las palabras animadas quedan aria-hidden.
+      const whole = document.createElement("span");
+      whole.className = "visually-hidden";
+      whole.textContent = words.join(" ");
+      el.appendChild(whole);
       const spans = words.map((word, i) => {
         const span = document.createElement("span");
         span.className = "eaa-sw";
