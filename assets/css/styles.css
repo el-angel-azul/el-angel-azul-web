@@ -1153,9 +1153,9 @@
       }
 
       /* Palabra individual para el revelado "fade-in-blur" (GSAP, ver
-         fadeInBlurWords en app.js): usado tanto en el H1 del hero como en los
+         modules/home-motion.js): usado tanto en el H1 del hero como en los
          H2 de sección envueltos en [data-reveal]. Sin JS/reduced-motion todo
-         queda visible de entrada - splitWords() nunca esconde nada por CSS. */
+         queda visible de entrada - el JS nunca esconde nada por CSS. */
       .reveal-word {
         display: inline-block;
         will-change: filter, transform, opacity;

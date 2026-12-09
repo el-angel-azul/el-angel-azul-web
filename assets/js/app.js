@@ -396,198 +396,6 @@
         }
       }
 
-      // Parte un título en palabras (cada una envuelta en su propio span) para
-      // animarlas de a una - revelado "fade-in-blur" tipo editorial en vez de
-      // opacity plana sobre todo el bloque. Preserva el tramo acentuado
-      // (.ht-accent) del hero. Idempotente - no vuelve a partir si ya se hizo.
-      function splitWords(titleEl) {
-        if (!titleEl || titleEl.dataset.split === "true") return [];
-        const frag = document.createDocumentFragment();
-        const words = [];
-        const makeWord = (word, accent) => {
-          const span = document.createElement("span");
-          span.className = "reveal-word" + (accent ? " is-accent" : "");
-          span.textContent = word;
-          words.push(span);
-          return span;
-        };
-        const pushText = (text, accent) => {
-          text.split(/(\s+)/).forEach((part) => {
-            if (part === "") return;
-            if (/^\s+$/.test(part)) frag.appendChild(document.createTextNode(" "));
-            else frag.appendChild(makeWord(part, accent));
-          });
-        };
-        [...titleEl.childNodes].forEach((node) => {
-          if (node.nodeType === Node.TEXT_NODE) pushText(node.textContent, false);
-          else if (node.nodeType === Node.ELEMENT_NODE) pushText(node.textContent, node.classList.contains("ht-accent"));
-        });
-        titleEl.innerHTML = "";
-        titleEl.appendChild(frag);
-        titleEl.dataset.split = "true";
-        return words;
-      }
-
-      // Revelado "fade-in-blur" palabra por palabra (referencia: text-reveal de
-      // cnippet.dev/21st.dev): cada palabra pasa de desenfocada+transparente a
-      // nítida+opaca, con un stagger corto. Devuelve el tween para poder
-      // encadenarlo en una timeline o dispararlo por ScrollTrigger.
-      function fadeInBlurWords(words, vars = {}) {
-        return gsap.from(words, {
-          autoAlpha: 0,
-          filter: "blur(10px)",
-          y: 10,
-          duration: 0.7,
-          stagger: 0.05,
-          ease: "power2.out",
-          ...vars
-        });
-      }
-
-      function bindHomeAnimations() {
-        if (typeof gsap === "undefined") return;
-        killHomeAnimations();
-        // "Reducir movimiento" ya NO apaga el reveal de texto por completo -
-        // antes lo hacía (return acá mismo) y eso deja el título/las secciones
-        // sin ninguna animación para cualquiera que tenga esa preferencia del
-        // sistema activada (muy común sin que el usuario lo haya elegido a
-        // propósito). Ahora corre una versión mínima: fade simple, sin blur,
-        // sin desplazamiento, mucho más corta - sigue siendo respetuosa con
-        // la preferencia de accesibilidad, pero el texto SÍ hace una
-        // transición visible en vez de aparecer estático de golpe. Lo que sí
-        // se sigue salteando del todo bajo reducir-movimiento: el zoom
-        // continuo del carrusel, el parallax de scroll y Lenis (scroll suave)
-        // - esos son movimiento continuo/vestibular, no revelado de texto.
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (typeof ScrollTrigger !== "undefined") gsap.registerPlugin(ScrollTrigger);
-
-        const heroCarousel = document.querySelector(".hero-clean-carousel");
-        const heroKicker = document.querySelector(".hero-clean-kicker");
-        const heroTitle = document.querySelector("[data-hero-title]");
-        const heroSubtitle = document.querySelector(".hero-clean-subtitle");
-        const heroActions = document.querySelector(".hero-clean-actions");
-        const heroBenefits = document.querySelectorAll(".hero-clean-benefit");
-
-        // Entrada del hero: kicker aparece, las palabras del título entran con
-        // fade-in-blur (de desenfocadas+transparentes a nítidas, en cascada),
-        // y detrás entran subtítulo, CTAs y beneficios. Bajo reducir-movimiento
-        // se corre la misma secuencia pero sin blur/desplazamiento y bien corta.
-        if (heroTitle) {
-          const words = splitWords(heroTitle);
-          const heroIntro = gsap.timeline({ defaults: { ease: "power3.out" } });
-          if (reduceMotion) {
-            heroIntro
-              .from(heroKicker, { autoAlpha: 0, duration: 0.25 })
-              .from(words, { autoAlpha: 0, duration: 0.35, stagger: 0.015 }, "-=0.1")
-              .from(heroSubtitle, { autoAlpha: 0, duration: 0.25 }, "-=0.2")
-              .from(heroActions ? heroActions.children : [], { autoAlpha: 0, duration: 0.25, stagger: 0.04 }, "-=0.15")
-              .from(heroBenefits, { autoAlpha: 0, duration: 0.25, stagger: 0.03 }, "-=0.15");
-          } else {
-            heroIntro
-              .from(heroKicker, { autoAlpha: 0, y: 16, duration: 0.5 })
-              .add(fadeInBlurWords(words, { duration: 0.9, stagger: 0.07 }), "-=0.15")
-              .from(heroSubtitle, { autoAlpha: 0, y: 18, duration: 0.6 }, "-=0.6")
-              .from(heroActions ? heroActions.children : [], { autoAlpha: 0, y: 16, duration: 0.5, stagger: 0.08 }, "-=0.4")
-              .from(heroBenefits, { autoAlpha: 0, y: 12, duration: 0.45, stagger: 0.06 }, "-=0.35");
-          }
-          // Anti "título en blanco": el revelado esconde las palabras (blur +
-          // opacity 0) y las muestra al reproducirse. Si el ticker de GSAP está
-          // pausado (pestaña en segundo plano, renderers/headless que capturan
-          // sin rAF), el timeline no avanza y el título quedaría oculto.
-          // setTimeout SÍ dispara en ese caso: si a los 1.4s no arrancó,
-          // forzamos el estado final (progress(1) renderiza sincrónicamente).
-          setTimeout(() => { if (heroIntro.progress() < 1) heroIntro.progress(1); }, 1400);
-        }
-
-        // Zoom cinematográfico lento y continuo sobre el carrusel de fotos:
-        // movimiento continuo/de fondo, no revelado de texto - se saltea del
-        // todo bajo reducir-movimiento (es justo el tipo de motion que esa
-        // preferencia pide evitar).
-        if (heroCarousel && !reduceMotion) {
-          homeHeroZoomTween = gsap.to(heroCarousel, {
-            scale: 1.08,
-            duration: 16,
-            ease: "none",
-            repeat: -1,
-            yoyo: true,
-            transformOrigin: "center center"
-          });
-        }
-
-        if (typeof ScrollTrigger === "undefined") return;
-
-        // Parallax sutil (scroll-linked, continuo): mismo criterio que el
-        // zoom, se saltea con reducir-movimiento.
-        if (heroCarousel && !reduceMotion) {
-          const parallax = gsap.to(heroCarousel, {
-            yPercent: 12,
-            ease: "none",
-            scrollTrigger: { trigger: ".hero-clean", start: "top top", end: "bottom top", scrub: true }
-          });
-          if (parallax.scrollTrigger) homeScrollTriggers.push(parallax.scrollTrigger);
-        }
-
-        // Anti "contenido en blanco": mismo resguardo que el hero. Si al
-        // entrar en viewport el ticker de GSAP está pausado (pestaña oculta,
-        // renderers/headless sin rAF), la animación queda parada en su estado
-        // inicial (oculto). Si a los 1.2s de haber entrado no avanzó, se
-        // fuerza el estado final - no depende del rAF.
-        const armAntiBlankFallback = (animation) => {
-          setTimeout(() => { if (animation.progress() < 1) animation.progress(1); }, 1200);
-        };
-
-        // Reveal sutil al hacer scroll: cada bloque marcado con [data-reveal]
-        // hace un fade-up cuando entra en viewport (bajo reducir-movimiento,
-        // la misma secuencia pero corta y sin desplazamiento/blur - nunca se
-        // saltea del todo, es revelado de texto/contenido, no motion continuo).
-        // El default (sin JS) los deja visibles, así que nunca queda
-        // contenido escondido. Si el bloque tiene un título (h1/h2), ese
-        // título se revela palabra por palabra en fade-in-blur y el resto del
-        // bloque (kicker, texto) hace el fade-up de siempre alrededor.
-        gsap.utils.toArray("[data-reveal]").forEach((el) => {
-          const heading = el.querySelector(":scope > h1, :scope > h2");
-          const blockVars = reduceMotion
-            ? { autoAlpha: 0, duration: 0.3, stagger: 0.03 }
-            : { autoAlpha: 0, y: 20, duration: 0.55, stagger: 0.06 };
-          if (!heading) {
-            const tween = gsap.from(el, {
-              autoAlpha: 0,
-              y: reduceMotion ? 0 : 26,
-              duration: reduceMotion ? 0.3 : 0.65,
-              ease: "power2.out",
-              scrollTrigger: { trigger: el, start: "top 86%", toggleActions: "play none none reverse", onEnter: () => armAntiBlankFallback(tween) }
-            });
-            if (tween.scrollTrigger) homeScrollTriggers.push(tween.scrollTrigger);
-            return;
-          }
-          const words = splitWords(heading);
-          const before = [...el.children].filter((child) => child !== heading && child.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING);
-          const after = [...el.children].filter((child) => child !== heading && !before.includes(child));
-          const tl = gsap.timeline({
-            defaults: { ease: "power2.out" },
-            scrollTrigger: { trigger: el, start: "top 86%", toggleActions: "play none none reverse", onEnter: () => armAntiBlankFallback(tl) }
-          });
-          if (before.length) tl.from(before, blockVars);
-          tl.add(fadeInBlurWords(words, reduceMotion
-            ? { duration: 0.35, stagger: 0.015, filter: "blur(0px)", y: 0 }
-            : { duration: 0.7, stagger: 0.045 }), before.length ? "-=0.3" : 0);
-          if (after.length) tl.from(after, blockVars, "-=0.25");
-          if (tl.scrollTrigger) homeScrollTriggers.push(tl.scrollTrigger);
-        });
-      }
-
-      const turismoIntentionFilters = [
-        ["todos", "Todos"],
-        ["playa", "Playa"],
-        ["nieve", "Nieve"],
-        ["familiar", "Familiar"],
-        ["pareja", "Pareja"],
-        ["grupo", "Grupo"],
-        ["escapada", "Escapada"],
-        ["nacional", "Nacional"],
-        ["internacional", "Internacional"]
-      ];
-
       const TURISMO_PUBLIC_JSON_URL = "assets/data/turismo-paquetes.json";
       const ADMIN_TURISMO_PREVIEW_MODE_KEY = "angelAzulTurismoPublicPreviewModeV1";
       let turismoPublicPackagesCache = null;
@@ -1212,7 +1020,6 @@
       }
 
       const ADMIN_TURISMO_STORAGE_KEY = "angelAzulAdminTurismoTripsV2";
-      const ADMIN_TURISMO_PUBLISHED_KEY = "angelAzulAdminTurismoPublishedV1";
 
       const adminTurismoCategories = [
         ["playa", "Playa"],
@@ -1294,11 +1101,6 @@
         } catch (error) {
           return [];
         }
-      }
-
-      function saveAdminTurismoTrips() {
-        localStorage.setItem(ADMIN_TURISMO_STORAGE_KEY, JSON.stringify(adminTurismoTrips.map(normalizeAdminTurismoTrip), null, 2));
-        if (!googleSheetsHydrating) queueGoogleSheetsWrite(["TURISMO"]);
       }
 
       // Guardado explícito con feedback directo para el operador.
@@ -1433,41 +1235,6 @@
         });
       }
 
-      function loadAdminTurismoPublishedMap() {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(ADMIN_TURISMO_PUBLISHED_KEY) || "{}");
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (error) {
-          return {};
-        }
-      }
-
-      function saveAdminTurismoPublishedMap(map) {
-        localStorage.setItem(ADMIN_TURISMO_PUBLISHED_KEY, JSON.stringify(map, null, 2));
-      }
-
-      function adminTurismoTripSignature(trip) {
-        const normalized = normalizeAdminTurismoTrip(trip);
-        return JSON.stringify({
-          slug: normalized.slug,
-          destino: normalized.destino,
-          titulo: normalized.titulo,
-          duracion: normalized.duracion,
-          temporada: normalized.temporada,
-          precioDesde: normalized.precioDesde,
-          moneda: normalized.moneda,
-          categorias: normalized.categorias,
-          descripcionCorta: normalized.descripcionCorta,
-          descripcionLarga: normalized.descripcionLarga,
-          incluye: normalized.incluye,
-          noIncluye: normalized.noIncluye,
-          fotos: normalized.fotos,
-          estado: normalized.estado,
-          destacado: normalized.destacado,
-          orden: normalized.orden
-        });
-      }
-
       function adminTurismoSlug(value = "") {
         return value
           .toLowerCase()
@@ -1577,17 +1344,6 @@
           destacado: Boolean(trip.destacado),
           orden: trip.orden === "" || trip.orden === null || Number.isNaN(Number(trip.orden)) ? 999 : Number(trip.orden)
         };
-      }
-
-      function uniqueAdminTurismoSlug(baseSlug, currentId) {
-        const used = new Set(adminTurismoTrips.filter((trip) => trip.id !== currentId).map((trip) => trip.slug));
-        let slug = baseSlug || "viaje-demo";
-        let index = 2;
-        while (used.has(slug)) {
-          slug = `${baseSlug}-${index}`;
-          index += 1;
-        }
-        return slug;
       }
 
       function adminTurismoPublicationChecklist(trip) {
@@ -5026,23 +4782,6 @@ ${renderTutorReviewForm(tutor)}
         return rows.length ? `${rows.filter(row => row.status === "Pagada").length}/${rows.length} pagadas` : adminCuentasFailed ? "No se pudo consultar la cuenta" : "Cronograma pendiente";
       }
 
-      function renderInstallmentCells(passenger) {
-        const installments = passengerInstallments(passenger);
-        const firstUnpaidIndex = installments.findIndex((installment) => installment.status !== "Pagada" && installment.status !== "Cancelada");
-        const startIndex = Math.max(0, firstUnpaidIndex === -1 ? installments.length - 4 : firstUnpaidIndex - 1);
-        const visibleInstallments = installments.slice(startIndex, startIndex + 4);
-        const hiddenCount = installments.length - visibleInstallments.length;
-        const cells = visibleInstallments.map((installment) => `
-          <span class="admin-installment-pill ${adminStatusClass(installment.status)}">
-            C${installment.number}: ${escapeHtml(installment.status)}
-          </span>
-        `).join("");
-        return `
-          ${cells || '<span class="admin-installment-pill is-neutral">Cronograma pendiente</span>'}
-          ${hiddenCount > 0 ? `<span class="admin-installment-pill is-neutral">+${hiddenCount} cuotas en detalle</span>` : ""}
-        `;
-      }
-
       function passengerPaymentHistory(passenger, index = adminPaymentIndex()) {
         return window.ElAngelAzulPayments.paymentHistory({ ...passenger, cobros: index.pagos.get(passengerPaymentKey(passenger, index.groups.get(passenger))) || [] });
       }
@@ -5710,17 +5449,6 @@ ${renderTutorReviewForm(tutor)}
         const colegioGroups = viajeGroups.filter((group) => group.colegio === adminPasajerosColegio);
         if (!colegioGroups.some((group) => group.id === adminPasajerosGrupoId)) adminPasajerosGrupoId = colegioGroups[0]?.id || "";
         const selectedGroup = colegioGroups.find((group) => group.id === adminPasajerosGrupoId) || colegioGroups[0] || adminPasajerosDemo[0];
-        const contextPassengers = selectedGroup?.pasajeros || [];
-        const contextPaymentIndex = adminPaymentIndex();
-        const contextPaymentSummary = contextPassengers.reduce((summary, passenger) => {
-          const payment = passengerPaymentData(passenger, contextPaymentIndex);
-          if (payment.estadoPago === "Al día") summary.alDia += 1;
-          // Una baja no debe nada y una cuenta sin consultar no se cuenta como deuda.
-          else if (!["Dado de baja", "No se pudo consultar la cuenta"].includes(payment.estadoPago)) summary.pagoPendiente += 1;
-          if (passenger.documentacion !== "Completa") summary.documentacionPendiente += 1;
-          return summary;
-        }, { alDia: 0, pagoPendiente: 0, documentacionPendiente: 0 });
-
         const allRows = adminPasajerosRows();
         const filteredRows = adminPasajerosFilteredRows();
         const dashboardSummary = window.ElAngelAzulPassengers.dashboardSummary(allRows);
@@ -5737,9 +5465,6 @@ ${renderTutorReviewForm(tutor)}
         ]).filter(Boolean))];
 
         const passengerRows = renderAdminPasajerosTableRows(filteredRows);
-        const contextLabel = selectedGroup
-          ? `${selectedGroup.nivel} · ${selectedGroup.viaje} · ${selectedGroup.colegio} · ${selectedGroup.curso} ${selectedGroup.division}`
-          : "Sin contexto seleccionado";
         const manualContractOptions = selectedGroup ? adminContratoOptionsForGroup(selectedGroup.id) : [];
         const formHtml = adminPasajerosShowForm ? `
           <section class="admin-turismo-panel admin-pasajeros-form-panel">
