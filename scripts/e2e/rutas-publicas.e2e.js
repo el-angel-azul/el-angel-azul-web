@@ -72,6 +72,23 @@ const focused=page=>page.evaluate(()=>({tag:document.activeElement?.tagName,text
   await panel.goto(base+'/admin/#/admin/turismo');await panel.locator('h1',{hasText:'Turismo web'}).waitFor();assert.equal(new URL(panel.url()).hash,'#/admin/turismo');
   await panel.close();
  });
+ await caso('La portada no pide los módulos ni los estilos del panel ni Swiper; la ficha los carga al entrar',async()=>{
+  const page=await publicContext.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
+  const pedidos=[];page.on('request',request=>pedidos.push(request.url()));
+  const delPanel=url=>/assets\/js\/modules\/(?!persistence|groups|home-motion)|assets\/css\/(admin-workspace|medical-record|tablas-responsivas|adhesion)\.css/.test(url);
+  await page.goto(base+'/');await page.locator('[data-hero-title]').waitFor();await page.waitForLoadState('networkidle');
+  assert.deepEqual(pedidos.filter(delPanel),[]);
+  assert.deepEqual(pedidos.filter(url=>/swiper/i.test(url)),[]);
+  assert.ok(pedidos.some(url=>/assets\/js\/modules\/home-motion\.js/.test(url)));
+  assert.match(pedidos.find(url=>url.includes('Material+Symbols'))||'',/&icon_names=chat,event_available,flight_takeoff,payments,support_agent&/);
+  const hero=page.locator('[data-hero-slide] img').first();
+  assert.match(await hero.getAttribute('srcset'),/-800\.webp 800w, .*\.webp 1600w, .*-hero\.webp 2000w$/);
+  assert.ok(await hero.getAttribute('sizes'));
+  await page.goto(base+'/#/inscripcion');await page.locator('h1',{hasText:'Ficha de adhesión'}).waitFor();
+  assert.ok(pedidos.some(url=>/assets\/js\/modules\/ficha-validation\.js/.test(url)));
+  assert.ok(pedidos.some(url=>/assets\/css\/adhesion\.css/.test(url)));
+  await page.close();
+ });
  await caso('Sin errores de página',async()=>assert.deepEqual(errors,[]));
  await browser.close();if(server?.listening)await new Promise(r=>server.close(r));await pool.close();
  const failed=results.filter(r=>r[0]!=='ok');console.log(`${results.length-failed.length}/${results.length} casos aprobados.`);if(failed.length)process.exitCode=1;
