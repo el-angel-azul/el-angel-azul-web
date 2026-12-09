@@ -396,18 +396,6 @@
         }
       }
 
-      const turismoIntentionFilters = [
-        ["todos", "Todos"],
-        ["playa", "Playa"],
-        ["nieve", "Nieve"],
-        ["familiar", "Familiar"],
-        ["pareja", "Pareja"],
-        ["grupo", "Grupo"],
-        ["escapada", "Escapada"],
-        ["nacional", "Nacional"],
-        ["internacional", "Internacional"]
-      ];
-
       const TURISMO_PUBLIC_JSON_URL = "assets/data/turismo-paquetes.json";
       const ADMIN_TURISMO_PREVIEW_MODE_KEY = "angelAzulTurismoPublicPreviewModeV1";
       let turismoPublicPackagesCache = null;
