@@ -69,7 +69,9 @@ test("cada llamada a Storage lleva timeout y falla con error controlado si no re
   const señales = [];
   const colgado = (_url, { signal }) => {
     señales.push(signal);
-    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    // El temporizador de AbortSignal.timeout no mantiene vivo el proceso: este sí, hasta el abort.
+    const vivo = setTimeout(() => {}, 60000);
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => { clearTimeout(vivo); reject(signal.reason); }));
   };
   const opciones = { env, fetchImpl: colgado, timeoutMs: 20 };
   const controlado = (e) => e.statusCode === 502 && /no respondió/.test(e.message);
