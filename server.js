@@ -24,6 +24,7 @@ const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
 const catalogMedia = require("./lib/catalog-media");
+const seoPublico = require("./lib/seo-publico");
 
 const PORT = Number(process.env.PORT || 8080);
 const ROOT = __dirname;
@@ -1086,7 +1087,12 @@ function staticFile(req, res, url) {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
-    ".webp": "image/webp"
+    ".webp": "image/webp",
+    ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".ico": "image/x-icon"
   };
   // CSS y JS se revalidan con ETag: el navegador pregunta en cada visita pero recibe 304 sin cuerpo si no cambiaron,
   // así un deploy nuevo se ve enseguida sin volver a bajar ~400 KB. HTML y JSON siguen sin guardarse.
@@ -1121,6 +1127,36 @@ function staticFile(req, res, url) {
     res.destroy();
   });
   stream.pipe(res);
+}
+
+// URLs públicas reales (SEO-1): index.html con el <head> de cada ruta. Un slug
+// sin paquete publicado da 404 con el HTML del sitio para que la SPA muestre su página.
+async function publicPage(req, res, url) {
+  const base = seoPublico.origin(req.headers.host, isHttpsRequest(req));
+  let packages = [];
+  if (seoPublico.slugOf(url.pathname)) {
+    try { packages = await catalog.list(); } catch (error) {
+      console.error("No se pudo leer el catálogo para la página pública", safeErrorForLog(error));
+      packages = null;
+    }
+  }
+  const meta = seoPublico.page(url.pathname, base, packages);
+  const body = seoPublico.html(await fs.promises.readFile(path.join(ROOT, "index.html"), "utf8"), meta);
+  res.writeHead(meta.status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache, no-store, must-revalidate", ...securityHeaders(req) });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
+
+async function seoFile(req, res, url) {
+  const base = seoPublico.origin(req.headers.host, isHttpsRequest(req));
+  let body;
+  if (url.pathname === "/robots.txt") body = seoPublico.robots(base);
+  else {
+    let packages = [];
+    try { packages = await catalog.list(); } catch (error) { console.error("No se pudo leer el catálogo para el sitemap", safeErrorForLog(error)); }
+    body = seoPublico.sitemap(base, packages);
+  }
+  res.writeHead(200, { "Content-Type": url.pathname === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8", "Cache-Control": "no-cache", ...securityHeaders(req) });
+  res.end(req.method === "HEAD" ? undefined : body);
 }
 
 // Auditoría 23/07: loginAttempts/fichaSubmitAttempts/apiAttempts solo se
@@ -2463,6 +2499,8 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res,signatureReader);
       if (url.pathname === "/api/public/fichas-tutor" && req.method === "POST") return await handlePublicFichaTutor(req, res);
       if (url.pathname === "/api/google-sheets") return await handleSheets(req, res, url);
+      if (["GET", "HEAD"].includes(req.method) && ["/robots.txt", "/sitemap.xml"].includes(url.pathname)) return await seoFile(req, res, url);
+      if (["GET", "HEAD"].includes(req.method) && seoPublico.isPublicRoute(url.pathname)) return await publicPage(req, res, url);
       return staticFile(req, res, url);
     } catch (error) {
       const status = Number(error.statusCode || 500);

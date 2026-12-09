@@ -21,9 +21,34 @@
         return "/admin";
       }
 
+      // URLs públicas reales (SEO-1): estas secciones viven en la ruta sin #. El panel,
+      // el portal de pasajeros y la ficha de adhesión siguen con #/.
+      const PUBLIC_PAGE_PATTERN = /^\/(?:turismo(?:\/[^/]+)?|estudiantil(?:\/(?:primaria-carlos-paz|secundaria-bariloche|secundaria-carlos-paz))?|nosotros|contacto)?$/;
+      const PUBLIC_PAGE_TITLES = {
+        "/": "El Ángel Azul · Viajes estudiantiles y turismo en Corrientes",
+        "/turismo": "Turismo · El Ángel Azul",
+        "/estudiantil": "Viajes estudiantiles · El Ángel Azul",
+        "/nosotros": "Nosotros · El Ángel Azul",
+        "/contacto": "Contacto · El Ángel Azul"
+      };
+      function publicPathname() {
+        const pathname = location.pathname.replace(/\/+$/, "") || "/";
+        return PUBLIC_PAGE_PATTERN.test(pathname) ? pathname : "";
+      }
+
+      // Un enlace viejo #/turismo... en la entrada pública pasa a /turismo... sin recargar.
+      function publicUrlFromHash() {
+        if (!publicPathname()) return "";
+        const [route, ...query] = location.hash.replace("#", "").split("?");
+        const pathname = route.replace(/(.)\/+$/, "$1");
+        if (!route.startsWith("/") || !PUBLIC_PAGE_PATTERN.test(pathname)) return "";
+        return pathname + (query.length ? `?${query.join("?")}` : "");
+      }
+
       function currentPath() {
         const hashPath = location.hash.replace("#", "");
         if (hashPath) return hashPath.split("?")[0];
+        if (publicPathname()) return publicPathname();
         if (location.pathname.replace(/\/+$/, "").includes("/admin")) return adminPathFromLocation();
         if (isAdminEntry()) return adminPathFromLocation();
         return "/";
@@ -31,6 +56,7 @@
 
       function currentHashParams() {
         const hashPath = location.hash.replace("#", "");
+        if (!hashPath && publicPathname()) return new URLSearchParams(location.search);
         const query = hashPath.includes("?") ? hashPath.split("?").slice(1).join("?") : "";
         return new URLSearchParams(query);
       }
@@ -101,8 +127,8 @@
           ["bariloche-centro-civico-grupo-hero", "Grupo de El Ángel Azul en el Centro Cívico de Bariloche", "Bariloche, una foto en el Centro Cívico"]
         ];
         const works = [
-          { id: "bariloche", name: "Bariloche", tag: "Secundaria", text: "Nieve, lagos y tu grupo. El viaje que se espera todo el año.", href: "#/estudiantil/secundaria-bariloche", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/bariloche-lago-montana-grupo.webp", thumb: "assets/img/home/carrusel-viajes/bariloche-nieve-panoramica-grupo.webp", alt: "Estudiantes en las montañas nevadas de Bariloche" },
-          { id: "carlos-paz", name: "Carlos Paz", tag: "Primaria", text: "La aventura de viajar juntos, con cuidado en cada detalle.", href: "#/estudiantil/primaria-carlos-paz", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/carlos-paz-escape-room-grupo.webp", thumb: "assets/img/home/carrusel-viajes/carlos-paz-reloj-cucu-grupo.webp", alt: "Nuestro grupo de primaria en Villa Carlos Paz" },
+          { id: "bariloche", name: "Bariloche", tag: "Secundaria", text: "Nieve, lagos y tu grupo. El viaje que se espera todo el año.", href: "/estudiantil/secundaria-bariloche", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/bariloche-lago-montana-grupo.webp", thumb: "assets/img/home/carrusel-viajes/bariloche-nieve-panoramica-grupo.webp", alt: "Estudiantes en las montañas nevadas de Bariloche" },
+          { id: "carlos-paz", name: "Carlos Paz", tag: "Primaria", text: "La aventura de viajar juntos, con cuidado en cada detalle.", href: "/estudiantil/primaria-carlos-paz", cta: "Conocé la experiencia", bg: "assets/img/home/carrusel-viajes/carlos-paz-escape-room-grupo.webp", thumb: "assets/img/home/carrusel-viajes/carlos-paz-reloj-cucu-grupo.webp", alt: "Nuestro grupo de primaria en Villa Carlos Paz" },
           { id: "camboriu", name: "Camboriú", tag: "Egresados", text: "El viaje de egresados, en Brasil.", href: whatsappLink("Hola, quiero consultar por el viaje de egresados a Camboriú, Brasil, con El Ángel Azul."), external: true, cta: "Consultá por WhatsApp", bg: homePhotos.camboriu, thumb: homePhotos.camboriu, alt: "Costa de Brasil, foto de reemplazo para el viaje de egresados a Camboriú" }
         ];
         const moments = [
@@ -128,8 +154,8 @@
                     <p class="eaa-hero-claim" data-rise>El viaje pasa.<br>La historia queda.</p>
                     <p class="eaa-hero-sub" data-rise>Viajes estudiantiles y turismo, organizados desde Corrientes con acompañamiento real.</p>
                     <div class="eaa-actions" data-rise>
-                      <a class="eaa-button eaa-button-fill" href="#/estudiantil" data-scroll-target="eaa-destinos">Viajes estudiantiles ${arrow}</a>
-                      <a class="eaa-button eaa-button-line" href="#/turismo" data-scroll-target="eaa-turismo">Turismo ${arrow}</a>
+                      <a class="eaa-button eaa-button-fill" href="/estudiantil" data-scroll-target="eaa-destinos">Viajes estudiantiles ${arrow}</a>
+                      <a class="eaa-button eaa-button-line" href="/turismo" data-scroll-target="eaa-turismo">Turismo ${arrow}</a>
                     </div>
                   </div>
                   <div class="eaa-hero-panel" role="group" aria-label="Fotos del inicio">
@@ -149,7 +175,7 @@
               <div class="eaa-wrap eaa-intro-grid">
                 <div class="eaa-intro-side" data-rise>
                   <div class="eaa-intro-photo">${img("assets/img/home/experiencia/bariloche-retrato-lago.webp", "Estudiante de El Ángel Azul frente al lago, en Bariloche", 'width="560" height="700" loading="lazy"')}</div>
-                  <a class="eaa-button eaa-button-line" href="#/nosotros">Conocé a El Ángel Azul</a>
+                  <a class="eaa-button eaa-button-line" href="/nosotros">Conocé a El Ángel Azul</a>
                 </div>
                 <div class="eaa-intro-main">
                   <h2 id="eaa-intro-title" class="visually-hidden">Quiénes somos</h2>
@@ -189,7 +215,7 @@
                     <h2 id="eaa-turismo-title" data-split>También viajamos en familia</h2>
                     <p data-rise>Escapadas en familia, en pareja o en grupo, con asesoramiento claro antes de reservar.</p>
                     <div class="eaa-actions" data-rise>
-                      <a class="eaa-button eaa-button-fill" href="#/turismo">Ver turismo ${arrow}</a>
+                      <a class="eaa-button eaa-button-fill" href="/turismo">Ver turismo ${arrow}</a>
                       <a class="eaa-button eaa-button-ink" href="${whatsappLink("Hola, quiero que me asesoren para elegir un viaje turístico con El Ángel Azul.")}" target="_blank" rel="noopener">Pedir asesoramiento</a>
                     </div>
                   </div>
@@ -264,7 +290,7 @@
             const item = document.createElement("li");
             const link = document.createElement("a");
             link.className = "eaa-trip";
-            link.href = `#/turismo/${encodeURIComponent(trip.slug)}`;
+            link.href = `/turismo/${encodeURIComponent(trip.slug)}`;
             if (trip.image) {
               const photo = document.createElement("img");
               photo.src = trip.image;
@@ -756,7 +782,7 @@
         const image = escapeHtml(safeMediaUrl(packageItem.image || (packageItem.gallery && packageItem.gallery[0])));
         return `
           <article class="tur-card turismo-package-card">
-            <a class="tur-card-link" href="#/turismo/${encodeURIComponent(String(packageItem.slug || ""))}">
+            <a class="tur-card-link" href="/turismo/${encodeURIComponent(String(packageItem.slug || ""))}">
               <span class="tur-card-media">
                 <img src="${image}" alt="" loading="lazy" width="800" height="600">
                 <span class="tur-card-tag">${packageItem.destacado ? "Destacado" : escapeHtml(packageItem.categoria)}</span>
@@ -879,7 +905,7 @@
             <section class="tur-all-head eaa-dark" aria-labelledby="tur-all-title">
               <div class="eaa-grain" aria-hidden="true"></div>
               <div class="eaa-wrap">
-                <nav class="tur-crumbs" aria-label="Ruta"><a href="#/turismo">Turismo</a><span aria-hidden="true">/</span><span aria-current="page">Todos los paquetes</span></nav>
+                <nav class="tur-crumbs" aria-label="Ruta"><a href="/turismo">Turismo</a><span aria-hidden="true">/</span><span aria-current="page">Todos los paquetes</span></nav>
                 <h1 id="tur-all-title" class="tur-all-title">Todos los paquetes</h1>
                 <p>Filtrá por cantidad de personas, tipo de viaje, duración y precio. Elegí el que más te guste y consultanos.</p>
               </div>
@@ -929,7 +955,7 @@
           const { resultado, filtros } = filtrarOrdenarTurismo(packages, selection);
           const url = new URLSearchParams();
           Object.entries(filtros).forEach(([clave, valor]) => { if (valor && !(clave === "orden" && valor === "destacados")) url.set(clave, valor); });
-          history.replaceState(null, "", `#/turismo/paquetes${url.toString() ? `?${url}` : ""}`);
+          history.replaceState(null, "", `/turismo/paquetes${url.toString() ? `?${url}` : ""}`);
           const total = resultado.length;
           contador.textContent = turismoPublicLoadError ? "No pudimos consultar los viajes" : !packages.length ? "Todavía no hay viajes publicados" : total === 1 ? "1 viaje" : `${total} viajes`;
           const visibles = resultado.slice(0, estado.visibles);
@@ -1000,7 +1026,7 @@
                     <p class="eaa-hero-claim" data-rise>Tu próximo viaje,<br>planificado y acompañado.</p>
                     <p class="eaa-hero-sub" data-rise>Escapadas en familia, en pareja o en grupo, con asesoramiento claro antes de reservar y alguien que responde en cada paso.</p>
                     <div class="eaa-actions" data-rise>
-                      <a class="eaa-button eaa-button-fill" href="#/turismo" data-scroll-target="turismo-catalogo">Ver viajes ${arrow}</a>
+                      <a class="eaa-button eaa-button-fill" href="/turismo" data-scroll-target="turismo-catalogo">Ver viajes ${arrow}</a>
                       <a class="eaa-button eaa-button-line" href="${whatsappLink("Hola, quiero que me asesoren para elegir un viaje turístico con El Ángel Azul.")}" target="_blank" rel="noopener">Pedir asesoramiento ${arrow}</a>
                     </div>
                   </div>
@@ -1033,12 +1059,12 @@
               <div class="eaa-wrap">
                 <div class="tur-featured-head">
                   <h2 id="tur-featured-title" data-split>Paquetes destacados</h2>
-                  ${packages.length ? `<a class="eaa-link tur-featured-all" href="#/turismo/paquetes">Ver todos los paquetes ${arrow}</a>` : ""}
+                  ${packages.length ? `<a class="eaa-link tur-featured-all" href="/turismo/paquetes">Ver todos los paquetes ${arrow}</a>` : ""}
                 </div>
                 <div class="tur-grid" data-turismo-package-grid>
                   ${destacados.length ? destacados.map(renderTurismoPackageCard).join("") : renderTurismoEmptyState(true)}
                 </div>
-                ${packages.length ? `<div class="tur-more"><a class="eaa-button eaa-button-ink" href="#/turismo/paquetes">Ver todos los paquetes ${arrow}</a></div>` : ""}
+                ${packages.length ? `<div class="tur-more"><a class="eaa-button eaa-button-ink" href="/turismo/paquetes">Ver todos los paquetes ${arrow}</a></div>` : ""}
               </div>
             </section>
 
@@ -1096,7 +1122,7 @@
               <div class="eaa-grain" aria-hidden="true"></div>
               <div class="tur-d-hero-shade" aria-hidden="true"></div>
               <div class="eaa-wrap tur-d-hero-inner">
-                <nav class="tur-crumbs" aria-label="Ruta"><a href="#/turismo">Turismo</a><span aria-hidden="true">/</span><a href="#/turismo/paquetes">Paquetes</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(packageItem.destino)}</span></nav>
+                <nav class="tur-crumbs" aria-label="Ruta"><a href="/turismo">Turismo</a><span aria-hidden="true">/</span><a href="/turismo/paquetes">Paquetes</a><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(packageItem.destino)}</span></nav>
                 <h1 id="tur-d-title" class="tur-d-title">${escapeHtml(titulo)}</h1>
                 <ul class="tur-d-pills" aria-label="Datos principales">
                   ${packageItem.duracion ? `<li>${escapeHtml(packageItem.duracion)}</li>` : ""}
@@ -1165,7 +1191,7 @@
                     ${desglose.length ? `<dl class="tur-d-breakdown">${desglose.map(([etiqueta, valor]) => `<div><dt>${etiqueta}</dt><dd>${valor}</dd></div>`).join("")}</dl>` : ""}
                     <dl class="tur-d-facts">${datos.map(([etiqueta, valor]) => `<div><dt>${etiqueta}</dt><dd>${escapeHtml(valor)}</dd></div>`).join("")}</dl>
                     <a class="eaa-button eaa-button-fill" href="${whatsappHref}" target="_blank" rel="noopener">Consultar disponibilidad ${arrow}</a>
-                    <a class="eaa-button eaa-button-ink" href="#/turismo/paquetes">Ver todos los paquetes</a>
+                    <a class="eaa-button eaa-button-ink" href="/turismo/paquetes">Ver todos los paquetes</a>
                   </div>
                 </aside>
               </div>
@@ -1176,7 +1202,7 @@
               <div class="eaa-wrap">
                 <div class="tur-featured-head">
                   <h2 id="tur-related-title">Otros viajes que te pueden gustar</h2>
-                  <a class="eaa-link tur-featured-all" href="#/turismo/paquetes">Ver todos los paquetes ${arrow}</a>
+                  <a class="eaa-link tur-featured-all" href="/turismo/paquetes">Ver todos los paquetes ${arrow}</a>
                 </div>
                 <div class="tur-grid">${relacionados.map(renderTurismoPackageCard).join("")}</div>
               </div>
@@ -1771,7 +1797,7 @@
                     <p>Vista previa</p>
                     <h3>Card pública</h3>
                   </div>
-                  <span>#/turismo/${escapeHtml(normalizedTrip.slug || adminTurismoSlug(normalizedTrip.titulo || normalizedTrip.destino))}</span>
+                  <span>/turismo/${escapeHtml(normalizedTrip.slug || adminTurismoSlug(normalizedTrip.titulo || normalizedTrip.destino))}</span>
                 </div>
                 <div class="admin-turismo-real-card-preview eaa-home">
                   ${renderTurismoPackageCard(previewPackage)}
@@ -8050,7 +8076,7 @@ ${renderTutorReviewForm(tutor)}
                 <h1>Información clara para elegir el viaje del curso</h1>
                 <p>Propuestas para primaria y secundaria con destinos separados, datos simples y acceso directo a inscripción cuando el grupo ya está decidido.</p>
                 <div class="estudiantil-hero-actions">
-                  <a href="#/estudiantil" data-scroll-target="viajes-estudiantiles">Ver viajes</a>
+                  <a href="/estudiantil" data-scroll-target="viajes-estudiantiles">Ver viajes</a>
                   <a href="#/inscripcion">Inscribirse</a>
                 </div>
               </div>
@@ -8075,21 +8101,21 @@ ${renderTutorReviewForm(tutor)}
                     meta: "📍 Carlos Paz · 5 días / 4 noches",
                     variant: "primary-carlos-paz",
                     text: "Una experiencia cuidada para el primer gran viaje de egresados, con actividades, coordinación y acompañamiento.",
-                    href: "#/estudiantil/primaria-carlos-paz"
+                    href: "/estudiantil/primaria-carlos-paz"
                   },
                   {
                     title: "Secundaria Bariloche",
                     meta: "📍 Bariloche · 7 días / 6 noches",
                     variant: "secondary-bariloche",
                     text: "El viaje clásico de egresados a Bariloche, con experiencias, salidas, coordinación y asesoramiento.",
-                    href: "#/estudiantil/secundaria-bariloche"
+                    href: "/estudiantil/secundaria-bariloche"
                   },
                   {
                     title: "Secundaria Carlos Paz",
                     meta: "📍 Carlos Paz · 5 días / 4 noches",
                     variant: "secondary-carlos-paz",
                     text: "Una alternativa cercana y completa para grupos de secundaria que buscan viaje de egresados con organización clara.",
-                    href: "#/estudiantil/secundaria-carlos-paz"
+                    href: "/estudiantil/secundaria-carlos-paz"
                   }
                 ].map(path => `
                   <article class="student-path-card">
@@ -8137,7 +8163,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>Viaje pensado para que el grupo viva una experiencia segura, organizada y acompañada en Carlos Paz.</p>
                 <div class="student-detail-hero-actions">
                   <a href="#/inscripcion">Inscribirse</a>
-                  <a href="#/estudiantil/primaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
+                  <a href="/estudiantil/primaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
                 </div>
               </div>
             </section>
@@ -8226,7 +8252,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>El viaje de egresados a Bariloche presentado con experiencias, actividades y consulta directa.</p>
                 <div class="student-detail-hero-actions">
                   <a href="#/inscripcion">Inscribirse</a>
-                  <a href="#/estudiantil/secundaria-bariloche" data-scroll-target="experiencias-bariloche">Ver experiencias</a>
+                  <a href="/estudiantil/secundaria-bariloche" data-scroll-target="experiencias-bariloche">Ver experiencias</a>
                 </div>
               </div>
             </section>
@@ -8259,7 +8285,7 @@ ${renderTutorReviewForm(tutor)}
                 <p>Una propuesta estudiantil clara y cercana para grupos de secundaria que eligen Carlos Paz.</p>
                 <div class="student-detail-hero-actions">
                   <a href="#/inscripcion">Inscribirse</a>
-                  <a href="#/estudiantil/secundaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
+                  <a href="/estudiantil/secundaria-carlos-paz" data-scroll-target="detalles-del-viaje">Ver detalles</a>
                 </div>
               </div>
             </section>
@@ -8299,8 +8325,8 @@ ${renderTutorReviewForm(tutor)}
                 <h1>El Ángel Azul</h1>
                 <p>Una empresa de viajes enfocada en turismo y experiencias estudiantiles, con atención cercana desde la consulta hasta la inscripción.</p>
                 <div class="institutional-actions">
-                  <a href="#/turismo">Ver Turismo</a>
-                  <a href="#/estudiantil">Ver Estudiantil</a>
+                  <a href="/turismo">Ver Turismo</a>
+                  <a href="/estudiantil">Ver Estudiantil</a>
                 </div>
               </div>
               <img class="institutional-logo" src="${companyData.logo}" alt="El Ángel Azul">
@@ -8311,13 +8337,13 @@ ${renderTutorReviewForm(tutor)}
                 <p class="section-kicker">Turismo</p>
                 <h2>Viajes para familias, parejas y grupos</h2>
                 <p>Paquetes nacionales e internacionales con consulta directa y acompañamiento para elegir la mejor opción.</p>
-                <a href="#/turismo">Explorar paquetes</a>
+                <a href="/turismo">Explorar paquetes</a>
               </article>
               <article>
                 <p class="section-kicker">Estudiantil</p>
                 <h2>Información clara para colegios y cursos</h2>
                 <p>Propuestas separadas por destino y nivel para que cada grupo encuentre rápido su viaje correspondiente.</p>
-                <a href="#/estudiantil">Ver viajes estudiantiles</a>
+                <a href="/estudiantil">Ver viajes estudiantiles</a>
               </article>
             </section>
 
@@ -9687,10 +9713,34 @@ ${renderTutorReviewForm(tutor)}
       }
 
       let renderRevision = 0;
+      let announcedRoute = null;
       async function render() {
+        const target = publicUrlFromHash();
+        if (target) history.replaceState(history.state, "", target);
+        await renderRoute();
+        announcePublicRoute();
+      }
+
+      // A11Y-1: al cambiar de ruta pública, el título de la pestaña y el foco
+      // acompañan al encabezado nuevo. La primera carga no mueve el foco.
+      function announcePublicRoute() {
+        const path = currentPath();
+        const route = location.pathname + location.hash.split("?")[0];
+        if (route === announcedRoute) return;
+        const initial = announcedRoute === null;
+        announcedRoute = route;
+        if (isAdminPath(path) || ["/portal-pasajeros", "/pasajeros", "/mi-viaje"].includes(path)) return;
+        const heading = document.querySelector("#app h1");
+        document.title = PUBLIC_PAGE_TITLES[path] || `${heading?.textContent.trim() || "Inicio"} · El Ángel Azul`;
+        if (initial || !heading) return;
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+
+      async function renderRoute() {
         const revision = ++renderRevision;
-        const hash = location.hash;
-        const isCurrent = () => revision === renderRevision && hash === location.hash;
+        const where = location.pathname + location.hash;
+        const isCurrent = () => revision === renderRevision && where === location.pathname + location.hash;
         const path = currentPath();
         window.ElAngelAzulAttention?.clear();
         if (path === "/" || path.startsWith("/turismo")) turismoPublicPackagesCache = null;
@@ -10022,13 +10072,13 @@ ${renderTutorReviewForm(tutor)}
         document.getElementById("app").innerHTML = `
           <div class="not-found-page">
             <section class="not-found-card" aria-labelledby="not-found-title">
-              <a class="not-found-logo" href="#/" aria-label="El Ángel Azul - Inicio">
+              <a class="not-found-logo" href="/" aria-label="El Ángel Azul - Inicio">
                 <img src="assets/img/logo-completo-azul.svg" alt="El Ángel Azul">
               </a>
               <p class="not-found-kicker">Página no encontrada</p>
               <h1 id="not-found-title">Esta página no existe</h1>
               <p>El enlace puede estar mal escrito o la sección ya no está disponible. Volvé al inicio para seguir navegando por El Ángel Azul.</p>
-              <a class="not-found-action" href="#/">Volver al inicio</a>
+              <a class="not-found-action" href="/">Volver al inicio</a>
             </section>
           </div>
         `;
@@ -10137,12 +10187,30 @@ ${renderTutorReviewForm(tutor)}
         }
       });
       window.addEventListener("scroll", syncHeaderState, { passive: true });
-      window.addEventListener("hashchange", async () => {
+      async function renderAndScrollTop() {
         await render();
         if (!isAdminPath(currentPath())) {
           if (window.__lenisInstance) window.__lenisInstance.scrollTo(0, { immediate: true });
           else window.scrollTo({ top: 0, behavior: "instant" });
         }
+      }
+      // Las rutas con # se siguen pintando con hashchange, como siempre. popstate solo
+      // atiende el botón atrás/adelante entre URLs públicas sin #, así nada se pinta dos veces.
+      window.addEventListener("hashchange", () => { if (location.hash) renderAndScrollTop(); });
+      window.addEventListener("popstate", () => { if (!location.hash) renderAndScrollTop(); });
+      // Los enlaces a secciones públicas navegan con History API, sin recargar la página.
+      document.addEventListener("click", (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest("a[href]");
+        if (!link || link.target || link.hasAttribute("download") || !publicPathname()) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !PUBLIC_PAGE_PATTERN.test(url.pathname.replace(/(.)\/+$/, "$1"))) return;
+        // En la portada, los enlaces #/ quedan en manos del navegador (hashchange), igual que antes.
+        if (url.hash && (!url.hash.startsWith("#/") || location.pathname === url.pathname)) return;
+        event.preventDefault();
+        if (url.href === location.href) return;
+        history.pushState(null, "", url.pathname + url.search + url.hash);
+        renderAndScrollTop();
       });
       render();
       syncHeaderState();
