@@ -6,10 +6,11 @@ process.env.EAA_POSTGRES_MIGRATION_ENABLED='true';
 process.env.EAA_ADMIN_PASSWORD='Prueba-local-admin-pagos';process.env.EAA_AGENTE1_PASSWORD='Prueba-local-agencia-pagos';
 const db=require('../lib/db');
 const ledger=require('../lib/payments-ledger');
+const {todayInCordoba}=require('../lib/student-delinquency');
 const {crearPoolLocal}=require('./helpers/pglite-pool');
 const {createAppServer}=require('../server');
 let pool,server,base,admin,agent;
-const pago=(extra={})=>({id:randomUUID(),pasajeroId:'pasajero-pagos',fecha:'2026-11-27',monto:'1234.56',medio:'transferencia',concepto:'Cuota noviembre',referencia:'REC-001',...extra});
+const pago=(extra={})=>({id:randomUUID(),pasajeroId:'pasajero-pagos',fecha:todayInCordoba(),monto:'1234.56',medio:'transferencia',concepto:'Cuota noviembre',referencia:'REC-001',...extra});
 async function req(path,body,cookie=admin,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
 test.before(async()=>{
  pool=await crearPoolLocal();db.__test.setPool(pool);
@@ -38,7 +39,7 @@ test('valida monto exacto, moneda, fecha, pasajero, concepto y medio',async()=>{
 test('agencia registra centavos exactos, actor y pasajero; listado autenticado persiste',async()=>{
  const r=await req('/api/admin/pagos',pago(),agent);assert.equal(r.status,201);
  const {pago:guardado}=await r.json();assert.equal(guardado.monto_centavos,'123456');assert.equal(guardado.actor_username,'agente1');
- assert.equal(guardado.fecha,'2026-11-27');assert.equal(guardado.pasajero_legacy_id,'pasajero-pagos');
+ assert.equal(guardado.fecha,todayInCordoba());assert.equal(guardado.pasajero_legacy_id,'pasajero-pagos');
  const listado=await (await req('/api/admin/pagos')).json();assert.equal(listado.pagos[0].id,guardado.id);
  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='pago_manual'")).rows[0].n,1);
 });

@@ -18,6 +18,7 @@ export const permissionActions = [
   {id:'confirmar-cuenta',label:'Confirmar la cuenta de un pasajero',method:'POST',path:'/api/admin/finanzas/pasajeros/:id/confirmar',profiles:['admin'],status:404},
   {id:'imputar',label:'Imputar un pago a cuotas',method:'POST',path:'/api/admin/finanzas/imputaciones',profiles:['admin','caja'],status:400},
   {id:'configurar-mora',label:'Configurar la regla de mora de un contrato',method:'POST',path:'/api/admin/finanzas/mora/contratos/:id',profiles:['admin'],status:400},
+  {id:'configurar-fecha-cobro',label:'Configurar la fecha permitida de los cobros',method:'POST',path:'/api/admin/configuracion/regla-fecha-cobro',profiles:['admin'],status:400},
   {id:'inscripcion-presencial',label:'Registrar una inscripción presencial',method:'POST',path:'/api/public/fichas',body:{modalidad:'presencial'},profiles:['admin','atencion','atencion_turismo'],status:400},
   {id:'generar-codigo-contrato',label:'Generar el código de un contrato grupal',method:'POST',path:'/api/google-sheets',body:{sheet:'CONTRATOS',rows:[{generar_codigo:'1'}]},profiles:['admin'],status:200}
 ];

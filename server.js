@@ -20,6 +20,7 @@ const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
 const adminUsers = require("./lib/admin-users");
 const paymentsLedger = require("./lib/payments-ledger");
+const paymentDateRule = require("./lib/payment-date-rule");
 const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
@@ -1472,7 +1473,7 @@ async function handleCashRegister(req, res, url) {
   }
   if (req.method === "POST" && student?.[2]) {
     const body=await readJsonBody(req,10000);
-    const result=await paymentsLedger.create({...body,pasajeroId:student[1]},session.user,false,true);
+    const result=await paymentsLedger.create({...body,pasajeroId:student[1]},session.user,false,true,{reglaFecha:true});
     return json(res,result.creado?201:200,{ok:true,...result});
   }
   if (req.method === "GET" && url.pathname === "/api/admin/caja/transferencias") return json(res, 200, {ok:true,...await cashRegister.transfers(url.searchParams)});
@@ -1502,7 +1503,7 @@ async function handleAdminPayments(req, res, url) {
       return json(res,200,{ok:true,pagos:await paymentsLedger.list()});
     }
     if (path === "/api/admin/pagos" && req.method === "POST") {
-      const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user,tourism,session.role==="caja");
+      const result = await paymentsLedger.create(await readJsonBody(req, 10000), session.user,tourism,session.role==="caja",{reglaFecha:true});
       return json(res, result.creado ? 201 : 200, { ok: true, ...result });
     }
     const receipt = /^\/api\/admin\/pagos\/([^/]+)\/comprobante\.pdf$/.exec(path);
@@ -2139,6 +2140,22 @@ async function handleBankAccounts(req,res,url,session) {
   }
 }
 
+async function handlePaymentDateRule(req,res,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar la regla de fecha de cobro.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede configurar la fecha de los cobros.'});
+  if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'La regla de fecha de cobro requiere la base de datos habilitada.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  try {
+    if(req.method==='GET') return json(res,200,{ok:true,regla:await paymentDateRule.read()});
+    if(req.method==='POST') return json(res,200,{ok:true,regla:await paymentDateRule.configure(await readJsonBody(req,1000),session.user)});
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch(error) {
+    if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if(error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración de la regla de fecha de cobro.'});
+    throw error;
+  }
+}
+
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
@@ -2288,6 +2305,7 @@ function createAppServer({localBundleStorage}={}) {
       }
       if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones','/api/admin/importaciones/local/contratos','/api/admin/importaciones/local/numeraciones','/api/admin/importaciones/local/tutores','/api/admin/importaciones/local/estado-grupal','/api/admin/importaciones/local/caja-historica'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
       if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
+      if(url.pathname==='/api/admin/configuracion/regla-fecha-cobro') return await handlePaymentDateRule(req,res,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
       if (url.pathname==='/api/admin/comercial'||url.pathname.startsWith('/api/admin/comercial/')) return await handleCommercial(req,res,url);

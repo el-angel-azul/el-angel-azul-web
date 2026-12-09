@@ -37,9 +37,9 @@ export async function mountAdminAudit(root,params) {
     if(response.status===401) {
       discardResponse(response);sessionLost=true;window.dispatchEvent(new Event('eaa-admin-session-lost'));return;
     }
-    const data=await response.json();
+    const data=await response.json().catch(()=>null);
     if(!active())return;
-    if(!response.ok) throw new Error(data.error||'No pudimos consultar la auditoría.');
+    if(!response.ok||!data) throw new Error(data?.error||'No pudimos consultar la auditoría.');
     if(!active()) return;
     const next=new URLSearchParams(filters);
     const start=new URLSearchParams(filters);

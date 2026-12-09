@@ -121,8 +121,8 @@ export async function mountHistoricalImport(root) {
     const response=await fetch('/api/admin/importaciones/local',{cache:'no-store'});
     if(!active()){discardResponse(response);return;}
     if(unauthorized(response))return;
-    config=await response.json();
-    if(!response.ok) throw new Error(config.error||'No pudimos consultar Importaciones.');
+    config=await response.json().catch(()=>null);
+    if(!response.ok||!config) throw new Error(config?.error||'No pudimos consultar Importaciones.');
   } catch(error) {
     if(active()) root.innerHTML='<h2>Importaciones</h2><p role="alert">'+escape(error.message)+'</p>';
     return;
@@ -165,7 +165,7 @@ export async function mountHistoricalImport(root) {
       const response=await fetch('/api/admin/importaciones/local/copia',{cache:'no-store'});
       if(!active()){discardResponse(response);return;}
       if(unauthorized(response))return;
-      if(!response.ok) {const data=await response.json();throw new Error(data.error||'No pudimos preparar la copia local.');}
+      if(!response.ok) {const data=await response.json().catch(()=>({}));throw new Error(data.error||'No pudimos preparar la copia local.');}
       const blob=await response.blob();if(!active()) return;
       download(blob,'copia-local.eaa-local.gz');
       status.textContent='Copia local descargada. Conservá el archivo para restaurar la base y sus documentos compatibles.';
@@ -239,8 +239,9 @@ export async function mountHistoricalImport(root) {
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body});
       if(!active()){discardResponse(response);return;}
       if(unauthorized(response)) return;
-      const data=await response.json();
+      const data=await response.json().catch(()=>null);
       if(!active()) return;
+      if(!data) throw new Error('No recibimos el resultado del ensayo. Volvé a intentar.');
       const {copiaBase64,paqueteBase64,...diagnostic}=data;
       status.textContent=group?(data.estado==='sin_diferencias_asof'?'El estado grupal coincide al corte indicado. No se modificó la copia.':data.estado==='no_determinable'?'No se pudo determinar el estado grupal al corte. Revisá el diagnóstico.':data.estado==='requiere_revision'?'El estado grupal tiene diferencias al corte. Revisá el diagnóstico.':data.error||'Revisá la planilla y la copia del contraste.'):data.ok?(cash?'El ensayo financiero terminó. Descargá la copia; el cotejo documental sigue pendiente.':'El ensayo terminó y la conciliación coincide. Descargá la copia para revisarla.'):data.error||(data.estado==='sin_datos'?'La planilla está vacía. Completá los registros antes de ensayar.':'La planilla tiene observaciones para revisar.');
       const diagnosticDownload=(container,label)=>{
