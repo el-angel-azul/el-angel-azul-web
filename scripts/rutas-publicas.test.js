@@ -165,3 +165,10 @@ test('la SPA reconoce las mismas rutas públicas y el mismo título de portada q
   for (const loc of ['/admin', '/inscripcion', '/mi-viaje', '/portal-pasajeros', '/turismo/a/b']) assert.ok(!pattern.test(loc), loc);
   assert.match(app, new RegExp(`"/": "${index.match(/<title>([^<]*)<\/title>/)[1]}"`));
 });
+
+test("PUBLIC_ORIGIN fija el dominio canónico y un slug raro del sitemap se codifica como URL", () => {
+  const seo = require("../lib/seo-publico");
+  assert.equal(seo.origin("127.0.0.1:8080", false, { PUBLIC_ORIGIN: "https://elangelazul.tur.ar" }), "https://elangelazul.tur.ar");
+  assert.equal(seo.origin("sitio.example", true, { PUBLIC_ORIGIN: "javascript:alert(1)" }), "https://sitio.example");
+  assert.match(seo.sitemap("https://sitio.example", [{ slug: "año nuevo" }]), /\/turismo\/a%C3%B1o%20nuevo</);
+});

@@ -1151,8 +1151,13 @@ async function seoFile(req, res, url) {
   let body;
   if (url.pathname === "/robots.txt") body = seoPublico.robots(base);
   else {
-    let packages = [];
-    try { packages = await catalog.list(); } catch (error) { console.error("No se pudo leer el catálogo para el sitemap", safeErrorForLog(error)); }
+    let packages;
+    try { packages = await catalog.list(); } catch (error) {
+      // Un sitemap sin los paquetes haría que los buscadores los den de baja: mejor un 503 y que reintenten.
+      console.error("No se pudo leer el catálogo para el sitemap", safeErrorForLog(error));
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "300", ...securityHeaders(req) });
+      return res.end("Sitemap no disponible");
+    }
     body = seoPublico.sitemap(base, packages);
   }
   res.writeHead(200, { "Content-Type": url.pathname === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8", "Cache-Control": "no-store", ...securityHeaders(req) });
@@ -2499,6 +2504,10 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname === "/api/public/fichas" && req.method === "POST") return await handlePublicFicha(req, res,signatureReader);
       if (url.pathname === "/api/public/fichas-tutor" && req.method === "POST") return await handlePublicFichaTutor(req, res);
       if (url.pathname === "/api/google-sheets") return await handleSheets(req, res, url);
+      // Estas páginas consultan el catálogo en la base: mismo límite que /api/.
+      if (["GET", "HEAD"].includes(req.method) && (url.pathname === "/sitemap.xml" || seoPublico.slugOf(url.pathname)) && apiRateLimited(req)) {
+        return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
+      }
       if (["GET", "HEAD"].includes(req.method) && ["/robots.txt", "/sitemap.xml"].includes(url.pathname)) return await seoFile(req, res, url);
       if (["GET", "HEAD"].includes(req.method) && seoPublico.isPublicRoute(url.pathname)) return await publicPage(req, res, url);
       return staticFile(req, res, url);
