@@ -1020,7 +1020,6 @@
       }
 
       const ADMIN_TURISMO_STORAGE_KEY = "angelAzulAdminTurismoTripsV2";
-      const ADMIN_TURISMO_PUBLISHED_KEY = "angelAzulAdminTurismoPublishedV1";
 
       const adminTurismoCategories = [
         ["playa", "Playa"],
@@ -1102,11 +1101,6 @@
         } catch (error) {
           return [];
         }
-      }
-
-      function saveAdminTurismoTrips() {
-        localStorage.setItem(ADMIN_TURISMO_STORAGE_KEY, JSON.stringify(adminTurismoTrips.map(normalizeAdminTurismoTrip), null, 2));
-        if (!googleSheetsHydrating) queueGoogleSheetsWrite(["TURISMO"]);
       }
 
       // Guardado explícito con feedback directo para el operador.
@@ -1241,41 +1235,6 @@
         });
       }
 
-      function loadAdminTurismoPublishedMap() {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(ADMIN_TURISMO_PUBLISHED_KEY) || "{}");
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (error) {
-          return {};
-        }
-      }
-
-      function saveAdminTurismoPublishedMap(map) {
-        localStorage.setItem(ADMIN_TURISMO_PUBLISHED_KEY, JSON.stringify(map, null, 2));
-      }
-
-      function adminTurismoTripSignature(trip) {
-        const normalized = normalizeAdminTurismoTrip(trip);
-        return JSON.stringify({
-          slug: normalized.slug,
-          destino: normalized.destino,
-          titulo: normalized.titulo,
-          duracion: normalized.duracion,
-          temporada: normalized.temporada,
-          precioDesde: normalized.precioDesde,
-          moneda: normalized.moneda,
-          categorias: normalized.categorias,
-          descripcionCorta: normalized.descripcionCorta,
-          descripcionLarga: normalized.descripcionLarga,
-          incluye: normalized.incluye,
-          noIncluye: normalized.noIncluye,
-          fotos: normalized.fotos,
-          estado: normalized.estado,
-          destacado: normalized.destacado,
-          orden: normalized.orden
-        });
-      }
-
       function adminTurismoSlug(value = "") {
         return value
           .toLowerCase()
@@ -1385,17 +1344,6 @@
           destacado: Boolean(trip.destacado),
           orden: trip.orden === "" || trip.orden === null || Number.isNaN(Number(trip.orden)) ? 999 : Number(trip.orden)
         };
-      }
-
-      function uniqueAdminTurismoSlug(baseSlug, currentId) {
-        const used = new Set(adminTurismoTrips.filter((trip) => trip.id !== currentId).map((trip) => trip.slug));
-        let slug = baseSlug || "viaje-demo";
-        let index = 2;
-        while (used.has(slug)) {
-          slug = `${baseSlug}-${index}`;
-          index += 1;
-        }
-        return slug;
       }
 
       function adminTurismoPublicationChecklist(trip) {
