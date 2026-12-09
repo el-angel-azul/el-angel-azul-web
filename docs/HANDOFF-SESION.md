@@ -23,15 +23,14 @@ Se auditó `main` con ECC y se corrigió por olas. Informe, plan y reportes por 
 - `EAA_USUARIO_<USUARIO>_PASSWORD`: una por persona con cuenta propia del panel (ver README).
 
 ## Migraciones
-Hasta 0082. Se aplican a mano en el SQL editor de Supabase, siempre antes de mergear el código que las usa. 0079, 0080 y 0081 las aplicó el dueño el 08/12/2026. **0082 (regla de fecha de cobro) está pendiente**: hasta entonces los cobros usan «solo hoy» y no se puede cambiar la modalidad.
+Hasta 0082. Se aplican a mano en el SQL editor de Supabase, siempre antes de mergear el código que las usa. 0079 a 0082 se aplicaron en la base oficial el 09/12/2026 y se verificaron con consultas al catálogo (triggers de Caja, permisos de `anon` y `authenticated` en cero, FK de vendedores, perfil `atencion_turismo`, tabla `regla_fecha_cobro` con «solo hoy»). Hay 73 tablas, todas con RLS. La siguiente migración libre es 0083.
 
 ## Qué falta (en orden)
-1. Aplicar 0082 en Supabase.
-2. Cargar en Hostinger las contraseñas personales (`EAA_USUARIO_*`), dar de alta las identidades desde Configuración → Usuarios y deshabilitar `agente1`–`agente5` y después `admin`. Faltan los perfiles de Sergio, Maira, Juliana y Maca, y el apellido de Manito.
-3. Fijar `PUBLIC_ORIGIN` y, si se quiere, `EAA_DEVICE_SECRET`; después probar el sitemap y el Rich Results Test de Google.
-4. Medir con `GET /api/admin/diagnostico-ip` cuántos proxies hay delante en Hostinger y fijar `EAA_PROXY_HOPS`.
-5. Imagen de 1200×630 para compartir, y confirmar el teléfono del JSON-LD.
-6. Backlog de la auditoría: fuente única del saldo (CR-5), paginación (DB-5, PERF-3, PERF-4), compresión (PERF-5), registro de la suspensión retroactiva al anular un cobro, y revisar los `.json()` sin `.catch` que quedan en módulos menores.
+1. Cargar en Hostinger las contraseñas personales (`EAA_USUARIO_*`), dar de alta las identidades desde Configuración → Usuarios y deshabilitar `agente1`–`agente5` y después `admin`. Faltan los perfiles de Sergio, Maira, Juliana y Maca, y el apellido de Manito.
+2. Fijar `PUBLIC_ORIGIN` y, si se quiere, `EAA_DEVICE_SECRET`; después probar el sitemap y el Rich Results Test de Google.
+3. Medir con `GET /api/admin/diagnostico-ip` cuántos proxies hay delante en Hostinger y fijar `EAA_PROXY_HOPS`.
+4. Imagen de 1200×630 para compartir, y confirmar el teléfono del JSON-LD.
+5. Backlog de la auditoría: fuente única del saldo (CR-5), paginación (DB-5, PERF-3, PERF-4), compresión (PERF-5), registro de la suspensión retroactiva al anular un cobro, y revisar los `.json()` sin `.catch` que quedan en módulos menores.
 
 ## Arrancar en una máquina nueva
 ```bash
