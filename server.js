@@ -1155,7 +1155,7 @@ async function seoFile(req, res, url) {
     try { packages = await catalog.list(); } catch (error) { console.error("No se pudo leer el catálogo para el sitemap", safeErrorForLog(error)); }
     body = seoPublico.sitemap(base, packages);
   }
-  res.writeHead(200, { "Content-Type": url.pathname === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8", "Cache-Control": "no-cache", ...securityHeaders(req) });
+  res.writeHead(200, { "Content-Type": url.pathname === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8", "Cache-Control": "no-store", ...securityHeaders(req) });
   res.end(req.method === "HEAD" ? undefined : body);
 }
 
