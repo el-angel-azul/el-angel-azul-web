@@ -116,9 +116,10 @@ async function request(url, body, guard) {
     guard.lost();
     return null;
   }
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
   if(guard&&!guard.active()) return null;
-  if (!response.ok) throw new Error(data.error || 'No pudimos completar la operación.');
+  if (!data && body) throw new Error('No recibimos la confirmación. Volvé a consultar antes de repetir la operación.');
+  if (!response.ok || !data) throw new Error(data?.error || 'No pudimos completar la operación.');
   return data;
 }
 
@@ -204,10 +205,10 @@ export async function mountBusinessDirectory(root, kind, params) {
       status.textContent='Preparando la exportación…';
       try {
         const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
-        const excel=exportButton.dataset.reservationExport==='xlsx'?await import('./report-export.js'):null;
+        const excel=exportButton.dataset.reservationExport==='xlsx'?await import('./report-export.js?v=20261205-excel-diferido'):null;
         if(!active()||!exportButton.isConnected) return;
         if(excel) {
-          excel.requireReportExcel();
+          await excel.requireReportExcel();
           query.set('resumen','1');
         }
         const [result,{csvText,csvFilters,downloadCsv}]=await Promise.all([

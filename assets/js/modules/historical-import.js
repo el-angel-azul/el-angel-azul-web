@@ -28,7 +28,7 @@ function transportCell(cell,date1904) {
 }
 
 async function readSheets(files,limits) {
-  if(!globalThis.XLSX) throw new Error('La herramienta de Excel no está disponible. Recargá la página y volvé a intentar.');
+  await loadExcelLibrary();
   if(!files.length||files.some(file=>file.size>limits.archivo)) throw new Error('Elegí un Excel o cuatro CSV de hasta 8 MiB por archivo.');
   const sheets={};
   let date1904=false;
@@ -74,7 +74,7 @@ async function readSheets(files,limits) {
 }
 
 async function readGroupSheet(files,limits) {
-  if(!globalThis.XLSX)throw new Error('La herramienta de Excel no está disponible. Recargá la página.');
+  await loadExcelLibrary();
   if(files.length!==1||!(/\.xlsx?$/i).test(files[0].name)||files[0].size>limits.archivo)throw new Error('Elegí una sola planilla XLS o XLSX de hasta 8 MiB.');
   let workbook;try{workbook=XLSX.read(await files[0].arrayBuffer(),{type:'array',cellDates:false,cellText:true,cellNF:true});}catch{throw new Error('No pudimos leer el estado grupal. Revisá el archivo Excel.');}
   const labels=['Contrato|Numero','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'];
@@ -121,8 +121,8 @@ export async function mountHistoricalImport(root) {
     const response=await fetch('/api/admin/importaciones/local',{cache:'no-store'});
     if(!active()){discardResponse(response);return;}
     if(unauthorized(response))return;
-    config=await response.json();
-    if(!response.ok) throw new Error(config.error||'No pudimos consultar Importaciones.');
+    config=await response.json().catch(()=>null);
+    if(!response.ok||!config) throw new Error(config?.error||'No pudimos consultar Importaciones.');
   } catch(error) {
     if(active()) root.innerHTML='<h2>Importaciones</h2><p role="alert">'+escape(error.message)+'</p>';
     return;
@@ -165,17 +165,17 @@ export async function mountHistoricalImport(root) {
       const response=await fetch('/api/admin/importaciones/local/copia',{cache:'no-store'});
       if(!active()){discardResponse(response);return;}
       if(unauthorized(response))return;
-      if(!response.ok) {const data=await response.json();throw new Error(data.error||'No pudimos preparar la copia local.');}
+      if(!response.ok) {const data=await response.json().catch(()=>({}));throw new Error(data.error||'No pudimos preparar la copia local.');}
       const blob=await response.blob();if(!active()) return;
       download(blob,'copia-local.eaa-local.gz');
       status.textContent='Copia local descargada. Conservá el archivo para restaurar la base y sus documentos compatibles.';
     } catch(error) {if(active()) status.textContent=error instanceof TypeError?'No pudimos conectar. Volvé a intentar la descarga.':error.message;}
     finally {if(active())exportButton.disabled=false;}
   };
-  root.querySelector('[data-import-template]').onclick=()=>{
+  root.querySelector('[data-import-template]').onclick=async()=>{
     if(!active())return;
     try {
-      if(!globalThis.XLSX) throw new Error('La herramienta de Excel no está disponible. Recargá la página y volvé a intentar.');
+      await loadExcelLibrary();
       const book=XLSX.utils.book_new();
       for(const sheet of config.plantilla) XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(sheet.filas),sheet.nombre);
       XLSX.writeFile(book,'plantilla-historica.xlsx');
@@ -239,8 +239,9 @@ export async function mountHistoricalImport(root) {
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body});
       if(!active()){discardResponse(response);return;}
       if(unauthorized(response)) return;
-      const data=await response.json();
+      const data=await response.json().catch(()=>null);
       if(!active()) return;
+      if(!data) throw new Error('No recibimos el resultado del ensayo. Volvé a intentar.');
       const {copiaBase64,paqueteBase64,...diagnostic}=data;
       status.textContent=group?(data.estado==='sin_diferencias_asof'?'El estado grupal coincide al corte indicado. No se modificó la copia.':data.estado==='no_determinable'?'No se pudo determinar el estado grupal al corte. Revisá el diagnóstico.':data.estado==='requiere_revision'?'El estado grupal tiene diferencias al corte. Revisá el diagnóstico.':data.error||'Revisá la planilla y la copia del contraste.'):data.ok?(cash?'El ensayo financiero terminó. Descargá la copia; el cotejo documental sigue pendiente.':'El ensayo terminó y la conciliación coincide. Descargá la copia para revisarla.'):data.error||(data.estado==='sin_datos'?'La planilla está vacía. Completá los registros antes de ensayar.':'La planilla tiene observaciones para revisar.');
       const diagnosticDownload=(container,label)=>{

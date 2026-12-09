@@ -558,12 +558,17 @@ async function capture(page,name) {
     const [,library,expectedHash]=script;
     const actualHash=createHash('sha384').update(fs.readFileSync(libraryPath)).digest('base64');
     assert.equal(actualHash,expectedHash,'La biblioteca local debe coincidir con la que carga el panel');
-    await page.route(library,route=>route.fulfill({path:libraryPath,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}));
-    await page.addScriptTag({url:library});
+    let libraryRequests=0;
+    await page.route(library,route=>{
+      libraryRequests++;
+      return route.fulfill({path:libraryPath,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}});
+    });
     await page.locator('[data-admin-pasajeros-search]').fill('45222333');
+    assert.equal(libraryRequests,0,'El panel debe funcionar sin cargar Excel');
     const downloadPromise=page.waitForEvent('download');
     await page.locator('[data-admin-pasajeros-export]').click();
     const download=await downloadPromise;
+    assert.equal(libraryRequests,1,'Excel se carga al exportar, incluido el reintento');
     const xlsx=require(libraryPath);
     const workbook=xlsx.read(fs.readFileSync(await download.path()),{type:'buffer'});
     const data=xlsx.utils.sheet_to_json(workbook.Sheets.Pasajeros);

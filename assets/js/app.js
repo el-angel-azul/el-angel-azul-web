@@ -3145,8 +3145,8 @@
         });
       }
 
-      function downloadGoogleSheetDataXlsx() {
-        if (!adminExportReady()) return;
+      async function downloadGoogleSheetDataXlsx() {
+        if (!(await adminExportReady())) return;
         const rowsByTab = buildGoogleSheetMigrationRows();
         const workbook = XLSX.utils.book_new();
         Object.entries(rowsByTab).forEach(([tab, rows]) => {
@@ -3463,7 +3463,7 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261208-usuarios-nominales");
+            const userManagement=await import("./modules/admin-users.js?v=20261208-json-seguro");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
@@ -3867,8 +3867,8 @@
 
       async function hydrateGoogleSheetsData(force = false) {
         const config = window.ElAngelAzulPersistence.readGoogleSheetsConfig();
-        if (!config.enabled || !config.endpoint) return false;
-        if (googleSheetsHydrated && !force) return true;
+        if (!config.enabled || !config.endpoint) return null;
+        if (googleSheetsHydrated && !force) return null;
         try {
           const adminEntry = isAdminEntry();
           const studentEntry=adminEntry && adminSession?.role!=="atencion_turismo";
@@ -3902,14 +3902,14 @@
               status: "error",
               message: "No se pudo leer Grupos/Contratos desde la base de datos. Se mantiene la última consulta disponible en esta sesión."
             };
-            return false;
+            return null;
           }
           if (adminEntry && [pasajeros, fichas, turismo, fichasTutor, colegios, planesPago].some((rows) => rows === null)) {
             googleSheetsSyncState = {
               status: "error",
               message: "No se pudo leer Pasajeros/Fichas/Turismo/Colegios/Planes desde la base de datos. Se mantiene la última consulta disponible en esta sesión."
             };
-            return false;
+            return null;
           }
           if (adminEntry) {
             adminFichasTutor = fichasTutor;
@@ -3953,13 +3953,13 @@
               ? `Cargados: ${adminPlural(grupos.length, "grupo", "grupos")}, ${adminPlural(contratos.length, "contrato", "contratos")}, ${adminPlural(pasajerosRows.length, "pasajero", "pasajeros")} y ${adminPlural(fichasRows.length, "ficha", "fichas")}.`
               : `Cargados: ${adminPlural(grupos.length, "grupo", "grupos")} y ${adminPlural(contratos.length, "contrato", "contratos")}.`
           };
-          return true;
+          return adminEntry ? pasajerosRows : null;
         } catch (error) {
           googleSheetsSyncState = {
             status: "error",
             message: `No se pudo sincronizar con la base de datos: ${error.message || "error desconocido"}.`
           };
-          return false;
+          return null;
         }
       }
 
@@ -5160,22 +5160,27 @@ ${renderTutorReviewForm(tutor)}
         });
       }
 
-      function adminExportReady() {
-        if (typeof XLSX !== "undefined") return true;
-        let notice = document.querySelector("[data-export-error]");
-        if (!notice) {
-          notice = document.createElement("p");
-          notice.dataset.exportError = "";
-          notice.className = "admin-form-error";
-          notice.setAttribute("role", "alert");
-          document.querySelector(".admin-main")?.prepend(notice);
+      async function adminExportReady() {
+        try {
+          await loadExcelLibrary();
+          document.querySelector("[data-export-error]")?.remove();
+          return true;
+        } catch (error) {
+          let notice = document.querySelector("[data-export-error]");
+          if (!notice) {
+            notice = document.createElement("p");
+            notice.dataset.exportError = "";
+            notice.className = "admin-form-error";
+            notice.setAttribute("role", "alert");
+            document.querySelector(".admin-main")?.prepend(notice);
+          }
+          notice.textContent = error.message;
+          return false;
         }
-        notice.textContent = "No se pudo cargar la herramienta de Excel. Revisá tu conexión y recargá la página para volver a exportar.";
-        return false;
       }
 
-      function exportAdminPasajerosXlsx() {
-        if (!adminExportReady()) return;
+      async function exportAdminPasajerosXlsx() {
+        if (!(await adminExportReady())) return;
         const rows = adminPasajerosExportRows(adminPasajerosFilteredRows());
         const sheet = XLSX.utils.json_to_sheet(rows, { header: ADMIN_PASAJEROS_EXPORT_COLUMNS });
         sheet["!cols"] = autoFitColumnWidths(rows, ADMIN_PASAJEROS_EXPORT_COLUMNS);
@@ -7393,11 +7398,11 @@ ${renderTutorReviewForm(tutor)}
         if (currentPath() === "/admin/pasajeros" && !adminPasajerosEditMode && !adminPasajerosShowForm && !adminPasajerosGroupModal) renderAdminPasajeros();
       });
 
-      async function loadAdminPagos() {
+      async function loadAdminPagos(hydratedPassengers) {
         try {
           const [response, passengers] = await Promise.all([
             fetch("/api/admin/pagos", { credentials: "same-origin", cache: "no-store" }),
-            window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS"),
+            hydratedPassengers ?? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS"),
             loadAdminCuentas()
           ]);
           const payload = await response.json();
@@ -7501,7 +7506,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261205-entrega19').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261208-json-seguro').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7686,7 +7691,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261205-entrega19').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261208-json-seguro').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9875,7 +9880,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261208-permisos-deny"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261208-json-seguro"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9903,7 +9908,7 @@ ${renderTutorReviewForm(tutor)}
           if ((path === "/admin/comercial" && ["productos","contactos"].includes(directoryView)) ||
               (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros","inicio"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=20261205-entrega19"), loadAttentionResources()]);
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=20261209-json-carga"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
             root.innerHTML = renderAdminShell(path.split("/").at(-1).replace("admin-turismo","turismo"),
@@ -9915,7 +9920,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/comercial") {
             const root = document.getElementById("app");
             try {
-              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261208-usuarios-nominales"),loadAttentionResources()]);
+              const [{mountCommercial}] = await Promise.all([import("./modules/student-commercial.js?v=20261209-carga-panel"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountCommercial(root, html => {
                 root.innerHTML = renderAdminShell("comercial", html);
@@ -9943,7 +9948,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=inicio-pulido");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261208-json-seguro");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9953,7 +9958,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && session.role==="admin") {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261205-entrega19");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
@@ -9975,7 +9980,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && session.role==="admin") {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261205-entrega19");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
@@ -9984,7 +9989,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="importaciones" && session.role==="admin") {
-            const {mountHistoricalImport}=await import("./modules/historical-import.js?v=20261205-entrega19");
+            const {mountHistoricalImport}=await import("./modules/historical-import.js?v=20261209-json-carga");
             if (!isCurrent() || currentHashParams().get("vista")!=="importaciones") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-historical-import class="admin-turismo-panel admin-settings-data"></section>');
@@ -9993,7 +9998,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
-            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=20261205-entrega19");
+            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel admin-settings-data"></section>');
@@ -10001,13 +10006,14 @@ ${renderTutorReviewForm(tutor)}
             await mountAdminAudit(root.querySelector("[data-audit]"),currentHashParams());
             return;
           }
+          let hydratedPassengers;
           if (path !== "/admin/configuracion") {
             adminHydrationInFlight ??= hydrateGoogleSheetsData().finally(() => { adminHydrationInFlight = null; });
-            await adminHydrationInFlight;
+            hydratedPassengers = await adminHydrationInFlight;
             if (!isCurrent()) return;
           }
           if (["/admin", "/admin/pagos", "/admin/pasajeros"].includes(path) && !adminPagosLoaded) {
-            await loadAdminPagos();
+            await loadAdminPagos(hydratedPassengers);
             if (!isCurrent()) return;
           }
         }
