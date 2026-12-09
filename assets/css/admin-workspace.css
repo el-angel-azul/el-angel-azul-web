@@ -778,8 +778,10 @@ body[data-app-entry="admin"] .admin-navigation-layout .admin-shell:has(.admin-bu
 body[data-app-entry="admin"] .admin-business-sidebar {
   display: block;
   padding: 0;
-  overflow: auto;
-  max-height: calc(100dvh - 48px);
+  /* Sin sticky ni scroll interno: el menú nace bajo el encabezado, así que un
+     max-height de 100dvh lo dejaba más largo que la pantalla y la rueda
+     scrolleaba la lista en vez de la página (los últimos ítems no se alcanzaban). */
+  position: static;
   width: 100%;
 }
 body[data-app-entry="admin"] .admin-menu-heading {
