@@ -161,3 +161,12 @@ test('un cobro con fecha anterior al umbral que levanta una suspensión ya ocurr
     await pool.close();
   }
 });
+
+test('sin la migración 0082 aplicada, los cobros usan «solo hoy» en vez de fallar con 500', async () => {
+  const rule = require('../lib/payment-date-rule');
+  const missing = {query: async () => { throw Object.assign(new Error('relation "regla_fecha_cobro" does not exist'), {code: '42P01'}); }};
+  const result = await rule.read(missing);
+  assert.equal(result.modalidad, 'solo_hoy');
+  assert.equal(result.dias, null);
+  await assert.rejects(rule.read({query: async () => { throw Object.assign(new Error('otro'), {code: '57014'}); }}), /otro/);
+});
