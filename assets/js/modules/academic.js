@@ -601,10 +601,10 @@
         try {
           const query=new URLSearchParams(filters);
           query.set('exportar','1');
-          const excel=exportButton.dataset.exportDepartures==='xlsx'?await import('./report-export.js'):null;
+          const excel=exportButton.dataset.exportDepartures==='xlsx'?await import('./report-export.js?v=20261205-excel-diferido'):null;
           if(!exportButton.isConnected) return;
           if(excel) {
-            excel.requireReportExcel();
+            await excel.requireReportExcel();
             query.set('resumen','1');
           }
           const [result,csv]=await Promise.all([request('/salidas?'+query),import('/assets/js/modules/financial-csv.js')]);

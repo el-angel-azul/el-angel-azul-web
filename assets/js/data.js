@@ -1,3 +1,36 @@
+      let excelLibraryPromise;
+      function loadExcelLibrary() {
+        if (globalThis.XLSX) return Promise.resolve(globalThis.XLSX);
+        const resource = document.querySelector("[data-excel-library]")?.content.querySelector("script");
+        const unavailable = () => new Error("No se pudo cargar la herramienta de Excel. Revisá tu conexión y volvé a intentar.");
+        if (!resource) return Promise.reject(unavailable());
+        excelLibraryPromise ??= new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = resource.src;
+          script.integrity = resource.integrity;
+          script.crossOrigin = resource.crossOrigin;
+          // Si la CDN se cuelga sin responder, el botón no queda esperando para siempre.
+          const timer = setTimeout(() => {
+            script.remove();
+            reject(unavailable());
+          }, 15000);
+          script.onload = () => {
+            clearTimeout(timer);
+            globalThis.XLSX ? resolve(globalThis.XLSX) : reject(unavailable());
+          };
+          script.onerror = () => {
+            clearTimeout(timer);
+            script.remove();
+            reject(unavailable());
+          };
+          document.head.append(script);
+        }).catch(error => {
+          excelLibraryPromise = null;
+          throw error;
+        });
+        return excelLibraryPromise;
+      }
+
       const routes = {
         "/": {
           title: "Home",
@@ -225,6 +258,7 @@
           throw new Error("No se pudo cargar el Excel simulado del portal.");
         }
         const buffer = await response.arrayBuffer();
+        const XLSX = await loadExcelLibrary();
         const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
         const sheetToRows = name => XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: "" });
         portalExcelData = {

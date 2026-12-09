@@ -28,7 +28,7 @@ function transportCell(cell,date1904) {
 }
 
 async function readSheets(files,limits) {
-  if(!globalThis.XLSX) throw new Error('La herramienta de Excel no está disponible. Recargá la página y volvé a intentar.');
+  await loadExcelLibrary();
   if(!files.length||files.some(file=>file.size>limits.archivo)) throw new Error('Elegí un Excel o cuatro CSV de hasta 8 MiB por archivo.');
   const sheets={};
   let date1904=false;
@@ -74,7 +74,7 @@ async function readSheets(files,limits) {
 }
 
 async function readGroupSheet(files,limits) {
-  if(!globalThis.XLSX)throw new Error('La herramienta de Excel no está disponible. Recargá la página.');
+  await loadExcelLibrary();
   if(files.length!==1||!(/\.xlsx?$/i).test(files[0].name)||files[0].size>limits.archivo)throw new Error('Elegí una sola planilla XLS o XLSX de hasta 8 MiB.');
   let workbook;try{workbook=XLSX.read(await files[0].arrayBuffer(),{type:'array',cellDates:false,cellText:true,cellNF:true});}catch{throw new Error('No pudimos leer el estado grupal. Revisá el archivo Excel.');}
   const labels=['Contrato|Numero','Contrato|Importe','Montos|Pagos','Montos|Deuda Total','Vencidas|Deuda'];
@@ -172,10 +172,10 @@ export async function mountHistoricalImport(root) {
     } catch(error) {if(active()) status.textContent=error instanceof TypeError?'No pudimos conectar. Volvé a intentar la descarga.':error.message;}
     finally {if(active())exportButton.disabled=false;}
   };
-  root.querySelector('[data-import-template]').onclick=()=>{
+  root.querySelector('[data-import-template]').onclick=async()=>{
     if(!active())return;
     try {
-      if(!globalThis.XLSX) throw new Error('La herramienta de Excel no está disponible. Recargá la página y volvé a intentar.');
+      await loadExcelLibrary();
       const book=XLSX.utils.book_new();
       for(const sheet of config.plantilla) XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(sheet.filas),sheet.nombre);
       XLSX.writeFile(book,'plantilla-historica.xlsx');
