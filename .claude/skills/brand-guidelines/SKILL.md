@@ -26,7 +26,7 @@ To access El Ángel Azul's official brand identity and style resources, use this
 **Accent Colors:**
 
 - Primary (azul): `#0d69a1` - Acento principal, CTAs secundarios, íconos
-- Accent (fucsia): `#eb3e8f` - Acento secundario, énfasis puntual
+- Accent (fucsia): `#c42774` - Acento secundario, énfasis puntual
 - WhatsApp (verde): `#18a957` - Acento terciario, reservado para el CTA de contacto/WhatsApp
 
 Colores de apoyo ya definidos en el sistema: `#0a4f79` (azul oscuro, hover/estados fuertes del primario) y `#d82f80` (fucsia oscuro, hover del acento).
@@ -57,7 +57,7 @@ Colores de apoyo ya definidos en el sistema: `#0a4f79` (azul oscuro, hover/estad
 ### Shape and Accent Colors
 
 - Formas sin texto usan los colores de acento
-- Rota entre azul (`#0d69a1`), fucsia (`#eb3e8f`) y verde WhatsApp (`#18a957`) - el verde reservado idealmente para CTAs de contacto, no como acento decorativo genérico
+- Rota entre azul (`#0d69a1`), fucsia (`#c42774`) y verde WhatsApp (`#18a957`) - el verde reservado idealmente para CTAs de contacto, no como acento decorativo genérico
 - Mantiene interés visual sin salirse de marca
 
 ## Technical Details

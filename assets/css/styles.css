@@ -28,7 +28,7 @@
         --color-primary: #0d69a1;
         --color-primary-strong: #0a4f79;
         --color-deep-blue: #083b7a;
-        --color-accent: #eb3e8f;
+        --color-accent: #c42774;
         --color-accent-strong: #d82f80;
         --color-whatsapp: #18a957;
         --color-danger-surface: #fff4f4;
@@ -69,7 +69,7 @@
         background:
           radial-gradient(140% 70% at 50% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 42%),
           radial-gradient(120% 90% at 100% 8%, rgba(13, 105, 161, 0.07), rgba(13, 105, 161, 0) 46%),
-          radial-gradient(120% 90% at 0% 30%, rgba(235, 62, 143, 0.045), rgba(235, 62, 143, 0) 44%),
+          radial-gradient(120% 90% at 0% 30%, rgba(196, 39, 116, 0.045), rgba(196, 39, 116, 0) 44%),
           linear-gradient(180deg, #eef5fb 0%, #f1f7fc 45%, #e9f2f9 100%);
         background-attachment: fixed;
       }
@@ -231,7 +231,7 @@
 
       .site-footer {
         background:
-          radial-gradient(circle at 8% 0%, rgba(235, 62, 143, 0.12), transparent 28%),
+          radial-gradient(circle at 8% 0%, rgba(196, 39, 116, 0.12), transparent 28%),
           linear-gradient(135deg, #061d31 0%, #0a3854 48%, #082538 100%);
         border-top: 1px solid rgba(255, 255, 255, 0.14);
         color: #eaf5fb;
@@ -340,7 +340,7 @@
       }
 
       .footer-social-icon {
-        background: linear-gradient(135deg, #eb3e8f, #0d69a1);
+        background: linear-gradient(135deg, #c42774, #0d69a1);
         border: 0;
         font-size: 0.68rem;
         font-weight: 800;
@@ -682,7 +682,7 @@
       }
 
       .quienes-somos-photo-shell {
-        background: linear-gradient(150deg, rgba(13, 105, 161, 0.16), rgba(235, 62, 143, 0.1));
+        background: linear-gradient(150deg, rgba(13, 105, 161, 0.16), rgba(196, 39, 116, 0.1));
         border-radius: var(--radius-xl);
         box-shadow: var(--shadow-lift);
         padding: 10px;
@@ -1436,7 +1436,7 @@
       }
 
       .not-found-kicker {
-        color: #eb3e8f;
+        color: #c42774;
         font-size: 0.78rem;
         font-weight: 800;
         letter-spacing: 0.12em;
@@ -1461,8 +1461,8 @@
 
       .not-found-action {
         align-items: center;
-        background: #eb3e8f;
-        border: 1px solid #eb3e8f;
+        background: #c42774;
+        border: 1px solid #c42774;
         border-radius: 999px;
         color: #fff;
         display: inline-flex;
@@ -1638,7 +1638,7 @@
 
       .turismo-kicker,
       .section-kicker {
-        color: #eb3e8f;
+        color: #c42774;
         font-size: 0.78rem;
         font-weight: 800;
         letter-spacing: 0.12em;
@@ -1675,9 +1675,9 @@
       .turismo-cta a,
       .turismo-cta button,
       .package-actions button:first-child {
-        background: #eb3e8f;
-        border-color: #eb3e8f;
-        box-shadow: 0 14px 30px rgba(235, 62, 143, 0.28);
+        background: #c42774;
+        border-color: #c42774;
+        box-shadow: 0 14px 30px rgba(196, 39, 116, 0.28);
         color: #fff;
         display: inline-flex;
         font-weight: 700;
@@ -1686,7 +1686,7 @@
 
       .turismo-hero a:hover,
       .turismo-cta a:hover {
-        box-shadow: 0 18px 38px rgba(235, 62, 143, 0.38);
+        box-shadow: 0 18px 38px rgba(196, 39, 116, 0.38);
       }
 
       .turismo-hero button,
@@ -2013,7 +2013,7 @@
       }
 
       .package-image-wrap span[data-categoria="playa"] {
-        background: rgba(235, 62, 143, 0.88);
+        background: rgba(196, 39, 116, 0.88);
       }
 
       .package-image-wrap span[data-categoria="familiar"] {
@@ -2990,7 +2990,7 @@
 
       .estudiantil-hero {
         background:
-          linear-gradient(90deg, rgba(10, 30, 54, 0.88), rgba(13, 105, 161, 0.7) 48%, rgba(235, 62, 143, 0.52)),
+          linear-gradient(90deg, rgba(10, 30, 54, 0.88), rgba(13, 105, 161, 0.7) 48%, rgba(196, 39, 116, 0.52)),
           linear-gradient(180deg, rgba(10, 30, 54, 0.1), rgba(10, 30, 54, 0.62)),
           url("../img/brand-estudiantil-egresados.png") center / cover;
         border: 0;
@@ -3035,8 +3035,8 @@
       .estudiantil-hero a,
       .student-path-card a,
       .estudiantil-cta a {
-        background: #eb3e8f;
-        border-color: #eb3e8f;
+        background: #c42774;
+        border-color: #c42774;
         color: #fff;
         display: inline-flex;
         font-weight: 700;
@@ -3180,7 +3180,7 @@
 
       .student-detail-hero {
         background:
-          linear-gradient(90deg, rgba(8, 35, 58, 0.9), rgba(13, 105, 161, 0.68) 48%, rgba(235, 62, 143, 0.38)),
+          linear-gradient(90deg, rgba(8, 35, 58, 0.9), rgba(13, 105, 161, 0.68) 48%, rgba(196, 39, 116, 0.38)),
           linear-gradient(180deg, rgba(8, 35, 58, 0.08), rgba(8, 35, 58, 0.62)),
           url("../img/brand-estudiantil-egresados.png") center / cover;
         border: 0;
@@ -3192,7 +3192,7 @@
 
       .student-detail-hero.primary {
         background:
-          linear-gradient(90deg, rgba(8, 35, 58, 0.88), rgba(235, 62, 143, 0.62) 48%, rgba(13, 105, 161, 0.38)),
+          linear-gradient(90deg, rgba(8, 35, 58, 0.88), rgba(196, 39, 116, 0.62) 48%, rgba(13, 105, 161, 0.38)),
           linear-gradient(180deg, rgba(8, 35, 58, 0.1), rgba(8, 35, 58, 0.62)),
           url("../img/brand-estudiantil-egresados.png") center / cover;
       }
@@ -3222,8 +3222,8 @@
 
       .student-detail-hero a,
       .student-detail-cta a {
-        background: #eb3e8f;
-        border-color: #eb3e8f;
+        background: #c42774;
+        border-color: #c42774;
         color: #fff;
         display: inline-flex;
         font-weight: 700;
@@ -3433,8 +3433,8 @@
 
       .institutional-split a {
         align-items: center;
-        background: #eb3e8f;
-        border: 1px solid #eb3e8f;
+        background: #c42774;
+        border: 1px solid #c42774;
         border-radius: 8px;
         color: #fff;
         display: inline-flex;
@@ -3633,8 +3633,8 @@
       }
 
       .portal-form button {
-        background: #eb3e8f;
-        border-color: #eb3e8f;
+        background: #c42774;
+        border-color: #c42774;
       }
 
       .portal-result a,
@@ -3658,7 +3658,7 @@
          es un bloque de texto simple, sin foto ni scroll innecesario. */
       .inscripcion-page-hero--compact {
         background:
-          radial-gradient(circle at 88% 12%, rgba(235, 62, 143, 0.28), transparent 46%),
+          radial-gradient(circle at 88% 12%, rgba(196, 39, 116, 0.28), transparent 46%),
           linear-gradient(135deg, var(--color-deep-blue, #083b7a), var(--color-primary, #0d69a1));
         border: none;
         align-items: center;
@@ -4601,7 +4601,7 @@
       }
 
       .portal-payment-meter span {
-        background: linear-gradient(90deg, #0d69a1, #eb3e8f);
+        background: linear-gradient(90deg, #0d69a1, #c42774);
         display: block;
         height: 100%;
       }
@@ -5090,9 +5090,9 @@
       .admin-shell-header {
         align-items: center;
         background:
-          linear-gradient(135deg, rgba(235, 62, 143, 0.16), rgba(235, 62, 143, 0) 34%),
+          linear-gradient(135deg, rgba(196, 39, 116, 0.16), rgba(196, 39, 116, 0) 34%),
           linear-gradient(135deg, #0b5f95, #073f66);
-        border: 1px solid rgba(235, 62, 143, 0.34);
+        border: 1px solid rgba(196, 39, 116, 0.34);
         border-radius: 14px;
         box-shadow: 0 14px 34px rgba(8, 75, 120, 0.14);
         color: #fff;
@@ -5148,7 +5148,7 @@
       .admin-shell-session {
         align-items: center;
         background: rgba(255, 255, 255, 0.12);
-        border: 1px solid rgba(235, 62, 143, 0.46);
+        border: 1px solid rgba(196, 39, 116, 0.46);
         border-radius: 12px;
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.12),
@@ -5182,7 +5182,7 @@
       }
 
       .admin-shell-session button {
-        background: rgba(235, 62, 143, 0.22);
+        background: rgba(196, 39, 116, 0.22);
         border-color: rgba(255, 171, 214, 0.72);
         color: #ffffff;
         font-weight: 800;
@@ -5232,14 +5232,14 @@
       .admin-sidebar a.active,
       .admin-sidebar a:hover {
         background: linear-gradient(180deg, #fff7fb, #eef8fe);
-        border-color: rgba(235, 62, 143, 0.58);
+        border-color: rgba(196, 39, 116, 0.58);
         color: #0d69a1;
       }
 
       .admin-sidebar a.active {
         box-shadow:
-          inset 0 0 0 1px rgba(235, 62, 143, 0.16),
-          inset 4px 0 0 rgba(235, 62, 143, 0.88);
+          inset 0 0 0 1px rgba(196, 39, 116, 0.16),
+          inset 4px 0 0 rgba(196, 39, 116, 0.88);
       }
 
       .admin-sidebar small {
@@ -5297,7 +5297,7 @@
       .admin-turismo-hero {
         align-items: start;
         background:
-          radial-gradient(circle at 88% 18%, rgba(235, 62, 143, 0.11), transparent 28%),
+          radial-gradient(circle at 88% 18%, rgba(196, 39, 116, 0.11), transparent 28%),
           linear-gradient(145deg, #f7fbfe 0%, #ffffff 58%, #fff8fc 100%);
         border: 1px solid #dce8ef;
         border-radius: 20px;
@@ -7282,7 +7282,7 @@
 
       .admin-dashboard-card.is-attention {
         background: #fff7fb;
-        border-color: rgba(235, 62, 143, 0.42);
+        border-color: rgba(196, 39, 116, 0.42);
       }
 
       .admin-dashboard-card.is-warning {
@@ -9238,7 +9238,7 @@
 
       .admin-turismo-action-buttons button:not(.admin-action-primary):not(.admin-action-publish) {
         background: transparent;
-        border-color: rgba(235, 62, 143, 0.3);
+        border-color: rgba(196, 39, 116, 0.3);
         color: #10202b;
       }
 
@@ -9250,7 +9250,7 @@
       .admin-turismo-row-actions button:last-child,
       .admin-turismo-action-buttons .admin-action-publish {
         background: transparent;
-        border-color: rgba(235, 62, 143, 0.3);
+        border-color: rgba(196, 39, 116, 0.3);
         color: #10202b;
       }
 
@@ -9433,8 +9433,8 @@
       }
 
       .admin-turismo-flow-actions .admin-action-publish {
-        background: linear-gradient(135deg, #10202b, #eb3e8f);
-        border-color: rgba(235, 62, 143, 0.92);
+        background: linear-gradient(135deg, #10202b, #c42774);
+        border-color: rgba(196, 39, 116, 0.92);
         color: #fff;
       }
 
@@ -11141,7 +11141,7 @@
       }
 
       body[data-app-entry="admin"] .admin-sidebar a.active > .admin-nav-icon {
-        color: #eb3e8f;
+        color: #c42774;
       }
 
       body[data-app-entry="admin"] .admin-main {

@@ -335,7 +335,7 @@
         mark: "assets/img/esfera-rosa.svg",
         colors: {
           blue: "#0d69a1",
-          pink: "#eb3e8f"
+          pink: "#c42774"
         },
         packageExampleImages: [
           "assets/img/paquete-ejemplo-1.png",

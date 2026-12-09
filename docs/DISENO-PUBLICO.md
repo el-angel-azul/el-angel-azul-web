@@ -8,7 +8,7 @@ Referencia del dueño: https://maxdream.tur.ar/. Se toman la escala fotográfica
 
 La portada ayuda a estudiantes y familias a elegir un destino, conocer a la agencia y consultar o completar su inscripción. Mantiene las rutas y el sistema de fichas existentes.
 
-- Paleta de marca: azul profundo `#083b7a`, azul `#0d69a1`, fucsia `#eb3e8f`, fondo `#f7fbfe` y gris `#4f6472`. Verde `#18a957` reservado para WhatsApp; CTAs en fucsia oscuro `#d82f80` para mantener contraste con texto blanco.
+- Paleta de marca: azul profundo `#083b7a`, azul `#0d69a1`, fucsia `#c42774`, fondo `#f7fbfe` y gris `#4f6472`. Verde `#18a957` reservado para WhatsApp; CTAs con texto blanco sobre ese mismo fucsia `#c42774` (5,4:1, pasa AA).
 - Pedido del dueño (25/11): Bebas Neue 400 en titulares, Poppins en textos y controles públicos. La tipografía del panel no cambia.
 - Rasgo principal: fotografía real del grupo y titular de gran escala «El viaje pasa. La historia queda».
 - Recorrido: portada → destinos Bariloche/Carlos Paz → acompañamiento → galería real → preguntas de las familias → consulta e inscripción.
