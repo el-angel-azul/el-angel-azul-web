@@ -5449,17 +5449,6 @@ ${renderTutorReviewForm(tutor)}
         const colegioGroups = viajeGroups.filter((group) => group.colegio === adminPasajerosColegio);
         if (!colegioGroups.some((group) => group.id === adminPasajerosGrupoId)) adminPasajerosGrupoId = colegioGroups[0]?.id || "";
         const selectedGroup = colegioGroups.find((group) => group.id === adminPasajerosGrupoId) || colegioGroups[0] || adminPasajerosDemo[0];
-        const contextPassengers = selectedGroup?.pasajeros || [];
-        const contextPaymentIndex = adminPaymentIndex();
-        const contextPaymentSummary = contextPassengers.reduce((summary, passenger) => {
-          const payment = passengerPaymentData(passenger, contextPaymentIndex);
-          if (payment.estadoPago === "Al día") summary.alDia += 1;
-          // Una baja no debe nada y una cuenta sin consultar no se cuenta como deuda.
-          else if (!["Dado de baja", "No se pudo consultar la cuenta"].includes(payment.estadoPago)) summary.pagoPendiente += 1;
-          if (passenger.documentacion !== "Completa") summary.documentacionPendiente += 1;
-          return summary;
-        }, { alDia: 0, pagoPendiente: 0, documentacionPendiente: 0 });
-
         const allRows = adminPasajerosRows();
         const filteredRows = adminPasajerosFilteredRows();
         const dashboardSummary = window.ElAngelAzulPassengers.dashboardSummary(allRows);
@@ -5476,9 +5465,6 @@ ${renderTutorReviewForm(tutor)}
         ]).filter(Boolean))];
 
         const passengerRows = renderAdminPasajerosTableRows(filteredRows);
-        const contextLabel = selectedGroup
-          ? `${selectedGroup.nivel} · ${selectedGroup.viaje} · ${selectedGroup.colegio} · ${selectedGroup.curso} ${selectedGroup.division}`
-          : "Sin contexto seleccionado";
         const manualContractOptions = selectedGroup ? adminContratoOptionsForGroup(selectedGroup.id) : [];
         const formHtml = adminPasajerosShowForm ? `
           <section class="admin-turismo-panel admin-pasajeros-form-panel">
