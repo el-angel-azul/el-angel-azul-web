@@ -9,8 +9,17 @@
           script.src = resource.src;
           script.integrity = resource.integrity;
           script.crossOrigin = resource.crossOrigin;
-          script.onload = () => globalThis.XLSX ? resolve(globalThis.XLSX) : reject(unavailable());
+          // Si la CDN se cuelga sin responder, el botón no queda esperando para siempre.
+          const timer = setTimeout(() => {
+            script.remove();
+            reject(unavailable());
+          }, 15000);
+          script.onload = () => {
+            clearTimeout(timer);
+            globalThis.XLSX ? resolve(globalThis.XLSX) : reject(unavailable());
+          };
           script.onerror = () => {
+            clearTimeout(timer);
             script.remove();
             reject(unavailable());
           };
