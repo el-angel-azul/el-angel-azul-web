@@ -3,7 +3,8 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-admin-caja-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42',
-  EAA_OPERACIONES_USERS:'agente5',EAA_AGENTE5_PASSWORD:'Prueba-local-operaciones-42'
+  EAA_OPERACIONES_USERS:'agente5',EAA_AGENTE5_PASSWORD:'Prueba-local-operaciones-42',
+  EAA_AGENTE1_PASSWORD:'Prueba-local-agencia-42'
 });
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -544,6 +545,20 @@ async function run() {
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     const allocation=client.locator('[data-allocate]');
     await client.getByText(/Revisá e imputá los cobros registrados antes de volver a cobrar/).waitFor();
+    // Agencia consulta la misma cuenta en Caja sin el formulario de imputación, que es de Administración y Caja.
+    const agencyContext=await browser.newContext();
+    try {
+      await agencyContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      assert.equal((await agencyContext.request.post(origin+'/api/admin/login',{
+        headers:{Origin:origin},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}
+      })).status(),200);
+      const agencyPage=await agencyContext.newPage();agencyPage.setDefaultTimeout(8000);
+      await agencyPage.goto(origin+'/admin/'+new URL(page.url()).hash);
+      const agencyClient=agencyPage.locator('[data-cash-client]');
+      await agencyClient.getByRole('table',{name:'Cuotas pendientes'}).waitFor();
+      assert.equal(await agencyClient.locator('[data-allocate],[data-allocate-quota]').count(),0);
+      assert.ok(await client.locator('[data-allocate-quota]').count()>0);
+    } finally {await agencyContext.close();}
     assert.equal(await collection.getByRole('button',{name:'Usar total vencido en pesos'}).count(),0);
     await overdue.getByRole('button',{name:'Imputar a la cuota 1',exact:true}).click();
     const amount=allocation.getByLabel('Importe en pesos');
