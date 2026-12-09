@@ -204,10 +204,10 @@ export async function mountBusinessDirectory(root, kind, params) {
       status.textContent='Preparando la exportación…';
       try {
         const query=new URLSearchParams({...filters,informe:'1',exportar:'1'});
-        const excel=exportButton.dataset.reservationExport==='xlsx'?await import('./report-export.js'):null;
+        const excel=exportButton.dataset.reservationExport==='xlsx'?await import('./report-export.js?v=20261205-excel-diferido'):null;
         if(!active()||!exportButton.isConnected) return;
         if(excel) {
-          excel.requireReportExcel();
+          await excel.requireReportExcel();
           query.set('resumen','1');
         }
         const [result,{csvText,csvFilters,downloadCsv}]=await Promise.all([
