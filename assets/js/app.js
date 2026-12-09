@@ -3460,7 +3460,7 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261208-usuarios-nominales");
+            const userManagement=await import("./modules/admin-users.js?v=20261208-json-seguro");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
@@ -7498,7 +7498,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261205-entrega19').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261208-json-seguro').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7683,7 +7683,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261205-entrega19').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261208-json-seguro').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9872,7 +9872,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261208-permisos-deny"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261208-json-seguro"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9900,7 +9900,7 @@ ${renderTutorReviewForm(tutor)}
           if ((path === "/admin/comercial" && ["productos","contactos"].includes(directoryView)) ||
               (path === "/admin/configuracion" && directoryView === "sucursales" && session.role === "admin") ||
               (["/admin/turismo","/admin-turismo"].includes(path) && ["reservas","proveedores","consultas","disponibilidad","destinos","salidas","pasajeros","inicio"].includes(directoryView))) {
-            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=20261205-entrega19"), loadAttentionResources()]);
+            const [{mountBusinessDirectory}] = await Promise.all([import("./modules/business-directory.js?v=20261208-json-seguro"), loadAttentionResources()]);
             if (!isCurrent()) return;
             const root = document.getElementById("app");
             root.innerHTML = renderAdminShell(path.split("/").at(-1).replace("admin-turismo","turismo"),
@@ -9940,7 +9940,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && session.role === "admin") {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=inicio-pulido");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261208-json-seguro");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9950,7 +9950,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && session.role==="admin") {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261205-entrega19");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
@@ -9972,7 +9972,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && session.role==="admin") {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261205-entrega19");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
@@ -9981,7 +9981,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="importaciones" && session.role==="admin") {
-            const {mountHistoricalImport}=await import("./modules/historical-import.js?v=20261205-entrega19");
+            const {mountHistoricalImport}=await import("./modules/historical-import.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("vista")!=="importaciones") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-historical-import class="admin-turismo-panel admin-settings-data"></section>');
@@ -9990,7 +9990,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="auditoria" && session.role==="admin") {
-            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=20261205-entrega19");
+            const {mountAdminAudit}=await import("./modules/admin-audit.js?v=20261208-json-seguro");
             if (!isCurrent() || currentHashParams().get("vista")!=="auditoria") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-audit class="admin-turismo-panel admin-settings-data"></section>');

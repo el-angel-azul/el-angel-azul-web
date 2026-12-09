@@ -4,11 +4,13 @@
   const states={aprobado:'Aprobado',pendiente:'Pendiente de revisión',rechazado:'Necesita corrección',faltante:'Falta adjuntar'};
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
   async function request(path,body) {
+    const unconfirmed='No recibimos la confirmación. Conservamos tu edición; volvé a consultar antes de repetir el guardado.';
     let response;try {response=await fetch(path,{cache:'no-store',credentials:'same-origin',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}
-    catch(_){throw Error('No recibimos la confirmación. Conservamos tu edición; volvé a consultar antes de repetir el guardado.');}
-    const data=await response.json();
+    catch(_){throw Error(unconfirmed);}
+    const data=await response.json().catch(()=>null);
     if(response.status===401&&path.startsWith('/api/admin/'))window.dispatchEvent(new Event('eaa-admin-session-lost'));
-    if(!response.ok||!data.ok)throw Object.assign(Error(data.error||'No pudimos consultar la información del contrato.'),{status:response.status});
+    if(!data&&body)throw Object.assign(Error(unconfirmed),{status:response.status});
+    if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar la información del contrato.'),{status:response.status});
     return data;
   }
   async function mount(root,{id,mode='admin',type='contratos',onSessionLost=()=>{}}) {

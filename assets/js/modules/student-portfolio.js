@@ -64,8 +64,8 @@ export async function mountPortfolio(root,params) {
   root.innerHTML=`<a href="${route}">Volver a Pagos</a><h1>Cartera estudiantil</h1><p role="status">Consultando cuentas…</p>`;
   try {
     const response=await fetch('/api/admin/finanzas/cartera?'+filters,{cache:'no-store'});
-    const data=await response.json();
-    if(!response.ok) throw new Error(data.error||'No pudimos consultar la cartera.');
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data) throw new Error(data?.error||'No pudimos consultar la cartera.');
     if(!root.isConnected) return;
     const schoolLink=id=>route+'?'+new URLSearchParams({
       informe:'cartera',desde:data.desde,hasta:data.hasta,...(id?{colegio:id}:{}),
@@ -134,8 +134,8 @@ export async function mountPortfolio(root,params) {
           query.set('hasta',data.hasta);
           query.set('exportar',kind);
           const response=await fetch('/api/admin/finanzas/cartera?'+query,{cache:'no-store'});
-          const report=await response.json();
-          if(!response.ok) throw new Error(report.error||'No pudimos exportar la cartera.');
+          const report=await response.json().catch(()=>null);
+          if(!response.ok||!report) throw new Error(report?.error||'No pudimos exportar la cartera.');
           if(button.isConnected) {
             writeCsv(report);
             status.textContent='Exportación preparada.';

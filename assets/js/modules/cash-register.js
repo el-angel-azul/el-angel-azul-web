@@ -56,8 +56,9 @@ async function request(action, body) {
     credentials:'same-origin',cache:'no-store',
     ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
   });
-  const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error || 'No se pudo consultar Caja.'),{status:response.status});
+  const data = await response.json().catch(() => null);
+  if (!data && body) throw new Error('No recibimos la confirmación de Caja. Volvé a consultar antes de repetir la operación.');
+  if (!response.ok || !data) throw Object.assign(new Error(data?.error || 'No se pudo consultar Caja.'),{status:response.status});
   return data;
 }
 
