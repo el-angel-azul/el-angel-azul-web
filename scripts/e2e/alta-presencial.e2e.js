@@ -471,9 +471,9 @@ async function run(){
     const payment=cashPage.locator('[data-collect]');
     const advance=chosenAccount.cuotas[0];
     assert.equal(advance.concepto,'Anticipo');
-    const beforeFirstDue=new Date(advance.vencimiento+'T12:00:00Z');
-    beforeFirstDue.setUTCDate(beforeFirstDue.getUTCDate()-1);
-    await payment.getByLabel('Fecha',{exact:true}).fill(beforeFirstDue.toISOString().slice(0,10));
+    // Anticipo: con la regla por defecto (solo hoy, 0082) el cobro lleva la fecha de hoy, anterior al primer vencimiento.
+    const paidOn=await payment.getByLabel('Fecha',{exact:true}).inputValue();
+    assert.ok(paidOn<advance.vencimiento,paidOn+' debe ser anterior al vencimiento '+advance.vencimiento);
     await payment.getByLabel('Importe recibido').fill('100');
     await payment.getByLabel('Concepto').fill('Primer cobro de alta presencial');
     await payment.getByRole('button',{name:'Guardar'}).click();

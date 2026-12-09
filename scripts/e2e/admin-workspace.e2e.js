@@ -842,6 +842,23 @@ async function capture(page,name) {
     await page.waitForURL(/admin\/pagos\?vista=reglas-mora/);
     await page.locator('details[data-mora-config][open]').getByLabel('Contrato de la regla').waitFor();
   });
+  await caso('Reglas de negocio configura la fecha permitida de los cobros y la deja auditada',async()=>{
+    await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
+    const rule=page.locator('[data-payment-date-rule]');
+    await rule.getByRole('heading',{name:'Fecha de los cobros',exact:true}).waitFor();
+    assert.equal(await rule.getByRole('radio',{name:'Solo hoy'}).isChecked(),true);
+    assert.equal(await rule.getByLabel('Cantidad de días (N)').isDisabled(),true);
+    await rule.getByRole('radio',{name:'Hasta N días atrás'}).check();
+    await rule.getByLabel('Cantidad de días (N)').fill('5');
+    await rule.getByRole('button',{name:'Guardar regla'}).click();
+    await rule.getByText('Regla guardada.',{exact:true}).waitFor();
+    assert.deepEqual((await pool.query('select modalidad,dias from regla_fecha_cobro')).rows,[{modalidad:'dias_atras',dias:5}]);
+    await rule.getByRole('radio',{name:'Solo hoy'}).check();
+    await rule.getByRole('button',{name:'Guardar regla'}).click();
+    await rule.getByText('Regla guardada.',{exact:true}).waitFor();
+    assert.deepEqual((await pool.query('select modalidad,dias from regla_fecha_cobro')).rows,[{modalidad:'solo_hoy',dias:null}]);
+    assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where accion='configurar_fecha_cobro' and actor_username='admin'")).rows[0].n,2);
+  });
   await caso('Medios de pago muestra las opciones que acepta Caja',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=medios-pago');
     const means=page.locator('[data-system-payment-means]');

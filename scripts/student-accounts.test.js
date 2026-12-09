@@ -11,7 +11,8 @@ async function plans(){const r=await request('/api/admin/finanzas/planes');asser
 async function summary(id='pax-cuenta'){const r=await request('/api/admin/finanzas/pasajeros/'+id);assert.equal(r.status,200);return r.json();}
 const conditions=()=>({version:plan.version,planVersion:plan.planVersion,moneda:'ARS',total:'100.01',condiciones:'Condiciones ficticias, sin recargos ni intereses.',cuotas:[{concepto:'Inscripción de prueba',vencimiento:'2027-01-10',monto:'40.00',segundoVencimiento:'2027-01-20',recargoSegundo:'7.50'},{concepto:'Saldo de prueba',vencimiento:'2027-02-10',monto:'60.01'}]});
 const confirm=()=>({planId,version:plan.version,planVersion:plan.planVersion});
-async function payment(pax,monto){const r=await request('/api/admin/pagos',{id:crypto.randomUUID(),pasajeroId:passengerIds[pax]||pax,fecha:'2026-11-27',monto,medio:'transferencia',concepto:'Prueba local',referencia:''});assert.equal(r.status,201);return (await r.json()).pago;}
+// Fixture con fecha fija anterior a los vencimientos: se carga sin la regla de fecha de la API (0082).
+async function payment(pax,monto){const r=await require('../lib/payments-ledger').create({id:crypto.randomUUID(),pasajeroId:passengerIds[pax]||pax,fecha:'2026-11-27',monto,medio:'transferencia',concepto:'Prueba local',referencia:''},'admin');assert.equal(r.creado,true);return r.pago;}
 async function allocation(pago,cuota,monto,id=crypto.randomUUID()){return request('/api/admin/finanzas/imputaciones',{id,pagoId:pago.id,cuotaId:cuota.id,monto});}
 test.before(async()=>{
  pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
