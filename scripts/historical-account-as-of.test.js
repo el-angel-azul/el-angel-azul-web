@@ -1,4 +1,5 @@
 require('./helpers/sin-secretos');
+const {adulterar}=require('./helpers/adulterar');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-ficticio'});
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {readHistoricalAccountAt:read,readHistoricalContractAt:group}=require('./helpers/historical-account-as-of');
@@ -63,7 +64,7 @@ test('servicios normales cobran USD, acreditan USD y conservan saldos histórico
  await cash.reconcile({pagoId:payment,cuenta:'Cuenta USD ficticia',referencia:'Extracto USD privado ficticio',moneda:'USD',monto:'1',fechaAcreditacion:'2026-01-01'},'admin');
  const credited=await getDate(`select to_char(creada_en at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as fecha from conciliaciones_transferencia where pago_id=$1`);
  const result=await scoped(f.pool,c=>view(c,f,credited));assert.equal(result.pagado_centavos,'5000');assert.equal(result.saldo_centavos,'7000');assert.equal(result.pendiente_acreditar_centavos,'0');assert.equal((await scoped(f.pool,c=>view(c,f,before))).pendiente_acreditar_centavos,'1000');
- const c=await f.pool.connect();try{for(const change of ["moneda='ARS'","monto_centavos=101"]){await c.query('BEGIN');await c.query('update conciliaciones_transferencia set '+change+' where pago_id=$1',[payment]);await assert.rejects(view(c,f,credited),e=>e.reason==='acreditacion_inconsistente');await c.query('ROLLBACK');}}finally{c.release();}
+ const c=await f.pool.connect();try{for(const change of ["moneda='ARS'","monto_centavos=101"]){await c.query('BEGIN');await adulterar(c,'update conciliaciones_transferencia set '+change+' where pago_id=$1',[payment]);await assert.rejects(view(c,f,credited),e=>e.reason==='acreditacion_inconsistente');await c.query('ROLLBACK');}}finally{c.release();}
  const annulled=await ledger.annul(payment,{motivo:'Corrección ficticia multimoneda',version:created.pago._version},'admin');assert.equal(annulled.estado,'anulado');
  const reversed=await getDate(`select to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as fecha from eventos_administrativos where entidad='pago_manual' and entidad_id=$1 and accion='anular'`);
  const end=await scoped(f.pool,c=>view(c,f,reversed));assert.equal(end.pagado_centavos,'4000');assert.equal(end.saldo_centavos,'8000');assert.equal(end.pendiente_acreditar_centavos,'0');assert.equal((await scoped(f.pool,c=>view(c,f,credited))).pagado_centavos,'5000');

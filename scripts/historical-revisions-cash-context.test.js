@@ -1,4 +1,5 @@
 require('./helpers/sin-secretos');
+const {adulterar}=require('./helpers/adulterar');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'base-ficticia-contexto-caja'});
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const db=require('../lib/db'),accounts=require('../lib/student-accounts');
@@ -47,10 +48,10 @@ test('no adopta sesión ajena ni altera historias si falta reserva o cambia snap
  const pool=await poolFor();try{
   db.__test.setPool(pool);const {paquete}=await fixture(pool),meta=prepare(paquete.historias[0].fuente,ctx(paquete));
   await transaction(pool,c=>reserve(c,meta,false));const before=await counts(pool);await assert.rejects(transaction(pool,c=>applyOne(c,paquete,'primera')));assert.deepEqual(await counts(pool),before);
-  await pool.query('delete from caja_sesiones where id=$1',[meta.sesion.id]);await transaction(pool,c=>reserve(c,meta));
-  const assertMicroTamper=async()=>{for(const field of ['abierta_en','cerrada_en']){const c=await pool.connect();try{await c.query('begin');await c.query(`update caja_sesiones set ${field}=${field}+interval '0.000001 second' where id=$1`,[meta.sesion.id]);const state=await counts(c);await assert.rejects(applyOne(c,paquete,'primera'));assert.deepEqual(await counts(c),state);}finally{await c.query('rollback');c.release();}}};
+  await adulterar(pool,'delete from caja_sesiones where id=$1',[meta.sesion.id]);await transaction(pool,c=>reserve(c,meta));
+  const assertMicroTamper=async()=>{for(const field of ['abierta_en','cerrada_en']){const c=await pool.connect();try{await c.query('begin');await adulterar(c,`update caja_sesiones set ${field}=${field}+interval '0.000001 second' where id=$1`,[meta.sesion.id]);const state=await counts(c);await assert.rejects(applyOne(c,paquete,'primera'));assert.deepEqual(await counts(c),state);}finally{await c.query('rollback');c.release();}}};
   await assertMicroTamper();await transaction(pool,c=>applyOne(c,paquete,'primera'));await assertMicroTamper();
-  for(const sql of ["update caja_sesiones set arqueo=jsonb_set(arqueo,'{contado,USD}','\"101\"') where cerrada_en is not null","update eventos_administrativos set detalle=jsonb_set(detalle,'{huella}','\"alterada\"') where accion='preparar'"]){const c=await pool.connect();try{await c.query('begin');await c.query(sql);await assert.rejects(applyOne(c,paquete,'primera'));}finally{await c.query('rollback');c.release();}}
+  for(const sql of ["update caja_sesiones set arqueo=jsonb_set(arqueo,'{contado,USD}','\"101\"') where cerrada_en is not null","update eventos_administrativos set detalle=jsonb_set(detalle,'{huella}','\"alterada\"') where accion='preparar'"]){const c=await pool.connect();try{await c.query('begin');await adulterar(c,sql);await assert.rejects(applyOne(c,paquete,'primera'));}finally{await c.query('rollback');c.release();}}
   for(const corruption of ['otro-pasajero','turismo','egreso']){const c=await pool.connect();try{
    await c.query('begin');if(corruption==='otro-pasajero')await c.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username,caja_sesion_id) select $1,id,'2024-01-04',1,'efectivo','Contaminación ficticia','admin',$2 from pasajeros where persona_id in(select id from personas where numero_documento='00990071')`,[randomUUID(),meta.sesion.id]);
    else if(corruption==='turismo')await c.query(`insert into pagos_manuales(id,fecha,monto_centavos,medio,concepto,actor_username,caja_sesion_id,paquete_turismo,tipo_cobro_turismo) values($1,'2024-01-04',1,'efectivo','Extra ficticio','admin',$2,'Ajeno','sena')`,[randomUUID(),meta.sesion.id]);

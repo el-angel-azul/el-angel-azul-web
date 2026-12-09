@@ -1,4 +1,5 @@
 const test = require('node:test');
+const {adulterar}=require('./helpers/adulterar');
 const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 Object.assign(process.env, {
@@ -243,7 +244,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.equal((await legacyClose.json()).error,'La caja ya fue cerrada. Consultá su arqueo.');
     assert.deepEqual((await pool.query('select arqueo from caja_sesiones where id=$1',[legacyShift])).rows[0].arqueo,
       {diferencia:{ARS:'0'}});
-    await pool.query('delete from caja_sesiones where id=$1',[legacyShift]);
+    await adulterar(pool,'delete from caja_sesiones where id=$1',[legacyShift]);
 
     const cierres = root+'/cierres';
     assert.equal((await call(cierres,undefined,'')).status,401);
@@ -301,13 +302,13 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual(archived.ingresosPorUnidad,[]);
     assert.deepEqual(archived.arqueos,[]);
     assert.equal(archived.incompletos,1);
-    await pool.query(`update caja_sesiones
+    await adulterar(pool,`update caja_sesiones
       set arqueo='{"ingresos":[],"egresos":[],"devoluciones":[],"diferencia":{"ARS":null,"USD":"-25"}}'
       where id=$1`,[archived.cierres[0].id]);
     const partialDifference = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
     assert.equal(partialDifference.incompletos,1);
     assert.deepEqual(partialDifference.arqueos,[{moneda:'USD',cierres:1,sobrante:'0',faltante:'25'}]);
-    await pool.query(`update caja_sesiones set arqueo =
+    await adulterar(pool,`update caja_sesiones set arqueo =
       (arqueo #- '{diferencia,ARS}') || '{"esperado":{"ARS":"100","USD":"200"}}'
       where id=$1`,[archived.cierres[0].id]);
     const missingCurrency = await (await call(cierres+'?desde=2027-08-03&hasta=2027-08-03')).json();
