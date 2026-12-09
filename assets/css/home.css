@@ -178,8 +178,9 @@
 .eaa-process { padding-block: var(--section-gap); }
 .eaa-process h2 { font-size: var(--text-section); max-width: 10em; color: var(--h-on-dark); }
 .eaa-process-list { margin-top: var(--space-3xl); border-top: 1px solid color-mix(in oklab, var(--h-on-dark) 24%, transparent); }
-.eaa-process-list li { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: var(--space-lg); align-items: start; padding-block: var(--space-xl); border-bottom: 1px solid color-mix(in oklab, var(--h-on-dark) 24%, transparent); opacity: 0.38; transition: opacity var(--dur-long) ease; }
-.eaa-process-list li.is-on { opacity: 1; }
+.eaa-process-list li { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: var(--space-lg); align-items: start; padding-block: var(--space-xl); border-bottom: 1px solid color-mix(in oklab, var(--h-on-dark) 24%, transparent); opacity: 1; transition: opacity var(--dur-long) ease; }
+/* Atenuado solo con movimiento activo; al 0,6 el párrafo sigue pasando 4,5:1 sobre la noche. */
+.eaa-home.is-motion .eaa-process-list li:not(.is-on) { opacity: 0.6; }
 .eaa-process-list h3 { font: 500 clamp(1.75rem, 2.4vw, 2.5rem)/1.15 var(--h-font-body); letter-spacing: -0.01em; color: var(--h-on-dark); }
 .eaa-process-list p { margin-top: var(--space-sm); max-width: 46ch; color: var(--h-on-dark-2); }
 .eaa-process-list .eaa-n, .eaa-process-note { color: var(--h-on-dark-2); font-variant-numeric: tabular-nums; }

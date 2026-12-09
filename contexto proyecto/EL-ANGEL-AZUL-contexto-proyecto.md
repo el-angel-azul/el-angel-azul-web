@@ -46,7 +46,7 @@ Cada vez que se cambia `app.js` o `styles.css`, hay que actualizar a mano el `?v
 --color-primary: #0d69a1        /* azul principal */
 --color-primary-strong: #0a4f79 /* azul oscuro */
 --color-deep-blue: #083b7a      /* azul profundo (fondos oscuros) */
---color-accent: #eb3e8f         /* rosa/fucsia */
+--color-accent: #c42774         /* rosa/fucsia */
 --color-whatsapp: #18a957       /* verde WhatsApp (CTA principal) */
 
 --font-display: "Plus Jakarta Sans"  /* títulos generales */
