@@ -29,7 +29,7 @@
         --color-primary-strong: #0a4f79;
         --color-deep-blue: #083b7a;
         --color-accent: #c42774;
-        --color-accent-strong: #d82f80;
+        --color-accent-strong: #a81f62;
         --color-whatsapp: #18a957;
         --color-danger-surface: #fff4f4;
         --color-danger-text: #8f1f1f;
@@ -1475,8 +1475,8 @@
       }
 
       .not-found-action:hover {
-        background: #d72c7c;
-        border-color: #d72c7c;
+        background: #a81f62;
+        border-color: #a81f62;
         color: #fff;
       }
 
