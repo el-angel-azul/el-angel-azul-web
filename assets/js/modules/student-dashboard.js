@@ -37,8 +37,8 @@ export async function mountStudentDashboard(root,renderShell) {
   const shell=root.querySelector('.admin-overview');
   try {
     const response=await fetch('/api/admin/inicio-estudiantil',{cache:'no-store'});
-    const data=await response.json();
-    if (!response.ok) throw new Error(data.error||'No pudimos consultar el tablero.');
+    const data=await response.json().catch(()=>null);
+    if (!response.ok||!data) throw new Error(data?.error||'No pudimos consultar el tablero.');
     if (!shell.isConnected) return;
     const {indicadores:i,salidas,reuniones=[],actividad}=data;
     const summary=[

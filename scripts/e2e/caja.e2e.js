@@ -760,10 +760,10 @@ async function run() {
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
     const futureQuota=beforeExtra.cuotas.find(row=>BigInt(row.pendiente_centavos)>500n);
     assert.ok(futureQuota);
-    const priorDay=new Date(futureQuota.vencimiento+'T12:00:00Z');
-    priorDay.setUTCDate(priorDay.getUTCDate()-1);
     const extraPayment=client.locator('[data-collect]');
-    await extraPayment.getByLabel('Fecha',{exact:true}).fill(priorDay.toISOString().slice(0,10));
+    // Abono anticipado: con la regla por defecto (solo hoy, 0082) el cobro lleva la fecha de hoy, anterior al vencimiento.
+    const paidOn=await extraPayment.getByLabel('Fecha',{exact:true}).inputValue();
+    assert.ok(paidOn<futureQuota.vencimiento,paidOn+' debe ser anterior al vencimiento '+futureQuota.vencimiento);
     await extraPayment.getByLabel('Importe recibido').fill(entered);
     await extraPayment.getByLabel('Concepto').fill('Pago ficticio con excedente');
     await extraPayment.getByRole('button',{name:'Guardar'}).click();

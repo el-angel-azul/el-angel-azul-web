@@ -46,15 +46,16 @@ test('Caja revisa comprobantes privados solo contra transferencias conciliadas d
  assert.equal(proof.estado,'pendiente');
  assert.deepEqual(proof.pagos,[]);
  assert.equal((await review(proof,'aprobado',true)).status,409);
+ const today=require('../lib/student-delinquency').todayInCordoba();
  const prepare=async pasajeroId=>{
    const id=crypto.randomUUID();
-   const paid=await request('/api/admin/pagos',{id,pasajeroId,fecha:'2026-11-27',monto:'120.01',medio:'transferencia',concepto:'Transferencia ficticia'});
+   const paid=await request('/api/admin/pagos',{id,pasajeroId,fecha:today,monto:'120.01',medio:'transferencia',concepto:'Transferencia ficticia'});
    assert.equal(paid.status,201);
    return id;
  };
  const reconcile=async(id,reference)=>{
    const response=await request('/api/admin/caja/conciliar',{pagoId:id,cuenta:'Cuenta ficticia',referencia:reference,
-     moneda:'ARS',monto:'120.01',fechaAcreditacion:'2026-11-27'},agency);
+     moneda:'ARS',monto:'120.01',fechaAcreditacion:today},agency);
    assert.equal(response.status,200);
  };
  const own=await prepare(pax[0]),foreign=await prepare(pax[1]);

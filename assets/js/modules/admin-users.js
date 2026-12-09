@@ -36,9 +36,10 @@ export async function mount(root,{onSessionLost}={}) {
       discard(response);lost();
       return null;
     }
-    const data=await response.json();
+    const data=await response.json().catch(()=>null);
     if(!active()) return null;
-    if(!response.ok) throw new Error(data.error||'No pudimos consultar las cuentas.');
+    if(!data&&input) throw new Error('No recibimos la confirmación. Volvé a consultar las cuentas antes de repetir el cambio.');
+    if(!response.ok||!data) throw new Error(data?.error||'No pudimos consultar las cuentas.');
     return data;
   };
   function render(message='') {
