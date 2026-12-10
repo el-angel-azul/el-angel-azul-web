@@ -1932,6 +1932,26 @@ async function handleAttention(req,res,url) {
  if(req.method==='POST'&&requireSameOrigin(req,res))return;
  const path=url.pathname.slice('/api/admin/atencion'.length);
  try {
+ // Registro maestro de contratos: lo cargan Atención y Administrador; los precios, solo Administrador.
+ if(path==='/registro') {
+  if(req.method==='GET')return json(res,200,{ok:true,...await contractRegistry.list(url.searchParams)});
+  if(req.method==='POST'){const result=await contractRegistry.save(await readJsonBody(req,10000),session.user);return json(res,result.creada?201:200,{ok:true,...result});}
+ }
+ if(path==='/registro/exportacion'&&req.method==='GET') {
+  const corte=new Date().toISOString();
+  const report=await contractRegistry.list(url.searchParams,{all:true});
+  await auditReportExport('registro_contratos',url.searchParams,session,report.rows.length,['anio','q'],corte);
+  return json(res,200,{ok:true,...report,corte});
+ }
+ const registryPrices=/^\/registro\/([0-9a-f-]{36})\/precios$/i.exec(path);
+ if(registryPrices) {
+  if(req.method==='GET')return json(res,200,{ok:true,...await contractRegistry.prices(registryPrices[1])});
+  if(req.method==='POST') {
+   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede cambiar precios.'});
+   const result=await contractRegistry.savePrices(registryPrices[1],await readJsonBody(req,5000),session.user);
+   return json(res,result.creada?201:200,{ok:true,...result});
+  }
+ }
  const reminder=/^\/recordatorios\/([a-f0-9-]{36})\/completar$/i.exec(path);
  if(reminder&&req.method==='POST')return json(res,200,{ok:true,...await attention.completeReminder(reminder[1],session.user)});
  if(path==='/recordatorios'&&req.method==='GET')return json(res,200,{ok:true,...await attention.reminders(url.searchParams)});
@@ -2105,6 +2125,7 @@ async function handleAttention(req,res,url) {
 }
 
 const businessDirectory = require('./lib/business-directory');
+const contractRegistry = require('./lib/contract-registry');
 const bankAccounts = require('./lib/bank-accounts');
 
 async function handleLocalHistoricalImport(req,res,url,session,localBundleStorage) {
