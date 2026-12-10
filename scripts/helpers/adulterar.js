@@ -20,4 +20,8 @@ async function adulterar(db, sql, params = []) {
   }
 }
 
-module.exports = { adulterar };
+// Un solo turno de Caja por día: un test que abre otro turno pasa los de hoy a ayer.
+const pasarTurnosAlDiaAnterior = (db) => adulterar(db, `update caja_sesiones set abierta_en = abierta_en - interval '1 day'
+  where (abierta_en at time zone 'America/Argentina/Cordoba')::date = (now() at time zone 'America/Argentina/Cordoba')::date`);
+
+module.exports = { adulterar, pasarTurnosAlDiaAnterior };

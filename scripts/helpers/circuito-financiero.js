@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { todayInCordoba } = require('../../lib/student-delinquency');
+const { pasarTurnosAlDiaAnterior } = require('./adulterar');
 
 async function exerciseFinance({ pool, origin, admin, attention, cashier, contractId, departureDate }) {
   const base = '/api/admin';
@@ -39,6 +40,7 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
 
 
   const sessionId = randomUUID();
+  await pasarTurnosAlDiaAnterior(pool);
   await call(cashier, cash + '/abrir', { id: sessionId, inicial: { ARS: '50' } });
   const transferId = randomUUID();
   await call(cashier, cash + '/pasajeros/' + overdue + '/cobrar', {
