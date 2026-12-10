@@ -147,8 +147,25 @@ Ejemplo ficticio: monto vigente $1.000.000, pagos anteriores $300.000, 7 cuotas.
   Administración.
 - Si hay una refinanciación pendiente o autorizada, primero se cierra.
 - Si la cuenta cambió entre la simulación y el grabado, se rechaza y se recalcula.
-- Después de grabar, la mora arranca limpia sobre las cuotas nuevas. Por eso el
-  permiso importa: reincorporar saltea la rehabilitación.
+- Después de grabar, la mora arranca limpia sobre las cuotas nuevas:
+  reincorporar saltea la rehabilitación.
+
+### Permisos y controles
+
+Decisión del dueño (10/12/2026): **Atención y Administrador** pueden grabar una
+reincorporación. Se toma «Atención» como los perfiles de Atención, incluido el
+combinado Atención y Turismo. Los demás perfiles, Caja incluida, no graban; el
+servidor lo controla.
+
+Como reincorporar saltea la rehabilitación de Caja, quedan dos controles:
+
+- **Motivo obligatorio**, de 3 a 2.000 caracteres.
+- **Auditoría**, grabada en la misma operación y sin edición posterior: quién,
+  cuándo, motivo, pasajero, estado de mora anterior, monto vigente y su origen
+  (tramo o manual), pagos anteriores, saldo y cuotas.
+
+No hay segunda aprobación. La diferencia con la refinanciación, que aplica solo
+el Administrador, es intencional.
 
 ### Baja ejecutada (segunda etapa)
 
@@ -167,8 +184,10 @@ Toca siete módulos, así que va en un PR aparte, después de las respuestas 3 y
 - **Atención → Contratos y grupos:** vista «Registro» con selector de año (como
   las hojas), las columnas del Excel, búsqueda, edición y exportación CSV.
 - **Ficha del contrato:** contado y tramos, con su historial.
-- **Cuenta del pasajero:** «Reincorporar al precio actual» → simulación →
-  editar cuotas → grabar → chequera nueva.
+- **Cuenta del pasajero:** «Reincorporar al precio actual» (Atención y
+  Administrador) → simulación → editar cuotas → motivo → grabar → chequera
+  nueva. Si el pasajero está suspendido por mora, la pantalla avisa que grabar
+  saltea la rehabilitación.
 - Propongo renombrar el acceso de Caja «Reincorporaciones» a
   «Rehabilitaciones» (la dirección ya dice eso) para que no se confundan.
 
@@ -206,7 +225,7 @@ Supabase solo con OK.
 | 2 | Vista «Registro», edición de precios y CSV | Panel |
 | 3 | Importador del Excel con simulación | Servidor |
 | 4 | 0084: serie por temporada | Servidor y Configuración |
-| 5 | 0085: simulación y grabado de reincorporación (sin baja ejecutada) | Servidor |
+| 5 | 0085: simulación y grabado de reincorporación (sin baja ejecutada), con permisos, motivo y auditoría | Servidor |
 | 6 | Pantalla de reincorporación, chequera y nombre del menú | Panel |
 | 7 | 0086: reincorporar tras baja ejecutada | Servidor y panel |
 
@@ -215,14 +234,17 @@ reserva en [coordinación](../../COORDINACION-EQUIPOS.md): contratos, cuentas y
 migraciones son zona de Codex; el panel, de Claude Code.
 
 Pruebas mínimas: cálculo y redondeo del plan, suma exacta, reintento sin
-duplicar, cuenta que cambió, permisos, rehabilitación de Caja sin cambios, dos
-temporadas numerando a la vez e importación repetida.
+duplicar, cuenta que cambió, permisos (graban Atención y Administrador; el
+resto recibe rechazo), rechazo sin motivo, registro de auditoría,
+rehabilitación de Caja sin cambios, dos temporadas numerando a la vez e
+importación repetida.
 
 ## Preguntas para el dueño
 
 Entre paréntesis, lo que haríamos si no hay otra indicación.
 
-1. ¿Quién puede reincorporar? (Atención simula; solo Administrador graba.)
+1. ¿Quién puede reincorporar? **Respondida (10/12/2026): Atención y
+   Administrador**, con motivo y auditoría.
 2. ¿Cuándo se rehabilita y cuándo se reincorpora? ¿Hay un plazo o una cantidad
    de cuotas impagas a partir de la cual se pierde el precio? (Lo decide quien
    graba, con motivo.)
@@ -233,7 +255,9 @@ Entre paréntesis, lo que haríamos si no hay otra indicación.
 5. ¿El «monto vigente» es el tramo de incorporación del día? ¿Cambia según la
    cantidad de cuotas? (Tramo del día, sin cambio por cuotas.)
 6. En los 3 tramos, ¿la fecha es «hasta cuándo vale» o «desde cuándo»? ¿Qué
-   precio rige después del tercero? (Hasta; después, a mano.)
+   precio rige después del tercero? Si se escribe a mano, ¿también puede
+   hacerlo Atención al reincorporar? (Hasta; después, a mano; sí, con motivo y
+   auditoría.)
 7. Quien se inscribe tarde, ¿paga el tramo del día aunque el plan diga otro
    total? (El panel avisa la diferencia y no cambia nada solo.)
 8. ¿El último vencimiento es el mes anterior al viaje? Si el viaje es
