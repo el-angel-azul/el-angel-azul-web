@@ -1,7 +1,8 @@
 # Contratos: registro maestro, precios por fecha y reincorporación
 
-Diseño del 10/12/2026. **Sin aprobar**: faltan las respuestas del final. No hay
-código de producto. Todos los ejemplos son ficticios.
+Diseño del 10/12/2026. **Aprobado para programar solo el registro y los precios
+(PR 1 a 3)**, ver el [plan](../plans/2026-12-10-contratos-registro.md). El resto
+espera las respuestas del final. Todos los ejemplos son ficticios.
 
 ## Para qué
 
@@ -100,8 +101,9 @@ contrato (una sola fuente); el registro guarda solo lo que el contrato no tiene.
 **Registro de contratos** (una fila por línea del Excel)
 
 - `id` y `contrato_id` (único, vacío en las filas históricas).
-- Número, año de viaje, colegio y destino como texto, solo si no hay contrato
-  (la base los exige en ese caso).
+- Número, año de viaje, colegio y destino como texto, solo si no hay contrato.
+  En ese caso la base exige año y colegio; el Excel tiene filas sin número o sin
+  destino.
 - Mes de viaje (1 a 12) y el texto original del mes.
 - Localidad, vendedor y observaciones.
 - Escaneado manual. Se muestra «escaneado» si está la marca **o** hay un PDF

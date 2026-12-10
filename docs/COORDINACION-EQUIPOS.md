@@ -68,6 +68,8 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 ### Migraciones y bloqueos
 
+- `0083_registro_contratos.sql` reservada por Franco (frente Contratos) para el registro maestro de contratos y sus precios. Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Solo local, sin aplicar en Supabase. Opcionales por pasajero usa la 0084 o la siguiente libre; la serie por temporada y la reincorporación del diseño de Contratos toman número cuando se programen.
+
 - `0055_recordatorios_atencion.sql` agrega la agenda interna de Atención. Verificada solo en bases locales.
 
 - `0054_sucursales.sql` agrega el directorio de Configuración. Verificada en PostgreSQL temporal local.
