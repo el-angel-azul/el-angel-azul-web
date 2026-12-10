@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=contratos-celular"],
-          ["script", "assets/js/modules/attention.js?v=20261208-usuarios-nominales"]
+          ["script", "assets/js/modules/attention.js?v=20261210-registro"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -9573,7 +9573,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261208-usuarios-nominales");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261210-registro");
           if (!isCurrent()) return;
           if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
               adminNavigation.availableUnits(session.role).includes("tradicional")) {

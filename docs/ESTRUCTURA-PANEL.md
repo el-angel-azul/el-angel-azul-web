@@ -10,7 +10,7 @@ En pantallas pequeñas el menú empieza plegado.
 |---|---|---|
 | Estudiantil | Inicio | Dashboard general |
 | Estudiantil | Comercial | Colegios, Reuniones informativas, Oportunidades comerciales, Vendedores, Propuestas comerciales, Productos estudiantiles |
-| Estudiantil | Contratos y grupos | Contratos grupales, Grupos activos, Contratos pendientes, Historial de contratos |
+| Estudiantil | Contratos y grupos | Contratos grupales, Registro de contratos, Grupos activos, Contratos pendientes, Historial de contratos |
 | Estudiantil | Atención al Cliente | Pasajeros, Nuevas inscripciones, Fichas de adhesión, Documentación, Solicitudes, Bajas, Reincorporaciones |
 | Estudiantil | Finanzas y Caja | Cobranzas, Caja, Transferencias, Estados de cuenta individuales, Estados de cuenta grupales, Morosidad, Refinanciaciones, Liberados, Devoluciones, Conciliaciones |
 | Estudiantil | Operaciones | Calendario de viajes, Próximas salidas, Contingentes, Transporte, Hotelería, Coordinadores, Control previo al viaje |
@@ -31,7 +31,9 @@ pantalla que administra ese registro.
 - **Comercial.** La agenda, las propuestas y el informe por vendedor
   usan las oportunidades existentes. La propuesta se gestiona dentro
   de la oportunidad y la reunión se consulta en la agenda.
-- **Contratos y grupos.** Los contratos pendientes se consultan con
+- **Contratos y grupos.** El registro de contratos (Atención y
+  Administrador) lista todos los números por año, con precios por fecha
+  que solo cambia el Administrador. Los contratos pendientes se consultan con
   el filtro Borrador y el historial con el filtro Inactivo. Los grupos
   activos usan el listado anterior con filtro de estado.
 - **Atención.** Las solicitudes de baja y refinanciación se alcanzan
