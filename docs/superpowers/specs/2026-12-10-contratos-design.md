@@ -115,10 +115,22 @@ contrato (una sola fuente); el registro guarda solo lo que el contrato no tiene.
 - Registro, número de revisión, autor y fecha de carga.
 - Precio y su fecha (las columnas «Precio» y «Fecha»).
 - Contado y «contado hasta».
-- Hasta 3 tramos de incorporación: «hasta» y monto, en orden de fecha.
+- Hasta 3 tramos de incorporación: «desde» y monto, en orden de fecha. Dos
+  tramos pueden tener la misma fecha solo si tienen el mismo monto (en el
+  sistema viejo pasa).
 
-Precio vigente a una fecha = el primer tramo cuyo «hasta» no pasó. Si todos
-vencieron, no hay precio vigente: se escribe a mano, con motivo.
+> **Supuesto a confirmar en la oficina:** la fecha de cada tramo es «desde». El
+> dueño lo cree así, pero no es una regla confirmada (pregunta 6). Si fuera
+> «hasta», cambian la regla de abajo, el nombre del campo y las pruebas:
+> confirmarlo antes del PR 1.
+
+Precio vigente a una fecha = el monto del último tramo cuyo «desde» es esa
+fecha o anterior. Por ejemplo (ficticio), con «desde 01/03» $900.000 y «desde
+01/06» $1.000.000: el 31/05 rige $900.000 y el 01/06 rige $1.000.000. El último
+tramo sigue vigente hasta que se cargue otro. Antes del primero, o sin tramos,
+no hay precio vigente: se escribe a mano, con motivo.
+
+«Contado hasta» es otro dato y sigue siendo «hasta».
 
 **Reincorporaciones**
 
@@ -239,6 +251,11 @@ resto recibe rechazo), rechazo sin motivo, registro de auditoría,
 rehabilitación de Caja sin cambios, dos temporadas numerando a la vez e
 importación repetida.
 
+Del precio vigente (con el supuesto «desde», en hora de Córdoba): el día
+anterior y el mismo día de un cambio de tramo, antes del primer tramo, sin
+tramos, después del último, dos tramos con igual fecha y monto, y rechazo de
+igual fecha con montos distintos.
+
 ## Preguntas para el dueño
 
 Entre paréntesis, lo que haríamos si no hay otra indicación.
@@ -254,10 +271,10 @@ Entre paréntesis, lo que haríamos si no hay otra indicación.
    al volver? (Lo devuelto se resta; la retención, a definir.)
 5. ¿El «monto vigente» es el tramo de incorporación del día? ¿Cambia según la
    cantidad de cuotas? (Tramo del día, sin cambio por cuotas.)
-6. En los 3 tramos, ¿la fecha es «hasta cuándo vale» o «desde cuándo»? ¿Qué
-   precio rige después del tercero? Si se escribe a mano, ¿también puede
-   hacerlo Atención al reincorporar? (Hasta; después, a mano; sí, con motivo y
-   auditoría.)
+6. **A confirmar en la oficina.** En los 3 tramos, ¿la fecha es «desde cuándo
+   rige»? El dueño cree que sí. ¿El último precio sigue vigente hasta que se
+   cargue otro? Cuando no hay precio vigente, ¿puede Atención escribirlo a mano
+   al reincorporar? (Desde; sigue vigente; sí, con motivo y auditoría.)
 7. Quien se inscribe tarde, ¿paga el tramo del día aunque el plan diga otro
    total? (El panel avisa la diferencia y no cambia nada solo.)
 8. ¿El último vencimiento es el mes anterior al viaje? Si el viaje es
