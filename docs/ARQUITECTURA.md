@@ -24,6 +24,7 @@ acreditan el estado de la rama probada.
 |---|---|---|
 | Inscripción | `/api/public/fichas`, `/api/public/fichas-tutor` y el contexto público del contrato | `lib/enrollment.js`, `lib/db.js` y validación compartida en `ficha-validation.js` |
 | Atención | `/api/admin/atencion/` | `lib/attention.js`, contratos, refinanciaciones, bajas y liberados |
+| Registro de contratos | `/api/admin/atencion/registro` | `lib/contract-registry.js` (filas y precios por fecha) y `lib/registry-import.js` (importador del Excel, solo simulación) |
 | Comercial estudiantil | `/api/admin/comercial` | `lib/student-commercial.js` y `lib/group-contract.js` |
 | Contratos y salidas | `/api/admin/atencion/contratos/` y `/api/admin/academico/` | `lib/group-contract.js`, `lib/academic.js` y documentos |
 | Finanzas | `/api/admin/finanzas/` y `/api/admin/pagos` | `lib/student-accounts.js`, `lib/student-delinquency.js` y `lib/payments-ledger.js` |

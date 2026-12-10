@@ -208,6 +208,8 @@ Toca siete módulos, así que va en un PR aparte, después de las respuestas 3 y
 
 ### Importación del Excel
 
+El PR 3 solo simula (sin `--aplicar`); grabar queda para un paso posterior.
+
 Guardar una copia como `.xlsx` fuera del repo y leerla adaptando el lector del
 Padrón a varias hojas (sin dependencias nuevas). Simula por defecto y solo graba con
 `--aplicar` y OK del dueño. Informa números repetidos y los meses y fechas que
