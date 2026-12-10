@@ -150,7 +150,7 @@ export async function mountContractRegistry(content, {params, request, show, tab
         ${actions}</fieldset><p role="alert"></p></form>`, trigger, async values => {
         // Un contrato del panel todavía sin fila: se crea antes de guardar su precio.
         if (!row.id) {
-          await request(API, rowBody({revision: 0, contratoId: row.contratoId}, draftId, {}));
+          row.revision = (await request(API, rowBody({revision: 0, contratoId: row.contratoId}, draftId, {}))).registro.revision;
           row.id = draftId;
         }
         await request(`${API}/${row.id}/precios`, {
