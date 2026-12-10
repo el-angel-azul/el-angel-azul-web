@@ -64,6 +64,10 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
     assert.deepEqual(listed.rows.map(row=>[row.id,row.contratoId,row.numero,row.colegio,row.destino,row.anio]),
       [[null,contract.id,'FICTICIO-27','Colegio Ficticio Ñandú','Destino Ficticio',2027]]);
     assert.deepEqual(listed.anios,[2027]);
+    assert.equal(listed.puedeEditarPrecios,false);
+    assert.equal((await call('')).data.puedeEditarPrecios,true);
+    await pool.query("insert into oportunidades_estudiantiles(id,colegio_id,titulo,vendedor,estado,contrato_id) values($1,$2,'Oportunidad ficticia','admin','ganada',$3)",[randomUUID(),school.id,contract.id]);
+    assert.equal((await call('?anio=2027')).data.rows[0].vendedor,'Admin','se muestra el nombre, no el usuario');
 
     // Fila histórica: la cargan Atención y Administrador.
     const historic={id:randomUUID(),revision:0,numero:'999918',anio:2018,colegio:'Escuela Inventada',destino:'',

@@ -1924,6 +1924,13 @@ async function handleCommercial(req,res,url) {
 
 const studentBenefits=require('./lib/student-benefits');
 
+// El vendedor que viene de una oportunidad comercial es un usuario: se muestra su nombre.
+async function registryWithNames(result) {
+ const names=Object.fromEntries((await adminUsers.list(configuredAdminUsers())).map(account=>[account.usuario,account.nombre]));
+ for(const row of result.rows)if(!row.vendedorCargado&&names[row.vendedor])row.vendedor=names[row.vendedor];
+ return result;
+}
+
 async function handleAttention(req,res,url) {
  const session=currentAdminSession(req);
  if(!session)return json(res,401,{ok:false,error:"Iniciá sesión para acceder a Atención."});
@@ -1934,12 +1941,12 @@ async function handleAttention(req,res,url) {
  try {
  // Registro maestro de contratos: lo cargan Atención y Administrador; los precios, solo Administrador.
  if(path==='/registro') {
-  if(req.method==='GET')return json(res,200,{ok:true,...await contractRegistry.list(url.searchParams)});
+  if(req.method==='GET')return json(res,200,{ok:true,...await registryWithNames(await contractRegistry.list(url.searchParams)),puedeEditarPrecios:session.role==='admin'});
   if(req.method==='POST'){const result=await contractRegistry.save(await readJsonBody(req,10000),session.user);return json(res,result.creada?201:200,{ok:true,...result});}
  }
  if(path==='/registro/exportacion'&&req.method==='GET') {
   const corte=new Date().toISOString();
-  const report=await contractRegistry.list(url.searchParams,{all:true});
+  const report=await registryWithNames(await contractRegistry.list(url.searchParams,{all:true}));
   await auditReportExport('registro_contratos',url.searchParams,session,report.rows.length,['anio','q'],corte);
   return json(res,200,{ok:true,...report,corte});
  }
