@@ -196,7 +196,8 @@ Toca siete módulos, así que va en un PR aparte, después de las respuestas 3 y
 ### Pantallas
 
 - **Atención → Contratos y grupos:** vista «Registro» con selector de año (como
-  las hojas), las columnas del Excel, búsqueda, edición y exportación CSV.
+  las hojas), solo las columnas de trabajo (el resto en Editar y Precios), búsqueda,
+  edición y exportación CSV corta.
 - **Ficha del contrato:** contado y tramos, con su historial.
 - **Cuenta del pasajero:** «Reincorporar al precio actual» (Atención y
   Administrador) → simulación → editar cuotas → motivo → grabar → chequera

@@ -130,6 +130,9 @@ body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="sea
  .attention .at-contract { align-items:flex-start; flex-direction:column; gap:16px; }
 }
 
+.attention [data-registry] .at-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.attention [data-registry] td .at-actions { flex-wrap:nowrap; }
+body[data-app-entry="admin"] .admin-layout .attention [data-registry] .at-search input[type="search"] { padding-inline-start:12px; }
 .attention [data-group-contract] { display:grid; gap:16px; }
 .attention [data-group-contract] fieldset { margin:0; padding:16px; min-width:0; border:1px solid var(--admin-line); border-radius:12px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .attention [data-group-contract] legend { font-weight:600; padding-inline:6px; }

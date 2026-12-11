@@ -42,8 +42,8 @@ auditoría; los precios no se pueden modificar ni borrar.
 
 ## PR 2: panel — rama `fran/contratos-registro-panel` (sobre PR 1)
 
-Vista «Registro» en Atención → Contratos y grupos: año, búsqueda, columnas del
-Excel, edición de fila, precios con historial y CSV
+Vista «Registro» en Atención → Contratos y grupos: año, búsqueda, columnas de
+trabajo, edición de fila, precios con historial y CSV de ocho columnas
 (`assets/js/modules/contract-registry.js` y entrada en la navegación). Verificar
 en Chrome y guardar capturas con datos ficticios.
 

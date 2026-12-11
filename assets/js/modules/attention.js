@@ -306,7 +306,7 @@
         </select></label>`}<button class="at-button admin-filter-button" type="submit">Buscar</button>${params.get('q')||params.get('estado')||params.get('pendiente')||params.get('contrato')?`<a href="${link(view,section?{seccion:section}:{})}" class="at-button at-secondary">Limpiar</a>`:''}</form><p class="at-result-count">${d.rows.length} ${d.next!==null?'primeros ':''}resultados en esta página</p>${d.rows.length?table(['Pasajero','Colegio y curso','Contrato y plan','Estado','Acceso'],rowHTML):'<div class="at-empty"><h2>No encontramos resultados</h2><p>Probá con otro apellido o documento, o quitá los filtros.</p></div>'}${pager(params,d.next)}`))return;
         content.querySelector('form').onsubmit=e=>{e.preventDefault();const data=new FormData(e.currentTarget);if(section) data.set('seccion',section);location.hash=link(view,Object.fromEntries(data)).split('#')[1];};
       }else if(view==='registro'){
-        const {mountContractRegistry}=await import('/assets/js/modules/contract-registry.js?v=20261210-registro');
+        const {mountContractRegistry}=await import('/assets/js/modules/contract-registry.js?v=20261211-registro');
         if(active()) await mountContractRegistry(content,{params,request,show,table,pager,link,active});
       }else if(view==='cuenta-grupal'){
         const id=params.get('id');

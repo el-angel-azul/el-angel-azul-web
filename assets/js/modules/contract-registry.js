@@ -14,18 +14,12 @@ export function amountInput(text) {
   return /^\d+,\d{1,2}$/.test(value) ? value.replace(',', '.') : value;
 }
 
+// Solo lo esencial: el resto de cada contrato se consulta en Editar o en Precios.
 export function registryCsvRows(rows, {csvText, csvMoney}) {
-  const header = ['Número', 'Año', 'Colegio', 'Destino', 'Mes', 'Mes anotado', 'Localidad', 'Vendedor', 'Precio', 'Fecha', 'Contado', 'Contado hasta', 'Escaneado',
-    'Tramo 1 desde', 'Tramo 1 monto', 'Tramo 2 desde', 'Tramo 2 monto', 'Tramo 3 desde', 'Tramo 3 monto', 'Precio vigente', 'Observaciones'];
   const amount = cents => cents == null ? '' : csvMoney(cents);
-  return [header, ...rows.map(row => {
-    const prices = row.precios || {};
-    return [csvText(row.numero), row.anio ?? '', csvText(row.colegio), csvText(row.destino), MONTHS[row.mes - 1] || '', csvText(row.mesTexto),
-      csvText(row.localidad), csvText(row.vendedor), amount(prices.precioCentavos), day(prices.precioFecha), amount(prices.contadoCentavos),
-      day(prices.contadoHasta), row.escaneado ? 'Sí' : 'No',
-      ...[0, 1, 2].flatMap(index => [day(prices.tramos?.[index]?.desde), amount(prices.tramos?.[index]?.centavos)]),
-      amount(row.vigente?.centavos), csvText(row.observaciones)];
-  })];
+  return [['Número', 'Año', 'Colegio', 'Destino', 'Mes', 'Vendedor', 'Precio vigente', 'Contado'],
+    ...rows.map(row => [csvText(row.numero), row.anio ?? '', csvText(row.colegio), csvText(row.destino), MONTHS[row.mes - 1] || csvText(row.mesTexto),
+      csvText(row.vendedor), amount(row.vigente?.centavos), amount(row.precios?.contadoCentavos)])];
 }
 
 const input = (name, label, value, attributes = '') => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${attributes}></label>`;
@@ -35,25 +29,22 @@ export async function mountContractRegistry(content, {params, request, show, tab
   async function load(message = '') {
     const data = await request(API + '?' + new URLSearchParams({...filters, offset: params.get('offset') || '0'}));
     const rows = data.rows.map((row, index) => `<tr>
-      <td>${esc(row.numero) || '—'}<small>${esc(row.anio ?? '')}${row.contratoId ? ' · Contrato del panel' : ''}</small></td>
+      <td>${esc(row.numero) || '—'}<small>${esc(row.anio ?? '')}</small></td>
       <td>${esc(row.colegio) || '—'}<small>${esc(row.localidad)}</small></td>
       <td>${esc(row.destino) || '—'}<small>${esc(MONTHS[row.mes - 1] || row.mesTexto)}</small></td>
-      <td>${esc(row.vendedor) || '—'}</td>
-      <td>${money(row.precios?.precioCentavos) || '—'}<small>${day(row.precios?.precioFecha)}</small></td>
+      <td>${row.vigente ? money(row.vigente.centavos) : '—'}</td>
       <td>${money(row.precios?.contadoCentavos) || '—'}<small>${row.precios?.contadoHasta ? 'Hasta ' + day(row.precios.contadoHasta) : ''}</small></td>
-      <td>${row.vigente ? money(row.vigente.centavos) : '—'}<small>${row.vigente ? 'Desde ' + day(row.vigente.desde) : 'Sin precio vigente'}</small></td>
-      <td>${row.escaneado ? 'Sí' : 'Falta'}</td>
-      <td><button type="button" class="at-button at-secondary" data-edit="${index}" aria-label="Editar ${esc(row.numero)} ${esc(row.colegio)}">Editar</button>
-        <button type="button" class="at-button at-secondary" data-prices="${index}" aria-label="Precios de ${esc(row.numero)} ${esc(row.colegio)}">Precios</button></td></tr>`);
+      <td><div class="at-actions"><button type="button" class="at-button at-secondary" data-edit="${index}" aria-label="Editar ${esc(row.numero)} ${esc(row.colegio)}">Editar</button>
+        <button type="button" class="at-button at-secondary" data-prices="${index}" aria-label="Precios de ${esc(row.numero)} ${esc(row.colegio)}">Precios</button></div></td></tr>`);
     const years = ['', ...new Set([...(filters.anio ? [Number(filters.anio)] : []), ...data.anios])];
-    if (!show(`<div class="at-page-head"><div><h1>Registro de contratos</h1><p>Todos los números de contrato, con sus precios de incorporación por fecha.</p></div></div>
-      <form class="at-search" data-registry-search><label>Buscar por número, colegio, destino, localidad o vendedor<input type="search" name="q" maxlength="100" value="${esc(filters.q)}"></label>
+    if (!show(`<div data-registry><div class="at-page-head"><div><h1>Registro de contratos</h1></div>
+        <div class="at-actions"><button type="button" class="at-button at-secondary" data-export>Exportar CSV</button><button type="button" class="at-button admin-action-primary" data-new>Agregar fila</button></div></div>
+      <form class="at-search" data-registry-search><label>Buscar<input type="search" name="q" maxlength="100" placeholder="Número, colegio, destino, localidad o vendedor" value="${esc(filters.q)}"></label>
         <label>Año de viaje<select name="anio">${years.map(year => `<option value="${year}" ${String(year) === filters.anio ? 'selected' : ''}>${year || 'Todos'}</option>`).join('')}</select></label>
         <button type="submit" class="at-button admin-filter-button">Buscar</button></form>
-      <p><button type="button" class="at-button" data-new>Agregar fila</button> <button type="button" class="at-button at-secondary" data-export>Exportar CSV</button></p>
       <p role="status" data-status>${esc(message)}</p><div data-editor></div>
-      ${rows.length ? table(['Número', 'Colegio', 'Destino y mes', 'Vendedor', 'Precio', 'Contado', 'Vigente hoy', 'Escaneado', 'Acciones'], rows) : '<div class="at-empty"><h2>No encontramos filas</h2><p>Probá con otro año o quitá la búsqueda.</p></div>'}
-      ${pager(params, data.siguiente, 50)}`)) return;
+      ${rows.length ? table(['Número', 'Colegio', 'Destino y mes', 'Vigente hoy', 'Contado', 'Acciones'], rows) : '<div class="at-empty"><h2>No encontramos filas</h2><p>Probá con otro año o quitá la búsqueda.</p></div>'}
+      ${data.siguiente !== null || params.get('offset') ? pager(params, data.siguiente, 50) : ''}</div>`)) return;
     const find = selector => content.querySelector(selector);
     const editor = find('[data-editor]');
     find('[data-registry-search]').onsubmit = event => {
@@ -98,7 +89,7 @@ export async function mountContractRegistry(content, {params, request, show, tab
         }
       };
     }
-    const actions = '<div><button type="submit" class="at-button">Guardar</button> <button type="button" class="at-button at-secondary" data-cancel>Cancelar</button></div>';
+    const actions = '<div class="at-actions"><button type="submit" class="at-button">Guardar</button><button type="button" class="at-button at-secondary" data-cancel>Cancelar</button></div>';
     const rowBody = (row, id, values) => ({
       id, revision: row.revision, contratoId: row.contratoId, numero: values.numero || '', anio: Number(values.anio) || null,
       colegio: values.colegio || '', destino: values.destino || '', mes: Number(values.mes) || null, mesTexto: values.mesTexto || '',
@@ -142,7 +133,7 @@ export async function mountContractRegistry(content, {params, request, show, tab
         return;
       }
       open(`<section class="at-section"><h2>${title}</h2>${past}
-        <p>Importes en pesos. Cada monto de incorporación rige desde su fecha hasta que empieza el siguiente. Guardar crea una versión nueva; las anteriores quedan.</p></section>
+</section>
         <form class="admin-pasajeros-form"><fieldset class="admin-payment-fields"><legend>Cargar precios</legend>
         ${input('precio', 'Precio', typedAmount(last.precioCentavos), 'inputmode="decimal"')}${input('precioFecha', 'Fecha del precio', last.precioFecha || '', 'type="date"')}
         ${input('contado', 'Contado', typedAmount(last.contadoCentavos), 'inputmode="decimal"')}${input('contadoHasta', 'Contado hasta', last.contadoHasta || '', 'type="date"')}
