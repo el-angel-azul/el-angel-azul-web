@@ -1,6 +1,6 @@
 # Opcionales contratados por pasajero: diseño
 
-Fecha: 10/12/2026. Estado: propuesta, sin código. Esta etapa no tocó producto, base ni producción.
+Fecha: 10/12/2026. Actualizado: 11/12/2026. Estado: diseño sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Esta etapa no tocó producto, base ni producción.
 
 ## 1. Qué hay que reemplazar
 
@@ -49,15 +49,16 @@ Hasta que exista la etapa B, no conviene cobrar opcionales como cobro de pasajer
 |---|---|---|---|
 | **A. Solo registro y listado** | Se anota qué contrató cada pasajero y por cuánto. No toca dinero | Chico, sin reglas inventadas, reemplaza la pantalla vieja | No dice quién pagó. El cobro queda fuera |
 | **B. Cargo aparte con saldo propio** | El opcional es una deuda separada del viaje. El cobro queda atado a ese opcional | No altera cuotas, mora ni saldo del viaje. Reutiliza Caja y recibos | Las sumas de cobros del viaje deben excluir los cobros de opcionales. Dos saldos por pasajero |
-| **C. Cuota extra o nueva revisión de la cuenta** | Cada alta o baja genera una nueva revisión de la cuenta | Un solo saldo | Pesado: cada cambio rehace el cronograma, choca con el tope de 18 cuotas y con refinanciación. Un opcional impago podría suspender el viaje |
-| **D. Cargo que integra el saldo total** | Saldo = cuotas + opcionales − cobros | Un solo saldo y un solo cobro | Hay que repartir cada cobro entre cuotas y opcionales: tabla de imputaciones nueva y cambios en el disparador que controla las actuales |
+| ~~C. Cuota extra o nueva revisión de la cuenta~~ (descartado) | Cada alta o baja genera una nueva revisión de la cuenta | Un solo saldo | Pesado: cada cambio rehace el cronograma, choca con el tope de 18 cuotas y con refinanciación. Un opcional impago podría suspender el viaje |
+| ~~D. Cargo que integra el saldo total~~ (descartado) | Saldo = cuotas + opcionales − cobros | Un solo saldo y un solo cobro | Hay que repartir cada cobro entre cuotas y opcionales: tabla de imputaciones nueva y cambios en el disparador que controla las actuales |
 
-## 5. Recomendación
+## 5. Decisión
 
-**A ahora. B cuando el dueño confirme cómo se cobran.**
+**A primero y después B.**
 
 - La etapa A no depende de ninguna respuesta de dinero y ya iguala lo que se ve del sistema viejo (listar, imprimir, Excel).
-- B es el cambio más chico si los opcionales se cobran aparte. Si el dueño responde que se suman a las cuotas o al saldo del viaje, la etapa B pasa a ser C o D y se rediseña. Las tablas de la etapa A sirven igual.
+- La etapa B queda confirmada con el enfoque B (cargo aparte con saldo propio). El dueño decidió que los opcionales se cobran aparte de las cuotas del viaje.
+- C y D quedan descartados: los dos mezclan el opcional con la cuenta del viaje.
 
 ## 6. Diseño de la etapa A: registro y listado
 
@@ -115,7 +116,7 @@ Sección «Opcionales» dentro del contrato grupal, y un acceso en el menú junt
 - Los pasajeros dados de baja se muestran marcados y no suman al total vigente.
 - La pantalla aclara que el listado no registra cobros.
 
-## 7. Diseño de la etapa B: cobro aparte (condicionado)
+## 7. Diseño de la etapa B: cobro aparte (confirmado)
 
 ### Impacto en la cuenta del pasajero
 
@@ -144,7 +145,9 @@ La lista sale de una búsqueda de `pagos_manuales`. La implementación tiene que
 - El reintento con el mismo identificador compara también el opcional.
 - Un opcional con cobros confirmados no se anula: primero se anulan los cobros o se registra la devolución que defina el dueño.
 
-Sin respuesta del dueño no se define: pagos parciales, devoluciones, vencimientos, recargos ni efecto en la habilitación para viajar.
+Sin respuesta del dueño no se define: pagos parciales, devoluciones, vencimientos, recargos, otras monedas ni efecto en la habilitación para viajar. La fórmula de saldo admite varios cobros por opcional, pero eso no habilita pagos parciales: la regla sale de la pregunta 2.
+
+B1 (vista y consumidores) no depende de esas respuestas. B2 (cobro) necesita antes las preguntas 2, 4 y 5.
 
 ## 8. Migraciones
 
@@ -168,9 +171,9 @@ La migración de cada PR se aplica en Supabase antes de mergear, con OK propio d
 
 ## 10. Preguntas para el dueño
 
-De dinero (bloquean la etapa B):
+De dinero:
 
-1. ¿Cómo se cobran los opcionales: aparte, sumados a las cuotas del viaje o sumados al saldo total?
+1. ~~¿Cómo se cobran los opcionales: aparte, sumados a las cuotas del viaje o sumados al saldo total?~~ **Respondida:** se cobran aparte de las cuotas del viaje.
 2. ¿Hay fecha límite para pagarlos? ¿Se pueden pagar en cuotas o de a partes?
 3. Si un pasajero no paga un opcional, ¿puede viajar igual?
 4. Si el pasajero se da de baja o se arrepiente, ¿se devuelve lo pagado del opcional, todo o una parte?
