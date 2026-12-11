@@ -31,6 +31,7 @@ export const navigation = {
     ]],
     ['contratos', 'Contratos y grupos', 'groups', [
       ['Contratos grupales', '/admin/contratos', general],
+      ['Registro de contratos', studentAttention('registro'), attention],
       ['Grupos activos', '/admin/grupos?estado=activo', general],
       ['Contratos pendientes', group + '&estado=borrador', attention],
       ['Historial de contratos', group + '&estado=inactivo', attention]
