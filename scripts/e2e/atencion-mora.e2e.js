@@ -190,7 +190,7 @@ async function run(){
       });
       assert.equal(adminLogin.status(),200);
       const start=await administrator.newPage();
-      await start.goto(origin+'/admin/#/admin');
+      await start.goto(origin+'/admin/#/admin?vista=resumen');
       const alert=start.getByRole('link',{name:'Recordatorios de Atención para hoy',exact:true});
       await alert.locator('..').getByText('1',{exact:true}).waitFor();
       await alert.click();

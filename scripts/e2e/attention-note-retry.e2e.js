@@ -137,7 +137,7 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
   await page.route(endpoint,async route=>{const response=await route.fetch();assert.equal(response.status(),201);await route.abort();},{times:1});
   await form.getByRole('button',{name:'Guardar nota',exact:true}).click();await notes.getByText(/No se pudo confirmar el guardado/).waitFor();
   assert.ok(await page.evaluate(key=>sessionStorage.getItem(key),adminKey));
-  await page.goto(base+'/admin/#/admin');await page.reload();
+  await page.goto(base+'/admin/#/admin?vista=resumen');await page.reload();
   await page.locator('[data-admin-logout]').waitFor();
   assert.equal(await page.evaluate(()=>typeof window.ElAngelAzulAttention),'undefined','Inicio recién recargado no debe cargar Atención para limpiar intentos');
   await page.locator('[data-admin-logout]').click();await page.getByRole('button',{name:'Ingresar al panel',exact:true}).waitFor();
