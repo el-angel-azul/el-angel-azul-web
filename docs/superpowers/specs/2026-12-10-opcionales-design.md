@@ -1,6 +1,6 @@
 # Opcionales contratados por pasajero: diseño
 
-Fecha: 10/12/2026. Actualizado: 11/12/2026. Estado: diseño sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Esta etapa no tocó producto, base ni producción.
+Fecha: 10/12/2026. Actualizado: 13/12/2026. Estado: etapa A programada en `fran/opcionales-registro` (migración 0084, sin aplicar en Supabase); etapa B sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Nada de esto está publicado en producción.
 
 ## 1. Qué hay que reemplazar
 

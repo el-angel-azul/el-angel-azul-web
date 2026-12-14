@@ -12,7 +12,7 @@ En pantallas pequeñas el menú empieza plegado.
 | Estudiantil | Comercial | Colegios, Reuniones informativas, Oportunidades comerciales, Vendedores, Propuestas comerciales, Productos estudiantiles |
 | Estudiantil | Contratos y grupos | Contratos grupales, Grupos activos, Contratos pendientes, Historial de contratos |
 | Estudiantil | Atención al Cliente | Pasajeros, Nuevas inscripciones, Fichas de adhesión, Documentación, Solicitudes, Bajas, Reincorporaciones |
-| Estudiantil | Finanzas y Caja | Cobranzas, Caja, Transferencias, Estados de cuenta individuales, Estados de cuenta grupales, Morosidad, Refinanciaciones, Liberados, Devoluciones, Conciliaciones |
+| Estudiantil | Finanzas y Caja | Cobranzas, Caja, Transferencias, Estados de cuenta individuales, Estados de cuenta grupales, Morosidad, Refinanciaciones, Liberados, Opcionales, Devoluciones, Conciliaciones |
 | Estudiantil | Operaciones | Calendario de viajes, Próximas salidas, Contingentes, Transporte, Hotelería, Coordinadores, Control previo al viaje |
 | Estudiantil | Reportes | Comerciales, Financieros, Operativos |
 | Tradicional | Inicio | Dashboard general |
