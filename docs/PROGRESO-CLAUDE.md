@@ -10,8 +10,9 @@ integración. Los detalles de la reconciliación están en el
 
 ## Contratos: registro maestro y precios (10/12/2026)
 
-- **Ramas locales, sin push ni PR, en cadena:** `fran/contratos-registro-api`,
-  `fran/contratos-registro-panel` y `fran/contratos-registro-importador`.
+- **Publicado en `main` con los PR 131, 132 y 133:** ramas
+  `fran/contratos-registro-api`, `fran/contratos-registro-panel` y
+  `fran/contratos-registro-importador`. 0083 aplicada en la base oficial.
 - **Hecho:** migración 0083, API, vista «Registro de contratos», precios con
   historial, CSV y simulación del importador.
 - **Archivos compartidos:** `server.js` (rutas de Atención),
@@ -21,5 +22,5 @@ integración. Los detalles de la reconciliación están en el
   `scripts/contract-registry-view.test.js` y `scripts/registry-import.test.js`.
   Recorrido en Chrome con datos ficticios.
 - **Pendiente:** confirmar en la oficina que la fecha de cada tramo es «desde»;
-  aplicar 0083 en Supabase; carga real del Excel (hoy el importador no graba);
+  carga real del Excel (hoy el importador no graba);
   serie por temporada y reincorporación.

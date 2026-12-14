@@ -47,7 +47,7 @@ async function run(){
     assert.equal(await attention.locator('[data-decide-refinancing]').count(),0);
 
     const admin=await session('admin',process.env.EAA_ADMIN_PASSWORD);
-    const start=origin+'/admin/#/admin';
+    const start=origin+'/admin/#/admin?vista=resumen';
     const toDecide=admin.getByRole('link',{name:'Refinanciaciones por decidir'});
     const toApply=admin.getByRole('link',{name:'Refinanciaciones por aplicar'});
     const count=(locator,value)=>locator.locator('..').getByText(String(value),{exact:true}).waitFor();

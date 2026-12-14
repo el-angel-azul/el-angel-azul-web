@@ -250,7 +250,7 @@ async function seed(context){
   const cash=await admin.newPage();
   try {
    cash.setDefaultTimeout(8000);
-   const dashboard=base+'/admin/#/admin';
+   const dashboard=base+'/admin/#/admin?vista=resumen';
    const alert=cash.getByRole('link',{name:'Comprobantes de transferencia por revisar'});
    const count=value=>alert.locator('..').getByText(String(value),{exact:true}).waitFor();
    await cash.goto(dashboard);
