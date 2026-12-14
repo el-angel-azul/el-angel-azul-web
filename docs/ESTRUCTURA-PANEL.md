@@ -33,14 +33,22 @@ Configuración → Usuarios y requieren la migración 0085.
 
 | Perfil | Puede | No puede |
 |---|---|---|
-| Oficina | Buscar por DNI, número de cliente o número de contrato; inscribir; vender (oportunidades propias); cargar contratos, colegios, pasajeros y turismo; cobrar y anular con las reglas de Caja (turno abierto); imputar y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa | Eliminar registros; Configuración; usuarios; auditoría; Cartera; configurar planes, mora o fecha de cobro; confirmar cuentas; editar el contrato grupal; decidir bajas y refinanciaciones; rechazar fichas; importar; registrar cobros fuera de Caja |
-| Administración | Consultar y descargar Caja, cierres, devoluciones, transferencias, comprobantes, pagos, cuentas, Cartera, planes, mora, contratos y pasajeros | Cargar o modificar; conciliar o revisar comprobantes; comercial; fichas; ficha médica; usuarios; auditoría; documentos que no sean comprobantes de pago |
+| Oficina | Buscar por DNI, número de cliente o número de contrato; inscribir; vender (oportunidades propias); cargar contratos, colegios, pasajeros y turismo; cobrar y anular con las reglas de Caja (turno abierto); imputar y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa; ver e imprimir la ficha médica | Eliminar registros; modificar la ficha médica; Configuración; usuarios; auditoría; Cartera; configurar planes, mora o fecha de cobro; confirmar cuentas; editar el contrato grupal; decidir bajas y refinanciaciones; rechazar fichas; importar; registrar cobros fuera de Caja |
+| Administración (lleva la caja) | Todo lo de Caja: abrir y cerrar turno, cobrar, anular, imputar, rehabilitar, egresos, devoluciones, conciliar transferencias y revisar comprobantes. Consultar y descargar pagos, cuentas, Cartera, planes, mora, contratos y pasajeros | Inscribir, vender o cargar viajes; cargar cualquier dato fuera de Caja; comercial; fichas; ficha médica; usuarios; auditoría; abrir documentos que no sean comprobantes de pago |
 | Supervisión | Consultar todo, incluidas auditoría, cuentas de usuario y fichas médicas, y filtrar la actividad por usuario | Cargar o modificar cualquier dato; importaciones |
 
+El dueño confirmó el 14/12/2026 que Oficina anula cobros, rehabilita y ve la
+ficha operativa, y pidió la Caja para Administración y la consulta de la
+ficha médica para Oficina.
+
 El servidor decide: `lib/admin-access.js` traduce cada pedido de estos
-perfiles al rol que ya cubre la tarea, y para Administración y Supervisión
-rechaza todo lo que no sea lectura. Los perfiles anteriores no cambiaron.
-La pantalla de solo lectura oculta los botones de carga y lo avisa arriba.
+perfiles al rol que ya cubre la tarea. Para Supervisión rechaza todo lo que
+no sea lectura; para Administración, toda escritura que no sea de Caja; para
+Oficina, los cambios en la ficha médica. Los perfiles anteriores no cambiaron.
+Las pantallas de consulta ocultan los botones de carga y lo avisan arriba.
+
+La ficha médica de Supervisión se abre desde el padrón (`/admin/pasajeros`);
+la ficha del pasajero en Buscar cliente no se la muestra.
 
 La actividad sale de `eventos_administrativos`, que guarda usuario y fecha
 de cada escritura registrada. Las consultas y búsquedas no quedan

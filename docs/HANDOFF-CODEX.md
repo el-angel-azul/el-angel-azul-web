@@ -26,7 +26,12 @@ Rama `fran/menu-simple`, sin push. Toca zona compartida:
   devuelve entonces `role` traducido y `perfil` real. Una guarda nueva que
   mire `session.role` vale también para estos perfiles; si tiene que
   excluirlos, mirá `session.perfil`. Una ruta POST nueva queda cerrada para
-  Administración y Supervisión; para Oficina vale lo que permita Agencia.
+  Supervisión y, salvo que esté en la lista de Caja de `lib/admin-access.js`,
+  para Administración; para Oficina vale lo que permita Agencia.
+- Administración maneja Caja (se atiende como rol `caja` en esas rutas).
+  Una ruta nueva bajo `/api/admin/caja/` queda habilitada para ese perfil.
+- Oficina consulta la ficha médica y no la modifica. `attention.js` suma la
+  opción `verFichaMedica`; `medical-record.js`, la opción `soloLectura`.
 - Cuenta comercial: `oficina` entra en la lista de vendedores.
 - `lib/admin-audit.js`: filtro `usuario`.
 - Migración 0085: aplicar en Supabase antes de mergear (con OK del dueño).
