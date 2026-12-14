@@ -19,9 +19,10 @@ en el navegador; en pantallas pequeñas empieza plegado.
 | Configuración | Pestañas de Configuración | Administrador |
 | Actividad | Auditoría, con filtro por usuario | Supervisión |
 
-El registro de contratos (Atención, Atención y Turismo y Administrador)
-lista los números por año, con precios por fecha que solo cambia el
-Administrador.
+El registro de contratos lista los números por año, con precios por fecha.
+Atención, Atención y Turismo, Oficina y el Administrador agregan y editan
+filas; Supervisión y Administración solo consultan y exportan. Los precios los
+cambia solo el Administrador.
 
 `#/admin` lleva al inicio del perfil. El resumen anterior sigue en
 `#/admin?vista=resumen`.
@@ -37,8 +38,8 @@ Configuración → Usuarios y requieren la migración 0084.
 
 | Perfil | Puede | No puede |
 |---|---|---|
-| Oficina | Buscar por DNI, número de cliente o número de contrato; inscribir; vender (oportunidades propias); cargar contratos, colegios, pasajeros y turismo; cobrar y anular con las reglas de Caja (turno abierto); imputar y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa; ver e imprimir la ficha médica | Eliminar registros; modificar la ficha médica; Configuración; usuarios; auditoría; Cartera; configurar planes, mora o fecha de cobro; confirmar cuentas; editar el contrato grupal; decidir bajas y refinanciaciones; rechazar fichas; importar; registrar cobros fuera de Caja |
-| Administración (lleva la caja) | Todo lo de Caja: abrir y cerrar turno, cobrar, anular, imputar, rehabilitar, egresos, devoluciones, conciliar transferencias y revisar comprobantes. Consultar y descargar pagos, cuentas, Cartera, planes, mora, contratos y pasajeros | Inscribir, vender o cargar viajes; cargar cualquier dato fuera de Caja; comercial; fichas; ficha médica; usuarios; auditoría; abrir documentos que no sean comprobantes de pago |
+| Oficina | Buscar por DNI, número de cliente o número de contrato; inscribir; vender (oportunidades propias); cargar contratos, colegios, pasajeros y turismo; cobrar y anular con las reglas de Caja (turno abierto); imputar y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa; ver e imprimir la ficha médica; agregar y editar el registro de contratos | Eliminar registros; cambiar precios del registro; modificar la ficha médica; Configuración; usuarios; auditoría; Cartera; configurar planes, mora o fecha de cobro; confirmar cuentas; editar el contrato grupal; decidir bajas y refinanciaciones; rechazar fichas; importar; registrar cobros fuera de Caja |
+| Administración (lleva la caja) | Todo lo de Caja: abrir y cerrar turno, cobrar, anular, imputar, rehabilitar, egresos, devoluciones, conciliar transferencias y revisar comprobantes. Consultar y descargar pagos, cuentas, Cartera, planes, mora, contratos, registro de contratos y pasajeros | Inscribir, vender o cargar viajes; cargar cualquier dato fuera de Caja; comercial; fichas; ficha médica; usuarios; auditoría; abrir documentos que no sean comprobantes de pago |
 | Supervisión | Consultar todo, incluidas auditoría, cuentas de usuario y fichas médicas, y filtrar la actividad por usuario | Cargar o modificar cualquier dato; importaciones |
 
 El dueño confirmó el 14/12/2026 que Oficina anula cobros, rehabilita y ve la

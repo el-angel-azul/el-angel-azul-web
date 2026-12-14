@@ -29,6 +29,10 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     cobertura:{tipo:'sin_cobertura'},contactos:[{nombre:'Contacto ficticio',parentesco:'Madre',telefono:'3795550123'}],
     alergias:no,medicacion:no,dieta:no,cirugias:no,limitaciones:no,condiciones:['asma'],vacunaAntitetanica:'no_sabe',
     autorizaciones:{atencionUrgencia:true}}},{admin:'admin'});
+  await require('../../lib/contract-registry').save({id:require('node:crypto').randomUUID(),revision:0,contratoId:null,
+    numero:'999901',anio:2027,colegio:'Colegio Inventado',destino:'Destino Inventado',mes:9,mesTexto:'SEP',
+    localidad:'Pueblo Ficticio',vendedor:'',observaciones:'',escaneado:false},'admin');
+  const registry='/admin/atencion?vista=registro';
   const medicalTab='/admin/atencion?vista=pasajeros&id='+lucia.id+'&seccion=medica';
   const server=createAppServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -60,6 +64,15 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await page.waitForLoadState('networkidle');
     assert.ok(page.url().includes(route.split('?')[0]),'no abre '+route+' → '+page.url());
   };
+  // Devuelve cuántos botones de carga ofrece el Registro y abre los precios de la fila.
+  const openRegistry=async page=>{
+    await visit(page,registry);
+    await page.getByRole('cell',{name:'999901 2027'}).waitFor();
+    const buttons=[await page.getByRole('button',{name:'Agregar fila'}).count(),await page.getByRole('button',{name:/^Editar 999901/}).count()];
+    await page.getByRole('button',{name:/^Precios de 999901/}).click();
+    await page.getByRole('heading',{name:/^Precios de 999901/}).waitFor();
+    return buttons;
+  };
   try {
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
 
@@ -88,6 +101,11 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await office.getByRole('link',{name:'Abrir PDF para imprimir'}).waitFor();
     console.log('ok | Oficina ve la ficha médica sin poder modificarla');
 
+    assert.deepEqual(await openRegistry(office),[1,1]);
+    await office.getByText('Solo el Administrador puede cambiar precios.').waitFor();
+    assert.equal(await office.getByRole('group',{name:'Cargar precios'}).count(),0);
+    console.log('ok | Oficina agrega y edita el Registro, sin cambiar precios');
+
     const counter=await open('agente2');
     await counter.goto(base+'/admin/');
     assert.deepEqual(await categories(counter),['buscar','contratos','caja','cobranza']);
@@ -100,6 +118,8 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await visit(counter,'/admin/pagos?informe=cartera');
     await counter.getByText(/^Acá solo consultás/).waitFor();
     await visit(counter,'/admin/atencion?vista=cuenta-grupal');
+    assert.deepEqual(await openRegistry(counter),[0,0]);
+    assert.equal(await counter.getByRole('group',{name:'Cargar precios'}).count(),0);
     await visit(counter,medicalTab);
     await counter.getByText('Los datos de salud se consultan con un perfil autorizado.').waitFor();
     await counter.goto(base+'/admin/#/admin/comercial');
@@ -119,6 +139,8 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await visit(supervisor,'/admin/turismo?vista=reservas');
     await supervisor.getByRole('button',{name:'Filtrar'}).waitFor();
     assert.equal(await supervisor.getByRole('button',{name:'Crear reserva'}).count(),0);
+    assert.deepEqual(await openRegistry(supervisor),[0,0]);
+    assert.equal(await supervisor.getByRole('group',{name:'Cargar precios'}).count(),0);
     await visit(supervisor,'/admin/atencion?vista=pasajeros');
     assert.equal(await supervisor.getByRole('link',{name:'Nueva ficha'}).filter({visible:true}).count(),0);
     await visit(supervisor,'/admin/configuracion');

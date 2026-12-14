@@ -6,7 +6,7 @@ const {randomUUID}=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-puestos-admin-42',EAA_AGENTE1_PASSWORD:'Prueba-puestos-agente1-42',
   EAA_AGENTE2_PASSWORD:'Prueba-puestos-agente2-42',EAA_AGENTE3_PASSWORD:'Prueba-puestos-agente3-42',
-  EAA_AGENTE5_PASSWORD:'Prueba-puestos-agente5-42'});
+  EAA_AGENTE4_PASSWORD:'Prueba-puestos-agente4-42',EAA_AGENTE5_PASSWORD:'Prueba-puestos-agente5-42'});
 const db=require('../lib/db');
 const {createAppServer}=require('../server');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
@@ -240,6 +240,41 @@ test('los contratos cargados por Oficina los ve Supervisión; Administración so
   await status(await get(file,supervision),200,'Supervisión descarga');
   const refused=await get(file,administracion);
   assert.ok([403,404].includes(refused.status),'Administración no abre otros documentos: '+refused.status);
+});
+
+test('Registro de contratos: Oficina lo edita como Atención, Supervisión y Administración lo consultan y los precios son del Administrador',async()=>{
+  const atencion=await assign('agente4','atencion');
+  const registro='/api/admin/atencion/registro';
+  const row={id:randomUUID(),revision:0,contratoId:null,numero:'999901',anio:2027,colegio:'Colegio Inventado',
+    destino:'Destino Inventado',mes:9,mesTexto:'SEP',localidad:'Pueblo Ficticio',vendedor:'',observaciones:'',escaneado:false};
+  const prices=registro+'/'+row.id+'/precios';
+  const price={revision:0,precio:'1000',precioFecha:'2026-03-02',contado:'900',contadoHasta:'2026-12-31',
+    tramos:[{desde:'2026-03-01',monto:'800'}]};
+  await status(await post(registro,oficina,row),201,'Oficina agrega');
+  await status(await post(registro,oficina,{...row,revision:1,observaciones:'Nota ficticia'}),200,'Oficina edita');
+
+  for(const [label,cookie,puedeEditar,puedeEditarPrecios] of [['Administrador',admin,true,true],['Atención',atencion,true,false],
+    ['Oficina',oficina,true,false],['Supervisión',supervision,false,false],['Administración',administracion,false,false]]) {
+    const list=await (await status(await get(registro,cookie),200,label+' ve')).json();
+    assert.deepEqual([list.puedeEditar,list.puedeEditarPrecios],[puedeEditar,puedeEditarPrecios],label);
+    await status(await get(prices,cookie),200,label+' ve el historial');
+    await status(await get(registro+'/exportacion',cookie),200,label+' exporta');
+  }
+  const saved=async()=>(await pool.query(`select (select count(*) from registro_contratos)::int as filas,
+    (select count(*) from registro_precios)::int as precios,
+    (select observaciones from registro_contratos where id=$1) as nota`,[row.id])).rows[0];
+  const before=await saved();
+  for(const [label,cookie] of [['Supervisión',supervision],['Administración',administracion]]) {
+    await status(await post(registro,cookie,{...row,id:randomUUID(),numero:'999902'}),403,label+' no agrega');
+    await status(await post(registro,cookie,{...row,revision:2,observaciones:'Otra'}),403,label+' no edita');
+    await status(await post(prices,cookie,price),403,label+' no cambia precios');
+  }
+  for(const [label,cookie] of [['Oficina',oficina],['Atención',atencion]]) {
+    const refused=await status(await post(prices,cookie,price),403,label+' no cambia precios');
+    assert.equal((await refused.json()).error,'Solo el Administrador puede cambiar precios.');
+  }
+  assert.deepEqual(await saved(),before);
+  await status(await post(prices,admin,price),201,'el Administrador carga precios');
 });
 
 test('una cuenta nueva puede darse de alta con cada perfil de puesto',async()=>{

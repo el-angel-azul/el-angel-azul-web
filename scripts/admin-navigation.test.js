@@ -67,8 +67,22 @@ test('las rutas de cada puesto respetan lo que el servidor le permite',async()=>
 test('Registro de contratos cuelga de Contratos solo para la oficina',async()=>{
   const module=await navigation;
   const links=role=>module.visibleCategories(role).find(entry=>entry.label==='Contratos').links.map(link=>link.title);
-  for(const role of ['admin','atencion','atencion_turismo']) assert.deepEqual(links(role),['Contratos','Registro de contratos'],role);
+  for(const role of ['admin','supervision','administracion','atencion','atencion_turismo']) assert.deepEqual(links(role),['Contratos','Registro de contratos'],role);
+  assert.deepEqual(links('oficina'),['Contratos','Cargar contratos','Registro de contratos']);
   assert.deepEqual(links('agencia'),['Contratos']);
+});
+
+test('todas las páginas cargan la misma versión de cada archivo',()=>{
+  const root=path.join(__dirname,'..');
+  const pages=['index.html','admin-turismo/index.html',...fs.readdirSync(path.join(root,'admin'),{recursive:true})
+    .filter(file=>file.endsWith('index.html')).map(file=>path.join('admin',file))];
+  const versions={};
+  for(const page of pages) {
+    for(const [,asset,version] of fs.readFileSync(path.join(root,page),'utf8').matchAll(/(assets\/[\w./-]+)\?v=([\w-]+)/g)) {
+      (versions[asset]||=new Set()).add(version);
+    }
+  }
+  assert.deepEqual(Object.entries(versions).filter(([,found])=>found.size>1).map(([asset,found])=>asset+': '+[...found].join(' / ')),[]);
 });
 
 test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{

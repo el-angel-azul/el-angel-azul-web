@@ -33,18 +33,20 @@ Rama `fran/menu-simple`, PR en borrador. Toca zona compartida:
   Una ruta nueva bajo `/api/admin/caja/` queda habilitada para ese perfil.
 - Oficina consulta la ficha médica y no la modifica. `attention.js` suma la
   opción `verFichaMedica`; `medical-record.js`, la opción `soloLectura`.
+- Registro de contratos: el `GET` devuelve `puedeEditar` según el perfil y
+  `puedeEditarPrecios` solo para el Administrador. Oficina lo carga como
+  Atención; Supervisión y Administración lo consultan.
 - Cuenta comercial: `oficina` entra en la lista de vendedores.
 - `lib/admin-audit.js`: filtro `usuario`.
 - Migración 0084: amplía dos restricciones de `admin_usuarios`; no toca cuentas.
 
-Orden para publicar (cada paso de base o de `main` necesita OK del dueño):
+Orden para publicar (cada paso de base o de `main` necesita OK del dueño). La
+0083 del registro de contratos ya está en `main` y aplicada.
 
-1. 0083 en `main` (PR #131). Hasta entonces el test «las migraciones tienen
-   prefijos únicos y consecutivos» falla en esta rama.
-2. Avisar a quien usa Codex de los cambios de arriba.
-3. Aplicar la 0084 de perfiles en Supabase.
-4. Mergear el PR (Hostinger publica `main` solo).
-5. Crear los usuarios en Configuración → Usuarios, con su clave cargada como
+1. Avisar a quien usa Codex de los cambios de arriba.
+2. Aplicar la 0084 de perfiles en Supabase.
+3. Sacar el borrador y mergear el PR (Hostinger publica `main` solo).
+4. Crear los usuarios en Configuración → Usuarios, con su clave cargada como
    variable en Hostinger.
 
 Los perfiles no esperan a opcionales (decisión del dueño, 14/12/2026). Esa rama
