@@ -328,7 +328,7 @@
                 <td>${q.numero} · ${esc(q.concepto)}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos,plan.moneda)}</td>
                 <td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos),plan.moneda):'—'}</td></tr>`))}
             </details>`).join(''):'<p>No había financiaciones configuradas.</p>'}
-            ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(signed.documento_id)}/archivo">Descargar contrato firmado</a> · <a href="${endpoint}/ficha-operativa.pdf">Descargar ficha operativa</a>`:''}`
+            ${info.imprimible?`<a href="/api/admin/documentos/${encodeURIComponent(signed.documento_id)}/archivo">Descargar contrato firmado</a> · <a href="${endpoint}/ficha-operativa.pdf">Descargar ficha operativa</a>`:''}`
             :info.editable?`<p>Registrá las condiciones del documento firmado y los dos suscriptores. Los datos comerciales que se guardan son los que figuran en el contrato y el catálogo al confirmar.</p>
             <form data-signed-contract><fieldset class="admin-payment-fields">
               <label>PDF firmado y aprobado<select name="documentoId" required data-approved-contracts><option value="">Elegí el PDF</option>
@@ -342,7 +342,7 @@
           const addenda=signed?`<section class="at-section"><h2>Adendas firmadas</h2>
             ${info.adendas.map(entry=>`<details><summary>Adenda ${entry.numero} · ${date(entry.fecha_firma)}</summary>
               <p class="at-commercial-text">${esc(entry.resumen)}</p><p>Registrada por ${esc(entry.registrado_por)} el ${date(entry.registrado_en)}.</p>
-              ${info.editable?`<a href="/api/admin/documentos/${encodeURIComponent(entry.documento_id)}/archivo">Descargar PDF de la adenda</a>`:''}</details>`).join('')||'<p>Todavía no hay adendas registradas.</p>'}
+              ${info.imprimible?`<a href="/api/admin/documentos/${encodeURIComponent(entry.documento_id)}/archivo">Descargar PDF de la adenda</a>`:''}</details>`).join('')||'<p>Todavía no hay adendas registradas.</p>'}
             ${info.editable?`<details><summary>Registrar adenda</summary><form data-signed-addendum><fieldset class="admin-payment-fields">
               <label>PDF de adenda aprobado<select name="documentoId" required data-approved-addenda><option value="">Elegí el PDF</option>
                 ${info.documentosAdenda.map(file=>`<option value="${esc(file.id)}">${esc(file.nombre_original)}</option>`).join('')}</select></label>

@@ -1197,3 +1197,16 @@ body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-mat
 @media (max-width: 600px) {
   body[data-app-entry="admin"] #admin-content summary { min-height: 44px; align-content: center; box-sizing: border-box; }
 }
+
+/* Perfiles de solo lectura: se ocultan los botones que guardan; las búsquedas y filtros quedan.
+   El servidor rechaza la escritura de todos modos. */
+body[data-app-entry="admin"] .admin-read-only #admin-content form:not(.at-search, .admin-payment-search, .tur-filters-form, .academic-toolbar, [data-filter], [data-school-search], [data-bank-filter], [data-group-simulation], [data-second-due-simulation]) :is(button[type="submit"], button:not([type])) { display: none; }
+body[data-app-entry="admin"] .admin-read-only #admin-content :is(form[data-cash-action], form[data-collect], form[data-allocate], form[data-annul], form[data-release], form[data-tourism-payment], form[data-tourism-annul], a[href*="vista=alta"]) { display: none; }
+body[data-app-entry="admin"] .admin-read-only #admin-content :is(
+  [data-admin-archive], [data-admin-colegios-editar], [data-admin-colegios-estado], [data-admin-contrato-edit], [data-admin-deactivate],
+  [data-admin-delete], [data-admin-duplicate], [data-admin-edit], [data-admin-grupos-open-create], [data-admin-guardar-viaje],
+  [data-admin-import-public-trips], [data-admin-new], [data-admin-pasajeros-open-edit], [data-admin-pasajeros-open-form], [data-admin-publish],
+  [data-ficha-aprobar], [data-ficha-crear-colegio], [data-ficha-duplicada], [data-ficha-nuevo-reenvio], [data-ficha-observar],
+  [data-ficha-rechazar], [data-ficha-reenviar-correo], [data-ficha-save-assignment], [data-ficha-start-review], [data-ficha-vincular-colegio-btn],
+  [data-payment-annul], [data-user-create], [data-user-edit], [data-bank-create], [data-bank-edit]) { display: none; }
+body[data-app-entry="admin"] .admin-read-only-note { margin: 0 0 16px; color: var(--admin-text); font-weight: 600; }

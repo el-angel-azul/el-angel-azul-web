@@ -1,0 +1,117 @@
+require('../helpers/sin-secretos');
+process.env.NODE_ENV='test';
+process.env.DATABASE_URL='pglite-en-memoria';
+process.env.EAA_POSTGRES_MIGRATION_ENABLED='true';
+process.env.EAA_ADMIN_PASSWORD='Prueba-puestos-admin-42';
+process.env.EAA_AGENTE1_PASSWORD='Prueba-puestos-agente1-42';
+process.env.EAA_AGENTE2_PASSWORD='Prueba-puestos-agente2-42';
+process.env.EAA_AGENTE3_PASSWORD='Prueba-puestos-agente3-42';
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const db=require('../../lib/db');
+const {createAppServer}=require('../../server');
+const {crearPoolLocal}=require('../helpers/pglite-pool');
+const {seedStudentDemo}=require('../helpers/demo-estudiantil');
+
+(async()=>{
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  await seedStudentDemo(pool);
+  for(const [username,perfil] of [['agente1','oficina'],['agente2','administracion'],['agente3','supervision']]) {
+    await pool.query(`insert into admin_usuarios(username,nombre,rol,perfil_asignado) values($1,$1,'agencia',$2)
+      on conflict(username) do update set perfil_asignado=excluded.perfil_asignado`,[username,perfil]);
+  }
+  const {rows:[lucia]}=await pool.query(`select ce.numero::text as cliente from personas per
+    join clientes_estudiantiles ce on ce.persona_id=per.id where per.nombre='Lucía'`);
+  const server=createAppServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  let browser;
+  const failures=[];
+  async function open(username) {
+    const context=await browser.newContext({viewport:{width:1440,height:900}});
+    await context.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
+    const login=await context.request.post(base+'/api/admin/login',{headers:{Origin:base},
+      data:{username,password:process.env['EAA_'+username.toUpperCase()+'_PASSWORD']}});
+    assert.equal(login.status(),200);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror',error=>failures.push(username+' '+error.message));
+    page.on('response',response=>{
+      if(response.status()>=400&&response.url().startsWith(base+'/api/')) failures.push(username+' '+response.status()+' '+response.url().slice(base.length));
+    });
+    return page;
+  }
+  const categories=async page=>{
+    const items=page.locator('.admin-business-sidebar [data-admin-category]');
+    await items.first().waitFor();
+    return items.evaluateAll(nodes=>nodes.map(node=>node.dataset.adminCategory));
+  };
+  const visit=async(page,route)=>{
+    await page.goto(base+'/admin/#'+route);
+    await page.locator('#admin-content h1, #admin-content h2').first().waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.ok(page.url().includes(route.split('?')[0]),'no abre '+route+' → '+page.url());
+  };
+  try {
+    browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+
+    const office=await open('agente1');
+    await office.goto(base+'/admin/');
+    assert.deepEqual(await categories(office),['buscar','contratos','inscripciones','caja','comercial','turismo']);
+    await visit(office,'/admin/atencion?vista=pasajeros');
+    await office.locator('[data-at-search] input').first().fill(lucia.cliente);
+    await office.keyboard.press('Enter');
+    await office.getByText('Demo Villa Carlos Paz, Lucía').first().waitFor();
+    await visit(office,'/admin/caja');
+    await office.getByRole('button',{name:'Abrir Caja'}).click();
+    await office.getByRole('button',{name:'Guardar egreso'}).waitFor();
+    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/turismo?vista=reservas','/admin/caja?unidad=turismo']) {
+      await visit(office,route);
+    }
+    console.log('ok | Oficina busca por número de cliente, abre Caja y entra a todo su circuito');
+
+    const counter=await open('agente2');
+    await counter.goto(base+'/admin/');
+    assert.deepEqual(await categories(counter),['buscar','contratos','caja','cobranza']);
+    await counter.getByText(/^Solo lectura/).waitFor();
+    await visit(counter,'/admin/caja');
+    await counter.getByRole('heading',{name:'Egresos de efectivo'}).waitFor();
+    assert.equal(await counter.getByRole('button',{name:'Guardar egreso'}).isVisible(),false);
+    assert.equal(await counter.locator('form[data-cash-action]').filter({visible:true}).count(),0,'sin formularios de carga en Caja');
+    await visit(counter,'/admin/pagos?informe=cartera');
+    await visit(counter,'/admin/atencion?vista=cuenta-grupal');
+    await counter.goto(base+'/admin/#/admin/comercial');
+    // La ruta ajena vuelve al inicio del puesto.
+    await counter.waitForURL(url=>!url.hash.includes('/admin/comercial'));
+    console.log('ok | Administración revisa Caja y cartera sin botones para cargar');
+
+    const supervisor=await open('agente3');
+    await supervisor.goto(base+'/admin/');
+    assert.deepEqual(await categories(supervisor),['buscar','contratos','inscripciones','caja','cobranza','precios','salidas','comercial','turismo','actividad']);
+    await visit(supervisor,'/admin/caja');
+    await supervisor.getByRole('heading',{name:'Egresos de efectivo'}).waitFor();
+    assert.equal(await supervisor.getByRole('button',{name:'Guardar egreso'}).isVisible(),false);
+    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/operaciones','/admin/turismo?vista=reservas','/admin/colegios','/admin/configuracion','/admin?vista=resumen']) {
+      await visit(supervisor,route);
+    }
+    await visit(supervisor,'/admin/turismo?vista=reservas');
+    await supervisor.getByRole('button',{name:'Filtrar'}).waitFor();
+    assert.equal(await supervisor.getByRole('button',{name:'Crear reserva'}).count(),0);
+    await visit(supervisor,'/admin/atencion?vista=pasajeros');
+    assert.equal(await supervisor.getByRole('link',{name:'Nueva ficha'}).filter({visible:true}).count(),0);
+    await visit(supervisor,'/admin/configuracion');
+    assert.equal(await supervisor.getByRole('link',{name:'Importaciones',exact:true}).count(),0);
+    await visit(supervisor,'/admin/configuracion?vista=auditoria&usuario=agente1');
+    await supervisor.getByRole('cell',{name:'agente1',exact:true}).first().waitFor();
+    assert.equal(await supervisor.getByRole('cell',{name:'admin',exact:true}).count(),0);
+    console.log('ok | Supervisión recorre el panel en solo lectura y filtra la actividad por persona');
+
+    assert.deepEqual(failures,[]);
+    console.log('ok | sin errores de página ni respuestas rechazadas en los recorridos');
+  } finally {
+    await browser?.close();
+    await new Promise(resolve=>server.close(resolve));
+    await pool.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});

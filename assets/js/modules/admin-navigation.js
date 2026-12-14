@@ -1,6 +1,8 @@
 const attention = view => '/admin/atencion?vista=' + view;
-const admin = ['admin'];
-const office = ['admin', 'atencion', 'atencion_turismo'];
+// Supervisión ve las mismas entradas que el Administrador, en solo lectura.
+const admin = ['admin', 'supervision'];
+const counter = [...admin, 'administracion'];
+const office = [...counter, 'atencion', 'atencion_turismo', 'oficina'];
 const agency = ['agencia'];
 
 // Menú corto por puesto. La primera entrada de cada perfil es su inicio.
@@ -13,30 +15,35 @@ export const navigation = [
     ['Buscar cliente', '/admin/pasajeros', agency]
   ]],
   ['contratos', 'Contratos', 'groups', [
-    ['Contratos', attention('cuenta-grupal'), office, '/admin/contratos'],
+    ['Contratos', attention('cuenta-grupal'), [...counter, 'atencion', 'atencion_turismo'], '/admin/contratos'],
+    ['Contratos', attention('cuenta-grupal'), ['oficina']],
+    ['Cargar contratos', '/admin/contratos', ['oficina']],
     ['Contratos', '/admin/contratos', agency]
   ]],
   ['inscripciones', 'Inscripciones', 'assignment', [
-    ['Inscripciones', '/admin/fichas', ['admin', 'agencia'], attention('fichas'), attention('alta')],
+    ['Inscripciones', '/admin/fichas', [...admin, 'agencia', 'oficina'], attention('fichas'), attention('alta')],
     ['Inscripciones', attention('fichas'), ['atencion', 'atencion_turismo'], attention('alta')]
   ]],
-  ['caja', 'Caja', 'payments', [['Caja', '/admin/caja', ['admin', 'agencia', 'caja']]]],
+  ['caja', 'Caja', 'payments', [['Caja', '/admin/caja', [...counter, 'agencia', 'caja', 'oficina']]]],
   ['cobranza', 'Cobranza y mora', 'reports', [
-    ['Morosidad', attention('mora'), admin, attention('recordatorios'), attention('refinanciaciones'), attention('bajas')],
-    ['Cartera', '/admin/pagos?informe=cartera', admin, '/admin/pagos']
+    ['Morosidad', attention('mora'), counter, attention('recordatorios'), attention('refinanciaciones'), attention('bajas')],
+    ['Cartera', '/admin/pagos?informe=cartera', counter, '/admin/pagos']
   ]],
   ['precios', 'Precios y colegios', 'school', [
     ['Colegios', '/admin/colegios', admin, '/admin/grupos'],
     ['Productos estudiantiles', '/admin/comercial?vista=productos', admin]
   ]],
-  ['salidas', 'Salidas', 'flight', [['Salidas', '/admin/operaciones', ['admin', 'operaciones']]]],
-  ['comercial', 'Comercial', 'assignment', [['Comercial', '/admin/comercial', ['vendedor']]]],
+  ['salidas', 'Salidas', 'flight', [['Salidas', '/admin/operaciones', [...admin, 'operaciones']]]],
+  ['comercial', 'Comercial', 'assignment', [['Comercial', '/admin/comercial', ['vendedor', 'oficina', 'supervision']]]],
   ['turismo', 'Turismo', 'flight', [
-    ['Turismo', '/admin/turismo?vista=cobranzas', ['admin', 'agencia'], '/admin/turismo'],
+    ['Turismo', '/admin/turismo?vista=cobranzas', [...admin, 'agencia'], '/admin/turismo'],
+    ['Reservas y consultas', '/admin/turismo?vista=reservas', ['oficina'], '/admin/turismo'],
+    ['Cobros de turismo', '/admin/caja?unidad=turismo', ['oficina']],
     ['Turismo', '/admin/turismo?vista=reservas', ['atencion_turismo'], '/admin/turismo'],
     ['Turismo', '/admin/caja?unidad=turismo', ['caja']]
   ]],
-  ['configuracion', 'Configuración', 'settings', [['Configuración', '/admin/configuracion', admin]]]
+  ['configuracion', 'Configuración', 'settings', [['Configuración', '/admin/configuracion', ['admin']]]],
+  ['actividad', 'Actividad', 'reports', [['Actividad', '/admin/configuracion?vista=auditoria', ['supervision']]]]
 ];
 
 export function visibleCategories(role) {

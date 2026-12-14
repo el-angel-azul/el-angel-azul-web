@@ -13,7 +13,10 @@ const MENUS={
   atencion_turismo:['Buscar cliente','Contratos','Inscripciones','Turismo'],
   caja:['Caja','Turismo'],
   vendedor:['Comercial'],
-  operaciones:['Salidas']
+  operaciones:['Salidas'],
+  oficina:[...OFFICE,'Comercial','Turismo'],
+  administracion:['Buscar cliente','Contratos','Caja','Cobranza y mora'],
+  supervision:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Comercial','Turismo','Actividad']
 };
 
 test('cada perfil ve el menú corto de su puesto',async()=>{
@@ -26,7 +29,7 @@ test('cada perfil ve el menú corto de su puesto',async()=>{
 test('la primera entrada es el inicio y busca por número de cliente y contrato',async()=>{
   const module=await navigation;
   const start=role=>module.visibleCategories(role)[0].links[0].href;
-  for(const role of ['admin','atencion','atencion_turismo']) assert.equal(start(role),'/admin/atencion?vista=pasajeros',role);
+  for(const role of ['admin','atencion','atencion_turismo','oficina','administracion','supervision']) assert.equal(start(role),'/admin/atencion?vista=pasajeros',role);
   assert.equal(start('agencia'),'/admin/pasajeros');
   assert.equal(start('caja'),'/admin/caja');
 });
@@ -44,6 +47,20 @@ test('cada perfil puede abrir todos los destinos que muestra su menú',async()=>
       params=new URLSearchParams(query);
       assert.ok(canAccess(route,role),`${role} · ${link.title} · ${link.href}`);
     }
+  }
+});
+
+test('las rutas de cada puesto respetan lo que el servidor le permite',async()=>{
+  const app=fs.readFileSync(path.join(__dirname,'../assets/js/app.js'),'utf8');
+  const start=app.indexOf('const adminRoleHome =');
+  const end=app.indexOf('let adminSession',start);
+  const canAccess=require('node:vm').runInNewContext(app.slice(start,end)+'adminCanAccessPath;',{currentHashParams:()=>new URLSearchParams()});
+  assert.ok(canAccess('/admin/contratos','oficina'),'oficina carga contratos');
+  assert.equal(canAccess('/admin/configuracion','oficina'),false);
+  assert.equal(canAccess('/admin/pagos','oficina'),false,'Oficina cobra solo desde Caja');
+  for(const route of ['/admin/comercial','/admin/configuracion','/admin/fichas','/admin/contratos','/admin/turismo','/admin/operaciones']) {
+    assert.equal(canAccess(route,'administracion'),false,'administracion '+route);
+    assert.equal(canAccess(route,'supervision'),true,'supervision '+route);
   }
 });
 
@@ -72,7 +89,11 @@ test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{
     ['admin','/admin/configuracion?vista=auditoria','Configuración'],
     ['caja','/admin/caja?unidad=turismo&seccion=pagos','Turismo'],
     ['caja','/admin/caja?seccion=rehabilitaciones','Caja'],
-    ['admin','/admin?vista=resumen',undefined]
+    ['admin','/admin?vista=resumen',undefined],
+    ['oficina','/admin/contratos','Contratos'],
+    ['oficina','/admin/turismo?vista=reservas','Turismo'],
+    ['oficina','/admin/caja?unidad=turismo','Turismo'],
+    ['supervision','/admin/configuracion?vista=auditoria','Actividad']
   ];
   for(const [role,route,label] of cases) assert.equal(active(role,route),label,`${role} ${route}`);
 });
