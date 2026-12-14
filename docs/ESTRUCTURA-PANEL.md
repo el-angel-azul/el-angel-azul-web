@@ -7,16 +7,17 @@ en el navegador; en pantallas pequeñas empieza plegado.
 
 | Entrada | Abre | Perfiles |
 |---|---|---|
-| Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Atención, Atención y Turismo, Agencia |
-| Contratos | Atención → Cuenta grupal (Agencia: Contratos) | Administrador, Atención, Atención y Turismo, Agencia |
-| Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Atención, Atención y Turismo, Agencia |
-| Caja | Caja | Administrador, Agencia, Caja |
-| Cobranza y mora | Morosidad y Cartera | Administrador |
-| Precios y colegios | Colegios y Productos estudiantiles | Administrador |
-| Salidas | Operaciones | Administrador, Operaciones |
-| Comercial | Oportunidades | Vendedor |
-| Turismo | Pestañas Cobrar, Reservas y Paquetes | Administrador, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
+| Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Oficina, Administración, Supervisión, Atención, Atención y Turismo, Agencia |
+| Contratos | Atención → Cuenta grupal (Agencia: Contratos; Oficina suma Cargar contratos) | Administrador, Oficina, Administración, Supervisión, Atención, Atención y Turismo, Agencia |
+| Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Oficina, Supervisión, Atención, Atención y Turismo, Agencia |
+| Caja | Caja | Administrador, Oficina, Administración, Supervisión, Agencia, Caja |
+| Cobranza y mora | Morosidad y Cartera | Administrador, Administración, Supervisión |
+| Precios y colegios | Colegios y Productos estudiantiles | Administrador, Supervisión |
+| Salidas | Operaciones | Administrador, Supervisión, Operaciones |
+| Comercial | Oportunidades | Oficina, Supervisión, Vendedor |
+| Turismo | Cobrar, Reservas y Paquetes (Oficina: Reservas y Cobros de turismo en Caja) | Administrador, Oficina, Supervisión, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
 | Configuración | Pestañas de Configuración | Administrador |
+| Actividad | Auditoría, con filtro por usuario | Supervisión |
 
 `#/admin` lleva al inicio del perfil. El resumen anterior sigue en
 `#/admin?vista=resumen`.
@@ -24,20 +25,29 @@ en el navegador; en pantallas pequeñas empieza plegado.
 El encabezado incluye **Buscar en el panel**. En las pantallas de Turismo
 busca registros de turismo; en el resto, estudiantiles.
 
-## Puestos confirmados y perfiles disponibles
+## Perfiles de puesto
 
-El dueño confirmó cuatro puestos el 13/12/2026. El menú reutiliza los
-perfiles que existen; ningún permiso del servidor cambió.
+El dueño confirmó los puestos el 13/12/2026 y aprobó programarlos el
+14/12/2026. El Administrador es el dueño. Los otros tres se asignan desde
+Configuración → Usuarios y requieren la migración 0085.
 
-| Puesto | Qué hace | Perfil hoy | Qué falta (no programado) |
-|---|---|---|---|
-| Dueño | Todo | Administrador | Nada |
-| Oficina (varios) | Busca, vende, cobra, imprime chequera e inscribe | Ninguno alcanza. Agencia tiene el menú de oficina y cobra; Atención inscribe e imprime chequera | Un perfil que sume Caja y Atención (permisos del servidor) |
-| Administración | Revisa pagos, ingresos, egresos y Caja; prepara información para el contador. No vende ni carga | No hay uno de solo lectura. Caja permite cargar; la Cartera es del Administrador | Perfil nuevo de solo lectura con las exportaciones |
-| Supervisión | Mira todo y la actividad de cada empleado. No carga nada | No hay uno de solo lectura. Auditoría es del Administrador y muestra usuario y fecha | Perfil nuevo de solo lectura y filtro por usuario en Auditoría |
+| Perfil | Puede | No puede |
+|---|---|---|
+| Oficina | Buscar por DNI, número de cliente o número de contrato; inscribir; vender (oportunidades propias); cargar contratos, colegios, pasajeros y turismo; cobrar y anular con las reglas de Caja (turno abierto); imputar y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa | Eliminar registros; Configuración; usuarios; auditoría; Cartera; configurar planes, mora o fecha de cobro; confirmar cuentas; editar el contrato grupal; decidir bajas y refinanciaciones; rechazar fichas; importar; registrar cobros fuera de Caja |
+| Administración | Consultar y descargar Caja, cierres, devoluciones, transferencias, comprobantes, pagos, cuentas, Cartera, planes, mora, contratos y pasajeros | Cargar o modificar; conciliar o revisar comprobantes; comercial; fichas; ficha médica; usuarios; auditoría; documentos que no sean comprobantes de pago |
+| Supervisión | Consultar todo, incluidas auditoría, cuentas de usuario y fichas médicas, y filtrar la actividad por usuario | Cargar o modificar cualquier dato; importaciones |
 
-Mientras no existan los perfiles de solo lectura, ver todo exige el
-Administrador, que también puede modificar.
+El servidor decide: `lib/admin-access.js` traduce cada pedido de estos
+perfiles al rol que ya cubre la tarea, y para Administración y Supervisión
+rechaza todo lo que no sea lectura. Los perfiles anteriores no cambiaron.
+La pantalla de solo lectura oculta los botones de carga y lo avisa arriba.
+
+La actividad sale de `eventos_administrativos`, que guarda usuario y fecha
+de cada escritura registrada. Las consultas y búsquedas no quedan
+registradas, salvo las exportaciones y los ingresos al panel.
+
+Para probar en local: `npm run dev -- --perfil=oficina --nucleo` (también
+`administracion` y `supervision`).
 
 ## Fuera del menú
 
@@ -59,9 +69,8 @@ Ninguna pantalla se borró. Lo que no tiene entrada propia se alcanza así:
   reglas (incluye la fecha permitida de los cobros), plantillas,
   automatizaciones e integraciones.
 
-Pendiente, con preguntas abiertas al dueño: perfil «Oficina», cobro en un
-paso y ficha única del cliente. Hasta entonces los permisos no cambian:
-Atención no tiene Caja y Agencia no tiene Atención.
+Pendiente, con preguntas abiertas al dueño: cobro en un paso y ficha única
+del cliente.
 
 ## Destinos existentes
 
@@ -146,6 +155,7 @@ Las rutas anteriores del panel siguen habilitadas.
 | Atención | Revisión de inscripciones, alta presencial, consulta de cuenta y seguimiento, solicitudes de baja y refinanciación | Los cobros se gestionan en Caja y las decisiones financieras se confirman con Administrador |
 | Caja | Apertura, cobros y anulaciones, imputación, comprobantes y conciliación, egresos, cierre y rehabilitación cuando corresponde | Cartera administrativa y las demás áreas quedan fuera de su sesión |
 | Vendedor | Cartera comercial propia, oportunidades, reuniones, propuestas y reportes de su cartera | La asignación de vendedores y las demás áreas quedan fuera de su sesión |
+| Oficina, Administración y Supervisión | Ver «Perfiles de puesto» | Ver «Perfiles de puesto» |
 | Operaciones | Salidas, control, logística y archivos operativos | Puede consultar el estado de habilitación. El control omite montos y las rutas financieras están restringidas |
 | Agencia | Perfil general anterior para operación del panel. Consulta salidas y puede operar Caja | Configuración, Cartera, Comercial y Atención especializada requieren sus perfiles. La eliminación queda reservada a Administrador |
 
