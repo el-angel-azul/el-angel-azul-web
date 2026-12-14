@@ -10,7 +10,7 @@ integración. Los detalles de la reconciliación están en el
 
 ## Opcionales por pasajero, etapa A (13/12/2026)
 
-- **Rama local, sin push ni PR:** `fran/opcionales-registro`. El diseño está en
+- **PR en borrador, no mergear todavía:** rama `fran/opcionales-registro`. El diseño está en
   [opcionales](superpowers/specs/2026-12-10-opcionales-design.md).
 - **Hecho:** catálogo por contrato, alta y anulación con motivo, listado con
   totales, impresión, Excel y CSV. Escribe Administrador y lee Atención.
