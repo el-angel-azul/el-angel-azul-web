@@ -149,6 +149,18 @@ body[data-app-entry="admin"] .admin-layout .attention .at-search input[type="sea
  .attention [data-chequera] tr { break-inside:avoid; }
 }
 
+.attention .at-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.attention .at-extras-actions { display:flex; flex-wrap:wrap; gap:12px; }
+@media print {
+ body:has([data-extras-print]) { background:white; }
+ body:has([data-extras-print]) :is(.admin-shell-header,.admin-sidebar,.admin-section-tabs,.at-content > :not([data-extras-print]),[data-extras-print] :is(.at-back,.at-extras-actions,[data-annul],[role=status])) { display:none !important; }
+ body:has([data-extras-print]) :is(.admin-layout,.admin-shell,.admin-main) { display:block; width:100%; max-width:none; margin:0; padding:0; }
+ .attention [data-extras-print] { border:0; padding:0; }
+ .attention [data-extras-print] .at-table-scroll { overflow:visible; }
+ .attention [data-extras-print] table { min-width:0; }
+ .attention [data-extras-print] tr { break-inside:avoid; }
+}
+
 .attention .at-commercial-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media print {
  body:has([data-commercial-print]) { background:white; }

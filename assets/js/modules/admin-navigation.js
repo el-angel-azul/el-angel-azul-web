@@ -53,6 +53,7 @@ export const navigation = {
       ['Morosidad', studentAttention('mora'), attention],
       ['Refinanciaciones', studentAttention('refinanciaciones'), attention],
       ['Liberados', group + '&seccion=liberados', attention],
+      ['Opcionales', group + '&seccion=opcionales', attention],
       ['Devoluciones', '/admin/caja?panel=devoluciones', cash],
       ['Conciliaciones', '/admin/caja?panel=transferencias', cash]
     ]],

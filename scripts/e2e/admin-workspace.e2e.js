@@ -279,6 +279,7 @@ async function capture(page,name) {
     const paths=[
       ['/admin/atencion?vista=pasajeros&seccion=cuenta','Buscar','cuenta','Estados de cuenta individuales'],
       ['/admin/atencion?vista=cuenta-grupal&seccion=liberados','Filtrar','liberados','Liberados'],
+      ['/admin/atencion?vista=cuenta-grupal&seccion=opcionales','Filtrar','opcionales','Opcionales'],
       ['/admin/comercial?vista=reportes&seccion=vendedores','Filtrar','vendedores','Vendedores'],
       ['/admin/operaciones?seccion=reporte','Filtrar','reporte','Operativos'],
       ['/admin/caja?seccion=rehabilitaciones','Buscar','rehabilitaciones','Reincorporaciones']
