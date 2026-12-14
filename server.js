@@ -1922,6 +1922,7 @@ async function handleCommercial(req,res,url) {
   }
 }
 
+const contractExtras=require('./lib/contract-extras');
 const studentBenefits=require('./lib/student-benefits');
 
 async function handleAttention(req,res,url) {
@@ -1947,6 +1948,25 @@ async function handleAttention(req,res,url) {
     return json(res,saved.creada?201:200,{ok:true,...saved});
    }
    return json(res,201,{ok:true,regla:await studentBenefits.configure(benefitPath[1],input,session.user)});
+  }
+ }
+ // Opcionales: registro y listado, sin cobros. Lee Atención; escribe solo Administración.
+ const extrasPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/desactivar|\/contratar|\/anular)?$/i.exec(path);
+ if(extrasPath) {
+  const [,contractId,action='']=extrasPath;
+  if(req.method==='GET'&&!action) {
+   const corte=new Date().toISOString();
+   const report=await contractExtras.read(contractId,session.role==='admin');
+   if(url.searchParams.get('exportar')==='1')
+    await auditReportExport('opcionales_contrato',url.searchParams,session,report.filas.length,[],corte,contractId);
+   return json(res,200,{ok:true,...report,corte});
+  }
+  if(req.method==='POST') {
+   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede cargar o anular opcionales.'});
+   const save={'':contractExtras.add,'/desactivar':contractExtras.deactivate,
+    '/contratar':contractExtras.take,'/anular':contractExtras.annul}[action.toLowerCase()];
+   const result=await save(contractId,await readJsonBody(req,5000),session.user);
+   return json(res,result.creada?201:200,{ok:true,...result});
   }
  }
  const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);
