@@ -46,8 +46,8 @@ async function state(pool){return (await pool.query(`select (select count(*)::in
   async function contextFor(origin){const ctx=await browser.newContext({viewport:{width:1480,height:1100}});await ctx.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());assert.equal((await ctx.request.post(origin+'/api/admin/login',{headers:{Origin:origin},data:{username:'admin',password:process.env.EAA_ADMIN_PASSWORD}})).status(),200);return ctx;}
   let origin=await start(pool,storage),context=await contextFor(origin),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await page.goto(origin+'/admin/#/admin/configuracion');await page.waitForLoadState('networkidle');
-  const category=page.locator('.admin-business-sidebar [data-admin-category=configuracion]');if(await category.getAttribute('open')===null)await category.locator('summary').click();
-  await category.getByRole('link',{name:'Importaciones',exact:true}).click();await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
+  const category=page.locator('.admin-business-sidebar [data-admin-category=configuracion]');await category.locator('a').click();
+  await page.getByRole('navigation',{name:'Secciones de Configuración',exact:true}).getByRole('link',{name:'Importaciones',exact:true}).click();await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
   async function importSource(kind,backup){
    await page.getByLabel('Tipo de importación',{exact:true}).selectOption(kind);await page.getByLabel('Identificador de lote').fill('tipos-ui-'+kind);
    await page.locator('input[name=planilla]').setInputFiles(files[kind]);await page.getByLabel('Copia PGlite opcional').setInputFiles(backup?[backup]:[]);

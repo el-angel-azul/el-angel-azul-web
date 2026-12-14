@@ -29,37 +29,22 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await login(context,'admin',process.env.EAA_ADMIN_PASSWORD);
     const page=await context.newPage();
     page.setDefaultTimeout(8000);
-    await page.goto(base+'/admin/#/admin');
+    await page.goto(base+'/admin/#/admin?vista=resumen');
     const menu=page.locator('.admin-business-sidebar');
-    const studentUnit=page.locator('[data-admin-unit=estudiantil]');
-    const traditionalUnit=page.locator('[data-admin-unit=tradicional]');
-    await page.locator('[data-admin-unit=estudiantil][aria-current=true]').waitFor();
-    await menu.locator('[data-admin-category=comercial] summary').waitFor();
-    assert.equal(await menu.locator('[data-admin-category=paquetes]').count(),0);
-    await traditionalUnit.click();
+    await menu.locator('[data-admin-category=turismo] a').waitFor();
+    await page.goto(base+'/admin/#/admin/turismo?vista=inicio');
     await page.getByRole('heading',{name:'Turismo Tradicional',exact:true}).waitFor();
     await page.getByRole('link',{name:/Paquetes activos 1/}).waitFor();
     await page.getByRole('link',{name:/Consultas pendientes 0/}).waitFor();
-
-    await menu.locator('[data-admin-category=paquetes] summary').waitFor();
-    assert.equal(await menu.locator('[data-admin-category=comercial]').count(),0);
-    await page.reload();
-    await page.locator('[data-admin-unit=tradicional][aria-current=true]').waitFor();
-    await menu.locator('[data-admin-category=configuracion] summary').waitFor();
-    await studentUnit.click();
-    await menu.locator('[data-admin-category=comercial] summary').waitFor();
-    console.log('ok | Cambio de unidad desde el encabezado, persistencia y menús independientes');
+    console.log('ok | Turismo entra por una sola entrada del menú y conserva su inicio por dirección');
     const payloads=[
-      ['comercial','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
-      ['ventas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
-      ['operaciones','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios'],
-      ['configuracion','Sucursales','sucursal',{nombre:'Sucursal ficticia',localidad:'Corrientes',domicilio:'Calle de prueba 120',email:'sucursal@example.com'},'inactivo','Inactivo','Sucursal ficticia']
+      ['/admin/comercial?vista=productos','Productos estudiantiles','producto',{titulo:'Córdoba prueba',destino:'Córdoba',nivel:'Secundaria',anio:'2028'},'activo','Activo','Córdoba prueba'],
+      ['/admin/turismo?vista=reservas','Reservas','reserva',{cliente:'Cliente ficticio',telefono:'3794000000',plazas:'2'},'confirmada','Confirmada','Cliente ficticio'],
+      ['/admin/turismo?vista=proveedores','Proveedores','proveedor',{nombre:'Traslados ficticios',servicio:'Transporte',email:'proveedor@example.com'},'inactivo','Inactivo','Traslados ficticios'],
+      ['/admin/configuracion?vista=sucursales','Sucursales','sucursal',{nombre:'Sucursal ficticia',localidad:'Corrientes',domicilio:'Calle de prueba 120',email:'sucursal@example.com'},'inactivo','Inactivo','Sucursal ficticia']
     ];
-    for (const [category,label,item,fields,state,stateLabel,name] of payloads) {
-      if(item==='reserva') await page.locator('[data-admin-unit=tradicional]').click();
-      const group=menu.locator('[data-admin-category='+category+']');
-      await group.locator('summary').click();
-      await group.getByRole('link',{name:label,exact:true}).click();
+    for (const [route,label,item,fields,state,stateLabel,name] of payloads) {
+      await page.goto(base+'/admin/#'+route);
       const main=page.locator('[data-business-directory]');
       await main.getByRole('heading',{name:label,exact:true}).waitFor();
       await main.getByRole('button',{name:'Crear '+item,exact:true}).click();
@@ -81,11 +66,10 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       await page.setViewportSize({width:390,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label);
       await page.setViewportSize({width:1440,height:900});
-      console.log('ok | '+label+' accesible desde el menú, permite alta y edición, y conserva los datos al recargar');
+      console.log('ok | '+label+' accesible por su dirección, permite alta y edición, y conserva los datos al recargar');
     }
     await page.goto(base+'/admin/#/admin/turismo?vista=reservas');
-    const sales=menu.locator('[data-admin-category=ventas]');
-    await sales.getByRole('link',{name:'Consultas',exact:true}).click();
+    await page.goto(base+'/admin/#/admin/turismo?vista=consultas');
     const inquiries=page.locator('[data-business-directory]');
     await inquiries.getByRole('button',{name:'Crear consulta'}).click();
     const inquiryForm=inquiries.locator('[data-directory-form]');
@@ -121,9 +105,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     })).status(),400);
     assert.equal((await pool.query('select count(*)::int as total from reservas_turismo')).rows[0].total,1);
     console.log('ok | Consultas permite seguimiento con paquete opcional y no altera las reservas');
-    const reports=menu.locator('[data-admin-category=reportes]');
-    await reports.locator('summary').click();
-    await reports.getByRole('link',{name:'Reservas',exact:true}).click();
+    await page.goto(base+'/admin/#/admin/turismo?vista=reservas&informe=1');
     const report=page.locator('[data-business-directory]');
     await report.getByRole('heading',{name:'Reporte de reservas'}).waitFor();
     const reportRow=report.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'});
@@ -205,9 +187,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.match((await overCapacity.json()).error,/plazas suficientes/);
     assert.equal((await context.request.post(directory,{headers:{Origin:base},
       data:{...reservation,paquete_id:pack.id}})).status(),200);
-    const packages=menu.locator('[data-admin-category=paquetes]');
-    await packages.locator('summary').click();
-    await packages.getByRole('link',{name:'Disponibilidad',exact:true}).click();
+    await page.goto(base+'/admin/#/admin/turismo?vista=disponibilidad');
     const availability=page.locator('[data-business-directory]');
     await availability.getByRole('heading',{name:'Disponibilidad',exact:true}).waitFor();
     const availabilityRow=availability.getByRole('row').filter({hasText:'Paquete ficticio Iguazú'});
@@ -233,7 +213,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await pool.query(`insert into viajes(categoria,titulo,destino,estado) values
       ('turismo','Iguazú fuera de catálogo','iguazú','inactivo'),
       ('turismo','Paquete ficticio Salta','Salta','borrador')`);
-    await packages.getByRole('link',{name:'Destinos',exact:true}).click();
+    await page.goto(base+'/admin/#/admin/turismo?vista=destinos');
     const destinations=page.locator('[data-business-directory]');
     await destinations.getByRole("heading",{name:"Destinos",exact:true}).waitFor();
     const iguazu=destinations.getByRole('row').filter({hasText:'Iguazú'});
@@ -253,11 +233,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
       ('turismo','Salida anterior ficticia','Iguazú','activo','2001-01-01'),
       ('estudiantil','Salida estudiantil ficticia','Iguazú','activo','2099-05-10'),
       ('turismo','Salida turística posterior','Salta','activo','2099-06-01')`);
-    const travelOperations=menu.locator('[data-admin-category=operaciones]');
-    if(!await travelOperations.locator('summary').evaluate(summary=>summary.parentElement.open)){
-      await travelOperations.locator('summary').click();
-    }
-    await travelOperations.getByRole('link',{name:'Próximas salidas',exact:true}).click();
+    await page.goto(base+'/admin/#/admin/turismo?vista=salidas');
     const departures=page.locator('[data-business-directory]');
     await departures.getByRole('heading',{name:'Próximas salidas',exact:true}).waitFor();
     const departureLinks=departures.getByRole('table').getByRole('link');
@@ -276,7 +252,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.equal((await context.request.post(directory,{headers:{Origin:base},data:{...reservation,paquete_id:pack.id,
       version:(await (await context.request.get(directory+'?estado=pendiente')).json()).rows[0].version,
       estado:'confirmada',pasajeros:['Elena Pasajera Ficticia']}})).status(),200);
-    await travelOperations.getByRole('link',{name:'Pasajeros',exact:true}).click();
+    await page.goto(base+'/admin/#/admin/turismo?vista=pasajeros');
     const manifest=page.locator('[data-business-directory]');
     await manifest.getByRole('heading',{name:'Pasajeros',exact:true}).waitFor();
     await manifest.getByText('Elena Pasajera Ficticia',{exact:true}).waitFor();
@@ -327,26 +303,23 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     await tourismHistory.getByText('Movimiento: '+movement,{exact:true}).waitFor();
     assert.equal(await page.locator('[data-tourism-filter] [name=q]').inputValue(),'Movimiento: '+movement);
 
-    const tourismMenu=menu.locator('[data-admin-category=ventas]');
-    for (const [label,section,focus] of [
-      ['Clientes','clientes','[data-tourism-clients] summary'],
-      ['Ventas','ventas','[data-tourism-history-title]'],
-      ['Pagos','pagos','[data-tourism-payment-title]']
+    for (const [section,focus] of [
+      ['clientes','[data-tourism-clients] summary'],
+      ['ventas','[data-tourism-history-title]'],
+      ['pagos','[data-tourism-payment-title]']
     ]) {
-      const group=await tourismMenu.evaluate(node=>node.open);
-      if (!group) await tourismMenu.locator('summary').click();
-      const link=tourismMenu.getByRole('link',{name:label,exact:true});
-      await link.click();
-      await page.waitForURL(url=>new URLSearchParams(url.hash.split('?')[1]).get('seccion')===section);
+      await page.goto(base+'/admin/#/admin/caja?unidad=turismo&seccion='+section);
       await page.locator(focus+':focus').waitFor();
-      assert.equal(await link.getAttribute('aria-current'),'page');
+      await menu.locator('[data-admin-category=caja] a[aria-current=page]').waitFor();
     }
     await tourismHistory.getByRole('row').filter({hasText:'Cliente ficticio buscable'}).waitFor();
     assert.equal(await pool.query('select count(*)::int as n from pagos_manuales').then(result=>result.rows[0].n),1);
-    console.log('ok | Clientes, Ventas y Pagos abren el mismo registro de Caja en su sección correspondiente');
+    console.log('ok | Las secciones de clientes, ventas y pagos abren el mismo registro de Caja en su sección correspondiente');
 
     await require('../helpers/demo-estudiantil').seedStudentDemo(pool);
-    await page.locator('[data-admin-unit=estudiantil]').click();
+    await page.locator('[data-admin-category=buscar] a').click();
+    await page.waitForURL('**/#/admin/atencion?vista=pasajeros');
+    await page.getByRole('heading',{name:'Turismo Tradicional'}).waitFor({state:'detached'});
     await page.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
     const passengerSearch='**/api/admin/atencion/pasajeros?q=Luc*';
     let releaseSearch;
@@ -379,7 +352,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     const sellerPage=await selling.newPage();
     await sellerPage.goto(base+'/admin/#/admin/comercial');
     await sellerPage.getByRole('heading',{name:/Comercial/}).first().waitFor();
-    assert.equal(await sellerPage.locator('[data-admin-unit=tradicional]').count(),0);
+    assert.equal(await sellerPage.locator('[data-admin-category=turismo]').count(),0);
     assert.equal(await sellerPage.locator('[data-admin-category=configuracion]').count(),0);
     await sellerPage.getByRole('button',{name:'Buscar en el panel',exact:true}).click();
     const sellerSearch=sellerPage.getByRole('dialog',{name:'Buscar en el panel'});
