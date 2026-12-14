@@ -74,8 +74,8 @@
       function loadAttentionResources() {
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
-          ["link", "assets/css/attention.css?v=contratos-celular"],
-          ["script", "assets/js/modules/attention.js?v=20261214-caja"]
+          ["link", "assets/css/attention.css?v=20261211-registro"],
+          ["script", "assets/js/modules/attention.js?v=20261214-perfiles"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -9570,7 +9570,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261214-puestos");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261214-perfiles");
           if (!isCurrent()) return;
           const home = adminNavigation.visibleCategories(session.role)[0]?.links[0].href || "/admin?vista=resumen";
           if (path === "/admin" && !currentHashParams().has("vista")) {

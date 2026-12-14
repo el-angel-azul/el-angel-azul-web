@@ -64,6 +64,13 @@ test('las rutas de cada puesto respetan lo que el servidor le permite',async()=>
   }
 });
 
+test('Registro de contratos cuelga de Contratos solo para la oficina',async()=>{
+  const module=await navigation;
+  const links=role=>module.visibleCategories(role).find(entry=>entry.label==='Contratos').links.map(link=>link.title);
+  for(const role of ['admin','atencion','atencion_turismo']) assert.deepEqual(links(role),['Contratos','Registro de contratos'],role);
+  assert.deepEqual(links('agencia'),['Contratos']);
+});
+
 test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{
   const module=await navigation;
   const active=(role,route)=>{
@@ -74,6 +81,7 @@ test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{
     ['admin','/admin/pasajeros','Buscar cliente'],
     ['admin','/admin/atencion?vista=pasajeros&id=x','Buscar cliente'],
     ['admin','/admin/contratos','Contratos'],
+    ['admin','/admin/atencion?vista=registro','Contratos'],
     ['admin','/admin/atencion?vista=cuenta-grupal&seccion=liberados','Contratos'],
     ['admin','/admin/atencion?vista=alta','Inscripciones'],
     ['admin','/admin/atencion?vista=fichas','Inscripciones'],

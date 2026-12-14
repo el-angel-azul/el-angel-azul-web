@@ -18,7 +18,8 @@ export const navigation = [
     ['Contratos', attention('cuenta-grupal'), [...counter, 'atencion', 'atencion_turismo'], '/admin/contratos'],
     ['Contratos', attention('cuenta-grupal'), ['oficina']],
     ['Cargar contratos', '/admin/contratos', ['oficina']],
-    ['Contratos', '/admin/contratos', agency]
+    ['Contratos', '/admin/contratos', agency],
+    ['Registro de contratos', attention('registro'), office]
   ]],
   ['inscripciones', 'Inscripciones', 'assignment', [
     ['Inscripciones', '/admin/fichas', [...admin, 'agencia', 'oficina'], attention('fichas'), attention('alta')],

@@ -23,7 +23,7 @@ Se auditó `main` con ECC y se corrigió por olas. Informe, plan y reportes por 
 - `EAA_USUARIO_<USUARIO>_PASSWORD`: una por persona con cuenta propia del panel (ver README).
 
 ## Migraciones
-Hasta 0082. Se aplican a mano en el SQL editor de Supabase, siempre antes de mergear el código que las usa. 0079 a 0082 se aplicaron en la base oficial el 09/12/2026 y se verificaron con consultas al catálogo (triggers de Caja, permisos de `anon` y `authenticated` en cero, FK de vendedores, perfil `atencion_turismo`, tabla `regla_fecha_cobro` con «solo hoy»). Hay 73 tablas, todas con RLS. La siguiente migración libre es 0083.
+Hasta 0082. Se aplican a mano en el SQL editor de Supabase, siempre antes de mergear el código que las usa. 0079 a 0082 se aplicaron en la base oficial el 09/12/2026 y se verificaron con consultas al catálogo (triggers de Caja, permisos de `anon` y `authenticated` en cero, FK de vendedores, perfil `atencion_turismo`, tabla `regla_fecha_cobro` con «solo hoy»). Hay 73 tablas, todas con RLS. 0083 (registro de contratos, PR 131) también está aplicada. La siguiente migración libre es 0084.
 
 ## Qué falta (en orden)
 1. Cargar en Hostinger las contraseñas personales (`EAA_USUARIO_*`), dar de alta las identidades desde Configuración → Usuarios y deshabilitar `agente1`–`agente5` y después `admin`. Faltan los perfiles de Sergio, Maira, Juliana y Maca, y el apellido de Manito.

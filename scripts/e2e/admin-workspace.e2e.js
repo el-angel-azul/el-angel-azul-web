@@ -122,7 +122,7 @@ async function capture(page,name) {
     await loginPage.locator('.admin-main').waitFor();
     await loginPage.waitForURL('**/#/admin/atencion?vista=pasajeros');
     const links=await loginPage.locator('.admin-sidebar nav a').evaluateAll(anchors=>anchors.map(a=>new URL(a.href).hash));
-    assert.deepEqual(links,['atencion?vista=pasajeros','atencion?vista=cuenta-grupal','fichas','caja','atencion?vista=mora',
+    assert.deepEqual(links,['atencion?vista=pasajeros','atencion?vista=cuenta-grupal','atencion?vista=registro','fichas','caja','atencion?vista=mora',
       'pagos?informe=cartera','colegios','comercial?vista=productos','operaciones','turismo?vista=cobranzas','configuracion'].map(route=>'#/admin/'+route));
     assert.equal(await loginPage.locator('.admin-sidebar details[open]').count(),0);
   });
