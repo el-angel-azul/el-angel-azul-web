@@ -1198,7 +1198,7 @@ body[data-app-entry="admin"] [data-admin-settings-accounts] [data-permission-mat
   body[data-app-entry="admin"] #admin-content summary { min-height: 44px; align-content: center; box-sizing: border-box; }
 }
 
-/* Perfiles de solo lectura: se ocultan los botones que guardan; las búsquedas y filtros quedan.
+/* Pantallas de consulta (Supervisión, y Administración fuera de Caja): se ocultan los botones que guardan; las búsquedas y filtros quedan.
    El servidor rechaza la escritura de todos modos. */
 body[data-app-entry="admin"] .admin-read-only #admin-content form:not(.at-search, .admin-payment-search, .tur-filters-form, .academic-toolbar, [data-filter], [data-school-search], [data-bank-filter], [data-group-simulation], [data-second-due-simulation]) :is(button[type="submit"], button:not([type])) { display: none; }
 body[data-app-entry="admin"] .admin-read-only #admin-content :is(form[data-cash-action], form[data-collect], form[data-allocate], form[data-annul], form[data-release], form[data-tourism-payment], form[data-tourism-annul], a[href*="vista=alta"]) { display: none; }

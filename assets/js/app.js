@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=contratos-celular"],
-          ["script", "assets/js/modules/attention.js?v=20261214-puestos"]
+          ["script", "assets/js/modules/attention.js?v=20261214-caja"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2252,7 +2252,8 @@
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
         const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones", oficina:"Oficina", administracion:"Administración", supervision:"Supervisión"};
-        const readOnly = role === "administracion" || role === "supervision";
+        // Administración trabaja en Caja y en el resto consulta.
+        const readOnly = role === "supervision" || (role === "administracion" && moduleId !== "caja");
         return `
           <div class="layout admin-layout admin-navigation-layout${readOnly ? " admin-read-only" : ""}">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
@@ -2299,7 +2300,7 @@
                 </div>
               </aside>
               <div class="admin-main" id="admin-content" tabindex="-1">
-                ${readOnly ? '<p class="admin-read-only-note">Solo lectura: tu perfil consulta y descarga. No carga ni modifica datos.</p>' : ""}
+                ${readOnly ? `<p class="admin-read-only-note">${role === "administracion" ? "Acá solo consultás. Cobros, comprobantes y transferencias se manejan en Caja." : "Solo lectura: tu perfil consulta y descarga. No carga ni modifica datos."}</p>` : ""}
                 ${moduleId === "configuracion" ? `
                   <div class="admin-settings-header">
                     <h1>Configuración</h1>
@@ -2368,7 +2369,7 @@
         document.querySelectorAll("[data-medical-record]").forEach((root) => {
           if (root.dataset.medicalMounted) return;
           root.dataset.medicalMounted = "1";
-          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin", contacto: { pasajero: root.dataset.medicalNombre, responsable: root.dataset.medicalResponsable, telefono: root.dataset.medicalTelefono, viaje: root.dataset.medicalViaje } });
+          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin", soloLectura: adminSession?.role === "oficina", contacto: { pasajero: root.dataset.medicalNombre, responsable: root.dataset.medicalResponsable, telefono: root.dataset.medicalTelefono, viaje: root.dataset.medicalViaje } });
         });
       }
 
@@ -9597,7 +9598,7 @@ ${renderTutorReviewForm(tutor)}
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
                 bindAdminShell();
-              },{canAnnul:["admin","caja","oficina"].includes(session.role),canAllocate:["admin","caja","oficina"].includes(session.role),canOpenPassenger:session.role!=="caja"&&session.role!=="agencia",canRehabilitate:["caja","oficina"].includes(session.role)});
+              },{canAnnul:["admin","caja","oficina","administracion"].includes(session.role),canAllocate:["admin","caja","oficina","administracion"].includes(session.role),canOpenPassenger:session.role!=="caja"&&session.role!=="agencia",canRehabilitate:["caja","oficina","administracion"].includes(session.role)});
             } catch (error) {
               if (isCurrent()) {
                 const message=root.querySelector('[data-cash-client]');
@@ -9651,7 +9652,7 @@ ${renderTutorReviewForm(tutor)}
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
-              }, { canManagePassenger: session.role === "admin", actor: session.user });
+              }, { canManagePassenger: session.role === "admin", verFichaMedica: session.role === "oficina", actor: session.user });
             } catch (error) {
               if (!isCurrent()) return;
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;

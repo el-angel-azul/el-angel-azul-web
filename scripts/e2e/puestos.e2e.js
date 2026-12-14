@@ -21,8 +21,15 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await pool.query(`insert into admin_usuarios(username,nombre,rol,perfil_asignado) values($1,$1,'agencia',$2)
       on conflict(username) do update set perfil_asignado=excluded.perfil_asignado`,[username,perfil]);
   }
-  const {rows:[lucia]}=await pool.query(`select ce.numero::text as cliente from personas per
-    join clientes_estudiantiles ce on ce.persona_id=per.id where per.nombre='Lucía'`);
+  const {rows:[lucia]}=await pool.query(`select p.id,ce.numero::text as cliente from personas per
+    join clientes_estudiantiles ce on ce.persona_id=per.id join pasajeros p on p.persona_id=per.id
+    where per.nombre='Lucía'`);
+  const no={tiene:false,detalle:''};
+  await require('../../lib/medical-record').save(lucia.id,{revision:0,consentimiento:true,datos:{grupoSanguineo:'No sé',
+    cobertura:{tipo:'sin_cobertura'},contactos:[{nombre:'Contacto ficticio',parentesco:'Madre',telefono:'3795550123'}],
+    alergias:no,medicacion:no,dieta:no,cirugias:no,limitaciones:no,condiciones:['asma'],vacunaAntitetanica:'no_sabe',
+    autorizaciones:{atencionUrgencia:true}}},{admin:'admin'});
+  const medicalTab='/admin/atencion?vista=pasajeros&id='+lucia.id+'&seccion=medica';
   const server=createAppServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -71,20 +78,34 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     }
     console.log('ok | Oficina busca por número de cliente, abre Caja y entra a todo su circuito');
 
+    await visit(office,medicalTab);
+    const form=office.locator('.medical-record form');
+    await form.waitFor();
+    assert.equal(await form.locator('input[name="condiciones"][value="asma"]').isChecked(),true);
+    assert.equal(await form.locator('input[name="condiciones"][value="asma"]').isDisabled(),true);
+    assert.equal(await office.getByRole('button',{name:'Guardar ficha médica'}).count(),0);
+    assert.equal(await office.locator('input[name="consentimiento"]').count(),0);
+    await office.getByRole('link',{name:'Abrir PDF para imprimir'}).waitFor();
+    console.log('ok | Oficina ve la ficha médica sin poder modificarla');
+
     const counter=await open('agente2');
     await counter.goto(base+'/admin/');
     assert.deepEqual(await categories(counter),['buscar','contratos','caja','cobranza']);
-    await counter.getByText(/^Solo lectura/).waitFor();
+    await counter.getByText(/^Acá solo consultás/).waitFor();
     await visit(counter,'/admin/caja');
-    await counter.getByRole('heading',{name:'Egresos de efectivo'}).waitFor();
-    assert.equal(await counter.getByRole('button',{name:'Guardar egreso'}).isVisible(),false);
-    assert.equal(await counter.locator('form[data-cash-action]').filter({visible:true}).count(),0,'sin formularios de carga en Caja');
+    await counter.getByRole('button',{name:'Guardar egreso'}).waitFor();
+    assert.equal(await counter.getByText(/^Acá solo consultás/).count(),0,'en Caja trabaja');
+    await visit(counter,'/admin/caja?id='+lucia.id);
+    await counter.locator('form[data-collect] button[type="submit"]').waitFor();
     await visit(counter,'/admin/pagos?informe=cartera');
+    await counter.getByText(/^Acá solo consultás/).waitFor();
     await visit(counter,'/admin/atencion?vista=cuenta-grupal');
+    await visit(counter,medicalTab);
+    await counter.getByText('Los datos de salud se consultan con un perfil autorizado.').waitFor();
     await counter.goto(base+'/admin/#/admin/comercial');
     // La ruta ajena vuelve al inicio del puesto.
     await counter.waitForURL(url=>!url.hash.includes('/admin/comercial'));
-    console.log('ok | Administración revisa Caja y cartera sin botones para cargar');
+    console.log('ok | Administración maneja Caja y el resto lo consulta');
 
     const supervisor=await open('agente3');
     await supervisor.goto(base+'/admin/');
