@@ -29,7 +29,7 @@ busca registros de turismo; en el resto, estudiantiles.
 
 El dueño confirmó los puestos el 13/12/2026 y aprobó programarlos el
 14/12/2026. El Administrador es el dueño. Los otros tres se asignan desde
-Configuración → Usuarios y requieren la migración 0085.
+Configuración → Usuarios y requieren la migración 0084.
 
 | Perfil | Puede | No puede |
 |---|---|---|

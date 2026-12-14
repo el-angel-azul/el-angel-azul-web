@@ -1,4 +1,4 @@
--- Las dos restricciones de identidades admiten también su definición exacta de 0079 y de 0085.
+-- Las dos restricciones de identidades admiten también su definición exacta de 0079 y de 0084.
 -- Inventario de solo lectura de objetos 0052–0077 de esta rama.
 -- 0076 es reenvios_ficha_idempotentes; 0077 es fecha_salida_liquidacion_baja.
 -- La presencia/firma de estos objetos NO demuestra que se haya ejecutado
