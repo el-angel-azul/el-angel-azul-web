@@ -19,6 +19,7 @@ const fichaEmailResend = require("./lib/ficha-email-resend");
 const storage = require("./lib/storage");
 const adminWrite = require("./lib/admin-write");
 const adminUsers = require("./lib/admin-users");
+const adminAccess = require("./lib/admin-access");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentDateRule = require("./lib/payment-date-rule");
 const paymentReceipt = require("./lib/payment-receipt");
@@ -459,7 +460,8 @@ function currentAdminSession(req) {
     adminSessions.delete(token);
     return null;
   }
-  return { token, ...session };
+  // Perfil de puesto: este pedido se atiende con el rol que cubre la tarea (lib/admin-access.js).
+  return { token, ...session, ...(req.actingRole && {role:req.actingRole, perfil:session.role}) };
 }
 
 function adminSessionPayload(session) {
@@ -1669,7 +1671,7 @@ async function handleDocuments(req,res,url) {
     if((download||operationalFile)&&req.method==="GET") {
       const documentId=safeDecode(operationalFile?operationalFile[2]:download[adminRoute?1:2]);
       const file=await documents.download(documentId,{identity,pasajeroId:adminRoute?null:safeDecode(download[1]),
-        actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja",departureId:operationalFile?safeDecode(operationalFile[1]):null});
+        actor:admin?.user,onlyPaymentEvidence:admin?.role==="caja"||admin?.perfil==="administracion",departureId:operationalFile?safeDecode(operationalFile[1]):null});
       return sendPrivateDocument(res,file);
     }
     if(adminList||portalList) {
@@ -1876,7 +1878,7 @@ async function handleCommercial(req,res,url) {
   const id=/^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(url.pathname.slice(base.length))?.[1];
   const accounts=await adminUsers.list(configuredAdminUsers());
   // Solo se asigna a quien puede entrar a Comercial; el filtro del informe conserva a los responsables anteriores.
-  const sellers=accounts.filter(account=>account.activo && account.configurada && ['admin','vendedor'].includes(account.perfil)).map(account=>account.usuario);
+  const sellers=accounts.filter(account=>account.activo && account.configurada && ['admin','vendedor','oficina'].includes(account.perfil)).map(account=>account.usuario);
   const names=Object.fromEntries(accounts.map(account=>[account.usuario,account.nombre]));
   const respond=(status,data)=>json(res,status,{...data,nombresUsuarios:names});
   try {
@@ -1963,7 +1965,7 @@ async function handleAttention(req,res,url) {
  }
  const contractSummary=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/ficha-operativa\.pdf$/.exec(path);
  if(contractSummary && req.method==='GET') {
-  if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede descargar la ficha operativa.'});
+  if(session.role!=='admin'&&session.perfil!=='oficina')return json(res,403,{ok:false,error:'Solo Administración y Oficina pueden descargar la ficha operativa.'});
   const pdf=await groupContract.downloadSummary(contractSummary[1]);
   res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="ficha-operativa-contrato.pdf"',
     "Cache-Control":"no-store, private",...securityHeaders(req)});
@@ -1971,7 +1973,7 @@ async function handleAttention(req,res,url) {
  }
  const contractDetail=/^\/contratos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(path);
  if(contractDetail && req.method==='GET') {
-  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),nombresUsuarios:Object.fromEntries((await adminUsers.list(configuredAdminUsers())).map(account=>[account.usuario,account.nombre])),editable:session.role==='admin'});
+  return json(res,200,{ok:true,...await groupContract.read(contractDetail[1]),nombresUsuarios:Object.fromEntries((await adminUsers.list(configuredAdminUsers())).map(account=>[account.usuario,account.nombre])),editable:session.role==='admin'&&!session.perfil,imprimible:session.perfil==='oficina'||(session.role==='admin'&&session.perfil!=='administracion')});
  }
  if(contractDetail && req.method==='POST') {
   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede editar el contrato grupal.'});
@@ -2183,7 +2185,7 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
     : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia','atencion_turismo'].includes(session.role);
-  const canWrite = canRead && session.role!=='vendedor' && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
+  const canWrite = canRead && session.role!=='vendedor' && !adminAccess.readOnly(session.perfil) && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
   if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
@@ -2240,7 +2242,7 @@ function createAppServer({localBundleStorage}={}) {
           adminSessions.delete(storedSession.token);
         }
       }
-      const attentionSession=currentAdminSession(req);
+      let attentionSession=currentAdminSession(req);
       // Denegar por defecto: un perfil que el código no conoce no hereda el acceso amplio de Agencia.
       if(attentionSession && !adminUsers.PROFILES.includes(attentionSession.role) &&
         (url.pathname.startsWith('/api/admin/') || url.pathname==='/api/google-sheets') &&
@@ -2288,6 +2290,12 @@ function createAppServer({localBundleStorage}={}) {
         const allowed=url.pathname==='/api/admin/comercial' || url.pathname.startsWith('/api/admin/comercial/') ||
           ['/api/admin/me','/api/admin/logout','/api/admin/login'].includes(url.pathname);
         if (!allowed) return json(res,403,{ok:false,error:'Tu cuenta tiene acceso únicamente a Comercial.'});
+      }
+      const access=attentionSession && adminAccess.access(attentionSession.role,req.method,url.pathname);
+      if(access?.denied) return json(res,403,{ok:false,error:access.denied});
+      if(access?.role) {
+        req.actingRole=access.role;
+        attentionSession=currentAdminSession(req);
       }
       const template=/^\/api\/admin\/configuracion\/plantillas\/([a-z]+)\.pdf$/.exec(url.pathname);
       if(template && req.method==="GET") {
