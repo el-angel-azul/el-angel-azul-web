@@ -8,7 +8,7 @@ en el navegador; en pantallas pequeñas empieza plegado.
 | Entrada | Abre | Perfiles |
 |---|---|---|
 | Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Atención, Atención y Turismo, Agencia |
-| Contratos | Atención → Cuenta grupal (Agencia: Contratos) | Administrador, Atención, Atención y Turismo, Agencia |
+| Contratos | Atención → Cuenta grupal (Agencia: Contratos) y Registro de contratos (no Agencia) | Administrador, Atención, Atención y Turismo, Agencia |
 | Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Atención, Atención y Turismo, Agencia |
 | Caja | Caja | Administrador, Agencia, Caja |
 | Cobranza y mora | Morosidad y Cartera | Administrador |
@@ -17,6 +17,10 @@ en el navegador; en pantallas pequeñas empieza plegado.
 | Comercial | Oportunidades | Vendedor |
 | Turismo | Pestañas Cobrar, Reservas y Paquetes | Administrador, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
 | Configuración | Pestañas de Configuración | Administrador |
+
+El registro de contratos (Atención, Atención y Turismo y Administrador)
+lista los números por año, con precios por fecha que solo cambia el
+Administrador.
 
 `#/admin` lleva al inicio del perfil. El resumen anterior sigue en
 `#/admin?vista=resumen`.
@@ -68,7 +72,9 @@ Atención no tiene Caja y Agencia no tiene Atención.
 - **Comercial.** La agenda, las propuestas y el informe por vendedor
   usan las oportunidades existentes. La propuesta se gestiona dentro
   de la oportunidad y la reunión se consulta en la agenda.
-- **Contratos y grupos.** Los contratos pendientes se consultan con
+- **Contratos y grupos.** El registro de contratos (Atención y
+  Administrador) lista todos los números por año, con precios por fecha
+  que solo cambia el Administrador. Los contratos pendientes se consultan con
   el filtro Borrador y el historial con el filtro Inactivo. Los grupos
   activos usan el listado anterior con filtro de estado.
 - **Atención.** Las solicitudes de baja y refinanciación se alcanzan

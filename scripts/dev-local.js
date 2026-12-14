@@ -140,6 +140,23 @@ async function sembrar(pool) {
       texto: "Entorno local de prueba. Los requisitos y las condiciones que ves acá son ficticios; no se envían documentos ni datos a servicios reales.", publicado: true
     }]
   }, "admin");
+  // Registro de contratos ficticio: la fila del contrato del panel con precios y tres históricas.
+  const registry = require("../lib/contract-registry");
+  const fila = datos => ({
+    id: randomUUID(), revision: 0, contratoId: null, numero: "", anio: null, colegio: "", destino: "", mes: null,
+    mesTexto: "", localidad: "", vendedor: "", observaciones: "", escaneado: false, ...datos
+  });
+  const enlazada = fila({contratoId: contrato, mes: 11, mesTexto: "NOV", localidad: "Goya", vendedor: "Vendedora de prueba"});
+  await registry.save(enlazada, "admin");
+  await registry.savePrices(enlazada.id, {
+    revision: 0, precio: "1200000", precioFecha: "2026-03-02", contado: "1050000", contadoHasta: "2026-12-31",
+    tramos: [{desde: "2026-03-01", monto: "900000"}, {desde: "2026-08-01", monto: "1000000"}, {desde: "2027-03-01", monto: "1150000"}]
+  }, "admin");
+  for (const datos of [
+    {numero: "999928", anio: 2028, colegio: "Colegio Inventado del Litoral", destino: "Bariloche 7D 5N", mes: 9, mesTexto: "SEP/OCT", localidad: "Villa Inventada", vendedor: "Vendedor de prueba"},
+    {numero: "999926", anio: 2026, colegio: "Instituto de Ejemplo", destino: "Carlos Paz 5D 3N", mes: 10, mesTexto: "OCT", localidad: "Pueblo Ficticio", escaneado: true},
+    {numero: "", anio: 2018, colegio: "Escuela Imaginaria N° 99", destino: "", mesTexto: "a confirmar", observaciones: "Fila histórica ficticia."}
+  ]) await registry.save(fila(datos), "admin");
   const catalog = await db.saveTurismoAdmin([{
     id: "catalogo-local", slug: "iguazu-prueba-local", destino: "Iguazú", titulo: "Iguazú — paquete ficticio",
     estado: "activo", moneda: "Consultar", duracion: "3 noches / 4 días", categorias: "Nacionales",
