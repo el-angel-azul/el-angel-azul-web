@@ -15,11 +15,11 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 | Fran (Claude Code) | `fran/admin-simplificar` y `fran/ficha-medica` | Admin más simple (PR #77, sin mergear) y, encima, ficha médica del pasajero con tablas en tarjetas sin scroll lateral (PR #81, apunta a la rama del #77). Pendiente: mergear #77 y después #81; aplicar la migración `0018_ficha_medica.sql` en Supabase; revisar los textos legales del consentimiento; aviso por correo a la familia (hoy el aviso es un banner en Mi viaje y un mensaje de WhatsApp listo en el panel; el correo espera a Resend); textos internos («PAX», «Hugo»); doble selector de pasajero en Pagos; el PR #78 puede solaparse con el panel lateral del #77 | `assets/js/app.js`, `assets/css/admin-workspace.css`, `assets/css/medical-record.css`, `assets/css/tablas-responsivas.css`, `assets/js/modules/medical-record.js`, `assets/js/modules/medical-validation.js`, `assets/js/modules/responsive-tables.js`, `lib/medical-record.js`, `lib/medical-pdf.js`, `server.js`, `supabase/migrations/0018_ficha_medica.sql`, los `index.html` de `admin/`, `scripts/e2e/` | 02/12 |
 | Agustín (Codex) | `agustin/correo-automatico` | Activación segura del correo de fichas | lib/email.js, PDF estable para reintentos, consulta de recuperación, pruebas y docs. Sin activar claves ni enviar correos todavía | 28/11 |
 | Agustín (Codex) | `agustin/nucleo-estudiantil` | Cuenta grupal, segundo vencimiento, chequera y proyección en Mi viaje | [Seguimiento estudiantil](PROGRESO.md) | 02/12 |
-| Claude Code | `fran/menu-simple` | Menú corto y perfiles Oficina, Administración y Supervisión, solo local: sin push ni PR. Ver «Perfiles de puesto» abajo antes de mergear | `server.js`, `lib/admin-access.js`, `lib/admin-users.js`, `lib/admin-audit.js`, `supabase/migrations/0085_perfiles_de_puesto.sql` (reservada, sin aplicar), `docs/COTEJO-ESQUEMA-0052-0077.sql`, `assets/`, `scripts/` | 14/12 |
+| Claude Code | `fran/menu-simple` | Perfiles Oficina, Administración y Supervisión: PR en borrador, sin mergear ni aplicar 0085. Ver «Perfiles de puesto» abajo antes de mergear | `server.js`, `lib/admin-access.js`, `lib/admin-users.js`, `lib/admin-audit.js`, `supabase/migrations/0085_perfiles_de_puesto.sql` (reservada, sin aplicar), `docs/COTEJO-ESQUEMA-0052-0077.sql`, `assets/`, `scripts/` | 14/12 |
 
 ## Perfiles de puesto — 14/12/2026 (leer antes de mergear)
 
-Rama `fran/menu-simple`, sin push. Toca zona compartida:
+Rama `fran/menu-simple`, PR en borrador. Toca zona compartida:
 
 - `server.js`: después de las listas por rol, `adminAccess.access(...)` puede
   atender un pedido con otro rol (`req.actingRole`). `currentAdminSession`
@@ -34,10 +34,17 @@ Rama `fran/menu-simple`, sin push. Toca zona compartida:
   opción `verFichaMedica`; `medical-record.js`, la opción `soloLectura`.
 - Cuenta comercial: `oficina` entra en la lista de vendedores.
 - `lib/admin-audit.js`: filtro `usuario`.
-- Migración 0085: aplicar en Supabase antes de mergear (con OK del dueño).
-  Amplía dos restricciones de `admin_usuarios`; no toca cuentas.
-- 0083 y 0084 viven en otras ramas. Hasta que entren a `main`, el test
-  «las migraciones tienen prefijos únicos y consecutivos» falla en esta rama.
+- Migración 0085: amplía dos restricciones de `admin_usuarios`; no toca cuentas.
+
+Orden para publicar (cada paso de base o de `main` necesita OK del dueño):
+
+1. 0083 y 0084 en `main`. Viven en otras ramas; hasta entonces el test «las
+   migraciones tienen prefijos únicos y consecutivos» falla en esta rama.
+2. Avisar a quien usa Codex de los cambios de arriba.
+3. Aplicar 0085 en Supabase.
+4. Mergear el PR (Hostinger publica `main` solo).
+5. Crear los usuarios en Configuración → Usuarios, con su clave cargada como
+   variable en Hostinger.
 
 Detalle de permisos en `docs/ESTRUCTURA-PANEL.md`.
 
