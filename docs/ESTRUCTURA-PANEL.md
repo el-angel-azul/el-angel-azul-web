@@ -1,30 +1,71 @@
 # Estructura del panel
 
-El menú lateral reúne la identidad de El Ángel Azul, el selector de
-unidad, las categorías de trabajo y la cuenta. Las categorías se
-despliegan con teclado o clic. La unidad, las categorías abiertas y el
-estado del menú se guardan por usuario y perfil en el navegador.
-En pantallas pequeñas el menú empieza plegado.
+Menú corto aprobado por el dueño el 13/12/2026. Es una sola lista, sin
+selector de unidad. Cada perfil ve solo lo de su puesto y **su primera
+entrada es su inicio**. El estado del menú se guarda por usuario y perfil
+en el navegador; en pantallas pequeñas empieza plegado.
 
-| Unidad | Categoría | Submódulos en orden |
+| Entrada | Abre | Perfiles |
 |---|---|---|
-| Estudiantil | Inicio | Dashboard general |
-| Estudiantil | Comercial | Colegios, Reuniones informativas, Oportunidades comerciales, Vendedores, Propuestas comerciales, Productos estudiantiles |
-| Estudiantil | Contratos y grupos | Contratos grupales, Registro de contratos, Grupos activos, Contratos pendientes, Historial de contratos |
-| Estudiantil | Atención al Cliente | Pasajeros, Nuevas inscripciones, Fichas de adhesión, Documentación, Solicitudes, Bajas, Reincorporaciones |
-| Estudiantil | Finanzas y Caja | Cobranzas, Caja, Transferencias, Estados de cuenta individuales, Estados de cuenta grupales, Morosidad, Refinanciaciones, Liberados, Devoluciones, Conciliaciones |
-| Estudiantil | Operaciones | Calendario de viajes, Próximas salidas, Contingentes, Transporte, Hotelería, Coordinadores, Control previo al viaje |
-| Estudiantil | Reportes | Comerciales, Financieros, Operativos |
-| Tradicional | Inicio | Dashboard general |
-| Tradicional | Paquetes turísticos | Catálogo de paquetes, Destinos, Disponibilidad |
-| Tradicional | Ventas y reservas | Clientes, Consultas, Reservas, Ventas, Pagos |
-| Tradicional | Operaciones | Próximas salidas, Pasajeros, Proveedores |
-| Tradicional | Reportes | Ventas, Reservas, Cobranzas |
-| Compartida | Configuración | Usuarios, Roles y permisos, Sucursales, Numeraciones, Medios de pago, Cuentas financieras, Reglas de negocio, Plantillas documentales, Automatizaciones, Integraciones, Importaciones, Auditoría |
+| Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Atención, Atención y Turismo, Agencia |
+| Contratos | Atención → Cuenta grupal (Agencia: Contratos) y Registro de contratos (no Agencia) | Administrador, Atención, Atención y Turismo, Agencia |
+| Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Atención, Atención y Turismo, Agencia |
+| Caja | Caja | Administrador, Agencia, Caja |
+| Cobranza y mora | Morosidad y Cartera | Administrador |
+| Precios y colegios | Colegios y Productos estudiantiles | Administrador |
+| Salidas | Operaciones | Administrador, Operaciones |
+| Comercial | Oportunidades | Vendedor |
+| Turismo | Pestañas Cobrar, Reservas y Paquetes | Administrador, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
+| Configuración | Pestañas de Configuración | Administrador |
 
-El encabezado incluye **Buscar en el panel**. Los resultados pertenecen a la
-unidad activa y al perfil de quien consulta. Cada resultado enlaza con la
-pantalla que administra ese registro.
+El registro de contratos (Atención, Atención y Turismo y Administrador)
+lista los números por año, con precios por fecha que solo cambia el
+Administrador.
+
+`#/admin` lleva al inicio del perfil. El resumen anterior sigue en
+`#/admin?vista=resumen`.
+
+El encabezado incluye **Buscar en el panel**. En las pantallas de Turismo
+busca registros de turismo; en el resto, estudiantiles.
+
+## Puestos confirmados y perfiles disponibles
+
+El dueño confirmó cuatro puestos el 13/12/2026. El menú reutiliza los
+perfiles que existen; ningún permiso del servidor cambió.
+
+| Puesto | Qué hace | Perfil hoy | Qué falta (no programado) |
+|---|---|---|---|
+| Dueño | Todo | Administrador | Nada |
+| Oficina (varios) | Busca, vende, cobra, imprime chequera e inscribe | Ninguno alcanza. Agencia tiene el menú de oficina y cobra; Atención inscribe e imprime chequera | Un perfil que sume Caja y Atención (permisos del servidor) |
+| Administración | Revisa pagos, ingresos, egresos y Caja; prepara información para el contador. No vende ni carga | No hay uno de solo lectura. Caja permite cargar; la Cartera es del Administrador | Perfil nuevo de solo lectura con las exportaciones |
+| Supervisión | Mira todo y la actividad de cada empleado. No carga nada | No hay uno de solo lectura. Auditoría es del Administrador y muestra usuario y fecha | Perfil nuevo de solo lectura y filtro por usuario en Auditoría |
+
+Mientras no existan los perfiles de solo lectura, ver todo exige el
+Administrador, que también puede modificar.
+
+## Fuera del menú
+
+Ninguna pantalla se borró. Lo que no tiene entrada propia se alcanza así:
+
+- **Por las pestañas de Atención:** nueva ficha, recordatorios,
+  refinanciaciones y bajas.
+- **Dentro de Caja:** comprobantes, conciliación, devoluciones e historial.
+- **Por las pestañas de Colegios:** grupos y contratos.
+- **Por las pestañas de Configuración:** cuentas y perfiles, cuentas
+  financieras, importaciones y auditoría.
+- **Solo por dirección:** resumen de inicio (`?vista=resumen`), Cobranzas
+  (`/admin/pagos`), padrón de pasajeros para el Administrador
+  (`/admin/pasajeros`), Comercial para el Administrador (`/admin/comercial`),
+  rehabilitaciones (`/admin/caja?seccion=rehabilitaciones`), resumen,
+  destinos, disponibilidad, consultas, salidas, pasajeros y proveedores de
+  Turismo (`/admin/turismo?vista=…`) y, en
+  `/admin/configuracion?vista=…`, sucursales, numeraciones, medios de pago,
+  reglas (incluye la fecha permitida de los cobros), plantillas,
+  automatizaciones e integraciones.
+
+Pendiente, con preguntas abiertas al dueño: perfil «Oficina», cobro en un
+paso y ficha única del cliente. Hasta entonces los permisos no cambian:
+Atención no tiene Caja y Agencia no tiene Atención.
 
 ## Destinos existentes
 
@@ -47,8 +88,7 @@ pantalla que administra ese registro.
 - **Operaciones.** Calendario, próximas salidas, contingentes,
   control e informe usan el listado operativo y las fichas de cada
   salida. La logística por contingente sigue disponible.
-- **Tradicional.** El selector abre el catálogo existente o Cobranzas
-  cuando se entra como Caja. Los accesos de clientes, ventas y reportes
+- **Tradicional.** La entrada Turismo abre Cobrar. Los cobros
   muestran el registro presencial, sus cobros y los importes por paquete.
   La Caja compartida conserva el historial de cierres por unidad.
   Reservas registra cliente, contacto y plazas vinculadas al paquete.
@@ -102,9 +142,7 @@ pantalla que administra ese registro.
 
 La definición de navegación está en
 [`assets/js/modules/admin-navigation.js`](../assets/js/modules/admin-navigation.js).
-Los pendientes son texto dentro de su categoría. Las rutas anteriores del
-panel siguen habilitadas, incluida la entrada directa a Configuración.
-Los breadcrumbs indican la unidad y la página o categoría activa.
+Las rutas anteriores del panel siguen habilitadas.
 
 ## Perfiles vigentes
 

@@ -2234,32 +2234,29 @@
       function renderAdminShell(moduleId, contentHtml) {
         const role = adminSession?.role || "admin";
         const state = readAdminMenu();
-        const units = adminNavigation.availableUnits(role);
         const params = currentHashParams();
         const path = currentPath();
-        const requestedUnit = moduleId === "configuracion" ? state.unit
-          : moduleId === "turismo" || (moduleId === "caja" && params.get("unidad") === "turismo") ? "tradicional" : "estudiantil";
-        const unit = units.includes(requestedUnit) ? requestedUnit : units[0] || "estudiantil";
-        if (state.unit !== unit) saveAdminMenu({unit});
-        const categories = adminNavigation.visibleCategories(unit, role);
+        const unit = moduleId === "turismo" || (moduleId === "caja" && params.get("unidad") === "turismo") ? "tradicional" : "estudiantil";
+        const categories = adminNavigation.visibleCategories(role);
         const active = adminNavigation.activeDestination(categories, path, params);
-        const expanded = state.expanded?.[unit] || [];
+        const expanded = Array.isArray(state.expanded) ? state.expanded : [];
+        const turismoView = params.get("vista") || "";
+        const turismoTabs = moduleId !== "turismo" ? "" : `<nav class="admin-section-tabs" aria-label="Secciones de Turismo">
+          ${[["cobranzas", "Cobrar"], ["reservas", "Reservas"], ["", "Paquetes"]]
+            .filter(([view]) => view !== "cobranzas" || role !== "atencion_turismo")
+            .map(([view, label]) => `<a href="${adminRouteHref("/admin/turismo" + (view ? "?vista=" + view : ""))}" ${view === turismoView ? 'class="is-active" aria-current="page"' : ""}>${label}</a>`).join("")}
+        </nav>`;
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
-        const unitPath = value => value === "estudiantil" ? role === "atencion_turismo" ? "/admin/atencion" : role === "caja" ? "/admin/caja" : "/admin"
-          : role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo?vista=inicio";
         const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
             <header class="admin-shell-header">
-              <a class="admin-shell-brand" href="${adminRouteHref(unitPath(unit))}">
+              <a class="admin-shell-brand" href="${adminRouteHref("/admin")}">
                 <img src="assets/img/favicon-esfera-blanca.svg" alt="">
                 <span><strong>El Ángel Azul</strong><small>Panel interno</small></span>
               </a>
-              <nav class="admin-unit-nav" aria-label="Cambiar unidad de negocio">
-                ${units.map(value => `<a href="${adminRouteHref(unitPath(value))}" data-admin-unit="${value}" ${value === unit ? 'aria-current="true"' : ""}>${value === "estudiantil" ? "Estudiantil" : "Turismo tradicional"}</a>`).join("")}
-              </nav>
               <div class="admin-shell-session">
                 ${adminIconSvg("account_circle", "admin-session-icon")}
                 <strong>${escapeHtml(adminSession?.label || adminSession?.user || "Admin")}</strong>
@@ -2270,7 +2267,7 @@
               </div>
             </header>
             <div class="admin-shell">
-              <aside class="admin-sidebar admin-business-sidebar" aria-label="Navegación interna" data-unit="${unit}" data-mode="${mode}" ${collapsed ? "data-collapsed" : ""}>
+              <aside class="admin-sidebar admin-business-sidebar" aria-label="Navegación interna" data-mode="${mode}" ${collapsed ? "data-collapsed" : ""}>
                 <div class="admin-menu-heading">
                   <strong class="admin-menu-label">Menú</strong>
                   <button type="button" class="admin-nav-toggle" data-admin-nav-toggle aria-expanded="${!collapsed}" aria-controls="admin-module-nav" aria-label="Menú lateral">
@@ -2278,13 +2275,18 @@
                   </button>
                 </div>
                 <div id="admin-module-nav" ${collapsed ? "hidden" : ""}>
-                  <nav class="admin-category-nav" aria-label="${adminNavigation.unitNames[unit]}">
-                    ${categories.map(category=>`<details class="admin-menu-category ${active?.category.id === category.id ? "is-current" : ""}" data-admin-category="${category.id}" ${expanded.includes(category.id)?"open":""}>
-                      <summary>${adminIconSvg(category.icon,"admin-nav-icon")}<span>${category.label}</span><svg class="admin-menu-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
-                      <ul>${category.links.map(link => `<li>${link.href
-                        ? `<a href="${escapeHtml(adminRouteHref(link.href))}" ${active?.link === link ? 'class="active" aria-current="page"' : ""}>${link.title}</a>`
-                        : `<span class="admin-menu-pending">${link.title}<small>Pendiente</small></span>`}</li>`).join("")}</ul>
-                    </details>`).join("")}
+                  <nav class="admin-category-nav" aria-label="Menú principal">
+                    ${categories.map(category => {
+                      const current = active?.category.id === category.id;
+                      const href = link => escapeHtml(adminRouteHref(link.href));
+                      if (category.links.length === 1) return `<div class="admin-menu-category ${current ? "is-current" : ""}" data-admin-category="${category.id}">
+                        <a class="admin-menu-entry" href="${href(category.links[0])}" ${current ? 'aria-current="page"' : ""}>${adminIconSvg(category.icon,"admin-nav-icon")}<span>${category.label}</span></a>
+                      </div>`;
+                      return `<details class="admin-menu-category ${current ? "is-current" : ""}" data-admin-category="${category.id}" ${expanded.includes(category.id)?"open":""}>
+                        <summary>${adminIconSvg(category.icon,"admin-nav-icon")}<span>${category.label}</span><svg class="admin-menu-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+                        <ul>${category.links.map(link => `<li><a href="${href(link)}" ${active?.link === link ? 'class="active" aria-current="page"' : ""}>${link.title}</a></li>`).join("")}</ul>
+                      </details>`;
+                    }).join("")}
                   </nav>
                   <div class="admin-menu-account">
                     <strong>${escapeHtml(adminSession?.user || "Admin")}</strong>
@@ -2313,6 +2315,7 @@
                   <nav class="admin-section-tabs" aria-label="Secciones de ${escapeHtml(adminModuleOf(moduleId).label)}">
                     ${adminSectionTabs.map((tab) => `<a ${tab.id === moduleId ? 'class="is-active" aria-current="page"' : ""} href="${adminRouteHref(tab.path)}">${tab.label}</a>`).join("")}
                   </nav>` : ""}
+                ${turismoTabs}
                 ${contentHtml}
               </div>
             </div>
@@ -2392,7 +2395,7 @@
         if (sidebar) {
           adminMenuViewport = new AbortController();
           const viewport = matchMedia("(max-width: 900px)");
-          const scrollKey = adminMenuKey() + ":" + sidebar.dataset.unit;
+          const scrollKey = adminMenuKey();
           if (sidebar.dataset.mode === "desktop") sidebar.scrollTop = adminMenuScroll.get(scrollKey) || 0;
           sidebar.addEventListener("scroll", () => {
             if (sidebar.dataset.mode === "desktop" && !sidebar.hasAttribute("data-collapsed")) {
@@ -2432,14 +2435,11 @@
               location.hash = anchor.hash;
             }
           });
-          const groups = [...sidebar.querySelectorAll("[data-admin-category]")];
+          const groups = [...sidebar.querySelectorAll("details[data-admin-category]")];
           for (const group of groups) group.querySelector("summary").onclick = event => {
             event.preventDefault();
             group.open = !group.open;
-            saveAdminMenu({expanded: {
-              ...readAdminMenu().expanded,
-              [sidebar.dataset.unit]: groups.filter(item => item.open).map(item => item.dataset.adminCategory)
-            }});
+            saveAdminMenu({expanded: groups.filter(item => item.open).map(item => item.dataset.adminCategory)});
           };
         }
         document.querySelector("[data-admin-logout]")?.addEventListener("click", async () => {
@@ -3210,14 +3210,8 @@
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
-              const units = adminNavigation.availableUnits(role);
-              const links = units.map(unit => {
-                const modules = adminNavigation.visibleCategories(unit, role)
-                  .filter(category => category.links.some(link => link.href));
-                return `<li><strong>${escapeHtml(adminNavigation.unitNames[unit])}</strong>
-                  · ${escapeHtml(modules.map(category => category.label).join(", "))}</li>`;
-              }).join("");
-              return `<details><summary>${escapeHtml(label)}</summary><ul>${links}</ul></details>`;
+              const entries = adminNavigation.visibleCategories(role).map(category => category.label);
+              return `<details><summary>${escapeHtml(label)}</summary><p>${escapeHtml(entries.join(", "))}</p></details>`;
             }).join("");
             users.insertAdjacentHTML("beforeend",`<section aria-label="Navegación por perfil">
               <h3>Navegación por perfil</h3>${profileList}</section>`);
@@ -5368,6 +5362,7 @@ ${renderTutorReviewForm(tutor)}
             <div class="admin-pasajeros-table-head">
               <div>
                 <h1>Inscripciones</h1>
+                ${adminSession?.role === "admin" ? '<a class="admin-secondary-action" href="#/admin/atencion?vista=alta">Nueva ficha</a>' : ""}
                 <p>Revisá cada ficha, asignale un grupo y aprobala para crear al pasajero.</p>
               </div>
               <strong>${esTutor ? `${adminFichasTutor.length} fichas de tutor` : `${visibleFichas.length} / ${fichas.length} fichas`}</strong>
@@ -7383,16 +7378,12 @@ ${renderTutorReviewForm(tutor)}
 
       function renderAdminTurismo() {
         const onCash = currentHashParams().get("vista") === "cobranzas";
-        const tabs = `<nav class="admin-section-tabs" aria-label="Secciones de Turismo tradicional">
-          <a href="#/admin/turismo" ${onCash ? "" : 'class="is-active" aria-current="page"'}>Paquetes</a>
-          ${adminSession?.role!=="atencion_turismo"?`<a href="#/admin/turismo?vista=cobranzas" ${onCash ? 'class="is-active" aria-current="page"' : ""}>Cobranzas</a>`:""}
-        </nav>`;
         const content = onCash ? `
           <section class="admin-turismo-panel"><h1>Cobranzas de Turismo</h1><p>Registrá señas y pagos totales en la Caja compartida.</p></section>
           <section class="admin-turismo-panel" data-tourism-cash><p role="status">Consultando Caja…</p></section>
           <section class="admin-turismo-panel" data-tourism-sales><p role="alert"></p></section>
         ` : renderAdminTurismoContent();
-        document.getElementById("app").innerHTML = renderAdminShell("turismo", tabs + content);
+        document.getElementById("app").innerHTML = renderAdminShell("turismo", content);
         if (onCash) {
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
@@ -9573,15 +9564,15 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261210-registro");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261214-registro");
           if (!isCurrent()) return;
-          if (!location.hash && path === "/admin" && readAdminMenu().unit === "tradicional" &&
-              adminNavigation.availableUnits(session.role).includes("tradicional")) {
-            location.replace(adminRouteHref(session.role === "caja" ? "/admin/caja?unidad=turismo" : "/admin/turismo"));
+          const home = adminNavigation.visibleCategories(session.role)[0]?.links[0].href || "/admin?vista=resumen";
+          if (path === "/admin" && !currentHashParams().has("vista")) {
+            location.replace(adminRouteHref(home));
             return;
           }
           if (!adminCanAccessPath(path, session.role)) {
-            location.replace(adminRouteHref(adminRoleHome[session.role] || "/admin"));
+            location.replace(adminRouteHref(home));
             return;
           }
           if (path === "/admin/operaciones") {

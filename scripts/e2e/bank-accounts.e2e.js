@@ -38,8 +38,8 @@ async function run() {
     assert.equal(await settingsTabs.getByRole('link',{name:'Estado del sistema',exact:true}).getAttribute('aria-current'),null);
     await settingsTabs.getByRole('link',{name:'Estado del sistema',exact:true}).click();
     const configuration=page.locator('[data-admin-category="configuracion"]');
-    await configuration.locator('summary').click();
-    await configuration.getByRole('link',{name:'Cuentas financieras',exact:true}).click();
+    await configuration.getByRole('link',{name:'Configuración',exact:true}).click();
+    await page.getByRole('navigation',{name:'Secciones de Configuración',exact:true}).getByRole('link',{name:'Cuentas financieras',exact:true}).click();
     await root.getByRole('heading',{name:'Cuentas financieras'}).waitFor();
     await root.getByRole('button',{name:'Nueva cuenta bancaria',exact:true}).click();
     const form=root.locator('[data-bank-form]');

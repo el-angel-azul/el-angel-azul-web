@@ -594,7 +594,7 @@ async function run() {
     });
     assert.equal(adminLogin.status(),200);
     const adminPage=await adminContext.newPage();
-    await adminPage.goto(origin+'/admin/#/admin');
+    await adminPage.goto(origin+'/admin/#/admin?vista=resumen');
     const differencesLink=adminPage.getByRole('link',{name:'Cierres de Caja con diferencias',exact:true});
     await differencesLink.locator('..').getByText('1',{exact:true}).waitFor();
     const filteredReport=adminPage.waitForResponse(response=>{

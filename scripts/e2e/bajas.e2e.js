@@ -318,7 +318,7 @@ async function run(){
 
     await statement.close();
 
-    await admin.goto(origin+'/admin/#/admin');
+    await admin.goto(origin+'/admin/#/admin?vista=resumen');
     await admin.getByRole('link',{name:'Baja · Baja ejecutada',exact:true}).click();
     await admin.getByText('Devolución registrada',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
