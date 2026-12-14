@@ -68,6 +68,8 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 ### Migraciones y bloqueos
 
+- `0083_registro_contratos.sql` reservada por Franco (frente Contratos) para el registro maestro de contratos y sus precios. Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Aplicada en la base oficial antes del merge del PR 131. Opcionales por pasajero usa la 0084 o la siguiente libre; la serie por temporada y la reincorporación del diseño de Contratos toman número cuando se programen.
+
 - `0055_recordatorios_atencion.sql` agrega la agenda interna de Atención. Verificada solo en bases locales.
 
 - `0054_sucursales.sql` agrega el directorio de Configuración. Verificada en PostgreSQL temporal local.
@@ -838,6 +840,6 @@ su propia versión. Así no se bloquean próximos PR por sellos de recursos.
 ## Estado al 09/12/2026
 
 - Las ramas de Agustín `usuarios-nominales` (#108) y `rendimiento-carga-panel` (#93) se continuaron en `main` con sus commits intactos (#118 y #123).
-- Migraciones: 0079 y 0080 (usuarios nominales), 0081 (permisos y Caja) y 0082 (regla de fecha de cobro) están en `main`. Las cuatro están aplicadas en la base oficial desde el 09/12/2026. La siguiente libre es 0083.
+- Migraciones: 0079 y 0080 (usuarios nominales), 0081 (permisos y Caja) y 0082 (regla de fecha de cobro) están en `main`. Las cuatro están aplicadas en la base oficial desde el 09/12/2026. 0083 (registro de contratos) también está aplicada. La siguiente libre es 0084.
 - La base de trabajo pasó a `main`. Ver `AGENTS.md`.
 
