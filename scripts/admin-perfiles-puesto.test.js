@@ -5,7 +5,8 @@ const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-puestos-admin-42',EAA_AGENTE1_PASSWORD:'Prueba-puestos-agente1-42',
-  EAA_AGENTE2_PASSWORD:'Prueba-puestos-agente2-42',EAA_AGENTE3_PASSWORD:'Prueba-puestos-agente3-42'});
+  EAA_AGENTE2_PASSWORD:'Prueba-puestos-agente2-42',EAA_AGENTE3_PASSWORD:'Prueba-puestos-agente3-42',
+  EAA_AGENTE5_PASSWORD:'Prueba-puestos-agente5-42'});
 const db=require('../lib/db');
 const {createAppServer}=require('../server');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
@@ -151,6 +152,84 @@ test('Administración revisa pagos, ingresos, egresos, Caja e información para 
   assert.equal(detail.imprimible,false,'no ofrece descargas que el servidor rechaza');
 });
 
+test('Administración lleva la Caja: cobra, concilia, aprueba comprobantes, imputa, egresa, anula y cierra',async()=>{
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba'}).format(new Date());
+  const cajaSesionId=(await (await get('/api/admin/caja',administracion)).json()).actual.id;
+  const {rows:[quota]}=await pool.query(`select c.pasajero_id,q.id from cuotas_pasajeros q
+    join cuentas_pasajeros_vigentes c on c.id=q.cuenta_id
+    where q.monto_centavos>=1000 and q.credito_arrastrado_centavos=0
+      and not exists(select 1 from imputaciones_pagos i where i.cuota_id=q.id)
+    order by c.pasajero_id,q.numero limit 1`);
+  const collect=async(passenger,data)=>{
+    const payment={id:randomUUID(),fecha:today,cajaSesionId,concepto:'Cobro ficticio de Administración',...data};
+    await status(await post('/api/admin/caja/pasajeros/'+passenger+'/cobrar',administracion,payment),201,data.medio);
+    return payment.id;
+  };
+  const cash=await collect(quota.pasajero_id,{medio:'efectivo',monto:'50'});
+  await status(await get('/api/admin/pagos/'+cash+'/comprobante.pdf',administracion),200,'comprobante de cobro');
+  await status(await post('/api/admin/finanzas/imputaciones',administracion,
+    {id:randomUUID(),pagoId:cash,cuotaId:quota.id,monto:'10'}),201,'imputar');
+
+  const transfer=await collect(pax,{medio:'transferencia',monto:'25',referencia:'TR-FICTICIA-1'});
+  await status(await post('/api/admin/caja/conciliar',administracion,{pagoId:transfer,cuenta:'Cuenta ficticia',
+    referencia:'MOV-FICTICIO-9',moneda:'ARS',monto:'25',fechaAcreditacion:today}),200,'conciliar');
+  const pdf=await PDFDocument.create();pdf.addPage();
+  const uploaded=await status(await post('/api/admin/documentos/pasajeros/'+pax,oficina,{id:randomUUID(),
+    nombre:'Comprobante ficticio.pdf',mime:'application/pdf',tipo:'comprobante_pago',
+    contenidoBase64:Buffer.from(await pdf.save()).toString('base64')}),201,'subir comprobante');
+  const proofId=(await uploaded.json()).documento.id;
+  await status(await get('/api/admin/documentos/'+proofId+'/archivo',administracion),200,'ver comprobante');
+  const {comprobantes}=await (await get('/api/admin/caja/comprobantes',administracion)).json();
+  await status(await post('/api/admin/caja/comprobantes/'+proofId+'/revisar',administracion,
+    {estado:'aprobado',pagoId:transfer,version:comprobantes.find(row=>row.id===proofId)._version}),200,'aprobar comprobante');
+
+  await status(await post('/api/admin/caja/egreso',administracion,{id:randomUUID(),sesionId:cajaSesionId,
+    moneda:'ARS',monto:'5',concepto:'Gasto ficticio de librería'}),200,'egreso');
+  const {pagos}=await (await get('/api/admin/caja/pasajeros/'+pax,administracion)).json();
+  const other=await collect(pax,{medio:'efectivo',monto:'15'});
+  const account=await (await get('/api/admin/caja/pasajeros/'+pax,administracion)).json();
+  assert.equal(account.pagos.length,pagos.length+1);
+  await status(await post('/api/admin/pagos/'+other+'/anular',administracion,
+    {version:account.pagos.find(row=>row.id===other)._version,motivo:'Corrección ficticia de caja'}),200,'anular');
+  const {actual}=await (await get('/api/admin/caja',administracion)).json();
+  await status(await post('/api/admin/caja/cerrar',administracion,
+    {sesionId:cajaSesionId,contado:actual.esperado}),200,'cerrar Caja');
+  const {rows}=await pool.query('select distinct actor_username from pagos_manuales where id=any($1::uuid[])',[[cash,transfer,other]]);
+  assert.deepEqual(rows,[{actor_username:'agente2'}]);
+});
+
+test('Oficina ve la ficha médica de los alumnos y no la modifica; los demás permisos médicos no cambian',async()=>{
+  const route='/api/admin/pasajeros/'+pax+'/ficha-medica';
+  const negative={tiene:false,detalle:''};
+  const record={revision:0,consentimiento:true,datos:{grupoSanguineo:'No sé',cobertura:{tipo:'sin_cobertura'},
+    contactos:[{nombre:'Contacto ficticio de respaldo',parentesco:'Madre',telefono:'3795550123'}],
+    alergias:negative,medicacion:negative,dieta:negative,cirugias:negative,limitaciones:negative,
+    condiciones:['asma'],vacunaAntitetanica:'no_sabe',autorizaciones:{atencionUrgencia:true}}};
+  const put=(cookie,input)=>call(route,{cookie,method:'PUT',input});
+  await status(await put(admin,record),200,'carga del Administrador');
+
+  const seen=await (await status(await get(route,oficina),200,'Oficina ve')).json();
+  assert.deepEqual(seen.ficha.datos.condiciones,['asma']);
+  await status(await get(route+'.pdf',oficina),200,'Oficina imprime');
+  await status(await put(oficina,{...record,revision:seen.ficha.revision}),403,'Oficina no modifica');
+  const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+    where entidad='ficha_medica' and accion='consultar' and actor_username='agente1'`);
+  assert.ok(audit.n>0,'queda registrado quién consultó');
+
+  // Sin cambios: Supervisión lee, Administración no entra y Agencia sigue pudiendo cargar.
+  await status(await get(route,supervision),200,'Supervisión lee');
+  await status(await put(supervision,{...record,revision:seen.ficha.revision}),403,'Supervisión no modifica');
+  await status(await get(route,administracion),403,'Administración no ve');
+  await status(await get(route+'.pdf',administracion),403,'Administración no imprime');
+  const agency=await (async()=>{
+    const response=await post('/api/admin/login',null,{username:'agente5',password:process.env.EAA_AGENTE5_PASSWORD});
+    await status(response,200,'agencia');
+    return response.headers.get('set-cookie').split(';')[0];
+  })();
+  await status(await put(agency,{...record,revision:seen.ficha.revision}),200,'Agencia carga');
+  assert.equal((await (await get(route,admin)).json()).ficha.revision,seen.ficha.revision+1);
+});
+
 test('los contratos cargados por Oficina los ve Supervisión; Administración solo abre comprobantes de pago',async()=>{
   const pdf=await PDFDocument.create();pdf.addPage();
   const uploaded=await status(await post('/api/admin/documentos/contratos/'+contrato,oficina,{id:randomUUID(),
@@ -178,12 +257,8 @@ test('Administración no vende ni carga, y no entra a lo comercial ni a Configur
   }
 });
 
-const writes=()=>[
-  ['/api/public/fichas',{modalidad:'presencial',inscripcionCodigo:'X'}],
-  ['/api/google-sheets',{sheet:'COLEGIOS',rows:[{id:randomUUID(),nombre:'Colegio ficticio rechazado'}]}],
-  ['/api/admin/comercial',{id:randomUUID()}],
-  ['/api/admin/turismo/reservas',{id:randomUUID()}],
-  ['/api/admin/pagos',{id:randomUUID(),pasajeroId:pax}],
+// Lo que maneja quien lleva la caja: Administración pasa el permiso, Supervisión no.
+const cashWrites=()=>[
   ['/api/admin/pagos/'+randomUUID()+'/anular',{}],
   ['/api/admin/caja/abrir',{id:randomUUID(),inicial:{ARS:'0'}}],
   ['/api/admin/caja/egreso',{}],
@@ -193,7 +268,14 @@ const writes=()=>[
   ['/api/admin/caja/comprobantes/'+randomUUID()+'/revisar',{}],
   ['/api/admin/caja/pasajeros/'+pax+'/cobrar',{}],
   ['/api/admin/finanzas/imputaciones',{}],
-  ['/api/admin/finanzas/mora/pasajeros/'+pax+'/rehabilitar',{}],
+  ['/api/admin/finanzas/mora/pasajeros/'+pax+'/rehabilitar',{}]
+];
+const otherWrites=()=>[
+  ['/api/public/fichas',{modalidad:'presencial',inscripcionCodigo:'X'}],
+  ['/api/google-sheets',{sheet:'COLEGIOS',rows:[{id:randomUUID(),nombre:'Colegio ficticio rechazado'}]}],
+  ['/api/admin/comercial',{id:randomUUID()}],
+  ['/api/admin/turismo/reservas',{id:randomUUID()}],
+  ['/api/admin/pagos',{id:randomUUID(),pasajeroId:pax}],
   ['/api/admin/finanzas/mora/contratos/'+contrato,{}],
   ['/api/admin/atencion/contratos/'+contrato,{}],
   ['/api/admin/documentos/pasajeros/'+pax,{}],
@@ -202,10 +284,10 @@ const writes=()=>[
   ['/api/admin/usuarios/agente1',{}]
 ];
 
-test('Administración y Supervisión no escriben nada: el servidor rechaza cada carga',async()=>{
+test('Supervisión no escribe nada y Administración solo maneja Caja: el resto se rechaza',async()=>{
   const before=await count();
-  for(const cookie of [administracion,supervision]) {
-    for(const [route,input] of writes()) await status(await post(route,cookie,input),403,'POST '+route);
+  for(const [cookie,rejected] of [[administracion,otherWrites()],[supervision,[...cashWrites(),...otherWrites()]]]) {
+    for(const [route,input] of rejected) await status(await post(route,cookie,input),403,'POST '+route);
     await status(await call('/api/admin/pasajeros/'+pax+'/ficha-medica',{cookie,method:'PUT',input:{}}),403,'PUT ficha médica');
   }
   assert.deepEqual(await count(),before);
