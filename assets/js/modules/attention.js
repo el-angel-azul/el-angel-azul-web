@@ -878,12 +878,13 @@
     const price=contexto?.precio;
     root.innerHTML=`<h2>Reincorporación</h2>${feedback?`<p class="at-notice" role="status">${esc(feedback)}</p>`:''}
       <p>La deuda es el precio vigente del contrato menos lo ya pagado, en cuotas nuevas. Lo pagado no se modifica ni se borra.</p>
-      ${contexto?dl([['Precio vigente',price?money(price.centavos)+' · desde el '+date(price.desde):'Sin precio vigente en el registro'],
+      ${contexto?dl([['Viaje',contexto.viaje?new Intl.DateTimeFormat('es-AR',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(contexto.viaje)):'Sin fecha cargada'],
+        ['Precio vigente',price?money(price.centavos)+' · desde el '+date(price.desde):'Sin precio vigente en el registro'],
         ['Pagado',money(contexto.pagado_centavos)],
-        ...(price?[['Saldo a refinanciar',money(BigInt(price.centavos)-BigInt(contexto.pagado_centavos))]]:[])]):
+        ...(price?[['Saldo a reincorporar',money(BigInt(price.centavos)-BigInt(contexto.pagado_centavos))]]:[])]):
         '<p>Solo el Administrador y Atención pueden reincorporar.</p>'}
       ${contexto?.bloqueo?`<p class="at-notice">${esc(contexto.bloqueo)}</p>`:''}
-      ${!blocked&&['suspendido','pendiente_rehabilitacion'].includes(contexto.mora)?`<p class="at-notice">Este pasajero está en mora. Podés elegir: la rehabilitación (paga lo vencido y conserva su chequera, la registra Caja) o la reincorporación (chequera nueva al precio vigente).</p>`:''}
+      ${!blocked&&['suspendido','pendiente_rehabilitacion'].includes(contexto.mora)?`<p class="at-notice">Este pasajero está en mora. Podés elegir: la rehabilitación (paga lo vencido y conserva su chequera, la registra Caja) o la reincorporación (chequera nueva al precio vigente, sin pagar antes lo vencido).</p>`:''}
       ${puedeGrabar&&!blocked?`<form data-simulate class="admin-pasajeros-form"><fieldset class="admin-payment-fields"><legend>1. Simular</legend>
         ${price?'':'<label>Monto vigente acordado<input name="monto" inputmode="decimal" required></label>'}
         <label>Cantidad de cuotas<input name="cuotas" type="number" min="1" max="23" placeholder="Hasta el mes anterior al viaje"></label>

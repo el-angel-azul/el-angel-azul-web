@@ -83,6 +83,8 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
     await registry.save({id:registroId,revision:0,contratoId:contract,anio:2027,mes:9,escaneado:false},'admin');
     await registry.savePrices(registroId,{revision:0,tramos:[{desde:'2020-01-01',monto:'1600000'},{desde:'2099-01-01',monto:'9999999'}]},'admin');
 
+    assert.equal((await json(await call(attention),200)).contexto.viaje,'2027-09-15','la salida asignada manda sobre el mes del registro');
+
     // Caja y Agencia ni siquiera entran a Atención.
     for(const cookie of [cashier,agency]) {
       assert.equal((await call(cookie)).status,403);
