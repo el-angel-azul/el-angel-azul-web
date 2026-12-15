@@ -114,7 +114,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     <section class="attention"><div class="at-content">
       ${tourism?'<h1>Caja de Turismo</h1>':''}
       ${params.get('seccion')==='cobranzas'&&!tourism?'<h1>Cobranzas estudiantiles</h1>':''}
-      ${params.get('seccion')==='rehabilitaciones'&&!tourism?'<h1>Reincorporaciones</h1><p>Buscá al pasajero y revisá sus cuotas vencidas. Caja puede rehabilitarlo cuando el saldo vencido esté regularizado.</p>':''}<div data-cash-desk class="at-section"></div>
+      ${params.get('seccion')==='rehabilitaciones'&&!tourism?'<h1>Rehabilitaciones</h1><p>Buscá al pasajero y revisá sus cuotas vencidas. Caja puede rehabilitarlo cuando el saldo vencido esté regularizado.</p>':''}<div data-cash-desk class="at-section"></div>
       <section data-cash-client class="at-section"><p role="alert"></p></section></div></section>`);
   const desk=root.querySelector('[data-cash-desk]'),client=root.querySelector('[data-cash-client]');
   if (tourism) return mountTourismCash(client,desk,{canAnnul});
