@@ -14,9 +14,9 @@ const MENUS={
   caja:['Caja','Turismo'],
   vendedor:['Comercial'],
   operaciones:['Salidas'],
-  oficina:[...OFFICE,'Comercial','Turismo'],
-  administracion:['Buscar cliente','Contratos','Caja','Cobranza y mora'],
-  supervision:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Comercial','Turismo','Actividad']
+  tesoreria:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Comercial','Turismo'],
+  administracion:['Buscar cliente','Contratos','Inscripciones','Cobranza y mora','Comercial','Turismo'],
+  total:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Comercial','Turismo','Configuración','Actividad']
 };
 
 test('cada perfil ve el menú corto de su puesto',async()=>{
@@ -26,10 +26,20 @@ test('cada perfil ve el menú corto de su puesto',async()=>{
   }
 });
 
+test('Administración no ve Caja ni la cartera salvo que el servidor le habilite cobrar',async()=>{
+  const module=await navigation;
+  const entries=options=>module.visibleCategories('administracion',options).flatMap(entry=>entry.links.map(link=>link.href));
+  assert.ok(!entries().some(href=>/^\/admin\/(caja|pagos)/.test(href)),'sin cobros no hay Caja ni cartera');
+  assert.ok(entries({registraCobros:true}).includes('/admin/caja'),'con el permiso aparece Caja');
+  assert.ok(!entries({registraCobros:true}).some(href=>href.startsWith('/admin/pagos')),'la cartera sigue siendo de Caja y Total');
+  assert.deepEqual(module.visibleCategories('total').map(entry=>entry.label).slice(-2),['Configuración','Actividad']);
+  assert.ok(!module.visibleCategories('tesoreria').some(entry=>['Configuración','Actividad'].includes(entry.label)));
+});
+
 test('la primera entrada es el inicio y busca por número de cliente y contrato',async()=>{
   const module=await navigation;
   const start=role=>module.visibleCategories(role)[0].links[0].href;
-  for(const role of ['admin','atencion','atencion_turismo','oficina','administracion','supervision']) assert.equal(start(role),'/admin/atencion?vista=pasajeros',role);
+  for(const role of ['admin','atencion','atencion_turismo','administracion','total','tesoreria']) assert.equal(start(role),'/admin/atencion?vista=pasajeros',role);
   assert.equal(start('agencia'),'/admin/pasajeros');
   assert.equal(start('caja'),'/admin/caja');
 });
@@ -40,7 +50,7 @@ test('cada perfil puede abrir todos los destinos que muestra su menú',async()=>
   const start=app.indexOf('const adminRoleHome =');
   const end=app.indexOf('let adminSession',start);
   let params=new URLSearchParams();
-  const canAccess=require('node:vm').runInNewContext(app.slice(start,end)+'adminCanAccessPath;',{currentHashParams:()=>params});
+  const canAccess=require('node:vm').runInNewContext(app.slice(start,end)+'adminCanAccessPath;',{currentHashParams:()=>params,adminSession:{}});
   for(const role of Object.keys(MENUS)) {
     for(const link of module.visibleCategories(role).flatMap(entry=>entry.links)) {
       const [route,query]=link.href.split('?');
@@ -54,21 +64,31 @@ test('las rutas de cada puesto respetan lo que el servidor le permite',async()=>
   const app=fs.readFileSync(path.join(__dirname,'../assets/js/app.js'),'utf8');
   const start=app.indexOf('const adminRoleHome =');
   const end=app.indexOf('let adminSession',start);
-  const canAccess=require('node:vm').runInNewContext(app.slice(start,end)+'adminCanAccessPath;',{currentHashParams:()=>new URLSearchParams()});
-  assert.ok(canAccess('/admin/contratos','oficina'),'oficina carga contratos');
-  assert.equal(canAccess('/admin/configuracion','oficina'),false);
-  assert.equal(canAccess('/admin/pagos','oficina'),false,'Oficina cobra solo desde Caja');
-  for(const route of ['/admin/comercial','/admin/configuracion','/admin/fichas','/admin/contratos','/admin/turismo','/admin/operaciones']) {
-    assert.equal(canAccess(route,'administracion'),false,'administracion '+route);
-    assert.equal(canAccess(route,'supervision'),true,'supervision '+route);
+  let params=new URLSearchParams();
+  const session={};
+  const canAccess=require('node:vm').runInNewContext(app.slice(start,end)+'adminCanAccessPath;',{currentHashParams:()=>params,adminSession:session});
+  for(const route of ['/admin/contratos','/admin/comercial','/admin/fichas','/admin/turismo','/admin/atencion']) {
+    assert.ok(canAccess(route,'administracion'),'administracion '+route);
   }
+  for(const route of ['/admin/configuracion','/admin/pagos','/admin/caja']) assert.equal(canAccess(route,'administracion'),false,'administracion '+route);
+  params=new URLSearchParams('id=x');
+  assert.ok(canAccess('/admin/caja','administracion'),'la cuenta de un pasajero se abre sin pantalla de Caja');
+  params=new URLSearchParams();
+  session.registraCobros=true;
+  assert.ok(canAccess('/admin/caja','administracion'),'con el permiso de cobros entra a Caja');
+  assert.equal(canAccess('/admin/configuracion','administracion'),false);
+  for(const route of ['/admin/comercial','/admin/configuracion','/admin/pagos','/admin/caja','/admin/operaciones']) {
+    assert.ok(canAccess(route,'total'),'total '+route);
+  }
+  assert.equal(canAccess('/admin/configuracion','tesoreria'),false);
+  assert.ok(canAccess('/admin/pagos','tesoreria'));
 });
 
 test('Registro de contratos cuelga de Contratos solo para la oficina',async()=>{
   const module=await navigation;
   const links=role=>module.visibleCategories(role).find(entry=>entry.label==='Contratos').links.map(link=>link.title);
-  for(const role of ['admin','supervision','administracion','atencion','atencion_turismo']) assert.deepEqual(links(role),['Contratos','Registro de contratos'],role);
-  assert.deepEqual(links('oficina'),['Contratos','Cargar contratos','Registro de contratos']);
+  for(const role of ['admin','total','tesoreria','atencion','atencion_turismo']) assert.deepEqual(links(role),['Contratos','Registro de contratos'],role);
+  assert.deepEqual(links('administracion'),['Contratos','Cargar contratos','Registro de contratos']);
   assert.deepEqual(links('agencia'),['Contratos']);
 });
 
@@ -112,10 +132,9 @@ test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{
     ['caja','/admin/caja?unidad=turismo&seccion=pagos','Turismo'],
     ['caja','/admin/caja?seccion=rehabilitaciones','Caja'],
     ['admin','/admin?vista=resumen',undefined],
-    ['oficina','/admin/contratos','Contratos'],
-    ['oficina','/admin/turismo?vista=reservas','Turismo'],
-    ['oficina','/admin/caja?unidad=turismo','Turismo'],
-    ['supervision','/admin/configuracion?vista=auditoria','Actividad']
+    ['administracion','/admin/contratos','Contratos'],
+    ['administracion','/admin/turismo?vista=reservas','Turismo'],
+    ['total','/admin/configuracion?vista=auditoria','Actividad']
   ];
   for(const [role,route,label] of cases) assert.equal(active(role,route),label,`${role} ${route}`);
 });

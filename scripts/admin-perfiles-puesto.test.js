@@ -13,7 +13,7 @@ const {seedStudentDemo}=require('./helpers/demo-estudiantil');
 const documents=require('../lib/documents');
 const {PDFDocument}=require('pdf-lib');
 
-let pool,server,origin,admin,oficina,administracion,supervision,pax,ficha,contrato,claves;
+let pool,server,origin,admin,administracion,tesoreria,total,pax,ficha,contrato,claves;
 
 async function call(route,{input,cookie,method}={}) {
   return fetch(origin+route,{method:method||(input===undefined?'GET':'POST'),headers:{Origin:origin,
@@ -59,9 +59,9 @@ test.before(async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   origin='http://127.0.0.1:'+server.address().port;
   admin=await login('admin');
-  oficina=await assign('agente1','oficina');
-  administracion=await assign('agente2','administracion');
-  supervision=await assign('agente3','supervision');
+  administracion=await assign('agente1','administracion');
+  tesoreria=await assign('agente2','tesoreria');
+  total=await assign('agente3','total');
   ({rows:[claves]}=await pool.query(`select p.id as pax,p.contrato_id,per.numero_documento as dni,
       ce.numero::text as cliente,c.codigo_contrato as grupal,ci.numero as individual,ci.ficha_id
     from pasajeros p join personas per on per.id=p.persona_id join contratos c on c.id=p.contrato_id
@@ -71,134 +71,193 @@ test.before(async()=>{
 });
 test.after(async()=>{await new Promise(resolve=>server.close(resolve));await pool.close();});
 
-test('Oficina encuentra al cliente por DNI, número de cliente y número de contrato',async()=>{
+const adminAccess=require('../lib/admin-access');
+const notRefused=async(response,label)=>{
+  assert.ok(![401,403].includes(response.status),label+' → '+response.status+' '+await response.clone().text().then(text=>text.slice(0,200)));
+  return response;
+};
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba'}).format(new Date());
+
+test('Administración encuentra al cliente por DNI, número de cliente y número de contrato',async()=>{
   for(const key of ['dni','cliente','grupal','individual']) {
     assert.ok(claves[key],'falta el dato de prueba: '+key);
     const query='?'+new URLSearchParams({q:claves[key]});
-    const attention=await (await status(await get('/api/admin/atencion/pasajeros'+query,oficina),200,key)).json();
+    const attention=await (await status(await get('/api/admin/atencion/pasajeros'+query,administracion),200,key)).json();
     assert.ok(attention.rows.some(row=>row.id===pax),'Atención por '+key);
-    const cash=await (await status(await get('/api/admin/caja/pasajeros'+query,oficina),200,key)).json();
-    assert.ok(cash.pasajeros.some(row=>row.id===pax),'Caja por '+key);
+    const cash=await (await status(await get('/api/admin/caja/pasajeros'+query,administracion),200,key)).json();
+    assert.ok(cash.pasajeros.some(row=>row.id===pax),'cuenta del pasajero por '+key);
   }
 });
 
-test('Oficina hace el circuito diario: inscribe, vende, carga, cobra con Caja e imprime',async()=>{
-  assert.equal((await (await get('/api/admin/me',oficina)).json()).role,'oficina');
-  for(const route of ['/api/admin/atencion/inicio','/api/admin/atencion/contratos','/api/admin/atencion/contratos/'+contrato,
-    '/api/google-sheets?sheet=COLEGIOS','/api/admin/finanzas/cuentas','/api/admin/pagos','/api/public/colegios',
-    '/api/admin/caja','/api/admin/caja/turismo','/api/admin/turismo/reservas','/api/admin/turismo/consultas',
-    '/api/admin/comercial','/api/admin/comercial/productos','/api/admin/academico/salidas',
-    '/api/admin/fichas/'+ficha+'/pdf','/api/admin/atencion/pasajeros/'+pax+'/chequera.pdf']) {
-    await status(await get(route,oficina),200,route);
-  }
-  // La ficha operativa sale del contrato firmado: Oficina pasa el permiso y recibe el aviso de que falta.
-  const summary=await status(await get('/api/admin/atencion/contratos/'+contrato+'/ficha-operativa.pdf',oficina),409,'ficha operativa');
-  assert.match((await summary.json()).error,/contrato firmado/);
-  const detail=await (await get('/api/admin/atencion/contratos/'+contrato,oficina)).json();
-  assert.equal(detail.editable,false,'Oficina no edita el contrato');
-  assert.equal(detail.imprimible,true,'Oficina descarga los contratos firmados');
-
-  // Inscripción presencial: la ficha vacía llega a la validación (400), no al bloqueo de perfil.
-  await status(await post('/api/public/fichas',oficina,{modalidad:'presencial',inscripcionCodigo:'X'}),400,'ficha presencial');
-
-  await status(await post('/api/admin/comercial',oficina,{id:randomUUID(),titulo:'Venta de oficina ficticia',
-    detalle:'Contacto ficticio de mostrador',vendedor:'agente1',
-    colegioId:(await pool.query('select id from colegios limit 1')).rows[0].id}),201,'venta');
-
-  const collect='/api/admin/caja/pasajeros/'+pax+'/cobrar';
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba'}).format(new Date());
-  const payment={id:randomUUID(),fecha:today,monto:'1500',medio:'efectivo',concepto:'Cobro ficticio de oficina'};
-  await status(await post(collect,oficina,payment),400,'cobro sin Caja abierta');
-  await status(await post('/api/admin/pagos',oficina,{...payment,id:randomUUID(),pasajeroId:pax}),403,'cobro por fuera de Caja');
-  const cajaSesionId=randomUUID();
-  await status(await post('/api/admin/caja/abrir',oficina,{id:cajaSesionId,inicial:{ARS:'0'}}),200,'abrir Caja');
-  await status(await post(collect,oficina,{...payment,cajaSesionId}),201,'cobrar');
-  await status(await get('/api/admin/pagos/'+payment.id+'/comprobante.pdf',oficina),200,'comprobante');
-  const {rows:[saved]}=await pool.query('select actor_username,caja_sesion_id from pagos_manuales where id=$1',[payment.id]);
-  assert.deepEqual(saved,{actor_username:'agente1',caja_sesion_id:cajaSesionId});
-  const account=await (await get('/api/admin/caja/pasajeros/'+pax,oficina)).json();
-  await status(await post('/api/admin/pagos/'+payment.id+'/anular',oficina,
-    {version:account.pagos.find(row=>row.id===payment.id)._version,motivo:'Corrección ficticia de oficina'}),200,'anular');
-});
-
-test('Oficina no configura, no elimina ni toma decisiones de Administración',async()=>{
-  for(const route of ['/api/admin/usuarios','/api/admin/auditoria','/api/admin/estado-sistema','/api/admin/finanzas/cartera',
-    '/api/admin/inicio-estudiantil','/api/google-sheets?sheet=CONFIG','/api/admin/configuracion/sucursales',
-    '/api/admin/configuracion/cuentas-bancarias','/api/admin/configuracion/plantillas/medica.pdf',
-    '/api/admin/importaciones/local']) {
-    await status(await get(route,oficina),403,route);
-  }
-  for(const [route,input] of [
-    ['/api/admin/usuarios/agente2',{}],
-    ['/api/admin/finanzas/mora/contratos/'+contrato,{}],
-    ['/api/admin/atencion/contratos/'+contrato,{}],
-    ['/api/admin/configuracion/regla-fecha-cobro',{}],
-    ['/api/google-sheets',{sheet:'COLEGIOS',rows:[],deleteIds:['demo']}]
-  ]) await status(await post(route,oficina,input),403,'POST '+route);
-});
-
-test('Administración revisa pagos, ingresos, egresos, Caja e información para el contador',async()=>{
-  assert.equal((await (await get('/api/admin/me',administracion)).json()).role,'administracion');
-  for(const route of ['/api/admin/caja','/api/admin/caja/cierres','/api/admin/caja/devoluciones',
-    '/api/admin/caja/transferencias','/api/admin/caja/comprobantes','/api/admin/caja/turismo',
-    '/api/admin/caja/pasajeros?q=66727','/api/admin/caja/pasajeros/'+pax,'/api/admin/pagos',
-    '/api/admin/finanzas/cuentas','/api/admin/finanzas/cartera','/api/admin/finanzas/cartera?exportar=movimientos',
-    '/api/admin/finanzas/planes','/api/admin/finanzas/mora/contratos/'+contrato,
-    '/api/admin/atencion/inicio','/api/admin/atencion/contratos/'+contrato,'/api/admin/atencion/pasajeros?q=66727']) {
+test('Administración hace todo el trámite: inscribe, vende estudiantil y turismo, carga, imprime y reincorpora',async()=>{
+  const me=await (await get('/api/admin/me',administracion)).json();
+  assert.equal(me.role,'administracion');
+  assert.equal(me.registraCobros,false,'por defecto deriva los cobros a Caja');
+  for(const route of ['/api/admin/atencion/inicio','/api/admin/atencion/mora','/api/admin/atencion/contratos',
+    '/api/admin/atencion/contratos/'+contrato,'/api/admin/atencion/registro','/api/google-sheets?sheet=COLEGIOS',
+    '/api/public/colegios','/api/admin/turismo/reservas','/api/admin/turismo/consultas','/api/admin/comercial',
+    '/api/admin/comercial/productos','/api/admin/academico/salidas','/api/admin/fichas/'+ficha+'/pdf',
+    '/api/admin/atencion/pasajeros/'+pax+'/chequera.pdf','/api/admin/caja/pasajeros/'+pax,
+    '/api/admin/finanzas/pasajeros/'+pax]) {
     await status(await get(route,administracion),200,route);
   }
+  // La ficha operativa sale del contrato firmado: pasa el permiso y recibe el aviso de que falta.
+  const summary=await status(await get('/api/admin/atencion/contratos/'+contrato+'/ficha-operativa.pdf',administracion),409,'ficha operativa');
+  assert.match((await summary.json()).error,/contrato firmado/);
   const detail=await (await get('/api/admin/atencion/contratos/'+contrato,administracion)).json();
-  assert.equal(detail.editable,false);
-  assert.equal(detail.imprimible,false,'no ofrece descargas que el servidor rechaza');
+  assert.equal(detail.imprimible,true,'descarga los contratos firmados');
+
+  await status(await post('/api/public/fichas',administracion,{modalidad:'presencial',inscripcionCodigo:'X'}),400,'ficha presencial');
+  // Sin límites por rol de venta: vende a nombre de otra persona del equipo.
+  await status(await post('/api/admin/comercial',administracion,{id:randomUUID(),titulo:'Venta ficticia de administración',
+    detalle:'Contacto ficticio de mostrador',vendedor:'agente2',
+    colegioId:(await pool.query('select id from colegios limit 1')).rows[0].id}),201,'venta');
+  // Trámite que antes pedía al Administrador: no se rechaza por perfil.
+  for(const route of ['/api/admin/atencion/contratos/'+contrato,'/api/admin/atencion/contratos/'+contrato+'/adenda',
+    '/api/admin/atencion/contratos/'+contrato+'/contrato-firmado']) {
+    await notRefused(await post(route,administracion,{}),'POST '+route);
+  }
+  await notRefused(await post('/api/admin/atencion/fichas/'+ficha+'/revision',administracion,{estado:'rechazada'}),'rechazar ficha');
 });
 
-test('Administración lleva la Caja: cobra, concilia, aprueba comprobantes, imputa, egresa, anula y cierra',async()=>{
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba'}).format(new Date());
-  const cajaSesionId=(await (await get('/api/admin/caja',administracion)).json()).actual.id;
+test('Administración no ve la plata: sin Caja, sin saldos ni totales de ingresos, egresos o caja',async()=>{
+  for(const route of ['/api/admin/caja','/api/admin/caja/cierres','/api/admin/caja/devoluciones',
+    '/api/admin/caja/transferencias','/api/admin/caja/comprobantes','/api/admin/caja/turismo','/api/admin/pagos',
+    '/api/admin/finanzas/cuentas','/api/admin/finanzas/cartera','/api/admin/finanzas/cartera?exportar=movimientos',
+    '/api/admin/inicio-estudiantil','/api/admin/usuarios','/api/admin/auditoria','/api/admin/estado-sistema',
+    '/api/google-sheets?sheet=CONFIG','/api/admin/configuracion/sucursales','/api/admin/configuracion/cuentas-bancarias',
+    '/api/admin/importaciones/local']) {
+    await status(await get(route,administracion),403,route);
+  }
+});
+
+test('Administración deriva los cobros a Caja salvo que se habilite el único permiso de cobros',async()=>{
+  const collect='/api/admin/caja/pasajeros/'+pax+'/cobrar';
+  const payment={id:randomUUID(),fecha:today(),monto:'1500',medio:'efectivo',concepto:'Cobro ficticio de administración'};
+  const writes=[[collect,payment],['/api/admin/pagos',{...payment,id:randomUUID(),pasajeroId:pax}],
+    ['/api/admin/caja/abrir',{id:randomUUID(),inicial:{ARS:'0'}}],['/api/admin/caja/egreso',{}],
+    ['/api/admin/caja/cerrar',{}],['/api/admin/caja/devoluciones',{}],['/api/admin/caja/conciliar',{}],
+    ['/api/admin/caja/comprobantes/'+randomUUID()+'/revisar',{}],['/api/admin/finanzas/imputaciones',{}]];
+  const before=await count();
+  for(const [route,input] of writes) await status(await post(route,administracion,input),403,'POST '+route);
+  assert.deepEqual(await count(),before);
+
+  assert.equal(adminAccess.administracionRegistraCobros(),false);
+  process.env.EAA_ADMINISTRACION_COBRA='1';
+  try {
+    assert.equal((await (await get('/api/admin/me',administracion)).json()).registraCobros,true);
+    await status(await get('/api/admin/caja',administracion),200,'Caja con el permiso');
+    const cajaSesionId=randomUUID();
+    await status(await post('/api/admin/caja/abrir',administracion,{id:cajaSesionId,inicial:{ARS:'0'}}),200,'abrir Caja');
+    await status(await post(collect,administracion,{...payment,cajaSesionId}),201,'cobrar con el permiso');
+    const {rows:[saved]}=await pool.query('select actor_username from pagos_manuales where id=$1',[payment.id]);
+    assert.equal(saved.actor_username,'agente1');
+  } finally {
+    delete process.env.EAA_ADMINISTRACION_COBRA;
+  }
+  await status(await get('/api/admin/caja',administracion),403,'sin el permiso vuelve a derivar');
+});
+
+test('Caja lleva la plata y toda la administración: cobra, concilia, aprueba comprobantes, imputa, egresa, anula y cierra',async()=>{
+  assert.equal((await (await get('/api/admin/me',tesoreria)).json()).role,'tesoreria');
+  // Hay un solo turno por día: si la prueba anterior no lo abrió, lo abre Caja.
+  if(!(await (await get('/api/admin/caja',tesoreria)).json()).actual) {
+    await status(await post('/api/admin/caja/abrir',tesoreria,{id:randomUUID(),inicial:{ARS:'0'}}),200,'abrir Caja');
+  }
+  const cajaSesionId=(await (await get('/api/admin/caja',tesoreria)).json()).actual.id;
   const {rows:[quota]}=await pool.query(`select c.pasajero_id,q.id from cuotas_pasajeros q
     join cuentas_pasajeros_vigentes c on c.id=q.cuenta_id
     where q.monto_centavos>=1000 and q.credito_arrastrado_centavos=0
       and not exists(select 1 from imputaciones_pagos i where i.cuota_id=q.id)
     order by c.pasajero_id,q.numero limit 1`);
   const collect=async(passenger,data)=>{
-    const payment={id:randomUUID(),fecha:today,cajaSesionId,concepto:'Cobro ficticio de Administración',...data};
-    await status(await post('/api/admin/caja/pasajeros/'+passenger+'/cobrar',administracion,payment),201,data.medio);
+    const payment={id:randomUUID(),fecha:today(),cajaSesionId,concepto:'Cobro ficticio de Caja',...data};
+    await status(await post('/api/admin/caja/pasajeros/'+passenger+'/cobrar',tesoreria,payment),201,data.medio);
     return payment.id;
   };
   const cash=await collect(quota.pasajero_id,{medio:'efectivo',monto:'50'});
-  await status(await get('/api/admin/pagos/'+cash+'/comprobante.pdf',administracion),200,'comprobante de cobro');
-  await status(await post('/api/admin/finanzas/imputaciones',administracion,
+  await status(await get('/api/admin/pagos/'+cash+'/comprobante.pdf',tesoreria),200,'comprobante de cobro');
+  await status(await post('/api/admin/finanzas/imputaciones',tesoreria,
     {id:randomUUID(),pagoId:cash,cuotaId:quota.id,monto:'10'}),201,'imputar');
 
   const transfer=await collect(pax,{medio:'transferencia',monto:'25',referencia:'TR-FICTICIA-1'});
-  await status(await post('/api/admin/caja/conciliar',administracion,{pagoId:transfer,cuenta:'Cuenta ficticia',
-    referencia:'MOV-FICTICIO-9',moneda:'ARS',monto:'25',fechaAcreditacion:today}),200,'conciliar');
+  await status(await post('/api/admin/caja/conciliar',tesoreria,{pagoId:transfer,cuenta:'Cuenta ficticia',
+    referencia:'MOV-FICTICIO-9',moneda:'ARS',monto:'25',fechaAcreditacion:today()}),200,'conciliar');
   const pdf=await PDFDocument.create();pdf.addPage();
-  const uploaded=await status(await post('/api/admin/documentos/pasajeros/'+pax,oficina,{id:randomUUID(),
+  const uploaded=await status(await post('/api/admin/documentos/pasajeros/'+pax,administracion,{id:randomUUID(),
     nombre:'Comprobante ficticio.pdf',mime:'application/pdf',tipo:'comprobante_pago',
-    contenidoBase64:Buffer.from(await pdf.save()).toString('base64')}),201,'subir comprobante');
+    contenidoBase64:Buffer.from(await pdf.save()).toString('base64')}),201,'Administración sube el comprobante');
   const proofId=(await uploaded.json()).documento.id;
-  await status(await get('/api/admin/documentos/'+proofId+'/archivo',administracion),200,'ver comprobante');
-  const {comprobantes}=await (await get('/api/admin/caja/comprobantes',administracion)).json();
-  await status(await post('/api/admin/caja/comprobantes/'+proofId+'/revisar',administracion,
+  await status(await get('/api/admin/documentos/'+proofId+'/archivo',tesoreria),200,'ver comprobante');
+  const {comprobantes}=await (await get('/api/admin/caja/comprobantes',tesoreria)).json();
+  await status(await post('/api/admin/caja/comprobantes/'+proofId+'/revisar',tesoreria,
     {estado:'aprobado',pagoId:transfer,version:comprobantes.find(row=>row.id===proofId)._version}),200,'aprobar comprobante');
 
-  await status(await post('/api/admin/caja/egreso',administracion,{id:randomUUID(),sesionId:cajaSesionId,
+  await status(await post('/api/admin/caja/egreso',tesoreria,{id:randomUUID(),sesionId:cajaSesionId,
     moneda:'ARS',monto:'5',concepto:'Gasto ficticio de librería'}),200,'egreso');
-  const {pagos}=await (await get('/api/admin/caja/pasajeros/'+pax,administracion)).json();
+  for(const route of ['/api/admin/caja/cierres','/api/admin/caja/devoluciones','/api/admin/caja/transferencias',
+    '/api/admin/pagos','/api/admin/finanzas/cuentas','/api/admin/finanzas/cartera','/api/admin/finanzas/planes']) {
+    await status(await get(route,tesoreria),200,route);
+  }
   const other=await collect(pax,{medio:'efectivo',monto:'15'});
-  const account=await (await get('/api/admin/caja/pasajeros/'+pax,administracion)).json();
-  assert.equal(account.pagos.length,pagos.length+1);
-  await status(await post('/api/admin/pagos/'+other+'/anular',administracion,
+  const account=await (await get('/api/admin/caja/pasajeros/'+pax,tesoreria)).json();
+  await status(await post('/api/admin/pagos/'+other+'/anular',tesoreria,
     {version:account.pagos.find(row=>row.id===other)._version,motivo:'Corrección ficticia de caja'}),200,'anular');
-  const {actual}=await (await get('/api/admin/caja',administracion)).json();
-  await status(await post('/api/admin/caja/cerrar',administracion,
+
+  // Administración anula los cobros y ve la cuenta, pero no entra a Caja.
+  const again=await collect(pax,{medio:'efectivo',monto:'12'});
+  const seen=await (await status(await get('/api/admin/caja/pasajeros/'+pax,administracion),200,'cuenta')).json();
+  await status(await post('/api/admin/pagos/'+again+'/anular',administracion,
+    {version:seen.pagos.find(row=>row.id===again)._version,motivo:'Corrección ficticia de administración'}),200,'Administración anula');
+  await status(await get('/api/admin/pagos/'+again+'/comprobante.pdf',administracion),200,'Administración imprime el comprobante');
+
+  const {actual}=await (await get('/api/admin/caja',tesoreria)).json();
+  await status(await post('/api/admin/caja/cerrar',tesoreria,
     {sesionId:cajaSesionId,contado:actual.esperado}),200,'cerrar Caja');
-  const {rows}=await pool.query('select distinct actor_username from pagos_manuales where id=any($1::uuid[])',[[cash,transfer,other]]);
+  const {rows}=await pool.query('select distinct actor_username from pagos_manuales where id=any($1::uuid[])',[[cash,transfer,other,again]]);
   assert.deepEqual(rows,[{actor_username:'agente2'}]);
 });
 
-test('Oficina ve la ficha médica de los alumnos y no la modifica; los demás permisos médicos no cambian',async()=>{
+test('Caja no configura ni supervisa: usuarios, auditoría, Configuración e importaciones son del perfil Total',async()=>{
+  for(const route of ['/api/admin/usuarios','/api/admin/auditoria','/api/admin/estado-sistema',
+    '/api/google-sheets?sheet=CONFIG','/api/admin/configuracion/sucursales','/api/admin/importaciones/local']) {
+    await status(await get(route,tesoreria),403,route);
+  }
+  for(const [route,input] of [['/api/admin/usuarios/agente1',{}],['/api/admin/configuracion/regla-fecha-cobro',{}],
+    ['/api/admin/configuracion/cuentas-bancarias',{}]]) await status(await post(route,tesoreria,input),403,'POST '+route);
+  // Todo el trámite de administración y los precios del Registro: sí.
+  for(const route of ['/api/admin/atencion/inicio','/api/admin/atencion/contratos/'+contrato,'/api/admin/turismo/reservas',
+    '/api/admin/comercial','/api/admin/inicio-estudiantil']) await status(await get(route,tesoreria),200,route);
+});
+
+test('Total ve y puede todo, incluida la plata, y es el único que supervisa lo que hace el resto',async()=>{
+  assert.equal((await (await get('/api/admin/me',total)).json()).role,'total');
+  for(const route of ['/api/admin/atencion/inicio','/api/admin/atencion/pasajeros?q=66727','/api/admin/caja',
+    '/api/admin/caja/cierres','/api/admin/pagos','/api/admin/finanzas/cartera','/api/admin/comercial',
+    '/api/google-sheets?sheet=COLEGIOS','/api/google-sheets?sheet=PASAJEROS','/api/google-sheets?sheet=CONFIG',
+    '/api/admin/turismo/reservas','/api/admin/academico/salidas','/api/admin/usuarios','/api/admin/auditoria',
+    '/api/admin/estado-sistema','/api/admin/inicio-estudiantil','/api/admin/configuracion/sucursales',
+    '/api/admin/fichas/'+ficha+'/pdf']) {
+    await status(await get(route,total),200,route);
+  }
+  const detail=await (await get('/api/admin/atencion/contratos/'+contrato,total)).json();
+  assert.equal(detail.editable,true,'edita el contrato grupal');
+  assert.equal(detail.imprimible,true);
+  assert.equal((await (await get('/api/admin/turismo/reservas',total)).json()).canWrite,true,'carga reservas');
+  // Supervisa: ve qué hizo cada persona. Los otros perfiles no tienen esa pantalla.
+  const {eventos}=await (await get('/api/admin/auditoria?usuario=agente2',total)).json();
+  assert.ok(eventos.length>0);
+  assert.deepEqual([...new Set(eventos.map(event=>event.usuario))],['agente2']);
+  await status(await get('/api/admin/auditoria?usuario=%27%20or%201=1',total),400,'usuario inválido');
+  // Cargar contratos y alumnos y registrar plata: no se rechaza por perfil.
+  await notRefused(await post('/api/admin/atencion/contratos/'+contrato,total,{}),'editar contrato grupal');
+  await notRefused(await post('/api/admin/finanzas/mora/pasajeros/'+pax+'/rehabilitar',total,{}),'rehabilitar');
+  // Las cuentas del panel siguen siendo del usuario Administrador con su clave.
+  await status(await post('/api/admin/usuarios',total,{id:randomUUID(),username:'puesto_intruso',nombre:'Puesto ficticio',
+    perfil:'administracion',version:null}),403,'Total no crea cuentas');
+});
+
+test('la ficha médica la ven e imprimen todos; la modifican Total y Caja, no Administración',async()=>{
   const route='/api/admin/pasajeros/'+pax+'/ficha-medica';
   const negative={tiene:false,detalle:''};
   const record={revision:0,consentimiento:true,datos:{grupoSanguineo:'No sé',cobertura:{tipo:'sin_cobertura'},
@@ -208,41 +267,31 @@ test('Oficina ve la ficha médica de los alumnos y no la modifica; los demás pe
   const put=(cookie,input)=>call(route,{cookie,method:'PUT',input});
   await status(await put(admin,record),200,'carga del Administrador');
 
-  const seen=await (await status(await get(route,oficina),200,'Oficina ve')).json();
+  const seen=await (await status(await get(route,administracion),200,'Administración ve')).json();
   assert.deepEqual(seen.ficha.datos.condiciones,['asma']);
-  await status(await get(route+'.pdf',oficina),200,'Oficina imprime');
-  await status(await put(oficina,{...record,revision:seen.ficha.revision}),403,'Oficina no modifica');
+  await status(await get(route+'.pdf',administracion),200,'Administración imprime');
+  await status(await put(administracion,{...record,revision:seen.ficha.revision}),403,'Administración no modifica');
   const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
     where entidad='ficha_medica' and accion='consultar' and actor_username='agente1'`);
   assert.ok(audit.n>0,'queda registrado quién consultó');
-
-  // Sin cambios: Supervisión lee, Administración no entra y Agencia sigue pudiendo cargar.
-  await status(await get(route,supervision),200,'Supervisión lee');
-  await status(await put(supervision,{...record,revision:seen.ficha.revision}),403,'Supervisión no modifica');
-  await status(await get(route,administracion),403,'Administración no ve');
-  await status(await get(route+'.pdf',administracion),403,'Administración no imprime');
-  const agency=await (async()=>{
-    const response=await post('/api/admin/login',null,{username:'agente5',password:process.env.EAA_AGENTE5_PASSWORD});
-    await status(response,200,'agencia');
-    return response.headers.get('set-cookie').split(';')[0];
-  })();
-  await status(await put(agency,{...record,revision:seen.ficha.revision}),200,'Agencia carga');
-  assert.equal((await (await get(route,admin)).json()).ficha.revision,seen.ficha.revision+1);
+  for(const [label,cookie] of [['Caja',tesoreria],['Total',total]]) {
+    const current=await (await status(await get(route,cookie),200,label+' ve')).json();
+    await status(await put(cookie,{...record,revision:current.ficha.revision}),200,label+' modifica');
+  }
 });
 
-test('los contratos cargados por Oficina los ve Supervisión; Administración solo abre comprobantes de pago',async()=>{
+test('los contratos firmados cargados por Administración los abren todos los perfiles',async()=>{
   const pdf=await PDFDocument.create();pdf.addPage();
-  const uploaded=await status(await post('/api/admin/documentos/contratos/'+contrato,oficina,{id:randomUUID(),
+  const uploaded=await status(await post('/api/admin/documentos/contratos/'+contrato,administracion,{id:randomUUID(),
     nombre:'Contrato ficticio firmado.pdf',mime:'application/pdf',tipo:'contrato_firmado',
     contenidoBase64:Buffer.from(await pdf.save()).toString('base64')}),201,'cargar contrato');
   const file='/api/admin/documentos/'+(await uploaded.json()).documento.id+'/archivo';
-  await status(await get(file,oficina),200,'Oficina descarga');
-  await status(await get(file,supervision),200,'Supervisión descarga');
-  const refused=await get(file,administracion);
-  assert.ok([403,404].includes(refused.status),'Administración no abre otros documentos: '+refused.status);
+  for(const [label,cookie] of [['Administración',administracion],['Caja',tesoreria],['Total',total]]) {
+    await status(await get(file,cookie),200,label+' descarga');
+  }
 });
 
-test('Registro de contratos: Oficina lo edita como Atención, Supervisión y Administración lo consultan y los precios son del Administrador',async()=>{
+test('Registro de contratos: Administración, Caja y Total lo editan; los precios son de Caja y Total',async()=>{
   const atencion=await assign('agente4','atencion');
   const registro='/api/admin/atencion/registro';
   const row={id:randomUUID(),revision:0,contratoId:null,numero:'999901',anio:2027,colegio:'Colegio Inventado',
@@ -250,13 +299,13 @@ test('Registro de contratos: Oficina lo edita como Atención, Supervisión y Adm
   const prices=registro+'/'+row.id+'/precios';
   const price={revision:0,precio:'1000',precioFecha:'2026-03-02',contado:'900',contadoHasta:'2026-12-31',
     tramos:[{desde:'2026-03-01',monto:'800'}]};
-  await status(await post(registro,oficina,row),201,'Oficina agrega');
-  await status(await post(registro,oficina,{...row,revision:1,observaciones:'Nota ficticia'}),200,'Oficina edita');
+  await status(await post(registro,administracion,row),201,'Administración agrega');
+  await status(await post(registro,administracion,{...row,revision:1,observaciones:'Nota ficticia'}),200,'Administración edita');
 
-  for(const [label,cookie,puedeEditar,puedeEditarPrecios] of [['Administrador',admin,true,true],['Atención',atencion,true,false],
-    ['Oficina',oficina,true,false],['Supervisión',supervision,false,false],['Administración',administracion,false,false]]) {
+  for(const [label,cookie,puedeEditarPrecios] of [['Administrador',admin,true],['Atención',atencion,false],
+    ['Administración',administracion,false],['Caja',tesoreria,true],['Total',total,true]]) {
     const list=await (await status(await get(registro,cookie),200,label+' ve')).json();
-    assert.deepEqual([list.puedeEditar,list.puedeEditarPrecios],[puedeEditar,puedeEditarPrecios],label);
+    assert.deepEqual([list.puedeEditar,list.puedeEditarPrecios],[true,puedeEditarPrecios],label);
     await status(await get(prices,cookie),200,label+' ve el historial');
     await status(await get(registro+'/exportacion',cookie),200,label+' exporta');
   }
@@ -264,93 +313,88 @@ test('Registro de contratos: Oficina lo edita como Atención, Supervisión y Adm
     (select count(*) from registro_precios)::int as precios,
     (select observaciones from registro_contratos where id=$1) as nota`,[row.id])).rows[0];
   const before=await saved();
-  for(const [label,cookie] of [['Supervisión',supervision],['Administración',administracion]]) {
-    await status(await post(registro,cookie,{...row,id:randomUUID(),numero:'999902'}),403,label+' no agrega');
-    await status(await post(registro,cookie,{...row,revision:2,observaciones:'Otra'}),403,label+' no edita');
-    await status(await post(prices,cookie,price),403,label+' no cambia precios');
-  }
-  for(const [label,cookie] of [['Oficina',oficina],['Atención',atencion]]) {
+  for(const [label,cookie] of [['Atención',atencion],['Administración',administracion]]) {
     const refused=await status(await post(prices,cookie,price),403,label+' no cambia precios');
     assert.equal((await refused.json()).error,'Solo el Administrador puede cambiar precios.');
   }
   assert.deepEqual(await saved(),before);
-  await status(await post(prices,admin,price),201,'el Administrador carga precios');
+  await status(await post(prices,tesoreria,price),201,'Caja carga precios');
 });
 
-test('una cuenta nueva puede darse de alta con cada perfil de puesto',async()=>{
-  for(const perfil of ['oficina','administracion','supervision']) {
+test('una cuenta nueva puede darse de alta con cada perfil de puesto y los perfiles anteriores ya no existen',async()=>{
+  for(const perfil of ['total','tesoreria','administracion']) {
     await status(await post('/api/admin/usuarios',admin,
       {id:randomUUID(),username:'puesto_'+perfil,nombre:'Puesto ficticio',perfil,version:null}),201,perfil);
   }
-});
-
-test('Administración no vende ni carga, y no entra a lo comercial ni a Configuración',async()=>{
-  for(const route of ['/api/admin/comercial','/api/google-sheets?sheet=COLEGIOS','/api/admin/usuarios',
-    '/api/admin/auditoria','/api/admin/estado-sistema','/api/admin/turismo/reservas','/api/admin/fichas/'+ficha+'/pdf',
-    '/api/admin/configuracion/sucursales','/api/admin/pasajeros/'+pax+'/ficha-medica']) {
-    await status(await get(route,administracion),403,route);
+  for(const perfil of ['oficina','supervision']) {
+    await status(await post('/api/admin/usuarios',admin,
+      {id:randomUUID(),username:'viejo_'+perfil,nombre:'Puesto ficticio',perfil,version:null}),400,perfil);
   }
 });
 
-// Lo que maneja quien lleva la caja: Administración pasa el permiso, Supervisión no.
-const cashWrites=()=>[
-  ['/api/admin/pagos/'+randomUUID()+'/anular',{}],
-  ['/api/admin/caja/abrir',{id:randomUUID(),inicial:{ARS:'0'}}],
-  ['/api/admin/caja/egreso',{}],
-  ['/api/admin/caja/cerrar',{}],
-  ['/api/admin/caja/devoluciones',{}],
-  ['/api/admin/caja/conciliar',{}],
-  ['/api/admin/caja/comprobantes/'+randomUUID()+'/revisar',{}],
-  ['/api/admin/caja/pasajeros/'+pax+'/cobrar',{}],
-  ['/api/admin/finanzas/imputaciones',{}],
-  ['/api/admin/finanzas/mora/pasajeros/'+pax+'/rehabilitar',{}]
-];
-const otherWrites=()=>[
-  ['/api/public/fichas',{modalidad:'presencial',inscripcionCodigo:'X'}],
-  ['/api/google-sheets',{sheet:'COLEGIOS',rows:[{id:randomUUID(),nombre:'Colegio ficticio rechazado'}]}],
-  ['/api/admin/comercial',{id:randomUUID()}],
-  ['/api/admin/turismo/reservas',{id:randomUUID()}],
-  ['/api/admin/pagos',{id:randomUUID(),pasajeroId:pax}],
-  ['/api/admin/finanzas/mora/contratos/'+contrato,{}],
-  ['/api/admin/atencion/contratos/'+contrato,{}],
-  ['/api/admin/documentos/pasajeros/'+pax,{}],
-  ['/api/admin/contratos/'+contrato+'/informacion',{}],
-  ['/api/admin/inscripciones/contratos/'+contrato,{}],
-  ['/api/admin/usuarios/agente1',{}]
-];
+const ID='11111111-1111-4111-8111-111111111111';
+const PASSENGER='/api/admin/atencion/pasajeros/'+ID;
 
-test('Supervisión no escribe nada y Administración solo maneja Caja: el resto se rechaza',async()=>{
+test('cada perfil se traduce al rol que cubre su tarea (tabla de permisos)',()=>{
+  const {access}=adminAccess;
+  const cases=[
+    // [perfil, método, ruta, esperado]
+    ['total','GET','/api/admin/caja',{role:'admin'}],
+    ['total','POST','/api/admin/caja/abrir',{role:'caja'}],
+    ['total','POST','/api/admin/finanzas/mora/pasajeros/'+ID+'/rehabilitar',{role:'caja'}],
+    ['total','GET','/api/admin/auditoria',{role:'admin'}],
+    ['total','POST',PASSENGER+'/reincorporaciones',{role:'admin'}],
+    ['tesoreria','GET','/api/admin/caja/cierres',{role:'admin'}],
+    ['tesoreria','POST','/api/admin/pagos/'+ID+'/anular',{role:'caja'}],
+    ['tesoreria','GET','/api/admin/auditoria',{denied:true}],
+    ['tesoreria','GET','/api/admin/usuarios',{denied:true}],
+    ['tesoreria','GET','/api/admin/finanzas/mora/contratos/'+ID,{role:'admin'}],
+    ['tesoreria','POST','/api/admin/finanzas/mora/contratos/'+ID,{denied:true}],
+    ['tesoreria','POST',PASSENGER+'/reincorporaciones',{role:'admin'}],
+    ['administracion','POST',PASSENGER+'/reincorporaciones',{role:'atencion'}],
+    ['administracion','POST',PASSENGER+'/reincorporaciones/simulacion',{role:'atencion'}],
+    ['administracion','GET','/api/admin/atencion/registro',{role:'atencion'}],
+    ['administracion','POST','/api/admin/atencion/registro',{role:'atencion'}],
+    ['administracion','POST','/api/admin/pagos/'+ID+'/anular',{role:'caja'}],
+    ['administracion','POST','/api/admin/finanzas/mora/pasajeros/'+ID+'/rehabilitar',{role:'caja'}],
+    ['administracion','GET','/api/admin/caja/pasajeros/'+ID,{role:'caja'}],
+    ['administracion','GET','/api/admin/pagos/'+ID+'/comprobante.pdf',{role:'caja'}],
+    ['administracion','GET','/api/admin/caja',{denied:true}],
+    ['administracion','GET','/api/admin/pagos',{denied:true}],
+    ['administracion','GET','/api/admin/finanzas/cartera',{denied:true}],
+    ['administracion','POST','/api/admin/caja/pasajeros/'+ID+'/cobrar',{denied:true}],
+    ['administracion','POST','/api/admin/pagos',{denied:true}],
+    ['administracion','POST','/api/admin/finanzas/imputaciones',{denied:true}],
+    ['administracion','PUT','/api/admin/pasajeros/'+ID+'/ficha-medica',{denied:true}],
+    ['administracion','GET','/api/admin/pasajeros/'+ID+'/ficha-medica',{role:'agencia'}],
+    ['administracion','GET','/api/admin/turismo/reservas',{role:'agencia'}],
+    ['administracion','GET','/api/admin/comercial',{role:'admin'}],
+    ['administracion','POST','/api/admin/comercial',{role:'admin'}]
+  ];
+  for(const [profile,method,path,expected] of cases) {
+    const result=access(profile,method,path);
+    if(expected.denied) assert.ok(result.denied,profile+' '+method+' '+path+' debería rechazarse: '+JSON.stringify(result));
+    else assert.deepEqual(result,expected,profile+' '+method+' '+path);
+  }
+  // Con el permiso de cobros, Administración cobra, imputa y abre Caja con las reglas de Caja.
+  process.env.EAA_ADMINISTRACION_COBRA='1';
+  try {
+    for(const [method,path] of [['POST','/api/admin/caja/pasajeros/'+ID+'/cobrar'],['POST','/api/admin/pagos'],
+      ['POST','/api/admin/finanzas/imputaciones'],['GET','/api/admin/caja'],['POST','/api/admin/caja/abrir']]) {
+      assert.equal(access('administracion',method,path).role,'caja',method+' '+path);
+    }
+    assert.ok(access('administracion','GET','/api/admin/finanzas/cartera').denied,'la cartera sigue siendo de Caja y Total');
+  } finally {
+    delete process.env.EAA_ADMINISTRACION_COBRA;
+  }
+  assert.deepEqual(access('total','GET','/api/admin/me'),{});
+});
+
+test('un perfil sin permisos de plata no escribe en la base con pedidos rechazados',async()=>{
   const before=await count();
-  for(const [cookie,rejected] of [[administracion,otherWrites()],[supervision,[...cashWrites(),...otherWrites()]]]) {
-    for(const [route,input] of rejected) await status(await post(route,cookie,input),403,'POST '+route);
-    await status(await call('/api/admin/pasajeros/'+pax+'/ficha-medica',{cookie,method:'PUT',input:{}}),403,'PUT ficha médica');
-  }
+  const rejected=[['/api/admin/caja/abrir',{id:randomUUID(),inicial:{ARS:'0'}}],['/api/admin/caja/egreso',{}],
+    ['/api/admin/pagos',{id:randomUUID(),pasajeroId:pax}],['/api/admin/usuarios/agente2',{}],
+    ['/api/admin/configuracion/regla-fecha-cobro',{}],['/api/google-sheets',{sheet:'COLEGIOS',rows:[],deleteIds:['demo']}]];
+  for(const [route,input] of rejected) await status(await post(route,administracion,input),403,'POST '+route);
   assert.deepEqual(await count(),before);
-});
-
-test('Supervisión ve todo en solo lectura',async()=>{
-  assert.equal((await (await get('/api/admin/me',supervision)).json()).role,'supervision');
-  for(const route of ['/api/admin/atencion/inicio','/api/admin/atencion/pasajeros?q=66727','/api/admin/caja',
-    '/api/admin/caja/cierres','/api/admin/pagos','/api/admin/finanzas/cartera','/api/admin/comercial',
-    '/api/google-sheets?sheet=COLEGIOS','/api/google-sheets?sheet=PASAJEROS','/api/admin/turismo/reservas',
-    '/api/admin/academico/salidas','/api/admin/usuarios','/api/admin/auditoria','/api/admin/estado-sistema',
-    '/api/admin/inicio-estudiantil','/api/admin/configuracion/sucursales','/api/admin/fichas/'+ficha+'/pdf']) {
-    await status(await get(route,supervision),200,route);
-  }
-  const detail=await (await get('/api/admin/atencion/contratos/'+contrato,supervision)).json();
-  assert.equal(detail.editable,false);
-  assert.equal(detail.imprimible,true);
-  for(const [cookie,canWrite] of [[supervision,false],[oficina,true]]) {
-    assert.equal((await (await get('/api/admin/turismo/reservas',cookie)).json()).canWrite,canWrite,'alta de reservas');
-  }
-  // Las importaciones de datos son una herramienta de carga: quedan fuera.
-  await status(await get('/api/admin/importaciones/local',supervision),403,'importaciones');
-});
-
-test('Supervisión ve qué hizo cada persona de oficina en la auditoría existente',async()=>{
-  const {eventos}=await (await get('/api/admin/auditoria?usuario=agente1',supervision)).json();
-  assert.ok(eventos.length>0);
-  assert.deepEqual([...new Set(eventos.map(event=>event.usuario))],['agente1']);
-  assert.ok(eventos.some(event=>/caja/i.test(event.entidad)),'registra la apertura de Caja');
-  await status(await get('/api/admin/auditoria?usuario=%27%20or%201=1',supervision),400,'usuario inválido');
 });

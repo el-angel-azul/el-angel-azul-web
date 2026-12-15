@@ -39,11 +39,11 @@ test('cada celda informativa coincide con la guarda HTTP real y las sondas no es
     ...(action.method==='POST'?{body:JSON.stringify(action.body||{})}:{})});
   // Un perfil nuevo en PROFILES pasaría el filtro de perfiles conocidos: antes necesita su propia lista en el dispatcher
   // o su traducción en lib/admin-access.js.
-  assert.deepEqual(require('../lib/admin-users').PROFILES,['admin','agencia','atencion','atencion_turismo','caja','vendedor','operaciones','oficina','administracion','supervision']);
+  assert.deepEqual(require('../lib/admin-users').PROFILES,['admin','agencia','atencion','atencion_turismo','caja','vendedor','operaciones','total','tesoreria','administracion']);
   for(const action of permissionActions) assert.equal((await request(action)).status,401,action.id+' requiere sesión');
   process.env.EAA_USUARIO_JULIANA_PASSWORD='Prueba-permisos-combinados-42';
   await require('../lib/admin-users').create({id:randomUUID(),username:'juliana',nombre:'Juliana ficticia',perfil:'atencion_turismo',version:null},'admin');
-  const posts=['oficina','administracion','supervision'];
+  const posts=['total','tesoreria','administracion'];
   for(const perfil of posts) {
     process.env['EAA_USUARIO_PUESTO_'+perfil.toUpperCase()+'_PASSWORD']='Prueba-permisos-puesto-42';
     await require('../lib/admin-users').create({id:randomUUID(),username:'puesto_'+perfil,nombre:'Puesto ficticio',perfil,version:null},'admin');

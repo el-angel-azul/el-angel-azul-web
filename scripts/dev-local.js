@@ -17,9 +17,9 @@ const perfil = profileFlag ? profileFlag.slice("--perfil=".length)
 const perfiles = {admin:null,atencion:"EAA_ATENCION_USERS",caja:"EAA_CAJA_USERS",
   vendedor:"EAA_VENTAS_USERS",operaciones:"EAA_OPERACIONES_USERS",agencia:null,
   // Perfiles de puesto: se asignan a agente1 en la base en memoria, como desde el panel.
-  oficina:null,administracion:null,supervision:null};
+  total:null,tesoreria:null,administracion:null};
 if (perfil !== null && !Object.hasOwn(perfiles, perfil)) {
-  console.error("Perfil local inválido. Elegí admin, atencion, caja, vendedor, operaciones, agencia, oficina, administracion o supervision.");
+  console.error("Perfil local inválido. Elegí admin, atencion, caja, vendedor, operaciones, agencia, total, tesoreria o administracion.");
   process.exit(1);
 }
 const accesoLibre = perfil !== null;
@@ -211,7 +211,7 @@ async function sembrar(pool) {
   require("../lib/documents").__test.setStorage(localBundleStorage.forBucket('documentos'));
   require("../lib/catalog-media").__test.setStorage(localBundleStorage.forBucket('catalogo'));
   if(!restored) await sembrar(pool);
-  if (["oficina","administracion","supervision"].includes(perfil)) {
+  if (["total","tesoreria","administracion"].includes(perfil)) {
     await pool.query("update admin_usuarios set perfil_asignado=$1 where username='agente1'", [perfil]);
   }
   if (!restored&&process.argv.includes("--nucleo")) {

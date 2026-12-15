@@ -15,9 +15,9 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
    await page.setViewportSize({width,height:950});await page.goto(base+'/admin/#/admin/configuracion?vista=perfiles');
    const matrix=page.locator('[data-permission-matrix]');await matrix.waitFor();
    assert.equal(await matrix.locator('tbody tr').count(),20);
-   assert.deepEqual(await matrix.locator('thead th').allTextContents(),['Acción','Administrador','Agencia','Atención','Atención y Turismo','Caja','Vendedor','Operaciones','Oficina','Administración','Supervisión']);
-   assert.deepEqual(await matrix.locator('[data-permission-action="anular"] td').allTextContents(),['Habilitado','Sin acceso','Sin acceso','Sin acceso','Habilitado','Sin acceso','Sin acceso','Habilitado','Habilitado','Sin acceso']);
-   assert.deepEqual(await matrix.locator('[data-permission-action="editar-logistica"] td').allTextContents(),['Habilitado','Sin acceso','Sin acceso','Sin acceso','Sin acceso','Sin acceso','Habilitado','Sin acceso','Sin acceso','Sin acceso']);
+   assert.deepEqual(await matrix.locator('thead th').allTextContents(),['Acción','Administrador','Agencia','Atención','Atención y Turismo','Caja','Vendedor','Operaciones','Total','Caja (con administración)','Administración']);
+   assert.deepEqual(await matrix.locator('[data-permission-action="anular"] td').allTextContents(),['Habilitado','Sin acceso','Sin acceso','Sin acceso','Habilitado','Sin acceso','Sin acceso','Habilitado','Habilitado','Habilitado']);
+   assert.deepEqual(await matrix.locator('[data-permission-action="editar-logistica"] td').allTextContents(),['Habilitado','Sin acceso','Sin acceso','Sin acceso','Sin acceso','Sin acceso','Habilitado','Habilitado','Habilitado','Sin acceso']);
    assert.ok((await matrix.textContent()).includes('no concede permisos ni reemplaza la aprobación del dueño'));
    const region=matrix.getByRole('region');await region.focus();assert.equal(await region.evaluate(el=>el===document.activeElement),true);
    const layout=await region.evaluate(el=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,width:el.clientWidth,content:el.scrollWidth}));

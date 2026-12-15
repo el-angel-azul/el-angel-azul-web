@@ -17,7 +17,7 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
   const pool=await crearPoolLocal();
   db.__test.setPool(pool);
   await seedStudentDemo(pool);
-  for(const [username,perfil] of [['agente1','oficina'],['agente2','administracion'],['agente3','supervision']]) {
+  for(const [username,perfil] of [['agente1','administracion'],['agente2','tesoreria'],['agente3','total']]) {
     await pool.query(`insert into admin_usuarios(username,nombre,rol,perfil_asignado) values($1,$1,'agencia',$2)
       on conflict(username) do update set perfil_asignado=excluded.perfil_asignado`,[username,perfil]);
   }
@@ -73,23 +73,37 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await page.getByRole('heading',{name:/^Precios de 999901/}).waitFor();
     return buttons;
   };
+  const shots=process.env.E2E_CAPTURAS;
+  const shot=async(page,name)=>{if(shots) await page.screenshot({path:require('node:path').join(shots,name+'.png')});};
   try {
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
 
     const office=await open('agente1');
     await office.goto(base+'/admin/');
-    assert.deepEqual(await categories(office),['buscar','contratos','inscripciones','caja','comercial','turismo']);
+    assert.deepEqual(await categories(office),['buscar','contratos','inscripciones','cobranza','comercial','turismo']);
+    await shot(office,'administracion-menu');
     await visit(office,'/admin/atencion?vista=pasajeros');
     await office.locator('[data-at-search] input').first().fill(lucia.cliente);
     await office.keyboard.press('Enter');
     await office.getByText('Demo Villa Carlos Paz, Lucía').first().waitFor();
-    await visit(office,'/admin/caja');
-    await office.getByRole('button',{name:'Abrir Caja'}).click();
-    await office.getByRole('button',{name:'Guardar egreso'}).waitFor();
-    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/turismo?vista=reservas','/admin/caja?unidad=turismo']) {
+    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/turismo?vista=reservas']) {
       await visit(office,route);
     }
-    console.log('ok | Oficina busca por número de cliente, abre Caja y entra a todo su circuito');
+    // Sin pantalla de Caja ni cartera: las rutas de plata la devuelven al inicio de su puesto.
+    for(const route of ['/admin/caja','/admin/pagos?informe=cartera','/admin/caja?unidad=turismo']) {
+      await office.goto(base+'/admin/#'+route);
+      await office.waitForURL(url=>!url.hash.includes('/admin/caja')&&!url.hash.includes('/admin/pagos'));
+    }
+    await office.goto(base+'/admin/#/admin/atencion?vista=pasajeros');
+    // La cuenta y las cuotas del pasajero sí se ven, sin turno de Caja ni formulario de cobro.
+    await visit(office,'/admin/caja?id='+lucia.id);
+    await office.getByRole('heading',{name:/Lucía/}).waitFor();
+    assert.equal(await office.locator('form[data-collect]').count(),0);
+    assert.equal(await office.getByRole('button',{name:'Abrir Caja'}).count(),0);
+    assert.equal(await office.getByRole('heading',{name:'Egresos de efectivo'}).count(),0);
+    await office.getByRole('heading',{name:'Últimos cobros'}).waitFor();
+    await shot(office,'administracion-cuenta-del-pasajero');
+    console.log('ok | Administración busca por número de cliente, ve la cuenta y no tiene Caja ni cartera');
 
     await visit(office,medicalTab);
     const form=office.locator('.medical-record form');
@@ -99,56 +113,60 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     assert.equal(await office.getByRole('button',{name:'Guardar ficha médica'}).count(),0);
     assert.equal(await office.locator('input[name="consentimiento"]').count(),0);
     await office.getByRole('link',{name:'Abrir PDF para imprimir'}).waitFor();
-    console.log('ok | Oficina ve la ficha médica sin poder modificarla');
+    console.log('ok | Administración ve la ficha médica sin poder modificarla');
 
     assert.deepEqual(await openRegistry(office),[1,1]);
     await office.getByText('Solo el Administrador puede cambiar precios.').waitFor();
     assert.equal(await office.getByRole('group',{name:'Cargar precios'}).count(),0);
-    console.log('ok | Oficina agrega y edita el Registro, sin cambiar precios');
+    await shot(office,'administracion-registro-de-contratos');
+    console.log('ok | Administración agrega y edita el Registro, sin cambiar precios');
 
-    const counter=await open('agente2');
-    await counter.goto(base+'/admin/');
-    assert.deepEqual(await categories(counter),['buscar','contratos','caja','cobranza']);
-    await counter.getByText(/^Acá solo consultás/).waitFor();
-    await visit(counter,'/admin/caja');
-    await counter.getByRole('button',{name:'Guardar egreso'}).waitFor();
-    assert.equal(await counter.getByText(/^Acá solo consultás/).count(),0,'en Caja trabaja');
-    await visit(counter,'/admin/caja?id='+lucia.id);
-    await counter.locator('form[data-collect] button[type="submit"]').waitFor();
-    await visit(counter,'/admin/pagos?informe=cartera');
-    await counter.getByText(/^Acá solo consultás/).waitFor();
-    await visit(counter,'/admin/atencion?vista=cuenta-grupal');
-    assert.deepEqual(await openRegistry(counter),[0,0]);
-    assert.equal(await counter.getByRole('group',{name:'Cargar precios'}).count(),0);
-    await visit(counter,medicalTab);
-    await counter.getByText('Los datos de salud se consultan con un perfil autorizado.').waitFor();
-    await counter.goto(base+'/admin/#/admin/comercial');
-    // La ruta ajena vuelve al inicio del puesto.
-    await counter.waitForURL(url=>!url.hash.includes('/admin/comercial'));
-    console.log('ok | Administración maneja Caja y el resto lo consulta');
-
-    const supervisor=await open('agente3');
-    await supervisor.goto(base+'/admin/');
-    assert.deepEqual(await categories(supervisor),['buscar','contratos','inscripciones','caja','cobranza','precios','salidas','comercial','turismo','actividad']);
-    await visit(supervisor,'/admin/caja');
-    await supervisor.getByRole('heading',{name:'Egresos de efectivo'}).waitFor();
-    assert.equal(await supervisor.getByRole('button',{name:'Guardar egreso'}).isVisible(),false);
-    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/operaciones','/admin/turismo?vista=reservas','/admin/colegios','/admin/configuracion','/admin?vista=resumen']) {
-      await visit(supervisor,route);
+    const cash=await open('agente2');
+    await cash.goto(base+'/admin/');
+    assert.deepEqual(await categories(cash),['buscar','contratos','inscripciones','caja','cobranza','precios','salidas','comercial','turismo']);
+    await shot(cash,'caja-menu');
+    await visit(cash,'/admin/caja');
+    await cash.getByRole('button',{name:'Abrir Caja'}).click();
+    await cash.getByRole('button',{name:'Guardar egreso'}).waitFor();
+    await shot(cash,'caja-pantalla');
+    await visit(cash,'/admin/caja?id='+lucia.id);
+    await cash.locator('form[data-collect] button[type="submit"]').waitFor();
+    await visit(cash,'/admin/pagos?informe=cartera');
+    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/operaciones','/admin/turismo?vista=reservas','/admin/caja?unidad=turismo']) {
+      await visit(cash,route);
     }
-    await visit(supervisor,'/admin/turismo?vista=reservas');
-    await supervisor.getByRole('button',{name:'Filtrar'}).waitFor();
-    assert.equal(await supervisor.getByRole('button',{name:'Crear reserva'}).count(),0);
-    assert.deepEqual(await openRegistry(supervisor),[0,0]);
-    assert.equal(await supervisor.getByRole('group',{name:'Cargar precios'}).count(),0);
-    await visit(supervisor,'/admin/atencion?vista=pasajeros');
-    assert.equal(await supervisor.getByRole('link',{name:'Nueva ficha'}).filter({visible:true}).count(),0);
-    await visit(supervisor,'/admin/configuracion');
-    assert.equal(await supervisor.getByRole('link',{name:'Importaciones',exact:true}).count(),0);
-    await visit(supervisor,'/admin/configuracion?vista=auditoria&usuario=agente1');
-    await supervisor.getByRole('cell',{name:'agente1',exact:true}).first().waitFor();
-    assert.equal(await supervisor.getByRole('cell',{name:'admin',exact:true}).count(),0);
-    console.log('ok | Supervisión recorre el panel en solo lectura y filtra la actividad por persona');
+    await visit(cash,medicalTab);
+    await cash.getByRole('button',{name:'Guardar ficha médica'}).waitFor();
+    assert.deepEqual(await openRegistry(cash),[1,1]);
+    await cash.getByRole('group',{name:'Cargar precios'}).waitFor();
+    // Configuración y supervisión no son de Caja: la ruta la devuelve a su inicio.
+    await cash.goto(base+'/admin/#/admin/configuracion');
+    await cash.waitForURL(url=>!url.hash.includes('/admin/configuracion'));
+    console.log('ok | Caja maneja la plata y toda la administración, sin Configuración ni auditoría');
+
+    const total=await open('agente3');
+    await total.goto(base+'/admin/');
+    assert.deepEqual(await categories(total),['buscar','contratos','inscripciones','caja','cobranza','precios','salidas','comercial','turismo','configuracion','actividad']);
+    await shot(total,'total-menu');
+    await visit(total,'/admin/caja');
+    await total.getByRole('button',{name:'Guardar egreso'}).waitFor();
+    for(const route of ['/admin/contratos','/admin/fichas','/admin/comercial','/admin/operaciones','/admin/turismo?vista=reservas','/admin/colegios','/admin/configuracion','/admin?vista=resumen']) {
+      await visit(total,route);
+    }
+    await visit(total,'/admin/turismo?vista=reservas');
+    // Total carga reservas: sin paquetes activos la pantalla ofrece activar uno (a Supervisión no le ofrecía nada).
+    await total.getByText('Activá un paquete en el catálogo antes de crear una reserva.').waitFor();
+    assert.deepEqual(await openRegistry(total),[1,1]);
+    await total.getByRole('group',{name:'Cargar precios'}).waitFor();
+    await visit(total,'/admin/atencion?vista=pasajeros');
+    await total.getByRole('link',{name:'Nueva ficha'}).filter({visible:true}).first().waitFor();
+    await visit(total,'/admin/configuracion');
+    await total.getByRole('link',{name:'Importaciones',exact:true}).waitFor();
+    await visit(total,'/admin/configuracion?vista=auditoria&usuario=agente1');
+    await total.getByRole('cell',{name:'agente1',exact:true}).first().waitFor();
+    assert.equal(await total.getByRole('cell',{name:'admin',exact:true}).count(),0);
+    await shot(total,'total-actividad');
+    console.log('ok | Total recorre todo el panel y filtra la actividad por persona');
 
     assert.deepEqual(failures,[]);
     console.log('ok | sin errores de página ni respuestas rechazadas en los recorridos');

@@ -58,17 +58,17 @@ const byRole={
     caja:['cobranzas'],
     agencia:['cobranzas','salidas'],
     operaciones:['salidas'],
-    oficina:['pasajeros','cobranzas','contratos','oportunidades','productos'],
-    administracion:['pasajeros','contratos','cobranzas'],
-    supervision:['pasajeros','contratos','oportunidades','productos','salidas','sucursales']
+    total:['pasajeros','contratos','oportunidades','productos','salidas','sucursales'],
+    tesoreria:['pasajeros','cobranzas','contratos','oportunidades','productos','salidas'],
+    administracion:['pasajeros','contratos','oportunidades','productos']
   },
   tradicional:{
     admin:['reservas','consultas','proveedores','turismo','sucursales'],
     agencia:['reservas','consultas','proveedores','turismo'],
     caja:['turismo'],
-    oficina:['reservas','consultas','proveedores','turismo'],
-    administracion:['turismo'],
-    supervision:['reservas','consultas','proveedores','turismo','sucursales']
+    total:['reservas','consultas','proveedores','turismo','sucursales'],
+    tesoreria:['reservas','consultas','proveedores','turismo'],
+    administracion:['reservas','consultas','proveedores','turismo']
   }
 };
 

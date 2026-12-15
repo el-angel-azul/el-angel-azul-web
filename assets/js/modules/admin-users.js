@@ -1,5 +1,5 @@
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const roles={admin:'Administrador',agencia:'Agencia',atencion:'Atención',atencion_turismo:'Atención y Turismo',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones',oficina:'Oficina',administracion:'Administración',supervision:'Supervisión'};
+const roles={admin:'Administrador',agencia:'Agencia',atencion:'Atención',atencion_turismo:'Atención y Turismo',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones',total:'Total',tesoreria:'Caja (con administración)',administracion:'Administración'};
 
 const mounts=new WeakMap();
 
