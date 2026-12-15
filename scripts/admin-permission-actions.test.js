@@ -41,14 +41,14 @@ test('cada celda informativa coincide con la guarda HTTP real y las sondas no es
   // o su traducción en lib/admin-access.js.
   assert.deepEqual(require('../lib/admin-users').PROFILES,['admin','agencia','atencion','atencion_turismo','caja','vendedor','operaciones','total','tesoreria','administracion']);
   for(const action of permissionActions) assert.equal((await request(action)).status,401,action.id+' requiere sesión');
-  process.env.EAA_USUARIO_JULIANA_PASSWORD='Prueba-permisos-combinados-42';
-  await require('../lib/admin-users').create({id:randomUUID(),username:'juliana',nombre:'Juliana ficticia',perfil:'atencion_turismo',version:null},'admin');
+  process.env.EAA_USUARIO_PUESTO_COMBINADO_PASSWORD='Prueba-permisos-combinados-42';
+  await require('../lib/admin-users').create({id:randomUUID(),username:'puesto_combinado',nombre:'Puesto ficticio',perfil:'atencion_turismo',version:null},'admin');
   const posts=['total','tesoreria','administracion'];
   for(const perfil of posts) {
     process.env['EAA_USUARIO_PUESTO_'+perfil.toUpperCase()+'_PASSWORD']='Prueba-permisos-puesto-42';
     await require('../lib/admin-users').create({id:randomUUID(),username:'puesto_'+perfil,nombre:'Puesto ficticio',perfil,version:null},'admin');
   }
-  const profiles=[['admin','admin'],['agente1','atencion'],['agente2','caja'],['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia'],['juliana','atencion_turismo'],
+  const profiles=[['admin','admin'],['agente1','atencion'],['agente2','caja'],['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia'],['puesto_combinado','atencion_turismo'],
     ...posts.map(perfil=>['puesto_'+perfil,perfil])];
   for(const [user,profile] of profiles) {
     const login=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:user,password:process.env['EAA_USUARIO_'+user.toUpperCase()+'_PASSWORD']||process.env['EAA_'+user.toUpperCase()+'_PASSWORD']})});
