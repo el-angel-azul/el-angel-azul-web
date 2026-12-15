@@ -131,6 +131,51 @@ test('Administración no ve la plata: sin Caja, sin saldos ni totales de ingreso
   }
 });
 
+test('Administración decide liberados, bajas, refinanciaciones y observaciones de mora; precios, productos, planes y regla de mora no',async()=>{
+  const other=randomUUID();
+  for(const route of ['/api/admin/atencion/contratos/'+contrato+'/liberados/asignar',
+    '/api/admin/atencion/pasajeros/'+pax+'/refinanciaciones/'+other+'/decision',
+    '/api/admin/atencion/pasajeros/'+pax+'/bajas/'+other+'/decision',
+    '/api/admin/atencion/pasajeros/'+pax+'/bajas/'+other+'/aprobar-liquidacion',
+    '/api/admin/finanzas/mora/pasajeros/'+pax+'/observar']) {
+    await notRefused(await post(route,administracion,{}),'POST '+route);
+  }
+  await status(await get('/api/admin/atencion/pasajeros/'+pax+'/refinanciaciones',administracion),200,'ve las refinanciaciones');
+  for(const route of ['/api/admin/comercial/productos','/api/admin/finanzas/planes/'+randomUUID(),
+    '/api/admin/finanzas/mora/contratos/'+contrato,'/api/admin/atencion/registro/'+randomUUID()+'/precios']) {
+    await status(await post(route,administracion,{}),403,'POST '+route);
+  }
+});
+
+test('Administración ve la cuenta de cada pasajero pero ningún total de plata: ni por contrato, ni de ingresos, egresos o caja',async()=>{
+  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+    'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
+  const keys=(row,names)=>names.filter(name=>Object.hasOwn(row,name));
+  // La cuenta y las cuotas de un pasajero: sí.
+  const account=await (await status(await get('/api/admin/atencion/pasajeros/'+pax,administracion),200,'cuenta del pasajero')).json();
+  assert.ok(account.cuenta.cuotas.length>0&&account.cuenta.saldo_centavos!==undefined);
+  const cash=await (await status(await get('/api/admin/caja/pasajeros/'+pax,administracion),200,'cuenta en Caja')).json();
+  assert.ok(cash.cuotas.length>0);
+  await status(await get('/api/admin/atencion/mora',administracion),200,'mora');
+  // Los totales por contrato: no.
+  const listing=await (await status(await get('/api/admin/atencion/contratos/listado',administracion),200,'listado')).json();
+  assert.ok(listing.rows.length>0);
+  for(const row of listing.rows) assert.deepEqual(keys(row,money),[],'listado de contratos');
+  const statement=await (await status(await get('/api/admin/atencion/contratos/'+contrato+'/cuenta',administracion),200,'cuenta grupal')).json();
+  assert.deepEqual(keys(statement,money),[],'cuenta grupal');
+  assert.ok(statement.cuentas>=0&&statement.codigo_contrato);
+  await status(await get('/api/admin/atencion/contratos/'+contrato+'/cuenta?exportar=1',administracion),403,'exportar la cuenta grupal');
+  await status(await get('/api/admin/atencion/contratos/'+contrato+'/cuenta?detalle=1',administracion),403,'detalle de la cuenta grupal');
+  await status(await get('/api/admin/finanzas/contratos/'+contrato+'/simular-segundo-vencimiento?fecha=2027-08-15',administracion),403,'simulación grupal');
+  // Total y Caja sí los ven.
+  for(const [label,cookie] of [['Total',total],['Caja',tesoreria]]) {
+    const full=await (await status(await get('/api/admin/atencion/contratos/'+contrato+'/cuenta',cookie),200,label)).json();
+    assert.deepEqual(keys(full,['total','pagado','pendiente','favor']),['total','pagado','pendiente','favor'],label);
+    const rows=(await (await get('/api/admin/atencion/contratos/listado',cookie)).json()).rows;
+    assert.ok(rows.some(row=>Object.hasOwn(row,'pendiente')),label+' listado');
+  }
+});
+
 test('Administración deriva los cobros a Caja salvo que se habilite el único permiso de cobros',async()=>{
   const collect='/api/admin/caja/pasajeros/'+pax+'/cobrar';
   const payment={id:randomUUID(),fecha:today(),monto:'1500',medio:'efectivo',concepto:'Cobro ficticio de administración'};
@@ -218,6 +263,13 @@ test('Caja lleva la plata y toda la administración: cobra, concilia, aprueba co
   assert.deepEqual(rows,[{actor_username:'agente2'}]);
 });
 
+test('solo Total y el Administrador gestionan cuentas: Caja y Administración no',async()=>{
+  for(const [label,cookie] of [['Caja',tesoreria],['Administración',administracion]]) {
+    await status(await post('/api/admin/usuarios',cookie,{id:randomUUID(),username:'puesto_intruso',nombre:'Puesto ficticio',
+      perfil:'administracion',version:null}),403,label+' no crea cuentas');
+  }
+});
+
 test('Caja no configura ni supervisa: usuarios, auditoría, Configuración e importaciones son del perfil Total',async()=>{
   for(const route of ['/api/admin/usuarios','/api/admin/auditoria','/api/admin/estado-sistema',
     '/api/google-sheets?sheet=CONFIG','/api/admin/configuracion/sucursales','/api/admin/importaciones/local']) {
@@ -252,9 +304,13 @@ test('Total ve y puede todo, incluida la plata, y es el único que supervisa lo 
   // Cargar contratos y alumnos y registrar plata: no se rechaza por perfil.
   await notRefused(await post('/api/admin/atencion/contratos/'+contrato,total,{}),'editar contrato grupal');
   await notRefused(await post('/api/admin/finanzas/mora/pasajeros/'+pax+'/rehabilitar',total,{}),'rehabilitar');
-  // Las cuentas del panel siguen siendo del usuario Administrador con su clave.
-  await status(await post('/api/admin/usuarios',total,{id:randomUUID(),username:'puesto_intruso',nombre:'Puesto ficticio',
-    perfil:'administracion',version:null}),403,'Total no crea cuentas');
+  // Total también crea y administra las cuentas del panel.
+  await status(await post('/api/admin/usuarios',total,{id:randomUUID(),username:'puesto_creada_por_total',nombre:'Puesto ficticio',
+    perfil:'administracion',version:null}),201,'Total crea cuentas');
+  const {cuentas}=await (await status(await get('/api/admin/usuarios',total),200,'Total lista cuentas')).json();
+  const created=cuentas.find(account=>account.usuario==='puesto_creada_por_total');
+  await status(await post('/api/admin/usuarios/puesto_creada_por_total',total,{nombre:created.nombre,activo:false,version:created.version,
+    perfil:'administracion'}),200,'Total modifica cuentas');
 });
 
 test('la ficha médica la ven e imprimen todos; la modifican Total y Caja, no Administración',async()=>{

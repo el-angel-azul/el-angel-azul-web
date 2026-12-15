@@ -44,12 +44,12 @@ solo cobra) y `administracion`.
 
 | Perfil | Puede | No puede |
 |---|---|---|
-| Total | Ver y hacer todo, incluida la plata (Caja, cobros, egresos, cartera, planes), cargar contratos y alumnos, cambiar precios del registro, Configuración, importaciones y la ficha médica. Es el único que supervisa lo que hace el resto (Actividad: auditoría con filtro por usuario) | Crear o cambiar cuentas de usuario (sigue siendo del Administrador con su clave) |
-| Caja | La plata: abrir y cerrar turno, cobrar, anular, imputar, rehabilitar, egresos, devoluciones, conciliar transferencias, comprobantes, transferencias y la información para el contador. Además toda la administración (aunque en la práctica no carga), incluidos los precios del registro | Configuración, usuarios, auditoría, importaciones y cambiar la regla de mora de un contrato (son de Total) |
-| Administración | Todo el trámite, sin límites por rol de venta: buscar por DNI, número de cliente o de contrato; inscribir; cargar contratos y alumnos; vender turismo estudiantil y tradicional; reincorporar; anular cobros y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa; ver e imprimir la ficha médica; usar el Registro de contratos (agregar y editar); ver la cuenta y las cuotas de cada pasajero | La plata: pantalla de Caja, pagos, cartera, saldos y totales de ingresos, egresos o caja; registrar cobros (ver abajo); imputar pagos; cambiar precios del registro o de productos; modificar la ficha médica; decisiones que mueven plata (liberados, bajas, refinanciaciones, planes, mora); Configuración, usuarios, auditoría |
+| Total | Ver y hacer todo, incluida la plata (Caja, cobros, egresos, cartera, planes), cargar contratos y alumnos, cambiar precios del registro, Configuración, importaciones y la ficha médica. Crea y administra las cuentas de usuario. Es el único que supervisa lo que hace el resto (Actividad: auditoría con filtro por usuario) | Nada |
+| Caja | La plata: abrir y cerrar turno, cobrar, anular, imputar, rehabilitar, egresos, devoluciones, conciliar transferencias, comprobantes, transferencias y la información para el contador. Además toda la administración (aunque en la práctica no carga), incluidos los precios del registro | Configuración, cuentas de usuario, auditoría, importaciones y cambiar la regla de mora de un contrato (son de Total) |
+| Administración | Todo el trámite, sin límites por rol de venta: buscar por DNI, número de cliente o de contrato; inscribir; cargar contratos y alumnos; vender turismo estudiantil y tradicional; reincorporar; decidir liberados, bajas y refinanciaciones; anular cobros y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa; ver e imprimir la ficha médica; usar el Registro de contratos (agregar y editar); ver la cuenta y las cuotas de cada pasajero | La plata: pantalla de Caja, pagos, cartera, ingresos, egresos, saldos de caja ni lo cobrado por contrato; registrar cobros (solo Caja, confirmado por el dueño el 15/12/2026); imputar pagos; cambiar precios del registro, productos, planes ni la regla de mora; modificar la ficha médica; Configuración, cuentas de usuario, auditoría |
 
-El permiso dudoso es **si Administración registra cobros o los deriva a
-Caja**. Está detrás de un solo permiso, `administracionRegistraCobros` en
+Los cobros los registra solo Caja (el dueño lo confirmó el 15/12/2026).
+Si alguna vez cambia, está detrás de un solo permiso, `administracionRegistraCobros` en
 `lib/admin-access.js`, con valor por defecto «deriva» (no cobra). Para
 habilitarlo basta definir `EAA_ADMINISTRACION_COBRA=1` en el servidor: entonces
 Administración cobra, imputa y abre Caja con las reglas de Caja (turno
@@ -66,6 +66,16 @@ Administrador según la ruta). Los perfiles anteriores no cambiaron. En
 adendas y contratos firmados, editar el contrato grupal, rechazar una ficha
 y descargar la ficha operativa; lo que mueve plata sigue pidiendo el rol de
 administrador.
+
+**Totales de plata.** Administración ve la cuenta y las cuotas de cada
+pasajero, pero no los totales: el servidor saca `total`, `pagado`,
+`pendiente`, `favor`, `sin_imputar` y los de bajas del listado de contratos
+y de la cuenta grupal, y rechaza exportarla, el detalle y la simulación de
+segundo vencimiento del grupo. Revisado el 15/12/2026: Inicio, mora, bajas y
+refinanciaciones solo traen datos por pasajero o conteos; el tablero
+estudiantil, Caja, pagos y cartera están cerrados; las hojas de
+`/api/google-sheets` no suman plata. Un total nuevo en una ruta de Atención
+debe sumarse a esa lista.
 
 Administración no tiene pantalla de Caja, pero sí abre la cuenta de un
 pasajero (`#/admin/caja?id=…`) para ver cuotas y pagos, anular un cobro y

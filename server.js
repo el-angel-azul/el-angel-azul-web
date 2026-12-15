@@ -467,6 +467,11 @@ function currentAdminSession(req) {
 // Trámite que antes era solo del Administrador: Total, Caja y Administración lo hacen. Lo que mueve plata
 // (liberados, bajas, refinanciaciones) sigue pidiendo el rol de administrador.
 const canAdminister=session=>session.role==='admin'||session.perfil==='administracion';
+// Administración no ve totales de plata: ingresos, egresos, saldos de caja ni lo cobrado por contrato.
+const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+  'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
+const withoutTotals=(session,row)=>session.perfil==='administracion'
+  ? Object.fromEntries(Object.entries(row).filter(([key])=>!CONTRACT_TOTALS.includes(key))) : row;
 
 function adminSessionPayload(session) {
   if (!session) return { authenticated: false };
@@ -1819,7 +1824,7 @@ async function handleStudentAccounts(req, res, url) {
     }
     const observe = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([a-f0-9-]{36})\/observar$/i.exec(url.pathname);
     if (observe && req.method === "POST") {
-      if (session.role!=="admin") return json(res,403,{ok:false,error:"Solo Administración puede registrar observaciones de mora."});
+      if (!canAdminister(session)) return json(res,403,{ok:false,error:"Tu cuenta no puede registrar observaciones de mora."});
       const result=await studentAccounts.recordDelinquency(observe[1]);
       return json(res,result.registrado?201:200,{ok:true,...result});
     }
@@ -1978,7 +1983,7 @@ async function handleAttention(req,res,url) {
  if(benefitPath) {
   if(req.method==='GET'&&!benefitPath[2])return json(res,200,{ok:true,...await studentBenefits.read(benefitPath[1])});
   if(req.method==='POST') {
-   if(session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar cambios en liberados.'});
+   if(!canAdminister(session))return json(res,403,{ok:false,error:'Tu cuenta no puede registrar cambios en liberados.'});
    const input=await readJsonBody(req,10000);
    if(benefitPath[2]) {
     const save={'/asignar':studentBenefits.assign,'/confirmar':studentBenefits.confirm,'/observar':studentBenefits.observe}[benefitPath[2].toLowerCase()];
@@ -2041,15 +2046,17 @@ async function handleAttention(req,res,url) {
   if(statement) {
    const corte=new Date().toISOString();
    const exporting=url.searchParams.get('exportar')==='1';
-   const report=await attention.contractStatement(statement[1],
-    {includeAccounts:exporting||url.searchParams.get('detalle')==='1'});
+   if(session.perfil==='administracion'&&(exporting||url.searchParams.get('detalle')==='1'))
+    return json(res,403,{ok:false,error:'Tu perfil no maneja los cobros ni los totales: derivá el caso a Caja.'});
+   const report=withoutTotals(session,await attention.contractStatement(statement[1],
+    {includeAccounts:exporting||url.searchParams.get('detalle')==='1'}));
    if(exporting) {
     await auditReportExport('cuenta_grupal',url.searchParams,session,
      1+report.cuentas_detalle.length+report.bajas_detalle.length,[],corte,statement[1]);
    }
    return json(res,200,{ok:true,...report});
   }
-  if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams),vendedores:(await adminUsers.list(configuredAdminUsers())).map(account=>({usuario:account.usuario,nombre:account.nombre,activo:account.activo}))});
+  if(path==='/contratos/listado')return json(res,200,{ok:true,...await attention.contractDirectory(url.searchParams).then(list=>({...list,rows:list.rows.map(row=>withoutTotals(session,row))})),vendedores:(await adminUsers.list(configuredAdminUsers())).map(account=>({usuario:account.usuario,nombre:account.nombre,activo:account.activo}))});
   if(path==='/contratos')return json(res,200,{ok:true,rows:await attention.contracts()});
   if(path==='/pasajeros')return json(res,200,{ok:true,...await attention.passengers(url.searchParams)});
   if(path==='/fichas')return json(res,200,{ok:true,...await attention.fichas(url.searchParams)});
@@ -2065,9 +2072,9 @@ async function handleAttention(req,res,url) {
  const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/(decision|aplicar|reemplazar))?$/i.exec(path);
  if(refinancingPath) {
   const [,passengerId,requestId,action]=refinancingPath;
-  if(req.method==='GET'&&!requestId)return json(res,200,{ok:true,...await refinancing.read(passengerId,{includeOffer:session.role==='admin'})});
+  if(req.method==='GET'&&!requestId)return json(res,200,{ok:true,...await refinancing.read(passengerId,{includeOffer:canAdminister(session)})});
   if(req.method==='POST') {
-   if(requestId&&session.role!=='admin')return json(res,403,{ok:false,error:'Solo Administración puede registrar la decisión.'});
+   if(requestId&&!canAdminister(session))return json(res,403,{ok:false,error:'Tu cuenta no puede registrar la decisión.'});
    const input=await readJsonBody(req,10000);
    if(action==='reemplazar') {
     const result=await refinancing.replaceAuthorization(passengerId,requestId,input,session.user);
@@ -2105,7 +2112,7 @@ async function handleAttention(req,res,url) {
   const [,passengerId,withdrawalId,action]=withdrawalsPath;
   if(req.method==='GET'&&!withdrawalId)return json(res,200,{ok:true,solicitudes:await withdrawals.list(passengerId)});
   if(req.method==='POST') {
-   if(withdrawalId && session.role!=='admin')return json(res,403,{ok:false,error:'Solo administración puede registrar la decisión o preparar la liquidación.'});
+   if(withdrawalId && !canAdminister(session))return json(res,403,{ok:false,error:'Tu cuenta no puede registrar la decisión ni preparar la liquidación.'});
    const body=await readJsonBody(req,10000);
    if(action==='aprobar-liquidacion')return json(res,200,{ok:true,aprobacion:await withdrawals.approve(passengerId,withdrawalId,body,session.user)});
    if(action==='ejecutar')return json(res,200,{ok:true,ejecucion:await withdrawals.execute(passengerId,withdrawalId,body,session.user)});

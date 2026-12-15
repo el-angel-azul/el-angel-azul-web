@@ -124,7 +124,7 @@
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),...(params.has('anio')?{anio:params.get('anio')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),...(params.has('anio')?{anio:params.get('anio')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
-  async function mount(root,renderShell,{canManagePassenger=false,verFichaMedica=false,reviewDraft=null,actor=''}={}){if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
+  async function mount(root,renderShell,{canManagePassenger=false,canDecide=canManagePassenger,verFichaMedica=false,reviewDraft=null,actor=''}={}){if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
     if(validNoteId(params.get('id'))) params.set('id',params.get('id').toLowerCase());
     const listParams=Object.fromEntries(['q','estado','pendiente','contrato','offset','seccion']
@@ -314,6 +314,8 @@
           const endpoint=API+'/contratos/'+encodeURIComponent(id);
           const [data, info]=await Promise.all([request(endpoint+'/cuenta'),request(endpoint)]);
           const contract=info.contract;
+          // Administración recibe la cuenta sin los totales de plata del contrato.
+          const showTotals=data.total!==undefined;
           const signed=info.firmado;
           const signedBody=signed?`<p>Firmado el ${date(signed.fecha_firma)}. Registrado por ${esc(signed.registrado_por)} el ${date(signed.registrado_en)}.</p>
             ${dl([['Colegio acordado',signed.datos.colegio],['Producto acordado',signed.datos.producto],['Temporada',signed.datos.temporada],['Vendedor',sellerName(signed.datos.vendedor)],
@@ -371,13 +373,13 @@
             ${passengerOrigin?`<a class="at-back" href="${link('pasajeros',{id:passengerOrigin,seccion:returnToWithdrawal?'bajas':'cuenta'})}">${returnToWithdrawal?'Volver a la solicitud de baja':'Volver a la cuenta individual'}</a>`:''}
             <h1>Cuenta grupal · ${esc(data.codigo_contrato)}</h1>
             ${dl([['Producto',contract.producto],['Colegio',contract.colegio],['Curso', [contract.curso,contract.division].filter(Boolean).join(' ')],['Salida',date(contract.fecha_salida)],['Fecha límite de pago',date(contract.fecha_limite_pago)]])}
-            ${dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])}
-            <p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>
-            ${info.editable&&data.cuentas?'<details><summary>Simular segundo vencimiento del grupo</summary><form data-group-simulation class="admin-pasajeros-form"><p>Usa las imputaciones actuales y supone el recargo pactado desde el segundo vencimiento si queda saldo en la cuota. La simulación no registra cargos.</p><label>Fecha de simulación<input type="date" name="fecha" required></label><button type="submit" class="at-button">Calcular simulación</button><div role="status"></div></form></details>':''}
+            ${showTotals?dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])
+              :dl([['Cuentas confirmadas',String(data.cuentas)]])}
+            ${showTotals?'<p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>':'<p>Los totales de plata de cada contrato los ven Caja y Total. La cuenta y las cuotas de cada pasajero se consultan en su ficha.</p>'}
+            ${showTotals&&info.editable&&data.cuentas?'<details><summary>Simular segundo vencimiento del grupo</summary><form data-group-simulation class="admin-pasajeros-form"><p>Usa las imputaciones actuales y supone el recargo pactado desde el segundo vencimiento si queda saldo en la cuota. La simulación no registra cargos.</p><label>Fecha de simulación<input type="date" name="fecha" required></label><button type="submit" class="at-button">Calcular simulación</button><div role="status"></div></form></details>':''}
             ${BigInt(data.sin_imputar||0)>0n?`<p class="at-notice">Cobros sin imputar a cuotas: ${money(data.sin_imputar)}. Ya están incluidos en el saldo del grupo.
               <a href="${link('pasajeros',{contrato:id,pendiente:'imputacion'})}">Ver pasajeros con cobros sin imputar</a></p>`:''}
-            <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button>
-            <p data-export-message role="status"></p>
+            ${showTotals?'<button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button><p data-export-message role="status"></p>':''}
             <a class="at-button at-secondary" href="${link('pasajeros',{contrato:id})}">Ver pasajeros del contrato</a>
             </section>
             ${data.bajas_ejecutadas? `<section class="at-section" aria-label="Bajas y devoluciones del contrato">
@@ -481,7 +483,7 @@
               message.textContent='';
               try {
                 await request(endpoint+suffix,{...values,revision:contract.revision,confirmada:values.confirmada==='on'});
-                if (active()) await mount(root,renderShell,{canManagePassenger,actor});
+                if (active()) await mount(root,renderShell,{canManagePassenger,canDecide,actor});
               } catch(error) { message.textContent=error.message; }
               finally { button.disabled=false; }
             };
@@ -502,7 +504,7 @@
                 const saved=await request(endpoint,{revision,fecha_limite_pago:values.get('fecha_limite_pago'),
                   suscriptores:subscribers.map((_,i)=>Object.fromEntries(fields.map(([key])=>[key,values.get(key+i)])))});
                 revision=saved.revision;
-                await mount(root,renderShell,{canManagePassenger,actor});
+                await mount(root,renderShell,{canManagePassenger,canDecide,actor});
                 const current=root.querySelector('[data-group-feedback]');
                 if(current) current.textContent='Contrato actualizado.';
               } catch(error) { feedback.textContent=error.message; }
@@ -522,7 +524,7 @@
             <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
             <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
             <td>${esc(sellers[row.vendedor]||row.vendedor||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td>
-            <td>${row.cuentas?`<strong>${money(row.pendiente)}</strong><small>Pendiente · ${money(row.pagado)} cobrado</small>
+            <td>${row.pendiente===undefined?`${row.cuentas||0} ${row.cuentas===1?'cuenta vigente':'cuentas vigentes'}`:row.cuentas?`<strong>${money(row.pendiente)}</strong><small>Pendiente · ${money(row.pagado)} cobrado</small>
               ${BigInt(row.favor)>0n?`<small>${money(row.favor)} a favor</small>`:''}`:'Sin cuentas vigentes'}</td></tr>`);
           if (!show(`<section class="at-section"><h1>${params.get('seccion')==='liberados'?'Liberados por contrato':'Contratos grupales'}</h1>
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
@@ -575,7 +577,7 @@
           }
           estado.onchange=updateFields;
           refresh.onclick=()=>mount(root,renderShell,{
-            canManagePassenger,actor,reviewDraft:{id,estado:estado.value,nota:nota.value}
+            canManagePassenger,canDecide,actor,reviewDraft:{id,estado:estado.value,nota:nota.value}
           });
           form.onsubmit=async event=>{
             event.preventDefault();
@@ -588,7 +590,7 @@
                 familiaConfirmo:familiaConfirmo.checked,identidadConfirmada:identidadConfirmada?.checked||false,
                 planCondicionesVersion:plan?.version,planVersion:plan?.planVersion
               });
-              if(active()) await mount(root,renderShell,{canManagePassenger,actor});
+              if(active()) await mount(root,renderShell,{canManagePassenger,canDecide,actor});
             } catch(error) {
               if(!active()) return;
               message.textContent=error.message;
@@ -737,8 +739,8 @@
           await window.ElAngelAzulPortalAdmin.mount(content.querySelector('[data-at-portal-access]'),id);
         }
         if(tab==='seguimiento')await notes(content.querySelector('[data-at-notes]'),'pasajeros',id,active,actor);
-        if(tab==='bajas')await withdrawals(content.querySelector('[data-at-withdrawals]'),p,account,canManagePassenger,active);
-        if(tab==='refinanciaciones')await refinancing(content.querySelector('[data-at-refinancing]'),p,account,canManagePassenger,active);
+        if(tab==='bajas')await withdrawals(content.querySelector('[data-at-withdrawals]'),p,account,canDecide,active);
+        if(tab==='refinanciaciones')await refinancing(content.querySelector('[data-at-refinancing]'),p,account,canDecide,active);
 
       }else if(view==='alta'){
         const data=await request(API+'/contratos');

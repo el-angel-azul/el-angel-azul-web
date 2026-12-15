@@ -32,6 +32,7 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
   await require('../../lib/contract-registry').save({id:require('node:crypto').randomUUID(),revision:0,contratoId:null,
     numero:'999901',anio:2027,colegio:'Colegio Inventado',destino:'Destino Inventado',mes:9,mesTexto:'SEP',
     localidad:'Pueblo Ficticio',vendedor:'',observaciones:'',escaneado:false},'admin');
+  const {rows:[{id:contratoId}]}=await pool.query('select contrato_id as id from pasajeros where id=$1',[lucia.id]);
   const registry='/admin/atencion?vista=registro';
   const medicalTab='/admin/atencion?vista=pasajeros&id='+lucia.id+'&seccion=medica';
   const server=createAppServer();
@@ -121,6 +122,26 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await shot(office,'administracion-registro-de-contratos');
     console.log('ok | Administración agrega y edita el Registro, sin cambiar precios');
 
+    // Sin totales de plata por contrato: ni en el listado ni en la cuenta grupal.
+    await visit(office,'/admin/atencion?vista=cuenta-grupal');
+    await office.getByText('66727').first().waitFor();
+    assert.equal(await office.getByText(/cobrado/i).count(),0,'el listado no suma lo cobrado');
+    assert.equal(await office.getByText(/Pendiente ·/).count(),0);
+    await shot(office,'administracion-contratos-sin-totales');
+    await visit(office,'/admin/atencion?vista=cuenta-grupal&id='+contratoId);
+    await office.getByRole('heading',{name:/Cuenta grupal/}).waitFor();
+    await office.getByText('Cuentas confirmadas').waitFor();
+    for(const text of ['Total acordado','Cobrado','Saldo pendiente','Saldo a favor']) {
+      assert.equal(await office.getByText(text,{exact:true}).count(),0,text);
+    }
+    assert.equal(await office.getByRole('button',{name:/Exportar cuenta grupal/}).count(),0);
+    await shot(office,'administracion-cuenta-grupal-sin-totales');
+    for(const [route,shotName] of [['/admin/atencion?vista=mora','administracion-mora'],['/admin/atencion?vista=bajas','administracion-bajas'],['/admin/atencion?vista=refinanciaciones','administracion-refinanciaciones']]) {
+      await visit(office,route);
+      await shot(office,shotName);
+    }
+    console.log('ok | Administración no ve totales de plata en contratos, mora, bajas ni refinanciaciones');
+
     const cash=await open('agente2');
     await cash.goto(base+'/admin/');
     assert.deepEqual(await categories(cash),['buscar','contratos','inscripciones','caja','cobranza','precios','salidas','comercial','turismo']);
@@ -158,6 +179,9 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     await total.getByText('Activá un paquete en el catálogo antes de crear una reserva.').waitFor();
     assert.deepEqual(await openRegistry(total),[1,1]);
     await total.getByRole('group',{name:'Cargar precios'}).waitFor();
+    await visit(total,'/admin/atencion?vista=cuenta-grupal&id='+contratoId);
+    await total.getByText('Total acordado',{exact:true}).waitFor();
+    await total.getByRole('button',{name:/Exportar cuenta grupal/}).waitFor();
     await visit(total,'/admin/atencion?vista=pasajeros');
     await total.getByRole('link',{name:'Nueva ficha'}).filter({visible:true}).first().waitFor();
     await visit(total,'/admin/configuracion');

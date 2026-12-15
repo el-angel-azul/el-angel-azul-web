@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261211-registro"],
-          ["script", "assets/js/modules/attention.js?v=20261214-perfiles"]
+          ["script", "assets/js/modules/attention.js?v=20261215-perfiles-4"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -3211,7 +3211,7 @@
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261215-perfiles-3");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261215-perfiles-4");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -9652,7 +9652,7 @@ ${renderTutorReviewForm(tutor)}
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
-              }, { canManagePassenger: adminLike, verFichaMedica: session.role === "administracion", actor: session.user });
+              }, { canManagePassenger: adminLike, canDecide: adminLike || session.role === "administracion", verFichaMedica: session.role === "administracion", actor: session.user });
             } catch (error) {
               if (!isCurrent()) return;
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;

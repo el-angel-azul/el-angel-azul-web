@@ -36,8 +36,12 @@ Toca zona compartida:
   archivo.
 - `canAdminister(session)` (en `server.js`) deja a Administración hacer el
   trámite que antes era solo del Administrador.
-- Un solo permiso: ¿Administración registra cobros? Por defecto no
-  (`EAA_ADMINISTRACION_COBRA=1` lo habilita). Pregunta abierta al dueño.
+- Un solo permiso: ¿Administración registra cobros? No: solo Caja (confirmado
+  por el dueño el 15/12). Sigue apagado; `EAA_ADMINISTRACION_COBRA=1` lo habilitaría.
+- Administración decide liberados, bajas, refinanciaciones y observaciones de
+  mora (`canAdminister`); no ve totales de plata por contrato
+  (`withoutTotals` en `server.js`). Total puede gestionar cuentas de usuario
+  (`requireAdmin` en `lib/admin-users.js`).
 - `/api/admin/me` agrega `registraCobros`.
 - Administración ve la cuenta de un pasajero (`#/admin/caja?id=`) sin turno ni
   cobro: `student-cash.js` suma la opción `canCollect`.

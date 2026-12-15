@@ -14,7 +14,7 @@ export const permissionActions = [
   {id:'consultar-salidas',label:'Consultar salidas operativas',method:'GET',path:'/api/admin/academico/salidas',profiles:['admin','agencia','operaciones','total','tesoreria','administracion'],status:200},
   {id:'editar-logistica',label:'Guardar logística de una salida',method:'POST',path:'/api/admin/academico/contingentes/:id/logistica',profiles:['admin','operaciones','total','tesoreria'],status:400},
   {id:'autorizar-lista',label:'Confirmar la lista de una salida',method:'POST',path:'/api/admin/academico/contingentes/:id/lista',profiles:['admin','operaciones','total','tesoreria'],status:400},
-  {id:'decidir-refinanciacion',label:'Registrar la decisión de una refinanciación',method:'POST',path:'/api/admin/atencion/pasajeros/:id/refinanciaciones/:id/decision',profiles:['admin','total','tesoreria'],status:400},
+  {id:'decidir-refinanciacion',label:'Registrar la decisión de una refinanciación',method:'POST',path:'/api/admin/atencion/pasajeros/:id/refinanciaciones/:id/decision',profiles:['admin','total','tesoreria','administracion'],status:400},
   {id:'configurar-plan',label:'Configurar precio y condiciones de un plan',method:'POST',path:'/api/admin/finanzas/planes/:id',profiles:['admin','total','tesoreria'],status:404},
   {id:'confirmar-cuenta',label:'Confirmar la cuenta de un pasajero',method:'POST',path:'/api/admin/finanzas/pasajeros/:id/confirmar',profiles:['admin','total','tesoreria'],status:404},
   {id:'imputar',label:'Imputar un pago a cuotas',method:'POST',path:'/api/admin/finanzas/imputaciones',profiles:['admin','caja','total','tesoreria'],status:400},

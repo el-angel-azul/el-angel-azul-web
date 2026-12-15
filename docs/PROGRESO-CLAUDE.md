@@ -42,7 +42,10 @@ integración. Los detalles de la reconciliación están en el
   `scripts/admin-permission-actions.test.js`,
   `scripts/admin-navigation.test.js` y el recorrido en Chrome
   `scripts/e2e/puestos.e2e.js`, con datos ficticios.
-- **Pendiente:** respuesta del dueño sobre cobros de Administración;
+- **15/12, respuestas del dueño:** cobros solo de Caja; Total gestiona cuentas;
+  Administración decide liberados, bajas, refinanciaciones y rehabilita, y no
+  ve totales de plata (auditados Atención, mora y tablero).
+- **Pendiente:**
   integrar la reincorporación con `canRecord` ajustado (ver
   `docs/ESTRUCTURA-PANEL.md`); ocultar los totales de la pantalla de Caja si
   se habilita cobrar a Administración; revisar si Atención, mora y el tablero
