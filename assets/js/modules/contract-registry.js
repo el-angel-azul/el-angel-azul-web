@@ -34,11 +34,11 @@ export async function mountContractRegistry(content, {params, request, show, tab
       <td>${esc(row.destino) || '—'}<small>${esc(MONTHS[row.mes - 1] || row.mesTexto)}</small></td>
       <td>${row.vigente ? money(row.vigente.centavos) : '—'}</td>
       <td>${money(row.precios?.contadoCentavos) || '—'}<small>${row.precios?.contadoHasta ? 'Hasta ' + day(row.precios.contadoHasta) : ''}</small></td>
-      <td><div class="at-actions"><button type="button" class="at-button at-secondary" data-edit="${index}" aria-label="Editar ${esc(row.numero)} ${esc(row.colegio)}">Editar</button>
+      <td><div class="at-actions">${data.puedeEditar ? `<button type="button" class="at-button at-secondary" data-edit="${index}" aria-label="Editar ${esc(row.numero)} ${esc(row.colegio)}">Editar</button>` : ''}
         <button type="button" class="at-button at-secondary" data-prices="${index}" aria-label="Precios de ${esc(row.numero)} ${esc(row.colegio)}">Precios</button></div></td></tr>`);
     const years = ['', ...new Set([...(filters.anio ? [Number(filters.anio)] : []), ...data.anios])];
     if (!show(`<div data-registry><div class="at-page-head"><div><h1>Registro de contratos</h1></div>
-        <div class="at-actions"><button type="button" class="at-button at-secondary" data-export>Exportar CSV</button><button type="button" class="at-button admin-action-primary" data-new>Agregar fila</button></div></div>
+        <div class="at-actions"><button type="button" class="at-button at-secondary" data-export>Exportar CSV</button>${data.puedeEditar ? '<button type="button" class="at-button admin-action-primary" data-new>Agregar fila</button>' : ''}</div></div>
       <form class="at-search" data-registry-search><label>Buscar<input type="search" name="q" maxlength="100" placeholder="Número, colegio, destino, localidad o vendedor" value="${esc(filters.q)}"></label>
         <label>Año de viaje<select name="anio">${years.map(year => `<option value="${year}" ${String(year) === filters.anio ? 'selected' : ''}>${year || 'Todos'}</option>`).join('')}</select></label>
         <button type="submit" class="at-button admin-filter-button">Buscar</button></form>
@@ -129,7 +129,7 @@ export async function mountContractRegistry(content, {params, request, show, tab
         <td>${item.tramos.map(tramo => `Desde ${day(tramo.desde)}: ${money(tramo.centavos)}`).join('<br>') || '—'}</td>
         <td>${esc(item.actor)}<small>${new Date(item.creadoEn).toLocaleDateString('es-AR', {timeZone: 'America/Argentina/Cordoba'})}</small></td></tr>`)) : '<p>Todavía no hay precios cargados.</p>';
       if (!data.puedeEditarPrecios) {
-        open(`<section class="at-section"><h2>${title}</h2>${past}<p>Solo Administración puede cambiar precios.</p><button type="button" class="at-button at-secondary" data-cancel>Cerrar</button></section>`, trigger);
+        open(`<section class="at-section"><h2>${title}</h2>${past}<p>Solo el Administrador puede cambiar precios.</p><button type="button" class="at-button at-secondary" data-cancel>Cerrar</button></section>`, trigger);
         return;
       }
       open(`<section class="at-section"><h2>${title}</h2>${past}
@@ -152,7 +152,7 @@ export async function mountContractRegistry(content, {params, request, show, tab
         });
       }, 'Precios guardados.');
     }
-    find('[data-new]').onclick = event => editRow({id: null, revision: 0, contratoId: null, anio: Number(filters.anio) || null}, event.currentTarget);
+    if (data.puedeEditar) find('[data-new]').onclick = event => editRow({id: null, revision: 0, contratoId: null, anio: Number(filters.anio) || null}, event.currentTarget);
     for (const button of content.querySelectorAll('[data-edit]')) button.onclick = () => editRow(data.rows[button.dataset.edit], button);
     for (const button of content.querySelectorAll('[data-prices]')) button.onclick = () => editPrices(data.rows[button.dataset.prices], button);
   }

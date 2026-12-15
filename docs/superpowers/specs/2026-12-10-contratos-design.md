@@ -268,12 +268,14 @@ igual fecha con montos distintos.
 Entre paréntesis, lo que haríamos si no hay otra indicación.
 
 1. ¿Quién puede reincorporar? **Respondida (10/12/2026): Atención y
-   Administrador**, con motivo y auditoría.
+   Administrador**, con motivo y auditoría. El 15/12/2026 el dueño confirmó que
+   los perfiles Administración, Caja y Total también graban.
 2. ¿Cuándo se rehabilita y cuándo se reincorpora? ¿Hay un plazo o una cantidad
    de cuotas impagas a partir de la cual se pierde el precio? (Lo decide quien
    graba, con motivo.)
 3. De lo ya pagado, ¿se descuenta alguna retención o recargo antes de tomarlo
-   como «pagos anteriores»? (Se toma todo lo cobrado, menos devoluciones.)
+   como «pagos anteriores»? **Respondida (15/12/2026): se toma todo lo pagado,
+   sin descontar seña ni retención.**
 4. Si por la baja ya se devolvió plata o se retuvo la seña, ¿cómo cuenta eso
    al volver? (Lo devuelto se resta; la retención, a definir.)
 5. ¿El «monto vigente» es el tramo de incorporación del día? ¿Cambia según la

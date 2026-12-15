@@ -7,19 +7,21 @@ en el navegador; en pantallas pequeñas empieza plegado.
 
 | Entrada | Abre | Perfiles |
 |---|---|---|
-| Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Atención, Atención y Turismo, Agencia |
-| Contratos | Atención → Cuenta grupal (Agencia: Contratos) y Registro de contratos (no Agencia) | Administrador, Atención, Atención y Turismo, Agencia |
-| Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Atención, Atención y Turismo, Agencia |
-| Caja | Caja | Administrador, Agencia, Caja |
-| Cobranza y mora | Morosidad y Cartera | Administrador |
-| Precios y colegios | Colegios y Productos estudiantiles | Administrador |
-| Salidas | Operaciones | Administrador, Operaciones |
-| Comercial | Oportunidades | Vendedor |
-| Turismo | Pestañas Cobrar, Reservas y Paquetes | Administrador, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
-| Configuración | Pestañas de Configuración | Administrador |
+| Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
+| Contratos | Atención → Cuenta grupal (Agencia: Contratos; Administración suma Cargar contratos) y Registro de contratos (no Agencia) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
+| Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
+| Caja | Caja | Administrador, Total, Caja (perfil de puesto), Agencia, Caja (perfil anterior); Administración solo si se le habilita registrar cobros |
+| Cobranza y mora | Morosidad (Administración) y Cartera | Administrador, Total, Caja (perfil de puesto): ambas; Administración: solo Morosidad |
+| Precios y colegios | Colegios y Productos estudiantiles | Administrador, Total, Caja (perfil de puesto) |
+| Salidas | Operaciones | Administrador, Total, Caja (perfil de puesto), Operaciones |
+| Comercial | Oportunidades | Total, Caja (perfil de puesto), Administración, Vendedor |
+| Turismo | Cobrar, Reservas y Paquetes (Administración: Reservas y consultas) | Administrador, Total, Caja (perfil de puesto), Administración, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
+| Configuración | Pestañas de Configuración | Administrador, Total |
+| Actividad | Auditoría, con filtro por usuario | Total |
 
-El registro de contratos (Atención, Atención y Turismo y Administrador)
-lista los números por año, con precios por fecha que solo cambia el
+El registro de contratos lista los números por año, con precios por fecha.
+Atención, Atención y Turismo, Administración, Caja, Total y el Administrador
+agregan y editan filas. Los precios los cambian Caja, Total y el
 Administrador.
 
 `#/admin` lleva al inicio del perfil. El resumen anterior sigue en
@@ -28,20 +30,74 @@ Administrador.
 El encabezado incluye **Buscar en el panel**. En las pantallas de Turismo
 busca registros de turismo; en el resto, estudiantiles.
 
-## Puestos confirmados y perfiles disponibles
+## Perfiles de puesto
 
-El dueño confirmó cuatro puestos el 13/12/2026. El menú reutiliza los
-perfiles que existen; ningún permiso del servidor cambió.
+Rediseño del 15/12/2026, a pedido del dueño: tres perfiles, sin perfiles de
+vendedor ni de solo lectura. Regla: no se sacan funciones por puesto, porque
+eso traba al equipo; solo se restringe lo de la plata. Se asignan desde
+Configuración → Usuarios y requieren la migración 0084. Los nombres son
+provisorios: cambian en un solo lugar por pantalla (los rótulos de
+`assets/js/modules/admin-users.js` y de `assets/js/app.js`). Los
+identificadores guardados son `total`, `tesoreria` (el perfil «Caja», con
+otro nombre interno para no confundirlo con el perfil anterior `caja`, que
+solo cobra) y `administracion`.
 
-| Puesto | Qué hace | Perfil hoy | Qué falta (no programado) |
-|---|---|---|---|
-| Dueño | Todo | Administrador | Nada |
-| Oficina (varios) | Busca, vende, cobra, imprime chequera e inscribe | Ninguno alcanza. Agencia tiene el menú de oficina y cobra; Atención inscribe e imprime chequera | Un perfil que sume Caja y Atención (permisos del servidor) |
-| Administración | Revisa pagos, ingresos, egresos y Caja; prepara información para el contador. No vende ni carga | No hay uno de solo lectura. Caja permite cargar; la Cartera es del Administrador | Perfil nuevo de solo lectura con las exportaciones |
-| Supervisión | Mira todo y la actividad de cada empleado. No carga nada | No hay uno de solo lectura. Auditoría es del Administrador y muestra usuario y fecha | Perfil nuevo de solo lectura y filtro por usuario en Auditoría |
+| Perfil | Puede | No puede |
+|---|---|---|
+| Total | Ver y hacer todo, incluida la plata (Caja, cobros, egresos, cartera, planes), cargar contratos y alumnos, cambiar precios del registro, Configuración, importaciones y la ficha médica. Crea y administra las cuentas de usuario. Es el único que supervisa lo que hace el resto (Actividad: auditoría con filtro por usuario) | Nada |
+| Caja | La plata: abrir y cerrar turno, cobrar, anular, imputar, rehabilitar, egresos, devoluciones, conciliar transferencias, comprobantes, transferencias y la información para el contador. Además toda la administración (aunque en la práctica no carga), incluidos los precios del registro | Configuración, cuentas de usuario, auditoría, importaciones y cambiar la regla de mora de un contrato (son de Total) |
+| Administración | Todo el trámite, sin límites por rol de venta: buscar por DNI, número de cliente o de contrato; inscribir; cargar contratos y alumnos; vender turismo estudiantil y tradicional; reincorporar; decidir liberados, bajas y refinanciaciones; anular cobros y rehabilitar; imprimir chequera, fichas, contratos firmados y ficha operativa; ver e imprimir la ficha médica; usar el Registro de contratos (agregar y editar); ver la cuenta y las cuotas de cada pasajero | La plata: pantalla de Caja, pagos, cartera, ingresos, egresos, saldos de caja ni lo cobrado por contrato; registrar cobros (solo Caja, confirmado por el dueño el 15/12/2026); imputar pagos; cambiar precios del registro, productos, planes ni la regla de mora; modificar la ficha médica; Configuración, cuentas de usuario, auditoría |
 
-Mientras no existan los perfiles de solo lectura, ver todo exige el
-Administrador, que también puede modificar.
+Los cobros los registra solo Caja (el dueño lo confirmó el 15/12/2026).
+Si alguna vez cambia, está detrás de un solo permiso, `administracionRegistraCobros` en
+`lib/admin-access.js`, con valor por defecto «deriva» (no cobra). Para
+habilitarlo basta definir `EAA_ADMINISTRACION_COBRA=1` en el servidor: entonces
+Administración cobra, imputa y abre Caja con las reglas de Caja (turno
+abierto incluido) y aparece la entrada Caja. Con el permiso, la pantalla de
+Caja muestra también los totales del turno; ocultarlos no está hecho.
+`/api/admin/me` informa el permiso (`registraCobros`) para que el menú lo
+refleje.
+
+El servidor decide: `lib/admin-access.js` traduce cada pedido de estos
+perfiles al rol que ya cubre la tarea (Total y Caja, al Administrador; las
+escrituras de plata, al rol Caja; Administración, al de Atención, Agencia o
+Administrador según la ruta). Los perfiles anteriores no cambiaron. En
+`server.js`, `canAdminister(session)` deja a Administración registrar
+adendas y contratos firmados, editar el contrato grupal, rechazar una ficha
+y descargar la ficha operativa; lo que mueve plata sigue pidiendo el rol de
+administrador.
+
+**Totales de plata.** Administración ve la cuenta y las cuotas de cada
+pasajero, pero no los totales: el servidor saca `total`, `pagado`,
+`pendiente`, `favor`, `sin_imputar` y los de bajas del listado de contratos
+y de la cuenta grupal, y rechaza exportarla, el detalle y la simulación de
+segundo vencimiento del grupo. Revisado el 15/12/2026: Inicio, mora, bajas y
+refinanciaciones solo traen datos por pasajero o conteos; el tablero
+estudiantil, Caja, pagos y cartera están cerrados; las hojas de
+`/api/google-sheets` no suman plata. Un total nuevo en una ruta de Atención
+debe sumarse a esa lista.
+
+Administración no tiene pantalla de Caja, pero sí abre la cuenta de un
+pasajero (`#/admin/caja?id=…`) para ver cuotas y pagos, anular un cobro y
+rehabilitar. Esa vista no abre turno ni ofrece cobrar.
+
+La ficha médica la ven e imprimen todos los perfiles de puesto; no la
+modifica Administración.
+
+**Reincorporación** (rama `fran/reincorporacion`, sin integrar): graban
+Administración, Caja y Total. Cuando se integre, `canRecord` de
+`lib/student-reincorporation.js` debe dejar de exigir `!session.perfil`, que
+hoy bloquea a los perfiles de puesto. Con ese cambio, Administración llega
+como rol `atencion`, y Caja y Total como `admin`, que ya están en su lista.
+`scripts/admin-perfiles-puesto.test.js` prueba que la traducción deja pasar
+esas rutas.
+
+La actividad sale de `eventos_administrativos`, que guarda usuario y fecha
+de cada escritura registrada. Las consultas y búsquedas no quedan
+registradas, salvo las exportaciones y los ingresos al panel.
+
+Para probar en local: `npm run dev -- --perfil=administracion --nucleo`
+(también `tesoreria` y `total`).
 
 ## Fuera del menú
 
@@ -63,9 +119,8 @@ Ninguna pantalla se borró. Lo que no tiene entrada propia se alcanza así:
   reglas (incluye la fecha permitida de los cobros), plantillas,
   automatizaciones e integraciones.
 
-Pendiente, con preguntas abiertas al dueño: perfil «Oficina», cobro en un
-paso y ficha única del cliente. Hasta entonces los permisos no cambian:
-Atención no tiene Caja y Agencia no tiene Atención.
+Pendiente, con preguntas abiertas al dueño: cobro en un paso y ficha única
+del cliente.
 
 ## Destinos existentes
 
@@ -152,6 +207,7 @@ Las rutas anteriores del panel siguen habilitadas.
 | Atención | Revisión de inscripciones, alta presencial, consulta de cuenta y seguimiento, solicitudes de baja y refinanciación | Los cobros se gestionan en Caja y las decisiones financieras se confirman con Administrador |
 | Caja | Apertura, cobros y anulaciones, imputación, comprobantes y conciliación, egresos, cierre y rehabilitación cuando corresponde | Cartera administrativa y las demás áreas quedan fuera de su sesión |
 | Vendedor | Cartera comercial propia, oportunidades, reuniones, propuestas y reportes de su cartera | La asignación de vendedores y las demás áreas quedan fuera de su sesión |
+| Total, Caja y Administración | Ver «Perfiles de puesto» | Ver «Perfiles de puesto» |
 | Operaciones | Salidas, control, logística y archivos operativos | Puede consultar el estado de habilitación. El control omite montos y las rutas financieras están restringidas |
 | Agencia | Perfil general anterior para operación del panel. Consulta salidas y puede operar Caja | Configuración, Cartera, Comercial y Atención especializada requieren sus perfiles. La eliminación queda reservada a Administrador |
 

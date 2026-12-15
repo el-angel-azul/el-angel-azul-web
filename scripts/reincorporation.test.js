@@ -40,11 +40,14 @@ test('la propuesta admite cantidad, segundo vencimiento y recargo a mano, y tope
   assert.throws(()=>reincorporation.proposeSchedule({saldo:30000n,hoy:'2027-02-10',viaje:null,segundoDia:15,recargoCentavos:100n}),/posterior/);
 });
 
-test('graban Administrador y Atención; Caja, Agencia y los perfiles de puesto no',()=>{
+test('graban Administrador, Atención y los perfiles Total, Caja y Administración; los demás no',()=>{
   for(const role of ['admin','atencion','atencion_turismo']) assert.equal(reincorporation.canRecord({role}),true,role);
   for(const role of ['caja','agencia','vendedor','operaciones',undefined]) assert.equal(reincorporation.canRecord({role}),false,String(role));
-  // PR 137: un perfil de puesto llega con el rol traducido y el propio en «perfil».
-  for(const perfil of ['oficina','administracion','supervision']) assert.equal(reincorporation.canRecord({role:'atencion',perfil}),false,perfil);
+  // Un perfil de puesto llega con el rol traducido y el propio en «perfil».
+  for(const session of [{role:'admin',perfil:'total'},{role:'admin',perfil:'tesoreria'},{role:'atencion',perfil:'administracion'}]) {
+    assert.equal(reincorporation.canRecord(session),true,session.perfil);
+  }
+  assert.equal(reincorporation.canRecord({role:'agencia',perfil:'administracion'}),false,'solo con el rol que le toca a la pantalla');
 });
 
 test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y respeta permisos',async()=>{
@@ -206,4 +209,49 @@ test('reincorporar a quien está en mora deja la chequera nueva al día, sin reh
     assert.equal(event.detalle.mora_anterior,'suspendido');
     assert.equal((await pool.query('select count(*)::int as n from rehabilitaciones_viaje where pasajero_id=$1',[id])).rows[0].n,0);
   } finally { await pool.end?.(); }
+});
+
+test('los perfiles Total, Caja y Administración graban desde su sesión real',async()=>{
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  const server=createAppServer();
+  try {
+    await seedStudentDemo(pool);
+    const {rows:[contract]}=await pool.query('select contrato_id as id,pasajero_id from cuentas_pasajeros limit 1');
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const base='http://127.0.0.1:'+server.address().port;
+    const send=(path,cookie,body)=>fetch(base+path,{method:body?'POST':'GET',headers:{Origin:base,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},
+      ...(body?{body:JSON.stringify(body)}:{})});
+    const login=async(username,password)=>(await send('/api/admin/login',null,{username,password})).headers.get('set-cookie').split(';')[0];
+    const admin=await login('admin',process.env.EAA_ADMIN_PASSWORD);
+    const assign=async(username,perfil)=>{
+      const {cuentas}=await (await send('/api/admin/usuarios',admin)).json();
+      const row=cuentas.find(account=>account.usuario===username);
+      assert.equal((await send('/api/admin/usuarios/'+username,admin,{nombre:row.nombre,activo:true,version:row.version,perfil})).status,200,perfil);
+      return login(username,process.env['EAA_'+username.toUpperCase()+'_PASSWORD']);
+    };
+    const profiles={total:await assign('agente1','total'),tesoreria:await assign('agente2','tesoreria'),administracion:await assign('agente3','administracion')};
+    const path='/api/admin/atencion/pasajeros/'+contract.pasajero_id;
+    const results={};
+    for(const [perfil,cookie] of Object.entries(profiles)) {
+      const read=await (await send(path+'/reincorporaciones',cookie)).json();
+      assert.equal(read.puedeGrabar,true,perfil);
+      const simulation=await send(path+'/reincorporaciones/simulacion?monto=9000000&cuotas=2',cookie);
+      assert.equal(simulation.status,200,perfil);
+      results[perfil]=await simulation.json();
+    }
+    // Administración ve la cuenta del pasajero (precio, pagado, cuotas) y graba, con su nombre en la auditoría.
+    assert.equal((await send(path,profiles.administracion)).status,200);
+    const quotas=results.administracion.cuotas.map(row=>({vencimiento:row.vencimiento,monto:String(Number(row.monto_centavos)/100)}));
+    const record=await send(path+'/reincorporaciones',profiles.administracion,{id:randomUUID(),motivo:'La familia vuelve a pagar',confirmada:true,
+      monto:'9000000',huella:results.administracion.huella,cuotas:quotas});
+    assert.equal(record.status,201,await record.clone().text());
+    const {rows:[event]}=await pool.query("select actor_username from eventos_administrativos where entidad='reincorporacion'");
+    assert.equal(event.actor_username,'agente3');
+    // Grabar no le abre los totales de plata: la cartera sigue cerrada para Administración.
+    assert.equal((await send('/api/admin/finanzas/cartera',profiles.administracion)).status,403);
+  } finally {
+    await new Promise(resolve=>server.close(resolve));
+    await pool.end?.();
+  }
 });
