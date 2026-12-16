@@ -24,3 +24,29 @@ integración. Los detalles de la reconciliación están en el
 - **Pendiente:** confirmar en la oficina que la fecha de cada tramo es «desde»;
   carga real del Excel (hoy el importador no graba);
   serie por temporada y reincorporación.
+
+## Perfiles de puesto: rediseño a tres perfiles (15/12/2026)
+
+- **Rama y PR:** `fran/menu-simple`, PR 137 en borrador. Sin mergear ni
+  aplicar la 0084.
+- **Hecho:** Total, Caja (identificador `tesoreria`) y Administración
+  reemplazan a Oficina, Administración y Supervisión. Menú, traducción de
+  permisos en el servidor, búsqueda, pantalla de Usuarios y tabla de
+  acciones por perfil. La 0084 se reescribió con el mismo número (no estaba
+  aplicada en ninguna base). Un único permiso decide si Administración
+  registra cobros (por defecto no).
+- **Archivos compartidos:** `server.js`, `lib/admin-access.js`,
+  `lib/admin-users.js`, `lib/admin-audit.js`, `assets/js/app.js` y
+  `assets/js/modules/student-cash.js`.
+- **Prueba:** `scripts/admin-perfiles-puesto.test.js`,
+  `scripts/admin-permission-actions.test.js`,
+  `scripts/admin-navigation.test.js` y el recorrido en Chrome
+  `scripts/e2e/puestos.e2e.js`, con datos ficticios.
+- **15/12, respuestas del dueño:** cobros solo de Caja; Total gestiona cuentas;
+  Administración decide liberados, bajas, refinanciaciones y rehabilita, y no
+  ve totales de plata (auditados Atención, mora y tablero).
+- **Pendiente:**
+  integrar la reincorporación con `canRecord` ajustado (ver
+  `docs/ESTRUCTURA-PANEL.md`); ocultar los totales de la pantalla de Caja si
+  se habilita cobrar a Administración; revisar si Atención, mora y el tablero
+  muestran totales que Administración no debería ver.

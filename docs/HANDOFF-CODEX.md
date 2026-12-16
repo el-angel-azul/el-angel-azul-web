@@ -16,7 +16,63 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 | Agustín (Codex) | `agustin/correo-automatico` | Activación segura del correo de fichas | lib/email.js, PDF estable para reintentos, consulta de recuperación, pruebas y docs. Sin activar claves ni enviar correos todavía | 28/11 |
 | Agustín (Codex) | `agustin/nucleo-estudiantil` | Cuenta grupal, segundo vencimiento, chequera y proyección en Mi viaje | [Seguimiento estudiantil](PROGRESO.md) | 02/12 |
 | Claude Code (Contratos) | `fran/contratos-registro-api` y dos ramas encima (panel e importador) | Registro maestro de contratos y precios por fecha: API, panel e importador en simulación. Detalle en `docs/PROGRESO-CLAUDE.md`. PR 131, 132 y 133 hacia `main`; 0083 ya aplicada en la base oficial | Migración 0083, `lib/contract-registry.js`, `server.js` (rutas de Atención, zona de Codex), `lib/admin-audit.js` | 10/12 |
-| Claude Code | `fran/menu-simple` | Menú corto por puesto (etapa 1.1 de la simplificación), solo local: sin push ni PR. Pendiente de OK: actualizar la sección «Menú administrativo» de `AGENTS.md` | `assets/js/modules/admin-navigation.js`, `assets/js/app.js`, `assets/css/admin-workspace.css`, HTML (versiones), `docs/ESTRUCTURA-PANEL.md`, pruebas del menú | 13/12 |
+| Claude Code | `fran/menu-simple` | Perfiles Total, Caja y Administración (rediseño del 15/12): PR 137 en borrador, sin mergear ni aplicar 0084. Ver «Perfiles de puesto» abajo antes de mergear | `server.js`, `lib/admin-access.js`, `lib/admin-users.js`, `lib/admin-audit.js`, `supabase/migrations/0084_perfiles_de_puesto.sql` (reservada, sin aplicar), `docs/COTEJO-ESQUEMA-0052-0077.sql`, `assets/`, `scripts/` | 14/12 |
+
+## Perfiles de puesto — rediseño del 15/12/2026 (leer antes de mergear)
+
+Rama `fran/menu-simple`, PR en borrador. El dueño cambió el diseño: tres
+perfiles (Total, Caja y Administración; nombres provisorios) que reemplazan a
+Oficina, Administración y Supervisión. Regla: solo se restringe la plata.
+Toca zona compartida:
+
+- `server.js`: después de las listas por rol, `adminAccess.access(...)` puede
+  atender un pedido con otro rol (`req.actingRole`). `currentAdminSession`
+  devuelve entonces `role` traducido y `perfil` real. Una guarda nueva que
+  mire `session.role` vale también para estos perfiles; si tiene que
+  excluirlos, mirá `session.perfil`. Total y Caja llegan como `admin`:
+  una ruta nueva les queda abierta salvo que figure en las listas de
+  `lib/admin-access.js`. Administración llega como `atencion`, `agencia` o
+  `admin` según la ruta, y las rutas de plata están en la lista negra de ese
+  archivo.
+- `canAdminister(session)` (en `server.js`) deja a Administración hacer el
+  trámite que antes era solo del Administrador.
+- Un solo permiso: ¿Administración registra cobros? No: solo Caja (confirmado
+  por el dueño el 15/12). Sigue apagado; `EAA_ADMINISTRACION_COBRA=1` lo habilitaría.
+- Administración decide liberados, bajas, refinanciaciones y observaciones de
+  mora (`canAdminister`); no ve totales de plata por contrato
+  (`withoutTotals` en `server.js`). Total puede gestionar cuentas de usuario
+  (`requireAdmin` en `lib/admin-users.js`).
+- `/api/admin/me` agrega `registraCobros`.
+- Administración ve la cuenta de un pasajero (`#/admin/caja?id=`) sin turno ni
+  cobro: `student-cash.js` suma la opción `canCollect`.
+- Ficha médica: Administración consulta y no modifica. `attention.js` usa
+  `verFichaMedica`; `medical-record.js`, `soloLectura`.
+- Registro de contratos: el `GET` devuelve `puedeEditar` según el perfil y
+  `puedeEditarPrecios` solo para roles de administrador (Caja y Total
+  incluidos).
+- Cuenta comercial: los tres perfiles entran en la lista de vendedores.
+- `lib/admin-audit.js`: filtro `usuario`.
+- Migración 0084 (reescrita, sin aplicar en ninguna base): amplía dos
+  restricciones de `admin_usuarios` con `total`, `tesoreria` y
+  `administracion`; no toca cuentas. Las firmas de esas restricciones en
+  `docs/COTEJO-ESQUEMA-0052-0077.sql` se actualizaron.
+- Reincorporación (`fran/reincorporacion`, sin integrar): cuando se integre,
+  `canRecord` debe dejar de exigir `!session.perfil`. Detalle en
+  `docs/ESTRUCTURA-PANEL.md`. Esa rama usa el número 0085, así que
+  opcionales pasa a 0086.
+
+Orden para publicar (cada paso de base o de `main` necesita OK del dueño). La
+0083 del registro de contratos ya está en `main` y aplicada.
+
+1. Avisar a quien usa Codex de los cambios de arriba.
+2. Aplicar la 0084 de perfiles en Supabase.
+3. Sacar el borrador y mergear el PR (Hostinger publica `main` solo).
+4. Crear los usuarios en Configuración → Usuarios, con su clave cargada como
+   variable en Hostinger.
+
+Los perfiles no esperan a opcionales (decisión del dueño, 14/12/2026).
+
+Detalle de permisos en `docs/ESTRUCTURA-PANEL.md`.
 
 ## Estado actual de la propuesta — 28/11/2026
 
