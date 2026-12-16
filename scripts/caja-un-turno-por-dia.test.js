@@ -42,7 +42,7 @@ test('Caja: un turno abierto desde ayer bloquea hasta cerrarse; después se abre
       values($1,now()-interval '1 day','agente4','{"ARS":"1000"}')`,[forgotten]);
     const today=randomUUID();
     await assert.rejects(cashRegister.open({id:today,inicial:{ARS:'0'}},'agente4'),error=>error.statusCode===409);
-    await cashRegister.close({sesionId:forgotten,contado:{ARS:'10.00'}},'manito');
+    await cashRegister.close({sesionId:forgotten,contado:{ARS:'10.00'}},'admin_cinco');
     assert.equal((await cashRegister.open({id:today,inicial:{ARS:'0'}},'agente4')).id,today);
   } finally {
     await pool.end?.();

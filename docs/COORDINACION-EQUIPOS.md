@@ -819,9 +819,9 @@ Se editarán admin-users, Comercial, filtros de Atención y sus interfaces/prueb
 En server.js: configuración de cuentas, permisos del perfil combinado y retiro
 seguro de admin; se conservan el handler, login, bloqueo y staticFile de Franco.
 El menú/app.js solo se ajustan para ese perfil y la carga del catálogo.
-No se edita lib/db.js, pruebas históricas ni Caja de Hugo.
-Decisión confirmada: Mano=Manito, Denise=Sergio Denis; Maca/Maira Atención,
-Juliana/Sergio Atención y Turismo. Admin será reemplazada, sin borrarla ni
+No se edita lib/db.js, pruebas históricas ni la caja de la dirección.
+Decisión confirmada: dos puestos en Atención y dos en
+Atención y Turismo. Admin será reemplazada, sin borrarla ni
 deshabilitarla hasta comprobar otro administrador nominal habilitado.
 Solo código y pruebas ficticias locales; sin Supabase, Hostinger ni main.
 
