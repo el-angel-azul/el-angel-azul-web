@@ -10,8 +10,8 @@ integración. Los detalles de la reconciliación están en el
 
 ## Contratos: reincorporación al precio vigente (14/12/2026)
 
-- **Rama:** `fran/reincorporacion`, en PR borrador (16/12). Sin mergear y sin
-  aplicar la 0085 en la base oficial.
+- **Publicado en `main` con el PR 139** (16/12): rama `fran/reincorporacion`.
+  0085 aplicada en la base oficial antes del merge.
 - **Hecho:** migración 0085, `lib/student-reincorporation.js` y la solapa
   «Reincorporación» de la ficha del pasajero en Atención. La deuda es el precio
   vigente menos lo pagado, en cuotas nuevas. Se simula y después se confirma,
@@ -25,6 +25,10 @@ integración. Los detalles de la reconciliación están en el
 - **15/12, respuestas del dueño:** graban Total, Caja y Administración (más
   Administrador y Atención); se toma todo lo pagado, sin descontar seña ni
   retención.
+- **16/12, respuestas del dueño:** quien debe elige libremente entre ponerse al
+  día y reincorporarse; el precio no cambia por cantidad de cuotas; un viaje
+  «septiembre u octubre» toma el primer mes; a un liberado se lo puede
+  reincorporar. Sin cambios de código.
 - **Dependencia:** el PR 137 (perfiles, migración 0084) ya está en `main`.
 - **Pendiente:** reincorporar tras una baja ejecutada; contarlas en el informe
   de cartera; mostrar la solicitud en el historial de Mi viaje; respuestas 2, 3,
@@ -68,7 +72,6 @@ integración. Los detalles de la reconciliación están en el
   Administración decide liberados, bajas, refinanciaciones y rehabilita, y no
   ve totales de plata (auditados Atención, mora y tablero).
 - **Pendiente:**
-  integrar la reincorporación (en PR borrador desde el 16/12);
   ocultar los totales de la pantalla de Caja si
   se habilita cobrar a Administración; revisar si Atención, mora y el tablero
   muestran totales que Administración no debería ver.
