@@ -125,23 +125,18 @@ node --env-file=.env scripts/db-check.js
 
 Cada persona usa su propia cuenta. Los perfiles confirmados el 08/12/2026 son:
 
-| Usuario | Nombre | Perfil |
+| Puesto | Cuentas | Perfil |
 |---|---|---|
-| hugo | Hugo Sanchez | Administrador |
-| elena | Elena Ojeda | Administrador |
-| fernando | Fernando Lacuanza | Administrador |
-| guille | Guille Gilbert | Administrador |
-| manito | Manito (apellido pendiente) | Administrador |
-| maira | Maira Cubilla | Atención |
-| maca | Maca Viesca | Atención |
-| juliana | Juliana Gargano | Atención y Turismo |
-| sergio | Sergio Denis | Atención y Turismo |
+| Dirección y administración | 5 | Administrador |
+| Atención | 2 | Atención |
+| Atención y Turismo | 2 | Atención y Turismo |
 
-Mano y Manito son la misma persona; Denise corresponde a Sergio Denis.
+El repositorio es público: acá no van nombres ni usuarios del personal. Cada cuenta se ve en
+Configuración → Usuarios.
 Los administradores tienen el mismo rango de acceso total. Atención y Turismo
 combina la atención estudiantil con catálogo, consultas, reservas y proveedores;
 no habilita Caja, Configuración ni la eliminación de registros.
-No se implementa la Caja de Hugo, pendiente de sus planillas.
+No se implementa la caja propia de la dirección, pendiente de sus planillas.
 
 **Alta:** un administrador entra a Configuración → Usuarios → Nueva cuenta,
 indica usuario permanente, nombre y perfil. La clave se carga exclusivamente

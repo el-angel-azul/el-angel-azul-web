@@ -251,13 +251,13 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
     assert.deepEqual((await (await context.request.get(rosterUrl)).json()).rows,[]);
     assert.equal((await context.request.post(directory,{headers:{Origin:base},data:{...reservation,paquete_id:pack.id,
       version:(await (await context.request.get(directory+'?estado=pendiente')).json()).rows[0].version,
-      estado:'confirmada',pasajeros:['Elena Pasajera Ficticia']}})).status(),200);
+      estado:'confirmada',pasajeros:['Otra Pasajera Ficticia']}})).status(),200);
     await page.goto(base+'/admin/#/admin/turismo?vista=pasajeros');
     const manifest=page.locator('[data-business-directory]');
     await manifest.getByRole('heading',{name:'Pasajeros',exact:true}).waitFor();
-    await manifest.getByText('Elena Pasajera Ficticia',{exact:true}).waitFor();
+    await manifest.getByText('Otra Pasajera Ficticia',{exact:true}).waitFor();
     assert.equal(await manifest.getByText('Ana Pasajera Ficticia',{exact:true}).count(),0);
-    assert.equal(await manifest.getByRole('row').filter({hasText:'Elena Pasajera Ficticia'}).getByText('Prueba',{exact:true}).count(),1);
+    assert.equal(await manifest.getByRole('row').filter({hasText:'Otra Pasajera Ficticia'}).getByText('Prueba',{exact:true}).count(),1);
     console.log('ok | El listado nominal distingue pasajero y titular y excluye reservas canceladas');
     await page.goto(base+'/admin/#/admin/turismo?vista=inicio');
     const upcoming=page.getByRole('link',{name:/Próximas salidas 2/});
