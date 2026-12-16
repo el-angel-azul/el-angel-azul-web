@@ -224,12 +224,14 @@ herramientas de históricos); al crearlos se enlazan a su fila.
 Números provisorios: la próxima libre era 0083 y el diseño de opcionales
 también necesita. Los confirma quien coordina antes de crear los archivos.
 
+Actualizado el 14/12/2026: la 0084 quedó para los perfiles de puesto (PR 137) y
+opcionales por pasajero toma la 0086. La serie por temporada y la reversión de
+baja toman número cuando se programen.
+
 | Número | Contenido |
 |---|---|
 | 0083 | Registro de contratos y precios (tablas nuevas, con RLS) |
-| 0084 | Una serie de numeración grupal por temporada |
 | 0085 | Reincorporaciones y origen nuevo de cuenta |
-| 0086 | Reversión de baja ejecutada |
 
 Todas conservan los datos existentes, se prueban en PGlite y se aplican en
 Supabase solo con OK.
@@ -241,10 +243,10 @@ Supabase solo con OK.
 | 1 | 0083 y API del registro y de precios, con permisos y auditoría | Servidor |
 | 2 | Vista «Registro», edición de precios y CSV | Panel |
 | 3 | Importador del Excel con simulación | Servidor |
-| 4 | 0084: serie por temporada | Servidor y Configuración |
+| 4 | Serie por temporada | Servidor y Configuración |
 | 5 | 0085: simulación y grabado de reincorporación (sin baja ejecutada), con permisos, motivo y auditoría | Servidor |
 | 6 | Pantalla de reincorporación, chequera y nombre del menú | Panel |
-| 7 | 0086: reincorporar tras baja ejecutada | Servidor y panel |
+| 7 | Reincorporar tras baja ejecutada | Servidor y panel |
 
 Si la numeración urge, el PR 4 va primero. Antes de empezar hay que anotar la
 reserva en [coordinación](../../COORDINACION-EQUIPOS.md): contratos, cuentas y
@@ -266,12 +268,14 @@ igual fecha con montos distintos.
 Entre paréntesis, lo que haríamos si no hay otra indicación.
 
 1. ¿Quién puede reincorporar? **Respondida (10/12/2026): Atención y
-   Administrador**, con motivo y auditoría.
+   Administrador**, con motivo y auditoría. El 15/12/2026 el dueño confirmó que
+   los perfiles Administración, Caja y Total también graban.
 2. ¿Cuándo se rehabilita y cuándo se reincorpora? ¿Hay un plazo o una cantidad
    de cuotas impagas a partir de la cual se pierde el precio? (Lo decide quien
    graba, con motivo.)
 3. De lo ya pagado, ¿se descuenta alguna retención o recargo antes de tomarlo
-   como «pagos anteriores»? (Se toma todo lo cobrado, menos devoluciones.)
+   como «pagos anteriores»? **Respondida (15/12/2026): se toma todo lo pagado,
+   sin descontar seña ni retención.**
 4. Si por la baja ya se devolvió plata o se retuvo la seña, ¿cómo cuenta eso
    al volver? (Lo devuelto se resta; la retención, a definir.)
 5. ¿El «monto vigente» es el tramo de incorporación del día? ¿Cambia según la

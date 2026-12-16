@@ -8,6 +8,32 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Contratos: reincorporación al precio vigente (14/12/2026)
+
+- **Publicado en `main` con el PR 139** (16/12): rama `fran/reincorporacion`.
+  0085 aplicada en la base oficial antes del merge.
+- **Hecho:** migración 0085, `lib/student-reincorporation.js` y la solapa
+  «Reincorporación» de la ficha del pasajero en Atención. La deuda es el precio
+  vigente menos lo pagado, en cuotas nuevas. Se simula y después se confirma,
+  con motivo y auditoría. Graban Administrador y Atención. La rehabilitación de
+  Caja no cambia. El título de esa pantalla de Caja pasa a «Rehabilitaciones».
+- **Archivos compartidos:** `server.js`, `lib/student-accounts.js`,
+  `lib/payments-ledger.js`, `lib/admin-audit.js`, `assets/js/app.js` y
+  `assets/js/modules/attention.js`.
+- **Prueba:** `scripts/reincorporation.test.js` y
+  `scripts/e2e/reincorporacion.e2e.js`, con datos ficticios.
+- **15/12, respuestas del dueño:** graban Total, Caja y Administración (más
+  Administrador y Atención); se toma todo lo pagado, sin descontar seña ni
+  retención.
+- **16/12, respuestas del dueño:** quien debe elige libremente entre ponerse al
+  día y reincorporarse; el precio no cambia por cantidad de cuotas; un viaje
+  «septiembre u octubre» toma el primer mes; a un liberado se lo puede
+  reincorporar. Sin cambios de código.
+- **Dependencia:** el PR 137 (perfiles, migración 0084) ya está en `main`.
+- **Pendiente:** reincorporar tras una baja ejecutada; contarlas en el informe
+  de cartera; mostrar la solicitud en el historial de Mi viaje; respuestas 2, 3,
+  4, 5, 6 y 8 del diseño.
+
 ## Contratos: registro maestro y precios (10/12/2026)
 
 - **Publicado en `main` con los PR 131, 132 y 133:** ramas
@@ -46,7 +72,6 @@ integración. Los detalles de la reconciliación están en el
   Administración decide liberados, bajas, refinanciaciones y rehabilita, y no
   ve totales de plata (auditados Atención, mora y tablero).
 - **Pendiente:**
-  integrar la reincorporación con `canRecord` ajustado (ver
-  `docs/ESTRUCTURA-PANEL.md`); ocultar los totales de la pantalla de Caja si
+  ocultar los totales de la pantalla de Caja si
   se habilita cobrar a Administración; revisar si Atención, mora y el tablero
   muestran totales que Administración no debería ver.

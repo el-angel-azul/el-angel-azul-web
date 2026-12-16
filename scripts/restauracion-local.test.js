@@ -199,6 +199,8 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     await pool.migrate();
     const upgradedInventory=await inventory(pool);
     assertComplete(upgradedInventory);
+    // 0085 agrega a la cuenta una columna vacía; los datos anteriores no cambian.
+    const upgradedAccount={...oldAccount,cuenta:{...oldAccount.cuenta,reincorporacion_id:null}};
     const {rows:[migratedLiquidation]}=await pool.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id]);
     assert.deepEqual(migratedLiquidation,{
       ...oldLiquidation,salida_al_preparar:null,dias_hasta_salida_al_preparar:null
@@ -208,7 +210,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     await assert.rejects(pool.query("update numeracion_estudiantil set paso=100 where clave='cliente'"),{code:'23514'});
     await assert.rejects(pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2026 where clave='contrato_grupal'"),{code:'23514'});
     await pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2027 where clave='contrato_grupal'");
-    assert.deepEqual(await accounts.summary(id),oldAccount);
+    assert.deepEqual(await accounts.summary(id),upgradedAccount);
     const {rows:[migratedRequest]}=await pool.query('select * from solicitudes_baja where id=$1',[oldRequestId]);
     assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null});
     const commercial=require('../lib/student-commercial');
@@ -280,7 +282,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     assert.deepEqual(restoredInventory,upgradedInventory);
     assertComplete(await inventory(restored));
     db.__test.setPool(restored);
-    assert.deepEqual(await accounts.summary(id),oldAccount);
+    assert.deepEqual(await accounts.summary(id),upgradedAccount);
     assert.deepEqual((await restored.query('select * from liquidaciones_baja where id=$1',[oldLiquidation.id])).rows,[migratedLiquidation]);
     assert.deepEqual((await restored.query('select arqueo from caja_sesiones where id=$1',[shift])).rows,[oldShift]);
     assert.deepEqual((await restored.query('select tipo,monto_centavos::text from caja_egresos where id=$1',[expense])).rows,[oldExpense]);

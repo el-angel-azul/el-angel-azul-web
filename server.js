@@ -2069,6 +2069,17 @@ async function handleAttention(req,res,url) {
     "Cache-Control":"no-store",...securityHeaders(req)});
   return res.end(pdf);
  }
+ const returnPath=/^\/pasajeros\/([a-f0-9-]{36})\/reincorporaciones(\/simulacion)?$/i.exec(path);
+ if(returnPath) {
+  const [,passengerId,simulation]=returnPath;
+  if(req.method==='GET'&&!simulation)return json(res,200,{ok:true,...await reincorporation.read(passengerId,session)});
+  if(!reincorporation.canRecord(session))return json(res,403,{ok:false,error:'Tu cuenta no puede reincorporar.'});
+  if(req.method==='GET')return json(res,200,{ok:true,...await reincorporation.simulate(passengerId,url.searchParams)});
+  if(req.method==='POST'&&!simulation) {
+   const result=await reincorporation.record(passengerId,await readJsonBody(req,10000),session.user);
+   return json(res,result.creada?201:200,{ok:true,...result});
+  }
+ }
  const refinancingPath=/^\/pasajeros\/([a-f0-9-]+)\/refinanciaciones(?:\/([a-f0-9-]+)\/(decision|aplicar|reemplazar))?$/i.exec(path);
  if(refinancingPath) {
   const [,passengerId,requestId,action]=refinancingPath;
@@ -2151,6 +2162,7 @@ async function handleAttention(req,res,url) {
 }
 
 const businessDirectory = require('./lib/business-directory');
+const reincorporation = require("./lib/student-reincorporation");
 const contractRegistry = require('./lib/contract-registry');
 const bankAccounts = require('./lib/bank-accounts');
 
