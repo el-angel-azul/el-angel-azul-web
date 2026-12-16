@@ -10,8 +10,8 @@ integración. Los detalles de la reconciliación están en el
 
 ## Contratos: reincorporación al precio vigente (14/12/2026)
 
-- **Rama:** `fran/reincorporacion`, solo local. Sin PR, sin push y sin aplicar
-  la 0085 en la base oficial.
+- **Rama:** `fran/reincorporacion`, en PR borrador (16/12). Sin mergear y sin
+  aplicar la 0085 en la base oficial.
 - **Hecho:** migración 0085, `lib/student-reincorporation.js` y la solapa
   «Reincorporación» de la ficha del pasajero en Atención. La deuda es el precio
   vigente menos lo pagado, en cuotas nuevas. Se simula y después se confirma,
@@ -24,9 +24,8 @@ integración. Los detalles de la reconciliación están en el
   `scripts/e2e/reincorporacion.e2e.js`, con datos ficticios.
 - **15/12, respuestas del dueño:** graban Total, Caja y Administración (más
   Administrador y Atención); se toma todo lo pagado, sin descontar seña ni
-  retención. La rama trae unida `fran/menu-simple` (perfiles, 0084). Sin sus
-  commits, `npm run check` marca el salto de numeración.
-- **Dependencia:** integrar primero el PR 137 (migración 0084).
+  retención.
+- **Dependencia:** el PR 137 (perfiles, migración 0084) ya está en `main`.
 - **Pendiente:** reincorporar tras una baja ejecutada; contarlas en el informe
   de cartera; mostrar la solicitud en el historial de Mi viaje; respuestas 2, 3,
   4, 5, 6 y 8 del diseño.
@@ -69,7 +68,7 @@ integración. Los detalles de la reconciliación están en el
   Administración decide liberados, bajas, refinanciaciones y rehabilita, y no
   ve totales de plata (auditados Atención, mora y tablero).
 - **Pendiente:**
-  integrar la reincorporación (ya hecho en `fran/reincorporacion`, 15/12);
+  integrar la reincorporación (en PR borrador desde el 16/12);
   ocultar los totales de la pantalla de Caja si
   se habilita cobrar a Administración; revisar si Atención, mora y el tablero
   muestran totales que Administración no debería ver.

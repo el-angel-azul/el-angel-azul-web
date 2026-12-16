@@ -7,7 +7,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 
 | Quién | Rama | Paso | Archivos que toca | Actualizado |
 |---|---|---|---|---|
-| Fran (Claude Code) | `fran/reincorporacion` | Reincorporación al precio vigente, solo local, con `fran/menu-simple` unida. Se integra después del PR 137; la 0085 se aplica con OK antes de mergear | `lib/student-reincorporation.js`, migración 0085, `server.js`, `lib/student-accounts.js`, `assets/js/modules/attention.js`, tests y docs | 14/12 |
+| Claude Code (reincorporación) | `fran/reincorporacion` | Reincorporación al precio vigente, en PR borrador. La 0085 se aplica con OK antes de mergear | `lib/student-reincorporation.js`, migración 0085, `server.js`, `lib/student-accounts.js`, `assets/js/modules/attention.js`, tests y docs | 16/12 |
 | Agustín (Codex, usuarios nominales) | `agustin/usuarios-nominales` | Reemplazo de cuentas compartidas, solo desarrollo | 0079/0080 reservadas, 0081/0082 intactas; administradores nominales, Atención y Turismo para Juliana/Sergio, baja segura de admin y agentes sin borrar historial. Sin Supabase, Hostinger ni main. Main ba0eac32 conservado. Check 717 aprobados/18 condicionales, Chrome 7/7 suites y PostgreSQL temporal 8/8. Evidencia y pasos de corte en README y PROGRESO-CODEX | 08/12 |
 | Agustín (Codex, coordinación paralela) | `agustin/pr87-espera-reactivacion` | Cierre de la espera de Usuarios en CI | PR #87 integrado y publicado en main `2e27c6d`; SQL 0052–0078 aplicado con autorización y cotejado. Se revisaron 67 rutas del dominio en lectura, sin registrar movimientos. La única falla de la repetición E2E fue la espera de reactivación en Usuarios: la corrección de cuatro líneas pasó sus cinco casos con PostgreSQL temporal. La matriz conserva 251 requisitos y sus 41 pendientes; recargos sin activar. Esta rama no cambia código de aplicación ni migraciones | 05/12 |
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
@@ -57,10 +57,9 @@ Toca zona compartida:
   restricciones de `admin_usuarios` con `total`, `tesoreria` y
   `administracion`; no toca cuentas. Las firmas de esas restricciones en
   `docs/COTEJO-ESQUEMA-0052-0077.sql` se actualizaron.
-- Reincorporación (`fran/reincorporacion`, sin integrar): ya trae esta rama
-  unida y `canRecord` acepta a Total, Caja y Administración (15/12). Esa rama
-  usa el número 0085, así que opcionales pasa a 0086. Se integra después de
-  este PR.
+- Reincorporación (`fran/reincorporacion`, en PR borrador): `canRecord`
+  acepta a Total, Caja y Administración (15/12). Usa el número 0085, así que
+  opcionales pasa a 0086.
 
 Orden para publicar (cada paso de base o de `main` necesita OK del dueño). La
 0083 del registro de contratos ya está en `main` y aplicada.
