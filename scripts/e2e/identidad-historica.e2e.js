@@ -89,8 +89,8 @@ async function verify(bytes){
   const page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/admin/#/admin/configuracion');await page.waitForLoadState('networkidle');
   const sidebar=page.locator('.admin-business-sidebar');
-  await sidebar.locator('[data-admin-category=configuracion] summary').click();
-  await sidebar.getByRole('link',{name:'Importaciones',exact:true}).click();
+  await sidebar.locator('[data-admin-category=configuracion] a').click();
+  await page.getByRole('navigation',{name:'Secciones de Configuración',exact:true}).getByRole('link',{name:'Importaciones',exact:true}).click();
   await page.getByRole('heading',{name:'Ensayo local',exact:true}).waitFor();
   baseline=await state(pool);
   await page.getByLabel('Crear pasajeros faltantes solo en la copia del ensayo').check();

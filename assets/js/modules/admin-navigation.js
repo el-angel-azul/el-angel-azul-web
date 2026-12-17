@@ -1,171 +1,75 @@
-export const unitNames = {
-  estudiantil: 'Turismo Estudiantil',
-  tradicional: 'Turismo Tradicional'
-};
+const attention = view => '/admin/atencion?vista=' + view;
+// Total y Caja ven las mismas entradas que el Administrador; Administración, las del trámite sin la plata.
+// 'administracion:cobros' se suma solo cuando el servidor le habilita registrar cobros.
+const admin = ['admin', 'total', 'tesoreria'];
+const office = [...admin, 'administracion', 'atencion', 'atencion_turismo'];
+const agency = ['agencia'];
 
-const general = ['admin', 'agencia'];
-const attention = ['admin', 'atencion'];
-const cash = ['admin', 'agencia', 'caja'];
-const commercial = ['admin', 'vendedor'];
-const operations = ['admin', 'agencia', 'operaciones'];
-const admin = ['admin'];
+// Menú corto por puesto. La primera entrada de cada perfil es su inicio.
+// [id, etiqueta, icono, enlaces]; con un solo enlace se muestra directo, con varios se despliega.
+// Cada enlace: [título, ruta, perfiles, ...otras rutas que también lo marcan como activo].
+// Lo que no figura acá no se borra: sigue abriendo por su dirección y por las pestañas de cada pantalla.
+export const navigation = [
+  ['buscar', 'Buscar cliente', 'search', [
+    ['Buscar cliente', attention('pasajeros'), office, '/admin/pasajeros'],
+    ['Buscar cliente', '/admin/pasajeros', agency]
+  ]],
+  ['contratos', 'Contratos', 'groups', [
+    ['Contratos', attention('cuenta-grupal'), [...admin, 'atencion', 'atencion_turismo'], '/admin/contratos'],
+    ['Contratos', attention('cuenta-grupal'), ['administracion']],
+    ['Cargar contratos', '/admin/contratos', ['administracion']],
+    ['Contratos', '/admin/contratos', agency],
+    ['Registro de contratos', attention('registro'), office]
+  ]],
+  ['inscripciones', 'Inscripciones', 'assignment', [
+    ['Inscripciones', '/admin/fichas', [...admin, 'agencia', 'administracion'], attention('fichas'), attention('alta')],
+    ['Inscripciones', attention('fichas'), ['atencion', 'atencion_turismo'], attention('alta')]
+  ]],
+  ['caja', 'Caja', 'payments', [['Caja', '/admin/caja', [...admin, 'agencia', 'caja', 'administracion:cobros']]]],
+  ['cobranza', 'Cobranza y mora', 'reports', [
+    ['Morosidad', attention('mora'), [...admin, 'administracion'], attention('recordatorios'), attention('refinanciaciones'), attention('bajas')],
+    ['Cartera', '/admin/pagos?informe=cartera', admin, '/admin/pagos']
+  ]],
+  ['precios', 'Precios y colegios', 'school', [
+    ['Colegios', '/admin/colegios', admin, '/admin/grupos'],
+    ['Productos estudiantiles', '/admin/comercial?vista=productos', admin]
+  ]],
+  ['salidas', 'Salidas', 'flight', [['Salidas', '/admin/operaciones', [...admin, 'operaciones']]]],
+  ['comercial', 'Comercial', 'assignment', [['Comercial', '/admin/comercial', ['vendedor', 'administracion', 'total', 'tesoreria']]]],
+  ['turismo', 'Turismo', 'flight', [
+    ['Turismo', '/admin/turismo?vista=cobranzas', [...admin, 'agencia'], '/admin/turismo'],
+    ['Reservas y consultas', '/admin/turismo?vista=reservas', ['administracion'], '/admin/turismo'],
+    ['Cobros de turismo', '/admin/caja?unidad=turismo', ['administracion:cobros']],
+    ['Turismo', '/admin/turismo?vista=reservas', ['atencion_turismo'], '/admin/turismo'],
+    ['Turismo', '/admin/caja?unidad=turismo', ['caja']]
+  ]],
+  ['configuracion', 'Configuración', 'settings', [['Configuración', '/admin/configuracion', ['admin', 'total']]]],
+  ['actividad', 'Actividad', 'reports', [['Actividad', '/admin/configuracion?vista=auditoria', ['total']]]]
+];
 
-const studentAttention = (view = 'pasajeros') => '/admin/atencion?vista=' + view;
-const group = studentAttention('cuenta-grupal');
-const tourismCash = '/admin/turismo?vista=cobranzas';
-const calendar = '/admin/operaciones';
-const settings = '/admin/configuracion';
-
-export const navigation = {
-  estudiantil: [
-    ['inicio', 'Inicio', 'space_dashboard', [
-      ['Dashboard general', '/admin', general]
-    ]],
-    ['comercial', 'Comercial', 'assignment', [
-      ['Colegios', '/admin/colegios', general],
-      ['Reuniones informativas', '/admin/comercial?vista=reuniones', commercial],
-      ['Oportunidades comerciales', '/admin/comercial', commercial],
-      ['Vendedores', '/admin/comercial?vista=reportes&seccion=vendedores', admin],
-      ['Propuestas comerciales', '/admin/comercial?vista=propuestas', commercial],
-      ['Productos estudiantiles', '/admin/comercial?vista=productos', commercial]
-    ]],
-    ['contratos', 'Contratos y grupos', 'groups', [
-      ['Contratos grupales', '/admin/contratos', general],
-      ['Grupos activos', '/admin/grupos?estado=activo', general],
-      ['Contratos pendientes', group + '&estado=borrador', attention],
-      ['Historial de contratos', group + '&estado=inactivo', attention]
-    ]],
-    ['atencion', 'Atención al Cliente', 'person', [
-      ['Pasajeros', '/admin/pasajeros', general, studentAttention(), ['atencion']],
-      ['Nuevas inscripciones', studentAttention('alta'), attention],
-      ['Fichas de adhesión', '/admin/fichas', general, studentAttention('fichas'), ['atencion']],
-      ['Documentación', studentAttention() + '&pendiente=documentacion', attention],
-      ['Solicitudes', studentAttention('inicio'), attention],
-      ['Bajas', studentAttention('bajas'), attention],
-      ['Reincorporaciones', '/admin/caja?seccion=rehabilitaciones', ['admin', 'caja']]
-    ]],
-    ['finanzas', 'Finanzas y Caja', 'payments', [
-      ['Cobranzas', '/admin/pagos', general, '/admin/caja?seccion=cobranzas', ['caja']],
-      ['Caja', '/admin/caja', cash],
-      ['Transferencias', '/admin/caja?panel=comprobantes', cash],
-      ['Estados de cuenta individuales', studentAttention() + '&seccion=cuenta', attention],
-      ['Estados de cuenta grupales', group, attention],
-      ['Morosidad', studentAttention('mora'), attention],
-      ['Refinanciaciones', studentAttention('refinanciaciones'), attention],
-      ['Liberados', group + '&seccion=liberados', attention],
-      ['Opcionales', group + '&seccion=opcionales', attention],
-      ['Devoluciones', '/admin/caja?panel=devoluciones', cash],
-      ['Conciliaciones', '/admin/caja?panel=transferencias', cash]
-    ]],
-    ['operaciones', 'Operaciones', 'flight', [
-      ['Calendario de viajes', calendar, operations],
-      ['Próximas salidas', calendar + '?estado=proximas', operations],
-      ['Contingentes', calendar + '?estado=todas', operations],
-      ['Transporte', calendar + '?seccion=transporte', operations],
-      ['Hotelería', calendar + '?seccion=hoteleria', operations],
-      ['Coordinadores', calendar + '?seccion=coordinadores', operations],
-      ['Control previo al viaje', calendar + '?seccion=control', operations]
-    ]],
-    ['reportes', 'Reportes', 'reports', [
-      ['Comerciales', '/admin/comercial?vista=reportes', commercial],
-      ['Financieros', '/admin/pagos?informe=cartera', admin],
-      ['Operativos', calendar + '?seccion=reporte', operations]
-    ]]
-  ],
-  tradicional: [
-    ['inicio', 'Inicio', 'space_dashboard', [['Dashboard general', '/admin/turismo?vista=inicio', general]]],
-    ['paquetes', 'Paquetes turísticos', 'flight', [
-      ['Catálogo de paquetes', '/admin/turismo', general],
-      ['Destinos', '/admin/turismo?vista=destinos', general],
-      ['Disponibilidad', '/admin/turismo?vista=disponibilidad', general]
-    ]],
-    ['ventas', 'Ventas y reservas', 'groups', [
-      ['Clientes', tourismCash + '&seccion=clientes', general, '/admin/caja?unidad=turismo&seccion=clientes', ['caja']],
-      ['Consultas', '/admin/turismo?vista=consultas', general],
-      ['Reservas', '/admin/turismo?vista=reservas', general],
-      ['Ventas', tourismCash + '&seccion=ventas', general, '/admin/caja?unidad=turismo&seccion=ventas', ['caja']],
-      ['Pagos', tourismCash + '&seccion=pagos', general, '/admin/caja?unidad=turismo&seccion=pagos', ['caja']]
-    ]],
-    ['operaciones', 'Operaciones', 'assignment', [
-      ['Próximas salidas', '/admin/turismo?vista=salidas', general], ['Pasajeros', '/admin/turismo?vista=pasajeros', general], ['Proveedores', '/admin/turismo?vista=proveedores', general]
-    ]],
-    ['reportes', 'Reportes', 'reports', [
-      ['Ventas', tourismCash + '&seccion=reportes', general, '/admin/caja?unidad=turismo&seccion=reportes', ['caja']],
-      ['Reservas', '/admin/turismo?vista=reservas&informe=1', general],
-      ['Cobranzas', '/admin/caja?unidad=turismo&panel=cierres', cash]
-    ]]
-  ]
-};
-
-export const configuration = ['configuracion', 'Configuración', 'settings', [
-  ['Usuarios', settings + '?vista=usuarios', admin],
-  ['Roles y permisos', settings + '?vista=perfiles', admin],
-  ['Sucursales', settings + '?vista=sucursales', admin],
-  ['Numeraciones', settings + '?vista=numeraciones', admin],
-  ['Medios de pago', settings + '?vista=medios-pago', admin],
-  ['Cuentas financieras', settings + '?vista=cuentas-financieras', admin],
-  ['Reglas de negocio', settings + '?vista=reglas', admin],
-  ['Plantillas documentales', settings + '?vista=plantillas', admin],
-  ['Automatizaciones', settings + '?vista=automatizaciones', admin],
-  ['Integraciones', settings + '?vista=integraciones', admin],
-  ['Importaciones', settings + '?vista=importaciones', admin],
-  ['Auditoría', settings + '?vista=auditoria', admin]
-]];
-
-export function visibleCategories(unit, role) {
-  if(role==='atencion_turismo') return visibleCategories(unit,unit==='estudiantil'?'atencion':'agencia')
-    .map(category=>({...category,links:category.links.filter(link=>!link.href?.includes('/admin/caja')&&!link.href?.includes('vista=cobranzas'))})).filter(category=>category.links.length);
-  return [...navigation[unit], ...(role === 'admin' ? [configuration] : [])].flatMap(([id, label, icon, items]) => {
-    const links = items.flatMap(([title, href, roles, alternate, alternateRoles = []]) => {
-      if (href && alternate && alternateRoles.includes(role)) return [{title, href: alternate}];
-      if (href && roles.includes(role)) return [{title, href, alternate}];
-      return !href && (role === 'admin' || role === 'agencia') ? [{title}] : [];
-    });
+export function visibleCategories(role, {registraCobros = false} = {}) {
+  const allowed = registraCobros ? [role, role + ':cobros'] : [role];
+  return navigation.flatMap(([id, label, icon, items]) => {
+    const links = items.filter(([, , roles]) => allowed.some(name => roles.includes(name)))
+      .map(([title, href, , ...also]) => ({title, href, also}));
     return links.length ? [{id, label, icon, links}] : [];
   });
 }
 
-export function availableUnits(role) {
-  return ['estudiantil', 'tradicional'].filter(unit =>
-    visibleCategories(unit, role).some(category => category.links.some(link => link.href))
-  );
-}
-
 export function activeDestination(categories, path, params) {
-  const aliases = {
-    '/admin-turismo': '/admin/turismo',
-    '/admin/configuracion': params.has('vista') ? path : '/admin/configuracion?vista=usuarios',
-    '/admin/atencion': path,
-    '/admin/grupos': params.has('estado') ? path : '/admin/grupos?estado=activo'
-  };
-  const [canonical, fallback = ''] = (aliases[path] || path).split('?');
-  const current = new URLSearchParams([...new URLSearchParams(fallback), ...params]);
-  if (canonical === '/admin/atencion' && !current.has('vista')) current.set('vista','inicio');
-  if (canonical === '/admin/operaciones' && current.get('seccion') === 'logistica' &&
-      ['control','reporte','transporte','hoteleria','coordinadores'].includes(current.get('origen'))) current.set('seccion',current.get('origen'));
-  if (canonical === '/admin/atencion' && current.get('vista') === 'pasajeros' &&
-      current.get('lista') === 'cuenta') current.set('seccion','cuenta');
-  if (!current.has('seccion') && ((canonical === '/admin/turismo' && current.get('vista') === 'cobranzas') ||
-      (canonical === '/admin/caja' && current.get('unidad') === 'turismo' && !current.has('panel')))) current.set('seccion','pagos');
+  const canonical = path === '/admin-turismo' ? '/admin/turismo' : path;
   let best = null;
   for (const category of categories) {
     for (const link of category.links) {
-      if (!link.href) continue;
-      for (const route of [link.href, link.alternate]) {
-        if (!route) continue;
+      for (const route of [link.href, ...link.also]) {
         const [target, query] = route.split('?');
         if (target !== canonical) continue;
         const requirements = [...new URLSearchParams(query)];
-        if (requirements.every(([key, value]) => current.get(key) === value) && (!best || requirements.length > best.score)) {
+        if (requirements.every(([key, value]) => params.get(key) === value) && (!best || requirements.length > best.score)) {
           best = {category, link, score: requirements.length};
         }
       }
     }
   }
-  if (best) return best;
-  // Las fichas internas y las rutas anteriores siguen bajo su área de trabajo.
-  const legacy = {'/admin/grupos':'contratos','/admin/atencion':'atencion','/admin/turismo':'paquetes',
-    '/admin/caja':'finanzas','/admin/operaciones':'operaciones','/admin/configuracion':'configuracion'};
-  const category = categories.find(entry => entry.id === legacy[canonical]);
-  return category ? {category, link: null} : null;
+  return best;
 }

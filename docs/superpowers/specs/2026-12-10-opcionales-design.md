@@ -1,6 +1,6 @@
 # Opcionales contratados por pasajero: diseño
 
-Fecha: 10/12/2026. Actualizado: 13/12/2026. Estado: etapa A programada en `fran/opcionales-registro` (migración 0084, sin aplicar en Supabase); etapa B sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Nada de esto está publicado en producción.
+Fecha: 10/12/2026. Actualizado: 13/12/2026. Estado: etapa A programada en `fran/opcionales-registro` (migración 0086, sin aplicar en Supabase); etapa B sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Nada de esto está publicado en producción.
 
 ## 1. Qué hay que reemplazar
 
@@ -103,7 +103,7 @@ No exige cuenta confirmada: alcanza con que el pasajero tenga contrato.
 
 `lib/contract-extras.js` (nuevo), bajo `/api/admin/atencion/contratos/:id/opcionales`: leer catálogo y listado, alta y desactivación en el catálogo, contratar y anular. Cada escritura queda en `eventos_administrativos`.
 
-Permisos mientras no haya respuesta: leen `admin` y `atencion`; escribe solo `admin` (es el criterio que el dueño ya dio para cargos). El rol agencia no elimina.
+Permisos (actualizados con los perfiles de puesto, 17/12/2026): Atención lee y exporta. Total y Caja cargan el catálogo con sus precios y contratan o anulan. Administración contrata y anula, ve el catálogo, pero no ve sumas de plata ni cambia precios. Ningún perfil registra cobros: eso llega con la etapa B. El rol agencia no elimina ni entra.
 
 ### Pantalla
 

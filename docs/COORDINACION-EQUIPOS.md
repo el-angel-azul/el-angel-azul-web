@@ -68,6 +68,10 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 ### Migraciones y bloqueos
 
+- `0085_reincorporaciones.sql` reservada para el frente Contratos (14/12/2026). Tabla nueva `reincorporaciones`, columna `cuentas_pasajeros.reincorporacion_id` y nueva validación de versiones de cuenta. Toca `supabase/migrations/`, `lib/student-accounts.js` y `server.js` (zona de Codex). La 0084 es la de perfiles de puesto (PR 137, ya en `main`); opcionales por pasajero pasa a la 0086. Aplicada en la base oficial el 16/12/2026, antes del merge del PR 139.
+
+- `0083_registro_contratos.sql` reservada por Franco (frente Contratos) para el registro maestro de contratos y sus precios. Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Aplicada en la base oficial antes del merge del PR 131. Opcionales por pasajero usa la 0084 o la siguiente libre; la serie por temporada y la reincorporación del diseño de Contratos toman número cuando se programen.
+
 - `0055_recordatorios_atencion.sql` agrega la agenda interna de Atención. Verificada solo en bases locales.
 
 - `0054_sucursales.sql` agrega el directorio de Configuración. Verificada en PostgreSQL temporal local.
@@ -77,7 +81,7 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 - `0052_cierre_contingentes.sql` reservada para el cierre de Operaciones. Agrega fecha y autor del cierre a `public.contingentes` y una restricción de consistencia. Depende del esquema hasta 0051. Verificada en PGlite. Sigue pendiente en producción. Franco es responsable del flujo operativo y Codex coordina la secuencia de migración.
 - Parámetros de recargo, pérdida contractual del plan, retenciones históricas y política de reapertura se confirman con el negocio. Mantener recargos y cancelaciones automáticas desactivados sobre cuentas reales.
 - Los originales históricos y la lectura de metadatos de Supabase oficial siguen pendientes. No se modifica la base real ni se despliega en este trabajo.
-- `0084_opcionales_contrato.sql` reservada por Franco (frente Opcionales). Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Sin aplicar en Supabase. La 0083 es de Contratos y se mergea antes.
+- `0086_opcionales_contrato.sql` reservada por Franco (frente Opcionales; antes 0084, usada por perfiles). Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Sin aplicar en Supabase. Las 0083, 0084 y 0085 ya están en `main` y aplicadas.
 
 ## PR abiertos
 
@@ -839,6 +843,6 @@ su propia versión. Así no se bloquean próximos PR por sellos de recursos.
 ## Estado al 09/12/2026
 
 - Las ramas de Agustín `usuarios-nominales` (#108) y `rendimiento-carga-panel` (#93) se continuaron en `main` con sus commits intactos (#118 y #123).
-- Migraciones: 0079 y 0080 (usuarios nominales), 0081 (permisos y Caja) y 0082 (regla de fecha de cobro) están en `main`. Las cuatro están aplicadas en la base oficial desde el 09/12/2026. La siguiente libre es 0083.
+- Migraciones: 0079 y 0080 (usuarios nominales), 0081 (permisos y Caja) y 0082 (regla de fecha de cobro) están en `main`. Las cuatro están aplicadas en la base oficial desde el 09/12/2026. 0083 (registro de contratos) también está aplicada. La siguiente libre es 0084.
 - La base de trabajo pasó a `main`. Ver `AGENTS.md`.
 

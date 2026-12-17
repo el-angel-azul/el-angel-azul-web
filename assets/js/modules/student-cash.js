@@ -88,14 +88,15 @@ function allocations(data) {
     <p class="admin-payment-wide" data-allocation-preview aria-live="polite">El importe se aplica a la cuota elegida.</p>`)}</form>`;
 }
 
-export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate}) {
+// canCollect=false: Administración mira la cuenta del pasajero, anula y rehabilita, pero no maneja la Caja ni cobra.
+export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate,canCollect=true}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
-  const tourism=params.get('unidad')==='turismo';
+  const tourism=canCollect&&params.get('unidad')==='turismo';
   const q=params.get('q')||'',offset=Number(params.get('offset')||0);
   const section=params.get('seccion');
   const scope=['cobranzas','rehabilitaciones'].includes(section)?{seccion:section}:{};
   const searchParams={...scope,...(q?{q}:{}),...(offset?{offset}:{})};
-  const searchLink=q||scope.seccion?link(searchParams):route;
+  const searchLink=!canCollect?'#/admin/atencion?vista=pasajeros':q||scope.seccion?link(searchParams):route;
   const attentionOrigin={...(scope.seccion?{cajaSeccion:section}:{}),...(q?{cajaQ:q}:{}),...(offset?{cajaOffset:offset}:{})};
   for (const key of ['q','offset','pendiente','contrato','lista']) {
     const value=params.get('atencion_'+key);
@@ -109,12 +110,12 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     target.set('transferencia',paymentId);
     return link(target);
   }
-  renderShell(`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
-    <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>
+  renderShell(`${canCollect?`<nav class="admin-section-tabs" aria-label="Cobranzas"><a href="${route}" ${tourism?'':'aria-current="page"'}>Estudiantil</a>
+    <a href="${link({unidad:'turismo'})}" ${tourism?'aria-current="page"':''}>Turismo tradicional</a></nav>`:''}
     <section class="attention"><div class="at-content">
       ${tourism?'<h1>Caja de Turismo</h1>':''}
       ${params.get('seccion')==='cobranzas'&&!tourism?'<h1>Cobranzas estudiantiles</h1>':''}
-      ${params.get('seccion')==='rehabilitaciones'&&!tourism?'<h1>Reincorporaciones</h1><p>Buscá al pasajero y revisá sus cuotas vencidas. Caja puede rehabilitarlo cuando el saldo vencido esté regularizado.</p>':''}<div data-cash-desk class="at-section"></div>
+      ${params.get('seccion')==='rehabilitaciones'&&!tourism?'<h1>Rehabilitaciones</h1><p>Buscá al pasajero y revisá sus cuotas vencidas. Caja puede rehabilitarlo cuando el saldo vencido esté regularizado.</p>':''}${canCollect?'<div data-cash-desk class="at-section"></div>':''}
       <section data-cash-client class="at-section"><p role="alert"></p></section></div></section>`);
   const desk=root.querySelector('[data-cash-desk]'),client=root.querySelector('[data-cash-client]');
   if (tourism) return mountTourismCash(client,desk,{canAnnul});
@@ -133,7 +134,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     }
   }
   let sessionId='',latestReceipt=null;
-  const cashReady=mountCashRegister(desk,id=>{
+  const cashReady=!canCollect?Promise.resolve(async()=>{}):mountCashRegister(desk,id=>{
     sessionId=id;
     const button=client.querySelector('[data-collect] button[type="submit"]');
     if (button) button.disabled=!sessionId;
@@ -191,7 +192,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           ?'<p class="at-notice">Hay cuotas vencidas. Falta configurar la regla de mora del contrato para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
-        ${data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
+        ${!canCollect&&data.plan&&p.estado==='activo'?'<p class="at-notice">Los cobros los registra Caja.</p>':data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
         ${allocationHTML}
         ${canRehabilitate&&data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>

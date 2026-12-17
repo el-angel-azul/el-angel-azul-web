@@ -37,14 +37,21 @@ test('cada celda informativa coincide con la guarda HTTP real y las sondas no es
   const request=(action,cookie)=>fetch(base+action.path.replaceAll(':id',record),{method:action.method,
     headers:{Origin:base,...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},
     ...(action.method==='POST'?{body:JSON.stringify(action.body||{})}:{})});
-  // Un perfil nuevo en PROFILES pasaría el filtro de perfiles conocidos: antes necesita su propia lista en el dispatcher.
-  assert.deepEqual(require('../lib/admin-users').PROFILES,['admin','agencia','atencion','atencion_turismo','caja','vendedor','operaciones']);
+  // Un perfil nuevo en PROFILES pasaría el filtro de perfiles conocidos: antes necesita su propia lista en el dispatcher
+  // o su traducción en lib/admin-access.js.
+  assert.deepEqual(require('../lib/admin-users').PROFILES,['admin','agencia','atencion','atencion_turismo','caja','vendedor','operaciones','total','tesoreria','administracion']);
   for(const action of permissionActions) assert.equal((await request(action)).status,401,action.id+' requiere sesión');
-  process.env.EAA_USUARIO_JULIANA_PASSWORD='Prueba-permisos-combinados-42';
-  await require('../lib/admin-users').create({id:randomUUID(),username:'juliana',nombre:'Juliana ficticia',perfil:'atencion_turismo',version:null},'admin');
-  const profiles=[['admin','admin'],['agente1','atencion'],['agente2','caja'],['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia'],['juliana','atencion_turismo']];
+  process.env.EAA_USUARIO_PUESTO_COMBINADO_PASSWORD='Prueba-permisos-combinados-42';
+  await require('../lib/admin-users').create({id:randomUUID(),username:'puesto_combinado',nombre:'Puesto ficticio',perfil:'atencion_turismo',version:null},'admin');
+  const posts=['total','tesoreria','administracion'];
+  for(const perfil of posts) {
+    process.env['EAA_USUARIO_PUESTO_'+perfil.toUpperCase()+'_PASSWORD']='Prueba-permisos-puesto-42';
+    await require('../lib/admin-users').create({id:randomUUID(),username:'puesto_'+perfil,nombre:'Puesto ficticio',perfil,version:null},'admin');
+  }
+  const profiles=[['admin','admin'],['agente1','atencion'],['agente2','caja'],['agente3','vendedor'],['agente4','operaciones'],['agente5','agencia'],['puesto_combinado','atencion_turismo'],
+    ...posts.map(perfil=>['puesto_'+perfil,perfil])];
   for(const [user,profile] of profiles) {
-    const login=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:user,password:process.env[user==='juliana'?'EAA_USUARIO_JULIANA_PASSWORD':'EAA_'+user.toUpperCase()+'_PASSWORD']})});
+    const login=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username:user,password:process.env['EAA_USUARIO_'+user.toUpperCase()+'_PASSWORD']||process.env['EAA_'+user.toUpperCase()+'_PASSWORD']})});
     assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
     for(let tries=0;;tries++) {
       if((await pool.query("select 1 from eventos_administrativos where entidad='sesion_admin' and accion='ingresar' and actor_username=$1",[user])).rows.length) break;

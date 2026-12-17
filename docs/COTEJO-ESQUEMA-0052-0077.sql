@@ -1,4 +1,4 @@
--- Las dos restricciones de identidades admiten también su definición exacta de 0079.
+-- Las dos restricciones de identidades admiten también su definición exacta de 0079 y de 0084.
 -- Inventario de solo lectura de objetos 0052–0077 de esta rama.
 -- 0076 es reenvios_ficha_idempotentes; 0077 es fecha_salida_liquidacion_baja.
 -- La presencia/firma de estos objetos NO demuestra que se haya ejecutado
@@ -64,8 +64,8 @@ with esperados(version,tipo,tabla,miembro,definicion_esperada) as (
   ('0070','restricción','numeracion_estudiantil','numeracion_paso_grupal_check','c94fb7aee90516c1b96e75ee358552ae|c746369d92682ffb4ab5f97f2347ccef'),
   ('0071','restricción','numeracion_estudiantil','numeracion_temporada_grupal_check','fb85d328ffc83909ed74dc27f27f8fa8'),
   ('0072','RLS','autorizaciones_lista_contingente',null,null),
-  ('0073','restricción','admin_usuarios','admin_usuario_perfil_asignado_valido','49f2e7d6e0307e80761d4d813bb91137|cf43be5d32a7eba6d64531dc1cc2c128'),
-  ('0074','restricción','admin_usuarios','admin_identidad_provisionada_valida','8f2489aadf539f0b7288ce5c5a381ffd|dd2e2a799a8b656932c67a660c3d1466'),
+  ('0073','restricción','admin_usuarios','admin_usuario_perfil_asignado_valido','49f2e7d6e0307e80761d4d813bb91137|cf43be5d32a7eba6d64531dc1cc2c128|ac2e63a405f70e7d2fa87a6df3d421d3'),
+  ('0074','restricción','admin_usuarios','admin_identidad_provisionada_valida','8f2489aadf539f0b7288ce5c5a381ffd|dd2e2a799a8b656932c67a660c3d1466|3f01c773a10cafc10ef95f709f6a12cb'),
   ('0075','RLS','cuentas_bancarias',null,null),
   ('0075','índice','cuentas_bancarias_nombre_moneda_uk',null,'a966ad221021fa95424c31feb6b9bbe0'),
   ('0077','restricción','liquidaciones_baja','liquidacion_baja_fecha_salida_completa','1ba554ed8c3a8f031998117a5ccb8254'),

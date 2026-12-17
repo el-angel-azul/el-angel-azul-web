@@ -6,7 +6,8 @@ Object.assign(process.env, {
   NODE_ENV: 'test', DATABASE_URL: 'pglite-en-memoria', EAA_POSTGRES_MIGRATION_ENABLED: 'true',
   EAA_ADMIN_PASSWORD: 'Prueba-opcionales-local-42',
   EAA_ATENCION_USERS: 'agente1', EAA_AGENTE1_PASSWORD: 'Prueba-opcionales-atencion-42',
-  EAA_AGENTE2_PASSWORD: 'Prueba-opcionales-agencia-42'
+  EAA_AGENTE2_PASSWORD: 'Prueba-opcionales-agencia-42',
+  EAA_AGENTE3_PASSWORD: 'Prueba-opcionales-caja-42', EAA_AGENTE4_PASSWORD: 'Prueba-opcionales-adm-42'
 });
 const db = require('../lib/db');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
@@ -143,11 +144,47 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     assert.equal((await call(base)).status, 403);
     cookie = admin;
 
+    // Perfiles de puesto: Total y Caja cargan precios; Administración contrata y anula, sin sumas de plata ni precios.
+    const assign = async (username, perfil) => {
+      const {cuentas} = (await call('/api/admin/usuarios')).data;
+      const row = cuentas.find(account => account.usuario === username);
+      const response = await fetch(origin + '/api/admin/usuarios/' + username, {method: 'POST',
+        headers: {Origin: origin, Cookie: admin, 'Content-Type': 'application/json'},
+        body: JSON.stringify({nombre: row.nombre, activo: true, version: row.version, perfil})});
+      assert.equal(response.status, 200, perfil);
+      return login(username, process.env['EAA_' + username.toUpperCase() + '_PASSWORD']);
+    };
+    const total = await assign('agente1', 'total'), cash = await assign('agente2', 'tesoreria'),
+      office = await assign('agente3', 'administracion');
+    const extraId = (await call(base)).data.catalogo[0].id;
+    for (const [name, session] of [['total', total], ['tesoreria', cash]]) {
+      cookie = session;
+      const data = (await call(base)).data;
+      assert.deepEqual([data.puedeEditar, data.puedeEditarCatalogo, data.sinTotales], [true, true, false], name);
+      assert.equal(data.total_centavos, '850050', name);
+      assert.equal((await call(base, {nombre: 'Excursión ' + name, precio: '10'})).status, 201, name);
+    }
+    cookie = office;
+    const restricted = (await call(base)).data;
+    assert.deepEqual([restricted.puedeEditar, restricted.puedeEditarCatalogo, restricted.sinTotales], [true, false, true]);
+    assert.equal(restricted.total_centavos, undefined);
+    assert.ok(restricted.totales.every(row => row.total_centavos === undefined && row.cantidad > 0));
+    assert.equal(restricted.pasajeros.length, 2);
+    assert.equal((await call(base + '?exportar=1')).status, 200);
+    for (const [suffix, body] of [['', {nombre: 'No', precio: '1'}], ['/desactivar', {opcionalId: extraId}]]) {
+      assert.equal((await call(base + suffix, body)).status, 403, suffix);
+    }
+    const lent = {id: randomUUID(), opcionalId: extraId, pasajeroId: passengers[2].id};
+    assert.equal((await call(base + '/contratar', lent)).status, 201);
+    assert.equal((await call(base + '/anular', {id: lent.id, motivo: 'Cambió de idea'})).status, 200);
+    assert.equal((await one('select anulado_por from opcionales_pasajero where id=$1', [lent.id])).anulado_por, 'agente3');
+    cookie = admin;
+
     const {rows: events} = await pool.query(`select accion,count(*)::int as n from eventos_administrativos
       where accion like '%opcional%' or detalle->>'reporte'='opcionales_contrato' group by accion order by accion`);
     assert.deepEqual(events, [
-      {accion: 'alta_opcional', n: 4}, {accion: 'anular_opcional', n: 1}, {accion: 'contratar_opcional', n: 3},
-      {accion: 'desactivar_opcional', n: 1}, {accion: 'exportar', n: 1}
+      {accion: 'alta_opcional', n: 6}, {accion: 'anular_opcional', n: 2}, {accion: 'contratar_opcional', n: 4},
+      {accion: 'desactivar_opcional', n: 1}, {accion: 'exportar', n: 2}
     ]);
     assert.equal(await payments(), paymentsBefore);
   } finally {

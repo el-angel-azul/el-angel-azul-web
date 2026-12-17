@@ -3,19 +3,21 @@ const fullName = row => row.apellido + ', ' + row.nombre;
 const HEADERS = ['Contrato individual', 'Apellido y nombre', 'Opcional', 'Monto'];
 
 // Mismas columnas que la pantalla. La última queda en centavos para que cada formato la escriba.
+// Sin sumas de plata (perfil Administración) la exportación trae solo el listado.
 export function exportTable({filas, totales, total_centavos}) {
   return {columns: HEADERS, rows: [
     ...filas.map(row => [row.contrato_individual || 'Sin número',
       fullName(row) + (row.baja ? ' (baja, no suma)' : ''), row.opcional, row.precio_centavos]),
-    ...totales.map(total => ['', 'Total', total.opcional, total.total_centavos]),
-    ['', 'Total general', '', total_centavos]
+    ...(total_centavos === undefined ? [] : [
+      ...totales.map(total => ['', 'Total', total.opcional, total.total_centavos]),
+      ['', 'Total general', '', total_centavos]])
   ]};
 }
 
 export async function mount(view, feedback = {}) {
   const {contractId, backHref, request, table, money, esc, show, content} = view;
   const endpoint = '/api/admin/atencion/contratos/' + encodeURIComponent(contractId) + '/opcionales';
-  const {contrato, catalogo, filas, totales, total_centavos, pasajeros, puedeEditar} = await request(endpoint);
+  const {contrato, catalogo, filas, totales, total_centavos, pasajeros, puedeEditar, puedeEditarCatalogo, sinTotales} = await request(endpoint);
   const code = contrato.codigo_contrato || 'sin número';
   const status = at => `<p role="status">${feedback.at === at ? esc(feedback.text) : ''}</p>`;
   const rows = filas.map(row => `<tr><td>${esc(row.contrato_individual || 'Sin número')}</td>
@@ -23,8 +25,9 @@ export async function mount(view, feedback = {}) {
     <td>${esc(row.opcional)}${puedeEditar ? `<small><button type="button" class="at-button at-secondary" data-annul="${esc(row.id)}"
       aria-label="Anular ${esc(row.opcional)} de ${esc(fullName(row))}">Anular</button></small>` : ''}</td>
     <td>${money(row.precio_centavos)}</td></tr>`);
-  const summary = totales.map(total => `<tr><td>${esc(total.opcional)}</td><td>${total.cantidad}</td><td>${money(total.total_centavos)}</td></tr>`)
-    .concat(`<tr><td><strong>Total general</strong></td><td></td><td><strong>${money(total_centavos)}</strong></td></tr>`);
+  const summary = sinTotales ? totales.map(total => `<tr><td>${esc(total.opcional)}</td><td>${total.cantidad}</td></tr>`)
+    : totales.map(total => `<tr><td>${esc(total.opcional)}</td><td>${total.cantidad}</td><td>${money(total.total_centavos)}</td></tr>`)
+      .concat(`<tr><td><strong>Total general</strong></td><td></td><td><strong>${money(total_centavos)}</strong></td></tr>`);
   const options = (list, label, selected) => list.map(item =>
     `<option value="${esc(item.id)}" ${item.id === selected ? 'selected' : ''}>${esc(label(item))}</option>`).join('');
 
@@ -38,7 +41,7 @@ export async function mount(view, feedback = {}) {
         <button type="button" class="at-button at-secondary" data-csv>CSV</button>
       </div>
       ${status('list')}
-      ${rows.length ? table(HEADERS, rows) + '<h2>Totales</h2>' + table(['Opcional', 'Pasajeros', 'Total'], summary)
+      ${rows.length ? table(HEADERS, rows) + '<h2>' + (sinTotales ? 'Cantidades' : 'Totales') + '</h2>' + table(sinTotales ? ['Opcional', 'Pasajeros'] : ['Opcional', 'Pasajeros', 'Total'], summary)
         : '<p>Todavía no hay opcionales contratados.</p>'}
     </section>
     ${puedeEditar ? `<section class="at-section at-stack"><h2>Agregar a un pasajero</h2>
@@ -49,17 +52,19 @@ export async function mount(view, feedback = {}) {
         <label>Opcional<select name="opcionalId" required><option value="">Elegí un opcional</option>
           ${options(catalogo, item => item.nombre + ' · ' + money(item.precio_centavos), feedback.opcionalId)}</select></label>
         <button type="submit" class="at-button">Agregar</button><p role="alert"></p></form>`
-        : `<p>${catalogo.length ? 'El contrato no tiene pasajeros activos.' : 'Primero cargá un opcional en el catálogo.'}</p>`}
+        : `<p>${catalogo.length ? 'El contrato no tiene pasajeros activos.' : (puedeEditarCatalogo ? 'Primero cargá un opcional en el catálogo.' : 'Caja o Total tienen que cargar primero un opcional.')}</p>`}
     </section>
-    <section class="at-section at-stack"><h2>Catálogo del contrato</h2>
+    ` : ''}
+    ${puedeEditar || puedeEditarCatalogo ? `<section class="at-section at-stack"><h2>Catálogo del contrato</h2>
       ${status('catalog')}
-      ${catalogo.length ? table(['Opcional', 'Precio', 'Acciones'], catalogo.map(item => `<tr><td>${esc(item.nombre)}</td>
-        <td>${money(item.precio_centavos)}</td><td><button type="button" class="at-button at-secondary" data-remove="${esc(item.id)}"
-          data-name="${esc(item.nombre)}" aria-label="Quitar ${esc(item.nombre)} del catálogo">Quitar</button></td></tr>`)) : ''}
-      <form data-add class="at-search">
+      ${catalogo.length ? table(puedeEditarCatalogo ? ['Opcional', 'Precio', 'Acciones'] : ['Opcional', 'Precio'], catalogo.map(item => `<tr><td>${esc(item.nombre)}</td>
+        <td>${money(item.precio_centavos)}</td>${puedeEditarCatalogo ? `<td><button type="button" class="at-button at-secondary" data-remove="${esc(item.id)}"
+          data-name="${esc(item.nombre)}" aria-label="Quitar ${esc(item.nombre)} del catálogo">Quitar</button></td>` : ''}</tr>`)) : '<p>Todavía no hay opcionales cargados.</p>'}
+      ${puedeEditarCatalogo ? `<form data-add class="at-search">
         <label>Nombre<input name="nombre" required maxlength="120"></label>
         <label>Precio en pesos<input name="precio" type="number" min="0.01" max="999999999" step="0.01" required></label>
-        <button type="submit" class="at-button">Cargar opcional</button><p role="alert"></p></form>
+        <button type="submit" class="at-button">Cargar opcional</button><p role="alert"></p></form>`
+        : '<p>Los precios los cargan Caja y Total.</p>'}
     </section>` : ''}`)) return;
 
   // En celular el listado pasa a tarjetas (responsive-tables.js) para que no se corte el monto.

@@ -8,20 +8,89 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
-## Opcionales por pasajero, etapa A (13/12/2026)
+## Opcionales por pasajero, etapa A (17/12/2026)
 
-- **PR en borrador, no mergear todavía:** rama `fran/opcionales-registro`. El diseño está en
-  [opcionales](superpowers/specs/2026-12-10-opcionales-design.md).
-- **Hecho:** catálogo por contrato, alta y anulación con motivo, listado con
-  totales, impresión, Excel y CSV. Escribe Administrador y lee Atención.
-  No registra cobros ni toca cuentas o Caja.
+- **Estado:** PR 135 en borrador, rebasado sobre `main` con 0083, 0084 y 0085.
+  La migración pasó de 0084 a **0086** y no está aplicada en ninguna base.
+- **Dónde está:** Contratos → cuenta grupal del contrato → botón «Opcionales».
+  No hay entrada propia en el menú y Contratos queda marcado como activo.
+- **Perfiles:** Total y Caja cargan el catálogo con sus precios y contratan o
+  anulan. Administración contrata y anula, ve el catálogo, pero no ve sumas de
+  plata (ni en pantalla ni en la exportación) ni cambia precios. Atención solo
+  consulta y exporta. Ningún perfil registra cobros: los opcionales se cobrarán
+  aparte, con su propio saldo.
+- **Sin programar (esperan al dueño):** fecha límite o pagos parciales, qué se
+  devuelve ante una baja y si algún opcional es en dólares. La columna
+  `moneda` queda fija en pesos hasta esa respuesta.
+- **Pruebas:** `scripts/contract-extras.test.js`, `scripts/contract-extras-view.test.js`
+  y `scripts/e2e/opcionales.e2e.js` (PGlite y datos inventados).
+- **Archivos compartidos:** `server.js` (bloque de opcionales en `handleAttention`),
+  `assets/js/app.js` y `assets/js/modules/attention.js` (versiones y el botón).
+
+## Contratos: reincorporación al precio vigente (14/12/2026)
+
+- **Publicado en `main` con el PR 139** (16/12): rama `fran/reincorporacion`.
+  0085 aplicada en la base oficial antes del merge.
+- **Hecho:** migración 0085, `lib/student-reincorporation.js` y la solapa
+  «Reincorporación» de la ficha del pasajero en Atención. La deuda es el precio
+  vigente menos lo pagado, en cuotas nuevas. Se simula y después se confirma,
+  con motivo y auditoría. Graban Administrador y Atención. La rehabilitación de
+  Caja no cambia. El título de esa pantalla de Caja pasa a «Rehabilitaciones».
+- **Archivos compartidos:** `server.js`, `lib/student-accounts.js`,
+  `lib/payments-ledger.js`, `lib/admin-audit.js`, `assets/js/app.js` y
+  `assets/js/modules/attention.js`.
+- **Prueba:** `scripts/reincorporation.test.js` y
+  `scripts/e2e/reincorporacion.e2e.js`, con datos ficticios.
+- **15/12, respuestas del dueño:** graban Total, Caja y Administración (más
+  Administrador y Atención); se toma todo lo pagado, sin descontar seña ni
+  retención.
+- **16/12, respuestas del dueño:** quien debe elige libremente entre ponerse al
+  día y reincorporarse; el precio no cambia por cantidad de cuotas; un viaje
+  «septiembre u octubre» toma el primer mes; a un liberado se lo puede
+  reincorporar. Sin cambios de código.
+- **Dependencia:** el PR 137 (perfiles, migración 0084) ya está en `main`.
+- **Pendiente:** reincorporar tras una baja ejecutada; contarlas en el informe
+  de cartera; mostrar la solicitud en el historial de Mi viaje; respuestas 2, 3,
+  4, 5, 6 y 8 del diseño.
+
+## Contratos: registro maestro y precios (10/12/2026)
+
+- **Publicado en `main` con los PR 131, 132 y 133:** ramas
+  `fran/contratos-registro-api`, `fran/contratos-registro-panel` y
+  `fran/contratos-registro-importador`. 0083 aplicada en la base oficial.
+- **Hecho:** migración 0083, API, vista «Registro de contratos», precios con
+  historial, CSV y simulación del importador.
 - **Archivos compartidos:** `server.js` (rutas de Atención),
-  `assets/js/app.js`, `assets/js/modules/attention.js`,
-  `assets/js/modules/admin-navigation.js` y
-  `assets/js/modules/responsive-tables.js`.
-- **Prueba:** `scripts/contract-extras.test.js` y
-  `scripts/contract-extras-view.test.js`. Recorrido en Chrome con datos
-  ficticios.
-- **Pendiente:** mergear antes la 0083 de Contratos (sin ella falla la guarda de
-  migraciones consecutivas); aplicar 0084 en Supabase con OK propio; etapa B
-  (cobro aparte).
+  `lib/admin-audit.js`, `assets/js/app.js`, `assets/js/modules/attention.js` y
+  `assets/js/modules/admin-navigation.js`.
+- **Prueba:** `scripts/contract-registry.test.js`,
+  `scripts/contract-registry-view.test.js` y `scripts/registry-import.test.js`.
+  Recorrido en Chrome con datos ficticios.
+- **Pendiente:** confirmar en la oficina que la fecha de cada tramo es «desde»;
+  carga real del Excel (hoy el importador no graba);
+  serie por temporada y reincorporación.
+
+## Perfiles de puesto: rediseño a tres perfiles (15/12/2026)
+
+- **Rama y PR:** `fran/menu-simple`, PR 137 en borrador. Sin mergear ni
+  aplicar la 0084.
+- **Hecho:** Total, Caja (identificador `tesoreria`) y Administración
+  reemplazan a Oficina, Administración y Supervisión. Menú, traducción de
+  permisos en el servidor, búsqueda, pantalla de Usuarios y tabla de
+  acciones por perfil. La 0084 se reescribió con el mismo número (no estaba
+  aplicada en ninguna base). Un único permiso decide si Administración
+  registra cobros (por defecto no).
+- **Archivos compartidos:** `server.js`, `lib/admin-access.js`,
+  `lib/admin-users.js`, `lib/admin-audit.js`, `assets/js/app.js` y
+  `assets/js/modules/student-cash.js`.
+- **Prueba:** `scripts/admin-perfiles-puesto.test.js`,
+  `scripts/admin-permission-actions.test.js`,
+  `scripts/admin-navigation.test.js` y el recorrido en Chrome
+  `scripts/e2e/puestos.e2e.js`, con datos ficticios.
+- **15/12, respuestas del dueño:** cobros solo de Caja; Total gestiona cuentas;
+  Administración decide liberados, bajas, refinanciaciones y rehabilita, y no
+  ve totales de plata (auditados Atención, mora y tablero).
+- **Pendiente:**
+  ocultar los totales de la pantalla de Caja si
+  se habilita cobrar a Administración; revisar si Atención, mora y el tablero
+  muestran totales que Administración no debería ver.

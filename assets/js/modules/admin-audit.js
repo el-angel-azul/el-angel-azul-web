@@ -12,12 +12,13 @@ export async function mountAdminAudit(root,params) {
   let sessionLost=false;
   const active=()=>!sessionLost&&root.isConnected&&mounts.get(root)===token&&location.hash===view;
   const filters=new URLSearchParams();
-  for(const key of ['entidad','accion','registro','antes']) {
+  for(const key of ['usuario','entidad','accion','registro','antes']) {
     if(params.get(key)) filters.set(key,params.get(key));
   }
   const imports=['importaciones_locales','importacion_historica_local','importacion_revisiones_local','importacion_contrato_historico_local','importacion_numeracion_historica_local'].includes(filters.get('entidad'));
   root.innerHTML=`<h2>${imports?'Historial de importaciones locales':'Auditoría'}</h2>
     <form class="at-search">
+      <label>Usuario<input name="usuario" maxlength="80" value="${esc(filters.get('usuario'))}" placeholder="Por ejemplo, agente1" autocomplete="off"></label>
       <label>Entidad<input name="entidad" maxlength="80" value="${esc(filters.get('entidad'))}" placeholder="Por ejemplo, caja"></label>
       <label>Acción<input name="accion" maxlength="80" value="${esc(filters.get('accion'))}" placeholder="Por ejemplo, cerrar"></label>
       <label>Identificador del registro<input name="registro" maxlength="36" value="${esc(filters.get('registro'))}"></label>

@@ -23,14 +23,23 @@ test('la exportación de opcionales usa cuatro columnas y marca las bajas', asyn
   ]);
 });
 
-test('el menú de Atención abre Opcionales junto a Liberados', async () => {
+test('Opcionales no tiene entrada propia: queda dentro de Contratos para cada puesto', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../assets/js/modules/admin-navigation.js'), 'utf8');
   const nav = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
-  for (const role of ['admin', 'atencion', 'atencion_turismo']) {
-    const categories = nav.visibleCategories('estudiantil', role);
-    const params = new URLSearchParams('vista=cuenta-grupal&seccion=opcionales&id=x');
-    assert.equal(nav.activeDestination(categories, '/admin/atencion', params).link.title, 'Opcionales', role);
+  const params = new URLSearchParams('vista=cuenta-grupal&seccion=opcionales&id=x');
+  for (const role of ['admin', 'total', 'tesoreria', 'administracion', 'atencion', 'atencion_turismo']) {
+    const categories = nav.visibleCategories(role);
+    assert.equal(categories.flatMap(category => category.links).some(link => link.title === 'Opcionales'), false, role);
+    assert.equal(nav.activeDestination(categories, '/admin/atencion', params).category.id, 'contratos', role);
   }
-  assert.equal(nav.visibleCategories('estudiantil', 'caja').flatMap(category => category.links)
-    .some(link => link.title === 'Opcionales'), false);
+});
+
+test('sin totales de plata la exportación trae solo el listado', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../assets/js/modules/contract-extras.js'), 'utf8');
+  const {exportTable} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  const {rows} = exportTable({
+    filas: [{contrato_individual: '66727-01', apellido: 'Prueba', nombre: 'Ana', opcional: 'Seguro', precio_centavos: '850050', baja: false}],
+    totales: [{opcional: 'Seguro', cantidad: 1}]
+  });
+  assert.deepEqual(rows, [['66727-01', 'Prueba, Ana', 'Seguro', '850050']]);
 });
