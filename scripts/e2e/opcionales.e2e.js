@@ -58,7 +58,7 @@ async function run(){
     await passenger.selectOption(values[0]);
     await extra.selectOption(extras[0]);
     await content.getByRole('button',{name:'Agregar'}).click();
-    await page.waitForFunction(()=>document.querySelectorAll('[data-annul]').length===1);
+    await content.locator('[data-annul]').first().waitFor();
     // Al agregar se recarga la pantalla: el duplicado se elige de nuevo.
     await passenger.selectOption(values[0]);
     await extra.selectOption(extras[0]);
