@@ -144,7 +144,7 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     assert.equal((await call(base)).status, 403);
     cookie = admin;
 
-    // Perfiles de puesto: Total y Caja cargan precios; Administración contrata y anula, sin sumas de plata ni precios.
+    // Perfiles de puesto: Total, Caja y Administración cargan precios y contratan; Administración sin sumas de plata.
     const assign = async (username, perfil) => {
       const {cuentas} = (await call('/api/admin/usuarios')).data;
       const row = cuentas.find(account => account.usuario === username);
@@ -166,14 +166,16 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     }
     cookie = office;
     const restricted = (await call(base)).data;
-    assert.deepEqual([restricted.puedeEditar, restricted.puedeEditarCatalogo, restricted.sinTotales], [true, false, true]);
+    assert.deepEqual([restricted.puedeEditar, restricted.puedeEditarCatalogo, restricted.sinTotales], [true, true, true]);
     assert.equal(restricted.total_centavos, undefined);
     assert.ok(restricted.totales.every(row => row.total_centavos === undefined && row.cantidad > 0));
     assert.equal(restricted.pasajeros.length, 2);
     assert.equal((await call(base + '?exportar=1')).status, 200);
-    for (const [suffix, body] of [['', {nombre: 'No', precio: '1'}], ['/desactivar', {opcionalId: extraId}]]) {
-      assert.equal((await call(base + suffix, body)).status, 403, suffix);
-    }
+    // También carga y quita opcionales con su precio, sin que la respuesta traiga sumas de plata.
+    const own = await call(base, {nombre: 'Excursión Administración', precio: '12.50'});
+    assert.equal(own.status, 201);
+    assert.equal(own.data.opcional.precio_centavos, '1250');
+    assert.equal((await call(base + '/desactivar', {opcionalId: own.data.opcional.id})).status, 200);
     const lent = {id: randomUUID(), opcionalId: extraId, pasajeroId: passengers[2].id};
     assert.equal((await call(base + '/contratar', lent)).status, 201);
     assert.equal((await call(base + '/anular', {id: lent.id, motivo: 'Cambió de idea'})).status, 200);
@@ -183,8 +185,8 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     const {rows: events} = await pool.query(`select accion,count(*)::int as n from eventos_administrativos
       where accion like '%opcional%' or detalle->>'reporte'='opcionales_contrato' group by accion order by accion`);
     assert.deepEqual(events, [
-      {accion: 'alta_opcional', n: 6}, {accion: 'anular_opcional', n: 2}, {accion: 'contratar_opcional', n: 4},
-      {accion: 'desactivar_opcional', n: 1}, {accion: 'exportar', n: 2}
+      {accion: 'alta_opcional', n: 7}, {accion: 'anular_opcional', n: 2}, {accion: 'contratar_opcional', n: 4},
+      {accion: 'desactivar_opcional', n: 2}, {accion: 'exportar', n: 2}
     ]);
     assert.equal(await payments(), paymentsBefore);
   } finally {

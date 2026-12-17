@@ -103,7 +103,7 @@ No exige cuenta confirmada: alcanza con que el pasajero tenga contrato.
 
 `lib/contract-extras.js` (nuevo), bajo `/api/admin/atencion/contratos/:id/opcionales`: leer catálogo y listado, alta y desactivación en el catálogo, contratar y anular. Cada escritura queda en `eventos_administrativos`.
 
-Permisos (actualizados con los perfiles de puesto, 17/12/2026): Atención lee y exporta. Total y Caja cargan el catálogo con sus precios y contratan o anulan. Administración contrata y anula, ve el catálogo, pero no ve sumas de plata ni cambia precios. Ningún perfil registra cobros: eso llega con la etapa B. El rol agencia no elimina ni entra.
+Permisos (actualizados con los perfiles de puesto, 17/12/2026): Atención lee y exporta. Total, Caja y Administración cargan el catálogo con sus precios y contratan o anulan (decisión del dueño, 17/12/2026). Administración no ve sumas de plata. Ningún perfil registra cobros: eso llega con la etapa B. El rol agencia no elimina ni entra.
 
 ### Pantalla
 

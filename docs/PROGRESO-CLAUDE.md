@@ -14,10 +14,9 @@ integración. Los detalles de la reconciliación están en el
   La migración pasó de 0084 a **0086** y no está aplicada en ninguna base.
 - **Dónde está:** Contratos → cuenta grupal del contrato → botón «Opcionales».
   No hay entrada propia en el menú y Contratos queda marcado como activo.
-- **Perfiles:** Total y Caja cargan el catálogo con sus precios y contratan o
-  anulan. Administración contrata y anula, ve el catálogo, pero no ve sumas de
-  plata (ni en pantalla ni en la exportación) ni cambia precios. Atención solo
-  consulta y exporta. Ningún perfil registra cobros: los opcionales se cobrarán
+- **Perfiles:** Total, Caja y Administración cargan el catálogo con sus precios
+  y contratan o anulan (decisión del dueño, 17/12). Administración no ve sumas
+  de plata, ni en pantalla ni en la exportación. Atención solo consulta y exporta. Ningún perfil registra cobros: los opcionales se cobrarán
   aparte, con su propio saldo.
 - **Sin programar (esperan al dueño):** fecha límite o pagos parciales, qué se
   devuelve ante una baja y si algún opcional es en dólares. La columna

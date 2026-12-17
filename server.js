@@ -1994,23 +1994,21 @@ async function handleAttention(req,res,url) {
    return json(res,201,{ok:true,regla:await studentBenefits.configure(benefitPath[1],input,session.user)});
   }
  }
- // Opcionales: registro y listado, sin cobros. Atención lee. Total y Caja cargan el catálogo con sus precios;
- // Administración contrata y anula, pero no ve las sumas de plata ni toca precios (lib/admin-access.js).
+ // Opcionales: registro y listado, sin cobros. Atención lee. Total, Caja y Administración cargan el catálogo con sus
+ // precios, contratan y anulan; Administración no ve las sumas de plata (lib/admin-access.js).
  const extrasPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/desactivar|\/contratar|\/anular)?$/i.exec(path);
  if(extrasPath) {
   const [,contractId,action='']=extrasPath;
   if(req.method==='GET'&&!action) {
    const corte=new Date().toISOString();
-   const report=await contractExtras.read(contractId,{take:canAdminister(session),catalog:session.role==='admin',
+   const report=await contractExtras.read(contractId,{take:canAdminister(session),catalog:canAdminister(session),
     totals:session.perfil!=='administracion'});
    if(url.searchParams.get('exportar')==='1')
     await auditReportExport('opcionales_contrato',url.searchParams,session,report.filas.length,[],corte,contractId);
    return json(res,200,{ok:true,...report,corte});
   }
   if(req.method==='POST') {
-   const catalogAction=action===''||action.toLowerCase()==='/desactivar';
-   if(catalogAction?session.role!=='admin':!canAdminister(session))
-    return json(res,403,{ok:false,error:catalogAction?'Los opcionales y sus precios los cargan Caja y Total.':'Tu cuenta no puede contratar ni anular opcionales.'});
+   if(!canAdminister(session))return json(res,403,{ok:false,error:'Tu cuenta no puede cargar, contratar ni anular opcionales.'});
    const save={'':contractExtras.add,'/desactivar':contractExtras.deactivate,
     '/contratar':contractExtras.take,'/anular':contractExtras.annul}[action.toLowerCase()];
    const result=await save(contractId,await readJsonBody(req,5000),session.user);

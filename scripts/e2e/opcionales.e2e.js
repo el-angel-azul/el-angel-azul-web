@@ -79,7 +79,7 @@ async function run(){
     await office.getByRole('heading',{name:/Opcionales · Contrato 66727/}).waitFor();
     await office.getByRole('heading',{name:'Cantidades'}).waitFor();
     assert.equal(await office.getByText('Total general').count(),0);
-    assert.equal(await office.getByRole('button',{name:'Cargar opcional'}).count(),0);
+    assert.equal(await office.getByRole('button',{name:'Cargar opcional'}).count(),1);
     assert.equal(await office.getByRole('button',{name:'Agregar'}).count(),1);
     assert.equal(await office.locator('[data-annul]').count(),1);
 
