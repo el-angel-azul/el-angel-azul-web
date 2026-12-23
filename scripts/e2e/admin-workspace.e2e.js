@@ -910,6 +910,13 @@ async function capture(page,name) {
     await p.goto(base+'/#/admin/pagos');await p.waitForURL(url=>!url.hash.startsWith('#/admin/pagos'));
     assert.equal(await p.locator('[data-payment-form],[data-payment-annul]').count(),0);
     assert.equal((await agent.request.get(base+'/api/admin/pagos')).status(),403);
+    const charges=[];
+    p.on('request',request=>{ if(/\/api\/admin\/(pagos|finanzas\/cuentas)$/.test(new URL(request.url()).pathname)) charges.push(request.url()); });
+    await p.goto(base+'/#/admin/pasajeros');await p.reload();
+    await p.getByRole('heading',{name:'Pasajeros encontrados'}).waitFor();
+    assert.equal(await p.getByRole('columnheader',{name:'Pago',exact:true}).count(),0);
+    assert.equal(await p.getByText(/No se pudo consultar la cuenta|Pago pendiente/).count(),0);
+    assert.deepEqual(charges,[],'no pide cobros que su perfil no recibe');
     const denied=await agent.request.post(base+'/api/admin/pagos/11111111-2222-4333-8444-555555555555/anular',{headers:{Origin:base},data:{motivo:'No autorizado'}});
     assert.equal(denied.status(),403);
     await agent.close();
