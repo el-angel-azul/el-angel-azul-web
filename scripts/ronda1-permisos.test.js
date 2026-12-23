@@ -113,7 +113,8 @@ test('Caja con administración numera contratos y elimina paquetes de turismo, y
   const save=body=>send('/api/google-sheets',{as:'tesoreria',body});
   assert.notEqual((await save({sheet:'CONTRATOS',rows:[{id,generar_codigo:'1'}]})).status,403);
   assert.equal((await send('/api/google-sheets',{as:'administracion',body:{sheet:'CONTRATOS',rows:[{id,generar_codigo:'1'}]}})).status,403);
-  await pool.query(`insert into viajes(legacy_id,titulo,destino,categoria) values('paquete-ficticio','Paquete ficticio','Destino ficticio','turismo')`);
+  await pool.query(`with v as (insert into viajes(legacy_id,titulo,destino,categoria)
+    values('paquete-ficticio','Paquete ficticio','Destino ficticio','turismo') returning id) insert into viajes_turismo_detalle(viaje_id) select id from v`);
   const row=(await send('/api/google-sheets?sheet=TURISMO',{as:'tesoreria'})).data.rows.find(item=>item.id==='paquete-ficticio');
   assert.ok(row);
   // La misma protección que Total: sin la versión vigente no se elimina.
@@ -131,7 +132,9 @@ test('cinco claves malas frenan a esa cuenta en esa conexión, no a sus compañe
   const office='203.0.113.40';
   for(let i=0;i<5;i++) assert.equal((await login('p_caja','mala',office)).status,401);
   assert.equal((await login('p_caja',PASSWORD,office)).status,429);
-  assert.equal((await login('p_operaciones',PASSWORD,office)).status,200,'otra persona de la misma oficina entra');
+  const colleague=await login('p_operaciones',PASSWORD,office);
+  assert.equal(colleague.status,200,'otra persona de la misma oficina entra');
+  session.operaciones=colleague.cookie;
   const attacker='203.0.113.41';
   const attempts=[];
   for(let i=0;i<35;i++) attempts.push((await login('inventado_'+i,'mala',attacker)).status);
@@ -140,7 +143,9 @@ test('cinco claves malas frenan a esa cuenta en esa conexión, no a sus compañe
   // Entrar bien con una cuenta propia no devuelve intentos sobre las demás.
   const mixed='203.0.113.42';
   for(let i=0;i<29;i++) await login('inventado_'+i,'mala',mixed);
-  assert.equal((await login('p_vendedor',PASSWORD,mixed)).status,200);
+  const own=await login('p_vendedor',PASSWORD,mixed);
+  assert.equal(own.status,200);
+  session.vendedor=own.cookie;
   await login('inventado_30','mala',mixed);
   assert.equal((await login('p_vendedor',PASSWORD,mixed)).status,429);
 });

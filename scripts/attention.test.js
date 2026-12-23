@@ -1,18 +1,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
-Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-atencion-local-42',EAA_AGENTE1_PASSWORD:'Prueba-atencion-agente-42',EAA_AGENTE2_PASSWORD:'Prueba-agencia-local-42',EAA_ATENCION_USERS:'agente1',EAA_VENTAS_USERS:'agente3',EAA_AGENTE3_PASSWORD:'Prueba-ventas-local-42'});
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-atencion-local-42',EAA_AGENTE1_PASSWORD:'Prueba-atencion-agente-42',EAA_AGENTE2_PASSWORD:'Prueba-agencia-local-42',EAA_ATENCION_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-atencion-consulta-42',EAA_VENTAS_USERS:'agente3',EAA_AGENTE3_PASSWORD:'Prueba-ventas-local-42'});
 const db=require('../lib/db'),{crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server'),fixture=require('./helpers/ficha-ficticia');
 const accounts=require('../lib/student-accounts');
 const {adulterar}=require('./helpers/adulterar');
-let pool,server,base,cookie,agency,admin,seller,school,group,trip,contract,plan,fichaId,detail,pax,configured;
+// «cookie» es de Administración, que hace el trámite; «reader», de Atención, que solo consulta.
+let pool,server,base,cookie,reader,agency,admin,seller,school,group,trip,contract,plan,fichaId,detail,pax,configured;
 async function request(path,body,session=cookie,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
-async function get(path){const r=await request('/api/admin/atencion'+path);assert.equal(r.status,200,await r.clone().text());return r.json();}
+async function get(path,session){const r=await request('/api/admin/atencion'+path,undefined,session);assert.equal(r.status,200,await r.clone().text());return r.json();}
 async function review(body){return request('/api/admin/atencion/fichas/'+fichaId+'/revision',body);}
 const approval=()=>({estado:'aprobada',version:detail.version,familiaConfirmo:true,planCondicionesVersion:configured.version,planVersion:configured.planVersion});
 test.before(async()=>{
  pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
   ?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
  db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
- for(const [user,key] of [['admin','EAA_ADMIN_PASSWORD'],['agente1','EAA_AGENTE1_PASSWORD'],['agente2','EAA_AGENTE2_PASSWORD'],['agente3','EAA_AGENTE3_PASSWORD']]){const r=await request('/api/admin/login',{username:user,password:process.env[key]},null);assert.equal(r.status,200);const c=r.headers.get('set-cookie').split(';')[0];if(user==='admin')admin=c;else if(user==='agente1')cookie=c;else if(user==='agente2')agency=c;else seller=c;}
+ await pool.query("update admin_usuarios set perfil_asignado=case username when 'agente1' then 'administracion' else 'caja' end where username in ('agente1','agente2')");
+ for(const [user,key] of [['agente4','EAA_AGENTE4_PASSWORD'],['admin','EAA_ADMIN_PASSWORD'],['agente1','EAA_AGENTE1_PASSWORD'],['agente2','EAA_AGENTE2_PASSWORD'],['agente3','EAA_AGENTE3_PASSWORD']]){const r=await request('/api/admin/login',{username:user,password:process.env[key]},null);assert.equal(r.status,200);const c=r.headers.get('set-cookie').split(';')[0];if(user==='admin')admin=c;else if(user==='agente4')reader=c;else if(user==='agente1')cookie=c;else if(user==='agente2')agency=c;else seller=c;}
  school=(await pool.query("insert into colegios(nombre) values('Colegio ficticio Atención') returning id")).rows[0].id;
  trip=(await pool.query("insert into viajes(categoria,nivel,destino,titulo,estado) values('estudiantil','Secundaria','Bariloche 2027','Bariloche 2027','activo') returning id")).rows[0].id;
  group=(await pool.query("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5°','A') returning id",[trip,school])).rows[0].id;
@@ -31,9 +33,9 @@ test('solo Atención y admin pueden entrar; se bloquean cobros y rutas antiguas 
  assert.equal((await request('/api/admin/atencion/inicio',null,agency)).status,403);
  assert.equal((await request('/api/admin/atencion/inicio',null,admin)).status,200);
  assert.equal((await request('/api/public/paquetes')).status,200);
- assert.equal((await(await request('/api/admin/me')).json()).role,'atencion');
+ assert.equal((await(await request('/api/admin/me',undefined,reader)).json()).role,'atencion');
  for(const path of ['/api/admin/pagos','/api/admin/finanzas/planes','/api/admin/academico','/api/google-sheets?sheet=PASAJEROS','/api/google-sheets?sheet=CONFIG','/api/admin/portal/invitaciones','/api/admin/documentos/cargar','/api/admin/fichas/'+fichaId+'/reenviar-correo']){
-  assert.equal((await request(path)).status,403,path);assert.equal((await request(path,{})).status,403,path);
+  assert.equal((await request(path,undefined,reader)).status,403,path);assert.equal((await request(path,{},reader)).status,403,path);
  }
  assert.equal((await request('/api/admin/atencion/fichas/'+fichaId+'/revision',{estado:'revisada'},cookie,'https://ajeno.invalid')).status,403);
 });
@@ -130,8 +132,8 @@ test('aprobar crea una sola vez el pasajero y su cuenta de 24 cuotas; no registr
 });
 test('RLS e índices de seguimiento activos; Atención no puede modificar cuenta ni cambiar plan o dar de baja',async()=>{
  assert.equal((await pool.query("select relrowsecurity from pg_class where relname='atencion_seguimientos'")).rows[0].relrowsecurity,true);
- assert.equal((await request('/api/admin/finanzas/pasajeros/'+pax+'/confirmar',{})).status,403);
- assert.equal((await request('/api/google-sheets',{sheet:'PASAJEROS',rows:[{id:pax,estado:'Baja'}]})).status,403);
+ assert.equal((await request('/api/admin/finanzas/pasajeros/'+pax+'/confirmar',{},reader)).status,403);
+ assert.equal((await request('/api/google-sheets',{sheet:'PASAJEROS',rows:[{id:pax,estado:'Baja'}]},reader)).status,403);
 });
 test('consulta refleja cobros reales del libro y distingue cuotas sin imputar, sin permitir registrarlos desde Atención',async()=>{
  const r=await request('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:require('../lib/student-delinquency').todayInCordoba(),monto:'50',medio:'efectivo',concepto:'PRUEBA LOCAL de consulta',referencia:''},admin);assert.equal(r.status,201,await r.clone().text());
@@ -145,8 +147,8 @@ test('consulta refleja cobros reales del libro y distingue cuotas sin imputar, s
  assert.equal(empty.contrato,'66727');
  assert.deepEqual((await get(pending+randomUUID())).rows,[]);
  assert.equal((await request('/api/admin/atencion'+pending+'incorrecto')).status,400);
- const statement=await get('/contratos/'+contract+'/cuenta');
- const directory=await get('/contratos/listado?q=66727');
+ const statement=await get('/contratos/'+contract+'/cuenta',reader);
+ const directory=await get('/contratos/listado?q=66727',reader);
  assert.equal(statement.pagado,'5000');
  assert.equal(statement.pendiente,'235000');
  for(const field of ['cuentas','total','pagado','pendiente','favor']) {
@@ -162,7 +164,7 @@ test('consulta refleja cobros reales del libro y distingue cuotas sin imputar, s
  assert.equal((await request(receipt,null,agency)).status,403);
  assert.equal((await request(receipt.replace(pax,randomUUID()))).status,404);
  assert.equal((await request(receipt.replace(data.pagos[0].id,randomUUID()))).status,404);
- assert.equal((await request('/api/admin/pagos/'+data.pagos[0].id+'/comprobante.pdf')).status,403);
+ assert.equal((await request('/api/admin/pagos/'+data.pagos[0].id+'/comprobante.pdf',undefined,reader)).status,403);
 
 });
 test('el seguimiento se pagina sin truncar el historial y valida el destino de cada nota',async()=>{
@@ -173,7 +175,7 @@ test('el seguimiento se pagina sin truncar el historial y valida el destino de c
  assert.equal((await request('/api/admin/atencion/fichas/'+fichaId+'/notas',{id:randomUUID(),texto:'x'.repeat(4001)})).status,400);
 });
 
-test('Atención registra solicitudes de baja y administración documenta la decisión sin dar de baja ni liquidar',async()=>{
+test('Administración registra solicitudes de baja y documenta la decisión sin dar de baja ni liquidar',async()=>{
  const path='/api/admin/atencion/pasajeros/'+pax+'/bajas';
  const before=await get('/pasajeros/'+pax);
  const data={id:randomUUID(),canal:'presencial',motivo:'Pedido ficticio de la familia'};
@@ -187,7 +189,7 @@ test('Atención registra solicitudes de baja y administración documenta la deci
  assert.equal(firstQueue.rows[0].id,data.id);
  const decisionPath=path+'/'+data.id+'/decision';
  const decision={estado:'rechazada',nombreAutoriza:'Dueño ficticio',decision:'Decisión de prueba',decisionConfirmada:true};
- assert.equal((await request(decisionPath,decision)).status,403);
+ assert.equal((await request(decisionPath,decision,reader)).status,403);
  assert.equal((await request(decisionPath,{...decision,decisionConfirmada:false},admin)).status,400);
  assert.equal((await request(decisionPath,decision,admin)).status,200);
  assert.equal((await request(decisionPath,decision,admin)).status,200);
@@ -221,7 +223,7 @@ test('liquidación de baja conserva importes y revisiones, rechaza saldos desact
  const payload={id:randomUUID(),revision:0,pagadoCentavos:before.pagado_centavos,saldoCentavos:before.saldo_centavos,
   clausula:'Cláusula ficticia autorizada para la revisión.',valorViaje:'2500.00',retencion:'20',devolucion:'30'};
  const destination=path+'/'+accepted.id+'/liquidacion';
- assert.equal((await request(destination,payload)).status,403);
+ assert.equal((await request(destination,payload,reader)).status,403);
  assert.equal((await request(path+'/'+rejected.id+'/liquidacion',payload,admin)).status,409);
  assert.equal((await request(destination,{...payload,retencion:'21'},admin)).status,400);
  assert.equal((await request(destination,{...payload,pagadoCentavos:'49'},admin)).status,409);
@@ -239,7 +241,7 @@ test('liquidación de baja conserva importes y revisiones, rechaza saldos desact
  assert.equal(after.cuenta.pagado_centavos,before.pagado_centavos);
 });
 
-test('Atención registra solicitudes de refinanciación y solo Administración autoriza el precio vigente',async()=>{
+test('Administración registra solicitudes de refinanciación y las autoriza al precio vigente; Atención no',async()=>{
  const path='/api/admin/atencion/pasajeros/'+pax+'/refinanciaciones';
  const input={id:randomUUID(),motivo:'La familia solicita revisar el plan'};
  const before=(await get('/pasajeros/'+pax)).cuenta;
@@ -248,14 +250,14 @@ test('Atención registra solicitudes de refinanciación y solo Administración a
  assert.equal((await request(path,{...input,id:randomUUID()})).status,409);
  const queue=await get('/refinanciaciones?q=66727');
  assert.ok(queue.rows.some(row=>row.id===input.id));
- const agent=await get('/pasajeros/'+pax+'/refinanciaciones');
+ const agent=await get('/pasajeros/'+pax+'/refinanciaciones',reader);
  assert.equal(agent.oferta,undefined);
  const {oferta}=await (await request(path,null,admin)).json();
  const [plan]=oferta.planes;
  const decision={estado:'autorizada',confirmada:true,autoridad:'Dueño ficticio',decision:'Se aprueba evaluar el precio actual',
   planId:plan.id,huella:plan.huella,pagadoCentavos:oferta.pagado_centavos,saldoCentavos:oferta.saldo_centavos};
  const destination=path+'/'+input.id+'/decision';
- assert.equal((await request(destination,decision)).status,403);
+ assert.equal((await request(destination,decision,reader)).status,403);
  assert.equal((await request(destination,{...decision,pagadoCentavos:'0'},admin)).status,409);
  const accepted=await request(destination,decision,admin);
  assert.equal(accepted.status,200,await accepted.clone().text());
@@ -287,7 +289,7 @@ test('la baja exige la revisión vigente aprobada, cancela deuda futura y conser
  assert.equal((await request(executionPath,executionData,admin)).status,409);
  assert.equal((await get('/pasajeros/'+pax)).pasajero.estado,'activo');
  assert.equal((await request(reviewPath,{...approvalData,liquidacionId:older.id},admin)).status,409);
- assert.equal((await request(reviewPath,approvalData)).status,403);
+ assert.equal((await request(reviewPath,approvalData,reader)).status,403);
  assert.equal((await request(reviewPath,{...approvalData,autorizacionConfirmada:false},admin)).status,400);
  assert.equal((await request(reviewPath,approvalData,admin)).status,200);
  assert.equal((await request(executionPath,{...executionData,ejecucionConfirmada:false},admin)).status,400);
@@ -303,8 +305,8 @@ test('la baja exige la revisión vigente aprobada, cancela deuda futura y conser
  assert.equal(after.cuenta.pagado_centavos,old.pagado_centavos);
  assert.equal(after.cuenta.cuotas[0].estado,'cancelada');
  assert.equal(after.cuenta.cuotas[0].monto_centavos,'10000');
- assert.equal((await get('/contratos/'+contract+'/cuenta')).cuentas,0);
- const directory=await get('/contratos/listado?q=66727');
+ assert.equal((await get('/contratos/'+contract+'/cuenta',reader)).cuentas,0);
+ const directory=await get('/contratos/listado?q=66727',reader);
  assert.equal(directory.rows[0].cuentas,0);
  assert.equal(directory.rows[0].pagado,'0');
  assert.equal(directory.rows[0].pendiente,'0');
@@ -542,10 +544,10 @@ test('dos operadores aprueban fichas distintas del mismo contrato sin repetir co
 
 test('un viaje mixto conserva sus pasajeros y contratos en el circuito estudiantil',async()=>{
  const links=['/pasajeros?q=66727','/contratos/listado?q=66727','/contratos/'+contract+'/cuenta'];
- const before=await Promise.all(links.map(get));
+ const before=await Promise.all(links.map(path=>get(path)));
  const beforeDashboard=await (await request('/api/admin/inicio-estudiantil',null,admin)).json();
  await pool.query("update viajes set categoria='mixto' where id=$1",[trip]);
- const after=await Promise.all(links.map(get));
+ const after=await Promise.all(links.map(path=>get(path)));
  assert.deepEqual(after,before);
  const passengerId=after[0].rows.find(row=>row.estado==='activo').id;
  for(const path of [

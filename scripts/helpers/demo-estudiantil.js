@@ -39,7 +39,8 @@ async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,
     return date.toISOString().slice(0,10);
   };
   if (withDelinquency) await require('../../lib/student-delinquency').configure(contract.id,{
-    vigenteDesde:shift(-40), calendarioHasta:shift(400), diasHabiles:10, feriados:[shift(-28)]
+    // 60 días: abarca siempre una cuota del día 10 con los 10 días hábiles ya cumplidos, sin depender del día en que corre.
+    vigenteDesde:shift(-60), calendarioHasta:shift(400), diasHabiles:10, feriados:[shift(-28)]
   },'admin');
   const configured = [];
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {

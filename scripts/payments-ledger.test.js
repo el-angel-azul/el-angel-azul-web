@@ -36,9 +36,10 @@ test('valida monto exacto, moneda, fecha, pasajero, concepto y medio',async()=>{
  assert.equal((await req('/api/admin/pagos',pago({pasajeroId:'ya-no-existe'}))).status,404);
  assert.equal((await ledger.list()).length,0);
 });
-test('agencia registra centavos exactos, actor y pasajero; listado autenticado persiste',async()=>{
- const r=await req('/api/admin/pagos',pago(),agent);assert.equal(r.status,201);
- const {pago:guardado}=await r.json();assert.equal(guardado.monto_centavos,'123456');assert.equal(guardado.actor_username,'agente1');
+test('el cobro registra centavos exactos, actor y pasajero; listado autenticado persiste',async()=>{
+ const r=await req('/api/admin/pagos',pago());assert.equal(r.status,201);
+ assert.equal((await req('/api/admin/pagos',pago(),agent)).status,403,'agencia no cobra');
+ const {pago:guardado}=await r.json();assert.equal(guardado.monto_centavos,'123456');assert.equal(guardado.actor_username,'admin');
  assert.equal(guardado.fecha,todayInCordoba());assert.equal(guardado.pasajero_legacy_id,'pasajero-pagos');
  const listado=await (await req('/api/admin/pagos')).json();assert.equal(listado.pagos[0].id,guardado.id);
  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='pago_manual'")).rows[0].n,1);

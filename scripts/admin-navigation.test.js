@@ -8,7 +8,7 @@ const navigation = import('data:text/javascript;base64,'+Buffer.from(source).toS
 const OFFICE=['Buscar cliente','Contratos','Inscripciones','Caja'];
 const MENUS={
   admin:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Turismo','Configuración'],
-  agencia:[...OFFICE,'Turismo'],
+  agencia:['Buscar cliente','Contratos','Inscripciones','Turismo'],
   atencion:['Buscar cliente','Contratos','Inscripciones'],
   atencion_turismo:['Buscar cliente','Contratos','Inscripciones','Turismo'],
   caja:['Caja','Turismo'],
@@ -80,6 +80,8 @@ test('las rutas de cada puesto respetan lo que el servidor le permite',async()=>
   for(const route of ['/admin/comercial','/admin/configuracion','/admin/pagos','/admin/caja','/admin/operaciones']) {
     assert.ok(canAccess(route,'total'),'total '+route);
   }
+  for(const route of ['/admin/caja','/admin/pagos']) assert.equal(canAccess(route,'agencia'),false,'agencia '+route);
+  assert.ok(canAccess('/admin/turismo','agencia'));
   assert.equal(canAccess('/admin/configuracion','tesoreria'),false);
   assert.ok(canAccess('/admin/pagos','tesoreria'));
 });
