@@ -769,6 +769,7 @@ async function run() {
     assert.ok(paidOn<futureQuota.vencimiento,paidOn+' debe ser anterior al vencimiento '+futureQuota.vencimiento);
     await extraPayment.getByLabel('Importe recibido').fill(entered);
     await extraPayment.getByLabel('Concepto').fill('Pago ficticio con excedente');
+    page.once('dialog',dialog=>dialog.accept());
     await extraPayment.getByRole('button',{name:'Guardar'}).click();
     await client.getByText(/Saldo a favor:.*5,00/).waitFor();
     await client.getByText(/Saldo pendiente:.*0,00/).waitFor();
@@ -824,7 +825,7 @@ async function run() {
       select gen_random_uuid(),$1,'2027-01-01'::date+n,100,'transferencia','Prueba de paginación',
         'PAG-TRANSFER-'||n,'admin' from generate_series(1,101) n`,[passengerId]);
     await page.goto(origin+'/admin/#/admin/caja?panel=transferencias');
-    await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-');
+    await page.getByRole('searchbox',{name:'Cuenta, referencia, pasajero, DNI, cliente o contrato'}).fill('PAG-TRANSFER-');
     await page.getByLabel('Estado de la transferencia').selectOption('pendiente');
     await page.getByRole('button',{name:'Buscar transferencias'}).click();
     const transfers=page.getByRole('table',{name:/Transferencias pendientes primero/});
@@ -848,14 +849,14 @@ async function run() {
       const requested=page.waitForRequest(delayedPage,{timeout:8000});
       await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
       await requested;
-      await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).fill('PAG-TRANSFER-101');
+      await page.getByRole('searchbox',{name:'Cuenta, referencia, pasajero, DNI, cliente o contrato'}).fill('PAG-TRANSFER-101');
       await page.getByRole('button',{name:'Buscar transferencias'}).click();
       await pendingTotals.getByRole('cell',{name:'1,00',exact:true}).waitFor();
       const oldResponse=page.waitForResponse(delayedPage,{timeout:8000});
       releasePage();
       await (await oldResponse).finished();
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-      assert.equal(await page.getByRole('searchbox',{name:'Cuenta, referencia o pasajero'}).inputValue(),'PAG-TRANSFER-101');
+      assert.equal(await page.getByRole('searchbox',{name:'Cuenta, referencia, pasajero, DNI, cliente o contrato'}).inputValue(),'PAG-TRANSFER-101');
       assert.equal(await transfers.getByText('Referencia de cobro: PAG-TRANSFER-1',{exact:true}).count(),0);
     } finally {
       releasePage();
@@ -888,7 +889,7 @@ async function run() {
     const {rows:[transfer]}=await pool.query("select id from pagos_manuales where referencia='PAG-TRANSFER-101'");
     await require('../../lib/cash-register').reconcile({
       pagoId:transfer.id,cuenta:'Cuenta ficticia de Caja',referencia:'PRUEBA-CUENTAS-101',
-      moneda:'ARS',monto:'1',fechaAcreditacion:'2027-04-13'
+      moneda:'ARS',monto:'1',fechaAcreditacion:'2026-04-13'
     },'admin');
     await adminPage.reload();
     const accountsTable=adminPage.getByRole('table',{name:'Transferencias conciliadas por cuenta'});

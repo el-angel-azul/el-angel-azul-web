@@ -348,7 +348,7 @@ async function seed(context){
   await transfers.getByText('Conciliar transferencia',{exact:true}).click();
   const bank=transfers.locator('[data-verify-payment]');
   for (const [key,value] of Object.entries({cuenta:'Cuenta ficticia',referencia:'CUENTAS-UI-BANCO',
-    fechaAcreditacion:`${testYear}-01-21`,moneda:'ARS',monto:'15,00'})) {
+    fechaAcreditacion:`${testYear-1}-01-01`,moneda:'ARS',monto:'15,00'})) {
     await bank.locator(`[name="${key}"]`).fill(value);
   }
   await bank.getByRole('button',{name:'Guardar conciliación'}).click();
@@ -599,7 +599,7 @@ async function seed(context){
   await transfers.getByText('Conciliar transferencia',{exact:true}).click();
   await reconciliation.getByLabel('Cuenta receptora').fill('Banco ficticio');
   await reconciliation.getByLabel('Referencia bancaria').fill('EXTRACTO-FICTICIO-CARTERA');
-  await reconciliation.getByLabel('Fecha de acreditación').fill(date);
+  await reconciliation.getByLabel('Fecha de acreditación').fill(`${testYear-1}-01-01`);
   await reconciliation.getByLabel('Moneda del extracto').fill('ARS');
   await reconciliation.getByLabel('Importe del extracto').fill('17,25');
   await reconciliation.getByRole('button',{name:'Guardar conciliación'}).click();

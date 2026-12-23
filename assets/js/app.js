@@ -2306,11 +2306,11 @@
                   <div class="admin-settings-header">
                     <h1>Configuración</h1>
                     <nav class="admin-settings-tabs" aria-label="Secciones de Configuración">
-                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["importaciones", "Importaciones"], ["auditoria", "Auditoría"]].filter(([view]) => view !== "importaciones" || role === "admin" || role === "total").map(([view, label]) => {
+                      ${[["", "Estado del sistema"], ["usuarios", "Cuentas y perfiles"], ["cuentas-financieras", "Cuentas financieras"], ["reglas", "Fecha de cobro"], ["importaciones", "Importaciones"], ["auditoria", "Auditoría"]].filter(([view]) => view !== "importaciones" || role === "admin" || role === "total").map(([view, label]) => {
                         const selected = params.get("vista") || "";
                         const activeTab = view === selected || (view === "usuarios" && selected === "perfiles") ||
                           (view === "cuentas-financieras" && selected === "totales-cuentas") ||
-                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "importaciones", "auditoria"].includes(selected));
+                          (!view && !["usuarios", "perfiles", "cuentas-financieras", "totales-cuentas", "reglas", "importaciones", "auditoria"].includes(selected));
                         const href = adminRouteHref("/admin/configuracion" + (view ? "?vista=" + view : ""));
                         return `<a href="${href}" ${activeTab ? 'aria-current="page"' : ""}>${label}</a>`;
                       }).join("")}
@@ -7193,7 +7193,7 @@ ${renderTutorReviewForm(tutor)}
                 <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option>${Object.entries(adminPagoMedios).map(([key,label])=>`<option value="${key}" ${draft.medio === key ? "selected" : ""}>${label}</option>`).join("")}</select></label>
                 ${field("concepto", "Concepto", 'required maxlength="200" placeholder="Ej.: Cuota de marzo"')}
                 ${field("referencia", "Referencia o comprobante (opcional)", 'maxlength="120"')}
-                <label class="admin-payment-wide" data-payment-cash hidden><input name="cajaSesionId" type="checkbox" disabled> Vincular a la Caja abierta</label>
+                <input name="cajaSesionId" type="hidden"><p class="admin-payment-wide" data-payment-cash>Para registrar efectivo tiene que haber una Caja abierta.</p>
                 <div class="admin-payment-wide"><button class="admin-pasajeros-primary" type="submit">${adminPagoSaving ? "Guardando…" : "Guardar pago"}</button></div>
               </fieldset>
               <p data-payment-error class="admin-form-error" role="alert">${escapeHtml(adminPagoError)}</p>
@@ -7214,14 +7214,12 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261208-json-seguro').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261223-caja').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
-            cashField.disabled = !sessionId;
-            cashField.closest('label').hidden = !sessionId;
             cashField.value = sessionId;
-            cashField.checked = Boolean(sessionId) && adminPagoDraft.cajaSesionId !== '';
+            form.querySelector('[data-payment-cash]').textContent = sessionId ? 'El cobro se registra en la Caja abierta.' : 'Para registrar efectivo tiene que haber una Caja abierta.';
           });
         }).catch(() => {
           if (cashRoot.isConnected) cashRoot.querySelector('p').textContent = 'No se pudo cargar Caja. Recargá la página.';
@@ -7230,8 +7228,6 @@ ${renderTutorReviewForm(tutor)}
           if (!form) return;
           Object.assign(adminPagoDraft, Object.fromEntries(new FormData(form)));
           adminPagoDraft.cotizacionConfirmada = form.elements.cotizacionConfirmada.checked && !form.elements.cotizacionConfirmada.disabled;
-          if (cashField && !cashField.disabled) adminPagoDraft.cajaSesionId = cashField.checked ? cashField.value : '';
-          else adminPagoDraft.cajaSesionId = null;
         };
         const updateCurrency = () => {
           const foreign = form.elements.moneda.value.trim().toUpperCase() !== 'ARS';
@@ -7260,12 +7256,13 @@ ${renderTutorReviewForm(tutor)}
           const monto = window.ElAngelAzulPayments.amountText(adminPagoDraft.monto);
           const error = form.querySelector('[data-payment-error]');
           if(!monto || Number(monto) <= 0) { error.textContent = 'Ingresá un importe mayor a cero, con hasta dos decimales. Ejemplo: 12.500,50.'; return; }
+          const moneda = adminPagoDraft.moneda.trim().toUpperCase();
+          const cotizacion = moneda === 'ARS' ? '' : String(adminPagoDraft.cotizacion).trim().replace(',','.');
+          if (!window.ElAngelAzulPayments.confirmOverpayment({monto, moneda, cotizacion, saldoCentavos: adminCuentas.get(adminPagoDraft.pasajeroId)?.saldo_centavos})) return;
           adminPagoError = ''; adminPagoMessage = '';
           adminPagoSaving = true;
           form.querySelector('fieldset').disabled = true;
           try {
-            const moneda = adminPagoDraft.moneda.trim().toUpperCase();
-            const cotizacion = moneda === 'ARS' ? '' : String(adminPagoDraft.cotizacion).trim().replace(',','.');
             await sendAdminPago('/api/admin/pagos', {...adminPagoDraft, moneda, cotizacion, monto});
             adminPagoDraft = newAdminPagoDraft();
             adminPagoMessage = 'Pago guardado en la base de datos.';
@@ -7395,7 +7392,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261208-json-seguro').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261223-caja').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9595,7 +9592,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261215-perfiles-3-reincorporacion"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261223-caja"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9696,7 +9693,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && reads) {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261208-json-seguro");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261223-caja");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
