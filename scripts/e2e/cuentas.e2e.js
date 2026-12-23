@@ -599,7 +599,7 @@ async function seed(context){
   await transfers.getByText('Conciliar transferencia',{exact:true}).click();
   await reconciliation.getByLabel('Cuenta receptora').fill('Banco ficticio');
   await reconciliation.getByLabel('Referencia bancaria').fill('EXTRACTO-FICTICIO-CARTERA');
-  await reconciliation.getByLabel('Fecha de acreditación').fill(date);
+  await reconciliation.getByLabel('Fecha de acreditación').fill(`${testYear-1}-01-01`);
   await reconciliation.getByLabel('Moneda del extracto').fill('ARS');
   await reconciliation.getByLabel('Importe del extracto').fill('17,25');
   await reconciliation.getByRole('button',{name:'Guardar conciliación'}).click();
