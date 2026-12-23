@@ -68,6 +68,8 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 ### Migraciones y bloqueos
 
+- `0090_cancelar_baja_y_deuda.sql` reservada para el frente Contratos (23/12/2026). Agrega el estado `cancelada` y sus tres datos a `solicitudes_baja`, y `deuda_vencida_centavos` a `bajas_ejecutadas`; reemplaza la función que protege el historial de solicitudes. No cambia filas existentes. Toca `supabase/migrations/`, `lib/student-withdrawals.js`, `lib/student-accounts.js`, `lib/attention.js` y `server.js` (zona de Codex). Sin aplicar en Supabase: va antes de publicar el código. Las 0087, 0088 y 0089 están reservadas por otras ramas.
+
 - `0085_reincorporaciones.sql` reservada para el frente Contratos (14/12/2026). Tabla nueva `reincorporaciones`, columna `cuentas_pasajeros.reincorporacion_id` y nueva validación de versiones de cuenta. Toca `supabase/migrations/`, `lib/student-accounts.js` y `server.js` (zona de Codex). La 0084 es la de perfiles de puesto (PR 137, ya en `main`); opcionales por pasajero pasa a la 0086. Aplicada en la base oficial el 16/12/2026, antes del merge del PR 139.
 
 - `0083_registro_contratos.sql` reservada por Franco (frente Contratos) para el registro maestro de contratos y sus precios. Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Aplicada en la base oficial antes del merge del PR 131. Opcionales por pasajero usa la 0084 o la siguiente libre; la serie por temporada y la reincorporación del diseño de Contratos toman número cuando se programen.

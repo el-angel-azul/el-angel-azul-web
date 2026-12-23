@@ -8,6 +8,21 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Ronda 2: bajas con deuda y cancelación (23/12/2026)
+
+- **Estado:** rama `fran/ronda2-bajas`, PR en borrador sobre
+  `fran/integracion-ronda1`. Migración **0090** sin aplicar en ninguna base
+  real; se aplica antes de publicar el código.
+- **Hecho:** una baja con cuotas vencidas se aprueba y se ejecuta. La deuda
+  vencida queda guardada en la baja y se ve en la solicitud, la chequera, la
+  cuenta grupal, los dos CSV y la auditoría. «Cancelar solicitud autorizada»
+  cierra una baja que no se concretó, con motivo y autor; después se puede pedir
+  otra o reincorporar.
+- **Cambio de regla:** la prueba que exigía pagar lo vencido antes de la baja
+  ahora verifica la decisión nueva del dueño.
+- **Sigue:** definir las reglas para volver después de una baja. Hoy una baja
+  concretada tampoco admite cobros: falta decidir si la deuda se puede cobrar.
+
 ## Integración Ronda 1 (23/12/2026)
 
 - **Rama:** `fran/integracion-ronda1` (worktree `integracion-ronda1`), salida de

@@ -22,6 +22,10 @@
   determina el tipo de cambio presencialmente y Caja lo confirma; puede variar
   durante el día. El arqueo compara los montos de efectivo por moneda.
 - Bajas y refinanciaciones conservan pagos, documentos y condiciones previas.
+  Un pasajero con cuotas vencidas se puede dar de baja (dueño, 23/12/2026): la
+  deuda vencida, menos lo cobrado sin imputar, queda registrada y visible, y lo
+  pagado no cambia. Una baja autorizada se cancela con motivo mientras no se
+  haya concretado; la concretada no se revierte.
   Los liberados y las liquidaciones dependen de las cláusulas confirmadas.
 
 ### Segundo vencimiento en la auditoría de finalización
