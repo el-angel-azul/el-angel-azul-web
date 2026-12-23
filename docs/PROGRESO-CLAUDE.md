@@ -8,6 +8,31 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Contratos e inscripciones, ronda 1 de arreglos (23/12/2026)
+
+- **Estado:** `fran/ronda1-contratos`, PR en borrador. Sin migraciones ni
+  cambios en `server.js`.
+- **Viajes:** guardar un contrato en estado Activo activa su viaje estudiantil
+  si estaba en borrador. No revive un viaje inactivo ni publica uno mixto. Los
+  viajes ya cargados no se corrigen solos: esa escritura espera el OK del dueño.
+- **Búsqueda:** `personMatches`, en `lib/search-fold.js`, es la única condición
+  para Pasajeros, fichas, mora, contratos, bajas y refinanciaciones. Ignora
+  tildes y comas, acepta el apellido primero y el DNI con puntos, y busca por
+  número de cliente y contratos.
+- **Inscripciones:** cambia la conducta anterior. Una ficha cuyo plan no tiene
+  precio ya no se aprueba; se carga el precio y se aprueba desde Atención. La
+  pantalla vieja solo completa aprobaciones que ya habían creado al pasajero.
+- **Avisos:** al aprobar una ficha o refinanciar se informa cuántas cuotas del
+  plan ya vencieron y por cuánto. No impide continuar.
+- **Reincorporación:** el año sale del viaje, o de su destino si falta; el mes,
+  del registro. «septiembre u octubre» vale septiembre.
+- **Pantallas:** la cuenta grupal omite los importes que el perfil no recibe; un
+  grupo sin contrato figura «Sin cargar»; la cuenta reincorporada muestra
+  «Reincorporación en N cuotas».
+- **Pruebas:** `scripts/contratos-fichas.test.js`,
+  `scripts/busqueda-sin-acentos.test.js`, `scripts/reincorporation.test.js` y los
+  recorridos `admin-workspace`, `puestos`, `refinanciacion` y `reincorporacion`.
+
 ## Opcionales por pasajero, etapa A (17/12/2026)
 
 - **Estado:** PR 135 en borrador, rebasado sobre `main` con 0083, 0084 y 0085.
