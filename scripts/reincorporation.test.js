@@ -40,6 +40,31 @@ test('la propuesta admite cantidad, segundo vencimiento y recargo a mano, y tope
   assert.throws(()=>reincorporation.proposeSchedule({saldo:30000n,hoy:'2027-02-10',viaje:null,segundoDia:15,recargoCentavos:100n}),/posterior/);
 });
 
+test('el mes de viaje sale del contrato enlazado aunque el registro no tenga año',async()=>{
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  try {
+    await seedStudentDemo(pool);
+    const {rows:[pax]}=await pool.query('select pasajero_id as id,contrato_id from cuentas_pasajeros_vigentes limit 1');
+    await pool.query("update viajes set fecha_salida=null,destino='Bariloche 2027'");
+    const registro={id:randomUUID(),contratoId:pax.contrato_id,anio:null,escaneado:false};
+    let revision=0;
+    const viaje=async(cambios,anioViaje)=>{
+      await pool.query('update viajes set anio=$1',[anioViaje]);
+      revision=(await registry.save({...registro,...cambios,revision},'admin')).registro.revision;
+      return (await reincorporation.read(pax.id,{role:'admin'})).contexto.viaje;
+    };
+    assert.equal(await viaje({mes:9,mesTexto:'septiembre u octubre'},2028),'2028-09-01');
+    assert.equal(await viaje({mes:9,mesTexto:'septiembre u octubre'},null),'2027-09-01','sin año en el viaje se lee del destino');
+    for(const [mesTexto,mes] of [['septiembre u octubre','09'],['SEP/OCT','09'],['SET-OCT','09'],['fines de Agosto','08']]) {
+      assert.equal(await viaje({mes:null,mesTexto},2027),`2027-${mes}-01`,mesTexto);
+    }
+    assert.equal(await viaje({mes:null,mesTexto:'a definir'},2027),null);
+    await pool.query("update viajes set destino='Bariloche'");
+    assert.equal(await viaje({mes:9,mesTexto:''},null),null,'sin año no se inventa la fecha');
+  } finally { await pool.close(); }
+});
+
 test('graban Administrador, Atención y los perfiles Total, Caja y Administración; los demás no',()=>{
   for(const role of ['admin','atencion','atencion_turismo']) assert.equal(reincorporation.canRecord({role}),true,role);
   for(const role of ['caja','agencia','vendedor','operaciones',undefined]) assert.equal(reincorporation.canRecord({role}),false,String(role));
