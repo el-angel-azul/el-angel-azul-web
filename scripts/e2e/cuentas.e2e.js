@@ -27,16 +27,15 @@ async function seed(context){
  await caso('Sin condiciones no se inventan importes ni se confirma una cuenta',async()=>{
   await page.goto(base+'/admin/#/admin/pagos');await widget.locator('[data-account-passenger]').selectOption(paxId);await widget.locator('[data-account-confirm]').waitFor();assert.equal(await widget.locator('[data-account-confirm]').isDisabled(),true);assert.match(await widget.innerText(),/todavía no tiene importes/);
  });
- // Agencia consulta cuentas, pero configurar planes, confirmar cuentas e imputar es de Administración.
+ // Agencia no entra a Cobros ni recibe las cuentas: configurar planes, confirmar cuentas e imputar es de Caja y Total.
  const agencyView=async check=>{const agency=await browser.newContext();try{
   await agency.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
   assert.equal((await agency.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'agente5',password:process.env.EAA_AGENTE5_PASSWORD}})).status(),200);
-  const view=await agency.newPage();view.setDefaultTimeout(8000);await view.goto(base+'/admin/#/admin/pagos');const panel=view.locator('[data-student-accounts]');
-  await panel.locator('[data-account-passenger]').selectOption(paxId);await check(panel);
-  assert.equal(await panel.locator('.admin-account-plans').count(),0);
+  const view=await agency.newPage();view.setDefaultTimeout(8000);await view.goto(base+'/admin/#/admin/pagos');
+  await view.waitForURL(url=>!url.hash.startsWith('#/admin/pagos'));assert.equal(await view.locator('[data-student-accounts]').count(),0);await check(agency.request);
  }finally{await agency.close();}};
- await caso('Agencia no ve configurar plan ni confirmar cuenta',()=>agencyView(async panel=>{
-  await panel.getByText(/No hay una cuenta confirmada/).waitFor();assert.equal(await panel.locator('[data-account-confirm]').count(),0);
+ await caso('Agencia no entra a Cobros ni recibe la lista de cuentas',()=>agencyView(async request=>{
+  assert.equal((await request.get(base+'/api/admin/finanzas/cuentas')).status(),403);
  }));
  await caso('Configurar plan: los errores conservan campos y el guardado habilita la confirmación',async()=>{
   await widget.locator('.admin-account-plans summary').click();await widget.locator('[data-account-plan]').selectOption(planId);const form=widget.locator('[data-account-conditions]');await form.locator('[name="total"]').fill('100,01');for(const [i,date,monto] of [[0,`${testYear}-01-10`,'40'],[1,`${testYear}-02-10`,'60,01']]){await form.locator(`[name="vencimiento_${i}"]`).fill(date);await form.locator(`[name="monto_${i}"]`).fill(monto);}await form.locator('[name="condiciones"]').fill('Condiciones de prueba <img src=x onerror=window.__cuentaXss=1>');
@@ -155,8 +154,9 @@ async function seed(context){
  await caso('Un cobro registrado desde Pagos actualiza la cuenta y queda sin imputar',async()=>{
   const form=page.locator('[data-payment-form]');await form.locator('[name="pasajeroId"]').selectOption(paxId);await form.locator('[name="monto"]').fill('50');await form.locator('[name="medio"]').selectOption('transferencia');await form.locator('[name="concepto"]').fill('Cobro ficticio de revisión');await form.locator('[type="submit"]').click();await page.getByText('Pago guardado en la base de datos.',{exact:true}).waitFor();await widget.locator('[data-account-balance]').filter({hasText:'50,01'}).waitFor();assert.match(await widget.locator('.admin-account-totals').innerText(),/Cobros sin imputar\s*\$\s*50,00/);
  });
- await caso('Agencia ve el saldo sin el formulario de imputación',()=>agencyView(async panel=>{
-  await panel.locator('[data-account-balance]').waitFor();await panel.locator('[data-account-refresh]').waitFor();assert.equal(await panel.locator('[data-account-allocation]').count(),0);
+ await caso('Agencia no recibe los cobros ni puede imputarlos',()=>agencyView(async request=>{
+  assert.equal((await request.get(base+'/api/admin/pagos')).status(),403);
+  assert.equal((await request.post(base+'/api/admin/finanzas/imputaciones',{headers:{Origin:base},data:{}})).status(),403);
   assert.equal(await page.locator('[data-account-allocation]').count(),1,'Administración conserva el formulario en la misma cuenta');
  }));
  await caso('La imputación explícita paga la cuota elegida y conserva el saldo general',async()=>{

@@ -7,8 +7,12 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 
 | Quién | Rama | Paso | Archivos que toca | Actualizado |
 |---|---|---|---|---|
+| Claude Code (integración ronda 1) | `fran/integracion-ronda1` | Reintegra las 4 ramas de Ronda 1 (#143 permisos, #140 plata, #141 pantallas, #142 contratos), sin migraciones ni cambios en `main`. Conflictos resueltos y 3 arreglos de pruebas (`payments-ledger.test.js`, `admin-workspace.e2e.js`, `admin-identities.e2e.js`). Afuera: `0087` opcionales cobro y `0088` reapertura (sin commitear en sus worktrees) | Integración de las 4 ramas, `?v=20261223-ronda1-integrada`, tests y docs | 23/12 |
+| Claude Code (permisos) | `fran/ronda1-permisos` | Ronda 1 de arreglos de permisos: Atención de consulta, Agencia sin cobros, actividad legible, perfiles vigentes al crear cuentas. PR en borrador, sin migraciones | `server.js`, `lib/admin-access.js`, `lib/admin-audit.js`, `lib/admin-users.js`, `lib/student-commercial.js`, `assets/js/app.js`, `assets/js/modules/attention.js`, `assets/js/modules/medical-record.js`, `assets/js/modules/admin-*.js`, tests y docs | 23/12 |
 | Claude Code (Caja, ronda 1) | `fran/ronda1-plata` | Arreglos chicos de Caja, Pagos y Transferencias, sin migraciones: PR en borrador. Detalle en `docs/PROGRESO-CLAUDE.md` | `lib/payments-ledger.js`, `lib/cash-register.js`, `lib/student-accounts.js`, `assets/js/app.js` y módulos de Caja y Pagos | 23/12 |
+| Claude Code (contratos, ronda 1) | `fran/ronda1-contratos` | Arreglos chicos de Contratos, Inscripciones y Atención: PR en borrador hacia `main`, sin migraciones. Sigue: OK del dueño para mergear y para corregir los viajes anteriores que quedaron en borrador | `lib/db.js`, `lib/attention.js`, `lib/search-fold.js`, `lib/student-refinancing.js`, `lib/student-reincorporation.js`, `lib/student-withdrawals.js`, `assets/js/app.js`, `assets/js/modules/attention.js` | 23/12 |
 | Claude Code (reincorporación) | `fran/reincorporacion` | Reincorporación al precio vigente: PR 139 hacia `main`; 0085 aplicada en la base oficial | `lib/student-reincorporation.js`, migración 0085, `server.js`, `lib/student-accounts.js`, `assets/js/modules/attention.js`, tests y docs | 16/12 |
+| Claude Code (pantallas) | `fran/ronda1-pantallas` | Ronda 1 de arreglos, parte pantallas: PR en borrador hacia `main`, sin migraciones. Detalle en `docs/PROGRESO-CLAUDE.md` | `assets/js/app.js`, `assets/js/modules/admin-navigation.js`, `admin-search.js`, `persistence.js`, `lib/db.js` (un mensaje), HTML (versiones), `scripts/e2e/pantallas.e2e.js` | 23/12 |
 | Agustín (Codex, usuarios nominales) | `agustin/usuarios-nominales` | Reemplazo de cuentas compartidas, solo desarrollo | 0079/0080 reservadas, 0081/0082 intactas; administradores nominales, Atención y Turismo para Juliana/Sergio, baja segura de admin y agentes sin borrar historial. Sin Supabase, Hostinger ni main. Main ba0eac32 conservado. Check 717 aprobados/18 condicionales, Chrome 7/7 suites y PostgreSQL temporal 8/8. Evidencia y pasos de corte en README y PROGRESO-CODEX | 08/12 |
 | Agustín (Codex, coordinación paralela) | `agustin/pr87-espera-reactivacion` | Cierre de la espera de Usuarios en CI | PR #87 integrado y publicado en main `2e27c6d`; SQL 0052–0078 aplicado con autorización y cotejado. Se revisaron 67 rutas del dominio en lectura, sin registrar movimientos. La única falla de la repetición E2E fue la espera de reactivación en Usuarios: la corrección de cuatro líneas pasó sus cinco casos con PostgreSQL temporal. La matriz conserva 251 requisitos y sus 41 pendientes; recargos sin activar. Esta rama no cambia código de aplicación ni migraciones | 05/12 |
 | Fran (Claude Code) | `fran/harness` | Harness: guardas, `AGENTS.md`, docs | `AGENTS.md`, `CLAUDE.md`, `package.json`, `scripts/guardas.test.js`, `scripts/helpers/sin-secretos.js`, docs | 25/11 |
@@ -48,8 +52,8 @@ Toca zona compartida:
 - `/api/admin/me` agrega `registraCobros`.
 - Administración ve la cuenta de un pasajero (`#/admin/caja?id=`) sin turno ni
   cobro: `student-cash.js` suma la opción `canCollect`.
-- Ficha médica: Administración consulta y no modifica. `attention.js` usa
-  `verFichaMedica`; `medical-record.js`, `soloLectura`.
+- Ficha médica: Administración la carga y corrige (decisión del dueño,
+  23/12/2026). `attention.js` usa `verFichaMedica`.
 - Registro de contratos: el `GET` devuelve `puedeEditar` según el perfil y
   `puedeEditarPrecios` solo para roles de administrador (Caja y Total
   incluidos).
