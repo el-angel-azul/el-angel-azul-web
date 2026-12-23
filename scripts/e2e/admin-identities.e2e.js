@@ -101,6 +101,7 @@ const dummy='Prueba-identidad-local-42';
     await page.getByRole('button',{name:'Editar cuenta caja_demo',exact:true}).click();
     await edit.getByRole('checkbox',{name:'Cuenta habilitada'}).uncheck();
     await edit.getByRole('button',{name:'Guardar cuenta',exact:true}).click();
+    await row.getByRole('cell').filter({hasText:'Deshabilitada'}).waitFor();
     await page.getByText('Cuenta guardada. Se cerraron sus sesiones anteriores.',{exact:true}).waitFor();
     assert.equal((await login()).status(),401);
     assert.equal((await (await cash.request.get(origin+'/api/admin/me')).json()).authenticated,false);

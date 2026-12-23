@@ -505,8 +505,8 @@ async function capture(page,name) {
     const adhesion=(await pool.query('select id from fichas_adhesion')).rows[0].id;
     const {rows:[assigned]}=await pool.query("select g.id as grupo_id,g.viaje_id,c.id as contrato_id from grupos g join contratos c on c.grupo_id=g.id where g.legacy_id='grupo-ui' and c.legacy_id='contrato-ui'");
     await pool.query('update inscripciones set grupo_id=$1,contrato_id=$2',[assigned.grupo_id,assigned.contrato_id]);
-    await pool.query(`insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id,estado,observaciones)
-      select '45222333::'||i.viaje_id,i.persona_id,i.viaje_id,$2,$3,'activo',$4 from inscripciones i join fichas_adhesion f on f.inscripcion_id=i.id where f.id=$1`,
+    await pool.query(`insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado,observaciones)
+      select '45222333::'||i.viaje_id,i.persona_id,i.viaje_id,$2,$3,i.plan_pago_id,'activo',$4 from inscripciones i join fichas_adhesion f on f.inscripcion_id=i.id where f.id=$1`,
       [adhesion,assigned.grupo_id,assigned.contrato_id,`Creado desde ficha de adhesión ${adhesion}.`]);
     await page.reload();
     await page.locator('[data-admin-fichas-filter="revision"]').click();

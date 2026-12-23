@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261217-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20261223-ronda1-permisos"]
+          ["script", "assets/js/modules/attention.js?v=20261223-ronda1-integrada"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2391,7 +2391,7 @@
         const content = document.querySelector(".admin-main");
         const searchButton = document.querySelector("[data-admin-search]");
         if (searchButton) searchButton.onclick = async () => {
-          const {openAdminSearch}=await import("./modules/admin-search.js?v=20261223-ronda1-pantallas");
+          const {openAdminSearch}=await import("./modules/admin-search.js?v=20261223-ronda1-integrada");
           if(searchButton.isConnected) openAdminSearch(searchButton.closest(".admin-navigation-layout"),
             {role:adminSession?.role||"admin",unit:searchButton.dataset.unit,registraCobros:adminSession?.registraCobros===true});
         };
@@ -3213,13 +3213,13 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261223-ronda1-permisos");
+            const userManagement=await import("./modules/admin-users.js?v=20261223-ronda1-integrada");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261223-ronda1-permisos");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261223-ronda1-integrada");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -7256,7 +7256,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261223-caja').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261223-ronda1-integrada').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7434,7 +7434,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261223-caja').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261223-ronda1-integrada').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9644,7 +9644,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261223-ronda1-permisos");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261223-ronda1-integrada");
           if (!isCurrent()) return;
           const home = adminNavigation.visibleCategories(session.role, {registraCobros: session.registraCobros === true})[0]?.links[0].href || "/admin?vista=resumen";
           if (path === "/admin" && !currentHashParams().has("vista")) {
@@ -9668,7 +9668,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261223-caja"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261223-ronda1-integrada"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9769,7 +9769,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && reads) {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261223-caja");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261223-ronda1-integrada");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');

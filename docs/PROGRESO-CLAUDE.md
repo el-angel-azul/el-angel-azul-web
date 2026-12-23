@@ -8,6 +8,39 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Integración Ronda 1 (23/12/2026)
+
+- **Rama:** `fran/integracion-ronda1` (worktree `integracion-ronda1`), salida de
+  `origin/main` (`ab08250c`). Reintegra **#143** (`fran/ronda1-permisos`),
+  **#140** (`fran/ronda1-plata`), **#141** (`fran/ronda1-pantallas`) y **#142**
+  (`fran/ronda1-contratos`). Sin migraciones nuevas; no se tocó `main`,
+  Supabase ni los otros worktrees. Quedan afuera `fran/opcionales-cobro` (`0087`)
+  y `fran/ronda2-reapertura` (`0088`), que siguen sin commitear en sus carpetas.
+- **Conflictos resueltos:** `attention.js` (conserva `readOnly` y suma
+  `overdueNotice`), `app.js` (excluye a `agencia` y aplica `adminVeCobros()`),
+  `admin-navigation.js` (`Reservas` sin `agencia` en `cobranzas`),
+  `demo-estudiantil.js` (60 días y desde `2026-09-01`), `reincorporation.test.js`
+  y versiones `?v=20261223-ronda1-integrada` sincronizadas en los 11 HTML y
+  módulos modificados.
+- **Arreglos de pruebas:**
+  - `scripts/payments-ledger.test.js`: valida `400` con `admin` y `403` con
+    `agencia` al cobrar efectivo sin turno abierto.
+  - `scripts/e2e/admin-workspace.e2e.js`: agrega `i.plan_pago_id` al pasajero
+    simulado de aprobación parcial.
+  - `scripts/e2e/admin-identities.e2e.js`: espera el estado `Deshabilitada` en
+    la fila en lugar del aviso de guardado previo.
+- **Pruebas:** `npm run check` (810/811 antes del ajuste de
+  `payments-ledger.test.js`; luego `payments-ledger.test.js` 9/9 y
+  `guardas.test.js` en verde). Chrome/PGlite: 25 suites aprobadas (`alta-presencial`
+  5/5, `admin-identities` 4/4, `pantallas` 12/12, `caja-guardas` 6/6, `puestos`,
+  `refinanciacion`, `reincorporacion`, `bajas`, `atencion-mora`, `caja` 14/14,
+  `cuentas` 28/28, `opcionales`, `admin-profiles` 4/4, `admin-nominal-users`
+  3/3, `admin-permission-actions` 2/2, `catalogo` 12/12, `colegios` 6/6,
+  `comercial` 5/5, `ficha`, `liberados`, `portal` 21/21, `tutores` 10/10,
+  `business-directory` 15/15, `pasajeros-tipados-edicion` 4/4 y
+  `attention-note-retry` 6/6). `admin-workspace` 89/90 en local (solo falta
+  `xlsx.full.min.js` en esta máquina).
+
 ## Ronda 1 de arreglos: pantallas (23/12/2026)
 
 - **Estado:** rama `fran/ronda1-pantallas`, PR en borrador. Sin migraciones.

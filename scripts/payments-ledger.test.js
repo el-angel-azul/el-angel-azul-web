@@ -46,10 +46,11 @@ test('el cobro registra centavos exactos, actor y pasajero; listado autenticado 
 });
 test('un cobro en efectivo del panel exige un turno de Caja abierto; los demás medios no',async()=>{
  const before=(await ledger.list()).length;
- for(const cookie of [admin,agent]) for(const cajaSesionId of [undefined,'',null]) {
-  const r=await req('/api/admin/pagos',pago({medio:'efectivo',cajaSesionId}),cookie);
+ for(const cajaSesionId of [undefined,'',null]) {
+  const r=await req('/api/admin/pagos',pago({medio:'efectivo',cajaSesionId}),admin);
   assert.equal(r.status,400);assert.match((await r.json()).error,/Abrí Caja/);
  }
+ assert.equal((await req('/api/admin/pagos',pago({medio:'efectivo',cajaSesionId:null}),agent)).status,403,'agencia no cobra');
  assert.equal((await req('/api/admin/pagos',pago({medio:'efectivo',cajaSesionId:randomUUID()}))).status,409);
  assert.equal((await ledger.list()).length,before);
 });
