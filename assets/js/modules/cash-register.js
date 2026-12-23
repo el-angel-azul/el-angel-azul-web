@@ -9,6 +9,8 @@ const amount = value => {
   const absolute = cents < 0n ? -cents : cents;
   return (cents < 0n ? '-' : '')+(absolute/100n).toLocaleString('es-AR')+','+String(absolute%100n).padStart(2,'0');
 };
+// Un importe que no se entiende viaja como se escribió: el servidor lo rechaza con su mensaje.
+export const amountInput = value => window.ElAngelAzulPayments.amountText(value) ?? value.trim();
 export function bindForeignAmount(form, normalizeAmount) {
   const {moneda,monto,cotizacion,cotizacionConfirmada}=form.elements;
   const output=form.querySelector('[data-foreign-preview]');
@@ -135,7 +137,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       <form class="at-search" data-transfer-search>
         ${['contrato','cobradoDesde','cobradoHasta','volverCartera'].filter(key=>filters.has(key)).map(key=>
           `<input type="hidden" name="${key}" value="${escape(filters.get(key))}">`).join('')}
-        <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
+        <label>Cuenta, referencia, pasajero, DNI, cliente o contrato<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
         <label>Unidad<select name="unidad"><option value="">Todas las unidades</option>
           <option value="estudiantil" ${filters.get('unidad')==='estudiantil'?'selected':''}>Estudiantil</option>
           <option value="turismo" ${filters.get('unidad')==='turismo'?'selected':''}>Turismo tradicional</option>
@@ -227,7 +229,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         fieldset.disabled = true;
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
-            moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
+            moneda:fields.moneda.trim().toUpperCase(),monto:amountInput(fields.monto)});
           await showTransfers(root,'Transferencia conciliada.',new URLSearchParams(transferRequests.get(root)));
         } catch (error) {
           alert.textContent = error.message;
@@ -476,6 +478,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
   let openingId = crypto.randomUUID();
   let expenseAttempt = null;
   let closingDraft = null;
+  let expenseDraft = null;
   let saving = false;
   async function refresh(message = '') {
     if (!root.isConnected) return;
@@ -572,6 +575,12 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       if (panel==='devoluciones') (root.querySelector('[data-cash-refunds]')||root.querySelector('h2')).scrollIntoView({block:'nearest'});
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
+        if (form.dataset.cashAction==='/egreso') {
+          form.oninput=()=>{expenseDraft={id:actual.id,values:Object.fromEntries(new FormData(form))};};
+          if (expenseDraft?.id===actual.id) {
+            for (const [name,value] of Object.entries(expenseDraft.values)) form.elements[name].value=value;
+          }
+        }
         if (form.dataset.cashAction==='/cerrar') {
           const preview=form.querySelector('[data-cash-count-preview]');
           form.oninput=()=>{
@@ -622,7 +631,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
                 expenseAttempt = {sessionId:actual.id,id:crypto.randomUUID()};
               }
               body = {id:expenseAttempt.id,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
-              body.monto = body.monto.trim().replace(',','.');
+              body.monto = amountInput(body.monto);
             }
             if (action === '/devoluciones') {
               const fields = form.elements;
@@ -635,7 +644,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
             await request(action,body);
             if (action === '/abrir') openingId = crypto.randomUUID();
-            if (action === '/egreso') expenseAttempt = null;
+            if (action === '/egreso') expenseAttempt = expenseDraft = null;
             if (action === '/cerrar') closingDraft = null;
             await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
             if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;

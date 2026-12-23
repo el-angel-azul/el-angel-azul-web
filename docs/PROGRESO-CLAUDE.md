@@ -93,3 +93,21 @@ integración. Los detalles de la reconciliación están en el
   ocultar los totales de la pantalla de Caja si
   se habilita cobrar a Administración; revisar si Atención, mora y el tablero
   muestran totales que Administración no debería ver.
+
+## Caja, Pagos y Transferencias: ronda 1 (23/12/2026)
+
+- **Rama:** `fran/ronda1-plata`, PR en borrador. Sin migraciones ni cambios en
+  `server.js`.
+- **Hecho:** el efectivo cargado desde el panel siempre entra en un turno
+  abierto; los cobros de turnos cerrados se pueden imputar; anular efectivo
+  controla que siga en la caja; la acreditación no admite fechas futuras;
+  Transferencias busca por DNI, cliente, contrato y nombre; Caja acepta punto
+  de miles, avisa si se cobra más que el saldo y conserva el egreso sin
+  guardar; Configuración enlaza la regla de fecha de cobro.
+- **Reglas que cambian:** la imputación ya no depende del turno. Ver
+  `docs/REGLAS-DE-NEGOCIO.md`.
+- **Prueba:** `scripts/caja-guardas.test.js`,
+  `scripts/caja-imputacion-turno.test.js`, `scripts/payments-ledger.test.js` y
+  el recorrido en Chrome `scripts/e2e/caja-guardas.e2e.js`, con datos ficticios.
+- **Pendiente:** quitar de `server.js` la opción `turnoCaja`, que ya no se usa;
+  aceptar punto de miles en el conteo de apertura y cierre.

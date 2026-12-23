@@ -43,6 +43,15 @@ test('agencia registra centavos exactos, actor y pasajero; listado autenticado p
  const listado=await (await req('/api/admin/pagos')).json();assert.equal(listado.pagos[0].id,guardado.id);
  assert.equal((await pool.query("select count(*)::int as n from eventos_administrativos where entidad='pago_manual'")).rows[0].n,1);
 });
+test('un cobro en efectivo del panel exige un turno de Caja abierto; los demás medios no',async()=>{
+ const before=(await ledger.list()).length;
+ for(const cookie of [admin,agent]) for(const cajaSesionId of [undefined,'',null]) {
+  const r=await req('/api/admin/pagos',pago({medio:'efectivo',cajaSesionId}),cookie);
+  assert.equal(r.status,400);assert.match((await r.json()).error,/Abrí Caja/);
+ }
+ assert.equal((await req('/api/admin/pagos',pago({medio:'efectivo',cajaSesionId:randomUUID()}))).status,409);
+ assert.equal((await ledger.list()).length,before);
+});
 test('doble envío concurrente y reintento no duplican pago ni auditoría',async()=>{
  const data=pago({monto:'0.01',referencia:'CENTAVO'});
  const before=(await ledger.list()).length;

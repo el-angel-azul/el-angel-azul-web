@@ -120,7 +120,7 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     const quota = (await pool.query('select id from cuotas_pasajeros limit 1')).rows[0];
     await assert.rejects(pool.query('insert into imputaciones_pagos(id,pago_id,cuota_id,monto_centavos,actor_username) values($1,$2,$3,1,$4)',[randomUUID(),tourism.id,quota.id,'admin']), error=>error.code==='23514');
     const bank = {pagoId:transferId,cuenta:'Cuenta ficticia 1',referencia:'MOV-FICTICIO-001',
-      moneda:'ARS',monto:'70.90',fechaAcreditacion:D1};
+      moneda:'ARS',monto:'70.90',fechaAcreditacion:D0};
     assert.equal((await call(root+'/conciliar',{...bank,monto:'70.91'})).status,409);
     assert.equal((await call(root+'/conciliar',{...bank,moneda:'USD'})).status,409);
     assert.equal((await call(root+'/conciliar',{...bank,pagoId:movement,monto:'50.01'})).status,404);
@@ -154,10 +154,10 @@ test('Caja única: cobros vinculados, egresos, arqueo y conciliación por moneda
     assert.deepEqual((await filteredTransfers('anulada')).transferencias.map(row=>row.id),[anonymous.id]);
     assert.deepEqual((await filteredTransfers('pendiente')).transferencias,[]);
     assert.equal((await call(root+'/transferencias?estado=otro')).status,400);
-    const bankDay=await (await call(root+`/transferencias?desde=${D1}&hasta=${D1}`)).json();
+    const bankDay=await (await call(root+`/transferencias?desde=${D0}&hasta=${D0}`)).json();
     assert.deepEqual(bankDay.resumen,byAccount);
-    assert.ok(bankDay.transferencias.every(row=>row.fecha_acreditacion===D1));
-    assert.deepEqual((await (await call(root+`/transferencias?hasta=${D0}`)).json()).transferencias,[]);
+    assert.ok(bankDay.transferencias.every(row=>row.fecha_acreditacion===D0));
+    assert.deepEqual((await (await call(root+`/transferencias?hasta=${dayFromToday(-1)}`)).json()).transferencias,[]);
     assert.equal((await call(root+`/transferencias?desde=${D2}&hasta=${D1}`)).status,400);
 
     const searchedTransfers=(await (await call(root+'/transferencias?q=mov-ficticio-002')).json()).transferencias;
