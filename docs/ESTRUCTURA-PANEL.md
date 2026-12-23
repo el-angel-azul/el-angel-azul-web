@@ -8,7 +8,7 @@ en el navegador; en pantallas pequeñas empieza plegado.
 | Entrada | Abre | Perfiles |
 |---|---|---|
 | Buscar cliente | Atención → Pasajeros (Agencia: padrón de pasajeros) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
-| Contratos | Atención → Cuenta grupal (Agencia: Contratos; Administración suma Cargar contratos) y Registro de contratos (no Agencia) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
+| Contratos | Atención → Cuenta grupal, con «Opcionales» dentro de cada contrato (Agencia: Contratos; Administración suma Cargar contratos) y Registro de contratos (no Agencia) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
 | Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
 | Caja | Caja | Administrador, Total, Caja (perfil de puesto), Agencia, Caja (perfil anterior); Administración solo si se le habilita registrar cobros |
 | Cobranza y mora | Morosidad (Administración) y Cartera | Administrador, Total, Caja (perfil de puesto): ambas; Administración: solo Morosidad |

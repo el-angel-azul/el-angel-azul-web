@@ -312,7 +312,12 @@
         if(active()) await mountContractRegistry(content,{params,request,show,table,pager,link,active});
       }else if(view==='cuenta-grupal'){
         const id=params.get('id');
-        if(id){
+        if(id&&params.get('seccion')==='opcionales'){
+          const extras=await import('/assets/js/modules/contract-extras.js?v=20261217-opcionales');
+          const back=new URLSearchParams(params);
+          back.delete('vista'); back.delete('seccion');
+          await extras.mount({contractId:id,backHref:link('cuenta-grupal',Object.fromEntries(back)),request,table,money,esc,show,content});
+        }else if(id){
           const endpoint=API+'/contratos/'+encodeURIComponent(id);
           const [data, info]=await Promise.all([request(endpoint+'/cuenta'),request(endpoint)]);
           const contract=info.contract;
@@ -383,6 +388,7 @@
               <a href="${link('pasajeros',{contrato:id,pendiente:'imputacion'})}">Ver pasajeros con cobros sin imputar</a></p>`:''}
             ${showTotals?'<button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button><p data-export-message role="status"></p>':''}
             <a class="at-button at-secondary" href="${link('pasajeros',{contrato:id})}">Ver pasajeros del contrato</a>
+            <a class="at-button at-secondary" href="${link('cuenta-grupal',{id,seccion:'opcionales'})}">Opcionales</a>
             </section>
             ${data.bajas_ejecutadas? `<section class="at-section" aria-label="Bajas y devoluciones del contrato">
               <h2>Bajas y devoluciones del contrato</h2>
@@ -517,18 +523,19 @@
           const filters=new URLSearchParams({q:params.get('q')||'',estado:params.get('estado')||'',
             vendedor:params.get('vendedor')||'',pendiente:params.get('pendiente')||'',offset:params.get('offset')||'0'});
           const data=await request(API+'/contratos/listado?'+filters);
+          const section=params.get('seccion')==='liberados'?'liberados':'';
           const states={activo:'Activo',borrador:'Borrador',inactivo:'Inactivo'};
           const sellers={'':'Todos',...Object.fromEntries((data.vendedores||[]).map(account=>[account.usuario,account.nombre+(account.activo?'':' (inactivo)')])),'sin-asignar':'Sin vendedor'};
           const options=(values,current)=>Object.entries(values).map(([key,value])=>
             `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(value)}</option>`).join('');
-          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{...Object.fromEntries(filters),...(params.get('seccion')==='liberados'?{seccion:'liberados'}:{}),id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
+          const rows=data.rows.map(row=>`<tr><td><a href="${link('cuenta-grupal',{...Object.fromEntries(filters),...(section?{seccion:section}:{}),id:row.id})}">${esc(row.codigo_contrato||'Ver cuenta')}</a>
             <small>${esc(states[row.estado])} · ${row.inscripcion_abierta?'Adhesión abierta':'Adhesión cerrada'}</small></td>
             <td>${esc(row.colegio||'Sin colegio')}<small>${esc([row.curso,row.division].filter(Boolean).join(' '))}</small></td>
             <td>${esc(row.producto)}<small>${[row.destino,row.anio,row.fecha_salida&&date(row.fecha_salida)].filter(Boolean).map(esc).join(' · ')}</small></td>
             <td>${esc(sellers[row.vendedor]||row.vendedor||'Sin vendedor')}</td><td>${row.pasajeros}<small>${row.activos} ${row.activos===1?'activo':'activos'}</small></td>
             <td>${row.pendiente===undefined?`${row.cuentas||0} ${row.cuentas===1?'cuenta vigente':'cuentas vigentes'}`:row.cuentas?`<strong>${money(row.pendiente)}</strong><small>Pendiente · ${money(row.pagado)} cobrado</small>
               ${BigInt(row.favor)>0n?`<small>${money(row.favor)} a favor</small>`:''}`:'Sin cuentas vigentes'}</td></tr>`);
-          if (!show(`<section class="at-section"><h1>${params.get('seccion')==='liberados'?'Liberados por contrato':'Contratos grupales'}</h1>
+          if (!show(`<section class="at-section"><h1>${section?'Liberados por contrato':'Contratos grupales'}</h1>
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
@@ -539,7 +546,7 @@
           content.querySelector('form').onsubmit=event=>{
             event.preventDefault();
             const data=new FormData(event.currentTarget);
-            if(params.get('seccion')==='liberados') data.set('seccion','liberados');
+            if(section) data.set('seccion',section);
             location.hash=link('cuenta-grupal',Object.fromEntries(data)).split('#')[1];
           };
         }

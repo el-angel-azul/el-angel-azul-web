@@ -1943,6 +1943,7 @@ async function handleCommercial(req,res,url) {
   }
 }
 
+const contractExtras=require('./lib/contract-extras');
 const studentBenefits=require('./lib/student-benefits');
 
 // El vendedor que viene de una oportunidad comercial es un usuario: se muestra su nombre.
@@ -2000,6 +2001,27 @@ async function handleAttention(req,res,url) {
     return json(res,saved.creada?201:200,{ok:true,...saved});
    }
    return json(res,201,{ok:true,regla:await studentBenefits.configure(benefitPath[1],input,session.user)});
+  }
+ }
+ // Opcionales: registro y listado, sin cobros. Atención lee. Total, Caja y Administración cargan el catálogo con sus
+ // precios, contratan y anulan; Administración no ve las sumas de plata (lib/admin-access.js).
+ const extrasPath=/^\/contratos\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/desactivar|\/contratar|\/anular)?$/i.exec(path);
+ if(extrasPath) {
+  const [,contractId,action='']=extrasPath;
+  if(req.method==='GET'&&!action) {
+   const corte=new Date().toISOString();
+   const report=await contractExtras.read(contractId,{take:canAdminister(session),catalog:canAdminister(session),
+    totals:session.perfil!=='administracion'});
+   if(url.searchParams.get('exportar')==='1')
+    await auditReportExport('opcionales_contrato',url.searchParams,session,report.filas.length,[],corte,contractId);
+   return json(res,200,{ok:true,...report,corte});
+  }
+  if(req.method==='POST') {
+   if(!canAdminister(session))return json(res,403,{ok:false,error:'Tu cuenta no puede cargar, contratar ni anular opcionales.'});
+   const save={'':contractExtras.add,'/desactivar':contractExtras.deactivate,
+    '/contratar':contractExtras.take,'/anular':contractExtras.annul}[action.toLowerCase()];
+   const result=await save(contractId,await readJsonBody(req,5000),session.user);
+   return json(res,result.creada?201:200,{ok:true,...result});
   }
  }
  const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);
