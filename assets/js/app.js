@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261217-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20261223-ronda1-integrada"]
+          ["script", "assets/js/modules/attention.js?v=20261223-bajas-deuda"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -9738,7 +9738,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && reads) {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261208-json-seguro");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261223-bajas-deuda");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{

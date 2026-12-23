@@ -470,7 +470,7 @@ function currentAdminSession(req) {
 // (liberados, bajas, refinanciaciones) sigue pidiendo el rol de administrador.
 const canAdminister=session=>session.role==='admin'||session.perfil==='administracion';
 // Administración no ve totales de plata: ingresos, egresos, saldos de caja ni lo cobrado por contrato.
-const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','deuda_vencida_por_bajas','devoluciones_pendientes',
   'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
 const withoutTotals=(session,row)=>session.perfil==='administracion'
   ? Object.fromEntries(Object.entries(row).filter(([key])=>!CONTRACT_TOTALS.includes(key))) : row;
@@ -2149,7 +2149,7 @@ async function handleAttention(req,res,url) {
   const documentId=await withdrawals.writtenDocument(passengerId,requestId);
   return sendPrivateDocument(res,await documents.download(documentId,{actor:session.user}));
  }
- const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar))?$/.exec(path);
+ const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar|cancelar))?$/.exec(path);
  if(withdrawalsPath) {
   const [,passengerId,withdrawalId,action]=withdrawalsPath;
   if(req.method==='GET'&&!withdrawalId)return json(res,200,{ok:true,solicitudes:await withdrawals.list(passengerId)});
@@ -2158,6 +2158,7 @@ async function handleAttention(req,res,url) {
    const body=await readJsonBody(req,10000);
    if(action==='aprobar-liquidacion')return json(res,200,{ok:true,aprobacion:await withdrawals.approve(passengerId,withdrawalId,body,session.user)});
    if(action==='ejecutar')return json(res,200,{ok:true,ejecucion:await withdrawals.execute(passengerId,withdrawalId,body,session.user)});
+   if(action==='cancelar')return json(res,200,{ok:true,solicitud:await withdrawals.cancel(passengerId,withdrawalId,body,session.user)});
    if(action==='liquidacion') {
     const result=await withdrawals.prepare(passengerId,withdrawalId,body,session.user);
     return json(res,result.creada?201:200,{ok:true,...result});

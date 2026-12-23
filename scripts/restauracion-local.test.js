@@ -212,7 +212,8 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     await pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2027 where clave='contrato_grupal'");
     assert.deepEqual(await accounts.summary(id),upgradedAccount);
     const {rows:[migratedRequest]}=await pool.query('select * from solicitudes_baja where id=$1',[oldRequestId]);
-    assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null});
+    assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null,
+      cancelada_por:null,cancelada_en:null,cancelacion_motivo:null});
     const commercial=require('../lib/student-commercial');
     const seller={user:'agente3',role:'ventas'};
     const [legacyQuote]=await commercial.proposals(opportunityId,seller);

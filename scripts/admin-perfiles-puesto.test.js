@@ -148,7 +148,7 @@ test('Administración decide liberados, bajas, refinanciaciones y observaciones 
 });
 
 test('Administración ve la cuenta de cada pasajero pero ningún total de plata: ni por contrato, ni de ingresos, egresos o caja',async()=>{
-  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','deuda_vencida_por_bajas','devoluciones_pendientes',
     'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
   const keys=(row,names)=>names.filter(name=>Object.hasOwn(row,name));
   // La cuenta y las cuotas de un pasajero: sí.

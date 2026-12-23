@@ -10,7 +10,7 @@
   const payload=await response.json();if(!response.ok||!payload.ok){const error=Error(payload.error||'No pudimos consultar tu viaje.');error.status=response.status;throw error;}return payload;
  }
  function renderRequests(section,rows){
-  const labels={pendiente:'En revisión',autorizada:'Autorizada',rechazada:'Rechazada',
+  const labels={pendiente:'En revisión',autorizada:'Autorizada',rechazada:'Rechazada',cancelada:'Cancelada',
     ejecutada:'Baja registrada',aplicada:'Aplicada al plan',reemplazada:'Reemplazada por una nueva revisión'};
   section.innerHTML=`<h2>Solicitudes</h2>${rows.length?`<p>Últimas solicitudes registradas por la agencia.</p><ul>
     ${rows.map(row=>`<li><strong>${row.tipo==='baja'?'Baja':'Refinanciación'}</strong> · ${escape(labels[row.estado]||row.estado)}
