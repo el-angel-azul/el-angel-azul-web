@@ -12,10 +12,10 @@ en el navegador; en pantallas pequeñas empieza plegado.
 | Inscripciones | Fichas de adhesión (Atención: Inscripciones) | Administrador, Total, Caja, Administración, Atención, Atención y Turismo, Agencia |
 | Caja | Caja | Administrador, Total, Caja (perfil de puesto), Agencia, Caja (perfil anterior); Administración solo si se le habilita registrar cobros |
 | Cobranza y mora | Morosidad (Administración) y Cartera | Administrador, Total, Caja (perfil de puesto): ambas; Administración: solo Morosidad |
-| Precios y colegios | Colegios y Productos estudiantiles | Administrador, Total, Caja (perfil de puesto) |
+| Productos y colegios | Colegios y Productos estudiantiles | Administrador, Total, Caja (perfil de puesto) |
 | Salidas | Operaciones | Administrador, Total, Caja (perfil de puesto), Operaciones |
 | Comercial | Oportunidades | Total, Caja (perfil de puesto), Administración, Vendedor |
-| Turismo | Cobrar, Reservas y Paquetes (Administración: Reservas y consultas) | Administrador, Total, Caja (perfil de puesto), Administración, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
+| Turismo | Cobrar, Reservas y Paquetes (Administración: Reservas y Paquetes) | Administrador, Total, Caja (perfil de puesto), Administración, Agencia, Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
 | Configuración | Pestañas de Configuración | Administrador, Total |
 | Actividad | Auditoría, con filtro por usuario | Total |
 
