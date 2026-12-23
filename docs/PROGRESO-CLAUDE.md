@@ -12,7 +12,7 @@ integración. Los detalles de la reconciliación están en el
 
 - **Estado:** rama `fran/opcionales-cobro`, PR en borrador. Migración **0087**
   sin aplicar en ninguna base; va antes que el código. La rama ya incluye
-  `fran/integracion-ronda1` (`91babe99`): se mergea después de esa integración.
+  `fran/integracion-ronda1` (`d2ba5ba2`): se mergea después de esa integración.
 - **Dónde está:** sección «Opcionales» en Caja (pasajero), en la ficha del
   pasajero de Atención (Chequera y pagos, Bajas) y en el listado del contrato
   («Ver cuenta»). Es un solo módulo: `assets/js/modules/passenger-extras.js`.
