@@ -8,6 +8,21 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Ronda 1 de arreglos: pantallas (23/12/2026)
+
+- **Estado:** rama `fran/ronda1-pantallas`, PR en borrador. Sin migraciones.
+- **Turismo:** la URL interna se arma con el título al guardar y un choque
+  nombra el campo. Eliminar informa el resultado. Lo escrito se conserva al
+  cambiar de pestaña y un guardado fallido no cambia el estado mostrado.
+- **Datos al día:** Inscripciones, Turismo, Contratos, Grupos y Colegios
+  consultan al entrar. Un paquete abierto con cambios no se pisa.
+- **Administración:** sin la pestaña Cobrar ni consultas de cobros, salvo que
+  el servidor le habilite registrar cobros.
+- **Sesión perdida:** la lectura rechazada lleva al ingreso con aviso.
+- **Menú:** «Reservas» y «Productos y colegios».
+- **Prueba:** `scripts/e2e/pantallas.e2e.js` y
+  `scripts/admin-navigation.test.js`, con datos ficticios.
+
 ## Opcionales por pasajero, etapa A (17/12/2026)
 
 - **Estado:** PR 135 en borrador, rebasado sobre `main` con 0083, 0084 y 0085.

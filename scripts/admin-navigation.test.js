@@ -7,16 +7,16 @@ const navigation = import('data:text/javascript;base64,'+Buffer.from(source).toS
 
 const OFFICE=['Buscar cliente','Contratos','Inscripciones','Caja'];
 const MENUS={
-  admin:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Turismo','Configuración'],
+  admin:[...OFFICE,'Cobranza y mora','Productos y colegios','Salidas','Turismo','Configuración'],
   agencia:['Buscar cliente','Contratos','Inscripciones','Turismo'],
   atencion:['Buscar cliente','Contratos','Inscripciones'],
   atencion_turismo:['Buscar cliente','Contratos','Inscripciones','Turismo'],
   caja:['Caja','Turismo'],
   vendedor:['Comercial'],
   operaciones:['Salidas'],
-  tesoreria:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Comercial','Turismo'],
+  tesoreria:[...OFFICE,'Cobranza y mora','Productos y colegios','Salidas','Comercial','Turismo'],
   administracion:['Buscar cliente','Contratos','Inscripciones','Cobranza y mora','Comercial','Turismo'],
-  total:[...OFFICE,'Cobranza y mora','Precios y colegios','Salidas','Comercial','Turismo','Configuración','Actividad']
+  total:[...OFFICE,'Cobranza y mora','Productos y colegios','Salidas','Comercial','Turismo','Configuración','Actividad']
 };
 
 test('cada perfil ve el menú corto de su puesto',async()=>{
@@ -71,6 +71,12 @@ test('las rutas de cada puesto respetan lo que el servidor le permite',async()=>
     assert.ok(canAccess(route,'administracion'),'administracion '+route);
   }
   for(const route of ['/admin/configuracion','/admin/pagos','/admin/caja']) assert.equal(canAccess(route,'administracion'),false,'administracion '+route);
+  session.role='administracion';
+  params=new URLSearchParams('vista=cobranzas');
+  assert.equal(canAccess('/admin/turismo','administracion'),false,'sin cobros no entra a Cobrar de Turismo');
+  session.registraCobros=true;
+  assert.ok(canAccess('/admin/turismo','administracion'),'con el permiso entra a Cobrar de Turismo');
+  delete session.registraCobros;
   params=new URLSearchParams('id=x');
   assert.ok(canAccess('/admin/caja','administracion'),'la cuenta de un pasajero se abre sin pantalla de Caja');
   params=new URLSearchParams();
@@ -126,7 +132,7 @@ test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{
     ['admin','/admin/atencion?vista=refinanciaciones','Cobranza y mora'],
     ['admin','/admin/atencion?vista=bajas','Cobranza y mora'],
     ['admin','/admin/pagos?informe=cartera','Cobranza y mora'],
-    ['admin','/admin/grupos?estado=activo','Precios y colegios'],
+    ['admin','/admin/grupos?estado=activo','Productos y colegios'],
     ['admin','/admin/operaciones?seccion=transporte','Salidas'],
     ['admin','/admin/turismo','Turismo'],
     ['admin','/admin-turismo?vista=destinos','Turismo'],
@@ -139,4 +145,13 @@ test('las pantallas escondidas marcan la entrada a la que pertenecen',async()=>{
     ['total','/admin/configuracion?vista=auditoria','Actividad']
   ];
   for(const [role,route,label] of cases) assert.equal(active(role,route),label,`${role} ${route}`);
+});
+
+test('el buscador de Administración consulta cobros de Turismo solo con el permiso',async()=>{
+  const search=fs.readFileSync(path.join(__dirname,'../assets/js/modules/admin-search.js'),'utf8');
+  const {searchScopes}=await import('data:text/javascript;base64,'+Buffer.from(search).toString('base64'));
+  const titles=(...args)=>searchScopes(...args).map(source=>source.title);
+  assert.ok(!titles('administracion','tradicional',false).includes('Cobros de Turismo'));
+  assert.ok(titles('administracion','tradicional',true).includes('Cobros de Turismo'));
+  assert.ok(titles('caja','tradicional',false).includes('Cobros de Turismo'));
 });

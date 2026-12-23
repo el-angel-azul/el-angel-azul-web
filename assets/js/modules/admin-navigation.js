@@ -30,7 +30,7 @@ export const navigation = [
     ['Morosidad', attention('mora'), [...admin, 'administracion'], attention('recordatorios'), attention('refinanciaciones'), attention('bajas')],
     ['Cartera', '/admin/pagos?informe=cartera', admin, '/admin/pagos']
   ]],
-  ['precios', 'Precios y colegios', 'school', [
+  ['precios', 'Productos y colegios', 'school', [
     ['Colegios', '/admin/colegios', admin, '/admin/grupos'],
     ['Productos estudiantiles', '/admin/comercial?vista=productos', admin]
   ]],
@@ -38,7 +38,7 @@ export const navigation = [
   ['comercial', 'Comercial', 'assignment', [['Comercial', '/admin/comercial', ['vendedor', 'administracion', 'total', 'tesoreria']]]],
   ['turismo', 'Turismo', 'flight', [
     ['Turismo', '/admin/turismo?vista=cobranzas', admin, '/admin/turismo'],
-    ['Reservas y consultas', '/admin/turismo?vista=reservas', ['administracion'], '/admin/turismo'],
+    ['Reservas', '/admin/turismo?vista=reservas', ['administracion'], '/admin/turismo'],
     ['Cobros de turismo', '/admin/caja?unidad=turismo', ['administracion:cobros']],
     ['Turismo', '/admin/turismo?vista=reservas', ['atencion_turismo', 'agencia'], '/admin/turismo'],
     ['Turismo', '/admin/caja?unidad=turismo', ['caja']]

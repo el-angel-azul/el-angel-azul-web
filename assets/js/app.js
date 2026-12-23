@@ -1115,7 +1115,10 @@
         }
         try {
           const rows = googleSheetsTurismoRows(new Date().toISOString());
-          await window.ElAngelAzulPersistence.writeGoogleSheetRows("TURISMO", rows, deleteIds);
+          // En la misma cola que el resto: una recarga al cambiar de pantalla espera a que termine.
+          const write = googleSheetsWriteQueue.then(() => window.ElAngelAzulPersistence.writeGoogleSheetRows("TURISMO", rows, deleteIds));
+          googleSheetsWriteQueue = write.catch(() => {});
+          await write;
           localStorage.setItem(ADMIN_TURISMO_STORAGE_KEY, JSON.stringify(adminTurismoTrips.map(normalizeAdminTurismoTrip)));
           adminTurismoSaveFeedback = { ok: true, message: "Cambios confirmados en la base de datos." };
           turismoPublicPackagesCache = null;
@@ -1653,7 +1656,7 @@
           const metadata = [
             normalizedTrip.duracion,
             normalizedTrip.temporada,
-            normalizedTrip.precioDesde
+            turismoDisplayPrice(normalizedTrip.precioDesde, normalizedTrip.moneda)
           ].filter(Boolean);
           return `
           <article class="admin-turismo-row admin-turismo-trip-card${trip.id === adminTurismoEditingId ? " selected" : ""}">
@@ -1872,7 +1875,7 @@
 
             ${block("Catálogo", "URL, orden, categorías y prioridad comercial.", `
               <div class="admin-turismo-form-grid admin-turismo-form-grid--compact">
-                ${field("URL interna", `<input name="slug" value="${escapeHtml(trip.slug || adminTurismoSlug(trip.titulo || trip.destino))}" placeholder="cancun-ano-nuevo-2026">`, "Sin espacios ni acentos. Se genera automático.")}
+                ${field("URL interna", `<input name="slug" value="${escapeHtml(normalizedTrip.slug)}" placeholder="cancun-ano-nuevo-2026">`, "Sin espacios ni acentos. Si la dejás vacía, se arma con el título al guardar.")}
                 ${field("Orden en catálogo", `<input name="orden" type="number" min="1" step="1" value="${escapeHtml(String(trip.orden ?? 999))}">`, "Menor número = aparece antes.")}
               </div>
               <fieldset class="admin-turismo-category-field">
@@ -2005,8 +2008,14 @@
         caja: "/admin/caja", vendedor: "/admin/comercial"
       };
 
+      // Administración hace el trámite sin ver cobros, salvo que el servidor se lo habilite.
+      function adminVeCobros() {
+        return adminSession?.role !== "administracion" || adminSession.registraCobros === true;
+      }
+
       function adminCanAccessPath(path, role) {
         if(role==="atencion_turismo") return ["/admin/atencion","/admin/turismo","/admin-turismo"].includes(path) && !(currentHashParams().get("vista")==="cobranzas");
+        if (role === "administracion" && ["/admin/turismo","/admin-turismo"].includes(path) && currentHashParams().get("vista") === "cobranzas") return adminVeCobros();
         if (Object.hasOwn(adminRoleHome, role)) return path === adminRoleHome[role];
         if (role === "admin" || role === "total") return true;
         if (role === "tesoreria") return path !== "/admin/configuracion";
@@ -2082,6 +2091,7 @@
       try {
         if (sessionStorage.getItem(ADMIN_SESION_PERDIDA_KEY)) {
           adminLoginNotice = "Tu sesión terminó (venció o se abrió en otro lugar). El último cambio no se guardó: ingresá de nuevo y repetilo.";
+          if (sessionStorage.getItem(ADMIN_SESION_PERDIDA_KEY) === "lectura") adminLoginNotice = "Tu sesión terminó (venció o se abrió en otro lugar). Ingresá de nuevo para seguir.";
           sessionStorage.removeItem(ADMIN_SESION_PERDIDA_KEY);
         }
       } catch (_) { /* sin sessionStorage el login se muestra igual, solo sin el aviso */ }
@@ -2090,8 +2100,10 @@
       // con el mismo usuario y el cambio no se guardó. Se recarga en vez de dibujar el login
       // acá: quien llamó al guardado vuelve a dibujar el panel por su cuenta y lo taparía, y
       // un arranque limpio vuelve a leer la base en lugar de dejar el cambio sin guardar.
-      function handleAdminSessionLost() {
-        try { sessionStorage.setItem(ADMIN_SESION_PERDIDA_KEY, "1"); } catch (_) { /* ver arriba */ }
+      let adminSessionLost = false;
+      function handleAdminSessionLost(motivo) {
+        adminSessionLost = true;
+        try { sessionStorage.setItem(ADMIN_SESION_PERDIDA_KEY, motivo === "lectura" ? "lectura" : "1"); } catch (_) { /* ver arriba */ }
         location.reload();
       }
 
@@ -2250,7 +2262,7 @@
         const turismoView = params.get("vista") || "";
         const turismoTabs = moduleId !== "turismo" ? "" : `<nav class="admin-section-tabs" aria-label="Secciones de Turismo">
           ${[["cobranzas", "Cobrar"], ["reservas", "Reservas"], ["", "Paquetes"]]
-            .filter(([view]) => view !== "cobranzas" || !["atencion_turismo", "agencia"].includes(role))
+            .filter(([view]) => view !== "cobranzas" || (!["atencion_turismo", "agencia"].includes(role) && adminVeCobros()))
             .map(([view, label]) => `<a href="${adminRouteHref("/admin/turismo" + (view ? "?vista=" + view : ""))}" ${view === turismoView ? 'class="is-active" aria-current="page"' : ""}>${label}</a>`).join("")}
         </nav>`;
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
@@ -2317,7 +2329,7 @@
                     </nav>
                   </div>` : ""}
 
-                ${googleSheetsSyncState.status === "error" ? `<section class="admin-turismo-panel admin-form-error" role="alert"><strong>Revisá la conexión antes de seguir</strong><p>${escapeHtml(googleSheetsSyncState.message)}</p><p>Conservá lo que escribiste. Si el error indica que otro usuario modificó el registro, recargá la página antes de volver a editar.</p></section>` : ""}
+                ${googleSheetsSyncState.status === "error" ? `<section class="admin-turismo-panel admin-form-error" role="alert"><strong>${googleSheetsSyncState.rejected ? "No se guardó el cambio" : "Revisá la conexión antes de seguir"}</strong><p>${escapeHtml(googleSheetsSyncState.message)}</p><p>Conservá lo que escribiste. Si el error indica que otro usuario modificó el registro, recargá la página antes de volver a editar.</p></section>` : ""}
                 ${adminModuleOf(moduleId)?.children ? `
                   <nav class="admin-section-tabs" aria-label="Secciones de ${escapeHtml(adminModuleOf(moduleId).label)}">
                     ${adminSectionTabs.map((tab) => `<a ${tab.id === moduleId ? 'class="is-active" aria-current="page"' : ""} href="${adminRouteHref(tab.path)}">${tab.label}</a>`).join("")}
@@ -2379,9 +2391,9 @@
         const content = document.querySelector(".admin-main");
         const searchButton = document.querySelector("[data-admin-search]");
         if (searchButton) searchButton.onclick = async () => {
-          const {openAdminSearch}=await import("./modules/admin-search.js?v=20261215-perfiles-3");
+          const {openAdminSearch}=await import("./modules/admin-search.js?v=20261223-ronda1-pantallas");
           if(searchButton.isConnected) openAdminSearch(searchButton.closest(".admin-navigation-layout"),
-            {role:adminSession?.role||"admin",unit:searchButton.dataset.unit});
+            {role:adminSession?.role||"admin",unit:searchButton.dataset.unit,registraCobros:adminSession?.registraCobros===true});
         };
         const focusContent = () => {
           if (content?.isConnected) content.focus({preventScroll: true});
@@ -2480,6 +2492,8 @@
           adminCuentasFailed = false;
           adminPagosLoaded = false;
           googleSheetsHydrated = false;
+          adminTurismoEditorDraft = null;
+          adminTurismoEditorOpen = false;
           adminSession = null;
           adminSessionChecked = true;
           adminLoginNotice = "";
@@ -2508,7 +2522,7 @@
           },
           {
             texto: adminPagosLoaded ? `${cuenta(pasajerosConCobros, "pasajero con cobros", "pasajeros con cobros")} de ${pasajerosActivos} activos` : `${cuenta(pasajerosActivos, "pasajero activo", "pasajeros activos")}`,
-            accion: adminSession?.role === "agencia" ? "Ver pasajeros" : "Registrar un pago", path: adminSession?.role === "agencia" ? "/admin/pasajeros" : adminSession?.role === "administracion" ? (adminSession.registraCobros ? "/admin/caja" : "/admin/atencion?vista=pasajeros") : "/admin/pagos"
+            accion: adminSession?.role === "agencia" ? "Ver pasajeros" : adminVeCobros() ? "Registrar un pago" : "Buscar pasajeros", path: adminSession?.role === "agencia" ? "/admin/pasajeros" : adminSession?.role === "administracion" ? (adminSession.registraCobros ? "/admin/caja" : "/admin/atencion?vista=pasajeros") : "/admin/pagos"
           },
           ...(sinFichaMedica ? [{
             texto: `${cuenta(sinFichaMedica, "pasajero sin ficha médica", "pasajeros sin ficha médica")}`,
@@ -3607,6 +3621,11 @@
         const config = window.ElAngelAzulPersistence.readGoogleSheetsConfig();
         if (!config.enabled || !config.endpoint) return null;
         if (googleSheetsHydrated && !force) return null;
+        // Leer después de lo que se está guardando, para no traer la versión anterior.
+        const writes = googleSheetsWriteQueue;
+        await writes;
+        let sessionLost = false;
+        const readFailed = (error) => { sessionLost ||= error.status === 401; return null; };
         try {
           const adminEntry = isAdminEntry();
           const studentEntry=adminEntry && adminSession?.role!=="atencion_turismo";
@@ -3614,27 +3633,33 @@
           // Una lectura fallida devuelve null. Una respuesta vacía también es
           // válida y reemplaza la colección de la consulta anterior.
           const [grupos, contratos, pasajeros, fichas, turismo, fichasTutor, colegios, planesPago] = await Promise.all([
-            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(() => null) : Promise.resolve([]),
-            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(() => null) : Promise.resolve([]),
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("GRUPOS").catch(readFailed) : Promise.resolve([]),
+            studentEntry ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("CONTRATOS").catch(readFailed) : Promise.resolve([]),
             studentEntry
-              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS").catch(() => null)
+              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS").catch(readFailed)
               : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             studentEntry
-              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_ADHESION").catch(() => null)
+              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_ADHESION").catch(readFailed)
               : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             adminEntry
-              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("TURISMO").catch(() => null)
+              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("TURISMO").catch(readFailed)
               : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             studentEntry
-              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_TUTOR").catch(() => null)
+              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("FICHAS_TUTOR").catch(readFailed)
               : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             studentEntry
-              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("COLEGIOS").catch(() => null)
+              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("COLEGIOS").catch(readFailed)
               : adminEntry ? Promise.resolve([]) : Promise.resolve(null),
             studentEntry
-              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PLANES_PAGO").catch(() => null)
+              ? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PLANES_PAGO").catch(readFailed)
               : adminEntry ? Promise.resolve([]) : Promise.resolve(null)
           ]);
+          if (adminEntry && sessionLost) {
+            handleAdminSessionLost("lectura");
+            return null;
+          }
+          // Si mientras tanto se guardó algo desde la pantalla anterior, estas filas ya son viejas.
+          if (writes !== googleSheetsWriteQueue) return hydrateGoogleSheetsData(true);
           if (grupos === null || contratos === null) {
             googleSheetsSyncState = {
               status: "error",
@@ -3653,16 +3678,25 @@
             adminFichasTutor = fichasTutor;
             adminColegios = colegios;
             adminPlanesPago = planesPago;
+            // Los borradores de tutor sin tocar se rearman con la versión recién leída.
+            for (const [id, draft] of adminTutorReviewDrafts) if (!draft.open && !draft.edited) adminTutorReviewDrafts.delete(id);
           }
+          // Un paquete existente con cambios sin guardar conserva su versión: si otra persona lo
+          // modificó, el guardado avisa el conflicto en vez de pisarlo.
+          const turismoEditing = adminTurismoTrips.some((trip) => trip.id === adminTurismoEditorDraft?.id);
           // Una respuesta válida vacía también debe aplicarse. Antes se
           // ignoraba y quedaban viajes viejos en localStorage; el siguiente
           // guardado podía volver a sembrarlos en una base realmente vacía.
           // Un error de red llega como null y conserva el estado local.
-          if (Array.isArray(turismo)) {
+          if (Array.isArray(turismo) && !turismoEditing) {
             googleSheetsHydrating = true;
             adminTurismoTrips = turismo.map(turismoRowToTrip);
             localStorage.setItem(ADMIN_TURISMO_STORAGE_KEY, JSON.stringify(adminTurismoTrips, null, 2));
             googleSheetsHydrating = false;
+            if (adminTurismoEditingId && adminTurismoEditorDraft?.id !== adminTurismoEditingId && !adminTurismoTrips.some((trip) => trip.id === adminTurismoEditingId)) {
+              adminTurismoEditingId = null;
+              adminTurismoEditorOpen = false;
+            }
           }
           const pasajerosRows = adminEntry ? (pasajeros || []) : [];
           const fichasRows = adminEntry ? (fichas || []) : [];
@@ -3679,7 +3713,7 @@
             capture("CONTRATOS", googleSheetsContratoRows(), contratos);
             capture("PASAJEROS", googleSheetsPassengerRows(), pasajerosRows);
             capture("FICHAS_ADHESION", googleSheetsFichaRows(), fichasRows);
-            capture("TURISMO", googleSheetsTurismoRows(), turismo);
+            if (!turismoEditing) capture("TURISMO", googleSheetsTurismoRows(), turismo);
             capture("FICHAS_TUTOR", adminFichasTutor, fichasTutor);
             capture("COLEGIOS", adminColegios, colegios);
             capture("PLANES_PAGO", adminPlanesPago, planesPago);
@@ -3738,7 +3772,9 @@
         }).catch((error) => {
           googleSheetsSyncState = {
             status: "error",
-            message: `No se pudo guardar en la base de datos: ${error.message || "error desconocido"}`
+            message: `No se pudo guardar en la base de datos: ${error.message || "error desconocido"}`,
+            write: true,
+            rejected: error.status >= 400 && error.status < 500
           };
           if (error.status === 401) handleAdminSessionLost();
           return false;
@@ -4876,7 +4912,7 @@ ${renderTutorReviewForm(tutor)}
             "Barrio": f.domicilio_barrio || "", "Localidad": f.domicilio_localidad || "",
             "Provincia": f.domicilio_provincia || "", "CP": f.domicilio_codigo_postal || "",
             "Estado": p.estado || "", "Documentación": p.documentacion || "", "Ficha médica": p.fichaMedica || "",
-            "Estado de pago": payment.estadoPago || ""
+            "Estado de pago": adminVeCobros() ? payment.estadoPago || "" : ""
           };
         });
       }
@@ -4943,7 +4979,7 @@ ${renderTutorReviewForm(tutor)}
                 <span>Contrato: ${escapeHtml(passengerCodigoContrato(passenger) || "Pendiente")}</span>
               </td>
               <td>${escapeHtml(fichaPlanTexto(payment.planPago, payment.cuotas) || "Pendiente")}</td>
-              <td><span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">${escapeHtml(payment.estadoPago)}</span></td>
+              ${adminVeCobros() ? `<td><span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">${escapeHtml(payment.estadoPago)}</span></td>` : ""}
               <td><span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">${escapeHtml(passenger.documentacion)}</span></td>
               <td><span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado)}</span></td>
               <td>
@@ -5202,7 +5238,7 @@ ${renderTutorReviewForm(tutor)}
 `;
         const tabs = [
           { id: "datos", label: "Datos" },
-          ...(!centralProfile ? [{ id: "pagos", label: "Pagos" }, { id: "documentos", label: "Documentos" }] : []),
+          ...(!centralProfile ? [...(adminVeCobros() ? [{ id: "pagos", label: "Pagos" }] : []), { id: "documentos", label: "Documentos" }] : []),
           ...(!centralProfile ? [{ id: "medica", label: "Ficha médica" }] : []),
           ...(adminCanDelete() && !centralProfile ? [{ id: "acceso", label: "Acceso" }] : [])
         ];
@@ -5219,7 +5255,7 @@ ${renderTutorReviewForm(tutor)}
               </div>
               <div class="admin-pasajeros-profile-actions">
                 ${centralProfile ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection("resumen"))}">Abrir en Atención</a>` : ""}
-                ${passenger.pasajeroUuid && adminSession?.role !== "agencia" ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
+                ${passenger.pasajeroUuid && adminSession?.role !== "agencia" ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">${adminVeCobros() ? "Registrar pago en Caja" : "Ver cuenta y cuotas"}</a>` : ""}
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/configuracion?${escapeHtml(new URLSearchParams({vista:"auditoria",registro:passenger.pasajeroUuid}))}">Ver auditoría</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-close-profile>Cerrar ficha</button>
@@ -5228,7 +5264,7 @@ ${renderTutorReviewForm(tutor)}
 
             <div class="admin-pasajeros-profile-statuses">
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.estado)}">${escapeHtml(passenger.estado || "Pendiente")}</span>
-              <span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">Pago: ${escapeHtml(payment.estadoPago || "Pendiente")}</span>
+              ${adminVeCobros() ? `<span class="admin-pasajeros-status ${adminStatusClass(payment.estadoPago)}">Pago: ${escapeHtml(payment.estadoPago || "Pendiente")}</span>` : ""}
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.documentacion)}">Documentación: ${escapeHtml(passenger.documentacion || "Pendiente")}</span>
               <span class="admin-pasajeros-status ${adminStatusClass(passenger.fichaMedica)}" data-pax-medica-chip="${escapeHtml(passengerPaymentKey(passenger, group))}">Ficha médica: ${escapeHtml(passenger.fichaMedica || "Pendiente")}</span>
             </div>
@@ -5244,7 +5280,7 @@ ${renderTutorReviewForm(tutor)}
             </div>
 
             ${!centralProfile ? panel("datos", datosHtml) : ""}
-            ${!centralProfile ? panel("pagos", pagosHtml) : ""}
+            ${!centralProfile && adminVeCobros() ? panel("pagos", pagosHtml) : ""}
             ${!centralProfile ? panel("documentos", documentosHtml) : ""}
             ${!centralProfile ? panel("medica", `<article class="admin-payment-wide" data-medical-record data-medical-passenger="${escapeHtml(passengerPaymentKey(passenger, group))}" data-medical-nombre="${escapeHtml(passenger.nombre || "")}" data-medical-responsable="${escapeHtml(passenger.responsable || "")}" data-medical-telefono="${escapeHtml(passenger.responsableTelefono || passenger.telefono || "")}" data-medical-viaje="${escapeHtml(group.viaje || "")}"></article>`) : ""}
             ${adminCanDelete() && !centralProfile ? panel("acceso", accesoHtml) : ""}
@@ -5462,7 +5498,7 @@ ${renderTutorReviewForm(tutor)}
         const allCursos = [...new Set(cursoFilterGroups.map((group) => `${group.curso} ${group.division}`).filter(Boolean))];
         const allEstados = [...new Set(allRows.flatMap(({ passenger, payment }) => [
           passenger.estado,
-          payment.estadoPago,
+          adminVeCobros() ? payment.estadoPago : "",
           passenger.documentacion
         ]).filter(Boolean))];
 
@@ -5634,10 +5670,10 @@ ${renderTutorReviewForm(tutor)}
                 <strong>${dashboardSummary.activos}</strong>
                 <span>Activos</span>
               </article>
-              <article>
+              ${adminVeCobros() ? `<article>
                 <strong>${dashboardSummary.pagoPendiente}</strong>
                 <span>Pago pendiente</span>
-              </article>
+              </article>` : ""}
               <article>
                 <strong>${dashboardSummary.documentacionPendiente}</strong>
                 <span>Documentación pendiente</span>
@@ -5676,7 +5712,7 @@ ${renderTutorReviewForm(tutor)}
             <div class="admin-pasajeros-table-head">
               <div>
                 <h2>Pasajeros encontrados</h2>
-                <p>Tabla con contacto, responsable, grupo, pago, documentación y estado.</p>
+                <p>Tabla con contacto, responsable, grupo, ${adminVeCobros() ? "pago, " : ""}documentación y estado.</p>
               </div>
               <strong data-admin-pasajeros-results-count>${filteredRows.length} / ${allRows.length}</strong>
             </div>
@@ -5689,7 +5725,7 @@ ${renderTutorReviewForm(tutor)}
                     <th>Tutor</th>
                     <th>Colegio / curso</th>
                     <th>Plan</th>
-                    <th>Pago</th>
+                    ${adminVeCobros() ? "<th>Pago</th>" : ""}
                     <th>Documentación</th>
                     <th>Estado</th>
                     <th>Ficha</th>
@@ -6960,7 +6996,7 @@ ${renderTutorReviewForm(tutor)}
         document.querySelectorAll("[data-tutor-review]").forEach(form=>{
           const id=form.dataset.tutorReview,draft=adminTutorReviewDrafts.get(id);
           const details=form.closest("details");details.ontoggle=()=>{draft.open=details.open;};
-          const read=()=>{draft.error="";form.querySelector("[data-tutor-review-message]").textContent="";draft.estado_revision=form.elements.estado_revision.value;draft.pasajero_id=form.elements.pasajero_id.value;draft.observaciones=form.elements.observaciones.value;draft.identidad_verificada=form.elements.identidad_verificada.checked;};
+          const read=()=>{draft.edited=true;draft.error="";form.querySelector("[data-tutor-review-message]").textContent="";draft.estado_revision=form.elements.estado_revision.value;draft.pasajero_id=form.elements.pasajero_id.value;draft.observaciones=form.elements.observaciones.value;draft.identidad_verificada=form.elements.identidad_verificada.checked;};
           form.oninput=read;
           form.onchange=event=>{
             if(["pasajero_id","estado_revision"].includes(event.target.name)){form.elements.identidad_verificada.checked=false;const option=form.elements.pasajero_id.selectedOptions[0];form.querySelector("[data-tutor-trip-context]").textContent=option?.value?option.textContent:"Elegí el viaje al que corresponde la autorización.";const warning=form.querySelector("[data-tutor-name-warning]");warning.textContent=option?.dataset.aviso||"";warning.hidden=!warning.textContent;}
@@ -7086,6 +7122,7 @@ ${renderTutorReviewForm(tutor)}
       }
 
       async function loadAdminCuentas() {
+        if (!adminVeCobros()) return;
         try {
           const response = await fetch("/api/admin/finanzas/cuentas", { credentials: "same-origin", cache: "no-store" });
           if (response.status === 401) handleAdminSessionLost();
@@ -7109,7 +7146,7 @@ ${renderTutorReviewForm(tutor)}
       async function loadAdminPagos(hydratedPassengers) {
         try {
           const [response, passengers] = await Promise.all([
-            fetch("/api/admin/pagos", { credentials: "same-origin", cache: "no-store" }),
+            adminVeCobros() ? fetch("/api/admin/pagos", { credentials: "same-origin", cache: "no-store" }) : Response.json({ ok: true, pagos: [] }),
             hydratedPassengers ?? window.ElAngelAzulPersistence.fetchGoogleSheetRows("PASAJEROS"),
             loadAdminCuentas()
           ]);
@@ -7132,7 +7169,7 @@ ${renderTutorReviewForm(tutor)}
           if (selected) adminPagoDraft.pasajeroId = passengerPaymentKey(selected.passenger, selected.group);
           adminPagos = payload.pagos;
           adminPagosError = "";
-          adminPagosLoaded = true;
+          adminPagosLoaded = adminVeCobros();
           return true;
         } catch (error) {
           adminPagosError = error.message || "No se pudo consultar el registro de pagos. Intentá nuevamente.";
@@ -7485,6 +7522,25 @@ ${renderTutorReviewForm(tutor)}
         return nextTrip;
       }
 
+      // El envío lee el formulario en el momento. Se restaura enseguida: si el guardado falla,
+      // el paquete no queda marcado con un estado que no se confirmó.
+      function submitAdminTurismo(form, estado, archivado = form.elements.archivado.value) {
+        const previous = [form.elements.estado.value, form.elements.archivado.value];
+        form.elements.estado.value = estado;
+        form.elements.archivado.value = archivado;
+        form.requestSubmit();
+        [form.elements.estado.value, form.elements.archivado.value] = previous;
+      }
+
+      // Al dejar la pantalla, lo escrito y no guardado queda como borrador en memoria.
+      let adminTurismoFormStart = "";
+      const adminTurismoFormText = (form) => new URLSearchParams(new FormData(form)).toString();
+      function keepAdminTurismoDraft() {
+        const form = document.querySelector("[data-admin-turismo-form]");
+        if (!form || form.dataset.saving || adminTurismoFormText(form) === adminTurismoFormStart) return;
+        adminTurismoEditorDraft = readAdminTurismoForm(form);
+      }
+
       function showAdminCatalogFeedback(feedback) {
         const panel = document.querySelector(".admin-turismo-flow-actions");
         if (!panel) return;
@@ -7499,6 +7555,8 @@ ${renderTutorReviewForm(tutor)}
       }
 
       function bindAdminTurismo() {
+        const openForm = document.querySelector("[data-admin-turismo-form]");
+        if (openForm) adminTurismoFormStart = adminTurismoFormText(openForm);
         document.querySelector("[data-admin-import-public-trips]")?.addEventListener("click", () => {
           importAdminTurismoPublicDefaults();
         });
@@ -7523,14 +7581,26 @@ ${renderTutorReviewForm(tutor)}
             // saberlo explícitamente, no asumir en silencio que se borró en la base.
             if (!window.confirm(`¿Eliminar ${tripName}?\n\nEsta acción borra el viaje de este administrador y actualiza la base de datos.`)) return;
             adminTurismoTrips = adminTurismoTrips.filter((item) => item.id !== tripId);
-            if (adminTurismoEditingId === tripId) {
-              adminTurismoEditingId = adminTurismoTrips[0]?.id || null;
-              adminTurismoEditorOpen = false;
-            }
             button.disabled = true;
             const saved = await saveAdminTurismoTripsWithFeedback([tripId]);
+            const reason = adminTurismoSaveFeedback?.message;
+            adminTurismoSaveFeedback = null;
             if (!saved) adminTurismoTrips = previous;
+            else if (adminTurismoEditingId === tripId) {
+              adminTurismoEditingId = adminTurismoTrips[0]?.id || null;
+              adminTurismoEditorOpen = false;
+              adminTurismoEditorDraft = null;
+            }
+            if (!document.body.contains(button)) return;
+            if (adminTurismoEditorOpen) keepAdminTurismoDraft();
             renderAdminTurismo();
+            const message = document.createElement("p");
+            message.className = `admin-turismo-save-feedback ${saved ? "is-ok" : "is-error"}`;
+            message.setAttribute("role", saved ? "status" : "alert");
+            message.textContent = saved ? `Se eliminó ${tripName}.` : `No se eliminó ${tripName}. ${reason}`;
+            const list = document.querySelector(".admin-turismo-list");
+            list.before(message);
+            message.scrollIntoView({ block: "nearest" });
           });
         });
 
@@ -7564,21 +7634,19 @@ ${renderTutorReviewForm(tutor)}
         document.querySelector("[data-admin-publish]")?.addEventListener("click", () => {
           const form = document.querySelector("[data-admin-turismo-form]");
           if (!form) return;
-          form.elements.estado.value = "activo";
-          form.requestSubmit();
+          submitAdminTurismo(form, "activo");
         });
 
         document.querySelector("[data-admin-deactivate]")?.addEventListener("click", () => {
           const form = document.querySelector("[data-admin-turismo-form]");
           if (!form) return;
-          form.elements.estado.value = "inactivo";
-          form.requestSubmit();
+          submitAdminTurismo(form, "inactivo");
         });
 
         document.querySelector("[data-admin-archive]")?.addEventListener("click",event=>{
           const form=document.querySelector("[data-admin-turismo-form]");if(!form)return;
           const archived=event.currentTarget.dataset.adminArchive==="archivar";
-          form.elements.archivado.value=archived?"TRUE":"FALSE";form.elements.estado.value=archived?"inactivo":"borrador";form.requestSubmit();
+          submitAdminTurismo(form,archived?"inactivo":"borrador",archived?"TRUE":"FALSE");
         });
         document.querySelector("[data-admin-duplicate]")?.addEventListener("click", async (event) => {
           const trip = adminTurismoCurrentTrip();
@@ -9452,6 +9520,9 @@ ${renderTutorReviewForm(tutor)}
         const isCurrent = () => revision === renderRevision && where === location.pathname + location.hash;
         const path = currentPath();
         window.ElAngelAzulAttention?.clear();
+        keepAdminTurismoDraft();
+        // El aviso de un guardado fallido pertenece a la pantalla donde ocurrió.
+        if (googleSheetsSyncState.write) googleSheetsSyncState = { status: "ok", message: "" };
         if (path === "/" || path.startsWith("/turismo")) turismoPublicPackagesCache = null;
         const page = routes[path] || routes["/"];
         document.body.classList.toggle("home-page", path === "/");
@@ -9721,9 +9792,11 @@ ${renderTutorReviewForm(tutor)}
           }
           let hydratedPassengers;
           if (path !== "/admin/configuracion") {
-            adminHydrationInFlight ??= hydrateGoogleSheetsData().finally(() => { adminHydrationInFlight = null; });
+            // Al entrar a estas pantallas se vuelve a consultar: otra persona o la web pudieron cargar datos.
+            const refresh = ["/admin/fichas", "/admin/turismo", "/admin-turismo", "/admin/contratos", "/admin/grupos", "/admin/colegios"].includes(path);
+            adminHydrationInFlight ??= hydrateGoogleSheetsData(refresh).finally(() => { adminHydrationInFlight = null; });
             hydratedPassengers = await adminHydrationInFlight;
-            if (!isCurrent()) return;
+            if (!isCurrent() || adminSessionLost) return;
           }
           if (["/admin", "/admin/pagos", "/admin/pasajeros"].includes(path) && !adminPagosLoaded) {
             await loadAdminPagos(hydratedPassengers);
