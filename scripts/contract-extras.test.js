@@ -1,4 +1,4 @@
-// Opcionales contratados por pasajero: catálogo, registro y listado. Sin dinero.
+// Opcionales contratados por pasajero: catálogo, registro y listado. El cobro se prueba en contract-extras-account.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
@@ -49,7 +49,7 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     let list = (await call(base)).data;
     assert.deepEqual(list.catalogo, []);
     assert.deepEqual(list.filas, []);
-    assert.equal(list.total_centavos, '0');
+    assert.deepEqual(list.generales, []);
     assert.equal(list.puedeEditar, true);
     assert.equal(list.pasajeros.length, 3);
     assert.equal(list.contrato.codigo_contrato, '66727');
@@ -81,11 +81,12 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     list = (await call(base)).data;
     assert.equal(list.filas.length, 3);
     assert.deepEqual(Object.keys(list.filas[0]).sort(),
-      ['apellido', 'baja', 'contrato_individual', 'id', 'nombre', 'opcional', 'precio_centavos']);
-    assert.equal(list.total_centavos, '5850050');
+      ['apellido', 'baja', 'contrato_individual', 'devolucion_a_definir', 'id', 'moneda', 'nombre', 'opcional', 'pagado_centavos',
+        'pasajero_id', 'precio_centavos', 'saldo_centavos', 'total_centavos']);
+    assert.equal(list.generales[0].total_centavos, '5850050');
     assert.deepEqual(list.totales, [
-      {opcional: 'Catamarán + bar', cantidad: 2, total_centavos: '5000000'},
-      {opcional: 'Seguro de hotel', cantidad: 1, total_centavos: '850050'}
+      {opcional: 'Catamarán + bar', moneda: 'ARS', cantidad: 2, total_centavos: '5000000', pagado_centavos: '0', saldo_centavos: '5000000'},
+      {opcional: 'Seguro de hotel', moneda: 'ARS', cantidad: 1, total_centavos: '850050', pagado_centavos: '0', saldo_centavos: '850050'}
     ]);
 
     // Un opcional y un pasajero de otro contrato no se cruzan.
@@ -106,7 +107,7 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     assert.equal((await call(base, {nombre: 'Catamarán + bar', precio: '30000'})).status, 201);
     list = (await call(base)).data;
     assert.equal(list.catalogo.length, 2);
-    assert.equal(list.total_centavos, '5850050');
+    assert.equal(list.generales[0].total_centavos, '5850050');
     await assert.rejects(pool.query('update opcionales_pasajero set precio_centavos=1 where id=$1', [taken.id]), /no se modifica/);
     await assert.rejects(pool.query('delete from opcionales_pasajero where id=$1', [taken.id]), /no se modifica/);
 
@@ -125,7 +126,7 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
     await pool.query("update pasajeros set estado='baja' where id=$1", [second]);
     list = (await call(base)).data;
     assert.equal(list.filas.filter(row => row.baja).length, 1);
-    assert.equal(list.total_centavos, '850050');
+    assert.equal(list.generales[0].total_centavos, '850050');
     assert.equal(list.pasajeros.length, 2);
     assert.equal((await call(base + '/contratar', {id: randomUUID(), opcionalId: insurance.id, pasajeroId: second})).status, 409);
 
@@ -161,13 +162,13 @@ test('los opcionales del contrato se cargan, se contratan y se anulan sin mover 
       cookie = session;
       const data = (await call(base)).data;
       assert.deepEqual([data.puedeEditar, data.puedeEditarCatalogo, data.sinTotales], [true, true, false], name);
-      assert.equal(data.total_centavos, '850050', name);
+      assert.equal(data.generales[0].total_centavos, '850050', name);
       assert.equal((await call(base, {nombre: 'Excursión ' + name, precio: '10'})).status, 201, name);
     }
     cookie = office;
     const restricted = (await call(base)).data;
     assert.deepEqual([restricted.puedeEditar, restricted.puedeEditarCatalogo, restricted.sinTotales], [true, true, true]);
-    assert.equal(restricted.total_centavos, undefined);
+    assert.equal(restricted.generales, undefined);
     assert.ok(restricted.totales.every(row => row.total_centavos === undefined && row.cantidad > 0));
     assert.equal(restricted.pasajeros.length, 2);
     assert.equal((await call(base + '?exportar=1')).status, 200);

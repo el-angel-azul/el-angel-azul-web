@@ -49,3 +49,12 @@ Administración hasta que se confirme la delegación para Operaciones.
 - Caja imputa con su turno abierto: cobros de ese turno o créditos sin turno,
   nunca cobros de otro turno. Configurar planes, confirmar cuentas e imputar
   desde Pagos es solo del administrador.
+- Opcionales (decisión del dueño, 23/12/2026): se cobran aparte del viaje, con
+  saldo propio por opcional, en pesos o en dólares. Se debe el precio más el
+  recargo que Administración escribe a mano; no hay recargo automático.
+  Administración define cantidad de cuotas, fechas e importes, y la suma tiene
+  que dar exacta. Los cobros se aplican a las cuotas en orden y se aceptan
+  pagos parciales. Cambiar la financiación conserva lo ya pagado. Todo cobro de
+  opcional exige un turno de Caja abierto. Un opcional en dólares se cobra en
+  dólares. Cobrar un opcional no cambia cuotas, saldo, mora ni reincorporación
+  del viaje, y al revés. Un opcional con cobros confirmados no se anula.

@@ -47,7 +47,7 @@ async function run(){
 
     for(const [name,price] of [['Catamarán + bar','25000'],['Seguro de hotel','8500.50']]) {
       await content.getByLabel('Nombre').fill(name);
-      await content.getByLabel('Precio en pesos').fill(price);
+      await content.getByLabel('Precio',{exact:true}).fill(price);
       await content.getByRole('button',{name:'Cargar opcional'}).click();
       await content.getByRole('cell',{name,exact:true}).waitFor();
     }
@@ -64,7 +64,7 @@ async function run(){
     await extra.selectOption(extras[0]);
     await content.getByRole('button',{name:'Agregar'}).click();
     await content.getByText('El pasajero ya tiene ese opcional.').waitFor();
-    await content.getByText('Total general').waitFor();
+    await content.getByText('Total general en pesos').waitFor();
     const [download]=await Promise.all([page.waitForEvent('download'),content.getByRole('button',{name:'CSV',exact:true}).click()]);
     assert.match(download.suggestedFilename(),/^opcionales-66727/);
 
@@ -78,7 +78,7 @@ async function run(){
     await office.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&seccion=opcionales&id='+page.url().match(/id=([\w-]+)/)[1]);
     await office.getByRole('heading',{name:/Opcionales · Contrato 66727/}).waitFor();
     await office.getByRole('heading',{name:'Cantidades'}).waitFor();
-    assert.equal(await office.getByText('Total general').count(),0);
+    assert.equal(await office.getByText('Total general en pesos').count(),0);
     assert.equal(await office.getByRole('button',{name:'Cargar opcional'}).count(),1);
     assert.equal(await office.getByRole('button',{name:'Agregar'}).count(),1);
     assert.equal(await office.locator('[data-annul]').count(),1);

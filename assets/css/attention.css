@@ -156,7 +156,7 @@ body[data-app-entry="admin"] .admin-layout .attention [data-registry] .at-search
 .attention .at-extras-actions { display:flex; flex-wrap:wrap; gap:12px; }
 @media print {
  body:has([data-extras-print]) { background:white; }
- body:has([data-extras-print]) :is(.admin-shell-header,.admin-sidebar,.admin-section-tabs,.at-content > :not([data-extras-print]),[data-extras-print] :is(.at-back,.at-extras-actions,[data-annul],[role=status])) { display:none !important; }
+ body:has([data-extras-print]) :is(.admin-shell-header,.admin-sidebar,.admin-section-tabs,.at-content > :not([data-extras-print]),[data-extras-print] :is(.at-back,.at-extras-actions,[role=status],.at-extras-list :is(th,td):last-child)) { display:none !important; }
  body:has([data-extras-print]) :is(.admin-layout,.admin-shell,.admin-main) { display:block; width:100%; max-width:none; margin:0; padding:0; }
  .attention [data-extras-print] { border:0; padding:0; }
  .attention [data-extras-print] .at-table-scroll { overflow:visible; }

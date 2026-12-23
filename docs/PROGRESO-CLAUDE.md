@@ -8,6 +8,27 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Opcionales por pasajero, etapa B: cobro (23/12/2026)
+
+- **Estado:** rama `fran/opcionales-cobro`, PR en borrador. Migración **0087**
+  sin aplicar en ninguna base; va antes que el código. Se integra después de
+  las ramas `fran/ronda1-*`.
+- **Dónde está:** sección «Opcionales» en Caja (pasajero), en la ficha del
+  pasajero de Atención (Chequera y pagos, Bajas) y en el listado del contrato
+  («Ver cuenta»). Es un solo módulo: `assets/js/modules/passenger-extras.js`.
+- **Perfiles:** cobran Total, Caja con administración y el Administrador.
+  Administración arma la financiación y ve la cuenta de cada pasajero.
+  Atención mira. El perfil `caja` anterior no entra a opcionales, y
+  `EAA_ADMINISTRACION_COBRA` no los alcanza.
+- **Separación del viaje:** toda suma de la cuenta del viaje lee la vista
+  `pagos_viaje`, no `pagos_manuales`. Una consulta nueva de saldo, cartera,
+  liberados o refinanciación tiene que usar esa vista.
+- **Pendiente del dueño:** qué se devuelve ante una baja. Hoy se conserva lo
+  pagado y se muestra «Devolución a definir».
+- **Pruebas:** `scripts/contract-extras-account.test.js`,
+  `scripts/contract-extras-view.test.js`, `scripts/e2e/opcionales.e2e.js` y
+  `scripts/e2e/opcionales-cobro.e2e.js`.
+
 ## Opcionales por pasajero, etapa A (17/12/2026)
 
 - **Estado:** PR 135 en borrador, rebasado sobre `main` con 0083, 0084 y 0085.

@@ -122,7 +122,7 @@ test('cobrar o anular un opcional no toca la cuenta del viaje, y cobrar el viaje
       const group = await ok('admin', '/api/admin/atencion/contratos/' + contract + '/cuenta');
       const portfolio = (await accounts.portfolio(new URLSearchParams({q: '66727'}))).filas;
       const pending = (await ok('admin', '/api/admin/atencion/pasajeros?pendiente=imputacion')).rows.map(row => row.id);
-      const reincorporation = (await ok('admin', '/api/admin/atencion/pasajeros/' + passenger + '/reincorporacion')).contexto;
+      const reincorporation = (await ok('admin', '/api/admin/atencion/pasajeros/' + passenger + '/reincorporaciones')).contexto;
       return {summary, total: cuenta.total_centavos, list, creditos: detail.creditos, saldo: detail.saldo_centavos,
         group: [group.pagado, group.pendiente, group.sin_imputar], portfolio, pending, reincorporation};
     };
@@ -152,6 +152,22 @@ test('cobrar o anular un opcional no toca la cuenta del viaje, y cobrar el viaje
     assert.deepEqual(await read(passenger, id), extra);
     assert.equal(BigInt((await accounts.summary(passenger)).pagado_centavos) - BigInt(before.summary.pagado_centavos), 100000n);
   }
+});
+
+test('reincorporar al viaje no arrastra ni consume el cobro de un opcional', async () => {
+  const passenger = passengers[1];
+  const id = await take(passenger, '4000');
+  const body = payment(id, '3000');
+  await ok('tesoreria', accountUrl(passenger) + '/cobrar', body);
+  const extra = await read(passenger, id), paid = (await accounts.summary(passenger)).pagado_centavos;
+  const url = '/api/admin/atencion/pasajeros/' + passenger + '/reincorporaciones';
+  const simulation = await ok('admin', url + '/simulacion?monto=2000000&cuotas=2');
+  assert.equal(simulation.pagado_centavos, paid);
+  await ok('admin', url, {id: randomUUID(), motivo: 'Prueba ficticia', confirmada: true, monto: '2000000', huella: simulation.huella,
+    cuotas: simulation.cuotas.map(row => ({vencimiento: row.vencimiento, monto: String(Number(row.monto_centavos) / 100)}))});
+  assert.deepEqual(await read(passenger, id), extra);
+  assert.equal((await accounts.summary(passenger)).pagado_centavos, paid);
+  assert.equal((await one('select count(*)::int as n from pagos_arrastrados_refinanciacion where pago_id=$1', [body.id])).n, 0);
 });
 
 test('la financiación suma el recargo a la deuda, exige el importe exacto y no toca las cuotas pagadas', async () => {

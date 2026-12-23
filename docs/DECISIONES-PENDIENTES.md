@@ -99,3 +99,4 @@ La evidencia local disponible está en cada fila.
 | Cláusula completa aplicable, base de cálculo y tratamiento de la seña, retención y devolución. | L-04, L-07, L-09 |
 | Criterios por contrato para incluir pasajeros suspendidos o rehabilitados, efecto financiero del beneficio y frecuencia de revisión. | M-06, M-11, P-16 |
 | Qué estados de cuenta, acciones de Caja y avisos deben programarse, con qué frecuencia y para qué perfiles. La prevención de duplicados se debe verificar para cada operación que se habilite. | P-15, P-17, P-18, P-19 |
+| Qué se devuelve de los opcionales pagados cuando un pasajero se da de baja. Hoy se conserva el registro y se avisa «Devolución a definir». | Opcionales, etapa B |

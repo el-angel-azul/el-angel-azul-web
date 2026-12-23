@@ -1,6 +1,6 @@
 # Opcionales contratados por pasajero: diseño
 
-Fecha: 10/12/2026. Actualizado: 13/12/2026. Estado: etapa A programada en `fran/opcionales-registro` (migración 0086, sin aplicar en Supabase); etapa B sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Nada de esto está publicado en producción.
+Fecha: 10/12/2026. Actualizado: 23/12/2026. Estado: etapa A en `main` (migración 0086 aplicada); etapa B programada en `fran/opcionales-cobro` (migración 0087, sin aplicar en Supabase). Las respuestas del dueño sobre pagos, dólares y perfiles están en `docs/REGLAS-DE-NEGOCIO.md`. La devolución ante una baja (pregunta 4) sigue pendiente. Donde la sección 7 dice «sin respuesta del dueño», vale lo escrito en las reglas.
 
 ## 1. Qué hay que reemplazar
 
