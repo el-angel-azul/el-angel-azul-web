@@ -93,3 +93,20 @@ integración. Los detalles de la reconciliación están en el
   ocultar los totales de la pantalla de Caja si
   se habilita cobrar a Administración; revisar si Atención, mora y el tablero
   muestran totales que Administración no debería ver.
+
+## Ronda 1: permisos, ingresos y actividad (23/12/2026)
+
+- **Rama:** `fran/ronda1-permisos`, PR en borrador. Sin migraciones.
+- **Hecho:** Atención y Atención y Turismo de solo consulta en el servidor;
+  Agencia sin cobros ni totales; Administración carga y corrige la ficha
+  médica; Caja usa la numeración automática y elimina paquetes de turismo;
+  límite de ingresos fallidos por conexión y usuario; actividad con pasajero,
+  importe y cambio; eventos de Comercial; solo perfiles vigentes al crear
+  cuentas; `admin` se puede deshabilitar si queda otra cuenta con acceso
+  completo.
+- **Prueba:** `scripts/ronda1-permisos.test.js` y los recorridos de
+  `scripts/e2e/`. Los que usaban Atención para escribir ahora usan una cuenta
+  de Administración (`scripts/helpers/cuenta-administracion.js`).
+- **Dato de prueba corregido:** la regla de mora de
+  `scripts/helpers/demo-estudiantil.js` abarca 60 días; con 40,
+  `scripts/e2e/alta-presencial.e2e.js` fallaba según el día del mes.

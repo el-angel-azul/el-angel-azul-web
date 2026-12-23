@@ -15,7 +15,7 @@
   impago, de lunes a viernes y excluyendo feriados. Solo el perfil Caja rehabilita tras
   cobrar las cuotas vencidas, sin recargo para la rehabilitación ni nueva
   inscripción. La suspensión impide viajar. El sistema señala el caso y
-  Atención registra lo conversado presencialmente con la familia. Para
+  Administración registra lo conversado presencialmente con la familia. Para
   habilitar el cálculo en un período real se cargan sus feriados y vigencia.
 - Caja única. Efectivo, transferencia, QR y otros medios se registran por
   separado. Si ingresa una moneda extranjera, permanece en Caja. El dueño
