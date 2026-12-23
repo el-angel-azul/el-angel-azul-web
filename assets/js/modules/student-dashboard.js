@@ -14,7 +14,7 @@ const destinations={
   pasajero: ['Pasajero',attention+'pasajeros','cuenta']
 };
 const actions={
-  abrir:'Apertura',cerrar:'Cierre',egreso:'Egreso registrado',registrar_devolucion:'Devolución registrada',
+  abrir:'Apertura',cerrar:'Cierre',reabrir:'Reapertura',egreso:'Egreso registrado',registrar_devolucion:'Devolución registrada',
   crear:'Registrado',anular:'Anulado',corregir_cobro_cerrado:'Corrección de cierre',conciliar_transferencia:'Transferencia conciliada',
   revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',duplicada:'Duplicada',
   registrar:'Solicitud registrada',autorizada:'Autorización registrada',rechazada:'Solicitud rechazada',
