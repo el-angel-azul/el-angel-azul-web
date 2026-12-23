@@ -51,6 +51,12 @@ Administración hasta que se confirme la delegación para Operaciones.
 - Caja imputa cualquier cobro confirmado, con o sin turno abierto y aunque su
   turno ya esté cerrado (decisión del 23/12/2026). Imputar no cambia el
   efectivo ni el arqueo.
+- Si la caja se cierra por error, ese mismo día (hora de Córdoba) Total o Caja
+  con administración reabren el mismo turno, con motivo obligatorio (decisión
+  del 23/12/2026). Ningún otro perfil puede, tampoco el Administrador. Sigue
+  habiendo un turno por día. El cierre anterior se conserva con sus números y
+  quién, cuándo y por qué se reabrió. Al cerrar de nuevo, el arqueo se calcula
+  completo. Un turno anterior no se reabre si ya hubo otro después.
 - Anular un cobro en efectivo de un turno abierto exige que ese efectivo siga
   en la caja, por moneda.
 - La fecha de acreditación de una transferencia no puede ser posterior a hoy en
