@@ -77,6 +77,21 @@ async function run(){
       await decision.getByRole('button',{name:'Guardar decisión'}).click();
 
     }
+    // Un plan con cuotas que ya vencieron y el pago no cubre se avisa antes de autorizar.
+    const offerRoute='**/api/admin/atencion/pasajeros/*/refinanciaciones';
+    await admin.route(offerRoute,async route=>{
+      const response=await route.fetch();
+      const body=await response.json();
+      body.oferta.pagado_centavos='0';
+      for(const plan of body.oferta.planes) plan.cronograma[0].vencimiento='2020-01-10';
+      await route.fulfill({response,json:body});
+    });
+    await admin.reload();
+    await decision.locator('[name=estado]').selectOption('autorizada');
+    await decision.locator('[name=planId]').selectOption({index:1});
+    await decision.getByText(/\d+ de las \d+ cuotas de este plan ya venci/).waitFor();
+    await admin.unroute(offerRoute);
+    await admin.reload();
     await authorize(/813[.\s]000/);
     await admin.locator('[data-apply-refinancing]').waitFor();
     await admin.goto(start);

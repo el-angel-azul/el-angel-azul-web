@@ -76,6 +76,8 @@ async function run(){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'sin desborde en el celular');
     await page.getByRole('link',{name:'Ver chequera vigente'}).click();
     await page.getByText('Reincorporación · versión 2').waitFor();
+    // El nombre del plan anterior no describe la chequera nueva.
+    await page.getByText(/^Reincorporación en \d+ cuotas?$/).first().waitFor();
     assert.deepEqual(errors,[]);
     console.log('Reincorporación: monto a mano, precio del registro, simulación, validación, grabado y chequera en 390 px.');
   } finally {

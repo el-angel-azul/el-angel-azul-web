@@ -137,6 +137,18 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     }
     assert.equal(await office.getByRole('button',{name:/Exportar cuenta grupal/}).count(),0);
     await shot(office,'administracion-cuenta-grupal-sin-totales');
+    // Con bajas, los importes que este perfil no recibe no se muestran como $ 0,00.
+    const statementRoute='**/api/admin/atencion/contratos/'+contratoId+'/cuenta*';
+    await office.route(statementRoute,async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,json:{...await response.json(),bajas_ejecutadas:1}});
+    });
+    await visit(office,'/admin/atencion?vista=cuenta-grupal');
+    await visit(office,'/admin/atencion?vista=cuenta-grupal&id='+contratoId);
+    const withdrawals=office.getByRole('region',{name:'Bajas y devoluciones del contrato'});
+    await withdrawals.getByText('Bajas ejecutadas',{exact:true}).waitFor();
+    assert.doesNotMatch(await withdrawals.innerText(),/0,00|Saldo cancelado|Devoluciones/);
+    await office.unroute(statementRoute);
     for(const [route,shotName] of [['/admin/atencion?vista=mora','administracion-mora'],['/admin/atencion?vista=bajas','administracion-bajas'],['/admin/atencion?vista=refinanciaciones','administracion-refinanciaciones']]) {
       await visit(office,route);
       await shot(office,shotName);

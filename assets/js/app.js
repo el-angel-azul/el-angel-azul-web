@@ -2613,19 +2613,11 @@
         return `contrato-${group.id || sheetMigrationSlug(`${group.colegio}-${group.viaje}-${group.curso}-${group.division}`)}`;
       }
 
-      function adminContratoCodigo(group = {}) {
-        const nivel = sheetMigrationSlug(group.nivel || "nivel").slice(0, 3).toUpperCase();
-        const colegio = sheetMigrationSlug(group.colegio || "colegio").slice(0, 14).toUpperCase();
-        const cursoDivision = sheetMigrationSlug(`${group.curso || ""}-${group.division || ""}`).toUpperCase();
-        const viaje = sheetMigrationSlug(group.viaje || "viaje").toUpperCase();
-        return `CON-${nivel}-${colegio}-${cursoDivision}-${viaje}`.replace(/-+/g, "-");
-      }
-
       function adminContratoFromGroup(group = {}, now = "") {
         return {
           id: adminContratoId(group),
           borradorGrupo: true,
-          codigo_contrato: adminContratoCodigo(group),
+          codigo_contrato: "",
           colegio_id: adminColegioId(group),
           colegio_nombre: group.colegio || "",
           grupo_id: group.id || "",
@@ -2633,9 +2625,9 @@
           viaje: group.viaje || "",
           curso: group.curso || "",
           division: group.division || "",
-          estado: "Activo",
+          estado: "Sin cargar",
           fecha_creacion: now ? now.slice(0, 10) : "",
-          observaciones: "Contrato base generado para preparar la estructura. Editar/validar desde el panel de Contratos.",
+          observaciones: "",
           created_at: now,
           updated_at: now
         };
@@ -4086,8 +4078,12 @@
         ];
       }
 
+      // Acá solo se completa una aprobación que ya había creado al pasajero. Las demás se aprueban
+      // desde Atención, que exige el precio del plan y crea la cuenta.
       function canApproveFicha(ficha) {
-        return !ficha.planConfigurado && fichaValidationResult(ficha).canApprove && fichaApprovalChecklist(ficha).every((item) => item.ok);
+        const context = fichaAssignmentContext(ficha);
+        const group = adminPasajerosDemo.find((item) => item.id === context.grupoId);
+        return !ficha.planConfigurado && Boolean(passengerFromPartialApproval(ficha, context, group)) && fichaValidationResult(ficha).canApprove && fichaApprovalChecklist(ficha).every((item) => item.ok);
       }
 
       function renderFichaApprovalChecklist(ficha) {
@@ -4139,9 +4135,11 @@
         if (["revisada", "observada", "duplicada"].includes(estadoRevision)) {
           const context = fichaAssignmentContext(ficha);
           const group = adminPasajerosDemo.find(item => item.id === context.grupoId);
-          const approvalLabel = passengerFromPartialApproval(ficha, context, group)
-            ? "Completar aprobación"
-            : adminFichasSiguienteId ? "Aprobar y pasar a la siguiente" : "Aprobar y crear pasajero";
+          const approvalControl = ficha.planConfigurado
+            ? '<p>Confirmá el plan y la chequera desde Atención.</p>'
+            : passengerFromPartialApproval(ficha, context, group)
+              ? `<button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>Completar aprobación</button>`
+              : '<p role="status">Todavía no se puede aprobar: el plan de esta ficha no tiene precio ni cuotas cargados. Los carga Caja o Total en «Planes, cuotas y saldos», dentro de Pagos. Después aprobá la ficha desde Atención.</p>';
           return `
             <div class="admin-fichas-actions">
               ${attentionLink}
@@ -4149,7 +4147,7 @@
               <button type="button" data-ficha-observar="${escapeHtml(ficha.id)}">Marcar observada</button>
               <button type="button" data-ficha-duplicada="${escapeHtml(ficha.id)}">Marcar duplicada</button>
               <button type="button" data-ficha-rechazar="${escapeHtml(ficha.id)}">Rechazar con motivo</button>
-              ${ficha.planConfigurado ? '<p>Confirmá el plan y la chequera desde Atención.</p>' : `<button type="button" data-ficha-aprobar="${escapeHtml(ficha.id)}" ${approvalEnabled ? "" : "disabled"}>${approvalLabel}</button>`}
+              ${approvalControl}
             </div>
           `;
         }
@@ -5406,7 +5404,7 @@ ${renderTutorReviewForm(tutor)}
               <div>
                 <h1>Inscripciones</h1>
                 ${["admin","administracion","total","tesoreria"].includes(adminSession?.role) ? '<a class="admin-secondary-action" href="#/admin/atencion?vista=alta">Nueva ficha</a>' : ""}
-                <p>Revisá cada ficha, asignale un grupo y aprobala para crear al pasajero.</p>
+                <p>Revisá cada ficha y asignale un grupo. La aprobación, que crea al pasajero y su cuenta, se hace desde Atención.</p>
               </div>
               <strong>${esTutor ? `${adminFichasTutor.length} fichas de tutor` : `${visibleFichas.length} / ${fichas.length} fichas`}</strong>
             </div>
@@ -5860,7 +5858,7 @@ ${renderTutorReviewForm(tutor)}
         const group = adminPasajerosDemo.find((item) => item.id === contract.grupo_id);
         const grupoCurso = `${contract.curso || group?.curso || ""} ${contract.division || group?.division || ""}`.trim();
         const estados = ["Activo", "Borrador", "Inactivo"];
-        const estadoActual = contract.estado || "Borrador";
+        const estadoActual = contract.borradorGrupo ? "Activo" : contract.estado || "Borrador";
         return `
           <div class="admin-contrato-modal-backdrop" data-admin-contrato-edit-backdrop>
             <section class="admin-contrato-modal" role="dialog" aria-modal="true" aria-label="Editar contrato">
@@ -5911,10 +5909,11 @@ ${renderTutorReviewForm(tutor)}
                   <button type="submit">Guardar cambios</button>
                 </div>
               </form>
+              ${contract.borradorGrupo ? "<p>Guardá el contrato para cargar sus documentos, la información para las familias, el enlace de inscripción y los planes.</p>" : `
               <section class="admin-document-section" data-admin-documents data-document-type="contratos" data-document-owner="${escapeHtml(contract.id)}"></section>
               <section class="admin-document-section" data-contract-information="${escapeHtml(contract.id)}"></section>
               <section class="enrollment-admin" data-enrollment-admin data-contract-id="${escapeHtml(contract.id)}"></section>
-              ${renderAdminContratoPlanes(contract)}
+              ${renderAdminContratoPlanes(contract)}`}
             </section>
           </div>
         `;
@@ -5939,6 +5938,8 @@ ${renderTutorReviewForm(tutor)}
       }
 
       function closeAdminContratoEdit() {
+        // Un contrato sin guardar no queda en la lista: el próximo guardado lo habría creado.
+        adminContratosDemo = adminContratosDemo.filter((contract) => !contract.borradorGrupo);
         adminContratosEditId = "";
         adminContratosEditError = "";
         renderAdminContratos();
@@ -5970,6 +5971,7 @@ ${renderTutorReviewForm(tutor)}
         lockAdminForm(form);
         adminContratosDemo[index] = {
           ...current,
+          borradorGrupo: undefined,
           codigo_contrato: codigo,
           ...(automatico ? {generar_codigo:"1"} : {}),
           estado,
@@ -5998,7 +6000,9 @@ ${renderTutorReviewForm(tutor)}
         const filteredRows = adminContratosFilteredRows();
         const activeContracts = contracts.filter((contract) => contract.estado === "Activo").length;
         const linkedGroups = new Set(contracts.map((contract) => contract.grupo_id).filter(Boolean)).size;
-        const duplicatedCodes = contracts.length - new Set(contracts.map((contract) => contract.codigo_contrato).filter(Boolean)).size;
+        const loadedContracts = contracts.filter((contract) => !contract.borradorGrupo);
+        const codes = contracts.map((contract) => contract.codigo_contrato).filter(Boolean);
+        const duplicatedCodes = codes.length - new Set(codes).size;
         const niveles = uniqueValues(contracts, "nivel");
         const viajeSource = contracts.filter((contract) => !adminContratosFilterNivel || contract.nivel === adminContratosFilterNivel);
         const viajes = uniqueValues(viajeSource, "viaje");
@@ -6010,8 +6014,9 @@ ${renderTutorReviewForm(tutor)}
           <section class="admin-turismo-panel admin-overview">
             <h1>Contratos</h1>
             <div class="admin-pasajeros-breadcrumb">
-              <span>Total: ${contracts.length}</span>
+              <span>Total: ${loadedContracts.length}</span>
               <span>Activos: ${activeContracts}</span>
+              <span>Grupos sin contrato: ${contracts.length - loadedContracts.length}</span>
               <span>Grupos vinculados: ${linkedGroups}</span>
               <span>Códigos duplicados: ${duplicatedCodes}</span>
             </div>
