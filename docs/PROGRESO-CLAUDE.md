@@ -23,6 +23,24 @@ integración. Los detalles de la reconciliación están en el
 - **Prueba:** `scripts/e2e/pantallas.e2e.js` y
   `scripts/admin-navigation.test.js`, con datos ficticios.
 
+## Opcionales por pasajero, etapa A (17/12/2026)
+
+- **Estado:** PR 135 en borrador, rebasado sobre `main` con 0083, 0084 y 0085.
+  La migración pasó de 0084 a **0086** y no está aplicada en ninguna base.
+- **Dónde está:** Contratos → cuenta grupal del contrato → botón «Opcionales».
+  No hay entrada propia en el menú y Contratos queda marcado como activo.
+- **Perfiles:** Total, Caja y Administración cargan el catálogo con sus precios
+  y contratan o anulan (decisión del dueño, 17/12). Administración no ve sumas
+  de plata, ni en pantalla ni en la exportación. Atención solo consulta y exporta. Ningún perfil registra cobros: los opcionales se cobrarán
+  aparte, con su propio saldo.
+- **Sin programar (esperan al dueño):** fecha límite o pagos parciales, qué se
+  devuelve ante una baja y si algún opcional es en dólares. La columna
+  `moneda` queda fija en pesos hasta esa respuesta.
+- **Pruebas:** `scripts/contract-extras.test.js`, `scripts/contract-extras-view.test.js`
+  y `scripts/e2e/opcionales.e2e.js` (PGlite y datos inventados).
+- **Archivos compartidos:** `server.js` (bloque de opcionales en `handleAttention`),
+  `assets/js/app.js` y `assets/js/modules/attention.js` (versiones y el botón).
+
 ## Contratos: reincorporación al precio vigente (14/12/2026)
 
 - **Publicado en `main` con el PR 139** (16/12): rama `fran/reincorporacion`.

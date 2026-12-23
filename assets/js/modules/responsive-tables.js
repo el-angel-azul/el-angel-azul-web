@@ -8,7 +8,8 @@
     ['.admin-payment-ledger', 1100],
     ['.admin-colegios-table', 720],
     ['.admin-account-table', 720],
-    ['.portal-private-table-wrap table', 660]
+    ['.portal-private-table-wrap table', 660],
+    ['.at-extras-list table', 600]
   ];
   const EXCLUIDAS = '.admin-fichas-table';
   const vistas = new WeakSet();
@@ -50,7 +51,7 @@
 
   function procesar() {
     pendiente = false;
-    document.querySelectorAll('.admin-pasajeros-table-wrap, .portal-private-table-wrap').forEach((contenedor) => {
+    document.querySelectorAll('.admin-pasajeros-table-wrap, .portal-private-table-wrap, .at-extras-list').forEach((contenedor) => {
       const tabla = contenedor.querySelector('table');
       if (!tabla || tabla.matches(EXCLUIDAS)) return;
       etiquetar(tabla);
