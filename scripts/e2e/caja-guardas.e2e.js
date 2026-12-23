@@ -113,10 +113,13 @@ async function run() {
     assert.equal(await count(),before);
     assert.equal(await collect.locator('[name=monto]').inputValue(),'99.000.000');
     await collect.locator('[name=medio]').selectOption('transferencia');
+    // El aviso del cobro anterior sigue en pantalla: se espera la respuesta de este y la cuenta actualizada.
     const accepted=answer(page,true);
+    const saved=page.waitForResponse(response=>response.url().endsWith('/cobrar'));
     await collect.locator('[type=submit]').click();
     await accepted;
-    await client.getByText('Cobro registrado.').waitFor();
+    assert.equal((await saved).status(),201);
+    await client.getByText(/Saldo a favor:/).waitFor();
     assert.equal((await last()).monto,'9900000000');
     console.log('ok | Caja pide confirmación antes de cobrar más que el saldo');
 
