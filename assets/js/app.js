@@ -2008,8 +2008,9 @@
         caja: "/admin/caja", vendedor: "/admin/comercial"
       };
 
-      // Administración hace el trámite sin ver cobros, salvo que el servidor se lo habilite.
+      // Agencia no recibe cobros. Administración tampoco, salvo que el servidor se lo habilite.
       function adminVeCobros() {
+        if (adminSession?.role === "agencia") return false;
         return adminSession?.role !== "administracion" || adminSession.registraCobros === true;
       }
 
@@ -2262,7 +2263,7 @@
         const turismoView = params.get("vista") || "";
         const turismoTabs = moduleId !== "turismo" ? "" : `<nav class="admin-section-tabs" aria-label="Secciones de Turismo">
           ${[["cobranzas", "Cobrar"], ["reservas", "Reservas"], ["", "Paquetes"]]
-            .filter(([view]) => view !== "cobranzas" || (!["atencion_turismo", "agencia"].includes(role) && adminVeCobros()))
+            .filter(([view]) => view !== "cobranzas" || (role !== "atencion_turismo" && adminVeCobros()))
             .map(([view, label]) => `<a href="${adminRouteHref("/admin/turismo" + (view ? "?vista=" + view : ""))}" ${view === turismoView ? 'class="is-active" aria-current="page"' : ""}>${label}</a>`).join("")}
         </nav>`;
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
@@ -5224,7 +5225,7 @@ ${renderTutorReviewForm(tutor)}
               </article>
               <article class="admin-payment-wide">
                 <h3>Historial de cobros</h3>
-                ${adminSession?.role === "agencia" ? '<p>Tu perfil no consulta los cobros. Pedí el detalle a Caja.</p>' : adminPagosLoaded ? renderPaymentHistoryCells(passenger) : '<p>No se pudieron consultar los pagos. Entrá en Pagos para volver a intentar.</p>'}
+                ${adminPagosLoaded ? renderPaymentHistoryCells(passenger) : '<p>No se pudieron consultar los pagos. Entrá en Pagos para volver a intentar.</p>'}
               </article>
 `;
         const documentosHtml = `

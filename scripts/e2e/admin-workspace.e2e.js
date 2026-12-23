@@ -505,9 +505,15 @@ async function capture(page,name) {
     const adhesion=(await pool.query('select id from fichas_adhesion')).rows[0].id;
     const {rows:[assigned]}=await pool.query("select g.id as grupo_id,g.viaje_id,c.id as contrato_id from grupos g join contratos c on c.grupo_id=g.id where g.legacy_id='grupo-ui' and c.legacy_id='contrato-ui'");
     await pool.query('update inscripciones set grupo_id=$1,contrato_id=$2',[assigned.grupo_id,assigned.contrato_id]);
-    await pool.query(`insert into pasajeros(legacy_id,persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado,observaciones)
-      select '45222333::'||i.viaje_id,i.persona_id,i.viaje_id,$2,$3,i.plan_pago_id,'activo',$4 from inscripciones i join fichas_adhesion f on f.inscripcion_id=i.id where f.id=$1`,
-      [adhesion,assigned.grupo_id,assigned.contrato_id,`Creado desde ficha de adhesión ${adhesion}.`]);
+    const {rows:[source]}=await pool.query(`select pe.nombre,pe.apellido,pe.numero_documento as dni,i.plan_pago_id::text,
+      f.responsable_nombre,f.responsable_apellido,f.responsable_numero_documento as responsable_dni,f.responsable_email
+      from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id join personas pe on pe.id=i.persona_id where f.id=$1`,[adhesion]);
+    const partial=await db.savePasajerosAdmin([{...source,id:'pasajero-parcial-ui',grupo_id:'grupo-ui',contrato_id:'contrato-ui',estado:'Activo'}]);
+    assert.deepEqual(partial.failed,[]);
+    // La marca reproduce una aprobación anterior: hoy el servidor no crea ese pasajero sin precio.
+    const marked=await pool.query('update pasajeros set observaciones=$1 where persona_id=(select id from personas where numero_documento=$2)',
+      [`Creado desde ficha de adhesión ${adhesion}.`,source.dni]);
+    assert.equal(marked.rowCount,1);
     await page.reload();
     await page.locator('[data-admin-fichas-filter="revision"]').click();
     await page.locator('[data-ficha-select]').first().click();
@@ -904,6 +910,13 @@ async function capture(page,name) {
     await p.goto(base+'/#/admin/pagos');await p.waitForURL(url=>!url.hash.startsWith('#/admin/pagos'));
     assert.equal(await p.locator('[data-payment-form],[data-payment-annul]').count(),0);
     assert.equal((await agent.request.get(base+'/api/admin/pagos')).status(),403);
+    const charges=[];
+    p.on('request',request=>{ if(/\/api\/admin\/(pagos|finanzas\/cuentas)$/.test(new URL(request.url()).pathname)) charges.push(request.url()); });
+    await p.goto(base+'/#/admin/pasajeros');await p.reload();
+    await p.getByRole('heading',{name:'Pasajeros encontrados'}).waitFor();
+    assert.equal(await p.getByRole('columnheader',{name:'Pago',exact:true}).count(),0);
+    assert.equal(await p.getByText(/No se pudo consultar la cuenta|Pago pendiente/).count(),0);
+    assert.deepEqual(charges,[],'no pide cobros que su perfil no recibe');
     const denied=await agent.request.post(base+'/api/admin/pagos/11111111-2222-4333-8444-555555555555/anular',{headers:{Origin:base},data:{motivo:'No autorizado'}});
     assert.equal(denied.status(),403);
     await agent.close();

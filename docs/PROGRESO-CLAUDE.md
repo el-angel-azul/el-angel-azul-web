@@ -39,10 +39,14 @@ integración. Los detalles de la reconciliación están en el
 - **Arreglos de pruebas:**
   - `scripts/payments-ledger.test.js`: valida `400` con `admin` y `403` con
     `agencia` al cobrar efectivo sin turno abierto.
-  - `scripts/e2e/admin-workspace.e2e.js`: agrega `i.plan_pago_id` al pasajero
-    simulado de aprobación parcial.
+  - `scripts/e2e/admin-workspace.e2e.js`: el pasajero de la aprobación parcial
+    se crea con `savePasajerosAdmin`, con su plan y su responsable.
   - `scripts/e2e/admin-identities.e2e.js`: espera el estado `Deshabilitada` en
     la fila en lugar del aviso de guardado previo.
+- **Revisión de la unión:** se comparó cada rama contra el resultado. Solo
+  difieren las líneas que dos ramas tocaban a la vez, y conservan ambas reglas.
+  Faltaba un cruce: Agencia ya no recibe cobros, pero Pasajeros le mostraba la
+  columna Pago con datos que no eran ciertos. `adminVeCobros()` ahora la incluye.
 - **Pruebas:** `npm run check` (810/811 antes del ajuste de
   `payments-ledger.test.js`; luego `payments-ledger.test.js` 9/9 y
   `guardas.test.js` en verde). Chrome/PGlite: 25 suites aprobadas (`alta-presencial`
