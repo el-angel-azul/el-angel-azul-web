@@ -52,7 +52,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     },'admin');
     const datosBancarios={
       pagoId:transferencia.id,cuenta:'BANCO-FICTICIO',referencia:'RESTAURACION-001',
-      moneda:'ARS',monto:'25',fechaAcreditacion:'2027-07-10'
+      moneda:'ARS',monto:'25',fechaAcreditacion:'2026-07-10'
     };
     await cash.reconcile(datosBancarios,'admin');
     const conciliaciones=await cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
@@ -120,7 +120,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     const converted=restoredExport.pagos.find(row=>row.id===conversion.id);
     assert.deepEqual([converted.moneda_recibida,converted.recibido_centavos,converted.cotizacion_micros,
       converted.monto_centavos],['USD','101','1000500001','101051']);
-    assert.equal(restoredExport.pagos.find(row=>row.id===transferencia.id).acreditacion,'2027-07-10');
+    assert.equal(restoredExport.pagos.find(row=>row.id===transferencia.id).acreditacion,'2026-07-10');
     const movimiento=await ledger.receipt(pago.id);
     assert.equal(movimiento.caja_sesion_id,turno.id);
     assert.equal(Buffer.from(await generate(movimiento)).subarray(0,5).toString(),'%PDF-');
@@ -155,6 +155,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
+const previo0087=require('./helpers/cobro-previo-0087');
 test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',async()=>{
   const native=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
   const pool=native?await require('./helpers/postgres-local').crearPostgresLocal({hasta:51}):await crearPoolLocal({hasta:51});
@@ -164,6 +165,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     assert.equal(new Set(before.map(row=>row.version)).size,26);
     assert.deepEqual(before.filter(row=>row.presente),[]);
     db.__test.setPool(pool);
+    await previo0087.prestar(pool);
     await seedStudentDemo(pool,{withDeparture:true});
     const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
     const note={id:randomUUID(),texto:'Nota ficticia anterior a los recordatorios'};
@@ -196,6 +198,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       values($1,$2,1,'Cláusula ficticia anterior',10000,0,0,0,10000,'admin') returning *`,
       [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
+    await previo0087.devolver(pool);
     await pool.migrate();
     const upgradedInventory=await inventory(pool);
     assertComplete(upgradedInventory);

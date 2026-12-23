@@ -12,6 +12,7 @@
 | Catálogo tradicional | Paquetes del catálogo | Independiente de las cuentas estudiantiles |
 | Comprobantes | Cobro original | El PDF usa su identificador y estado. El portal verifica titularidad y pertenencia del movimiento |
 | Caja | Sesiones de Caja, egresos y referencia opcional en pagos manuales | Una sesión abierta por vez. El arqueo congela los efectivos esperados y contados, ingresos por medio y egresos |
+| Opcionales | Precios por contrato, elección por pasajero, financiaciones por revisión y cobros en el libro de pagos (`pagos_manuales.opcional_pasajero_id`) | Saldo propio en su moneda. La vista `pagos_viaje` excluye estos cobros de la cuenta del viaje (0087) |
 | Firma grupal y adendas | `condiciones_contratos_firmados`, `adendas_contratos`, `documentos` | La firma conserva producto, temporada, financiación y suscriptores. Una adenda agrega historial. La familia descarga los documentos publicados y aprobados |
 | Pertenencia familiar | `pasajero_responsables`, `portal_identidades`, `portal_sesiones` | Los enlaces de acceso son de un uso y los recursos del portal revalidan titularidad |
 | Numeración | `numeracion_estudiantil`, `clientes_estudiantiles` y `contratos_individuales` | La aprobación reserva números dentro de la misma transacción que crea la cuenta |

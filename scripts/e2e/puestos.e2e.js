@@ -110,11 +110,12 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     const form=office.locator('.medical-record form');
     await form.waitFor();
     assert.equal(await form.locator('input[name="condiciones"][value="asma"]').isChecked(),true);
-    assert.equal(await form.locator('input[name="condiciones"][value="asma"]').isDisabled(),true);
-    assert.equal(await office.getByRole('button',{name:'Guardar ficha médica'}).count(),0);
-    assert.equal(await office.locator('input[name="consentimiento"]').count(),0);
+    assert.equal(await form.locator('input[name="condiciones"][value="asma"]').isDisabled(),false);
+    await form.locator('input[name="consentimiento"]').check();
+    await office.getByRole('button',{name:'Guardar ficha médica'}).click();
+    await office.getByText('Ficha médica guardada.').waitFor();
     await office.getByRole('link',{name:'Abrir PDF para imprimir'}).waitFor();
-    console.log('ok | Administración ve la ficha médica sin poder modificarla');
+    console.log('ok | Administración ve y guarda la ficha médica');
 
     assert.deepEqual(await openRegistry(office),[1,1]);
     await office.getByText('Solo el Administrador puede cambiar precios.').waitFor();
@@ -136,6 +137,18 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
     }
     assert.equal(await office.getByRole('button',{name:/Exportar cuenta grupal/}).count(),0);
     await shot(office,'administracion-cuenta-grupal-sin-totales');
+    // Con bajas, los importes que este perfil no recibe no se muestran como $ 0,00.
+    const statementRoute='**/api/admin/atencion/contratos/'+contratoId+'/cuenta*';
+    await office.route(statementRoute,async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,json:{...await response.json(),bajas_ejecutadas:1}});
+    });
+    await visit(office,'/admin/atencion?vista=cuenta-grupal');
+    await visit(office,'/admin/atencion?vista=cuenta-grupal&id='+contratoId);
+    const withdrawals=office.getByRole('region',{name:'Bajas y devoluciones del contrato'});
+    await withdrawals.getByText('Bajas ejecutadas',{exact:true}).waitFor();
+    assert.doesNotMatch(await withdrawals.innerText(),/0,00|Saldo cancelado|Devoluciones/);
+    await office.unroute(statementRoute);
     for(const [route,shotName] of [['/admin/atencion?vista=mora','administracion-mora'],['/admin/atencion?vista=bajas','administracion-bajas'],['/admin/atencion?vista=refinanciaciones','administracion-refinanciaciones']]) {
       await visit(office,route);
       await shot(office,shotName);

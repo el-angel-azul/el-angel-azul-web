@@ -100,7 +100,7 @@ export async function mountPassengerExtras(root, {passengerId, request, money, e
   };
 
   if (puedeCobrar) {
-    const {bindForeignAmount} = await import('/assets/js/modules/cash-register.js?v=23');
+    const {bindForeignAmount} = await import('/assets/js/modules/cash-register.js?v=20261223-ronda1-integrada');
     for (const form of root.querySelectorAll('[data-collect-extra]')) {
       bindForeignAmount(form, amount);
       bind(form, async (id, values) => {

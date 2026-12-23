@@ -43,7 +43,7 @@ test('la fecha de cobro respeta la modalidad configurada en Pagos y en Caja; sol
       headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(body)});
     const ruleUrl='/api/admin/configuracion/regla-fecha-cobro';
     const channels={
-      pagos:(fecha,id=randomUUID())=>post('/api/admin/pagos',admin,{id,pasajeroId:passengerId,fecha,monto:'1.00',medio:'efectivo',concepto:'Cobro ficticio en Pagos'}),
+      pagos:(fecha,id=randomUUID())=>post('/api/admin/pagos',admin,{id,pasajeroId:passengerId,fecha,monto:'1.00',medio:'transferencia',concepto:'Cobro ficticio en Pagos'}),
       caja:(fecha,id=randomUUID())=>post(`/api/admin/caja/pasajeros/${passengerId}/cobrar`,cashier,{id,fecha,monto:'1.00',medio:'efectivo',concepto:'Cobro ficticio en Caja',cajaSesionId:shiftId})
     };
     const expect=async(fecha,status,label)=>{

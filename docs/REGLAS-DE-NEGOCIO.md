@@ -15,7 +15,7 @@
   impago, de lunes a viernes y excluyendo feriados. Solo el perfil Caja rehabilita tras
   cobrar las cuotas vencidas, sin recargo para la rehabilitación ni nueva
   inscripción. La suspensión impide viajar. El sistema señala el caso y
-  Atención registra lo conversado presencialmente con la familia. Para
+  Administración registra lo conversado presencialmente con la familia. Para
   habilitar el cálculo en un período real se cargan sus feriados y vigencia.
 - Caja única. Efectivo, transferencia, QR y otros medios se registran por
   separado. Si ingresa una moneda extranjera, permanece en Caja. El dueño
@@ -46,8 +46,18 @@ Administración hasta que se confirme la delegación para Operaciones.
   Córdoba. No aplica a importaciones. Cada cambio de modalidad queda auditado.
   Si un cobro con fecha anterior cambia una suspensión por mora ya ocurrida,
   queda registrado en el historial de mora.
-- Caja imputa con su turno abierto: cobros de ese turno o créditos sin turno,
-  nunca cobros de otro turno. Configurar planes, confirmar cuentas e imputar
+- Todo cobro en efectivo cargado desde el panel entra en un turno de Caja
+  abierto, también desde Pagos. Los demás medios se pueden registrar sin turno.
+- Caja imputa cualquier cobro confirmado, con o sin turno abierto y aunque su
+  turno ya esté cerrado (decisión del 23/12/2026). Imputar no cambia el
+  efectivo ni el arqueo.
+- Anular un cobro en efectivo de un turno abierto exige que ese efectivo siga
+  en la caja, por moneda.
+- La fecha de acreditación de una transferencia no puede ser posterior a hoy en
+  hora de Córdoba.
+- Si un cobro supera el saldo pendiente, el panel pide confirmación. El
+  excedente queda como saldo a favor.
+- Configurar planes, confirmar cuentas e imputar
   desde Pagos es solo del administrador.
 - Opcionales (decisión del dueño, 23/12/2026): se cobran aparte del viaje, con
   saldo propio por opcional, en pesos o en dólares. Se debe el precio más el

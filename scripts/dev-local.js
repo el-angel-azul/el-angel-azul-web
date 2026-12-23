@@ -124,10 +124,12 @@ async function sembrar(pool) {
     const passenger=await db.savePasajerosAdmin([{
       id:"pasajero-parcial-local",grupo_id:"grupo-local",contrato_id:"contrato-local",
       nombre:"Alicia",apellido:"Prueba de recuperación",dni:"45999003",
-      nacimiento:pending.pasajeroNacimiento,plan_pago_id:legacyPlan.id,estado:"Activo",
-      observaciones:`Creado desde ficha de adhesión ${partial.id}.`
+      nacimiento:pending.pasajeroNacimiento,plan_pago_id:legacyPlan.id,estado:"Activo"
     }]);
     if (passenger.failed.length) throw new Error("No se pudo preparar la aprobación parcial ficticia.");
+    // Hoy no se crea un pasajero desde una ficha sin precio: la marca reproduce un caso anterior.
+    await pool.query("update pasajeros set observaciones=$1 where persona_id=(select id from personas where numero_documento='45999003')",
+      [`Creado desde ficha de adhesión ${partial.id}.`]);
     const review=await db.updateFichasAdmin([{id:partial.id,estado_revision:"revisada"}],"admin");
     if (review.failed.length) throw new Error("No se pudo dejar la ficha ficticia en revisión.");
   }

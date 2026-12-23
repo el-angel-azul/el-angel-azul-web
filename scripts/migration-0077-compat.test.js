@@ -12,6 +12,8 @@ test('las migraciones tienen prefijos únicos y consecutivos',()=>{
  assert.deepEqual(ids,Array.from({length:ids.length},(_,index)=>index+1));
 });
 
+const previo0087=require('./helpers/cobro-previo-0087');
+
 test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones anteriores',async()=>{
  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
   ?await require('./helpers/postgres-local').crearPostgresLocal({hasta:76})
@@ -25,7 +27,9 @@ test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones ant
   const options={configured:()=>false,prepare:async()=>({hash:null}),send:async()=>{sends++;}};
   await require('../lib/ficha-email-resend').resend(ficha,{id:nonce},'admin',options);
   const previous=(await pool.query('select * from reenvios_ficha where id=$1',[nonce])).rows[0];
+  await previo0087.prestar(pool);
   await seedStudentDemo(pool);
+  await previo0087.devolver(pool);
   const {rows:[passenger]}=await pool.query('select id from pasajeros limit 1');
   const request=randomUUID();
   await pool.query("insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por) values($1,$2,'escrito','Solicitud ficticia previa a 77','admin')",[request,passenger.id]);
