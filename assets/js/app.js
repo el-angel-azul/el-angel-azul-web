@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261217-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20261217-opcionales"]
+          ["script", "assets/js/modules/attention.js?v=20261223-ronda1-permisos"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -1672,7 +1672,7 @@
                 <span>${escapeHtml(metadata.join(" · ") || "Completá duración, temporada y precio")}</span>
               </div>
               <div class="admin-turismo-row-actions">
-                <button type="button" data-admin-edit="${trip.id}">Editar viaje</button>
+                ${adminSession?.role === "atencion_turismo" ? "" : `<button type="button" data-admin-edit="${trip.id}">Editar viaje</button>`}
                 ${adminCanDelete() ? `<button type="button" data-admin-delete="${trip.id}">Eliminar</button>` : ""}
               </div>
             </div>
@@ -2013,7 +2013,9 @@
         // Administración hace todo el trámite; la plata (Caja, pagos, cartera) queda afuera, salvo que se le habilite cobrar.
         if (role === "administracion") return path !== "/admin/configuracion" && path !== "/admin/pagos" &&
           (path !== "/admin/caja" || adminSession?.registraCobros === true || currentHashParams().has("id"));
-        return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial"].includes(path);
+        // Agencia no cobra ni ve totales: Caja, pagos y la cobranza de Turismo quedan afuera.
+        return role === "agencia" && !["/admin/configuracion", "/admin/atencion", "/admin/comercial", "/admin/caja", "/admin/pagos"].includes(path) &&
+          currentHashParams().get("vista") !== "cobranzas";
       }
 
       const ADMIN_REENVIO_PREFIX="eaa-ficha-reenvio:";
@@ -2248,7 +2250,7 @@
         const turismoView = params.get("vista") || "";
         const turismoTabs = moduleId !== "turismo" ? "" : `<nav class="admin-section-tabs" aria-label="Secciones de Turismo">
           ${[["cobranzas", "Cobrar"], ["reservas", "Reservas"], ["", "Paquetes"]]
-            .filter(([view]) => view !== "cobranzas" || role !== "atencion_turismo")
+            .filter(([view]) => view !== "cobranzas" || !["atencion_turismo", "agencia"].includes(role))
             .map(([view, label]) => `<a href="${adminRouteHref("/admin/turismo" + (view ? "?vista=" + view : ""))}" ${view === turismoView ? 'class="is-active" aria-current="page"' : ""}>${label}</a>`).join("")}
         </nav>`;
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
@@ -2368,7 +2370,7 @@
         document.querySelectorAll("[data-medical-record]").forEach((root) => {
           if (root.dataset.medicalMounted) return;
           root.dataset.medicalMounted = "1";
-          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin", soloLectura: adminSession?.role === "administracion", contacto: { pasajero: root.dataset.medicalNombre, responsable: root.dataset.medicalResponsable, telefono: root.dataset.medicalTelefono, viaje: root.dataset.medicalViaje } });
+          window.ElAngelAzulMedicalRecord?.mount(root, { id: root.dataset.medicalPassenger, mode: "admin", contacto: { pasajero: root.dataset.medicalNombre, responsable: root.dataset.medicalResponsable, telefono: root.dataset.medicalTelefono, viaje: root.dataset.medicalViaje } });
         });
       }
 
@@ -2506,7 +2508,7 @@
           },
           {
             texto: adminPagosLoaded ? `${cuenta(pasajerosConCobros, "pasajero con cobros", "pasajeros con cobros")} de ${pasajerosActivos} activos` : `${cuenta(pasajerosActivos, "pasajero activo", "pasajeros activos")}`,
-            accion: "Registrar un pago", path: adminSession?.role === "administracion" ? (adminSession.registraCobros ? "/admin/caja" : "/admin/atencion?vista=pasajeros") : "/admin/pagos"
+            accion: adminSession?.role === "agencia" ? "Ver pasajeros" : "Registrar un pago", path: adminSession?.role === "agencia" ? "/admin/pasajeros" : adminSession?.role === "administracion" ? (adminSession.registraCobros ? "/admin/caja" : "/admin/atencion?vista=pasajeros") : "/admin/pagos"
           },
           ...(sinFichaMedica ? [{
             texto: `${cuenta(sinFichaMedica, "pasajero sin ficha médica", "pasajeros sin ficha médica")}`,
@@ -3205,13 +3207,13 @@
           </table></div>`;
           const settingsView=currentHashParams().get("vista");
           if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261215-perfiles-3");
+            const userManagement=await import("./modules/admin-users.js?v=20261223-ronda1-permisos");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261215-perfiles-4");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261223-ronda1-permisos");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -5188,7 +5190,7 @@ ${renderTutorReviewForm(tutor)}
               </article>
               <article class="admin-payment-wide">
                 <h3>Historial de cobros</h3>
-                ${adminPagosLoaded ? renderPaymentHistoryCells(passenger) : '<p>No se pudieron consultar los pagos. Entrá en Pagos para volver a intentar.</p>'}
+                ${adminSession?.role === "agencia" ? '<p>Tu perfil no consulta los cobros. Pedí el detalle a Caja.</p>' : adminPagosLoaded ? renderPaymentHistoryCells(passenger) : '<p>No se pudieron consultar los pagos. Entrá en Pagos para volver a intentar.</p>'}
               </article>
 `;
         const documentosHtml = `
@@ -5217,7 +5219,7 @@ ${renderTutorReviewForm(tutor)}
               </div>
               <div class="admin-pasajeros-profile-actions">
                 ${centralProfile ? `<a class="admin-pasajeros-secondary-button" href="${escapeHtml(centralSection("resumen"))}">Abrir en Atención</a>` : ""}
-                ${passenger.pasajeroUuid ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
+                ${passenger.pasajeroUuid && adminSession?.role !== "agencia" ? `<a class="admin-pasajeros-primary-button" href="#/admin/caja?${escapeHtml(new URLSearchParams({id:passenger.pasajeroUuid}))}">Registrar pago en Caja</a>` : ""}
                 ${adminCanDelete() && passenger.pasajeroUuid ? `<a class="admin-pasajeros-secondary-button" href="#/admin/configuracion?${escapeHtml(new URLSearchParams({vista:"auditoria",registro:passenger.pasajeroUuid}))}">Ver auditoría</a>` : ""}
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-open-edit>Editar ficha</button>
                 <button type="button" class="admin-pasajeros-secondary-button" data-admin-pasajeros-close-profile>Cerrar ficha</button>
@@ -7356,13 +7358,13 @@ ${renderTutorReviewForm(tutor)}
               </div>
             </section>
 
-            <section class="admin-turismo-panel admin-turismo-create-panel">
+            ${adminSession?.role === "atencion_turismo" ? "" : `<section class="admin-turismo-panel admin-turismo-create-panel">
               <div>
                 <h2>Crear un nuevo viaje</h2>
                 <span>Cargá el destino, sus fechas, precio y fotos. Podés guardarlo como borrador antes de activarlo en la web.</span>
               </div>
               <button type="button" data-admin-new>Nuevo viaje</button>
-            </section>
+            </section>`}
 
             <section class="admin-turismo-panel admin-turismo-list-panel">
               <div class="admin-turismo-section-head">
@@ -9569,7 +9571,7 @@ ${renderTutorReviewForm(tutor)}
             renderAdminLogin();
             return;
           }
-          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261215-perfiles-3");
+          adminNavigation ||= await import("./modules/admin-navigation.js?v=20261223-ronda1-permisos");
           if (!isCurrent()) return;
           const home = adminNavigation.visibleCategories(session.role, {registraCobros: session.registraCobros === true})[0]?.links[0].href || "/admin?vista=resumen";
           if (path === "/admin" && !currentHashParams().has("vista")) {
@@ -9652,7 +9654,8 @@ ${renderTutorReviewForm(tutor)}
               await window.ElAngelAzulAttention.mount(root, (html) => {
                 root.innerHTML = renderAdminShell("atencion", html);
                 bindAdminShell();
-              }, { canManagePassenger: adminLike, canDecide: adminLike || session.role === "administracion", verFichaMedica: session.role === "administracion", actor: session.user });
+              }, { canManagePassenger: adminLike, canDecide: adminLike || session.role === "administracion", verFichaMedica: session.role === "administracion", actor: session.user,
+                soloConsulta: ["atencion", "atencion_turismo"].includes(session.role) });
             } catch (error) {
               if (!isCurrent()) return;
               document.getElementById("app").innerHTML = `<section class="layout"><h1>Atención estudiantil</h1><p role="alert">${escapeHtml(error.message)}</p><button type="button" data-attention-retry>Volver a intentar</button></section>`;

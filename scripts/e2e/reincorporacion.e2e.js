@@ -2,7 +2,7 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-reincorporacion-admin-42',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-reincorporacion-atencion-42'
+  EAA_AGENTE1_PASSWORD:'Prueba-local-reincorporacion-administracion-42'
 });
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
@@ -22,6 +22,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDeparture:true});
+    await require('../helpers/cuenta-administracion').crearCuentaAdministracion(pool,'agente1');
     // El pasajero de demostración con un cobro, para ver lo pagado acreditado.
     const {rows:[target]}=await pool.query(`select p.id,p.contrato_id from pagos_manuales pm
       join pasajeros p on p.id=pm.pasajero_id where pm.estado='confirmado' order by pm.monto_centavos desc limit 1`);

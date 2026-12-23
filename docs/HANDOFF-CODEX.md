@@ -7,6 +7,7 @@ Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerra
 
 | Quién | Rama | Paso | Archivos que toca | Actualizado |
 |---|---|---|---|---|
+| Claude Code (permisos) | `fran/ronda1-permisos` | Ronda 1 de arreglos de permisos: Atención de consulta, Agencia sin cobros, actividad legible, perfiles vigentes al crear cuentas. PR en borrador, sin migraciones | `server.js`, `lib/admin-access.js`, `lib/admin-audit.js`, `lib/admin-users.js`, `lib/student-commercial.js`, `assets/js/app.js`, `assets/js/modules/attention.js`, `assets/js/modules/medical-record.js`, `assets/js/modules/admin-*.js`, tests y docs | 23/12 |
 | Claude Code (reincorporación) | `fran/reincorporacion` | Reincorporación al precio vigente: PR 139 hacia `main`; 0085 aplicada en la base oficial | `lib/student-reincorporation.js`, migración 0085, `server.js`, `lib/student-accounts.js`, `assets/js/modules/attention.js`, tests y docs | 16/12 |
 | Agustín (Codex, usuarios nominales) | `agustin/usuarios-nominales` | Reemplazo de cuentas compartidas, solo desarrollo | 0079/0080 reservadas, 0081/0082 intactas; administradores nominales, Atención y Turismo para Juliana/Sergio, baja segura de admin y agentes sin borrar historial. Sin Supabase, Hostinger ni main. Main ba0eac32 conservado. Check 717 aprobados/18 condicionales, Chrome 7/7 suites y PostgreSQL temporal 8/8. Evidencia y pasos de corte en README y PROGRESO-CODEX | 08/12 |
 | Agustín (Codex, coordinación paralela) | `agustin/pr87-espera-reactivacion` | Cierre de la espera de Usuarios en CI | PR #87 integrado y publicado en main `2e27c6d`; SQL 0052–0078 aplicado con autorización y cotejado. Se revisaron 67 rutas del dominio en lectura, sin registrar movimientos. La única falla de la repetición E2E fue la espera de reactivación en Usuarios: la corrección de cuatro líneas pasó sus cinco casos con PostgreSQL temporal. La matriz conserva 251 requisitos y sus 41 pendientes; recargos sin activar. Esta rama no cambia código de aplicación ni migraciones | 05/12 |
@@ -47,8 +48,8 @@ Toca zona compartida:
 - `/api/admin/me` agrega `registraCobros`.
 - Administración ve la cuenta de un pasajero (`#/admin/caja?id=`) sin turno ni
   cobro: `student-cash.js` suma la opción `canCollect`.
-- Ficha médica: Administración consulta y no modifica. `attention.js` usa
-  `verFichaMedica`; `medical-record.js`, `soloLectura`.
+- Ficha médica: Administración la carga y corrige (decisión del dueño,
+  23/12/2026). `attention.js` usa `verFichaMedica`.
 - Registro de contratos: el `GET` devuelve `puedeEditar` según el perfil y
   `puedeEditarPrecios` solo para roles de administrador (Caja y Total
   incluidos).

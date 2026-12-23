@@ -2,7 +2,7 @@ require('../helpers/sin-secretos');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
- EAA_ADMIN_PASSWORD:'Prueba-notas-admin-42',EAA_AGENTE1_PASSWORD:'Prueba-notas-atencion-42',EAA_ATENCION_USERS:'agente1'});
+ EAA_ADMIN_PASSWORD:'Prueba-notas-admin-42',EAA_AGENTE1_PASSWORD:'Prueba-notas-administracion-42'});
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const db=require('../../lib/db');const {createAppServer}=require('../../server');
 (async()=>{
@@ -10,6 +10,7 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
  db.__test.setPool(pool);const server=createAppServer();let browser;
  try {
   await require('../helpers/demo-estudiantil').seedStudentDemo(pool);
+  await require('../helpers/cuenta-administracion').crearCuentaAdministracion(pool,'agente1');
   const {rows:[passenger]}=await pool.query("select p.id from pasajeros p join personas per on per.id=p.persona_id where per.nombre='Bruno'");
   const id=passenger.id;
   const upperId=id.toUpperCase();

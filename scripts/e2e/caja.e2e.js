@@ -547,7 +547,7 @@ async function run() {
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     const allocation=client.locator('[data-allocate]');
     await client.getByText(/Revisá e imputá los cobros registrados antes de volver a cobrar/).waitFor();
-    // Agencia consulta la misma cuenta en Caja sin el formulario de imputación, que es de Administración y Caja.
+    // Agencia no entra a Caja ni consulta la plata de sus cuentas.
     const agencyContext=await browser.newContext();
     try {
       await agencyContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -556,9 +556,9 @@ async function run() {
       })).status(),200);
       const agencyPage=await agencyContext.newPage();agencyPage.setDefaultTimeout(8000);
       await agencyPage.goto(origin+'/admin/'+new URL(page.url()).hash);
-      const agencyClient=agencyPage.locator('[data-cash-client]');
-      await agencyClient.getByRole('table',{name:'Cuotas pendientes'}).waitFor();
-      assert.equal(await agencyClient.locator('[data-allocate],[data-allocate-quota]').count(),0);
+      await agencyPage.waitForLoadState('networkidle');
+      assert.equal(await agencyPage.locator('[data-cash-client]').count(),0);
+      assert.equal((await agencyContext.request.get(origin+'/api/admin/caja')).status(),403);
       assert.ok(await client.locator('[data-allocate-quota]').count()>0);
     } finally {await agencyContext.close();}
     assert.equal(await collection.getByRole('button',{name:'Usar total vencido en pesos'}).count(),0);

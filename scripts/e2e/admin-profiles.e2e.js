@@ -44,11 +44,11 @@ const {createAppServer}=require('../../server');
       assert.ok(await profiles.evaluate(select=>select.getBoundingClientRect().right<=innerWidth));
     }
     console.log('ok | El selector de perfiles conserva el foco y su ancho en 1440px, 390px y 320px');
-    await profiles.selectOption('vendedor');
+    await profiles.selectOption('administracion');
     await form.getByRole('button',{name:'Guardar cuenta',exact:true}).click();
     await page.getByText('Cuenta guardada. Se cerraron sus sesiones anteriores.',{exact:true}).waitFor();
     const accountRow=page.getByRole('table',{name:'Cuentas del panel'}).getByRole('row').filter({has:page.getByRole('rowheader',{name:'agente2',exact:true})});
-    await accountRow.getByRole('cell').filter({hasText:'Vendedor'}).getByText('Definido en el panel',{exact:true}).waitFor();
+    await accountRow.getByRole('cell').filter({hasText:'Administración'}).getByText('Definido en el panel',{exact:true}).waitFor();
     assert.equal((await (await cashier.request.get(origin+'/api/admin/me')).json()).authenticated,false);
     console.log('ok | Administración asigna un perfil existente y revoca la sesión anterior');
 
@@ -64,11 +64,11 @@ const {createAppServer}=require('../../server');
     await page.getByText('Nueva oportunidad',{exact:true}).click();
     const selector=page.getByRole('combobox',{name:'Vendedor',exact:true});
     await selector.locator('option[value=agente2]').waitFor({state:'attached'});
-    console.log('ok | El nuevo vendedor entra a Comercial y aparece como asignable para oportunidades');
+    console.log('ok | La cuenta con el perfil nuevo entra a Comercial y aparece como asignable para oportunidades');
 
     await page.goto(origin+'/admin/#/admin/configuracion?vista=perfiles');
     const current=page.locator('[data-system-users]').getByRole('row').filter({has:page.getByRole('rowheader',{name:'agente2',exact:true})});
-    await current.getByRole('cell',{name:'Vendedor',exact:true}).waitFor();
+    await current.getByRole('cell',{name:'Administración',exact:true}).waitFor();
     await current.getByRole('cell',{name:'Definido en el panel',exact:true}).waitFor();
     await page.goto(origin+'/admin/#/admin/configuracion?vista=usuarios');
     await page.getByRole('button',{name:'Editar cuenta agente2',exact:true}).click();

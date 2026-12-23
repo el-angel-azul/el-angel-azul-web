@@ -131,10 +131,12 @@ const adminSessions = new Map();
 
 // SEGURIDAD: antes /api/admin/login no tenía ningún límite de intentos -
 // alguien podía probar contraseñas sin parar con un script. Bloqueo simple
-// en memoria: 5 intentos fallidos por IP, 15 minutos de espera después.
+// en memoria: 5 intentos fallidos por IP y usuario, 15 minutos de espera después.
 // No es un rate-limiter distribuido (se resetea si el proceso reinicia),
 // pero corta un ataque de fuerza bruta automatizado básico.
 const LOGIN_ATTEMPT_LIMIT = 5;
+// La oficina comparte la conexión: su tope es más alto para que una persona no frene al resto.
+const LOGIN_IP_ATTEMPT_LIMIT = 30;
 // Además del límite por IP (evadible si el proxy no fija X-Forwarded-For), cada
 // usuario tiene un tope propio más alto, para frenar la fuerza bruta rotando IP.
 const LOGIN_USER_ATTEMPT_LIMIT = 20;
@@ -865,17 +867,19 @@ async function handleSheets(req, res, url) {
       return json(res, 413, { ok: false, error: "Demasiadas eliminaciones para una sola escritura" });
     }
 
+    // Caja (con administración) llega con el rol de oficina: numera contratos y elimina paquetes de turismo.
+    const fullAdmin = adminSession?.role === "admin" || adminSession?.perfil === "tesoreria";
     const autoNumber = sheet === "CONTRATOS" && rows.some(row => row?.generar_codigo === "1");
-    if (autoNumber && (!POSTGRES_MIGRATION_ENABLED || adminSession?.role !== "admin")) {
-      return json(res, 403, { ok: false, error: "Solo Administración puede generar códigos de contrato grupal." });
+    if (autoNumber && (!POSTGRES_MIGRATION_ENABLED || !fullAdmin)) {
+      return json(res, 403, { ok: false, error: "Solo Caja (con administración), Total o el Administrador pueden generar códigos de contrato grupal." });
     }
     rows = sanitizeRows(rows, autoNumber ? [...SCHEMA[sheet], "generar_codigo"] : SCHEMA[sheet]);
     deleteIds = sanitizeDeleteIds(deleteIds);
     // Permisos: el rol agencia crea y edita, pero solo el administrador elimina registros
     // (grupos, contratos, pasajeros, planes, viajes de Turismo, etc.). La baja de un colegio
     // es una edición (activo = false) y se puede revertir, por eso la agencia sí puede.
-    if (deleteIds.length && adminSession?.role !== "admin") {
-      return json(res, 403, { ok: false, error: "Solo el administrador puede eliminar registros. Podés editarlos o darlos de baja." });
+    if (deleteIds.length && adminSession?.role !== "admin" && !(fullAdmin && sheet === "TURISMO")) {
+      return json(res, 403, { ok: false, error: "Solo Total o el administrador pueden eliminar registros. Podés editarlos o darlos de baja." });
     }
 
     if (POSTGRES_MIGRATION_ENABLED && (sheet === "FICHAS_ADHESION" || POSTGRES_SAVE_FN[sheet])) {
@@ -956,9 +960,12 @@ async function handleAdminAuth(req, res, url) {
     const payload = await readJsonBody(req, 20_000);
     const username = String(payload.username || "").trim().toLowerCase().slice(0, 100);
     const userKey = `user:${username}`;
+    const pairKey = `ip:${ip}:${username}`;
+    const connectionLimited = () => loginRateLimited(pairKey) || loginRateLimited(ip, LOGIN_IP_ATTEMPT_LIMIT) ||
+      loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT);
     const tooManyAttempts = () => json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
     // Sin cookie de dispositivo, el pedido bloqueado se corta antes de consultar la base.
-    if (!deviceCookieValue(req, username) && (loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT))) {
+    if (!deviceCookieValue(req, username) && connectionLimited()) {
       return tooManyAttempts();
     }
     const password = String(payload.password || "").slice(0, 1000);
@@ -972,10 +979,11 @@ async function handleAdminAuth(req, res, url) {
     const deviceKeyName = device ? `device:${username}:${device}` : null;
     const limited = device
       ? loginRateLimited(deviceKeyName)
-      : loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT);
+      : connectionLimited();
     if (limited) return tooManyAttempts();
     const failed = () => {
       registerFailedLogin(ip);
+      registerFailedLogin(pairKey);
       registerFailedLogin(userKey);
       if (deviceKeyName) registerFailedLogin(deviceKeyName);
     };
@@ -992,7 +1000,8 @@ async function handleAdminAuth(req, res, url) {
     // Entrar con el dispositivo no renueva los intentos de quien ataca rotando IP.
     if (deviceKeyName) clearLoginAttempts(deviceKeyName);
     else {
-      clearLoginAttempts(ip);
+      // El tope de la conexión no se renueva: una cuenta propia no devuelve intentos sobre las demás.
+      clearLoginAttempts(pairKey);
       clearLoginAttempts(userKey);
     }
     // Una cuenta mantiene una sola sesión activa. Un nuevo ingreso invalida
@@ -1309,7 +1318,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   if (body?.modalidad === "presencial" && !presencial) {
     return json(res,401,{ok:false,error:"Iniciá sesión en Atención para registrar una inscripción presencial."});
   }
-  if (presencial && !["admin","atencion","atencion_turismo"].includes(presencial.role)) {
+  if (presencial && !canAdminister(presencial)) {
     return json(res,403,{ok:false,error:"Tu cuenta no puede registrar inscripciones presenciales."});
   }
   if (presencial && !body.inscripcionCodigo) {
@@ -1794,7 +1803,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
     }
     if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar el reporte de cartera."});
       const corte=new Date().toISOString();
       const exporting=url.searchParams.get('exportar');
       if (exporting!==null && !['cartera','movimientos','vencimientos','anulaciones'].includes(exporting)) {
@@ -1835,24 +1844,24 @@ async function handleStudentAccounts(req, res, url) {
     }
     const history = /^\/api\/admin\/finanzas\/planes\/([^/]+)\/historial$/.exec(url.pathname);
     if (history && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el historial de precios."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar el historial de precios."});
       return json(res,200,{ok:true,historial:await studentAccounts.priceHistory(safeDecode(history[1]))});
     }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
     const groupSimulation = /^\/api\/admin\/finanzas\/contratos\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
     if (groupSimulation && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar la simulación."});
       return json(res,200,{ok:true,...await studentAccounts.simulateGroupSecondDue(safeDecode(groupSimulation[1]),url.searchParams.get("fecha"))});
     }
     const simulation = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
     if (simulation && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar la simulación."});
       return json(res,200,{ok:true,cuotas:await studentAccounts.simulateSecondDue(safeDecode(simulation[1]),url.searchParams.get("fecha"))});
     }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
     if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
     if ((plan || passenger?.[2]) && req.method === "POST" && session.role !== "admin") {
-      return json(res,403,{ok:false,error:plan?"Solo Administración puede configurar planes.":"Solo Administración puede confirmar cuentas."});
+      return json(res,403,{ok:false,error:plan?"Solo Caja (con administración) y Total pueden configurar planes.":"Solo Caja (con administración) y Total pueden confirmar cuentas."});
     }
     if (plan && req.method === "POST") return json(res,200,{ok:true,plan:await studentAccounts.configure(safeDecode(plan[1]),body,session.user)});
     if (passenger && !passenger[2] && req.method === "GET") return json(res,200,{ok:true,...await studentAccounts.summary(safeDecode(passenger[1]))});
@@ -1861,7 +1870,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,result.creada?201:200,{ok:true,...result});
     }
     if (url.pathname === "/api/admin/finanzas/imputaciones" && req.method === "POST") {
-      if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Administración y Caja pueden imputar pagos."});
+      if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Caja y Total pueden imputar pagos."});
       const result = await studentAccounts.allocate(body,session.user,{turnoCaja:session.role==='caja'});
       return json(res,result.creada?201:200,{ok:true,...result});
     }
@@ -1956,7 +1965,7 @@ async function handleAttention(req,res,url) {
  // Supervisión y Administración llegan como admin para leer: puedeEditar sale del permiso de su perfil.
  if(path==='/registro') {
   if(req.method==='GET') {
-   const puedeEditar=!adminAccess.access(session.perfil,'POST',url.pathname).denied;
+   const puedeEditar=!adminAccess.access(session.perfil||session.role,'POST',url.pathname).denied;
    return json(res,200,{ok:true,...await registryWithNames(await contractRegistry.list(url.searchParams)),
      puedeEditar,puedeEditarPrecios:puedeEditar&&session.role==='admin'});
   }
@@ -2227,7 +2236,7 @@ async function handleLocalHistoricalImport(req,res,url,session,localBundleStorag
 
 async function handleBankAccounts(req,res,url,session) {
   if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar las cuentas bancarias.'});
-  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar las cuentas bancarias.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Total o el Administrador pueden gestionar las cuentas bancarias.'});
   if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Las cuentas bancarias requieren la base de datos habilitada.'});
   if(req.method==='POST'&&requireSameOrigin(req,res)) return;
   try {
@@ -2264,7 +2273,7 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
     : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia','atencion_turismo'].includes(session.role);
-  const canWrite = canRead && session.role!=='vendedor' && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
+  const canWrite = canRead && session.role!=='vendedor' && !adminAccess.readOnly(session) && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
   if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
@@ -2389,7 +2398,7 @@ function createAppServer({localBundleStorage}={}) {
       const userAccount=/^\/api\/admin\/usuarios(?:\/([a-z][a-z0-9_]{2,31}))?$/.exec(url.pathname);
       if(userAccount) {
         if(!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para administrar cuentas.'});
-        if(attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar cuentas.'});
+        if(attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Total o el Administrador pueden gestionar cuentas.'});
         if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'La gestión de cuentas requiere la base habilitada.'});
         try {
           if(req.method==='GET' && !userAccount[1]) {
