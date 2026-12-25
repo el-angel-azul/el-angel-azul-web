@@ -144,6 +144,27 @@
     if(!response.ok||!data?.ok)throw Object.assign(Error(data?.error||'No pudimos consultar Atención. Volvé a intentar.'),{status:response.status});if(data.nombresUsuarios)userNames=data.nombresUsuarios;return data;
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
+  // «Bajas previstas»: solo informa a quién le correspondería la baja por la regla del 15.
+  function plannedWithdrawalRow(row,today){
+    const states={corresponde:['Correspondería la baja','vencida'],prevista:['Prevista si no paga','neutral'],
+      revisar:['A revisar','neutral'],afuera:['Quedaría afuera','neutral']};
+    const reasons={
+      pago_sin_imputar:`Tiene ${money(row.sin_imputar_centavos,row.moneda)} pagados sin imputar a una cuota.`,
+      comprobante_sin_revisar:'Hay un comprobante de pago sin revisar.',
+      pago_parcial:'Pagó una parte de la cuota. Falta definir qué se hace en estos casos.',
+      liberado:'Tiene un cupo de liberado.',tramite_en_curso:'Tiene una baja o una refinanciación en trámite.',
+      contrato_inactivo:'El contrato no está activo.',sin_regla:'El contrato no tiene regla de mora para esa cuota.',
+      viaje_salido:row.salida<=today?`El viaje ya salió el ${date(row.salida)}.`:`El viaje sale el ${date(row.salida)}, antes de la baja.`
+    };
+    const [title,tone]=states[row.situacion];
+    return `<tr><td><strong>${esc(row.apellido)}, ${esc(row.nombre)}</strong><small>${esc([row.colegio,row.codigo_contrato].filter(Boolean).join(' · '))}</small></td>
+      <td>${row.cuota.numero}<small>${esc(row.cuota.concepto)}</small><small>Venció el ${date(row.cuota.vencimiento)}</small></td>
+      <td><small>Primer 15: ${date(row.primer_15)}</small><small>Segundo 15: ${date(row.segundo_15)}</small></td>
+      <td>${money(row.cuota.pendiente_centavos,row.moneda)}${row.vencido_centavos!==row.cuota.pendiente_centavos?`<small>Total vencido: ${money(row.vencido_centavos,row.moneda)}</small>`:''}</td>
+      <td>${date(row.baja_desde)}</td>
+      <td><span class="at-badge at-${tone}">${title}</span>${row.motivos.map(reason=>`<small>${esc(reasons[reason])}</small>`).join('')}</td>
+      <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a></td></tr>`;
+  }
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),...(params.has('anio')?{anio:params.get('anio')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),...(params.has('anio')?{anio:params.get('anio')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
   async function mount(root,renderShell,{canManagePassenger=false,canDecide=canManagePassenger,verFichaMedica=false,reviewDraft=null,actor='',soloConsulta=readOnly}={}){readOnly=soloConsulta;if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
@@ -275,10 +296,12 @@
       }else if(view==='mora'){
         const contract=params.get('contrato')||'';
         const query = new URLSearchParams({q:params.get('q')||'',offset:params.get('offset')||'0',contrato:contract,estado:params.get('estado')||''});
-        const data = await request(API+'/mora?'+query);
+        const planned=params.get('estado')==='bajas-previstas';
+        const data = await request(API+(planned?'/mora/bajas-previstas?':'/mora?')+query);
         const states = {suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Rehabilitación pendiente de Caja',
           cuotas_vencidas:'Cuotas vencidas',sin_regla:'Vencida · sin regla de mora',calendario_incompleto:'Vencida · falta calendario'};
         const rows = data.rows.map(row=>{
+          if(planned) return plannedWithdrawalRow(row,data.hoy);
           const days=(Date.parse(row.proxima_suspension)-Date.parse(data.hoy))/86400000;
           return `<tr><td><strong>${esc(row.apellido)}, ${esc(row.nombre)}</strong>
           <small>${esc([row.colegio,row.codigo_contrato].filter(Boolean).join(' · '))}</small></td>
@@ -298,11 +321,14 @@
           <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label>
             <button type="submit" class="at-button admin-filter-button">Buscar</button></form>
           <nav class="at-tabs" aria-label="Estado de mora">${[['','Todos'],['proxima','Suspensión en los próximos 3 días'],
-            ['suspendido','Suspendidos'],['pendiente_rehabilitacion','Rehabilitación pendiente']].map(([value,title])=>
+            ['suspendido','Suspendidos'],['pendiente_rehabilitacion','Rehabilitación pendiente'],['bajas-previstas','Bajas previstas']].map(([value,title])=>
             `<a href="${link('mora',{q:query.get('q'),estado:value,...(contract?{contrato:contract}:{})})}"
               ${query.get('estado')===value?'aria-current="page"':''}>${title}</a>`).join('')}</nav>
-          ${rows.length?table(['Pasajero','Estado','Saldo de cuotas vencidas','Última nota','Acciones'],rows):'<div class="at-empty"><h2>No hay casos para revisar en esta página</h2></div>'}
-          ${pager(params,data.next,20)}`))return;
+          ${planned?`<div class="at-notice" data-planned-withdrawals><p><strong>Es solo una consulta: no se dio ninguna baja.</strong></p>
+            <p>Si la misma cuota sigue impaga después del segundo día 15, la baja correspondería desde el 16. Pagar el mismo 15 está en término.</p>
+            <p>Al ${date(data.hoy)}: ${data.resumen.corresponde} para baja · ${data.resumen.prevista} previstas · ${data.resumen.revisar} a revisar · ${data.resumen.afuera} quedarían afuera.</p></div>`:''}
+          ${rows.length?table(planned?['Pasajero','Cuota','Las dos fechas','Deuda de la cuota','Baja desde','Situación','Acciones']:['Pasajero','Estado','Saldo de cuotas vencidas','Última nota','Acciones'],rows):'<div class="at-empty"><h2>No hay casos para revisar en esta página</h2></div>'}
+          ${pager(params,data.next,planned?40:20)}`))return;
         content.querySelector('form').onsubmit=event=>{
           event.preventDefault();
           const fields=new FormData(event.currentTarget);

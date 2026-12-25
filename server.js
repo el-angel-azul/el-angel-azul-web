@@ -2071,6 +2071,7 @@ async function handleAttention(req,res,url) {
   }
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
+  if(path==='/mora/bajas-previstas')return json(res,200,{ok:true,...await attention.plannedWithdrawals(url.searchParams)});
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
