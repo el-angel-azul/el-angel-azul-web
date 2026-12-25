@@ -8,6 +8,17 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Bajas previstas (25/12/2026)
+
+- **Estado:** rama `fran/bajas-previstas`, PR en borrador sobre
+  `fran/integracion-ronda1`. Sin migración ni tarea programada.
+- **Hecho:** pestaña «Bajas previstas» en Seguimiento de mora, de solo lectura.
+  Muestra la cuota, los dos días 15, la deuda, la fecha prevista y el motivo si
+  quedaría afuera o necesita revisión. El cálculo está solo en
+  `lib/student-planned-withdrawals.js`, para reusarlo si se automatiza la baja.
+- **Sigue:** que el dueño defina los pagos parciales y revise la lista antes de
+  automatizar. La baja automática necesita primero poder volver de una baja.
+
 ## Integración Ronda 1 (23/12/2026)
 
 - **Rama:** `fran/integracion-ronda1` (worktree `integracion-ronda1`), salida de

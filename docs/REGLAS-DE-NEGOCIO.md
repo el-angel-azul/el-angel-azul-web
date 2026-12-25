@@ -17,6 +17,10 @@
   inscripción. La suspensión impide viajar. El sistema señala el caso y
   Administración registra lo conversado presencialmente con la familia. Para
   habilitar el cálculo en un período real se cargan sus feriados y vigencia.
+- Baja por mora (dueño, 12/2026): si la misma cuota sigue impaga después del
+  segundo día 15, la baja corresponde desde el 16. Pagar el mismo 15 está en
+  término. Hoy el sistema solo muestra la lista «Bajas previstas»: no da bajas.
+  Falta definir qué se hace con los pagos parciales; figuran «a revisar».
 - Caja única. Efectivo, transferencia, QR y otros medios se registran por
   separado. Si ingresa una moneda extranjera, permanece en Caja. El dueño
   determina el tipo de cambio presencialmente y Caja lo confirma; puede variar
