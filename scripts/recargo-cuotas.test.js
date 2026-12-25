@@ -21,11 +21,11 @@ let pool,trip,group,contract,shift,dni=46200000;
 const one=async(sql,params)=>(await pool.query(sql,params)).rows[0].id;
 
 // Cuotas de $248.000 que vencen el 10 y llevan $20.000 desde el 16.
-async function plan(meses=['2026-03','2026-04','2026-05'],recargo='20000',dias=['10','16']) {
+async function plan(meses=['2026-03','2026-04','2026-05'],recargo='20000',dias=['10','16'],importe=248000) {
   const id=await one('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id',[contract,'Plan ficticio '+randomUUID(),meses.length]);
   const current=(await accounts.plans()).find(row=>row.id===id);
-  return accounts.configure(id,{version:0,planVersion:current.planVersion,moneda:'ARS',total:String(248000*meses.length),condiciones:'',
-    cuotas:meses.map((mes,i)=>({concepto:'Cuota '+(i+1),vencimiento:mes+'-'+dias[0],monto:'248000',
+  return accounts.configure(id,{version:0,planVersion:current.planVersion,moneda:'ARS',total:String(importe*meses.length),condiciones:'',
+    cuotas:meses.map((mes,i)=>({concepto:'Cuota '+(i+1),vencimiento:mes+'-'+dias[0],monto:String(importe),
       ...(recargo?{segundoVencimiento:mes+'-'+dias[1],recargoSegundo:recargo}:{})}))},'admin');
 }
 async function pasajero(configured) {
@@ -110,7 +110,7 @@ test('una parte antes del 15 y el resto después paga el recargo entero',async()
   assert.deepEqual([recargos,estados[0],pagado,sinImputar],[RECARGO,'pagada',CUOTA,0]);
 });
 
-test('decisión abierta: un pago tardío incompleto cubre primero el recargo y después la cuota',async()=>{
+test('un pago tardío incompleto cubre primero el recargo y después la cuota',async()=>{
   const pax=await pasajero();
   const pago=await cobrar(pax,'100000','2026-03-16');
   assert.equal(pago.recargo_centavos,String(RECARGO));
@@ -119,6 +119,45 @@ test('decisión abierta: un pago tardío incompleto cubre primero el recargo y d
   await cobrar(pax,'168000','2026-03-20');
   const {recargos,estados,pagado}=await cuenta(pax);
   assert.deepEqual([recargos,estados[0],pagado],[RECARGO,'pagada',CUOTA],'completado, el total no depende del orden');
+});
+
+test('desde el 16 la cuota de 100.000 cuesta 120.000 y sigue impaga hasta cubrirlos',async()=>{
+  const configured=await plan(['2026-03'],'20000',['10','16'],100000);
+  const pax=await pasajero(configured);
+  const al=async fecha=>{
+    const {cuotas:[row],saldo_centavos}=await accounts.summary(pax,fecha);
+    return [row.precio_centavos,row.recargo_incluido_centavos,row.a_pagar_centavos,row.estado,saldo_centavos].map(value=>/^\d+$/.test(value)?Number(value)/100:value);
+  };
+  assert.deepEqual(await al('2026-03-15'),[100000,0,100000,'vencida',100000]);
+  assert.deepEqual(await al('2026-03-16'),[120000,20000,120000,'vencida',100000]);
+  await cobrar(pax,'50000','2026-03-16');
+  assert.deepEqual(await al('2026-03-20'),[120000,20000,70000,'vencida',70000]);
+  await cobrar(pax,'50000','2026-03-20');
+  assert.deepEqual(await al('2026-03-20'),[120000,20000,20000,'vencida',20000],'con 100.000 todavía no está paga');
+  await cobrar(pax,'20000','2026-03-21');
+  assert.deepEqual(await al('2026-03-21'),[120000,20000,0,'pagada',0]);
+});
+
+test('un pago a tiempo de 50.000 deja 70.000 desde el 16',async()=>{
+  const pax=await pasajero(await plan(['2026-03'],'20000',['10','16'],100000));
+  await cobrar(pax,'50000','2026-03-14');
+  const pagar=async fecha=>(await accounts.summary(pax,fecha)).cuotas[0].a_pagar_centavos;
+  assert.deepEqual([await pagar('2026-03-15'),await pagar('2026-03-16')],['5000000','7000000']);
+});
+
+test('no se anula el cobro que pagó el recargo si dejaría la cuota paga sin él',async()=>{
+  const pax=await pasajero(await plan(['2026-03'],'20000',['10','16'],100000));
+  const recargo=await cobrar(pax,'20000','2026-03-16'),resto=await cobrar(pax,'100000','2026-03-20');
+  await assert.rejects(anular(recargo.id),error=>error.statusCode===409&&/Anulá primero el cobro posterior/.test(error.message));
+  await anular(resto.id);
+  await anular(recargo.id);
+  assert.deepEqual([(await cuenta(pax)).pendientes,(await cuenta(pax)).recargos],[[10000000],0]);
+  // Si el resto se pagó a tiempo, el recargo no correspondía y se puede anular.
+  const otro=await pasajero(await plan(['2026-03'],'20000',['10','16'],100000));
+  const demas=await cobrar(otro,'20000','2026-03-16');
+  await cobrar(otro,'100000','2026-03-20',[1],{medio:'transferencia',fechaTransferencia:'2026-03-15'});
+  await anular(demas.id);
+  assert.deepEqual([(await cuenta(otro)).estados,(await cuenta(otro)).recargos],[['pagada'],0]);
 });
 
 test('el recargo se paga una sola vez por cuota, aunque se deba varios meses',async()=>{
