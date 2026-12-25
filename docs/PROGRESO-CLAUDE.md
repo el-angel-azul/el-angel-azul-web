@@ -18,8 +18,10 @@ integración. Los detalles de la reconciliación están en el
   reincorporación, la baja y los liberados.
 - **Valor general:** Configuración, `valor_recargo`. Alcanza a planes y
   reincorporaciones nuevas.
-- **Provisorio:** un pago tardío incompleto cubre primero el recargo. Lo decide
-  `split` en `lib/installment-surcharge.js` y lo fija la prueba «decisión abierta».
+- **Un solo importe:** desde el 16 las pantallas muestran `precio_centavos` y
+  `a_pagar_centavos`, con el recargo adentro. `monto_centavos` y
+  `pendiente_centavos` siguen siendo solo la deuda del viaje.
+- **Para después:** la familia con fecha acordada el 20 o el 25 corre desde el 16.
 - **Orden al publicar:** `0087` antes que `0089`, porque las dos definen
   `pagos_viaje` y la `0089` conserva el filtro de opcionales. Cada migración va
   antes que su código.

@@ -40,9 +40,14 @@ sin recargo.
 - El valor general se carga en Configuración y alcanza a las cuotas nuevas. Las
   ya cargadas conservan el suyo.
 - Anular un cobro deshace la parte de la cuota y la del recargo.
-- **Decisión abierta:** un pago tardío que no alcanza para la cuota y su recargo
-  cubre primero el recargo. Es provisorio y se decide en `split`, dentro de
-  `lib/installment-surcharge.js`.
+- Desde el 16 el recargo forma parte del precio de la cuota: una de $100.000 con
+  $20.000 de recargo cuesta $120.000. Se muestra un solo importe, con el detalle
+  de lo que incluye, y la cuota no está paga hasta cubrirlo.
+- Un pago tardío incompleto cubre primero el recargo y con el resto la cuota.
+- No se anula un cobro que pagó el recargo si la cuota se terminó de pagar
+  después: primero se anula el cobro posterior.
+- **Para más adelante:** la familia con una fecha acordada el 20 o el 25. Por
+  ahora su recargo corre desde el 16, como el de todos.
 
 ### Segundo vencimiento en la auditoría de finalización
 

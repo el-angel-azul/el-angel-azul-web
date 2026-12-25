@@ -3,7 +3,7 @@
 | Decisión | Evidencia y efecto |
 |---|---|
 | Mora | La suspensión a los diez días hábiles y la rehabilitación por Caja están acordadas. Falta cargar los feriados y la vigencia reales y confirmar si existe una regla distinta de pérdida del plan a los dos meses |
-| Recargo | Definido en diciembre de 2026 (ver REGLAS-DE-NEGOCIO). Falta que administración confirme, antes de publicar la 0089, si un pago tardío incompleto cubre primero el recargo o la cuota. Provisorio: primero el recargo |
+| Recargo | Definido en diciembre de 2026 (ver REGLAS-DE-NEGOCIO). Queda para después, sin frenar la publicación, la familia con fecha acordada el 20 o el 25: por ahora corre desde el 16 |
 | Baja por segundo 15 impago | El dueño quiere que el contrato se dé de baja solo si la cuota sigue impaga al pasar el 15 del mes siguiente. Es un trabajo aparte; la suspensión actual no cambió |
 | Liberados | Hay antecedentes de uno cada 100 y uno cada 10. Definir umbral, corte y condiciones por contrato |
 | Bajas y devoluciones | Validar cláusulas, retenciones, exigibilidad de seña y visto bueno. Mantener las fórmulas sin valor definitivo |
@@ -50,7 +50,7 @@ Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan 
 
 ## Preguntas para la próxima reunión
 
-1. **Pago tardío incompleto.** Si la familia paga después del 15 menos que la cuota más el recargo, ¿se cubre primero el recargo o la cuota?
+1. **Fecha acordada con la familia.** Si se acordó pagar el 20 o el 25, ¿desde qué día corre el recargo y quién lo autoriza?
 2. **Pagos parciales y adelantados.** ¿La familia puede pagar menos que una cuota o adelantar cuotas futuras? ¿Lo decide cada plan?
 3. **Reapertura de Caja.** Resuelta el 23/12/2026: la reabren Total y Caja con administración, el mismo día, con motivo obligatorio.
 4. **Turismo tradicional.** ¿Alcanza con la venta presencial registrada en Caja o se suman módulos de reservas con cupos, operaciones y proveedores?
@@ -64,7 +64,7 @@ Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan 
 |---|---|---|
 | J-09 · Pérdida del precio congelado | Qué cláusulas permiten cambiar el precio y cómo se trata lo ya cobrado. | Verificar los contratos alcanzados y el saldo antes y después del cambio, con el precio anterior en el historial. |
 | J-10 · Pérdida de reserva | Cuándo se cancela una reserva contractual y si Caja puede recuperarla al rehabilitar al pasajero. | Verificar los efectos sobre la reserva y el contingente separados del estado de viaje. |
-| P-13 · Automatización de recargos | Orden de un pago tardío incompleto. Fecha, abonos previos y reversión ya están definidos. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
+| P-13 · Automatización de recargos | Familias con fecha acordada el 20 o el 25. El resto ya está definido. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
 | P-17 · Automatización de caja | Qué tarea se automatiza, cuándo y para qué perfil. | Verificar el resultado acordado con un turno ficticio y conservar el conteo manual. |
 
 
