@@ -12,6 +12,29 @@ const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
 const {crearCuentaAdministracion,cambiarCuenta}=require('../helpers/cuenta-administracion');
 
+async function seedPlannedWithdrawals(pool,contract) {
+  const {randomUUID}=require('node:crypto');
+  const accounts=require('../../lib/student-accounts'),ledger=require('../../lib/payments-ledger');
+  const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+  const overdue=day(-65);
+  const {rows:[{id:plan}]}=await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio previstas',2) returning id",[contract.contrato_id]);
+  const current=(await accounts.plans()).find(row=>row.id===plan);
+  const configured=await accounts.configure(plan,{version:current.version,planVersion:current.planVersion,moneda:'ARS',total:'300000',
+    cuotas:[{concepto:'Cuota 1',vencimiento:overdue,monto:'150000'},{concepto:'Cuota 2',vencimiento:day(60),monto:'150000'}]},'admin');
+  for(const [index,apellido] of ['Impaga Ficticia','Parcial Ficticia'].entries()) {
+    const {rows:[pax]}=await pool.query(`with persona as (insert into personas(nombre,apellido,numero_documento) values('Prueba',$1,$2) returning id)
+      insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+      select persona.id,c.viaje_id,c.grupo_id,c.id,$3,'activo' from persona,contratos c where c.id=$4 returning id`,
+      [apellido,String(47990001+index),plan,contract.contrato_id]);
+    await accounts.confirm(pax.id,{planId:plan,version:configured.version,planVersion:configured.planVersion},'admin');
+    if(index===1) {
+      const {pago}=await ledger.create({id:randomUUID(),pasajeroId:pax.id,fecha:day(-1),monto:'50000',medio:'transferencia',concepto:'Cobro ficticio parcial'},'admin');
+      await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:(await accounts.summary(pax.id)).cuotas[0].id,monto:'50000'},'admin');
+    }
+  }
+  return {plan,overdue};
+}
+
 async function run(){
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
     ? await require('../helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
@@ -71,6 +94,41 @@ async function run(){
     } finally {
       await manager.close();
     }
+    // Bajas previstas: dos pasajeros ficticios con la primera cuota vencida hace más de dos meses.
+    const {plan,overdue:expectedDue}=await seedPlannedWithdrawals(pool,contract);
+    const activos=async()=>(await pool.query("select count(*)::int as n from pasajeros where estado='activo'")).rows[0].n;
+    const activeBefore=await activos();
+    await page.goto(origin+'/admin/#/admin/atencion?vista=mora');
+    await page.getByRole('link',{name:'Bajas previstas',exact:true}).click();
+    await page.getByText('Es solo una consulta: no se dio ninguna baja.',{exact:true}).waitFor();
+    const entera=page.getByRole('row').filter({hasText:'Impaga Ficticia'}),parcial=page.getByRole('row').filter({hasText:'Parcial Ficticia'});
+    await entera.getByText('Correspondería la baja',{exact:true}).waitFor();
+    const expectedDates=require('../../lib/student-planned-withdrawals').dates(expectedDue);
+    const shortDate=iso=>new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date(iso+'T12:00:00Z'));
+    await entera.getByText('Primer 15: '+shortDate(expectedDates.primer_15),{exact:true}).waitFor();
+    await entera.getByText('Segundo 15: '+shortDate(expectedDates.segundo_15),{exact:true}).waitFor();
+    await entera.getByRole('cell',{name:shortDate(expectedDates.baja_desde),exact:true}).waitFor();
+    await parcial.getByText('A revisar',{exact:true}).waitFor();
+    await parcial.getByText(/Pagó una parte de la cuota/).waitFor();
+    assert.equal(await page.locator('.at-content').getByRole('button',{name:/baja/i}).count(),0,'la lista no ofrece dar bajas');
+    if(process.env.E2E_SCREENSHOTS) {
+      await page.screenshot({path:process.env.E2E_SCREENSHOTS+'/bajas-previstas-celular.png',fullPage:true});
+      await page.setViewportSize({width:1440,height:900});
+      await page.screenshot({path:process.env.E2E_SCREENSHOTS+'/bajas-previstas.png',fullPage:true});
+      await page.setViewportSize({width:390,height:844});
+    }
+    await page.getByLabel('Buscar por pasajero, colegio o contrato').fill('Parcial');
+    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await entera.waitFor({state:'detached'});
+    await parcial.waitFor();
+    assert.equal(await page.getByRole('link',{name:'Bajas previstas',exact:true}).getAttribute('aria-current'),'page');
+    await parcial.getByRole('link',{name:'Ver cuenta'}).click();
+    await page.getByRole('heading',{name:/Parcial Ficticia/}).waitFor();
+    assert.equal(await activos(),activeBefore);
+    assert.equal((await pool.query('select count(*)::int as n from solicitudes_baja')).rows[0].n,0);
+    // Quedan inactivos para que el resto del recorrido conserve sus cantidades.
+    await pool.query("update pasajeros set estado='pendiente' where plan_pago_id=$1",[plan]);
+
     const wrongContract=await context.request.get(origin+'/api/admin/atencion/mora?contrato='+require('node:crypto').randomUUID());
     assert.deepEqual((await wrongContract.json()).rows,[]);
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora&contrato='+contract.contrato_id);
