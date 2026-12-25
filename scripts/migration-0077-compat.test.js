@@ -6,6 +6,7 @@ const {join}=require('node:path');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true'});
 const db=require('../lib/db');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
+const previo0089=require('./helpers/recargo-previo-0089');
 
 test('las migraciones tienen prefijos únicos y consecutivos',()=>{
  const ids=readdirSync(join(__dirname,'../supabase/migrations')).filter(name=>name.endsWith('.sql')).sort().map(name=>Number(name.slice(0,4)));
@@ -27,7 +28,9 @@ test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones ant
   const options={configured:()=>false,prepare:async()=>({hash:null}),send:async()=>{sends++;}};
   await require('../lib/ficha-email-resend').resend(ficha,{id:nonce},'admin',options);
   const previous=(await pool.query('select * from reenvios_ficha where id=$1',[nonce])).rows[0];
+  await previo0089.prestar(pool);
   await seedStudentDemo(pool);
+  await previo0089.devolver(pool);
   const {rows:[passenger]}=await pool.query('select id from pasajeros limit 1');
   const request=randomUUID();
   await pool.query("insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por) values($1,$2,'escrito','Solicitud ficticia previa a 77','admin')",[request,passenger.id]);
