@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261217-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20261225-recargo"]
+          ["script", "assets/js/modules/attention.js?v=20261225-precio-cuota"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -3122,7 +3122,7 @@
         const dateRule=document.querySelector("[data-payment-date-rule]");
         if (dateRule) void import("./modules/payment-date-rule.js?v=20261208-fecha-cobro").then(module=>module.mountPaymentDateRule(dateRule));
         const surchargeRoot=document.querySelector("[data-installment-surcharge]");
-        if (surchargeRoot) void import("./modules/installment-surcharge.js?v=20261225-recargo").then(module=>module.mountInstallmentSurcharge(surchargeRoot));
+        if (surchargeRoot) void import("./modules/installment-surcharge.js?v=20261225-precio-cuota").then(module=>module.mountInstallmentSurcharge(surchargeRoot));
         const users=document.querySelector("[data-system-users]");
         const refresh=system.querySelector("[data-system-refresh]");
         const update=()=>loadAdminSystemStatus(system,counts,users,refresh);
@@ -3222,7 +3222,7 @@
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261225-recargo");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261225-precio-cuota");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -7260,7 +7260,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261225-recargo').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261225-precio-cuota').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7450,7 +7450,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261225-recargo').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261225-precio-cuota').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9684,7 +9684,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261225-recargo"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261225-precio-cuota"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9763,7 +9763,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && (reads || session.role==="tesoreria")) {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261225-recargo");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261225-precio-cuota");
             if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
@@ -9785,7 +9785,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && reads) {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261225-recargo");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261225-precio-cuota");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');

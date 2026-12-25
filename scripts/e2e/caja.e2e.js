@@ -531,8 +531,7 @@ async function run() {
     const due=client.getByRole('table',{name:'Cuotas pendientes'});
     const overdue=due.getByRole('row').filter({has:page.getByRole('rowheader',{name:'1 · Cuota 1',exact:true})});
     await overdue.getByRole('cell',{name:'Vencida',exact:true}).waitFor();
-    assert.match(await overdue.innerText(),/248[.\s]000.*Vencida/s);
-    assert.match(await overdue.innerText(),/268[.\s]000/);
+    assert.match(await overdue.innerText(),/268[.\s]000,00\s*Incluye.*20[.\s]000,00 de recargo.*268[.\s]000.*Vencida/s);
 
     assert.equal(await client.locator('[data-release]').count(),0);
     await pasarTurnosAlDiaAnterior(pool);

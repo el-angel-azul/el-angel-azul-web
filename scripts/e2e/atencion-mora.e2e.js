@@ -146,7 +146,7 @@ async function run(){
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     const debtCell=row.getByRole('cell').filter({hasText:'Primer vencimiento:'});
     await debtCell.getByText(/Segundo vencimiento pactado: .*268[.\s]000/).waitFor();
-    assert.match(await debtCell.innerText(),/^\$\s*248[.\s]000/);
+    assert.match(await debtCell.innerText(),/^\$\s*268[.\s]000,00\s*Incluye \$\s*20[.\s]000,00 de recargo/);
     await row.getByRole('link',{name:'Ver o anotar seguimiento'}).click();
     await page.getByRole('link',{name:'Documentación',exact:true}).click();
     const requirements=page.locator('[data-at-document-requirements]');
@@ -246,7 +246,7 @@ async function run(){
     assert.equal(await page.getByRole('button',{name:/registrar cobro|rehabilitar/i}).count(),0);
     const notice=chequera.locator('.at-notice').filter({hasText:'Saldo de cuotas vencidas'});
     await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
-    assert.match(await notice.innerText(),/248[.\s]000/);
+    assert.match(await notice.innerText(),/268[.\s]000,00, incluye \$\s20[.\s]000,00 de recargo/);
     const {mora}=await require('../../lib/student-accounts').summary(id);
     const localized=iso=>new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date(iso+'T12:00:00Z'));
     await chequera.getByText(`Último incumplimiento el ${localized(mora.ultimo_incumplimiento)}. Cuota ${mora.cuota_incumplimiento.numero} con vencimiento el ${localized(mora.cuota_incumplimiento.vencimiento)}.`,
@@ -352,7 +352,7 @@ async function run(){
     await pool.query('delete from reglas_mora_contrato');
     await page.reload();
     await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();
-    assert.match(await notice.innerText(),/248[.\s]000/);
+    assert.match(await notice.innerText(),/268[.\s]000/);
     await page.getByRole('link',{name:'Datos y tutor'}).click();
     const profile=page.locator('.at-section').filter({has:page.getByRole('heading',{name:'Pertenencia del pasajero'})});
     await profile.getByText('Salida ficticia Villa Carlos Paz',{exact:true}).waitFor();

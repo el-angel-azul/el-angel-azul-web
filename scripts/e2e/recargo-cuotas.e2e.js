@@ -103,7 +103,7 @@ async function run() {
     const monto=collect.locator('[name=monto]');
     await quota(1).check();
     assert.equal(await monto.inputValue(),'268000,00','la cuota ya cargada conserva su recargo de 20.000');
-    assert.match(plano(await breakdown.innerText()),/Cuotas \$ 248\.000,00 \+ recargo \$ 20\.000,00 = \$ 268\.000,00\./);
+    assert.match(plano(await breakdown.innerText()),/A pagar: \$ 268\.000,00, incluye \$ 20\.000,00 de recargo\./);
     await quota(2).check();
     assert.equal(await monto.inputValue(),'536000,00');
     await quota(2).uncheck();
@@ -161,7 +161,7 @@ async function run() {
 
     await admin.goto(origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+pax);
     await admin.getByText('Recargos cobrados, aparte del viaje').waitFor();
-    assert.match(plano(await admin.locator('[data-chequera]').innerText()),/Cobrado: \$ 20\.000,00/);
+    assert.match(plano(await admin.locator('[data-chequera]').innerText()),/\$ 268\.000,00\s*Incluye \$ 20\.000,00 de recargo/);
     const cuenta=await descargar(admin,admin.locator('[data-export-account]'));
     assert.match(cuenta,/"Recargo incluido en el importe";"Fecha de la transferencia"/);
     assert.match(cuenta,new RegExp('"0,00";"'+meses[1]+'15"'));
@@ -177,10 +177,49 @@ async function run() {
     await familia.goto(origin+enlace);
     const plazos=familia.locator('[data-portal-account]');
     await plazos.getByText('Recargos pagados por cuotas fuera de término').waitFor();
-    assert.match(plano(await plazos.innerText()),/Desde el 16 se suma el recargo[\s\S]*Recargo desde el 16\/\d{2}\/\d{4}: \$ 20\.000,00/);
+    assert.match(plano(await plazos.innerText()),/Desde el 16 el recargo pasa a formar parte del precio[\s\S]*\$ 268\.000,00\s*Incluye \$ 20\.000,00 de recargo/);
     assert.match(plano(await familia.locator('[data-portal-details]').innerText()),/Incluye \$ 20\.000,00 de recargo/);
     await sinDesborde(familia);
     console.log('ok | La familia ve el recargo pagado y el que corre por cuota');
+
+    // Ejemplo del dueño: 100.000 con 20.000 de recargo pasa a costar 120.000; con 50.000 pagados quedan 70.000.
+    const ejemplo=await nuevoPlan('Plan de ejemplo');
+    const base=(await accounts.plans()).find(row=>row.id===ejemplo);
+    const plan100=await accounts.configure(ejemplo,{version:0,planVersion:base.planVersion,moneda:'ARS',total:'300000',condiciones:'',
+      cuotas:[1,0,-1].map(mesAnterior).map((mes,i)=>({concepto:'Cuota '+(i+1),vencimiento:mes+(i===1?'28':'10'),monto:'100000',
+        ...(i===1?{}:{segundoVencimiento:mes+'16',recargoSegundo:'20000'})}))},'admin');
+    const persona2=await one("insert into personas(nombre,apellido,numero_documento) values('Ejemplo','Ficticio','46999002') returning id");
+    const pax2=await one(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+      values($1,$2,$3,$4,$5,'activo') returning id`,[persona2,trip,group,contract,ejemplo]);
+    await accounts.confirm(pax2,{planId:ejemplo,version:plan100.version,planVersion:plan100.planVersion},'admin');
+    const caja=await session('puesto_tesoreria');
+    await caja.setViewportSize({width:1280,height:1000});
+    const fila=caja.getByRole('table',{name:'Cuotas pendientes'}).locator('tbody tr').first();
+    const capturar=async nombre=>process.env.EAA_CAPTURAS&&caja.screenshot({path:process.env.EAA_CAPTURAS+'/'+nombre+'.png',fullPage:true});
+    await caja.goto(origin+'/admin/#/admin/caja?id='+pax2);
+    await fila.waitFor();
+    assert.match(plano(await fila.innerText()),/\$ 120\.000,00\s*Incluye \$ 20\.000,00 de recargo\s*\$ 120\.000,00\s*Vencida/);
+    const cobro=caja.locator('[data-collect]');
+    assert.match(plano(await cobro.locator('[data-quota-label]').first().innerText()),/\$ 120\.000,00 \(incluye \$ 20\.000,00 de recargo\)/);
+    await cobro.locator('[name=cuotaIds]').first().check();
+    assert.equal(await cobro.locator('[name=monto]').inputValue(),'120000,00');
+    await cobro.locator('[name=monto]').fill('50000');
+    assert.match(plano(await cobro.locator('[data-collect-breakdown]').innerText()),/A pagar: \$ 120\.000,00, incluye \$ 20\.000,00 de recargo\. Con este importe faltan \$ 70\.000,00\./);
+    await capturar('caja-120000');
+    await require('../../lib/payments-ledger').create({id:randomUUID(),pasajeroId:pax2,fecha:todayInCordoba(),monto:'50000',medio:'transferencia',
+      concepto:'Pago parcial ficticio',cuotaIds:[(await accounts.summary(pax2)).cuotas[0].id]},'admin');
+    await caja.reload();
+    await fila.getByText(/70[.]000,00/).waitFor();
+    assert.match(plano(await fila.innerText()),/\$ 120\.000,00\s*Incluye \$ 20\.000,00 de recargo\s*\$ 70\.000,00\s*Vencida/);
+    await capturar('caja-70000');
+    await admin.goto(origin+'/admin/#/admin/atencion?vista=pasajeros&seccion=cuenta&id='+pax2);
+    await admin.getByText(/Saldo de cuotas vencidas/).waitFor();
+    assert.match(plano(await admin.locator('[data-chequera]').innerText()),/Saldo de cuotas vencidas: \$ 70\.000,00[\s\S]*\$ 120\.000,00\s*Incluye \$ 20\.000,00 de recargo[\s\S]*\$ 50\.000,00\s*\$ 70\.000,00/);
+    const invitado=await open();
+    await invitado.goto(origin+(await portal.invite(pax2,{tipo:'pasajero',destinatarioId:persona2,canalVerificado:true},'admin')).enlace);
+    await invitado.getByText(/Saldo de cuotas vencidas/).waitFor();
+    assert.match(plano(await invitado.locator('[data-portal-details]').innerText()),/Saldo de cuotas vencidas: \$ 70\.000,00[\s\S]*Incluye \$ 20\.000,00 de recargo[\s\S]*\$ 70\.000,00\s*Aplicado a la cuota: \$ 50\.000,00/);
+    console.log('ok | La cuota de 100.000 pasa a costar 120.000 y con 50.000 pagados quedan 70.000 en Caja, la cuenta y Mi viaje');
     assert.deepEqual(errors,[]);
   } finally {
     await browser?.close();
