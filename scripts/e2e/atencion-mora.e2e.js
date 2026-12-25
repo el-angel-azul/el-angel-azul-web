@@ -277,12 +277,14 @@ async function run(){
     assert.ok(checks.every(check=>check.estado==='suspendido'));
     process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
 
+    const recargo=overdue.recargo_desde&&today>=overdue.recargo_desde?Number(overdue.recargo_restante_centavos)/100:0;
+    const monto=String(248000+recargo);
     const {pago}=await ledger.create({
-      id:require('node:crypto').randomUUID(),pasajeroId:id,fecha:today,monto:'248000',
+      id:require('node:crypto').randomUUID(),pasajeroId:id,fecha:today,monto,
       medio:'efectivo',concepto:'Pago ficticio de cuota vencida'
     },'admin');
     await accounts.allocate({
-      id:require('node:crypto').randomUUID(),pagoId:pago.id,cuotaId:overdue.id,monto:'248000'
+      id:require('node:crypto').randomUUID(),pagoId:pago.id,cuotaId:overdue.id,monto
     },'admin');
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora&q=Bruno');
     assert.equal((await accounts.summary(id)).mora.estado,'pendiente_rehabilitacion');

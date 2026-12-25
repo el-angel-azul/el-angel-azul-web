@@ -540,7 +540,10 @@ async function run() {
     await desk.getByRole('button',{name:'Abrir Caja'}).click();
     await desk.getByText('Caja abierta.',{exact:true}).waitFor();
     await collection.getByRole('button',{name:'Usar total vencido en pesos'}).click();
-    assert.equal(await collection.getByLabel('Importe recibido').inputValue(),'248000,00');
+    assert.equal(await collection.getByLabel('Importe recibido').inputValue(),'268000,00','incluye el recargo de la cuota');
+    // Se registra a cuenta para probar la imputación posterior.
+    for(const box of await collection.locator('[name=cuotaIds]:checked').all()) await box.uncheck();
+    await collection.getByLabel('Importe recibido').fill('268000');
     await collection.getByLabel('Concepto').fill('Cuota vencida ficticia');
     await collection.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cobro registrado.',{exact:false}).waitFor();
@@ -564,20 +567,20 @@ async function run() {
     assert.equal(await collection.getByRole('button',{name:'Usar total vencido en pesos'}).count(),0);
     await overdue.getByRole('button',{name:'Imputar a la cuota 1',exact:true}).click();
     const amount=allocation.getByLabel('Importe en pesos');
-    assert.equal(await amount.inputValue(),'248000,00');
+    assert.equal(await amount.inputValue(),'268000,00');
     assert.equal(await amount.evaluate(node=>node===document.activeElement),true);
     assert.equal(await overdue.count(),1);
     await amount.fill('200000');
-    await allocation.locator('[data-allocation-preview]').getByText(/Imputación parcial.*48[.\s]000/).waitFor();
+    await allocation.locator('[data-allocation-preview]').getByText(/Imputación parcial.*68[.\s]000/).waitFor();
     await allocation.getByRole('button',{name:'Guardar'}).click();
-    await client.locator('.at-notice').filter({hasText:'Cobros sin imputar'}).getByText(/48[.\s]000/).waitFor();
-    await overdue.getByRole('cell',{name:/48[.\s]000/}).waitFor();
+    await client.locator('.at-notice').filter({hasText:'Cobros sin imputar'}).getByText(/68[.\s]000/).waitFor();
+    await overdue.getByRole('cell',{name:/^\$\s68[.\s]000/}).waitFor();
     const paymentDetail=client.locator('details').filter({hasText:'Cuota vencida ficticia'});
     await paymentDetail.locator('summary').click();
-    await paymentDetail.getByRole('listitem').filter({hasText:/Chequera versión 1.*Cuota 1.*200[.\s]000/}).waitFor();
+    await paymentDetail.getByRole('listitem').filter({hasText:/Chequera versión 1.*Cuota 1.*180[.\s]000/}).waitFor();
     await client.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     await overdue.getByRole('button',{name:'Imputar a la cuota 1',exact:true}).click();
-    assert.equal(await amount.inputValue(),'48000,00');
+    assert.equal(await amount.inputValue(),'68000,00');
     await allocation.getByRole('button',{name:'Guardar'}).click();
     await client.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.').waitFor();
     await operationsPage.reload();
@@ -672,7 +675,7 @@ async function run() {
     assert.equal((await correctedPdf.body()).subarray(0,5).toString(),'%PDF-');
     const after=await (await context.request.get(origin+'/api/admin/caja')).json();
     assert.deepEqual(after.historial.find(row=>row.id===historial[0].id).arqueo,historial[0].arqueo);
-    assert.deepEqual(after.actual.esperado,{ARS:'24800000'});
+    assert.deepEqual(after.actual.esperado,{ARS:'26800000'});
     const closedHistory=desk.locator('[data-cash-history]');
     if (await closedHistory.getAttribute('open')===null) await closedHistory.locator(':scope > summary').click();
     const adjustedExport=page.waitForEvent('download');

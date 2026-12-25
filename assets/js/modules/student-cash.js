@@ -1,5 +1,5 @@
-import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261223-reapertura';
-import {mountTourismCash} from './tourism-cash.js?v=20261223-reapertura';
+import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261225-recargo';
+import {mountTourismCash} from './tourism-cash.js?v=20261225-recargo';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -43,18 +43,39 @@ function bind(form,save) {
   };
 }
 
-function collectionForm(overdue) {
+// Recargo que lleva la cuota si se paga en esa fecha. El importe y el día los informa el servidor.
+const surchargeOn=(row,date)=>row.recargo_desde&&date>=row.recargo_desde?BigInt(row.recargo_restante_centavos||0):0n;
+const inputAmount=cents=>{
+  const digits=String(cents).padStart(3,'0');
+  return digits.slice(0,-2)+','+digits.slice(-2);
+};
+const surchargeRule='El recargo corre desde el 16 del mes de la cuota y se cobra una sola vez por cuota. No baja el saldo del viaje.';
+
+function collectionForm(data,overdue) {
+  const pending=data.cuotas.filter(row=>BigInt(row.pendiente_centavos)>0n);
   return `<form data-collect class="admin-pasajeros-form">${paymentForm('Registrar cobro',`
     <label>Fecha<input type="date" name="fecha" value="${today()}" required></label>
+    ${pending.length?`<fieldset class="admin-payment-wide" data-collect-quotas><legend>Cuotas que paga</legend>
+      ${pending.map(row=>`<label class="at-check"><input type="checkbox" name="cuotaIds" value="${escape(row.id)}">
+        <span>${row.numero} · ${escape(row.concepto)} · ${row.estado==='vencida'?'Vencida':'Vence'} ${dueDate(row.vencimiento)} · ${money(row.pendiente_centavos,data.moneda)}<span data-quota-surcharge></span></span></label>`).join('')}
+      <small>Si no elegís ninguna, el cobro queda a cuenta y se imputa después.</small></fieldset>`:''}
     <label>Medio<select name="medio">${Object.entries(label).map(([key,value])=>`<option value="${key}">${value}</option>`).join('')}</select></label>
+    <label data-transfer-date hidden>Fecha de la transferencia<input type="date" name="fechaTransferencia" value="${today()}" max="${today()}" required disabled></label>
     <label>Moneda recibida<input name="moneda" value="ARS" required pattern="[A-Za-z]{3}" maxlength="3"></label>
     <label>Importe recibido<input name="monto" inputmode="decimal" required></label>
     ${overdue?'<div><button type="button" class="at-button at-secondary" data-collect-overdue>Usar total vencido en pesos</button></div>':''}
     <label data-foreign-field hidden>Cotización acordada en pesos<input name="cotizacion" inputmode="decimal" disabled></label>
     <label data-foreign-field hidden><input type="checkbox" name="cotizacionConfirmada" disabled> Confirmo la cotización acordada con el dueño.</label>
     <p class="admin-payment-wide" data-foreign-preview aria-live="polite" hidden></p>
+    <p class="admin-payment-wide" data-collect-breakdown aria-live="polite" hidden></p>
     <label>Concepto<input name="concepto" value="Pago de viaje" required maxlength="200"></label>
     <label>Referencia<input name="referencia" maxlength="120"></label>`)}</form>`;
+}
+
+function surchargeCell(row,currency) {
+  const collected=BigInt(row.recargo_cobrado_centavos||0),left=BigInt(row.recargo_restante_centavos||0);
+  return [collected>0n?`Cobrado ${money(collected,currency)}`:'',
+    left>0n?`${row.recargo_desde>today()?'Desde el '+dueDate(row.recargo_desde)+': ':''}${money(left,currency)}`:''].filter(Boolean).join(' · ')||'—';
 }
 
 function pendingInstallments(data,canAllocate) {
@@ -64,16 +85,16 @@ function pendingInstallments(data,canAllocate) {
   return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Cuotas pendientes">
     <table><caption>Cuotas pendientes</caption><thead><tr>
       <th scope="col">Cuota</th><th scope="col">Primer vencimiento</th><th scope="col">Segundo vencimiento pactado</th>
-      <th scope="col">Saldo</th><th scope="col">Estado</th>
+      <th scope="col">Saldo</th><th scope="col">Recargo</th><th scope="col">Estado</th>
       ${canAllocate?'<th scope="col">Imputación</th>':''}
     </tr></thead><tbody>${pending.map(row=>`<tr>
       <th scope="row">${row.numero} · ${escape(row.concepto)}</th><td>${dueDate(row.vencimiento)}</td>
       <td>${row.segundo_vencimiento?`${dueDate(row.segundo_vencimiento)} · ${money(row.segundo_importe_centavos,data.moneda)}`:'—'}</td>
-      <td>${money(row.pendiente_centavos,data.moneda)}</td><td>${row.estado==='vencida'?'Vencida':'Pendiente'}</td>
+      <td>${money(row.pendiente_centavos,data.moneda)}</td><td>${surchargeCell(row,data.moneda)}</td><td>${row.estado==='vencida'?'Vencida':'Pendiente'}</td>
       ${canAllocate?`<td><button class="at-button at-secondary" type="button" data-allocate-quota="${escape(row.id)}"
         aria-label="Imputar a la cuota ${escape(row.numero)}">Imputar</button></td>`:''}
     </tr>`).join('')}</tbody></table>
-    ${pending.some(row=>row.segundo_vencimiento)?'<p>El segundo importe es informativo. Para cobrar, usá el saldo de la cuota y los movimientos registrados.</p>':''}
+    ${pending.some(row=>row.recargo_desde)?`<p>${surchargeRule}</p>`:''}
   </div>`;
 }
 
@@ -86,6 +107,51 @@ function allocations(data) {
     <label>Cuota<select name="cuotaId">${dues.map(row=>`<option value="${escape(row.id)}">${row.numero} · ${escape(row.concepto)} · ${row.estado==='vencida'?'Vencida':'Vence'} ${dueDate(row.vencimiento)} · ${money(row.pendiente_centavos,data.moneda)}</option>`).join('')}</select></label>
     <label>Importe en pesos<input name="monto" required inputmode="decimal"></label>
     <p class="admin-payment-wide" data-allocation-preview aria-live="polite">El importe se aplica a la cuota elegida.</p>`)}</form>`;
+}
+
+// Cuotas marcadas en el cobro, con el recargo que llevan según la fecha del pago o de la transferencia.
+function chosenQuotas(form,data) {
+  const date=form.elements.medio.value==='transferencia'?form.elements.fechaTransferencia.value:form.elements.fecha.value;
+  const ids=[...form.querySelectorAll('[name=cuotaIds]:checked')].map(box=>box.value);
+  const filas=data.cuotas.filter(row=>ids.includes(row.id));
+  return {date,filas,cuota:filas.reduce((sum,row)=>sum+BigInt(row.pendiente_centavos),0n),
+    recargo:filas.reduce((sum,row)=>sum+surchargeOn(row,date),0n)};
+}
+
+function bindChosenQuotas(form,data) {
+  const {fecha,medio,moneda,monto,fechaTransferencia:transfer}=form.elements;
+  const breakdown=form.querySelector('[data-collect-breakdown]');
+  let suggested='',transferEdited=false;
+  const refresh=fill=>{
+    const chosen=chosenQuotas(form,data),total=chosen.cuota+chosen.recargo;
+    for (const box of form.querySelectorAll('[name=cuotaIds]')) {
+      const extra=surchargeOn(data.cuotas.find(row=>row.id===box.value),chosen.date);
+      box.parentElement.querySelector('[data-quota-surcharge]').textContent=extra>0n?` + ${money(extra,data.moneda)} de recargo`:'';
+    }
+    // Solo se completa un importe vacío o propuesto antes: lo que escribió Caja se respeta.
+    if (fill&&moneda.value.trim().toUpperCase()==='ARS'&&(monto.value===''||monto.value===suggested)) {
+      suggested=total>0n?inputAmount(total):'';
+      monto.value=suggested;
+    }
+    breakdown.hidden=!chosen.filas.length;
+    if (!chosen.filas.length) return;
+    const parsed=moneda.value.trim().toUpperCase()==='ARS'?/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(amountInput(monto.value)):null;
+    const left=parsed?total-(BigInt(parsed[1])*100n+BigInt((parsed[2]||'').padEnd(2,'0'))):0n;
+    breakdown.textContent=`Cuotas ${money(chosen.cuota,data.moneda)} + recargo ${money(chosen.recargo,data.moneda)} = ${money(total,data.moneda)}.`+
+      (left>0n?` Con este importe faltan ${money(left,data.moneda)}.`:left<0n?` Sobran ${money(-left,data.moneda)}, que quedan a cuenta del viaje.`:'');
+  };
+  const reflectTransfer=()=>{
+    const field=form.querySelector('[data-transfer-date]');
+    field.hidden=transfer.disabled=medio.value!=='transferencia';
+    transfer.max=fecha.value;
+    if (!transferEdited||transfer.value>fecha.value) transfer.value=fecha.value;
+  };
+  transfer.addEventListener('input',()=>{transferEdited=true;});
+  form.addEventListener('change',event=>{
+    if ([fecha,medio].includes(event.target)) reflectTransfer();
+    refresh(event.target!==monto);
+  });
+  form.addEventListener('input',event=>{if ([monto,moneda].includes(event.target)) refresh(false);});
 }
 
 // canCollect=false: Administración mira la cuenta del pasajero, anula y rehabilita, pero no maneja la Caja ni cobra.
@@ -176,23 +242,25 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         :'El pasajero está registrado, pero falta confirmar su plan. Derivalo a Atención antes de cobrar.';
       const allocationHTML=canAllocate?allocations(data):'';
       const hasUnallocatedPayments=BigInt(data.sin_imputar_centavos||0)>0n;
-      const overdue=data.mora?.estado==='suspendido'&&!hasUnallocatedPayments ? data.mora.vencido_centavos : null;
+      const overdue=data.mora?.estado==='suspendido'&&!hasUnallocatedPayments;
+      const overdueSurcharge=data.cuotas.filter(row=>row.estado==='vencida').reduce((sum,row)=>sum+surchargeOn(row,today()),0n);
       client.innerHTML=`<a class="at-back" href="${escape(searchLink)}">Volver a buscar</a>
         <h1>${escape(p.apellido)}, ${escape(p.nombre)}</h1><p>${escape(p.viaje)} · ${escape(data.plan||'Sin plan confirmado')}</p>
         <p>${escape([p.numero_documento&&'Documento '+p.numero_documento,[p.colegio,p.curso,p.division].filter(Boolean).join(' '),
           (p.contrato_individual||p.codigo_contrato)&&'Contrato '+(p.contrato_individual||p.codigo_contrato)].filter(Boolean).join(' · '))}</p>
         ${canOpenPassenger?`<a class="at-button at-secondary" href="#/admin/atencion?${escape(new URLSearchParams({vista:'pasajeros',id:p.id,seccion:'cuenta',...attentionOrigin}))}">Ver ficha del pasajero</a>`:''}
         ${data.plan?`<p>Saldo pendiente: <strong>${money(data.saldo_centavos,data.moneda)}</strong></p>`:''}
+        ${BigInt(data.recargos_centavos||0)>0n?`<p>Recargos cobrados: <strong>${money(data.recargos_centavos,data.moneda)}</strong>. No bajan el saldo del viaje.</p>`:''}
         ${BigInt(data.saldo_favor_centavos||0)>0n?`<p class="at-notice">Saldo a favor: <strong>${money(data.saldo_favor_centavos,data.moneda)}</strong></p>`:''}
         ${hasUnallocatedPayments&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
-        ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}. ${hasUnallocatedPayments?'Revisá e imputá los cobros registrados antes de volver a cobrar.':'Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.'}</p>`:''}
+        ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(data.mora.vencido_centavos)}${overdueSurcharge>0n?` más ${money(overdueSurcharge)} de recargo`:''}. ${hasUnallocatedPayments?'Revisá e imputá los cobros registrados antes de volver a cobrar.':'Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.'}</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
         ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
         ${data.mora?.estado==='sin_regla'&&BigInt(data.mora.vencido_centavos||0)>0n
           ?'<p class="at-notice">Hay cuotas vencidas. Falta configurar la regla de mora del contrato para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
-        ${!canCollect&&data.plan&&p.estado==='activo'?'<p class="at-notice">Los cobros los registra Caja.</p>':data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
+        ${!canCollect&&data.plan&&p.estado==='activo'?'<p class="at-notice">Los cobros los registra Caja.</p>':data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(data,overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
         ${allocationHTML}
         ${canRehabilitate&&data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
@@ -203,6 +271,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           ${row.actor_username?`<p>Registró: ${escape(row.actor_username)}${row.creado_en?` · ${escape(localDateTime.format(new Date(row.creado_en)))}`:''}</p>`:''}
           ${row.imputaciones?.length?`<p><strong>${row.estado==='anulado'?'Imputaciones anteriores a la anulación':'Cuotas a las que se aplicó el cobro'}</strong></p>
             <ul>${row.imputaciones.map(item=>`<li>Chequera versión ${item.revision} · Cuota ${item.numero} · ${escape(item.concepto)} · ${money(item.monto_centavos,row.moneda)}</li>`).join('')}</ul>`:''}
+          ${BigInt(row.recargo_centavos||0)>0n?`<p>Viaje: ${money(BigInt(row.monto_centavos)-BigInt(row.recargo_centavos),row.moneda)} · Recargo por pago fuera de término: ${money(row.recargo_centavos,row.moneda)}</p>`:''}
+          ${row.fecha_transferencia?`<p>Transferencia del ${dueDate(row.fecha_transferencia)}</p>`:''}
           ${row.arrastrado?'<p>Este cobro forma parte del crédito de una refinanciación.</p>':''}
           ${row.estado==='confirmado'&&BigInt(row.disponible_centavos)>0n?`<p>Disponible para imputar: ${money(row.disponible_centavos,row.moneda)}</p>`:''}
           ${row.estado==='anulado' && row.motivo_anulacion? `<p><strong>Motivo de anulación</strong> · ${escape(row.motivo_anulacion)}${row.anulado_por?' · '+escape(row.anulado_por):''}</p>`:''}
@@ -214,20 +284,24 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
       if (collection) {
         collection.querySelector('button[type="submit"]').disabled=!sessionId;
         bindForeignAmount(collection,amountInput);
+        bindChosenQuotas(collection,data);
         const fillOverdue=collection.querySelector('[data-collect-overdue]');
         if (fillOverdue) fillOverdue.onclick=()=>{
-          const cents=overdue.padStart(3,'0');
+          for (const box of collection.querySelectorAll('[name=cuotaIds]')) {
+            box.checked=data.cuotas.find(row=>row.id===box.value).estado==='vencida';
+          }
           collection.elements.moneda.value='ARS';
-          collection.elements.monto.value=cents.slice(0,-2)+','+cents.slice(-2);
           collection.elements.moneda.dispatchEvent(new Event('input'));
+          collection.querySelector('[name=cuotaIds]').dispatchEvent(new Event('change',{bubbles:true}));
           collection.elements.monto.focus();
         };
       }
       bind(collection,async values=>{
         const monto=amountInput(values.monto),cotizacion=values.cotizacion?.trim().replace(',','.');
-        if (!window.ElAngelAzulPayments.confirmOverpayment({monto,moneda:values.moneda,cotizacion,saldoCentavos:data.saldo_centavos})) return;
+        if (!window.ElAngelAzulPayments.confirmOverpayment({monto,moneda:values.moneda,cotizacion,
+          saldoCentavos:String(BigInt(data.saldo_centavos)+chosenQuotas(collection,data).recargo)})) return;
         const result=await request(base+'/pasajeros/'+encodeURIComponent(id)+'/cobrar',{
-          ...values,cajaSesionId:sessionId,moneda:values.moneda.toUpperCase(),monto,
+          ...values,cuotaIds:chosenQuotas(collection,data).filas.map(row=>row.id),cajaSesionId:sessionId,moneda:values.moneda.toUpperCase(),monto,
           cotizacion,cotizacionConfirmada:values.cotizacionConfirmada==='on'
         }).catch(async error=>{
           if (error.status===409) await (await cashReady)();
@@ -235,7 +309,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         });
         latestReceipt=result.pago.id;
         await (await cashReady)();
-        return refreshAfterChange('Cobro registrado.',collection);
+        const recargo=BigInt(result.pago.recargo_centavos||0);
+        return refreshAfterChange(recargo>0n?`Cobro registrado. Incluye ${money(recargo)} de recargo.`:'Cobro registrado.',collection);
       });
       const allocation=client.querySelector('[data-allocate]');
       const previewAllocation=()=>{
@@ -248,7 +323,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
           return;
         }
         const cents=BigInt(parsed[1])*100n+BigInt((parsed[2]||'').padEnd(2,'0'));
-        const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
+        const surcharge=surchargeOn(quota,credit.fecha_transferencia||credit.fecha);
+        const due=BigInt(quota.pendiente_centavos)+surcharge,available=BigInt(credit.disponible_centavos);
         if(cents<=0n||cents>due||cents>available){
           preview.textContent='Ingresá un importe dentro del saldo de la cuota y del cobro disponible.';
           return;
@@ -256,8 +332,8 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         const timing=credit.fecha<quota.vencimiento?' anticipada':'';
         const balance=due-cents;
         preview.textContent=balance>0n
-          ? `Imputación parcial${timing}. Quedan ${money(balance,data.moneda)} en esta cuota.`
-          : `Imputación completa${timing}. La cuota queda saldada.`;
+          ? `Imputación parcial${timing}. Quedan ${money(balance,data.moneda)} en esta cuota${surcharge>0n?', con el recargo':''}.`
+          : `Imputación completa${timing}. La cuota queda saldada${surcharge>0n?` y se cobran ${money(surcharge,data.moneda)} de recargo`:''}.`;
       };
       allocation?.addEventListener('input',previewAllocation);
       allocation?.addEventListener('change',previewAllocation);
@@ -270,10 +346,9 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         button.onclick=()=>{
           const quota=data.cuotas.find(row=>row.id===button.dataset.allocateQuota);
           const credit=(data.creditos??data.pagos).find(row=>row.id===allocation.elements.pagoId.value);
-          const due=BigInt(quota.pendiente_centavos),available=BigInt(credit.disponible_centavos);
-          const amount=(due<available?due:available).toString().padStart(3,'0');
+          const due=BigInt(quota.pendiente_centavos)+surchargeOn(quota,credit.fecha_transferencia||credit.fecha),available=BigInt(credit.disponible_centavos);
           allocation.elements.cuotaId.value=quota.id;
-          allocation.elements.monto.value=amount.slice(0,-2)+','+amount.slice(-2);
+          allocation.elements.monto.value=inputAmount(due<available?due:available);
           previewAllocation();
           allocation.elements.monto.focus();
         };
