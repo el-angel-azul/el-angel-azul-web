@@ -17,17 +17,17 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | A-06 | Roles | PARCIAL | Perfiles actuales asignables y revocación de sesiones; 13 acciones de seis perfiles contrastadas contra la API. | Definir atribuciones de Gerencia y Administración/Contabilidad antes de crear esos perfiles. |
 | A-09 | Configuración general | PARCIAL | Usuarios, bancos, sucursales, diagnósticos, plantillas vigentes, auditoría y ensayo histórico local. | Definir edición de medios, plantillas contractuales y procesos automáticos; no equivaler consulta con edición completa. |
 | D-04 | Numeración histórica | PARCIAL | Contadores transaccionales, incremento y temporada; cotejo de originales con códigos repetidos. | Resolver duplicados y aprobar el próximo correlativo por serie; no inicializar desde el máximo de una planilla sin validar. |
-| F-15 | Recargos configurables | PARCIAL | Segundo vencimiento y diferencia configurables, cronograma conservado y simulación de solo lectura. | Definir cuándo se devenga, el efecto en cuotas parciales y la reversión; falta contabilización del recargo. |
+| F-15 | Recargos configurables | PARCIAL | Segundo vencimiento y diferencia configurables, cronograma conservado y simulación de solo lectura. En PR sin publicar (0089): se cobra junto con la cuota y se registra aparte. | Aplicar la 0089 con autorización, publicar y cotejar; falta confirmar el orden de un pago tardío incompleto. |
 | G-10 | Pagos parciales, según configuración | PARCIAL | Caja registra e imputa abonos parciales sin duplicar cobros. | Definir si cada plan los restringe y qué perfil autoriza excepciones. |
 | G-11 | Pagos anticipados, según configuración | PARCIAL | Caja admite anticipos e imputación a una cuota elegida. | Definir restricciones por plan y autoridad de excepción. |
 | H-03 | Movimientos financieros | PARCIAL | Cobros, anulaciones, acreditaciones, revisiones de cuenta, bajas y devoluciones consultables. | Completar libro de movimientos para cargos, bonificaciones y ajustes una vez definidos sus efectos y autorizaciones. |
 | H-06 | Cargos | PARCIAL | Saldo principal y pagos conservados. | Definir conceptos de cargo, autorización, vencimiento, reversión y participación en mora; falta ese circuito contable. |
-| H-08 | Recargos | PARCIAL | Diferencia del segundo importe simulable sin asentar dinero. | Definir devengamiento y reversión antes de incorporar el recargo al saldo real. |
+| H-08 | Recargos | PARCIAL | Diferencia del segundo importe simulable sin asentar dinero. En PR sin publicar (0089): se cobra junto con la cuota y se registra aparte. | Aplicar la 0089 con autorización, publicar y cotejar; falta confirmar el orden de un pago tardío incompleto. |
 | H-09 | Bonificaciones | PARCIAL | Importes pactados y revisiones anteriores conservados. | Definir elegibilidad, monto/porcentaje, autorización y distribución; falta registro de bonificaciones con esa regla. |
 | H-10 | Ajustes | PARCIAL | Anulaciones y reversiones conservan movimiento original. | Definir motivos, vigencia, autorización y reversión de ajustes independientes; no confundirlos con anular un cobro. |
 | I-13 | Reapertura autorizada | NO IMPLEMENTADA | En PR sin publicar: migración 0088 y pantalla en `fran/ronda2-reapertura`; el cierre anterior se conserva. | Aplicar la 0088 antes de publicar, con OK del dueño. |
-| J-02 | Segundo vencimiento | PARCIAL | Dos fechas e importes en plan, cuenta, chequera y portal. | Confirmar cuándo el segundo importe integra deuda exigible; la fecha informada no genera un cargo por sí sola. |
-| J-03 | Recargos | PARCIAL | Simulación por fecha y rehabilitación sin recargo. | Definir efecto contable, pagos previos y reversión por contrato. |
+| J-02 | Segundo vencimiento | PARCIAL | Dos fechas e importes en plan, cuenta, chequera y portal. En PR sin publicar (0089): se cobra junto con la cuota y se registra aparte. | Aplicar la 0089 con autorización, publicar y cotejar; falta confirmar el orden de un pago tardío incompleto. |
+| J-03 | Recargos | PARCIAL | Simulación por fecha. En PR sin publicar (0089): se cobra junto con la cuota y se registra aparte. | Aplicar la 0089 con autorización, publicar y cotejar; falta confirmar el orden de un pago tardío incompleto. |
 | J-09 | Pérdida del precio congelado | NO IMPLEMENTADA | La suspensión operativa impide viajar y conserva el precio. | Definir la cláusula de pérdida del precio congelado y el tratamiento de lo pagado; no hay implementación de ese cambio. |
 | J-10 | Pérdida de reserva | NO IMPLEMENTADA | La suspensión y rehabilitación no cancelan una reserva contractual. | Definir cuándo se pierde la reserva y si puede recuperarse; falta modelar ese efecto separado. |
 | L-04 | Control de condiciones contractuales | PARCIAL | Solicitud, revisión, autorización y ejecución vuelven a comprobar saldo. Cada liquidación conserva su fecha de salida y días de referencia, sin reconstruir las antiguas. | Obtener condiciones generales faltantes y definir cláusulas aplicables a la baja. |
@@ -36,7 +36,7 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | M-06 | Control de pasajeros fuera de plan | PARCIAL | Mora y elegibilidad del grupo se consultan; confirmación estable frente a cobros concurrentes. | Definir el efecto de estar fuera de plan en el beneficio y qué contratos usan cada regla. |
 | M-11 | Estado de cuenta de liberados | PARCIAL | Cupo confirmado y asignación aparecen en la ficha sin alterar cuotas. | Definir si el beneficio condona, acredita o devuelve dinero y cómo queda en el estado de cuenta. |
 | P-03 | Reportes financieros | PARCIAL | Reportes de cartera, Caja, transferencias, refinanciaciones y bajas derivados de registros. | Completar efectos de cargos, bonificaciones y recargos según reglas confirmadas y cotejar resultados operativos. |
-| P-13 | Automatización de recargos | NO IMPLEMENTADA | Simulación de recargo, sin ejecución automática. | Definir fecha de devengamiento y reversión; falta automatización contable idempotente de la regla aprobada. |
+| P-13 | Automatización de recargos | NO IMPLEMENTADA | Simulación de recargo, sin ejecución automática. En PR sin publicar (0089): se cobra junto con la cuota y se registra aparte. | Aplicar la 0089 con autorización, publicar y cotejar; falta confirmar el orden de un pago tardío incompleto. |
 | P-15 | Automatización de estados de cuenta | PARCIAL | Estados individuales y grupales se calculan y exportan desde la misma fuente. | Definir qué se emite automáticamente, cuándo, para quién y por qué canal; falta ese proceso programado. |
 | P-16 | Automatización de liberados | PARCIAL | Proyección, observación, confirmación y asignación auditadas. | Definir qué parte se automatiza y el corte/regla por contrato; no asignar beneficios automáticamente sin acuerdo. |
 | P-17 | Automatización de caja | NO IMPLEMENTADA | Registro, arqueo y cierre son operaciones explícitas de Caja. | Definir tarea, frecuencia y destinatario de la automatización; falta ese proceso y no se automatiza el conteo físico. |
@@ -59,5 +59,5 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 Los criterios para aceptar las reglas están en DECISIONES-PENDIENTES.md.
 Las diferencias concretas de los originales, incluida la salida del contrato
 51826 y los importes sin correspondencia, están documentadas en
-AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md. La regla de rehabilitación sin recargo
-está confirmada y se conserva; no autoriza por sí sola otra cláusula de mora.
+AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md. Desde diciembre de 2026 la rehabilitación
+incluye el recargo de cada cuota vencida; no autoriza otra cláusula de mora.

@@ -13,8 +13,7 @@
   recargo, la suspensión, la pérdida de plan y la cancelación son hechos distintos.
 - Regla informada para suspensión: diez días hábiles desde el vencimiento
   impago, de lunes a viernes y excluyendo feriados. Solo el perfil Caja rehabilita tras
-  cobrar las cuotas vencidas, sin recargo para la rehabilitación ni nueva
-  inscripción. La suspensión impide viajar. El sistema señala el caso y
+  cobrar las cuotas vencidas, cada una con su recargo, sin nueva inscripción. La suspensión impide viajar. El sistema señala el caso y
   Administración registra lo conversado presencialmente con la familia. Para
   habilitar el cálculo en un período real se cargan sus feriados y vigencia.
 - Caja única. Efectivo, transferencia, QR y otros medios se registran por
@@ -24,14 +23,35 @@
 - Bajas y refinanciaciones conservan pagos, documentos y condiciones previas.
   Los liberados y las liquidaciones dependen de las cláusulas confirmadas.
 
+### Recargo por pago fuera de término (migración 0089, sin aplicar)
+
+Reglas definidas por el dueño en diciembre de 2026. Reemplazan la rehabilitación
+sin recargo.
+
+- Hasta el 15 inclusive del mes de la cuota no hay recargo. Desde el 16 sí,
+  aunque el primer o el segundo vencimiento impreso sea posterior.
+- Una cuota pagada en parte antes del 15 y completada después paga el recargo
+  entero. Se cobra una sola vez por cuota, aunque se deba varios meses.
+- En una transferencia vale el día en que se transfirió, no el de la carga.
+- Para rehabilitar un viaje suspendido se paga el recargo de cada cuota vencida.
+- El recargo cobrado no baja la deuda del viaje ni cuenta como pago en una
+  refinanciación, una reincorporación o una baja. Un recargo impago no se suma
+  al reincorporarse.
+- El valor general se carga en Configuración y alcanza a las cuotas nuevas. Las
+  ya cargadas conservan el suyo.
+- Anular un cobro deshace la parte de la cuota y la del recargo.
+- **Decisión abierta:** un pago tardío que no alcanza para la cuota y su recargo
+  cubre primero el recargo. Es provisorio y se decide en `split`, dentro de
+  `lib/installment-surcharge.js`.
+
 ### Segundo vencimiento en la auditoría de finalización
 
 El contrato puede pactar una segunda fecha y una diferencia por cuota.
 La proyección local acepta una fecha de activación explícita y calcula
 por separado el saldo principal y la diferencia en centavos. Se prueba
 con cuotas impagas, parciales, ya cubiertas e importes personalizados.
-Es un escenario de consulta. El importe contable sigue determinado por
-el cronograma confirmado y los movimientos asentados.
+Es un escenario de consulta: no registra dinero. El recargo se registra al
+cobrar, con las reglas de la sección anterior.
 
 ### Cierre operativo local
 

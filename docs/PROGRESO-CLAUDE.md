@@ -8,6 +8,24 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Recargo por pago fuera de término: ronda 2 (25/12/2026)
+
+- **Rama:** `fran/ronda2-recargo`, sobre `fran/ronda2-reapertura`, PR en
+  borrador. Migración `0089` aditiva, sin aplicar en ninguna base real.
+- **Qué hace:** el cobro conserva su importe completo y `recargos_cobrados`
+  guarda qué parte pagó el recargo de cada cuota. La vista `pagos_viaje`
+  devuelve cada cobro sin esa parte: la usan el saldo, la refinanciación, la
+  reincorporación, la baja y los liberados.
+- **Valor general:** Configuración, `valor_recargo`. Alcanza a planes y
+  reincorporaciones nuevas.
+- **Provisorio:** un pago tardío incompleto cubre primero el recargo. Lo decide
+  `split` en `lib/installment-surcharge.js` y lo fija la prueba «decisión abierta».
+- **Orden al publicar:** `0087` antes que `0089`, porque las dos definen
+  `pagos_viaje` y la `0089` conserva el filtro de opcionales. Cada migración va
+  antes que su código.
+- **Prueba:** `scripts/recargo-cuotas.test.js` y
+  `scripts/e2e/recargo-cuotas.e2e.js`, con datos ficticios.
+
 ## Reapertura de Caja: ronda 2 (23/12/2026)
 
 - **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, PR en
