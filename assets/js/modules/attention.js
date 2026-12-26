@@ -671,7 +671,7 @@
           ? `<details class="at-conditions"><summary>Estados de mora observados</summary>${table(['Fecha de observación','Estado','Último incumplimiento'],
             data.estados_mora.map(row=>`<tr><td>${date(row.observado_el)}</td><td>${esc(observedLabels[row.estado])}</td><td>${date(row.datos.ultimo_incumplimiento)}</td></tr>`))}</details>`
           : '';
-        const accountHTML=account.cuenta?`${account.baja?`<p class="at-notice">Cuenta cerrada por baja. Saldo dado de baja: ${money(account.baja.saldo_cancelado_centavos)}. ${Number(account.baja.deuda_vencida_centavos)>0?`Deuda vencida registrada: ${money(account.baja.deuda_vencida_centavos)}. `:''}${account.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(account.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(account.baja.devolucion_pendiente_centavos)}.</p>`:''}${accountDelinquency(account)}${observedHistory}${rehabilitationHistory}<div class="at-account-summary"><div><span>Plan confirmado</span><strong>${esc(accountPlan(account))}</strong></div><div><span>Total acordado</span><strong>${money(account.cuenta.total_centavos)}</strong></div><div><span>Pagado</span><strong>${money(account.pagado_centavos)}</strong></div><div><span>Saldo pendiente</span><strong>${money(account.saldo_centavos)}</strong></div></div>${Number(account.saldo_favor_centavos)>0?`<p class="at-notice">Saldo a favor: ${money(account.saldo_favor_centavos)}.</p>`:''}${allocationNotice}<h2>Chequera del pasajero</h2>${account.cuenta.revision_cuenta>1?`<p>${account.cuenta.reincorporacion_id?'Reincorporación':'Refinanciada'} · versión ${account.cuenta.revision_cuenta}</p>`:''}<button type="button" class="at-button at-secondary" data-chequera-print>Imprimir chequera</button> <a class="at-button at-secondary" href="${API}/pasajeros/${encodeURIComponent(id)}/chequera.pdf">Descargar chequera en PDF</a> <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta individual en CSV</button><p data-export-message role="status"></p><p>El segundo importe es informativo. El saldo pendiente refleja las cuotas y los movimientos registrados.</p>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Imputado','Pendiente','Estado'],account.cuotas.map(q=>`<tr><td>${q.numero}<small>${esc(q.concepto)}</small></td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td><td>${q.segundo_vencimiento ? date(q.segundo_vencimiento)+' · '+money(q.segundo_importe_centavos) : 'Sin 2.º vencimiento'}</td><td>${money(q.imputado_centavos)}${BigInt(q.credito_arrastrado_centavos||0)>0n?`<small>${money(q.credito_arrastrado_centavos)} de pagos anteriores</small>`:''}</td><td>${money(q.pendiente_centavos)}</td><td>${badge(q.estado)}</td></tr>`))}<details class="at-conditions"><summary>Condiciones del plan confirmado</summary><p>${esc(account.cuenta.condiciones||'Sin condiciones adicionales.')}</p></details>`:'<div class="at-empty"><h2>La cuenta todavía no está confirmada</h2><p>Pedí al administrador que revise la ficha y las condiciones del plan. No se calculan cuotas ni deuda estimada.</p></div>';
+        const accountHTML=account.cuenta?`${account.baja?`<p class="at-notice">Cuenta cerrada por baja. Saldo dado de baja: ${money(account.baja.saldo_cancelado_centavos)}. ${Number(account.baja.deuda_vencida_centavos)>0?`Deuda vencida registrada: ${money(account.baja.deuda_vencida_centavos)}. `:''}${account.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(account.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(account.baja.devolucion_pendiente_centavos)}.</p>`:''}${accountDelinquency(account)}${observedHistory}${rehabilitationHistory}<div class="at-account-summary"><div><span>Plan confirmado</span><strong>${esc(accountPlan(account))}</strong></div><div><span>Total acordado</span><strong>${money(account.cuenta.total_centavos)}</strong></div><div><span>Pagado</span><strong>${money(account.pagado_centavos)}</strong></div><div><span>Saldo pendiente</span><strong>${money(account.saldo_centavos)}</strong></div></div>${account.devuelto_centavos?`<p class="at-notice">En una baja anterior se devolvieron ${money(account.devuelto_centavos)}. Ya están descontados de lo pagado.</p>`:''}${Number(account.saldo_favor_centavos)>0?`<p class="at-notice">Saldo a favor: ${money(account.saldo_favor_centavos)}.</p>`:''}${allocationNotice}<h2>Chequera del pasajero</h2>${account.cuenta.revision_cuenta>1?`<p>${account.cuenta.reincorporacion_id?'Reincorporación':'Refinanciada'} · versión ${account.cuenta.revision_cuenta}</p>`:''}<button type="button" class="at-button at-secondary" data-chequera-print>Imprimir chequera</button> <a class="at-button at-secondary" href="${API}/pasajeros/${encodeURIComponent(id)}/chequera.pdf">Descargar chequera en PDF</a> <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta individual en CSV</button><p data-export-message role="status"></p><p>El segundo importe es informativo. El saldo pendiente refleja las cuotas y los movimientos registrados.</p>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Imputado','Pendiente','Estado'],account.cuotas.map(q=>`<tr><td>${q.numero}<small>${esc(q.concepto)}</small></td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td><td>${q.segundo_vencimiento ? date(q.segundo_vencimiento)+' · '+money(q.segundo_importe_centavos) : 'Sin 2.º vencimiento'}</td><td>${money(q.imputado_centavos)}${BigInt(q.credito_arrastrado_centavos||0)>0n?`<small>${money(q.credito_arrastrado_centavos)} de pagos anteriores</small>`:''}</td><td>${money(q.pendiente_centavos)}</td><td>${badge(q.estado)}</td></tr>`))}<details class="at-conditions"><summary>Condiciones del plan confirmado</summary><p>${esc(account.cuenta.condiciones||'Sin condiciones adicionales.')}</p></details>`:'<div class="at-empty"><h2>La cuenta todavía no está confirmada</h2><p>Pedí al administrador que revise la ficha y las condiciones del plan. No se calculan cuotas ni deuda estimada.</p></div>';
         const summaryHTML=tab==='resumen'? `<section class="at-section"><h2>Resumen del pasajero</h2>${dl([
           ['Estado',label(p.estado)],['Contrato grupal',p.codigo_contrato],
           ['Última adhesión',data.fichas.length?label(data.fichas[0].estado_revision):'Sin adhesión vinculada'],
@@ -906,15 +906,18 @@
     const {puedeGrabar,contexto,historial}=await request(path);
     if (!root.isConnected||!active()) return;
     const blocked=!contexto||contexto.bloqueo;
-    const price=contexto?.precio;
+    const price=contexto?.precio,baja=contexto?.baja;
     root.innerHTML=`<h2>Reincorporación</h2>${feedback?`<p class="at-notice" role="status">${esc(feedback)}</p>`:''}
       <p>La deuda es el precio vigente del contrato menos lo ya pagado, en cuotas nuevas. Lo pagado no se modifica ni se borra.</p>
       ${contexto?dl([['Viaje',contexto.viaje?new Intl.DateTimeFormat('es-AR',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(contexto.viaje)):'Sin fecha cargada'],
         ['Precio vigente',price?money(price.centavos)+' · desde el '+date(price.desde):'Sin precio vigente en el registro'],
+        ...(baja?[['Dado de baja el',date(baja.ejecutada_en)],['Deuda de la baja, no se suma',money(baja.deuda_vencida_centavos)]]:[]),
+        ...(Number(baja?.devuelto_centavos)>0?[['Ya devuelto, no cuenta como pagado',money(baja.devuelto_centavos)]]:[]),
         ['Pagado',money(contexto.pagado_centavos)],
         ...(price?[['Saldo a reincorporar',money(BigInt(price.centavos)-BigInt(contexto.pagado_centavos))]]:[])]):
         '<p>Tu cuenta consulta las reincorporaciones, pero no las graba.</p>'}
       ${contexto?.bloqueo?`<p class="at-notice">${esc(contexto.bloqueo)}</p>`:''}
+      ${!blocked&&baja?'<p class="at-notice">Al grabar, el pasajero vuelve a estar activo con la misma ficha. La baja queda en el historial.</p>':''}
       ${!blocked&&['suspendido','pendiente_rehabilitacion'].includes(contexto.mora)?`<p class="at-notice">Este pasajero está en mora. Podés elegir: la rehabilitación (paga lo vencido y conserva su chequera, la registra Caja) o la reincorporación (chequera nueva al precio vigente, sin pagar antes lo vencido).</p>`:''}
       ${puedeGrabar&&!blocked?`<form data-simulate class="admin-pasajeros-form"><fieldset class="admin-payment-fields"><legend>1. Simular</legend>
         ${price?'':'<label>Monto vigente acordado<input name="monto" inputmode="decimal" required></label>'}
@@ -927,7 +930,7 @@
         <td>${date(row.creada_en)}</td><td>Versión ${row.revision_cuenta}</td>
         <td>${money(row.monto_vigente_centavos)}${row.monto_origen==='manual'?' (cargado a mano)':''}</td>
         <td>${money(row.pagado_centavos)}</td><td>${money(row.saldo_centavos)}</td>
-        <td>${esc(row.actor)}</td><td>${esc(row.motivo)}</td></tr>`))
+        <td>${esc(row.actor)}</td><td>${esc(row.motivo)}${row.volvio_de_baja?'<small>Volvió después de una baja</small>':''}</td></tr>`))
         +`<p><a href="${link('pasajeros',{id:person.id,seccion:'cuenta'})}">Ver chequera vigente</a></p>`:'<p>Todavía no hay reincorporaciones.</p>'}`;
     const form=root.querySelector('[data-simulate]');
     if (!form) return;
@@ -1158,6 +1161,7 @@
             ['Devolución prevista',money(previous.devolucion_centavos)],['Cobrado sin distribuir',money(unallocatedWithdrawal(previous))]])}
           ${previous.aprobada_en?`<p>Autorizó: ${esc(previous.autoridad)} · Registró: ${esc(previous.aprobada_por)} · ${date(previous.aprobada_en)}</p>${download(previous)}`:''}
           ${row.ejecucion?`<p><strong>Baja ejecutada.</strong> ${date(row.ejecucion.ejecutada_en)} · ${esc(row.ejecucion.ejecutada_por)}</p>
+            ${row.revertida_en?`<p class="at-notice">Volvió al viaje el ${date(row.revertida_en)}. Esta baja queda como historial.</p>`:''}
             ${dl([['Saldo dado de baja',money(row.ejecucion.saldo_cancelado_centavos)],
               ...(Number(row.ejecucion.deuda_vencida_centavos)>0 ? [['Deuda vencida registrada',money(row.ejecucion.deuda_vencida_centavos)]] : []),
               ...(row.devolucion_registrada_centavos ? [['Devolución registrada',money(row.devolucion_registrada_centavos)]] :
@@ -1196,7 +1200,7 @@
     const read = async (feedback='')=>{
       const {solicitudes} = await request(path);
       if (!active()) return;
-      const hasCase = solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado));
+      const hasCase = solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado)&&!row.revertida_en);
       root.innerHTML = `<h2>Solicitud de baja</h2><p>${readOnly?'':'Registrá el pedido de la familia. '}Administración deja constancia de la decisión del dueño.</p>
         <p role="status">${esc(feedback)}</p><h3>Cuenta actual</h3>${currentAccount()}
         <div class="at-actions">

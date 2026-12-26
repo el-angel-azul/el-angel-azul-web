@@ -168,6 +168,17 @@ test('con la devolución pendiente primero se entrega; lo devuelto no cuenta com
  assert.deepEqual([final.pagado_centavos,final.devuelto_centavos,final.saldo_centavos],['2000','8000','38000']);
 });
 
+test('lo devuelto tampoco cuenta como viaje pagado para los liberados',async()=>{
+ await benefits.configure(contract,{revision:0,cadaPasajeros:10,diasControl:30,porcentajeGrupal:0,pagoTotal:true,puntualidad:false,sinAtrasos:false,referencia:'Regla ficticia'},'admin');
+ const pagados=async()=>(await benefits.read(contract)).proyeccion.pagados;
+ const pax=await pasajero();
+ await pagar(pax,'100');
+ ok(await entregar(await darDeBaja(pax,{devolucion:'70'}),'70'));
+ const antes=await pagados();
+ await volver(pax,'80');// Pagó 100 en total, pero le quedan 30 de los 80 vigentes.
+ assert.equal(await pagados(),antes);
+});
+
 test('si se devolvió todo, vuelve debiendo el precio vigente completo',async()=>{
  const pax=await pasajero();
  await pagar(pax,'100');

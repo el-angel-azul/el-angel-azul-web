@@ -22,6 +22,7 @@ function assertComplete(rows) {
 }
 const {crearPoolLocal}=require('./helpers/pglite-pool');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
+const vistasDeBajas=require('./helpers/vistas-de-bajas');
 const db=require('../lib/db');
 const accounts=require('../lib/student-accounts');
 const portal=require('../lib/passenger-portal');
@@ -164,6 +165,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     assert.equal(new Set(before.map(row=>row.version)).size,26);
     assert.deepEqual(before.filter(row=>row.presente),[]);
     db.__test.setPool(pool);
+    await vistasDeBajas.crear(pool);
     await seedStudentDemo(pool,{withDeparture:true});
     const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
     const note={id:randomUUID(),texto:'Nota ficticia anterior a los recordatorios'};
@@ -196,6 +198,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       values($1,$2,1,'Cláusula ficticia anterior',10000,0,0,0,10000,'admin') returning *`,
       [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
+    await vistasDeBajas.quitar(pool);
     await pool.migrate();
     const upgradedInventory=await inventory(pool);
     assertComplete(upgradedInventory);
