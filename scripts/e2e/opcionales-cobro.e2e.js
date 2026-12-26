@@ -98,6 +98,8 @@ async function run(){
     // Pago parcial de otro opcional: solo pesos, sin moneda ni cotización.
     const trek=cash.locator('[data-extra]').filter({hasText:'Excursión de prueba'});
     await trek.getByText('Cobrar',{exact:true}).click();
+    await cash.waitForTimeout(300); // Termina la transición de color.
+    assert.equal(await trek.getByText('Cobrar',{exact:true}).evaluate(node=>getComputedStyle(node).color),'rgb(255, 255, 255)');
     assert.equal(await trek.locator('[name=moneda],[name=cotizacion]').count(),0);
     await trek.getByLabel('Importe en pesos').fill('4.000,00');
     await shot(cash,'4-caja-cobro-parcial');

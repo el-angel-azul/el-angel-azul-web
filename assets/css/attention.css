@@ -25,6 +25,8 @@ body[data-app-entry="admin"] .attention {
 .attention .at-page-head p { margin:0; }
 .attention .at-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 18px; background:var(--at-blue); color:white; border:1px solid var(--at-blue); border-radius:9px; text-decoration:none; font-weight:500; line-height:1.4; text-align:center; flex-shrink:0; box-shadow:none; }
 .attention .at-button:hover { background:#0d508f; border-color:#0d508f; color:white; }
+/* La regla general de summary:hover del panel dejaría azul sobre azul. */
+body[data-app-entry="admin"] #admin-content [data-extra-action] > summary.at-button:not(.at-secondary):hover { color:white; }
 .attention .at-secondary { background:white; border-color:#9ab0c3; color:var(--at-blue); }
 .attention .at-secondary:hover { background:#eaf2fa; border-color:var(--at-blue); color:var(--at-blue); }
 .attention .at-queues { background:white; border:1px solid var(--at-line); border-radius:12px; padding:24px 28px 4px; }
