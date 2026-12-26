@@ -8,6 +8,20 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Reapertura de Caja: ronda 2 (23/12/2026)
+
+- **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, PR en
+  borrador. Migración `0088` aditiva, sin aplicar en ninguna base real.
+- **Qué hace:** `caja_reaperturas` guarda el cierre anterior completo, el motivo,
+  el usuario y la hora. La base solo deja reabrir un turno cuyo cierre ya se
+  conservó. Las correcciones previas a la reapertura quedan dentro del arqueo nuevo.
+- **Orden al publicar:** primero la `0088` y después el código. Sin la tabla,
+  la pantalla de Caja no carga.
+- **Prueba:** `scripts/caja-reapertura.test.js` y
+  `scripts/e2e/caja-reapertura.e2e.js`, con datos ficticios.
+- `migration-0077-compat.test.js` admite que falte la `0087`, reservada para
+  otra rama.
+
 ## Integración Ronda 1 (23/12/2026)
 
 - **Rama:** `fran/integracion-ronda1` (worktree `integracion-ronda1`), salida de

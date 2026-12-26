@@ -3220,7 +3220,7 @@
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261223-ronda1-integrada");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261223-reapertura");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -7257,7 +7257,7 @@ ${renderTutorReviewForm(tutor)}
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261223-ronda1-integrada').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261223-reapertura').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7435,7 +7435,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261223-ronda1-integrada').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261223-reapertura').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9669,12 +9669,12 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261223-ronda1-integrada"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261223-reapertura"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
                 bindAdminShell();
-              },{canAnnul:["admin","caja","total","tesoreria","administracion"].includes(session.role),canAllocate:["admin","caja","total","tesoreria"].includes(session.role)||(session.role==="administracion"&&session.registraCobros===true),canCollect:session.role!=="administracion"||session.registraCobros===true,canOpenPassenger:session.role!=="caja"&&session.role!=="agencia",canRehabilitate:["caja","total","tesoreria","administracion"].includes(session.role)});
+              },{canAnnul:["admin","caja","total","tesoreria","administracion"].includes(session.role),canAllocate:["admin","caja","total","tesoreria"].includes(session.role)||(session.role==="administracion"&&session.registraCobros===true),canCollect:session.role!=="administracion"||session.registraCobros===true,canOpenPassenger:session.role!=="caja"&&session.role!=="agencia",canRehabilitate:["caja","total","tesoreria","administracion"].includes(session.role),canReopen:["total","tesoreria"].includes(session.role)});
             } catch (error) {
               if (isCurrent()) {
                 const message=root.querySelector('[data-cash-client]');
@@ -9738,7 +9738,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && reads) {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261208-json-seguro");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261223-reapertura");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9770,7 +9770,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && reads) {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261223-ronda1-integrada");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261223-reapertura");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');
