@@ -249,10 +249,12 @@ async function run(){
     const reviewBeforePayment=await (await adminRequest.get(historyUrl)).json();
     const brunoAccount=await accounts.summary(bruno.id);
     assert.equal(brunoAccount.mora.estado,'suspendido');
+    const [vencida]=brunoAccount.cuotas;
+    const monto=String(248000+(vencida.recargo_desde&&today>=vencida.recargo_desde?Number(vencida.recargo_restante_centavos)/100:0));
     const {pago:latePayment}=await ledger.create({id:randomUUID(),pasajeroId:bruno.id,fecha:today,
-      monto:'248000',medio:'efectivo',concepto:'Cuota vencida ficticia',cajaSesionId:sessionId},'admin');
-    await accounts.allocate({id:randomUUID(),pagoId:latePayment.id,cuotaId:brunoAccount.cuotas[0].id,
-      monto:'248000'},'admin');
+      monto,medio:'efectivo',concepto:'Cuota vencida ficticia',cajaSesionId:sessionId},'admin');
+    await accounts.allocate({id:randomUUID(),pagoId:latePayment.id,cuotaId:vencida.id,
+      monto},'admin');
     await attention.goto(path);
     await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
     await suspended.getByText(/Rehabilitación pendiente de Caja/i).waitFor();

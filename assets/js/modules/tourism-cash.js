@@ -1,4 +1,4 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=20261223-ronda1-integrada';
+import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=20261226-suspension-16';
 
 const endpoint = '/api/admin/caja/turismo';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({

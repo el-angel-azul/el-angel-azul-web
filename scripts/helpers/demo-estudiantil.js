@@ -38,10 +38,6 @@ async function seedStudentDemo(pool, {withDeparture=false,withDelinquency=false,
     date.setUTCDate(date.getUTCDate()+days);
     return date.toISOString().slice(0,10);
   };
-  if (withDelinquency) await require('../../lib/student-delinquency').configure(contract.id,{
-    // Cubre 60 días y los planes de fecha fija (desde 10/09/2026), sin depender del día en que se corre.
-    vigenteDesde:[shift(-60),'2026-09-01'].sort()[0], calendarioHasta:shift(400), diasHabiles:10, feriados:[shift(-28)]
-  },'admin');
   const configured = [];
   for (const [count, amount] of [[2, 675000], [6, 248000], [12, 134000]]) {
     const plan = structure?.plans?.get(count) ?? await first('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id', [contract.id, count + ' cuotas', count]);

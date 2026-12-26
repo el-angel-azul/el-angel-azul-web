@@ -722,7 +722,7 @@ async function contrastTables(tables,client,{moneda,tipoDocumento,contratosCompl
     left join contratos_individuales ci on ci.pasajero_id=p.id
     left join clientes_estudiantiles ce on ce.persona_id=p.persona_id
     left join cuentas_pasajeros_vigentes a on a.pasajero_id=p.id
-    left join bajas_ejecutadas baja on baja.pasajero_id=p.id
+    left join bajas_vigentes baja on baja.pasajero_id=p.id
     left join liquidaciones_baja liquidacion on liquidacion.id=baja.liquidacion_id
     left join caja_devoluciones devolucion on devolucion.solicitud_id=baja.solicitud_id
     left join lateral (

@@ -155,6 +155,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
+const previo0089=require('./helpers/recargo-previo-0089');
 test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',async()=>{
   const native=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
   const pool=native?await require('./helpers/postgres-local').crearPostgresLocal({hasta:51}):await crearPoolLocal({hasta:51});
@@ -164,6 +165,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     assert.equal(new Set(before.map(row=>row.version)).size,26);
     assert.deepEqual(before.filter(row=>row.presente),[]);
     db.__test.setPool(pool);
+    await previo0089.prestar(pool);
     await seedStudentDemo(pool,{withDeparture:true});
     const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
     const note={id:randomUUID(),texto:'Nota ficticia anterior a los recordatorios'};
@@ -196,6 +198,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       values($1,$2,1,'Cláusula ficticia anterior',10000,0,0,0,10000,'admin') returning *`,
       [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
+    await previo0089.devolver(pool);
     await pool.migrate();
     const upgradedInventory=await inventory(pool);
     assertComplete(upgradedInventory);
@@ -212,7 +215,8 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     await pool.query("update numeracion_estudiantil set paso=100,temporada_grupal=2027 where clave='contrato_grupal'");
     assert.deepEqual(await accounts.summary(id),upgradedAccount);
     const {rows:[migratedRequest]}=await pool.query('select * from solicitudes_baja where id=$1',[oldRequestId]);
-    assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null});
+    assert.deepEqual(migratedRequest,{...oldRequest,escrito_documento_id:null,
+      cancelada_por:null,cancelada_en:null,cancelacion_motivo:null});
     const commercial=require('../lib/student-commercial');
     const seller={user:'agente3',role:'ventas'};
     const [legacyQuote]=await commercial.proposals(opportunityId,seller);

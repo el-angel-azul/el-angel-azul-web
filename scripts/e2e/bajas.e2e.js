@@ -327,6 +327,58 @@ async function run(){
     await admin.goto(origin+'/admin/#/admin?vista=resumen');
     await admin.getByRole('link',{name:'Baja · Baja ejecutada',exact:true}).click();
     await admin.getByText('Devolución registrada',{exact:true}).waitFor();
+
+    // Con una cuota vencida: la baja autorizada se cancela, se vuelve a pedir y se concreta con la deuda registrada.
+    const debtor=await accounts.summary(suspended.id);
+    const debtorPath=path.replace(passenger.id,suspended.id);
+    await admin.goto(debtorPath);
+    async function authorize(reason) {
+      const form=admin.locator('[data-withdrawal-create]');
+      await form.getByLabel('Motivo del pedido').fill(reason);
+      await form.getByRole('button',{name:'Registrar solicitud'}).click();
+      await admin.getByText('Registrar decisión del dueño',{exact:true}).click();
+      await decision.locator('[data-withdrawal-debt]').getByText(/Tiene .*248[.\s]000,00 de cuotas vencidas sin pagar/).waitFor();
+      await decision.getByLabel('Nombre del dueño consultado').fill('Dueño ficticio');
+      await decision.getByLabel('Motivo de la decisión').fill('Autoriza la baja con la deuda registrada.');
+      await decision.getByRole('checkbox').check();
+      await decision.getByRole('button',{name:'Guardar decisión'}).click();
+      await admin.getByText('Autorizada por el dueño',{exact:true}).waitFor();
+    }
+    await authorize('Primer pedido ficticio con deuda.');
+    await admin.getByText('Cancelar solicitud autorizada',{exact:true}).click();
+    const cancellation=admin.locator('[data-withdrawal-cancel]');
+    await cancellation.getByLabel('Motivo de la cancelación').fill('La familia ficticia sigue en el viaje.');
+    await cancellation.getByRole('checkbox').check();
+    if(process.env.E2E_SCREENSHOTS) await admin.screenshot({path:process.env.E2E_SCREENSHOTS+'/baja-cancelar.png',fullPage:true});
+    await cancellation.getByRole('button',{name:'Cancelar solicitud'}).click();
+    await admin.getByRole('status').filter({hasText:'Solicitud cancelada.'}).waitFor();
+    await admin.locator('article').filter({hasText:'La familia ficticia sigue en el viaje.'}).getByText('Cancelada',{exact:true}).waitFor();
+    assert.equal(await cancellation.count(),0);
+    assert.deepEqual(await accounts.summary(suspended.id),debtor);
+
+    await authorize('Segundo pedido ficticio con deuda.');
+    await admin.getByText('Liquidación de baja',{exact:true}).click();
+    await draft.locator('[name=clausula]').fill('Cláusula ficticia para una baja con deuda.');
+    await draft.locator('[name=valorViaje]').fill('1488000');
+    await draft.locator('[name=retencion]').fill('0');
+    await draft.locator('[name=devolucion]').fill('0');
+    await draft.getByRole('button',{name:'Guardar borrador'}).click();
+    await approval.locator('[name=autoridad]').fill('Dueño ficticio');
+    await approval.getByRole('checkbox').check();
+    await approval.getByRole('button').click();
+    await execution.locator('[data-withdrawal-debt]').waitFor();
+    await execution.getByRole('checkbox').check();
+    await execution.getByRole('button').click();
+    await admin.getByRole('status').filter({hasText:'Baja ejecutada.'}).waitFor();
+    await admin.getByText('Deuda vencida registrada',{exact:true}).locator('..').getByText(/248[.\s]000,00/).waitFor();
+    assert.equal(await cancellation.count(),0);
+    if(process.env.E2E_SCREENSHOTS) await admin.screenshot({path:process.env.E2E_SCREENSHOTS+'/baja-con-deuda.png',fullPage:true});
+    await admin.getByRole('link',{name:'Consultar chequera y pagos'}).click();
+    await admin.getByText(/Deuda vencida registrada: .*248[.\s]000,00/).waitFor();
+    await admin.goto(origin+'/admin/#/admin/atencion?vista=bajas&estado=cancelada');
+    await admin.getByRole('row').filter({hasText:'Bruno'}).getByText('Cancelada',{exact:true}).waitFor();
+    await admin.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&id='+prior.cuenta.contrato_id);
+    await admin.getByText('Deuda vencida al dar de baja',{exact:true}).locator('..').getByText(/248[.\s]000,00/).waitFor();
     assert.deepEqual(errors,[]);
     console.log('ok | Atención registra el pedido, Administración ejecuta con autorización y Caja registra una devolución');
   } finally {
