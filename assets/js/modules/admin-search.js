@@ -85,8 +85,14 @@ async function load(source,q,signal) {
   return payload[source.key].slice(0,5).map(row=>source.result(row,q));
 }
 
-export function openAdminSearch(shell,{role,unit}) {
-  const scopes=(byRole[unit]?.[role]||[]).map(key=>sources[key]);
+// Administración consulta cobros de Turismo solo si el servidor se lo habilita.
+export function searchScopes(role,unit,registraCobros) {
+  return (byRole[unit]?.[role]||[])
+    .filter(key=>key!=='turismo'||role!=='administracion'||registraCobros).map(key=>sources[key]);
+}
+
+export function openAdminSearch(shell,{role,unit,registraCobros}) {
+  const scopes=searchScopes(role,unit,registraCobros);
   const existing=shell.querySelector('[data-admin-search-dialog]');
   if(existing) return existing.showModal();
   const dialog=document.createElement('dialog');

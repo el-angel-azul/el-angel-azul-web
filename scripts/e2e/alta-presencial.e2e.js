@@ -3,7 +3,7 @@ Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-alta-admin-42',
   EAA_VENTAS_USERS:'agente3',EAA_AGENTE3_PASSWORD:'Prueba-local-ventas-integral-42',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-alta-42',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-alta-42',EAA_AGENTE4_PASSWORD:'Prueba-local-alta-administracion-42',
   EAA_CAJA_USERS:'agente2',EAA_AGENTE2_PASSWORD:'Prueba-local-alta-caja-42'
 });
 const assert=require('node:assert/strict');
@@ -16,6 +16,7 @@ const {seedStudentDemo}=require('../helpers/demo-estudiantil');
 const fixture=require('../helpers/ficha-ficticia');
 const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
+const {crearCuentaAdministracion,cambiarCuenta}=require('../helpers/cuenta-administracion');
 
 async function run(){
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
@@ -276,6 +277,11 @@ async function run(){
     assert.equal(await page.locator('summary').filter({hasText:/^Adenda [0-9]+ ·/}).count(),1);
     assert.equal(await page.getByRole('link',{name:'Descargar PDF de la adenda'}).count(),0);
     console.log('ok | Atención consulta el contrato original y una sola adenda con el operador y fecha registrados');
+    await page.goto(origin+'/admin/#/admin/atencion');
+    await page.getByRole('navigation',{name:'Secciones de Atención'}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Nueva ficha'}).count(),0);
+    await crearCuentaAdministracion(pool,'agente4');
+    await cambiarCuenta(page,origin,'agente4');
     await page.goto(origin+'/admin/#/admin/atencion?vista=alta');
     await page.getByRole('searchbox').fill('66727');
     const nextPage=context.waitForEvent('page');
@@ -330,7 +336,7 @@ async function run(){
     assert.equal(submitted.origen,'admin_manual');
     assert.equal(submitted.pasajero_id,null);
     const {rows:[event]}=await pool.query("select actor_username from eventos_administrativos where entidad_id=$1 and accion='registrar_presencial'",[submitted.id]);
-    assert.equal(event.actor_username,'agente1');
+    assert.equal(event.actor_username,'agente4');
     const adminContext=await browser.newContext();
     await adminContext.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
     assert.equal((await adminContext.request.post(origin+'/api/admin/login',{
@@ -595,10 +601,14 @@ async function run(){
     await page.getByText('Observada',{exact:true}).waitFor();
     assert.equal(await observed.locator('option[value=rechazada]').count(),0);
     const snapshot=await (await context.request.get(origin+originalRoute)).json();
-    const rejectedByRole=await context.request.post(origin+originalRoute+'/revision',{
+    const readerContext=await browser.newContext();
+    assert.equal((await readerContext.request.post(origin+'/api/admin/login',{
+      headers:{Origin:origin},data:{username:'agente1',password:process.env.EAA_AGENTE1_PASSWORD}
+    })).status(),200);
+    const rejectedByRole=await readerContext.request.post(origin+originalRoute+'/revision',{
       headers:{Origin:origin},data:{estado:'rechazada',nota:'Corrección ficticia',version:snapshot.version}
     });
-    assert.equal(rejectedByRole.status(),403);
+    assert.equal(rejectedByRole.status(),403,'Atención no revisa fichas');
     const corrected={...toCorrect,domicilioNumero:'321',pasajeroNombre:'Lucía María',pasajeroNacimiento:'2009-03-15'};
     assert.equal((await send(corrected)).status(),409);
 
@@ -766,7 +776,7 @@ async function run(){
       fechaSalida:new Date(Date.now()-7*86400000).toISOString().slice(0,10),
       fechaRegreso:new Date(Date.now()-2*86400000).toISOString().slice(0,10),activo:true,capacidad:4};
     process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
-    const {leaving,overdue}=await exerciseFinance({pool,origin,admin:adminContext,attention:context,cashier,
+    const {leaving,overdue}=await exerciseFinance({pool,origin,admin:adminContext,office:context,attention:readerContext,cashier,
       contractId:group.contrato_id,departureDate:draft.fechaSalida});
     for(const [passengerId,expected] of [[leaving,'Baja registrada'],[overdue,'Aplicada al plan']]){
       const accessPath=origin+'/api/admin/portal/pasajeros/'+passengerId;

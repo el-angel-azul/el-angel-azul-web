@@ -90,7 +90,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       }
 
       for(const [owner,path] of Object.entries(routes)) {
-        const allowed=role===owner||role==='admin'||(role==='agencia'&&['caja','operaciones'].includes(owner));
+        const allowed=role===owner||role==='admin'||(role==='agencia'&&owner==='operaciones');
         const response=await get(path);
         assert.equal(response.status,allowed?200:403,role+' '+path);
       }

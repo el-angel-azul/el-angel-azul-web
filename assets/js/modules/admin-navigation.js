@@ -23,24 +23,24 @@ export const navigation = [
   ]],
   ['inscripciones', 'Inscripciones', 'assignment', [
     ['Inscripciones', '/admin/fichas', [...admin, 'agencia', 'administracion'], attention('fichas'), attention('alta')],
-    ['Inscripciones', attention('fichas'), ['atencion', 'atencion_turismo'], attention('alta')]
+    ['Inscripciones', attention('fichas'), ['atencion', 'atencion_turismo']]
   ]],
-  ['caja', 'Caja', 'payments', [['Caja', '/admin/caja', [...admin, 'agencia', 'caja', 'administracion:cobros']]]],
+  ['caja', 'Caja', 'payments', [['Caja', '/admin/caja', [...admin, 'caja', 'administracion:cobros']]]],
   ['cobranza', 'Cobranza y mora', 'reports', [
     ['Morosidad', attention('mora'), [...admin, 'administracion'], attention('recordatorios'), attention('refinanciaciones'), attention('bajas')],
     ['Cartera', '/admin/pagos?informe=cartera', admin, '/admin/pagos']
   ]],
-  ['precios', 'Precios y colegios', 'school', [
+  ['precios', 'Productos y colegios', 'school', [
     ['Colegios', '/admin/colegios', admin, '/admin/grupos'],
     ['Productos estudiantiles', '/admin/comercial?vista=productos', admin]
   ]],
   ['salidas', 'Salidas', 'flight', [['Salidas', '/admin/operaciones', [...admin, 'operaciones']]]],
   ['comercial', 'Comercial', 'assignment', [['Comercial', '/admin/comercial', ['vendedor', 'administracion', 'total', 'tesoreria']]]],
   ['turismo', 'Turismo', 'flight', [
-    ['Turismo', '/admin/turismo?vista=cobranzas', [...admin, 'agencia'], '/admin/turismo'],
-    ['Reservas y consultas', '/admin/turismo?vista=reservas', ['administracion'], '/admin/turismo'],
+    ['Turismo', '/admin/turismo?vista=cobranzas', admin, '/admin/turismo'],
+    ['Reservas', '/admin/turismo?vista=reservas', ['administracion'], '/admin/turismo'],
     ['Cobros de turismo', '/admin/caja?unidad=turismo', ['administracion:cobros']],
-    ['Turismo', '/admin/turismo?vista=reservas', ['atencion_turismo'], '/admin/turismo'],
+    ['Turismo', '/admin/turismo?vista=reservas', ['atencion_turismo', 'agencia'], '/admin/turismo'],
     ['Turismo', '/admin/caja?unidad=turismo', ['caja']]
   ]],
   ['configuracion', 'Configuración', 'settings', [['Configuración', '/admin/configuracion', ['admin', 'total']]]],

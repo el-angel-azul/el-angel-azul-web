@@ -52,7 +52,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     },'admin');
     const datosBancarios={
       pagoId:transferencia.id,cuenta:'BANCO-FICTICIO',referencia:'RESTAURACION-001',
-      moneda:'ARS',monto:'25',fechaAcreditacion:'2027-07-10'
+      moneda:'ARS',monto:'25',fechaAcreditacion:'2026-07-10'
     };
     await cash.reconcile(datosBancarios,'admin');
     const conciliaciones=await cash.transfers(new URLSearchParams({q:datosBancarios.referencia}));
@@ -120,7 +120,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
     const converted=restoredExport.pagos.find(row=>row.id===conversion.id);
     assert.deepEqual([converted.moneda_recibida,converted.recibido_centavos,converted.cotizacion_micros,
       converted.monto_centavos],['USD','101','1000500001','101051']);
-    assert.equal(restoredExport.pagos.find(row=>row.id===transferencia.id).acreditacion,'2027-07-10');
+    assert.equal(restoredExport.pagos.find(row=>row.id===transferencia.id).acreditacion,'2026-07-10');
     const movimiento=await ledger.receipt(pago.id);
     assert.equal(movimiento.caja_sesion_id,turno.id);
     assert.equal(Buffer.from(await generate(movimiento)).subarray(0,5).toString(),'%PDF-');

@@ -13,6 +13,7 @@ const validationErrors={
  'aprobar-ficha':'No encontramos esa ficha.',
  cobrar:'Falta el identificador del pago. Recargá el formulario.',
  anular:'Escribí el motivo de anulación (entre 3 y 500 caracteres).',
+ 'reabrir-caja':'Identificador de Caja inválido.',
  conciliar:'Identificador de Caja inválido.',
  'editar-logistica':'Revisá la versión y las actividades del itinerario.',
  'autorizar-lista':'Confirmá la revisión de la lista antes de autorizarla.',
