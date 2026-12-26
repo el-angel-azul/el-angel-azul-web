@@ -6,7 +6,7 @@ const {join}=require('node:path');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true'});
 const db=require('../lib/db');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
-const vistasDeBajas=require('./helpers/vistas-de-bajas');
+const previo0089=require('./helpers/recargo-previo-0089');
 
 test('las migraciones tienen prefijos únicos y consecutivos',()=>{
  const ids=readdirSync(join(__dirname,'../supabase/migrations')).filter(name=>name.endsWith('.sql')).sort().map(name=>Number(name.slice(0,4)));
@@ -14,6 +14,7 @@ test('las migraciones tienen prefijos únicos y consecutivos',()=>{
  const reserved=[87,88,89],expected=Array.from({length:ids.at(-1)},(_,index)=>index+1);
  assert.deepEqual(ids,expected.filter(id=>!reserved.includes(id)||ids.includes(id)));
 });
+
 
 test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones anteriores',async()=>{
  const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
@@ -28,8 +29,9 @@ test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones ant
   const options={configured:()=>false,prepare:async()=>({hash:null}),send:async()=>{sends++;}};
   await require('../lib/ficha-email-resend').resend(ficha,{id:nonce},'admin',options);
   const previous=(await pool.query('select * from reenvios_ficha where id=$1',[nonce])).rows[0];
-  await vistasDeBajas.crear(pool);
+  await previo0089.prestar(pool);
   await seedStudentDemo(pool);
+  await previo0089.devolver(pool);
   const {rows:[passenger]}=await pool.query('select id from pasajeros limit 1');
   const request=randomUUID();
   await pool.query("insert into solicitudes_baja(id,pasajero_id,canal,motivo,registrada_por) values($1,$2,'escrito','Solicitud ficticia previa a 77','admin')",[request,passenger.id]);
@@ -37,7 +39,6 @@ test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones ant
    (id,solicitud_id,revision,clausula,valor_viaje_centavos,retencion_centavos,devolucion_centavos,cobrado_centavos,saldo_centavos,preparada_por)
    values($1,$2,1,'Cláusula ficticia previa',10000,0,0,0,10000,'admin') returning *`,[randomUUID(),request]);
   assert.equal(Object.hasOwn(liquidation,'salida_al_preparar'),false);
-  await vistasDeBajas.quitar(pool);
   await pool.migrate();
   assert.deepEqual((await pool.query('select * from reenvios_ficha where id=$1',[nonce])).rows[0],previous);
   assert.deepEqual((await pool.query('select * from liquidaciones_baja where id=$1',[liquidation.id])).rows[0],{

@@ -22,7 +22,7 @@ function contractLink(row,schoolLink) {
 
 function portfolioTotals(rows) {
   const aggregate=new Map();
-  const amountFields=['cobrado','saldo','vencido','por_vencer','proyectado'];
+  const amountFields=['cobrado','recargos','saldo','vencido','por_vencer','proyectado'];
   for(const row of rows) {
     const totals=aggregate.get(row.moneda)||{cuentas:0,con_vencidas:0};
     totals.cuentas+=row.cuentas;
@@ -92,11 +92,11 @@ export async function mountPortfolio(root,params) {
       ${data.filas.some(row=>BigInt(row.sin_imputar||0)>0n)?'<p>Los cobros sin imputar ya se descontaron del saldo actual. Las cuotas conservan su importe pendiente hasta que Caja asigne el cobro.</p>':''}
       ${data.filas.length?`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table" aria-label="Cartera por contrato">
         <thead><tr><th scope="col">Contrato</th><th scope="col">Moneda</th><th scope="col">Cuentas</th><th scope="col">Con cuotas vencidas</th>
-        <th scope="col">Cobrado en el período</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
+        <th scope="col">Cobrado en el período</th><th scope="col">Recargos cobrados</th><th scope="col">Saldo actual</th><th scope="col">Cuotas vencidas</th><th scope="col">Total por vencer</th><th scope="col">Próximas cuotas del período</th></tr></thead>
         <tbody>${data.filas.map(row=>`<tr><td>${contractLink(row,school?null:schoolLink)}</td><td>${esc(row.moneda)}</td><td>${row.cuentas}</td><td>${row.con_vencidas?`<a href="#/admin/atencion?${esc(new URLSearchParams({vista:'mora',contrato:row.id}))}">${row.con_vencidas}<span class="sr-only"> con cuotas vencidas del contrato ${esc(row.codigo_contrato)}</span></a>`:'0'}</td>
           <td>${money(row.cobrado,row.moneda)}
           ${BigInt(row.pendiente_acreditar||0)>0n? `<small><a href="#/admin/caja?${esc(new URLSearchParams({panel:'transferencias',estado:'pendiente',
-            unidadTransferencia:'estudiantil',contratoTransferencia:row.id,cobradoDesde:data.desde,cobradoHasta:data.hasta,volverCartera:returnPortfolio}))}">Transferencias por acreditar: ${money(row.pendiente_acreditar,row.moneda)}</a></small>`:''}</td><td>${money(row.saldo,row.moneda)}
+            unidadTransferencia:'estudiantil',contratoTransferencia:row.id,cobradoDesde:data.desde,cobradoHasta:data.hasta,volverCartera:returnPortfolio}))}">Transferencias por acreditar: ${money(row.pendiente_acreditar,row.moneda)}</a></small>`:''}</td><td>${money(row.recargos||0,row.moneda)}</td><td>${money(row.saldo,row.moneda)}
           ${BigInt(row.sin_imputar||0)>0n?`<small><a href="#/admin/atencion?${esc(new URLSearchParams({vista:'pasajeros',contrato:row.id,pendiente:'imputacion'}).toString())}">Sin imputar: ${money(row.sin_imputar,row.moneda)}</a></small>`:''}</td>
           <td>${money(row.vencido,row.moneda)}</td><td>${money(row.por_vencer,row.moneda)}</td><td>${money(row.proyectado,row.moneda)}</td></tr>`).join('')}</tbody>
         ${portfolioTotals(data.filas)}
@@ -150,10 +150,10 @@ export async function mountPortfolio(root,params) {
     bindExport('[data-export-portfolio]','cartera',data=>{
       downloadCsv('cartera-estudiantil.csv',[
         ['Fecha de saldo','Desde','Hasta','Contrato','Colegio o producto','Moneda','Cuentas','Con cuotas vencidas',
-          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje','Transferencias por acreditar en el período'],
+          'Cobrado en el período','Saldo actual','Sin imputar','Cuotas vencidas','Total por vencer','Próximas cuotas del período','Temporada del viaje','Transferencias por acreditar en el período','Recargos cobrados en el período'],
         ...data.filas.map(row=>[data.fecha,data.desde,data.hasta,csvText(row.codigo_contrato),
           csvText(row.colegio||row.titulo),csvText(row.moneda),row.cuentas,row.con_vencidas,
-          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??'',csvMoney(row.pendiente_acreditar)])
+          ...[row.cobrado,row.saldo,row.sin_imputar,row.vencido,row.por_vencer,row.proyectado].map(csvMoney),row.temporada??'',csvMoney(row.pendiente_acreditar),csvMoney(row.recargos)])
       ]);
     });
     bindExport('[data-export-forecast]','vencimientos',report=>{

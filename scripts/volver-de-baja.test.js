@@ -19,11 +19,11 @@ const login=async(username,password)=>{
  const r=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username,password})});
  assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];
 };
-async function pasajero() {
+async function pasajero(planId=plan,terms=configured) {
  const {rows:[person]}=await pool.query("insert into personas(nombre,apellido,numero_documento) values('Pasajero','Ficticio',$1) returning id",[String(dni++)]);
  const {rows:[pax]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
-  values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip,group,contract,plan]);
- await accounts.confirm(pax.id,{planId:plan,version:configured.version,planVersion:configured.planVersion},'admin');
+  values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip,group,contract,planId]);
+ await accounts.confirm(pax.id,{planId,version:terms.version,planVersion:terms.planVersion},'admin');
  return pax.id;
 }
 const cobrar=(pax,monto)=>call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'transferencia',concepto:'Cobro ficticio',referencia:''});
@@ -177,6 +177,57 @@ test('lo devuelto tampoco cuenta como viaje pagado para los liberados',async()=>
  const antes=await pagados();
  await volver(pax,'80');// Pagó 100 en total, pero le quedan 30 de los 80 vigentes.
  assert.equal(await pagados(),antes);
+});
+
+test('el recargo cobrado antes de la baja no cuenta como pago del viaje, ni al irse ni al volver',async()=>{
+ const id=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio con recargo',2) returning id",[contract])).rows[0].id;
+ const actual=(await accounts.plans()).find(row=>row.id===id);
+ const conRecargo=await accounts.configure(id,{version:actual.version,planVersion:actual.planVersion,moneda:'ARS',total:'200',cuotas:[
+  {concepto:'Cuota ficticia 1',vencimiento:'2025-01-10',monto:'100',segundoVencimiento:'2025-01-16',recargoSegundo:'20'},
+  {concepto:'Cuota ficticia 2',vencimiento:'2030-03-10',monto:'100',segundoVencimiento:'2030-03-16',recargoSegundo:'20'}]},'admin');
+ const pax=await pasajero(id,conRecargo);
+ // De 60 cobrados fuera de término, 20 son recargo y 40 pagan el viaje. Los 15 del opcional van aparte.
+ const pago=await pagar(pax,'60');
+ ok(await imputar(pago,(await accounts.summary(pax)).cuotas[0].id,'60'),201);
+ const catalogo=(await pool.query("insert into opcionales_contrato(contrato_id,nombre,precio_centavos,actor_username) values($1,'Excursión ficticia',1500,'admin') returning id",[contract])).rows[0].id;
+ const opcional=randomUUID();
+ await pool.query(`insert into opcionales_pasajero(id,opcional_id,pasajero_id,nombre,precio_centavos,actor_username)
+  values($1,$2,$3,'Excursión ficticia',1500,'admin')`,[opcional,catalogo,pax]);
+ await require('../lib/contract-extras-account').collect(pax,{id:randomUUID(),opcionalId:opcional,fecha:delinquency.todayInCordoba(),monto:'15',moneda:'ARS',medio:'transferencia'},'admin');
+ const cuenta=async()=>{const r=await accounts.summary(pax);return [r.pagado_centavos,r.recargos_centavos,r.saldo_centavos,r.sin_imputar_centavos,r.devuelto_centavos];};
+ assert.deepEqual(await cuenta(),['4000','2000','16000','0',undefined]);
+
+ const baja=await darDeBaja(pax,{retencion:'30',devolucion:'10'});
+ ok(await entregar(baja,'10'));
+ const antes=(await historial(pax))[0];
+ assert.deepEqual([antes.liquidacion.cobrado_centavos,antes.baja.deuda_vencida_centavos],[4000,6000],'ni lo cobrado ni la deuda incluyen el recargo');
+ const previo=await contexto(pax);
+ assert.deepEqual([previo.pagado_centavos,previo.baja.devuelto_centavos],['3000','1000']);
+ const simulacion=ok(await simular(pax));
+ assert.deepEqual([simulacion.pagado_centavos,simulacion.saldo_centavos],['3000','27000'],'300 vigentes menos los 30 que quedan pagados');
+ await volver(pax);
+
+ // La misma cifra en la cuenta, la lista, el contrato, la carga por lote y las tareas pendientes.
+ const coincide=async(pagado,pendiente,devuelto)=>{
+  assert.deepEqual(await cuenta(),[pagado,'2000',pendiente,'0',devuelto]);
+  const [fila]=(await accounts.list()).filter(row=>row.pasajero_id===pax);
+  assert.deepEqual([fila.pagado_centavos,fila.saldo_centavos],[pagado,pendiente]);
+  const vigente=(await accounts.summary(pax)).cuenta;
+  assert.equal((await accounts.loadAccountBalances(pool,[vigente])).paidByAccount.get(vigente.id),pagado);
+  const {cuentas_detalle}=await attention.contractStatement(contract,{includeAccounts:true});
+  assert.ok(cuentas_detalle.some(row=>row.pagado===pagado&&row.pendiente===pendiente&&row.sin_imputar==='0'));
+  const pendientes=await attention.passengers(new URLSearchParams({pendiente:'imputacion',contrato:contract}));
+  assert.ok(!pendientes.rows.some(row=>row.id===pax));
+ };
+ await coincide('3000','27000','1000');
+
+ // Segunda baja y segunda vuelta: cada devolución se descuenta una sola vez.
+ const segunda=await darDeBaja(pax,{retencion:'25',devolucion:'5'});
+ ok(await entregar(segunda,'5'));
+ assert.equal(ok(await simular(pax)).pagado_centavos,'2500');
+ await volver(pax);
+ await coincide('2500','27500','1500');
+ assert.deepEqual((await historial(pax))[0],antes,'la primera baja queda igual');
 });
 
 test('si se devolvió todo, vuelve debiendo el precio vigente completo',async()=>{

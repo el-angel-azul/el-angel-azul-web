@@ -22,6 +22,7 @@ const adminUsers = require("./lib/admin-users");
 const adminAccess = require("./lib/admin-access");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentDateRule = require("./lib/payment-date-rule");
+const installmentSurcharge = require("./lib/installment-surcharge");
 const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
@@ -1524,7 +1525,7 @@ async function handleCashRegister(req, res, url) {
   if (req.method === "GET" && url.pathname === "/api/admin/caja/comprobantes") return json(res,200,{ok:true,comprobantes:await documents.paymentEvidence()});
   const proof = /^\/api\/admin\/caja\/comprobantes\/([^/]+)\/revisar$/.exec(url.pathname);
   if (req.method === "POST" && proof) return json(res,200,{ok:true,documento:await documents.reviewPaymentEvidence(proof[1],await readJsonBody(req,10000),session.user)});
-  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/devoluciones":cashRegister.refund,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
+  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/devoluciones":cashRegister.refund,"/api/admin/caja/cerrar":cashRegister.close,"/api/admin/caja/reabrir":cashRegister.reopen}[url.pathname];
   if (req.method !== "POST" || !action) return json(res, 405, {ok:false,error:"Método no permitido"});
   return json(res, 200, {ok:true,registro:await action(await readJsonBody(req, 10000),session.user)});
 }
@@ -1859,7 +1860,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,cuotas:await studentAccounts.simulateSecondDue(safeDecode(simulation[1]),url.searchParams.get("fecha"))});
     }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
-    if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
+    if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans(),recargo_centavos:(await installmentSurcharge.read()).importe_centavos});
     if ((plan || passenger?.[2]) && req.method === "POST" && session.role !== "admin") {
       return json(res,403,{ok:false,error:plan?"Solo Caja (con administración) y Total pueden configurar planes.":"Solo Caja (con administración) y Total pueden confirmar cuentas."});
     }
@@ -1944,6 +1945,7 @@ async function handleCommercial(req,res,url) {
 }
 
 const contractExtras=require('./lib/contract-extras');
+const extrasAccount=require('./lib/contract-extras-account');
 const studentBenefits=require('./lib/student-benefits');
 
 // El vendedor que viene de una oportunidad comercial es un usuario: se muestra su nombre.
@@ -2022,6 +2024,21 @@ async function handleAttention(req,res,url) {
     '/contratar':contractExtras.take,'/anular':contractExtras.annul}[action.toLowerCase()];
    const result=await save(contractId,await readJsonBody(req,5000),session.user);
    return json(res,result.creada?201:200,{ok:true,...result});
+  }
+ }
+ // Cuenta de opcionales del pasajero. Cobran Total, Caja con administración y el Administrador, que llegan con el rol
+ // admin; Administración arma la financiación y Atención solo mira.
+ const extrasAccountPath=/^\/pasajeros\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/financiar|\/cobrar)?$/i.exec(path);
+ if(extrasAccountPath) {
+  const [,passengerId,action='']=extrasAccountPath;
+  const allowed={puedeCobrar:session.role==='admin'&&session.perfil!=='administracion',puedeFinanciar:canAdminister(session)};
+  if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await extrasAccount.read(passengerId),...allowed});
+  if(req.method==='POST'&&action) {
+   const collecting=action.toLowerCase()==='/cobrar';
+   if(!allowed[collecting?'puedeCobrar':'puedeFinanciar'])return json(res,403,{ok:false,
+    error:collecting?'Los opcionales los cobra Caja.':'Tu cuenta no puede armar la financiación de un opcional.'});
+   const result=await (collecting?extrasAccount.collect:extrasAccount.finance)(passengerId,await readJsonBody(req,10000),session.user);
+   return json(res,result.creado?201:200,{ok:true,...result});
   }
  }
  const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);
@@ -2270,6 +2287,22 @@ async function handlePaymentDateRule(req,res,session) {
   }
 }
 
+async function handleSurcharge(req,res,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el recargo.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede configurar el recargo.'});
+  if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'El recargo requiere la base de datos habilitada.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  try {
+    if(req.method==='GET') return json(res,200,{ok:true,recargo:await installmentSurcharge.read()});
+    if(req.method==='POST') return json(res,200,{ok:true,recargo:await installmentSurcharge.configure(await readJsonBody(req,1000),session.user)});
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch(error) {
+    if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if(error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración del recargo.'});
+    throw error;
+  }
+}
+
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
@@ -2425,6 +2458,7 @@ function createAppServer({localBundleStorage}={}) {
       }
       if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones','/api/admin/importaciones/local/contratos','/api/admin/importaciones/local/numeraciones','/api/admin/importaciones/local/tutores','/api/admin/importaciones/local/estado-grupal','/api/admin/importaciones/local/caja-historica'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
       if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
+      if(url.pathname==='/api/admin/configuracion/recargo') return await handleSurcharge(req,res,attentionSession);
       if(url.pathname==='/api/admin/configuracion/regla-fecha-cobro') return await handlePaymentDateRule(req,res,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
