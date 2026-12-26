@@ -148,7 +148,7 @@ test('Administración decide liberados, bajas, refinanciaciones y observaciones 
 });
 
 test('Administración ve la cuenta de cada pasajero pero ningún total de plata: ni por contrato, ni de ingresos, egresos o caja',async()=>{
-  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','deuda_vencida_por_bajas','devoluciones_pendientes',
     'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
   const keys=(row,names)=>names.filter(name=>Object.hasOwn(row,name));
   // La cuenta y las cuotas de un pasajero: sí.
@@ -313,7 +313,7 @@ test('Total ve y puede todo, incluida la plata, y es el único que supervisa lo 
     perfil:'administracion'}),200,'Total modifica cuentas');
 });
 
-test('la ficha médica la ven e imprimen todos; la modifican Total y Caja, no Administración',async()=>{
+test('la ficha médica la ven, imprimen y modifican Administración, Caja y Total; Atención no',async()=>{
   const route='/api/admin/pasajeros/'+pax+'/ficha-medica';
   const negative={tiene:false,detalle:''};
   const record={revision:0,consentimiento:true,datos:{grupoSanguineo:'No sé',cobertura:{tipo:'sin_cobertura'},
@@ -326,7 +326,10 @@ test('la ficha médica la ven e imprimen todos; la modifican Total y Caja, no Ad
   const seen=await (await status(await get(route,administracion),200,'Administración ve')).json();
   assert.deepEqual(seen.ficha.datos.condiciones,['asma']);
   await status(await get(route+'.pdf',administracion),200,'Administración imprime');
-  await status(await put(administracion,{...record,revision:seen.ficha.revision}),403,'Administración no modifica');
+  await status(await put(administracion,{...record,revision:seen.ficha.revision}),200,'Administración modifica');
+  const {rows:[saved]}=await pool.query(`select count(*)::int as n from eventos_administrativos
+    where entidad='ficha_medica' and accion<>'consultar' and actor_username='agente1'`);
+  assert.ok(saved.n>0,'queda registrado quién la modificó');
   const {rows:[audit]}=await pool.query(`select count(*)::int as n from eventos_administrativos
     where entidad='ficha_medica' and accion='consultar' and actor_username='agente1'`);
   assert.ok(audit.n>0,'queda registrado quién consultó');
@@ -358,10 +361,11 @@ test('Registro de contratos: Administración, Caja y Total lo editan; los precio
   await status(await post(registro,administracion,row),201,'Administración agrega');
   await status(await post(registro,administracion,{...row,revision:1,observaciones:'Nota ficticia'}),200,'Administración edita');
 
+  await status(await post(registro,atencion,{...row,id:randomUUID()}),403,'Atención solo consulta');
   for(const [label,cookie,puedeEditarPrecios] of [['Administrador',admin,true],['Atención',atencion,false],
     ['Administración',administracion,false],['Caja',tesoreria,true],['Total',total,true]]) {
     const list=await (await status(await get(registro,cookie),200,label+' ve')).json();
-    assert.deepEqual([list.puedeEditar,list.puedeEditarPrecios],[true,puedeEditarPrecios],label);
+    assert.deepEqual([list.puedeEditar,list.puedeEditarPrecios],[label!=='Atención',puedeEditarPrecios],label);
     await status(await get(prices,cookie),200,label+' ve el historial');
     await status(await get(registro+'/exportacion',cookie),200,label+' exporta');
   }
@@ -371,7 +375,7 @@ test('Registro de contratos: Administración, Caja y Total lo editan; los precio
   const before=await saved();
   for(const [label,cookie] of [['Atención',atencion],['Administración',administracion]]) {
     const refused=await status(await post(prices,cookie,price),403,label+' no cambia precios');
-    assert.equal((await refused.json()).error,'Solo el Administrador puede cambiar precios.');
+    if(label!=='Atención') assert.equal((await refused.json()).error,'Solo el Administrador puede cambiar precios.');
   }
   assert.deepEqual(await saved(),before);
   await status(await post(prices,tesoreria,price),201,'Caja carga precios');
@@ -421,7 +425,9 @@ test('cada perfil se traduce al rol que cubre su tarea (tabla de permisos)',()=>
     ['administracion','POST','/api/admin/caja/pasajeros/'+ID+'/cobrar',{denied:true}],
     ['administracion','POST','/api/admin/pagos',{denied:true}],
     ['administracion','POST','/api/admin/finanzas/imputaciones',{denied:true}],
-    ['administracion','PUT','/api/admin/pasajeros/'+ID+'/ficha-medica',{denied:true}],
+    ['administracion','PUT','/api/admin/pasajeros/'+ID+'/ficha-medica',{role:'agencia'}],
+    ['atencion','PUT','/api/admin/pasajeros/'+ID+'/ficha-medica',{denied:true}],
+    ['atencion_turismo','PUT','/api/admin/pasajeros/'+ID+'/ficha-medica',{denied:true}],
     ['administracion','GET','/api/admin/pasajeros/'+ID+'/ficha-medica',{role:'agencia'}],
     ['administracion','GET','/api/admin/turismo/reservas',{role:'agencia'}],
     ['administracion','GET','/api/admin/comercial',{role:'admin'}],

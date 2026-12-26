@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-reincorporacion-admin-42',
-  EAA_AGENTE1_PASSWORD:'Prueba-reincorporacion-atencion-42',EAA_ATENCION_USERS:'agente1',
+  EAA_AGENTE1_PASSWORD:'Prueba-reincorporacion-administracion-42',
   EAA_AGENTE2_PASSWORD:'Prueba-reincorporacion-caja-42',EAA_CAJA_USERS:'agente2',
   EAA_AGENTE3_PASSWORD:'Prueba-reincorporacion-agencia-42'});
 const db=require('../lib/db');
@@ -40,9 +40,34 @@ test('la propuesta admite cantidad, segundo vencimiento y recargo a mano, y tope
   assert.throws(()=>reincorporation.proposeSchedule({saldo:30000n,hoy:'2027-02-10',viaje:null,segundoDia:15,recargoCentavos:100n}),/posterior/);
 });
 
-test('graban Administrador, Atención y los perfiles Total, Caja y Administración; los demás no',()=>{
-  for(const role of ['admin','atencion','atencion_turismo']) assert.equal(reincorporation.canRecord({role}),true,role);
-  for(const role of ['caja','agencia','vendedor','operaciones',undefined]) assert.equal(reincorporation.canRecord({role}),false,String(role));
+test('el mes de viaje sale del contrato enlazado aunque el registro no tenga año',async()=>{
+  const pool=await crearPoolLocal();
+  db.__test.setPool(pool);
+  try {
+    await seedStudentDemo(pool);
+    const {rows:[pax]}=await pool.query('select pasajero_id as id,contrato_id from cuentas_pasajeros_vigentes limit 1');
+    await pool.query("update viajes set fecha_salida=null,destino='Bariloche 2027'");
+    const registro={id:randomUUID(),contratoId:pax.contrato_id,anio:null,escaneado:false};
+    let revision=0;
+    const viaje=async(cambios,anioViaje)=>{
+      await pool.query('update viajes set anio=$1',[anioViaje]);
+      revision=(await registry.save({...registro,...cambios,revision},'admin')).registro.revision;
+      return (await reincorporation.read(pax.id,{role:'admin'})).contexto.viaje;
+    };
+    assert.equal(await viaje({mes:9,mesTexto:'septiembre u octubre'},2028),'2028-09-01');
+    assert.equal(await viaje({mes:9,mesTexto:'septiembre u octubre'},null),'2027-09-01','sin año en el viaje se lee del destino');
+    for(const [mesTexto,mes] of [['septiembre u octubre','09'],['SEP/OCT','09'],['SET-OCT','09'],['fines de Agosto','08']]) {
+      assert.equal(await viaje({mes:null,mesTexto},2027),`2027-${mes}-01`,mesTexto);
+    }
+    assert.equal(await viaje({mes:null,mesTexto:'a definir'},2027),null);
+    await pool.query("update viajes set destino='Bariloche'");
+    assert.equal(await viaje({mes:9,mesTexto:''},null),null,'sin año no se inventa la fecha');
+  } finally { await pool.close(); }
+});
+
+test('graban Administrador y los perfiles Total, Caja y Administración; Atención y los demás no',()=>{
+  assert.equal(reincorporation.canRecord({role:'admin'}),true);
+  for(const role of ['atencion','atencion_turismo','caja','agencia','vendedor','operaciones',undefined]) assert.equal(reincorporation.canRecord({role}),false,String(role));
   // Un perfil de puesto llega con el rol traducido y el propio en «perfil».
   for(const session of [{role:'admin',perfil:'total'},{role:'admin',perfil:'tesoreria'},{role:'atencion',perfil:'administracion'}]) {
     assert.equal(reincorporation.canRecord(session),true,session.perfil);
@@ -64,7 +89,9 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
     const base='http://127.0.0.1:'+server.address().port;
     const login=async(username,password)=>(await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username,password})})).headers.get('set-cookie').split(';')[0];
     const admin=await login('admin',process.env.EAA_ADMIN_PASSWORD);
-    const attention=await login('agente1',process.env.EAA_AGENTE1_PASSWORD);
+    // Administración hace el trámite; llega a esta pantalla con el rol interno de Atención.
+    await pool.query("update admin_usuarios set perfil_asignado='administracion' where username='agente1'");
+    const office=await login('agente1',process.env.EAA_AGENTE1_PASSWORD);
     const cashier=await login('agente2',process.env.EAA_AGENTE2_PASSWORD);
     const agency=await login('agente3',process.env.EAA_AGENTE3_PASSWORD);
     const path='/api/admin/atencion/pasajeros/'+id+'/reincorporaciones';
@@ -74,11 +101,11 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
     const json=async(response,status)=>{const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;};
 
     // Sin precio cargado se escribe a mano.
-    const empty=await json(await call(attention),200);
+    const empty=await json(await call(office),200);
     assert.equal(empty.puedeGrabar,true);
     assert.equal(empty.contexto.precio,null);
-    await json(await call(attention,'/simulacion'),400);
-    const manual=await json(await call(attention,'/simulacion?monto=1600000&cuotas=2'),200);
+    await json(await call(office,'/simulacion'),400);
+    const manual=await json(await call(office,'/simulacion?monto=1600000&cuotas=2'),200);
     assert.equal(manual.monto_origen,'manual');
     assert.equal(manual.saldo_centavos,'92500000');
 
@@ -86,7 +113,7 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
     await registry.save({id:registroId,revision:0,contratoId:contract,anio:2027,mes:9,escaneado:false},'admin');
     await registry.savePrices(registroId,{revision:0,tramos:[{desde:'2020-01-01',monto:'1600000'},{desde:'2099-01-01',monto:'9999999'}]},'admin');
 
-    assert.equal((await json(await call(attention),200)).contexto.viaje,'2027-09-15','la salida asignada manda sobre el mes del registro');
+    assert.equal((await json(await call(office),200)).contexto.viaje,'2027-09-15','la salida asignada manda sobre el mes del registro');
 
     // Caja y Agencia ni siquiera entran a Atención.
     for(const cookie of [cashier,agency]) {
@@ -95,7 +122,7 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
       assert.equal((await call(cookie,'',{id:randomUUID()})).status,403);
     }
 
-    const simulation=await json(await call(attention,'/simulacion?cuotas=4&segundoDia=25&recargo=100'),200);
+    const simulation=await json(await call(office,'/simulacion?cuotas=4&segundoDia=25&recargo=100'),200);
     assert.equal(simulation.monto_origen,'tramo');
     assert.equal(simulation.monto_vigente_centavos,'160000000','el tramo futuro todavía no rige y el monto a mano se ignora');
     assert.equal(simulation.pagado_centavos,'67500000');
@@ -106,20 +133,20 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
     const rows=simulation.cuotas.map(row=>({vencimiento:row.vencimiento,monto:String(Number(row.monto_centavos)/100),
       segundoVencimiento:row.segundo_vencimiento,recargoSegundo:String(Number(row.recargo_segundo_centavos)/100)}));
     const input={id:randomUUID(),motivo:'La familia vuelve a pagar',confirmada:true,huella:simulation.huella,cuotas:rows};
-    await json(await call(attention,'',{...input,motivo:' '}),400);
-    await json(await call(attention,'',{...input,confirmada:false}),400);
-    await json(await call(attention,'',{...input,huella:'otra'}),409);
-    await json(await call(attention,'',{...input,cuotas:[{...rows[0],monto:'1'},...rows.slice(1)]}),400);
-    await json(await call(attention,'',{...input,cuotas:[{...rows[0],vencimiento:'2020-01-15',segundoVencimiento:'',recargoSegundo:''},...rows.slice(1)]}),400);
-    await json(await call(attention,'',{...input,cuotas:[]}),400);
+    await json(await call(office,'',{...input,motivo:' '}),400);
+    await json(await call(office,'',{...input,confirmada:false}),400);
+    await json(await call(office,'',{...input,huella:'otra'}),409);
+    await json(await call(office,'',{...input,cuotas:[{...rows[0],monto:'1'},...rows.slice(1)]}),400);
+    await json(await call(office,'',{...input,cuotas:[{...rows[0],vencimiento:'2020-01-15',segundoVencimiento:'',recargoSegundo:''},...rows.slice(1)]}),400);
+    await json(await call(office,'',{...input,cuotas:[]}),400);
 
     const oldQuotas=(await pool.query('select * from cuotas_pasajeros where cuenta_id=$1 order by numero',[before.cuenta.id])).rows;
     const oldPayments=(await pool.query('select * from pagos_manuales where pasajero_id=$1 order by id',[id])).rows;
     const oldAllocations=(await pool.query('select * from imputaciones_pagos order by id')).rows;
 
-    const both=await Promise.all([call(attention,'',input),call(attention,'',input)]);
+    const both=await Promise.all([call(office,'',input),call(office,'',input)]);
     assert.deepEqual(both.map(response=>response.status).sort(),[200,201],await both[0].clone().text()+await both[1].clone().text());
-    await json(await call(attention,'',{...input,motivo:'Otro motivo distinto'}),409);
+    await json(await call(office,'',{...input,motivo:'Otro motivo distinto'}),409);
 
     const after=await accounts.summary(id);
     assert.equal(after.cuenta.revision_cuenta,2);
@@ -138,7 +165,7 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
 
     const receipt=await ledger.receipt(payment.id);
     await assert.rejects(ledger.annul(payment.id,{version:receipt._version,motivo:'Corrección ficticia'},'admin'),/reincorporación/);
-    const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-01',medio:'efectivo',monto:'50',concepto:'Cobro posterior ficticio'},'admin');
+    const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:after.cuotas[1].vencimiento.slice(0,8)+'10',medio:'efectivo',monto:'50',concepto:'Cobro posterior ficticio'},'admin');
     await assert.rejects(accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:oldQuotas[0].id,monto:'50'},'admin'),/cuota vigente/);
     assert.equal((await accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:after.cuotas[1].id,monto:'50'},'admin')).creada,true);
 

@@ -226,11 +226,11 @@ async function run(){
     assert.equal(csv.split('\r\n').filter(line=>line.includes('Movimiento de paginación ')).length,100);
     assert.ok(csv.includes(`"${transferId}";"Confirmado";"";"Pendiente de verificar"`));
     await cash.reconcile({pagoId:transferId,cuenta:'Banco ficticio',referencia:'EXTRACTO-FICTICIO-02',
-      moneda:'ARS',monto:'10',fechaAcreditacion:'2027-08-03'},'admin');
+      moneda:'ARS',monto:'10',fechaAcreditacion:'2026-08-03'},'admin');
     const reconciledDownload=attention.waitForEvent('download');
     await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
     const reconciledCsv=require('node:fs').readFileSync(await (await reconciledDownload).path(),'utf8');
-    assert.ok(reconciledCsv.includes(`"${transferId}";"Confirmado";"2027-08-03";"Acreditación verificada"`));
+    assert.ok(reconciledCsv.includes(`"${transferId}";"Confirmado";"2026-08-03";"Acreditación verificada"`));
     assert.doesNotMatch(reconciledCsv,/Banco ficticio|EXTRACTO-FICTICIO-02/);
     const payment=(await ledger.list()).find(row=>row.id===movementId);
     await ledger.annul(movementId,{motivo:'Anulación ficticia de conversión',version:payment._version},'admin');
@@ -240,7 +240,7 @@ async function run(){
     await attention.getByRole('button',{name:'Exportar cuenta individual en CSV'}).click();
     const annulledCsv=require('node:fs').readFileSync(await (await afterAnnul).path(),'utf8');
     assert.ok(annulledCsv.includes(`"${movementId}";"USD";"1,01";"ARS";"1000,500001";"1010,51";"0,00"`));
-    assert.ok(annulledCsv.includes(`"${transferId}";"Anulado";"2027-08-03";"Acreditada antes de la anulación"`));
+    assert.ok(annulledCsv.includes(`"${transferId}";"Anulado";"2026-08-03";"Acreditada antes de la anulación"`));
     const accounts=require('../../lib/student-accounts');
     const {rows:[bruno]}=await pool.query(`select p.id from pasajeros p
       join personas per on per.id=p.persona_id where p.contrato_id=$1 and per.nombre='Bruno'`,[contract.id]);
@@ -249,10 +249,12 @@ async function run(){
     const reviewBeforePayment=await (await adminRequest.get(historyUrl)).json();
     const brunoAccount=await accounts.summary(bruno.id);
     assert.equal(brunoAccount.mora.estado,'suspendido');
+    const [vencida]=brunoAccount.cuotas;
+    const monto=String(248000+(vencida.recargo_desde&&today>=vencida.recargo_desde?Number(vencida.recargo_restante_centavos)/100:0));
     const {pago:latePayment}=await ledger.create({id:randomUUID(),pasajeroId:bruno.id,fecha:today,
-      monto:'248000',medio:'efectivo',concepto:'Cuota vencida ficticia',cajaSesionId:sessionId},'admin');
-    await accounts.allocate({id:randomUUID(),pagoId:latePayment.id,cuotaId:brunoAccount.cuotas[0].id,
-      monto:'248000'},'admin');
+      monto,medio:'efectivo',concepto:'Cuota vencida ficticia',cajaSesionId:sessionId},'admin');
+    await accounts.allocate({id:randomUUID(),pagoId:latePayment.id,cuotaId:vencida.id,
+      monto},'admin');
     await attention.goto(path);
     await readOnly.getByText('Ver pasajeros fuera de plan por mora',{exact:true}).click();
     await suspended.getByText(/Rehabilitación pendiente de Caja/i).waitFor();
