@@ -10,8 +10,8 @@ integración. Los detalles de la reconciliación están en el
 
 ## Reapertura de Caja: ronda 2 (23/12/2026)
 
-- **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, PR en
-  borrador. Migración `0088` aditiva, sin aplicar en ninguna base real.
+- **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, ya
+  unida a esa rama. Migración `0088` aditiva, sin aplicar en ninguna base real.
 - **Qué hace:** `caja_reaperturas` guarda el cierre anterior completo, el motivo,
   el usuario y la hora. La base solo deja reabrir un turno cuyo cierre ya se
   conservó. Las correcciones previas a la reapertura quedan dentro del arqueo nuevo.
@@ -27,9 +27,9 @@ integración. Los detalles de la reconciliación están en el
 - **Rama:** `fran/integracion-ronda1` (worktree `integracion-ronda1`), salida de
   `origin/main` (`ab08250c`). Reintegra **#143** (`fran/ronda1-permisos`),
   **#140** (`fran/ronda1-plata`), **#141** (`fran/ronda1-pantallas`) y **#142**
-  (`fran/ronda1-contratos`). Sin migraciones nuevas; no se tocó `main`,
-  Supabase ni los otros worktrees. Quedan afuera `fran/opcionales-cobro` (`0087`)
-  y `fran/ronda2-reapertura` (`0088`), que siguen sin commitear en sus carpetas.
+  (`fran/ronda1-contratos`). No se tocó `main`, Supabase
+  ni los otros worktrees. Después se unió `fran/ronda2-reapertura` (#145, `0088`).
+  Queda afuera `fran/opcionales-cobro` (`0087`).
 - **Conflictos resueltos:** `attention.js` (conserva `readOnly` y suma
   `overdueNotice`), `app.js` (excluye a `agencia` y aplica `adminVeCobros()`),
   `admin-navigation.js` (`Reservas` sin `agencia` en `cobranzas`),
