@@ -5,7 +5,7 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_
  EAA_ADMIN_PASSWORD:'Prueba-volver-baja-admin-42',EAA_AGENTE1_PASSWORD:'Prueba-volver-baja-administracion-42',
  EAA_AGENTE2_PASSWORD:'Prueba-volver-baja-tesoreria-42',EAA_AGENTE3_PASSWORD:'Prueba-volver-baja-atencion-42'});
 const db=require('../lib/db'),accounts=require('../lib/student-accounts'),delinquency=require('../lib/student-delinquency');
-const attention=require('../lib/attention'),benefits=require('../lib/student-benefits');
+const attention=require('../lib/attention'),benefits=require('../lib/student-benefits'),surcharge=require('../lib/installment-surcharge');
 const {crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server');
 const postgres=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
 let pool,server,base,admin,plan,configured,trip,group,contract,caja,dni=47100000;
@@ -45,7 +45,8 @@ const ruta=pax=>'/api/admin/atencion/pasajeros/'+pax+'/reincorporaciones';
 const contexto=async pax=>ok(await call(ruta(pax))).contexto;
 const simular=(pax,monto='300',cookie)=>call(ruta(pax)+'/simulacion?cuotas=2&monto='+monto,undefined,cookie);
 const pedido=(simulacion,monto='300')=>({id:randomUUID(),motivo:'La familia decidió volver',confirmada:true,monto,huella:simulacion.huella,
- cuotas:simulacion.cuotas.map(q=>({vencimiento:q.vencimiento,monto:String(Number(q.monto_centavos)/100)}))});
+ cuotas:simulacion.cuotas.map(q=>({vencimiento:q.vencimiento,monto:String(Number(q.monto_centavos)/100),
+  ...(q.segundo_vencimiento?{segundoVencimiento:q.segundo_vencimiento,recargoSegundo:String(Number(q.recargo_segundo_centavos)/100)}:{})}))});
 async function volver(pax,monto='300') {
  const input=pedido(ok(await simular(pax,monto)),monto);
  return {input,...ok(await call(ruta(pax),input),201)};
@@ -228,6 +229,48 @@ test('el recargo cobrado antes de la baja no cuenta como pago del viaje, ni al i
  await volver(pax);
  await coincide('2500','27500','1500');
  assert.deepEqual((await historial(pax))[0],antes,'la primera baja queda igual');
+});
+
+test('suspensión, baja, vuelta y otro atraso: las cuotas viejas no suspenden ni suman recargo',async()=>{
+ const id=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio atrasado',2) returning id",[contract])).rows[0].id;
+ const actual=(await accounts.plans()).find(row=>row.id===id);
+ const atrasado=await accounts.configure(id,{version:actual.version,planVersion:actual.planVersion,moneda:'ARS',total:'200',cuotas:[
+  {concepto:'Cuota ficticia 1',vencimiento:'2025-01-10',monto:'100',segundoVencimiento:'2025-01-16',recargoSegundo:'20'},
+  {concepto:'Cuota ficticia 2',vencimiento:'2025-02-10',monto:'100',segundoVencimiento:'2025-02-16',recargoSegundo:'20'}]},'admin');
+ const {importe_centavos:recargoAnterior}=await surcharge.read();
+ await surcharge.configure({importe:'20'},'admin');
+ try {
+  for(const pagado of [null,'60']) {
+   const pax=await pasajero(id,atrasado);
+   if(pagado) ok(await imputar(await pagar(pax,pagado),(await accounts.summary(pax)).cuotas[0].id,pagado),201);
+   const suspendida=await accounts.summary(pax);
+   assert.equal(suspendida.mora.estado,'suspendido');
+   assert.ok(suspendida.cuotas.every(q=>q.recargo_incluido_centavos==='2000'));
+   await darDeBaja(pax);
+   await volver(pax);
+
+   const nuevas=(await accounts.summary(pax)).cuotas.filter(q=>q.estado!=='pagada');
+   const dieciseis=surcharge.startsOn(nuevas[0].vencimiento),quince=dieciseis.slice(0,8)+'15';
+   assert.equal(nuevas.length,2);
+   const cola=async(estado,today)=>(await attention.delinquencyQueue(new URLSearchParams({contrato:contract,estado}),{today})).rows.find(row=>row.id===pax);
+   // Hasta el 15 de su primera cuota nueva está al día, aunque antes de la baja haya debido dos.
+   for(const today of [delinquency.todayInCordoba(),quince]) {
+    const {mora,cuotas}=await accounts.summary(pax,today);
+    assert.deepEqual([mora.estado,mora.vencido_centavos,mora.proxima_suspension],['al_dia','0',dieciseis],today);
+    assert.ok(cuotas.every(q=>q.recargo_incluido_centavos==='0'),'sin recargo por lo anterior');
+    assert.equal(await cola('suspendido',today),undefined);
+   }
+   // Si se atrasa otra vez, cuenta solo la cuota nueva.
+   const {mora,cuotas}=await accounts.summary(pax,dieciseis);
+   assert.deepEqual([mora.estado,mora.ultimo_incumplimiento,mora.vencido_centavos],['suspendido',dieciseis,nuevas[0].monto_centavos]);
+   assert.deepEqual(mora.cuota_incumplimiento,{numero:nuevas[0].numero,vencimiento:nuevas[0].vencimiento});
+   assert.deepEqual(cuotas.filter(q=>q.recargo_incluido_centavos!=='0').map(q=>[q.numero,q.recargo_incluido_centavos]),[[nuevas[0].numero,'2000']]);
+   const fila=await cola('suspendido',dieciseis);
+   assert.deepEqual([fila.cuotas_vencidas,fila.vencido_centavos,fila.recargo_centavos],[1,nuevas[0].monto_centavos,'2000']);
+  }
+ } finally {
+  await surcharge.configure({importe:String(Number(recargoAnterior)/100)},'admin');
+ }
 });
 
 test('si se devolvió todo, vuelve debiendo el precio vigente completo',async()=>{
