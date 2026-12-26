@@ -1,5 +1,5 @@
-import {mountCashRegister,bindForeignAmount} from './cash-register.js?v=23';
-import {mountTourismCash} from './tourism-cash.js?v=30';
+import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261223-reapertura';
+import {mountTourismCash} from './tourism-cash.js?v=20261223-reapertura';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -89,7 +89,7 @@ function allocations(data) {
 }
 
 // canCollect=false: Administración mira la cuenta del pasajero, anula y rehabilita, pero no maneja la Caja ni cobra.
-export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate,canCollect=true}) {
+export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate,canCollect=true,canReopen=false}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=canCollect&&params.get('unidad')==='turismo';
   const q=params.get('q')||'',offset=Number(params.get('offset')||0);
@@ -144,7 +144,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     transferState:params.get('estado')||'',transferUnit:params.get('unidadTransferencia')||'',
     transferContract:params.get('contratoTransferencia')||'',receivedFrom:params.get('cobradoDesde')||'',
     receivedUntil:params.get('cobradoHasta')||'',returnPortfolio:params.get('volverCartera')||'',
-    onlyDifferences:params.get('diferencia')==='1'});
+    onlyDifferences:params.get('diferencia')==='1',canReopen});
   const id=params.get('id');
   if (id) {
     async function refreshAfterChange(message, savedForm) {
@@ -194,6 +194,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${!canCollect&&data.plan&&p.estado==='activo'?'<p class="at-notice">Los cobros los registra Caja.</p>':data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
         ${allocationHTML}
+        <div data-cash-extras></div>
         ${canRehabilitate&&data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
@@ -210,10 +211,18 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
             <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
             ${row.caja_cerrada?'<label><input type="checkbox" name="correccionSinDevolucion" required> Confirmo que fue un error de registro y no hubo devolución.</label>':''}`, {label:"Confirmar anulación", danger:true})}</form>`:''}
         </details>`).join('')||'<p>Este pasajero todavía no tiene cobros.</p>'}`;
+      // Los opcionales tienen su propio saldo y su propio cobro.
+      void import('./passenger-extras.js?v=20261223-1').then(({mountPassengerExtras})=>mountPassengerExtras(client.querySelector('[data-cash-extras]'),{
+        passengerId:id,request,money,esc:escape,onCollected:async (payment,form)=>{
+          latestReceipt=payment.id;
+          await (await cashReady)();
+          return refreshAfterChange('Cobro registrado.',form);
+        }
+      }));
       const collection=client.querySelector('[data-collect]');
       if (collection) {
         collection.querySelector('button[type="submit"]').disabled=!sessionId;
-        bindForeignAmount(collection,value=>value.trim().replace(',','.'));
+        bindForeignAmount(collection,amountInput);
         const fillOverdue=collection.querySelector('[data-collect-overdue]');
         if (fillOverdue) fillOverdue.onclick=()=>{
           const cents=overdue.padStart(3,'0');
@@ -224,9 +233,11 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         };
       }
       bind(collection,async values=>{
+        const monto=amountInput(values.monto),cotizacion=values.cotizacion?.trim().replace(',','.');
+        if (!window.ElAngelAzulPayments.confirmOverpayment({monto,moneda:values.moneda,cotizacion,saldoCentavos:data.saldo_centavos})) return;
         const result=await request(base+'/pasajeros/'+encodeURIComponent(id)+'/cobrar',{
-          ...values,cajaSesionId:sessionId,moneda:values.moneda.toUpperCase(),monto:values.monto.trim().replace(',','.'),
-          cotizacion:values.cotizacion?.trim().replace(',','.'),cotizacionConfirmada:values.cotizacionConfirmada==='on'
+          ...values,cajaSesionId:sessionId,moneda:values.moneda.toUpperCase(),monto,
+          cotizacion,cotizacionConfirmada:values.cotizacionConfirmada==='on'
         }).catch(async error=>{
           if (error.status===409) await (await cashReady)();
           throw error;
@@ -240,8 +251,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         const preview=allocation.querySelector('[data-allocation-preview]');
         const quota=data.cuotas.find(row=>row.id===allocation.elements.cuotaId.value);
         const credit=(data.creditos??data.pagos).find(row=>row.id===allocation.elements.pagoId.value);
-        const amount=allocation.elements.monto.value.trim();
-        const parsed=/^(\d{1,9})(?:[,.](\d{1,2}))?$/.exec(amount);
+        const parsed=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(amountInput(allocation.elements.monto.value));
         if(!parsed||!quota||!credit){
           preview.textContent='El importe se aplica a la cuota elegida.';
           return;
@@ -278,7 +288,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         };
       }
       bind(allocation,async values=>{
-        await request('/api/admin/finanzas/imputaciones',{...values,monto:values.monto.trim().replace(',','.')});
+        await request('/api/admin/finanzas/imputaciones',{...values,monto:amountInput(values.monto)});
         return refreshAfterChange('Cuota actualizada.',allocation);
       });
       const release=client.querySelector('[data-release]');
