@@ -1,4 +1,4 @@
-// La base oficial recibe 0088, 0087, 0089 y 0093 en ese orden: tiene que quedar igual que en orden numérico y conservar los datos.
+// La base oficial recibe 0088, 0087, 0089, 0090, 0091 y 0093 en ese orden: tiene que quedar igual que en orden numérico y conservar los datos.
 require('./helpers/sin-secretos');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -24,7 +24,7 @@ const ESQUEMA=[
   "select indexname,indexdef from pg_indexes where schemaname='public' order by 1"
 ];
 
-test('0088, 0087, 0089 y 0093 dejan el mismo esquema que el orden numérico y no cambian datos',async()=>{
+test('0088, 0087, 0089, 0090, 0091 y 0093 dejan el mismo esquema que el orden numérico y no cambian datos',async()=>{
   const {PGlite}=await import('@electric-sql/pglite');
   const base=await crearPoolLocal({hasta:86}),copias=[];
   try {
@@ -47,7 +47,7 @@ test('0088, 0087, 0089 y 0093 dejan el mismo esquema que el orden numérico y no
       assert.equal(libro.viaje,libro.libro,'los cobros existentes siguen contando completos para el viaje');
       return Promise.all(ESQUEMA.map(async query=>(await pg.query(query)).rows));
     };
-    assert.deepEqual(await aplicar(['0088','0087','0089','0093']),await aplicar(['0087','0088','0089','0093']));
+    assert.deepEqual(await aplicar(['0088','0087','0089','0090','0091','0093']),await aplicar(['0087','0088','0089','0090','0091','0093']));
 
     const sinOpcionales=new PGlite({loadDataDir:copia});
     copias.push(sinOpcionales);

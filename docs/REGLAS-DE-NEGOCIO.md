@@ -21,6 +21,23 @@
   determina el tipo de cambio presencialmente y Caja lo confirma; puede variar
   durante el día. El arqueo compara los montos de efectivo por moneda.
 - Bajas y refinanciaciones conservan pagos, documentos y condiciones previas.
+  Un pasajero con cuotas vencidas se puede dar de baja (dueño, 23/12/2026): la
+  deuda vencida, menos lo cobrado sin imputar, queda registrada y visible, y lo
+  pagado no cambia. Una baja autorizada se cancela con motivo mientras no se
+  haya concretado.
+  El recargo cobrado no cuenta: ni en esa deuda, ni en lo pagado, ni en lo que
+  se retiene o se devuelve.
+- Volver después de una baja (dueño, 26/12/2026). Se registra desde
+  Reincorporación, sobre el mismo pasajero y con la misma ficha.
+  - La deuda de la baja no se suma: vuelve al precio vigente de ese día menos lo
+    que pagó. Si no vuelve, esa deuda no se cobra; queda solo como registro.
+  - Cuenta todo lo pagado del viaje, también lo retenido en la baja. Lo ya
+    devuelto y el recargo cobrado no cuentan. Una devolución aprobada sin entregar se entrega primero.
+  - Se puede hasta el día anterior a la salida y con el contrato activo.
+  - Lo registran Total, Caja con administración y Administración.
+  - La baja, su deuda y su liquidación no se modifican: la reincorporación queda
+    vinculada con la baja que revierte. Una baja vigente no admite cobros; quien
+    volvió puede pagar y darse de baja otra vez.
   Los liberados y las liquidaciones dependen de las cláusulas confirmadas.
 
 ### Recargo por pago fuera de término (migración 0089, sin aplicar)
