@@ -23,6 +23,8 @@ integración. Los detalles de la reconciliación están en el
 - **Separación del viaje:** toda suma de la cuenta del viaje lee la vista
   `pagos_viaje`, no `pagos_manuales`. Una consulta nueva de saldo, cartera,
   liberados o refinanciación tiene que usar esa vista.
+- **Moneda:** solo pesos (decisión del dueño, 26/12/2026). El servidor rechaza
+  otra moneda y la base también. El viaje y Turismo conservan las suyas.
 - **Pendiente del dueño:** qué se devuelve ante una baja. Hoy se conserva lo
   pagado y se muestra «Devolución a definir».
 - **Pruebas:** `scripts/contract-extras-account.test.js`,
