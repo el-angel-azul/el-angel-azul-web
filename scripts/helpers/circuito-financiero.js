@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto');
 const { todayInCordoba } = require('../../lib/student-delinquency');
 const { pasarTurnosAlDiaAnterior } = require('./adulterar');
 
-async function exerciseFinance({ pool, origin, admin, attention, cashier, contractId, departureDate }) {
+async function exerciseFinance({ pool, origin, admin, office, attention, cashier, contractId, departureDate }) {
   const base = '/api/admin';
   const front = base + '/atencion';
   const cash = base + '/caja';
@@ -62,7 +62,7 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
 
   const refinance = front + '/pasajeros/' + overdue + '/refinanciaciones';
   const requestId = randomUUID();
-  await call(attention, refinance, { id: requestId, motivo: 'Refinanciación ficticia por mora' }, 201);
+  await call(office, refinance, { id: requestId, motivo: 'Refinanciación ficticia por mora' }, 201);
   const { oferta } = await call(admin, refinance);
   const plan = oferta.planes.find(row => row.nombre === '12 cuotas');
   const authorization = {
@@ -83,7 +83,7 @@ async function exerciseFinance({ pool, origin, admin, attention, cashier, contra
 
   const withdrawal = front + '/pasajeros/' + leaving + '/bajas';
   const withdrawalId = randomUUID();
-  await call(attention, withdrawal, { id: withdrawalId, canal: 'presencial', motivo: 'Baja ficticia del grupo' }, 201);
+  await call(office, withdrawal, { id: withdrawalId, canal: 'presencial', motivo: 'Baja ficticia del grupo' }, 201);
   const stage = withdrawal + '/' + withdrawalId;
   await call(admin, stage + '/decision', {
     estado: 'autorizada', nombreAutoriza: 'Dueño ficticio', decision: 'Autoriza la baja de prueba', decisionConfirmada: true
