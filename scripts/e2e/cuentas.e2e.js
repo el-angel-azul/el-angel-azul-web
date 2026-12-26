@@ -208,43 +208,14 @@ async function seed(context){
     assert.equal((await guest.request.get(path)).status(),403);
   } finally { await guest.close(); }
  });
- await caso('Mora permite revisar los feriados guardados en el calendario del contrato',async()=>{
-  const panel=widget.locator('[data-mora-config]');
-  await panel.evaluate(node=>node.open=true);
-  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
-  const rule=panel.locator('[data-mora-rule]');
-  await panel.getByText('Todavía no hay reglas de mora para este contrato.').waitFor();
-  await rule.locator('[name=vigenteDesde]').fill(`${testYear}-01-01`);
-  await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
-  await rule.locator('[name=calendarioHasta]').fill(`${testYear}-01-31`);
-  await rule.getByText(/El calendario termina antes del último vencimiento/).waitFor();
-  await rule.locator('[name=calendarioHasta]').fill(`${testYear}-02-10`);
-  await rule.locator('[data-mora-coverage]').waitFor({state:'hidden'});
-  await rule.locator('[name=feriados]').fill(`${testYear}-02-10\n${testYear}-01-11\n${testYear}-02-10`);
-  await rule.getByRole('button',{name:'Guardar regla de mora'}).click();
-  await panel.getByText('Feriados registrados (2)',{exact:true}).click();
-  assert.deepEqual(await panel.locator('[data-mora-rules] details li').allTextContents(),
-    [`${testYear}-01-11`,`${testYear}-02-10`]);
-  await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
-  const accounts=require('../../lib/student-accounts');
-  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
-  const current=await accounts.summary(passenger.id);
+ await caso('Ya no pide reglas de mora ni feriados por contrato',async()=>{
+  assert.equal(await widget.getByText(/Reglas de mora|Feriados|días hábiles/i).count(),0);
+  // Cobro anulado que después muestran los reportes de cartera.
   const ledger=require('../../lib/payments-ledger');
-  const {pago}=await ledger.create({
-    id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-02-01`,
-    monto:'60.01',medio:'transferencia',concepto:'Pago adelantado ficticio'
-  },'admin');
-  await accounts.allocate({id:require('node:crypto').randomUUID(),cuotaId:current.cuotas[1].id,
-    pagoId:pago.id,monto:'60.01'},'admin');
-  await panel.locator('[data-mora-contract]').selectOption('');
-  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
-  await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
-  assert.equal(await panel.getByText(/Falta cobertura para calcular el plazo de mora/).count(),0);
+  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
+  const {pago}=await ledger.create({id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-02-01`,
+    monto:'60.01',medio:'transferencia',concepto:'Pago adelantado ficticio'},'admin');
   await ledger.annul(pago.id,{version:pago._version,motivo:'Corrección ficticia del cobro adelantado'},'admin');
-  await panel.locator('[data-mora-contract]').selectOption('');
-  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
-  await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
-  await panel.evaluate(node=>node.open=false);
  });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
   await page.setViewportSize({width,height:960});await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const geometry=await widget.evaluate(node=>({pageOverflow:document.documentElement.scrollWidth>innerWidth+1,small:[...node.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).length,cut:[...node.querySelectorAll('input,select')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1);}).map(n=>n.name)}));assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));assert.equal(geometry.small,0,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await widget.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cuentas-'+width+'.png')});}

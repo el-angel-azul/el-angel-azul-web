@@ -19,9 +19,6 @@ async function seed(context){
  guardian=(await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;for(const id of pax.slice(0,2))await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)",[id,guardian]);
  const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:shift(-35),monto:'40',segundoVencimiento:shift(-20),recargoSegundo:'25'},{concepto:'Segunda cuota',vencimiento:shift(60),monto:'60.01'}]}})).json()).plan;
  assert.equal((await context.request.post(base+'/api/admin/finanzas/pasajeros/'+pax[0]+'/confirmar',{headers:{Origin:base},data:{planId:plan,version:saved.version,planVersion:saved.planVersion}})).status(),201);await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values(gen_random_uuid(),$1,'2026-11-27',1234,'transferencia','Cobro ficticio','admin')",[pax[0]]);
- await delinquency.configure(contract,{
-  vigenteDesde:shift(-40),calendarioHasta:shift(90),diasHabiles:10,feriados:[]
- },'admin');
  await pool.query("insert into solicitudes_refinanciacion(id,pasajero_id,motivo,registrada_por) values(gen_random_uuid(),$1,'Seguimiento interno ficticio','admin')",[pax[0]]);
  const ficha=require('../helpers/ficha-ficticia')({colegioId:school,planPagoId:plan});assert.equal((await context.request.post(base+'/api/public/fichas',{headers:{Origin:base},data:ficha})).status(),201);
 }
@@ -395,8 +392,12 @@ async function seed(context){
    fecha:'2026-11-27',monto:'1',medio:'efectivo',concepto:'Cobro en dólares ficticio',
    moneda:'USD',cotizacion:'1234.50',cotizacionConfirmada:true},'admin');
   await cash.close({sesionId:cashSession.id,contado:{ARS:'0',USD:'1'}},'admin');
-  const {mora}=await accounts.summary(pax[1]);
-  assert.equal(mora.estado,'cuotas_vencidas');
+  // El plazo de gracia depende del día del mes: la respuesta real se muestra como si faltaran días para el 16.
+  const mora={estado:'cuotas_vencidas',vencido_centavos:'12000',proxima_suspension:'2027-01-16'};
+  await client.route('**/api/portal/pasajeros/'+pax[1]+'/cuenta?incluir=pagos',async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,json:{...await response.json(),mora}});
+  });
   await client.goto(access);
   await client.locator('[data-portal-passenger]').selectOption(pax[1]);
   await client.getByText('Cotización: ARS 1.234,50 por USD',{exact:true}).waitFor();
@@ -404,6 +405,7 @@ async function seed(context){
   await notice.getByRole('heading',{name:'Tenés cuotas vencidas'}).waitFor();
   await notice.getByText(new RegExp('Suspensión prevista el '+mora.proxima_suspension.split('-').reverse().join('/'))).waitFor();
   assert.equal(await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).count(),0);
+  await client.getByText('Si una cuota sigue impaga el 16 de su mes, el viaje queda suspendido hasta que la pagues y Caja lo rehabilite.',{exact:true}).waitFor();
 
  });
  await caso('La cuenta de agencia no ve la gestión de accesos privados',async()=>{

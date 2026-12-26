@@ -1,5 +1,5 @@
-import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261225-precio-cuota';
-import {mountTourismCash} from './tourism-cash.js?v=20261225-precio-cuota';
+import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261226-suspension-16';
+import {mountTourismCash} from './tourism-cash.js?v=20261226-suspension-16';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -49,7 +49,7 @@ const inputAmount=cents=>{
   const digits=String(cents).padStart(3,'0');
   return digits.slice(0,-2)+','+digits.slice(-2);
 };
-const surchargeRule='El recargo corre desde el 16 del mes de la cuota y se cobra una sola vez por cuota. No baja el saldo del viaje.';
+const surchargeRule='El recargo corre desde el 16 del mes de la cuota y se cobra una sola vez por cuota. No baja el saldo del viaje. Si la cuota sigue impaga, ese mismo día se suspende el viaje.';
 
 // Un solo importe por cuota: el recargo ya está adentro si corresponde a esa fecha.
 const quotaAmount=(row,date,currency)=>{
@@ -263,9 +263,6 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         ${hasUnallocatedPayments&&!data.baja?`<p class="at-notice">Cobros sin imputar: <strong>${money(data.sin_imputar_centavos,data.moneda)}</strong>. Este importe ya está descontado del saldo general.</p>`:''}
         ${data.mora?.estado==='suspendido'? `<p class="at-notice"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(overdueTotal)}${overdueSurcharge>0n?`, incluye ${money(overdueSurcharge)} de recargo`:''}. ${hasUnallocatedPayments?'Revisá e imputá los cobros registrados antes de volver a cobrar.':'Registrá e imputá el pago de las cuotas vencidas antes de rehabilitar.'}</p>`:''}
         ${data.mora?.estado==='pendiente_rehabilitacion'? '<p class="at-notice">Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.</p>':''}
-        ${data.mora?.estado==='calendario_incompleto'? '<p class="at-notice">Falta cobertura de feriados para calcular la suspensión.</p>':''}
-        ${data.mora?.estado==='sin_regla'&&BigInt(data.mora.vencido_centavos||0)>0n
-          ?'<p class="at-notice">Hay cuotas vencidas. Falta configurar la regla de mora del contrato para calcular la suspensión.</p>':''}
         ${pendingInstallments(data,Boolean(allocationHTML))}
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${!canCollect&&data.plan&&p.estado==='activo'?'<p class="at-notice">Los cobros los registra Caja.</p>':data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(data,overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}

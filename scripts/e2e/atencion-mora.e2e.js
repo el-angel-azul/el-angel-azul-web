@@ -38,6 +38,15 @@ async function run(){
     });
     assert.equal(login.status(),200);
     assert.equal((await context.request.get(origin+'/api/admin/finanzas/cartera')).status(),403);
+    // La cola de próximas suspensiones se consulta en un día fijo del mes que viene, sin depender de hoy.
+    const attention=require('../../lib/attention');
+    const nextMonth=(months,day)=>{
+      const [year,month]=require('../../lib/student-delinquency').todayInCordoba().split('-').map(Number);
+      return new Date(Date.UTC(year,month-1+months,day)).toISOString().slice(0,10);
+    };
+    let queueDay=nextMonth(1,5);
+    const readQueue=attention.delinquencyQueue;
+    attention.delinquencyQueue=params=>readQueue(params,params.get('estado')==='proxima'?{today:queueDay}:undefined);
     const page=await context.newPage();
     page.setDefaultTimeout(8000);
     const errors=[];
@@ -91,24 +100,14 @@ async function run(){
     await page.getByText('No hay casos para revisar en esta página',{exact:true}).waitFor();
     await states.getByRole('link',{name:'Todos',exact:true}).click();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
-    const delinquency=require('../../lib/student-delinquency');
-    const todayForAlert=delinquency.todayInCordoba();
-    const dayAt=offset=>new Date(Date.parse(todayForAlert)+offset*86_400_000).toISOString().slice(0,10);
-    const policies=await delinquency.rules(contract.contrato_id);
-    const nextDue=Array.from({length:25},(_,index)=>dayAt(-index-1))
-      .find(day=>{
-        const threshold=delinquency.startsSuspension(day,policies[0],policies);
-        return threshold>todayForAlert&&threshold<=dayAt(3);
-      });
-    assert.ok(nextDue,'La cuota ficticia debe poder generar un aviso dentro de tres días');
+    queueDay=nextMonth(1,14);
     {
       const alertAccounts=require('../../lib/student-accounts');
-      const attention=require('../../lib/attention');
       const plan=(await alertAccounts.plans()).find(item=>item.contrato_id===contract.contrato_id&&item.cuotas===6);
       const updated=await alertAccounts.configure(plan.id,{
         version:plan.version,planVersion:plan.planVersion,total:plan.total_centavos,moneda:'ARS',
         cuotas:plan.cronograma.map((quota,index)=>({
-          concepto:quota.concepto,monto:quota.monto_centavos,vencimiento:index===0?nextDue:quota.vencimiento
+          concepto:quota.concepto,monto:quota.monto_centavos,vencimiento:nextMonth(1+index,15)
         }))
       },'admin');
       const fixture=require('../helpers/ficha-ficticia');
@@ -140,7 +139,9 @@ async function run(){
     await upcomingAlerts.getByRole('link',{name:'Ver suspensiones previstas en los próximos 3 días'}).click();
     await page.waitForURL(/vista=mora&estado=proxima/);
     await page.getByRole('row').filter({hasText:'Aviso ficticio'})
-      .getByText(/Suspensión prevista (mañana|en [23] días)/).waitFor();
+      .getByText('Suspensión prevista en 2 días',{exact:true}).waitFor();
+    await page.getByRole('row').filter({hasText:'Aviso ficticio'}).getByText('Cuota por vencer').waitFor();
+    await page.getByRole('row').filter({hasText:'Aviso ficticio'}).getByText('Todavía sin vencer',{exact:true}).waitFor();
     await page.goto(queueUrl);
     await page.reload();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
@@ -349,9 +350,7 @@ async function run(){
     assert.match(csv,/"Pago ficticio de cuota vencida";[^\r\n]*"Anulado";[^\r\n]*"Anulación de pago ficticio";"admin"/);
     const familyPayments=await ledger.passengerHistory(pool,id);
     assert.ok(familyPayments.every(row=>!Object.hasOwn(row,'motivo_anulacion')&&!Object.hasOwn(row,'anulado_por')));
-    await pool.query('delete from reglas_mora_contrato');
-    await page.reload();
-    await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();
+    await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
     assert.match(await notice.innerText(),/268[.\s]000/);
     await page.getByRole('link',{name:'Datos y tutor'}).click();
     const profile=page.locator('.at-section').filter({has:page.getByRole('heading',{name:'Pertenencia del pasajero'})});

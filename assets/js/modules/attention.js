@@ -17,14 +17,14 @@
   const date=v=>v?new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',...(String(v).includes('T')?{timeStyle:'short',hourCycle:'h23'}:{})}).format(new Date(String(v).length===10?v+'T12:00:00Z':v)):'Sin datos';
   // Un importe que el perfil no recibe no se muestra: como cero parecería un dato.
   const knownAmounts=rows=>rows.filter(([,value])=>value!==undefined).map(([name,value])=>[name,money(value)]);
-  // Cuotas del plan que nacerían vencidas. Lo pagado se acredita desde la primera.
+  // Cuotas del plan que nacerían vencidas: pasó su fecha o ya es 16 de su mes. Lo pagado se acredita desde la primera.
   const overdueNotice=(rows,paid=0,currency='ARS')=>{
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
     let credit=BigInt(paid),count=0,debt=0n;
     for(const row of rows||[]) {
       const amount=BigInt(row.monto_centavos),applied=credit<amount?credit:amount;
       credit-=applied;
-      if(row.vencimiento<today&&applied<amount) { count++; debt+=amount-applied; }
+      if((row.vencimiento<today||row.vencimiento.slice(0,8)+'16'<=today)&&applied<amount) { count++; debt+=amount-applied; }
     }
     return count?`<p class="at-notice" data-at-overdue role="status">Atención: ${count} de las ${rows.length} cuotas de este plan ya ${count===1?'venció':'vencieron'} y suman ${money(debt,currency)} sin pagar. El pasajero empieza con esa deuda y puede quedar suspendido por mora. Si no corresponde, usá un plan con fechas nuevas.</p>`:'';
   };
@@ -83,12 +83,7 @@
     if (!overdue.length) return '';
     const total=overdue.reduce((sum,q)=>sum+BigInt(q.a_pagar_centavos),0n);
     const surcharge=total-overdue.reduce((sum,q)=>sum+BigInt(q.pendiente_centavos),0n);
-    const messages={
-      suspendido:'Viaje suspendido por mora.',
-      calendario_incompleto:'Falta cobertura de feriados para calcular la suspensión.',
-      sin_regla:'Falta una regla de mora aplicable a las cuotas vencidas.'
-    };
-    const message=messages[mora?.estado];
+    const message=mora?.estado==='suspendido'?'Viaje suspendido por mora.':'';
     const next=mora?.proxima_suspension;
     return `<p class="at-notice">${message?`<strong>${message}</strong> `:''}Saldo de cuotas vencidas: <strong>${money(total,account.cuenta.moneda)}</strong>${surcharge>0n?`, incluye ${money(surcharge,account.cuenta.moneda)} de recargo`:''}.
       ${next?`Suspensión prevista el ${date(next)} si la cuota sigue impaga.`:''}</p>${suspension}`;
@@ -283,7 +278,7 @@
         const query = new URLSearchParams({q:params.get('q')||'',offset:params.get('offset')||'0',contrato:contract,estado:params.get('estado')||''});
         const data = await request(API+'/mora?'+query);
         const states = {suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Rehabilitación pendiente de Caja',
-          cuotas_vencidas:'Cuotas vencidas',sin_regla:'Vencida · sin regla de mora',calendario_incompleto:'Vencida · falta calendario'};
+          cuotas_vencidas:'Cuotas vencidas',al_dia:'Cuota por vencer'};
         const rows = data.rows.map(row=>{
           const days=(Date.parse(row.proxima_suspension)-Date.parse(data.hoy))/86400000;
           return `<tr><td><strong>${esc(row.apellido)}, ${esc(row.nombre)}</strong>
@@ -292,14 +287,14 @@
             ${days>=1&&days<=3?`<small><strong>${days===1?'Suspensión prevista mañana':`Suspensión prevista en ${days} días`}</strong></small>`:''}
             ${row.proxima_suspension?`<small>Suspensión prevista el ${date(row.proxima_suspension)} si la cuota sigue impaga</small>`:''}
             ${row.ultimo_incumplimiento?`<small>Último incumplimiento el ${date(row.ultimo_incumplimiento)}</small>`:''}</td>
-          <td>${money(row.a_pagar_centavos,row.moneda)}${Number(row.recargo_centavos)>0?`<small>Incluye ${money(row.recargo_centavos,row.moneda)} de recargo</small>`:''}<small>${row.cuotas_vencidas===0?'Cuotas vencidas saldadas':row.cuotas_vencidas+' '+(row.cuotas_vencidas===1?'cuota':'cuotas')}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos,row.moneda)} sin imputar`:''}</small>
+          <td>${money(row.a_pagar_centavos,row.moneda)}${Number(row.recargo_centavos)>0?`<small>Incluye ${money(row.recargo_centavos,row.moneda)} de recargo</small>`:''}<small>${row.cuotas_vencidas===0?'Cuotas vencidas saldadas':row.estado_mora==='al_dia'?'Todavía sin vencer':row.cuotas_vencidas+' '+(row.cuotas_vencidas===1?'cuota':'cuotas')}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos,row.moneda)} sin imputar`:''}</small>
             ${row.cuota_vencida_mas_antigua?`<small>Cuota más antigua · Primer vencimiento: ${date(row.cuota_vencida_mas_antigua.primero)}</small>
               ${row.cuota_vencida_mas_antigua.segundo?`<small>Segundo vencimiento pactado: ${date(row.cuota_vencida_mas_antigua.segundo)} · ${money(row.cuota_vencida_mas_antigua.segundo_importe_centavos,row.moneda)}</small>`:''}`:''}</td>
           <td>${row.ultimo_seguimiento?date(row.ultimo_seguimiento):'Sin notas presenciales'}</td>
           <td><a href="${link('pasajeros',{id:row.id,seccion:'cuenta'})}">Ver cuenta</a>
             <small><a href="${link('pasajeros',{id:row.id,seccion:'seguimiento'})}">Ver o anotar seguimiento</a></small></td></tr>`;
         });
-        if(!show(`<div class="at-page-head"><div><h1>Seguimiento de mora</h1><p>Consultá cuotas vencidas y casos pendientes de rehabilitación por Caja.</p></div></div>
+        if(!show(`<div class="at-page-head"><div><h1>Seguimiento de mora</h1><p>Consultá cuotas vencidas y casos pendientes de rehabilitación por Caja. Si una cuota sigue impaga el 16 de su mes, el viaje queda suspendido.</p></div></div>
           ${contract?`<p class="at-notice">Contrato seleccionado${data.rows[0]?.codigo_contrato?' · '+esc(data.rows[0].codigo_contrato):''}. <a href="${link('mora',{q:query.get('q'),estado:query.get('estado')})}">Ver todos los contratos</a></p>`:''}
           <form class="at-search"><label>Buscar por pasajero, colegio o contrato<input type="search" name="q" maxlength="100" value="${esc(params.get('q'))}"></label>
             <button type="submit" class="at-button admin-filter-button">Buscar</button></form>
@@ -307,7 +302,7 @@
             ['suspendido','Suspendidos'],['pendiente_rehabilitacion','Rehabilitación pendiente']].map(([value,title])=>
             `<a href="${link('mora',{q:query.get('q'),estado:value,...(contract?{contrato:contract}:{})})}"
               ${query.get('estado')===value?'aria-current="page"':''}>${title}</a>`).join('')}</nav>
-          ${rows.length?table(['Pasajero','Estado','Saldo de cuotas vencidas','Última nota','Acciones'],rows):'<div class="at-empty"><h2>No hay casos para revisar en esta página</h2></div>'}
+          ${rows.length?table(['Pasajero','Estado',query.get('estado')==='proxima'?'Saldo de las cuotas':'Saldo de cuotas vencidas','Última nota','Acciones'],rows):'<div class="at-empty"><h2>No hay casos para revisar en esta página</h2></div>'}
           ${pager(params,data.next,20)}`))return;
         content.querySelector('form').onsubmit=event=>{
           event.preventDefault();
@@ -564,7 +559,7 @@
             <form class="at-search"><label>Buscar por código, colegio o viaje<input type="search" name="q" maxlength="100" value="${esc(filters.get('q'))}"></label>
               <label>Estado<select name="estado">${options({'':'Todos',...states},filters.get('estado'))}</select></label>
               <label>Vendedor<select name="vendedor">${options(sellers,filters.get('vendedor'))}</select></label>
-              <label>Configuración<select name="pendiente">${options({'':'Todas',numeracion:'Sin numeración individual',mora:'Sin cobertura de mora para hoy',liberados:'Control de liberados pendiente'},filters.get('pendiente'))}</select></label>
+              <label>Configuración<select name="pendiente">${options({'':'Todas',numeracion:'Sin numeración individual',liberados:'Control de liberados pendiente'},filters.get('pendiente'))}</select></label>
               <button type="submit" class="at-button admin-filter-button">Filtrar</button></form>
             ${rows.length?table(['Contrato','Colegio','Viaje','Vendedor','Pasajeros','Estado de cuenta'],rows):'<p>No hay contratos con estos filtros.</p>'}
             ${pager(params,data.next)}</section>`)) return;
@@ -669,6 +664,7 @@
             ['Fecha de rehabilitación','Incumplimiento cubierto hasta','Cuota de origen','Usuario','Motivo'],
             data.rehabilitaciones.map(row=>`<tr><td>${date(row.creada_en)}</td><td>${date(row.hasta_incumplimiento)}</td><td>${row.cuota_incumplimiento_numero ? `Cuota ${esc(row.cuota_incumplimiento_numero)} · ${date(row.cuota_incumplimiento_vencimiento)}` : 'Sin registro'}</td><td>${esc(row.actor)}</td><td>${esc(row.motivo)}</td></tr>`))}</details>`
           : '';
+        // «Sin regla» y «Calendario incompleto» ya no se generan: quedan para leer el historial guardado.
         const observedLabels={al_dia:'Al día',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
           cuotas_vencidas:'Cuotas vencidas',suspendido:'Suspendido',pendiente_rehabilitacion:'Rehabilitación pendiente',
           sin_cuenta:'Sin cuenta',no_activo:'Pasajero inactivo'};

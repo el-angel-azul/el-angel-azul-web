@@ -12,7 +12,7 @@
     catch (_) { throw Error('No recibimos la confirmación del servidor. Conservamos los datos: revisá la conexión y volvé a intentar.'); }
     const payload=await response.json();if(!response.ok || !payload.ok){const error=Error(payload.error || 'No pudimos consultar la cuenta. Volvé a intentar.');error.status=response.status;throw error;}return payload;
   }
-  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false,openMoraRules=false,canRehabilitate=false,canManageAccounts=false}={}){
+  async function mount(root,{initialPassenger='',onSessionLost=()=>{},canConfigureMora=false,canRehabilitate=false,canManageAccounts=false}={}){
     if(!root)return;
     let plans=[],passengers=[],ticket=0,recargoGeneral='0';
     const notice=(node,error)=>{node.textContent=error.message||error;node.setAttribute('role',error instanceof Error?'alert':'status');node.classList.toggle('admin-form-error',error instanceof Error);if(error.status===401)onSessionLost();};
@@ -21,16 +21,11 @@
       const [p,pax]=await Promise.all([request('/api/admin/finanzas/planes'),request('/api/google-sheets?sheet=PASAJEROS')]);
       if(!root.isConnected)return;
       plans=p.planes;passengers=pax.rows;recargoGeneral=p.recargo_centavos||'0';
-    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora,openMoraRules,canRehabilitate});return;}
+    }catch(error){if(!root.isConnected)return;root.innerHTML='<h2>Planes, cuotas y saldos</h2><p data-account-error class="admin-form-error"></p><button type="button" data-account-retry>Volver a consultar cuentas</button>';notice(root.querySelector('[data-account-error]'),error);root.querySelector('[data-account-retry]').onclick=()=>mount(root,{initialPassenger,onSessionLost,canConfigureMora,canRehabilitate});return;}
     if(initialPassenger)memory.passengerId=initialPassenger;
-    const contracts = [...new Map(plans.map(plan=>[plan.contrato_id,plan.codigo_contrato])).entries()];
     root.innerHTML=`<h2>Planes, cuotas y saldos</h2><p>Configurá las condiciones acordadas y confirmá la cuenta de cada pasajero. Los cobros sin imputar reducen el saldo general; cada cuota se cancela al asignarle un pago.</p>
       ${canManageAccounts ? `<details class="admin-account-plans"><summary>Configurar importes y vencimientos de un plan</summary><p>Editar un plan cambia futuras cuentas. Las cuentas ya confirmadas conservan sus condiciones.</p>
       <label>Plan de pago<select data-account-plan><option value="">Elegí un plan</option>${plans.map(plan=>`<option value="${escape(plan.id)}">${escape(plan.nombre)} · Contrato ${escape(plan.codigo_contrato || 'sin código')}${plan.activo?'':' · Inactivo'}</option>`).join('')}</select></label><div data-account-plan-form></div></details>` : ''}
-      ${canConfigureMora ? `<details data-mora-config${openMoraRules ? ' open' : ''}><summary>Reglas de mora por contrato</summary>
-        <label>Contrato de la regla<select data-mora-contract><option value="">Elegí un contrato</option>
-        ${contracts.map(([id,code])=>`<option value="${escape(id)}">${escape(code||id)}</option>`).join('')}</select></label>
-        <div data-mora-rules></div></details>` : ''}
       <div class="admin-account-passenger"><h3>Cuenta del pasajero</h3><label>Pasajero<select data-account-passenger><option value="">Elegí un pasajero</option>${passengers.map(pax=>`<option value="${escape(pax.id)}">${escape([pax.apellido,pax.nombre].filter(Boolean).join(', '))} · DNI ${escape(pax.dni)}</option>`).join('')}</select></label><div data-account-result aria-live="polite"></div></div>`;
     const select=root.querySelector('[data-account-plan]');const editor=root.querySelector('[data-account-plan-form]');
     function renderPlan(){
@@ -123,72 +118,6 @@
       editor.querySelector('[data-account-plan-reload]').onclick=async()=>{if(!confirm('Se descartarán los cambios de este formulario. ¿Volver a consultar las condiciones guardadas?'))return;try{plans=(await request('/api/admin/finanzas/planes')).planes;memory.drafts.delete(plan.id);renderPlan();}catch(error){notice(message,error);}};
     }
     if(select){select.value=memory.planId;select.onchange=renderPlan;renderPlan();}
-    const contractSelect = root.querySelector('[data-mora-contract]');
-    if (contractSelect) {
-      const panel = root.querySelector('[data-mora-rules]');
-      let ruleRequest = 0;
-      const showRules = async () => {
-        const contractId = contractSelect.value;
-        const current = ++ruleRequest;
-        if (!contractId) { panel.replaceChildren(); return; }
-        const path = '/api/admin/finanzas/mora/contratos/'+encodeURIComponent(contractId);
-        panel.innerHTML = '<p role="status">Consultando reglas de mora…</p>';
-        try {
-          const {reglas,ultimo_vencimiento:ultimoVencimiento,ultimo_vencimiento_pendiente:ultimoPendiente,proximo_vencimiento_sin_cobertura:sinCobertura,vencido_mas_antiguo_sin_cobertura:vencidoSinCobertura} = await request(path);
-          if (!panel.isConnected || current!==ruleRequest) return;
-          panel.innerHTML = `${reglas.length?`<ul>${reglas.map(row=>`<li>
-            Desde ${escape(row.vigente_desde)} · ${row.dias_habiles} días hábiles · calendario hasta ${escape(row.calendario_hasta)}
-            ${row.feriados?.length?`<details><summary>Feriados registrados (${row.feriados.length})</summary>
-            <ul>${row.feriados.map(holiday=>`<li>${escape(holiday)}</li>`).join('')}</ul></details>`:
-              '<span> · Sin feriados registrados</span>'}</li>`).join('')}</ul>`:'<p>Todavía no hay reglas de mora para este contrato.</p>'}
-            ${vencidoSinCobertura?`<p role="status">La cuota vencida del ${escape(vencidoSinCobertura)} todavía no tiene cobertura para calcular su plazo de mora.</p>`:''}
-            ${sinCobertura?`<p role="status">Falta cobertura para calcular el plazo de mora de la cuota del ${escape(sinCobertura)}.</p>`:''}
-            <form data-mora-rule class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
-              <label>Vigencia desde<input type="date" name="vigenteDesde" required></label>
-              <label>Calendario verificado hasta<input type="date" name="calendarioHasta" required></label>
-              <label>Días hábiles después del primer vencimiento<input type="number" name="diasHabiles" value="10" min="1" max="60" required></label>
-              <label class="admin-payment-wide">Feriados (una fecha AAAA-MM-DD por línea)<textarea name="feriados" rows="3"></textarea></label>
-              ${ultimoVencimiento?`<p class="admin-payment-wide">Último vencimiento de las cuentas activas: ${escape(ultimoVencimiento)}.</p>
-                <p class="admin-payment-wide" data-mora-coverage role="status" hidden></p>`:''}
-              <p class="admin-payment-wide">La regla aplica a cuotas cuyo primer vencimiento esté dentro de esta vigencia. Revisá los feriados antes de guardar.</p>
-              <button type="submit" class="admin-pasajeros-primary">Guardar regla de mora</button>
-            </fieldset><p data-mora-message role="status"></p></form>`;
-          const form = panel.querySelector('form');
-          const coverage=panel.querySelector('[data-mora-coverage]');
-          if (coverage) {
-            const calendarEnd=form.elements.calendarioHasta;
-            calendarEnd.oninput=()=>{
-              const shortCalendar=calendarEnd.value && ultimoPendiente && calendarEnd.value<ultimoPendiente;
-              coverage.hidden=!shortCalendar;
-              coverage.textContent=shortCalendar
-                ?'El calendario termina antes del último vencimiento confirmado. Cargá el tramo siguiente cuando tengas los feriados verificados.'
-                :'';
-            };
-          }
-          form.onsubmit = async event => {
-            event.preventDefault();
-            const fieldset = form.querySelector('fieldset');
-            if (fieldset.disabled) return;
-            const fields = Object.fromEntries(new FormData(form));
-            fields.diasHabiles = Number(fields.diasHabiles);
-            fields.feriados = fields.feriados.split(/\r?\n/).map(day=>day.trim()).filter(Boolean);
-            fieldset.disabled = true;
-            try {
-              await request(path,fields);
-              if (!panel.isConnected || current!==ruleRequest) return;
-              await showRules();
-              if (contractSelect.value===contractId) notice(panel.querySelector('[data-mora-message]'),'Regla de mora guardada.');
-              await renderAccount();
-            } catch (error) {
-              if (form.isConnected) notice(form.querySelector('[data-mora-message]'),error);
-            } finally { fieldset.disabled = false; }
-          };
-        } catch (error) {
-          if (panel.isConnected && current===ruleRequest) notice(panel.querySelector('p'),error);
-        }
-      };
-      contractSelect.onchange = showRules;
-    }
     const passengerSelect=root.querySelector('[data-account-passenger]');const result=root.querySelector('[data-account-result]');
     async function renderAccount(){
       const id=passengerSelect.value;memory.passengerId=id;const current=++ticket;
@@ -211,7 +140,6 @@
         const overdueSurcharge=overdueTotal-overdue.reduce((sum,row)=>sum+BigInt(row.pendiente_centavos),0n);
         result.innerHTML=`${data.baja?`<p role="status">Cuenta cerrada por baja. Saldo dado de baja: ${money(data.baja.saldo_cancelado_centavos)}. ${data.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(data.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(data.baja.devolucion_pendiente_centavos)}.</p>`:''}<dl class="admin-account-totals"><div><dt>Precio confirmado</dt><dd>${escape(money(data.cuenta.total_centavos))}</dd></div><div><dt>Cobros confirmados</dt><dd>${escape(money(data.pagado_centavos))}</dd></div><div><dt>Saldo pendiente</dt><dd data-account-balance>${escape(money(data.saldo_centavos))}</dd></div>${Number(data.saldo_favor_centavos)>0?`<div><dt>Saldo a favor</dt><dd>${escape(money(data.saldo_favor_centavos))}</dd></div>`:''}<div><dt>Cobros sin imputar</dt><dd>${escape(money(data.sin_imputar_centavos))}</dd></div>${Number(data.recargos_centavos)>0?`<div><dt>Recargos cobrados, aparte del viaje</dt><dd>${escape(money(data.recargos_centavos))}</dd></div>`:''}</dl>
           ${data.mora?.estado === 'suspendido' ? `<p role="status"><strong>Viaje suspendido por mora.</strong> Cuotas vencidas: ${money(overdueTotal)}${overdueSurcharge>0n?`, incluye ${money(overdueSurcharge)} de recargo`:''}.</p>` : ''}
-          ${data.mora?.estado === 'calendario_incompleto' ? '<p>Falta cobertura de feriados para calcular la suspensión.</p>' : ''}
           ${data.mora?.estado === 'pendiente_rehabilitacion' ? (canRehabilitate ? `<form data-mora-rehabilitate class="admin-pasajeros-form">
             <p>Las cuotas vencidas están pagadas. Caja debe rehabilitar el viaje.</p>
             <fieldset><label>Motivo de rehabilitación<input name="motivo" required minlength="3" maxlength="500"></label>

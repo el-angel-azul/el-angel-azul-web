@@ -19,7 +19,6 @@ export const permissionActions = [
   {id:'configurar-plan',label:'Configurar precio y condiciones de un plan',method:'POST',path:'/api/admin/finanzas/planes/:id',profiles:['admin','total','tesoreria'],status:404},
   {id:'confirmar-cuenta',label:'Confirmar la cuenta de un pasajero',method:'POST',path:'/api/admin/finanzas/pasajeros/:id/confirmar',profiles:['admin','total','tesoreria'],status:404},
   {id:'imputar',label:'Imputar un pago a cuotas',method:'POST',path:'/api/admin/finanzas/imputaciones',profiles:['admin','caja','total','tesoreria'],status:400},
-  {id:'configurar-mora',label:'Configurar la regla de mora de un contrato',method:'POST',path:'/api/admin/finanzas/mora/contratos/:id',profiles:['admin','total'],status:400},
   {id:'configurar-fecha-cobro',label:'Configurar la fecha permitida de los cobros',method:'POST',path:'/api/admin/configuracion/regla-fecha-cobro',profiles:['admin','total'],status:400},
   {id:'configurar-recargo',label:'Configurar el valor general del recargo',method:'POST',path:'/api/admin/configuracion/recargo',profiles:['admin','total'],status:400},
   {id:'inscripcion-presencial',label:'Registrar una inscripción presencial',method:'POST',path:'/api/public/fichas',body:{modalidad:'presencial'},profiles:['admin','total','tesoreria','administracion'],status:400},

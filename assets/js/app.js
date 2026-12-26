@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261217-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20261225-precio-cuota"]
+          ["script", "assets/js/modules/attention.js?v=20261226-suspension-16"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -3086,7 +3086,7 @@
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
-              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a>${view==="reglas"?'<a href="#/admin/pagos?vista=reglas-mora">Abrir reglas de mora por contrato</a>':""}</article>
+              <article><small>Suspensión por cuota impaga</small><strong data-suspension-rule>Desde el 16 del mes de la cuota</strong><p>Vale para todos los contratos. El 15 inclusive está en término.</p></article>
             </div>
           </section>
           ${view==="reglas"?'<section class="admin-turismo-panel admin-settings-data" data-payment-date-rule aria-live="polite"></section><section class="admin-turismo-panel admin-settings-data" data-installment-surcharge aria-live="polite"></section>':""}
@@ -3108,7 +3108,7 @@
         const system=document.querySelector("[data-admin-system]");
         const counts=document.querySelector("[data-system-counts]");
         const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
-          numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-system-field="calendario-mora"]',
+          numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-suspension-rule]',
           integraciones:'[data-system-field="correo"]', automatizaciones:'[data-system-field="observaciones-mora"]',
           'medios-pago':'[data-system-payment-means]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
@@ -3122,7 +3122,7 @@
         const dateRule=document.querySelector("[data-payment-date-rule]");
         if (dateRule) void import("./modules/payment-date-rule.js?v=20261208-fecha-cobro").then(module=>module.mountPaymentDateRule(dateRule));
         const surchargeRoot=document.querySelector("[data-installment-surcharge]");
-        if (surchargeRoot) void import("./modules/installment-surcharge.js?v=20261225-precio-cuota").then(module=>module.mountInstallmentSurcharge(surchargeRoot));
+        if (surchargeRoot) void import("./modules/installment-surcharge.js?v=20261226-suspension-16").then(module=>module.mountInstallmentSurcharge(surchargeRoot));
         const users=document.querySelector("[data-system-users]");
         const refresh=system.querySelector("[data-system-refresh]");
         const update=()=>loadAdminSystemStatus(system,counts,users,refresh);
@@ -3197,7 +3197,7 @@
             }));
           }
           if (data.operacion) {
-            const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados, contratos_con_calendario } = data.operacion;
+            const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados } = data.operacion;
             field("numeracion-grupal",numeracion_grupal
               ? numeracion_grupal.ocupado ? `Código ${numeracion_grupal.siguiente} ya en uso` : `Próximo código: ${numeracion_grupal.siguiente}`
               : "Pendiente de configuración");
@@ -3205,7 +3205,6 @@
               `Incremento: ${numeracion_grupal.paso}`].filter(Boolean).join(" · "):"");
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
-            field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones",total:"Total",tesoreria:"Caja (con administración)",administracion:"Administración"};
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
@@ -3222,7 +3221,7 @@
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261225-precio-cuota");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261226-suspension-16");
             if(!active()) return;
             users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
             const profileList = Object.entries(roles).map(([role, label]) => {
@@ -7255,12 +7254,12 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canManageAccounts: adminCanDelete(), openMoraRules: currentHashParams().get("vista") === "reglas-mora", canRehabilitate: ["caja", "total", "tesoreria", "administracion"].includes(adminSession?.role) });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canManageAccounts: adminCanDelete(), canRehabilitate: ["caja", "total", "tesoreria", "administracion"].includes(adminSession?.role) });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261225-precio-cuota').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261226-suspension-16').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7450,7 +7449,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261225-precio-cuota').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261226-suspension-16').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9684,7 +9683,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261225-precio-cuota"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261226-suspension-16"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9763,7 +9762,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && (reads || session.role==="tesoreria")) {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261225-precio-cuota");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261226-suspension-16");
             if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
@@ -9785,7 +9784,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && reads) {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261225-precio-cuota");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261226-suspension-16");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');

@@ -1,5 +1,5 @@
 // Configuración > Reglas de negocio: valor general del recargo por pago fuera de término.
-import {amountInput} from './cash-register.js?v=20261225-precio-cuota';
+import {amountInput} from './cash-register.js?v=20261226-suspension-16';
 
 const endpoint='/api/admin/configuracion/recargo';
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

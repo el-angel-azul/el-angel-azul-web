@@ -186,7 +186,7 @@ async function run() {
     const ejemplo=await nuevoPlan('Plan de ejemplo');
     const base=(await accounts.plans()).find(row=>row.id===ejemplo);
     const plan100=await accounts.configure(ejemplo,{version:0,planVersion:base.planVersion,moneda:'ARS',total:'300000',condiciones:'',
-      cuotas:[1,0,-1].map(mesAnterior).map((mes,i)=>({concepto:'Cuota '+(i+1),vencimiento:mes+(i===1?'28':'10'),monto:'100000',
+      cuotas:[1,-1,-2].map(mesAnterior).map((mes,i)=>({concepto:'Cuota '+(i+1),vencimiento:mes+'10',monto:'100000',
         ...(i===1?{}:{segundoVencimiento:mes+'16',recargoSegundo:'20000'})}))},'admin');
     const persona2=await one("insert into personas(nombre,apellido,numero_documento) values('Ejemplo','Ficticio','46999002') returning id");
     const pax2=await one(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
