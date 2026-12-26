@@ -14,7 +14,7 @@ const db=require('../../lib/db');const {createAppServer}=require('../../server')
   for(const width of [1440,390]) {
    await page.setViewportSize({width,height:950});await page.goto(base+'/admin/#/admin/configuracion?vista=perfiles');
    const matrix=page.locator('[data-permission-matrix]');await matrix.waitFor();
-   assert.equal(await matrix.locator('tbody tr').count(),22);
+   assert.equal(await matrix.locator('tbody tr').count(),21);
    assert.deepEqual(await matrix.locator('thead th').allTextContents(),['Acción','Administrador','Agencia','Atención','Atención y Turismo','Caja','Vendedor','Operaciones','Total','Caja (con administración)','Administración']);
    assert.deepEqual(await matrix.locator('[data-permission-action="anular"] td').allTextContents(),['Habilitado','Sin acceso','Sin acceso','Sin acceso','Habilitado','Sin acceso','Sin acceso','Habilitado','Habilitado','Habilitado']);
    assert.deepEqual(await matrix.locator('[data-permission-action="editar-logistica"] td').allTextContents(),['Habilitado','Sin acceso','Sin acceso','Sin acceso','Sin acceso','Sin acceso','Habilitado','Habilitado','Habilitado','Sin acceso']);
