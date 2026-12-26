@@ -142,7 +142,7 @@ test('Administración decide liberados, bajas, refinanciaciones y observaciones 
   }
   await status(await get('/api/admin/atencion/pasajeros/'+pax+'/refinanciaciones',administracion),200,'ve las refinanciaciones');
   for(const route of ['/api/admin/comercial/productos','/api/admin/finanzas/planes/'+randomUUID(),
-    '/api/admin/finanzas/mora/contratos/'+contrato,'/api/admin/atencion/registro/'+randomUUID()+'/precios']) {
+    '/api/admin/atencion/registro/'+randomUUID()+'/precios']) {
     await status(await post(route,administracion,{}),403,'POST '+route);
   }
 });
@@ -408,8 +408,6 @@ test('cada perfil se traduce al rol que cubre su tarea (tabla de permisos)',()=>
     ['tesoreria','POST','/api/admin/pagos/'+ID+'/anular',{role:'caja'}],
     ['tesoreria','GET','/api/admin/auditoria',{denied:true}],
     ['tesoreria','GET','/api/admin/usuarios',{denied:true}],
-    ['tesoreria','GET','/api/admin/finanzas/mora/contratos/'+ID,{role:'admin'}],
-    ['tesoreria','POST','/api/admin/finanzas/mora/contratos/'+ID,{denied:true}],
     ['tesoreria','POST',PASSENGER+'/reincorporaciones',{role:'admin'}],
     ['administracion','POST',PASSENGER+'/reincorporaciones',{role:'atencion'}],
     ['administracion','POST',PASSENGER+'/reincorporaciones/simulacion',{role:'atencion'}],

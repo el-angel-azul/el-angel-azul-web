@@ -21,7 +21,6 @@ const validationErrors={
  'configurar-plan':'No encontramos ese plan.',
  'confirmar-cuenta':'No encontramos ese pasajero.',
  imputar:'Elegí un pago y una cuota válidos.',
- 'configurar-mora':'Revisá la vigencia, los días hábiles y las fechas de feriados del calendario.',
  'configurar-fecha-cobro':'Elegí una modalidad válida: solo hoy, o entre 1 y 90 días atrás o adelante.',
  'configurar-recargo':'Ingresá el recargo en pesos, con hasta dos decimales. Cero significa sin recargo.',
  'inscripcion-presencial':'Elegí un contrato desde Atención para registrar la inscripción presencial.',

@@ -10,9 +10,10 @@ const previo0089=require('./helpers/recargo-previo-0089');
 
 test('las migraciones tienen prefijos únicos y consecutivos',()=>{
  const ids=readdirSync(join(__dirname,'../supabase/migrations')).filter(name=>name.endsWith('.sql')).sort().map(name=>Number(name.slice(0,4)));
- // La 0087 está reservada para otra rama: puede faltar hasta que se integre.
+ // Reservadas para otras ramas: pueden faltar hasta que se integren.
+ const reservadas=[87,90,91,92];
  const expected=Array.from({length:ids.at(-1)},(_,index)=>index+1);
- assert.deepEqual(ids,expected.filter(id=>id!==87||ids.includes(87)));
+ assert.deepEqual(ids,expected.filter(id=>!reservadas.includes(id)||ids.includes(id)));
 });
 
 test('0077 conserva reenvíos de 0076 y no inventa fechas para liquidaciones anteriores',async()=>{

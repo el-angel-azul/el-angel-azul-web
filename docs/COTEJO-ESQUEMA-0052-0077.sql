@@ -1,4 +1,5 @@
 -- Las dos restricciones de identidades admiten también su definición exacta de 0079 y de 0084.
+-- La de rehabilitaciones (0058) admite también su definición exacta de 0093.
 -- Inventario de solo lectura de objetos 0052–0077 de esta rama.
 -- 0076 es reenvios_ficha_idempotentes; 0077 es fecha_salida_liquidacion_baja.
 -- La presencia/firma de estos objetos NO demuestra que se haya ejecutado
@@ -50,7 +51,7 @@ with esperados(version,tipo,tabla,miembro,definicion_esperada) as (
   ('0057','restricción','solicitudes_baja','solicitud_baja_escrito_pasajero_fk','208864c50942db1df8539c63c8d6d3d6'),
   ('0057','restricción','solicitudes_baja','solicitud_baja_escrito_canal_check','06dfc4a1cc2d1f67f7c0965a6b42ed90'),
   ('0057','índice','solicitudes_baja_escrito_idx',null,'ba039ef022839028d86e9fcf92673f62'),
-  ('0058','restricción','rehabilitaciones_viaje','rehabilitacion_cuota_incumplimiento_check','9e135d73706471c4fa1f9acf65c63b68'),
+  ('0058','restricción','rehabilitaciones_viaje','rehabilitacion_cuota_incumplimiento_check','9e135d73706471c4fa1f9acf65c63b68|f28c2759e747fbc6f37bf3010ece93a0'),
   ('0059','RLS','historial_estados_mora',null,null),
   ('0059','índice','historial_estados_mora_pasajero_idx',null,'a5fe080ac4f269eea462901311d8d8de'),
   ('0062','índice','logistica_proveedor_transporte_idx',null,'dca415afe67a855482b513ffd2f4284f'),

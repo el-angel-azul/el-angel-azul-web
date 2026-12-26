@@ -1783,7 +1783,6 @@ async function handlePassengerPortal(req,res,url,signatureReader=storage) {
   }
 }
 
-const studentDelinquency = require("./lib/student-delinquency");
 
 function sendBooklet(req,res,pdf) {
   res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="chequera.pdf"',
@@ -1825,12 +1824,6 @@ async function handleStudentAccounts(req, res, url) {
         await auditReportExport(name,filters,session,rows,['q','desde','hasta','colegio','temporada'],corte);
       }
       return json(res,200,{ok:true,...report});
-    }
-    const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
-    if (rule && req.method === "GET") return json(res,200,{ok:true,...await studentDelinquency.calendarOverview(rule[1])});
-    if (rule && req.method === "POST") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo el administrador puede configurar la mora."});
-      return json(res,201,{ok:true,regla:await studentDelinquency.configure(rule[1],body,session.user)});
     }
     const observe = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([a-f0-9-]{36})\/observar$/i.exec(url.pathname);
     if (observe && req.method === "POST") {
@@ -2470,10 +2463,9 @@ function createAppServer({localBundleStorage}={}) {
               (select jsonb_build_object('siguiente',n.siguiente::text,'paso',n.paso,'temporada',n.temporada_grupal,'ocupado',
                 exists(select 1 from contratos c where c.codigo_contrato=n.siguiente::text))
                 from numeracion_estudiantil n where n.clave='contrato_grupal') as numeracion_grupal,
-              (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados,
-              (select count(*)::int from contratos_estudiantiles c where ${attention.COVERED_CONTRACT_SQL}) as contratos_con_calendario`);
-            const {contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,contratos_con_calendario,...counts}=row;
-            operacion={contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,contratos_con_calendario};
+              (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados`);
+            const {contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,...counts}=row;
+            operacion={contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados};
             conteos=counts;
             base='conectada';
           } catch(error) {

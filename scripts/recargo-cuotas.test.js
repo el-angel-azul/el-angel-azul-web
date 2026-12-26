@@ -8,7 +8,6 @@ const db=require('../lib/db');
 const accounts=require('../lib/student-accounts');
 const attention=require('../lib/attention');
 const cash=require('../lib/cash-register');
-const delinquency=require('../lib/student-delinquency');
 const ledger=require('../lib/payments-ledger');
 const reincorporation=require('../lib/student-reincorporation');
 const withdrawals=require('../lib/student-withdrawals');
@@ -63,7 +62,6 @@ test.before(async()=>{
   trip=await one("insert into viajes(categoria,destino,titulo) values('estudiantil','Destino ficticio','Viaje ficticio recargos') returning id");
   group=await one("insert into grupos(viaje_id,colegio_id,curso,division) values($1,$2,'5','A') returning id",[trip,school]);
   contract=await one("insert into contratos(viaje_id,grupo_id,codigo_contrato,estado) values($1,$2,'RECARGOS','activo') returning id",[trip,group]);
-  await delinquency.configure(contract,{vigenteDesde:'2026-01-01',calendarioHasta:'2030-12-31',diasHabiles:10,feriados:[]},'admin');
   shift=randomUUID();
   await cash.open({id:shift,inicial:{ARS:'0'}},'agente4');
 });
