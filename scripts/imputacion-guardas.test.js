@@ -37,7 +37,7 @@ async function pasajero({trip,group,contract,plan,configured}) {
  return pax.id;
 }
 async function pagar(pax,monto) {
- const r=await call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'efectivo',concepto:'Cobro ficticio',referencia:''});
+ const r=await call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'transferencia',concepto:'Cobro ficticio',referencia:''});
  assert.equal(r.status,201,JSON.stringify(r.body));
  return r.body.pago;
 }
@@ -76,9 +76,8 @@ test.before(async()=>{
  admin=await login('admin',process.env.EAA_ADMIN_PASSWORD);
  caja=await login('agente4',process.env.EAA_AGENTE4_PASSWORD);
  futuro=await contrato('IMPUTACION-GUARDAS',['2030-03-10','2030-06-10']);
- // Mismo calendario de mora que student-delinquency: la cuota venció en 2024.
+ // La cuota venció en 2024: sin pagar, el viaje está suspendido.
  moroso=await contrato('MORA-GUARDAS',['2024-06-03']);
- await delinquency.configure(moroso.contract,{vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']},'admin');
 });
 test.after(async()=>{if(server?.listening)await new Promise(r=>server.close(r));await pool?.close();});
 

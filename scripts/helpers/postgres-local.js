@@ -57,6 +57,7 @@ async function crearPostgresLocal({hasta=Infinity}={}) {
       }
     }
     await migrate(hasta);
+    if (hasta===Infinity) await pool.query("update valor_recargo set suspension_desde='2000-01-01'");
     function restoreCopy() {
       const database='eaa_restored_'+(restoredPools.length+1);
       const file=join(workspace,database+'.dump');

@@ -11,18 +11,78 @@
   preserva el precio y Atención consulta al dueño antes de cambiar el plan.
 - Cada cuota puede tener segundo vencimiento e importe configurable. El
   recargo, la suspensión, la pérdida de plan y la cancelación son hechos distintos.
-- Regla informada para suspensión: diez días hábiles desde el vencimiento
-  impago, de lunes a viernes y excluyendo feriados. Solo el perfil Caja rehabilita tras
-  cobrar las cuotas vencidas, sin recargo para la rehabilitación ni nueva
-  inscripción. La suspensión impide viajar. El sistema señala el caso y
-  Atención registra lo conversado presencialmente con la familia. Para
-  habilitar el cálculo en un período real se cargan sus feriados y vigencia.
+- Suspensión (dueño, 12/2026): un pasajero con una cuota impaga queda suspendido
+  desde el 16 del mes de esa cuota. Reemplaza los diez días hábiles; el detalle
+  está más abajo. Solo el perfil Caja rehabilita tras
+  cobrar las cuotas vencidas, cada una con su recargo, sin nueva inscripción. La suspensión impide viajar. El sistema señala el caso y
+  Administración registra lo conversado presencialmente con la familia.
 - Caja única. Efectivo, transferencia, QR y otros medios se registran por
   separado. Si ingresa una moneda extranjera, permanece en Caja. El dueño
   determina el tipo de cambio presencialmente y Caja lo confirma; puede variar
   durante el día. El arqueo compara los montos de efectivo por moneda.
 - Bajas y refinanciaciones conservan pagos, documentos y condiciones previas.
+  Un pasajero con cuotas vencidas se puede dar de baja (dueño, 23/12/2026): la
+  deuda vencida, menos lo cobrado sin imputar, queda registrada y visible, y lo
+  pagado no cambia. Una baja autorizada se cancela con motivo mientras no se
+  haya concretado.
+  El recargo cobrado no cuenta: ni en esa deuda, ni en lo pagado, ni en lo que
+  se retiene o se devuelve.
+- Volver después de una baja (dueño, 26/12/2026). Se registra desde
+  Reincorporación, sobre el mismo pasajero y con la misma ficha.
+  - La deuda de la baja no se suma: vuelve al precio vigente de ese día menos lo
+    que pagó. Si no vuelve, esa deuda no se cobra; queda solo como registro.
+  - Cuenta todo lo pagado del viaje, también lo retenido en la baja. Lo ya
+    devuelto y el recargo cobrado no cuentan. Una devolución aprobada sin entregar se entrega primero.
+  - Se puede hasta el día anterior a la salida y con el contrato activo.
+  - Lo registran Total, Caja con administración y Administración.
+  - La baja, su deuda y su liquidación no se modifican: la reincorporación queda
+    vinculada con la baja que revierte. Una baja vigente no admite cobros; quien
+    volvió puede pagar y darse de baja otra vez.
   Los liberados y las liquidaciones dependen de las cláusulas confirmadas.
+
+### Recargo por pago fuera de término (migración 0089, sin aplicar)
+
+Reglas definidas por el dueño en diciembre de 2026. Reemplazan la rehabilitación
+sin recargo.
+
+- Hasta el 15 inclusive del mes de la cuota no hay recargo. Desde el 16 sí,
+  aunque el primer o el segundo vencimiento impreso sea posterior.
+- Una cuota pagada en parte antes del 15 y completada después paga el recargo
+  entero. Se cobra una sola vez por cuota, aunque se deba varios meses.
+- En una transferencia vale el día en que se transfirió, no el de la carga.
+- Para rehabilitar un viaje suspendido se paga el recargo de cada cuota vencida.
+- El recargo cobrado no baja la deuda del viaje ni cuenta como pago en una
+  refinanciación, una reincorporación o una baja. Un recargo impago no se suma
+  al reincorporarse.
+- El valor general se carga en Configuración y alcanza a las cuotas nuevas. Las
+  ya cargadas conservan el suyo.
+- Anular un cobro deshace la parte de la cuota y la del recargo.
+- Desde el 16 el recargo forma parte del precio de la cuota: una de $100.000 con
+  $20.000 de recargo cuesta $120.000. Se muestra un solo importe, con el detalle
+  de lo que incluye, y la cuota no está paga hasta cubrirlo.
+- Un pago tardío incompleto cubre primero el recargo y con el resto la cuota.
+- No se anula un cobro que pagó el recargo si la cuota se terminó de pagar
+  después: primero se anula el cobro posterior.
+- **Para más adelante:** la familia con una fecha acordada el 20 o el 25. Por
+  ahora su recargo corre desde el 16, como el de todos.
+
+### Suspensión desde el 16 (migración 0093, sin aplicar)
+
+- El 15 inclusive está en término. Desde el 16 la cuota impaga suspende el viaje
+  y lleva recargo: es la misma fecha y se calcula en un solo lugar,
+  `lib/installment-surcharge.js`. No importa si el 16 es feriado o fin de semana.
+- Vale para todos los contratos, sin cargar reglas de mora ni feriados.
+- Una cuota que vence después del 15 también suspende el 16 de su mes. Desde ese
+  día figura como vencida en todas las pantallas.
+- En una transferencia vale el día en que se transfirió. Si se cargó después, la
+  suspensión se levanta sola y queda en el historial.
+- Para volver a viajar se paga lo vencido con su recargo y Caja rehabilita.
+- Las reglas por contrato ya cargadas quedan guardadas y no se editan más. Solo
+  se leen para las cuotas que se terminaron de pagar antes de que rija el cambio:
+  esas conservan el plazo que tenían. Lo que siga impago toma la regla nueva.
+- La regla rige desde el día en que se aplica la 0093. Las rehabilitaciones y el
+  historial guardados no se modifican.
+- La baja automática es otro trabajo: la suspensión no da de baja a nadie.
 
 ### Segundo vencimiento en la auditoría de finalización
 
@@ -30,8 +90,8 @@ El contrato puede pactar una segunda fecha y una diferencia por cuota.
 La proyección local acepta una fecha de activación explícita y calcula
 por separado el saldo principal y la diferencia en centavos. Se prueba
 con cuotas impagas, parciales, ya cubiertas e importes personalizados.
-Es un escenario de consulta. El importe contable sigue determinado por
-el cronograma confirmado y los movimientos asentados.
+Es un escenario de consulta: no registra dinero. El recargo se registra al
+cobrar, con las reglas de la sección anterior.
 
 ### Cierre operativo local
 
@@ -46,6 +106,31 @@ Administración hasta que se confirme la delegación para Operaciones.
   Córdoba. No aplica a importaciones. Cada cambio de modalidad queda auditado.
   Si un cobro con fecha anterior cambia una suspensión por mora ya ocurrida,
   queda registrado en el historial de mora.
-- Caja imputa con su turno abierto: cobros de ese turno o créditos sin turno,
-  nunca cobros de otro turno. Configurar planes, confirmar cuentas e imputar
+- Todo cobro en efectivo cargado desde el panel entra en un turno de Caja
+  abierto, también desde Pagos. Los demás medios se pueden registrar sin turno.
+- Caja imputa cualquier cobro confirmado, con o sin turno abierto y aunque su
+  turno ya esté cerrado (decisión del 23/12/2026). Imputar no cambia el
+  efectivo ni el arqueo.
+- Si la caja se cierra por error, ese mismo día (hora de Córdoba) Total o Caja
+  con administración reabren el mismo turno, con motivo obligatorio (decisión
+  del 23/12/2026). Ningún otro perfil puede, tampoco el Administrador. Sigue
+  habiendo un turno por día. El cierre anterior se conserva con sus números y
+  quién, cuándo y por qué se reabrió. Al cerrar de nuevo, el arqueo se calcula
+  completo. Un turno anterior no se reabre si ya hubo otro después.
+- Anular un cobro en efectivo de un turno abierto exige que ese efectivo siga
+  en la caja, por moneda.
+- La fecha de acreditación de una transferencia no puede ser posterior a hoy en
+  hora de Córdoba.
+- Si un cobro supera el saldo pendiente, el panel pide confirmación. El
+  excedente queda como saldo a favor.
+- Configurar planes, confirmar cuentas e imputar
   desde Pagos es solo del administrador.
+- Opcionales (decisión del dueño, 23 y 26/12/2026): se cobran aparte del viaje,
+  con saldo propio por opcional y siempre en pesos argentinos: no se acepta otra
+  moneda ni se pide cotización. Se debe el precio más el
+  recargo que Administración escribe a mano; no hay recargo automático.
+  Administración define cantidad de cuotas, fechas e importes, y la suma tiene
+  que dar exacta. Los cobros se aplican a las cuotas en orden y se aceptan
+  pagos parciales. Cambiar la financiación conserva lo ya pagado. Todo cobro de
+  opcional exige un turno de Caja abierto. Cobrar un opcional no cambia cuotas, saldo, mora ni reincorporación
+  del viaje, y al revés. Un opcional con cobros confirmados no se anula.

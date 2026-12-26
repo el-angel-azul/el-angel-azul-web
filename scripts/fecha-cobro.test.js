@@ -43,7 +43,7 @@ test('la fecha de cobro respeta la modalidad configurada en Pagos y en Caja; sol
       headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(body)});
     const ruleUrl='/api/admin/configuracion/regla-fecha-cobro';
     const channels={
-      pagos:(fecha,id=randomUUID())=>post('/api/admin/pagos',admin,{id,pasajeroId:passengerId,fecha,monto:'1.00',medio:'efectivo',concepto:'Cobro ficticio en Pagos'}),
+      pagos:(fecha,id=randomUUID())=>post('/api/admin/pagos',admin,{id,pasajeroId:passengerId,fecha,monto:'1.00',medio:'transferencia',concepto:'Cobro ficticio en Pagos'}),
       caja:(fecha,id=randomUUID())=>post(`/api/admin/caja/pasajeros/${passengerId}/cobrar`,cashier,{id,fecha,monto:'1.00',medio:'efectivo',concepto:'Cobro ficticio en Caja',cajaSesionId:shiftId})
     };
     const expect=async(fecha,status,label)=>{
@@ -146,7 +146,6 @@ test('un cobro con fecha anterior al umbral que levanta una suspensión ya ocurr
     const passenger=await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
       values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
     await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
-    await delinquency.configure(contract.id,{vigenteDesde:'2024-01-01',calendarioHasta:'2030-12-31',diasHabiles:10,feriados:[]},'admin');
     const summary=await accounts.summary(passenger.id);
     assert.equal(summary.mora.estado,'suspendido');
 

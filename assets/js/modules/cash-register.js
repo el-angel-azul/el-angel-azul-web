@@ -9,6 +9,8 @@ const amount = value => {
   const absolute = cents < 0n ? -cents : cents;
   return (cents < 0n ? '-' : '')+(absolute/100n).toLocaleString('es-AR')+','+String(absolute%100n).padStart(2,'0');
 };
+// Un importe que no se entiende viaja como se escribió: el servidor lo rechaza con su mensaje.
+export const amountInput = value => window.ElAngelAzulPayments.amountText(value) ?? value.trim();
 export function bindForeignAmount(form, normalizeAmount) {
   const {moneda,monto,cotizacion,cotizacionConfirmada}=form.elements;
   const output=form.querySelector('[data-foreign-preview]');
@@ -135,7 +137,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
       <form class="at-search" data-transfer-search>
         ${['contrato','cobradoDesde','cobradoHasta','volverCartera'].filter(key=>filters.has(key)).map(key=>
           `<input type="hidden" name="${key}" value="${escape(filters.get(key))}">`).join('')}
-        <label>Cuenta, referencia o pasajero<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
+        <label>Cuenta, referencia, pasajero, DNI, cliente o contrato<input name="q" type="search" maxlength="120" value="${escape(search)}"></label>
         <label>Unidad<select name="unidad"><option value="">Todas las unidades</option>
           <option value="estudiantil" ${filters.get('unidad')==='estudiantil'?'selected':''}>Estudiantil</option>
           <option value="turismo" ${filters.get('unidad')==='turismo'?'selected':''}>Turismo tradicional</option>
@@ -227,7 +229,7 @@ async function showTransfers(root, notice = '', filters = new URLSearchParams())
         fieldset.disabled = true;
         try {
           await request('/conciliar',{...fields,pagoId:form.dataset.verifyPayment,
-            moneda:fields.moneda.trim().toUpperCase(),monto:fields.monto.trim().replace(',','.')});
+            moneda:fields.moneda.trim().toUpperCase(),monto:amountInput(fields.monto)});
           await showTransfers(root,'Transferencia conciliada.',new URLSearchParams(transferRequests.get(root)));
         } catch (error) {
           alert.textContent = error.message;
@@ -348,6 +350,20 @@ function incomeByUnit(rows,title='Ingresos por unidad') {
   </details>`;
 }
 
+function surchargeList(rows,title='Recargos incluidos en los ingresos') {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  return `<p data-cash-surcharges><strong>${escape(title)}</strong> · ${rows.map(row=>`${escape(means[row.medio] || row.medio)}: ARS ${amount(row.centavos)}`).join(' · ')}</p>`;
+}
+
+function reopenings(rows,initial) {
+  return (Array.isArray(rows) ? rows : []).map(row=>`<details data-cash-reopening>
+    <summary>Reabierta el ${escape(date(row.creada_en))} por ${escape(row.actor)} · ${escape(row.motivo)}</summary>
+    <p>Cierre anterior: ${escape(date(row.cerrada_en))} por ${escape(row.cerrada_por)}.</p>
+    ${cashCountTable(initial, row.arqueo?.esperado, row.arqueo || {})}
+    ${row.arqueo?.observacion?`<p><strong>Observación del cierre</strong> · ${escape(row.arqueo.observacion)}</p>`:''}
+  </details>`).join('');
+}
+
 function closedSession(session,index) {
   const arqueo = session.arqueo || {};
   const income = (Array.isArray(arqueo.ingresos) ? arqueo.ingresos : []).map(row=>`
@@ -358,8 +374,9 @@ function closedSession(session,index) {
     ${cashCountTable(session.inicial, arqueo.esperado, arqueo)}
     <button type="button" class="admin-pasajeros-secondary" data-cash-shift-export="${index}">Descargar arqueo del turno en CSV</button>
     ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
-
+    ${reopenings(session.reaperturas,session.inicial)}
     <h4>Ingresos</h4>${!Array.isArray(arqueo.ingresos) ? '<p>Sin registro de ingresos.</p>' : `<ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>`}
+    ${surchargeList(arqueo.recargos)}
     ${incomeByUnit(arqueo.ingresosPorUnidad)}
     <h4>Egresos</h4>${!Array.isArray(arqueo.egresos) ? '<p>Sin registro de egresos.</p>' : expenseList(arqueo.egresos)}
     <h4>Devoluciones</h4>${!Array.isArray(arqueo.devoluciones) ? '<p>Sin registro de devoluciones.</p>' : refundList(arqueo.devoluciones)}
@@ -400,10 +417,11 @@ function exportShift(session) {
     session.id,date(session.abierta_en),date(session.cerrada_en),csvCurrency(code),
     csvMoney(inicial?.[code]||0),recordedCsv(arqueo.esperado?.[code]),
     recordedCsv(arqueo.contado?.[code]),recordedCsv(arqueo.diferencia?.[code]),
-    csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion)
+    csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion),
+    Array.isArray(arqueo.recargos)?csvMoney(code==='ARS'?arqueo.recargos.reduce((sum,row)=>sum+BigInt(row.centavos),0n):0n):''
   ]);
   downloadCsv('arqueo-caja-'+session.id+'.csv',[
-    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre'],
+    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre','Recargos incluidos en los ingresos'],
     ...rows
   ]);
 }
@@ -471,24 +489,27 @@ function bindHistory(panel) {
   };
 }
 
-export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', transferContract = '', receivedFrom = '', receivedUntil = '', returnPortfolio = '', onlyDifferences = false } = {}) {
+export async function mountCashRegister(root, onSession, { panel, transferQuery = '', transferState = '', transferUnit = '', transferContract = '', receivedFrom = '', receivedUntil = '', returnPortfolio = '', onlyDifferences = false, canReopen = false } = {}) {
   const heading = '<h2>Caja</h2>';
   let openingId = crypto.randomUUID();
   let expenseAttempt = null;
   let closingDraft = null;
+  let expenseDraft = null;
   let saving = false;
   async function refresh(message = '') {
     if (!root.isConnected) return;
     try {
-      const [{actual,correcciones},{devoluciones}] = await Promise.all([request(''),request('/devoluciones')]);
+      const [{actual,correcciones,reabrible},{devoluciones}] = await Promise.all([request(''),request('/devoluciones')]);
       if (!root.isConnected) return;
       onSession(actual?.id || '');
       root.innerHTML = heading + `
         <p role="status">${escape(message)}</p>
         ${actual ? `<p>Caja abierta el ${escape(date(actual.abierta_en))} por ${escape(actual.abierta_por)}.</p>
+          ${reopenings(actual.reaperturas,actual.inicial)}
           ${cashCountTable(actual.inicial, actual.esperado)}
           <h3>Ingresos registrados</h3>
           ${actual.ingresos.length ? `<ul>${actual.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>` : '<p>Todavía no hay ingresos vinculados.</p>'}
+          ${surchargeList(actual.recargos)}
           ${incomeByUnit(actual.ingresosPorUnidad)}
           <h3>Egresos de efectivo</h3>
           ${expenseList(actual.egresos)}
@@ -520,7 +541,12 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             <p class="admin-payment-wide" data-cash-count-preview role="status"></p>
             <label class="admin-payment-wide">Observación del cierre (opcional)<textarea name="observacion" maxlength="500" rows="2"></textarea></label>
             <div><button type="submit" class="admin-pasajeros-primary">Confirmar cierre</button></div>
-          </fieldset><p role="alert"></p></form>` : `<form data-cash-action="/abrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+          </fieldset><p role="alert"></p></form>` : `${reabrible&&canReopen?`<form data-cash-action="/reabrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
+            <legend>Reabrir la caja cerrada hoy</legend>
+            <p class="admin-payment-wide">Se cerró el ${escape(date(reabrible.cerrada_en))} por ${escape(reabrible.cerrada_por)}. Si fue un error, seguís con el mismo turno. El cierre anterior queda guardado.</p>
+            <label class="admin-payment-wide">Motivo de la reapertura<textarea name="motivo" minlength="3" maxlength="500" rows="2" required></textarea></label>
+            <div><button type="submit" class="admin-pasajeros-primary">Reabrir Caja</button></div>
+          </fieldset><p role="alert"></p></form>`:''}<form data-cash-action="/abrir" class="admin-pasajeros-form"><fieldset class="admin-payment-fields">
             <legend>Abrir Caja</legend>
             <label class="admin-payment-wide">Efectivo inicial, un importe por moneda<textarea name="conteo" rows="3" required>ARS 0</textarea></label>
             <p class="admin-payment-wide">Usá el código de tres letras y un importe. Ejemplo: USD 100.</p>
@@ -572,6 +598,12 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
       if (panel==='devoluciones') (root.querySelector('[data-cash-refunds]')||root.querySelector('h2')).scrollIntoView({block:'nearest'});
       root.querySelector('[data-cash-refresh]').onclick = () => { if (!saving) void refresh(); };
       for (const form of root.querySelectorAll('[data-cash-action]')) {
+        if (form.dataset.cashAction==='/egreso') {
+          form.oninput=()=>{expenseDraft={id:actual.id,values:Object.fromEntries(new FormData(form))};};
+          if (expenseDraft?.id===actual.id) {
+            for (const [name,value] of Object.entries(expenseDraft.values)) form.elements[name].value=value;
+          }
+        }
         if (form.dataset.cashAction==='/cerrar') {
           const preview=form.querySelector('[data-cash-count-preview]');
           form.oninput=()=>{
@@ -613,6 +645,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           try {
             let body;
             if (action === '/abrir') body = {id:openingId,inicial:counts(form)};
+            if (action === '/reabrir') body = {sesionId:reabrible.id,motivo:form.elements.motivo.value};
             if (action === '/cerrar') {
               closingDraft={id:actual.id,conteo:form.elements.conteo.value,observacion:form.elements.observacion.value};
               body={sesionId:actual.id,contado:counts(form),observacion:closingDraft.observacion,revisionArqueo:actual.revision_arqueo};
@@ -622,7 +655,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
                 expenseAttempt = {sessionId:actual.id,id:crypto.randomUUID()};
               }
               body = {id:expenseAttempt.id,sesionId:actual.id,...Object.fromEntries(new FormData(form))};
-              body.monto = body.monto.trim().replace(',','.');
+              body.monto = amountInput(body.monto);
             }
             if (action === '/devoluciones') {
               const fields = form.elements;
@@ -635,9 +668,9 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
             fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
             await request(action,body);
             if (action === '/abrir') openingId = crypto.randomUUID();
-            if (action === '/egreso') expenseAttempt = null;
+            if (action === '/egreso') expenseAttempt = expenseDraft = null;
             if (action === '/cerrar') closingDraft = null;
-            await refresh({ '/abrir':'Caja abierta.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
+            await refresh({ '/abrir':'Caja abierta.', '/reabrir':'Caja reabierta. Al cerrar, contá de nuevo todo el efectivo.', '/egreso':'Egreso guardado.', '/devoluciones':'Devolución registrada.', '/cerrar':'Caja cerrada. Revisá el arqueo en Historial de cierres.' }[action]);
             if (action === '/cerrar') root.querySelector('[data-cash-history]').open = true;
           } catch (failure) {
             if (action==='/cerrar'&&failure.status===409) {

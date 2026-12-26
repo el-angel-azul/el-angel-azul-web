@@ -78,9 +78,9 @@ test('refinanciar conserva cuotas, cobros e imputaciones y actualiza las vistas 
   assert.equal(statement.cuentas,3);
   const originalPayment=await ledger.receipt(payment.id);
   await assert.rejects(ledger.annul(payment.id,{version:originalPayment._version,motivo:'Corrección ficticia'},'admin'),/refinanciación aplicada/);
-  const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-01',medio:'efectivo',
-    monto:'50',concepto:'Nuevo cobro ficticio'},'admin');
   const quota=after.cuotas.find(row=>BigInt(row.pendiente_centavos)>0n);
+  const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:quota.vencimiento.slice(0,8)+'10',medio:'efectivo',
+    monto:'50',concepto:'Nuevo cobro ficticio'},'admin');
   await assert.rejects(accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:original,monto:'50'},'admin'),/cuota vigente/);
   assert.equal((await accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:quota.id,monto:'50'},'admin')).creada,true);
   const settled=await accounts.summary(id);

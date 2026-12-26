@@ -5,7 +5,7 @@ const {randomUUID}=require('node:crypto');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-registro-admin-42',
-  EAA_AGENTE1_PASSWORD:'Prueba-registro-atencion-42',EAA_ATENCION_USERS:'agente1',
+  EAA_AGENTE1_PASSWORD:'Prueba-registro-administracion-42',
   EAA_AGENTE2_PASSWORD:'Prueba-registro-caja-42',EAA_CAJA_USERS:'agente2',
   EAA_AGENTE3_PASSWORD:'Prueba-registro-agencia-42'
 });
@@ -44,7 +44,9 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
       return response.headers.get('set-cookie').split(';')[0];
     };
     const admin=await login('admin',process.env.EAA_ADMIN_PASSWORD);
-    const attention=await login('agente1',process.env.EAA_AGENTE1_PASSWORD);
+    // Administración hace el trámite; llega a esta pantalla con el rol interno de Atención.
+    await pool.query("update admin_usuarios set perfil_asignado='administracion' where username='agente1'");
+    const office=await login('agente1',process.env.EAA_AGENTE1_PASSWORD);
     const cashier=await login('agente2',process.env.EAA_AGENTE2_PASSWORD);
     const agency=await login('agente3',process.env.EAA_AGENTE3_PASSWORD);
     const call=async(path,{body,session=admin,from=origin}={})=>{
@@ -60,7 +62,7 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
     for(const session of [cashier,agency]) assert.equal((await call('',{session})).status,403);
 
     // El contrato del panel aparece sin que nadie lo cargue en el registro.
-    let listed=(await call('?anio=2027',{session:attention})).data;
+    let listed=(await call('?anio=2027',{session:office})).data;
     assert.deepEqual(listed.rows.map(row=>[row.id,row.contratoId,row.numero,row.colegio,row.destino,row.anio]),
       [[null,contract.id,'FICTICIO-27','Colegio Ficticio Ñandú','Destino Ficticio',2027]]);
     assert.deepEqual(listed.anios,[2027]);
@@ -77,10 +79,10 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
     for(const patch of [{colegio:''},{anio:null},{anio:1999},{mes:13},{escaneado:'si'},{numero:'x'.repeat(41)},{id:'no-es-uuid'}]) {
       assert.equal((await call('',{body:{...historic,...patch}})).status,400,JSON.stringify(patch));
     }
-    let saved=await call('',{body:historic,session:attention});
+    let saved=await call('',{body:historic,session:office});
     assert.equal(saved.status,201,saved.data.error);
     assert.equal(saved.data.registro.revision,1);
-    assert.equal((await call('',{body:historic,session:attention})).status,200,'reintentar no duplica');
+    assert.equal((await call('',{body:historic,session:office})).status,200,'reintentar no duplica');
     assert.equal((await call('',{body:{...historic,localidad:'Otra'}})).status,409,'revisión vieja');
     saved=await call('',{body:{...historic,revision:1,localidad:'Otra'}});
     assert.equal(saved.status,200);
@@ -114,7 +116,7 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
     const prices=`/${linked.id}/precios`;
     const body={revision:0,precio:'1000000',precioFecha:'2027-01-15',contado:'850000.50',contadoHasta:'2027-02-28',
       tramos:[{desde:'2000-01-01',monto:'900000'},{desde:'2999-01-01',monto:'1000000'}]};
-    assert.equal((await call(prices,{body,session:attention})).status,403);
+    assert.equal((await call(prices,{body,session:office})).status,403);
     for(const patch of [
       {tramos:[...body.tramos,{desde:'2999-02-01',monto:'1'},{desde:'2999-03-01',monto:'1'}]},
       {tramos:[{desde:'2027-06-01',monto:'1'},{desde:'2027-03-01',monto:'2'}]},
@@ -129,7 +131,7 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
     const same=[{desde:'2000-01-01',monto:'950000'},{desde:'2000-01-01',monto:'950000'}];
     priced=await call(prices,{body:{...body,revision:1,tramos:same}});
     assert.equal(priced.status,201,'misma fecha y mismo monto, como en el sistema viejo');
-    const history=(await call(prices,{session:attention})).data;
+    const history=(await call(prices,{session:office})).data;
     assert.deepEqual(history.precios.map(row=>row.revision),[2,1]);
     assert.equal(history.vigente.centavos,'95000000');
     assert.equal(history.precios[1].contadoCentavos,'85000050');
@@ -142,7 +144,7 @@ test('registro por API: permisos, enlace con contratos, precios por revisión y 
     await assert.rejects(pool.query('delete from registro_precios'),/revisión/);
 
     // Exportación completa, auditada.
-    const exported=await call('/exportacion?anio=2018',{session:attention});
+    const exported=await call('/exportacion?anio=2018',{session:office});
     assert.equal(exported.status,200);
     assert.equal(exported.data.rows.length,2);
 

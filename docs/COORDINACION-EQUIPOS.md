@@ -68,6 +68,10 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 ### Migraciones y bloqueos
 
+- `0091_volver_de_baja.sql` reservada para el frente Contratos (26/12/2026). Agrega `reincorporaciones.baja_revertida_id` y las vistas `bajas_vigentes` y `devoluciones_revertidas`; reemplaza la unicidad de baja por pasajero por la de baja vigente. No cambia filas existentes. Toca `supabase/migrations/` y `lib/` (zona de Codex). Sin aplicar en Supabase: va después de la 0090 y antes de publicar el código. La baja automática usa la siguiente, 0092.
+
+- `0090_cancelar_baja_y_deuda.sql` reservada para el frente Contratos (23/12/2026). Agrega el estado `cancelada` y sus tres datos a `solicitudes_baja`, y `deuda_vencida_centavos` a `bajas_ejecutadas`; reemplaza la función que protege el historial de solicitudes. No cambia filas existentes. Toca `supabase/migrations/`, `lib/student-withdrawals.js`, `lib/student-accounts.js`, `lib/attention.js` y `server.js` (zona de Codex). Sin aplicar en Supabase: va antes de publicar el código. Las 0087, 0088 y 0089 están reservadas por otras ramas.
+
 - `0085_reincorporaciones.sql` reservada para el frente Contratos (14/12/2026). Tabla nueva `reincorporaciones`, columna `cuentas_pasajeros.reincorporacion_id` y nueva validación de versiones de cuenta. Toca `supabase/migrations/`, `lib/student-accounts.js` y `server.js` (zona de Codex). La 0084 es la de perfiles de puesto (PR 137, ya en `main`); opcionales por pasajero pasa a la 0086. Aplicada en la base oficial el 16/12/2026, antes del merge del PR 139.
 
 - `0083_registro_contratos.sql` reservada por Franco (frente Contratos) para el registro maestro de contratos y sus precios. Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Aplicada en la base oficial antes del merge del PR 131. Opcionales por pasajero usa la 0084 o la siguiente libre; la serie por temporada y la reincorporación del diseño de Contratos toman número cuando se programen.
@@ -79,8 +83,9 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 - `0053_tipo_egreso_caja.sql` agrega los tipos gasto y retiro al registro de egresos. Verificada solo en bases locales.
 
 - `0052_cierre_contingentes.sql` reservada para el cierre de Operaciones. Agrega fecha y autor del cierre a `public.contingentes` y una restricción de consistencia. Depende del esquema hasta 0051. Verificada en PGlite. Sigue pendiente en producción. Franco es responsable del flujo operativo y Codex coordina la secuencia de migración.
-- Parámetros de recargo, pérdida contractual del plan, retenciones históricas y política de reapertura se confirman con el negocio. Mantener recargos y cancelaciones automáticas desactivados sobre cuentas reales.
+- Parámetros de recargo, pérdida contractual del plan, retenciones históricas y política de reapertura se confirman con el negocio. El recargo definido en diciembre de 2026 espera la publicación de la 0089. Mantener las cancelaciones automáticas desactivadas sobre cuentas reales.
 - Los originales históricos y la lectura de metadatos de Supabase oficial siguen pendientes. No se modifica la base real ni se despliega en este trabajo.
+- `0087_cobro_opcionales.sql` reservada por Franco (frente Opcionales, 23/12/2026). Agrega la tabla `financiaciones_opcionales`, la columna `pagos_manuales.opcional_pasajero_id` y la vista `pagos_viaje`. Opcionales solo en pesos: no cambia las tablas de 0086. En la base oficial va después de 0088; ese orden se probó en local. Toca `lib/payments-ledger.js`, `lib/student-accounts.js` y `server.js` (zona de Codex). Sin aplicar en Supabase.
 - `0086_opcionales_contrato.sql` reservada por Franco (frente Opcionales; antes 0084, usada por perfiles). Tablas nuevas, sin cambios en las existentes. Toca `supabase/migrations/` y rutas de Atención en `server.js` (zona de Codex). Sin aplicar en Supabase. Las 0083, 0084 y 0085 ya están en `main` y aplicadas.
 
 ## PR abiertos
