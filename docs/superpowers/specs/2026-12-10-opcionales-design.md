@@ -1,6 +1,6 @@
 # Opcionales contratados por pasajero: diseño
 
-Fecha: 10/12/2026. Actualizado: 13/12/2026. Estado: etapa A programada en `fran/opcionales-registro` (migración 0086, sin aplicar en Supabase); etapa B sin código. Etapa B confirmada con el enfoque B: el dueño decidió que los opcionales se cobran aparte de las cuotas del viaje. Nada de esto está publicado en producción.
+Fecha: 10/12/2026. Actualizado: 26/12/2026. Estado: etapa A en `main` (migración 0086 aplicada); etapa B programada en `fran/opcionales-cobro` (migración 0087, sin aplicar en Supabase). Las respuestas del dueño sobre pagos, moneda y perfiles están en `docs/REGLAS-DE-NEGOCIO.md`. La devolución ante una baja (pregunta 4) sigue pendiente. Donde la sección 7 dice «sin respuesta del dueño», vale lo escrito en las reglas.
 
 ## 1. Qué hay que reemplazar
 
@@ -140,7 +140,7 @@ La lista sale de una búsqueda de `pagos_manuales`. La implementación tiene que
 ### Impacto en Caja
 
 - Caja elige pasajero, después «Opcional» y cuál. El concepto se completa solo.
-- Mismo turno, mismos medios, mismo arqueo y misma moneda extranjera que hoy. El dinero entra a la Caja única.
+- Mismo turno, mismos medios, mismo arqueo, siempre en pesos. El dinero entra a la Caja única.
 - El comprobante y Mi viaje muestran el cobro con el nombre del opcional.
 - El reintento con el mismo identificador compara también el opcional.
 - Un opcional con cobros confirmados no se anula: primero se anulan los cobros o se registra la devolución que defina el dueño.
@@ -177,7 +177,7 @@ De dinero:
 2. ¿Hay fecha límite para pagarlos? ¿Se pueden pagar en cuotas o de a partes?
 3. Si un pasajero no paga un opcional, ¿puede viajar igual?
 4. Si el pasajero se da de baja o se arrepiente, ¿se devuelve lo pagado del opcional, todo o una parte?
-5. ¿Algún opcional se cobra en dólares u otra moneda?
+5. ~~¿Algún opcional se cobra en dólares u otra moneda?~~ **Respondida (26/12/2026):** no, siempre en pesos argentinos.
 6. ¿Dónde se cobran hoy y adónde va esa plata (Caja de la agencia o proveedor)?
 
 De funcionamiento (la etapa A usa el supuesto indicado):
