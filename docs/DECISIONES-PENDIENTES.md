@@ -2,9 +2,9 @@
 
 | Decisión | Evidencia y efecto |
 |---|---|
-| Mora | La suspensión a los diez días hábiles y la rehabilitación por Caja están acordadas. Falta cargar los feriados y la vigencia reales y confirmar si existe una regla distinta de pérdida del plan a los dos meses |
+| Mora | La suspensión desde el 16 y la rehabilitación por Caja están definidas (diciembre de 2026, ver REGLAS-DE-NEGOCIO). Confirmar dos puntos: quien ya había pagado antes del cambio conserva el plazo anterior, y quien se inscribe o reincorpora después del 16 con una cuota de ese mes nace suspendido |
 | Recargo | Definido en diciembre de 2026 (ver REGLAS-DE-NEGOCIO). Queda para después, sin frenar la publicación, la familia con fecha acordada el 20 o el 25: por ahora corre desde el 16 |
-| Baja por segundo 15 impago | El dueño quiere que el contrato se dé de baja solo si la cuota sigue impaga al pasar el 15 del mes siguiente. Es un trabajo aparte; la suspensión actual no cambió |
+| Baja por segundo 15 impago | El dueño quiere que el contrato se dé de baja solo si la cuota sigue impaga al pasar el 15 del mes siguiente. Es un trabajo aparte; la suspensión desde el 16 no da de baja a nadie |
 | Liberados | Hay antecedentes de uno cada 100 y uno cada 10. Definir umbral, corte y condiciones por contrato |
 | Bajas y devoluciones | Validar cláusulas, retenciones, exigibilidad de seña y visto bueno. Mantener las fórmulas sin valor definitivo |
 | Cancelación de un viaje completo | El dueño debe ser consultado. Falta definir quién registra su decisión y qué corresponde hacer con las adhesiones, cuotas, cobros y devoluciones de todo el grupo |

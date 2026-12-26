@@ -8,6 +8,24 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Suspensión desde el 16: ronda 2 (26/12/2026)
+
+- **Rama:** `fran/ronda2-suspension-16`, sobre `fran/ronda2-recargo`, PR en
+  borrador. Migración `0093` sin aplicar en ninguna base real.
+- **Qué hace:** la suspensión usa la fecha del recargo (`startsOn`) y el día de la
+  transferencia. Ya no pide reglas de mora ni feriados: se quitaron el
+  formulario, su ruta, el filtro de contratos sin cobertura y el indicador de
+  Configuración.
+- **0093:** guarda desde qué día rige (`valor_recargo.suspension_desde`) y permite
+  rehabilitar una cuota que vence después del 15. Va después de la `0089` y antes
+  de publicar el código.
+- **Lo guardado:** reglas, rehabilitaciones e historial no se tocan. Lo que se
+  terminó de pagar antes del cambio conserva el plazo de su contrato.
+- **Cola «próximos 3 días»:** avisa desde el 13 e incluye la cuota que todavía no
+  venció.
+- **Prueba:** `scripts/suspension-16.test.js`, `scripts/student-delinquency.test.js`
+  y las e2e de mora, portal, Caja, cuentas y operaciones, con datos ficticios.
+
 ## Recargo por pago fuera de término: ronda 2 (25/12/2026)
 
 - **Rama:** `fran/ronda2-recargo`, sobre `fran/ronda2-reapertura`, PR en

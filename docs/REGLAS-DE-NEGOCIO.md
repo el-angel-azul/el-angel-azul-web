@@ -11,11 +11,11 @@
   preserva el precio y Atención consulta al dueño antes de cambiar el plan.
 - Cada cuota puede tener segundo vencimiento e importe configurable. El
   recargo, la suspensión, la pérdida de plan y la cancelación son hechos distintos.
-- Regla informada para suspensión: diez días hábiles desde el vencimiento
-  impago, de lunes a viernes y excluyendo feriados. Solo el perfil Caja rehabilita tras
+- Suspensión (dueño, 12/2026): un pasajero con una cuota impaga queda suspendido
+  desde el 16 del mes de esa cuota. Reemplaza los diez días hábiles; el detalle
+  está más abajo. Solo el perfil Caja rehabilita tras
   cobrar las cuotas vencidas, cada una con su recargo, sin nueva inscripción. La suspensión impide viajar. El sistema señala el caso y
-  Administración registra lo conversado presencialmente con la familia. Para
-  habilitar el cálculo en un período real se cargan sus feriados y vigencia.
+  Administración registra lo conversado presencialmente con la familia.
 - Caja única. Efectivo, transferencia, QR y otros medios se registran por
   separado. Si ingresa una moneda extranjera, permanece en Caja. El dueño
   determina el tipo de cambio presencialmente y Caja lo confirma; puede variar
@@ -48,6 +48,24 @@ sin recargo.
   después: primero se anula el cobro posterior.
 - **Para más adelante:** la familia con una fecha acordada el 20 o el 25. Por
   ahora su recargo corre desde el 16, como el de todos.
+
+### Suspensión desde el 16 (migración 0093, sin aplicar)
+
+- El 15 inclusive está en término. Desde el 16 la cuota impaga suspende el viaje
+  y lleva recargo: es la misma fecha y se calcula en un solo lugar,
+  `lib/installment-surcharge.js`. No importa si el 16 es feriado o fin de semana.
+- Vale para todos los contratos, sin cargar reglas de mora ni feriados.
+- Una cuota que vence después del 15 también suspende el 16 de su mes. Desde ese
+  día figura como vencida en todas las pantallas.
+- En una transferencia vale el día en que se transfirió. Si se cargó después, la
+  suspensión se levanta sola y queda en el historial.
+- Para volver a viajar se paga lo vencido con su recargo y Caja rehabilita.
+- Las reglas por contrato ya cargadas quedan guardadas y no se editan más. Solo
+  se leen para las cuotas que se terminaron de pagar antes de que rija el cambio:
+  esas conservan el plazo que tenían. Lo que siga impago toma la regla nueva.
+- La regla rige desde el día en que se aplica la 0093. Las rehabilitaciones y el
+  historial guardados no se modifican.
+- La baja automática es otro trabajo: la suspensión no da de baja a nadie.
 
 ### Segundo vencimiento en la auditoría de finalización
 
