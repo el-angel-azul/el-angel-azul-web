@@ -1,5 +1,6 @@
 -- Recargo por pago fuera de término, cobrado junto con la cuota y separado de la deuda del viaje.
 -- Solo agrega: no modifica ni borra cobros, imputaciones, cuotas ni cuentas existentes.
+-- Va después de 0087: usa su vista y su control de opcionales.
 -- Aplicar en la base oficial solo con autorización, antes de publicar el código que la usa.
 
 -- Valor general, en un solo lugar. Lo toman los planes y las reincorporaciones nuevas; lo ya cargado conserva el suyo.
@@ -72,8 +73,12 @@ end $$;
 create trigger reparto_validado before insert on imputaciones_pagos for each row execute function validar_reparto_pago();
 create trigger reparto_validado before insert on recargos_cobrados for each row execute function validar_reparto_pago();
 
+-- El dinero de un opcional no paga recargos del viaje, igual que no paga sus cuotas (regla de 0087).
+create trigger trg_recargos_sin_opcional before insert on recargos_cobrados
+  for each row execute function impedir_opcional_en_viaje();
+
 -- Lo que cada cobro paga del viaje: el importe sin sus recargos.
--- Si ya existe la vista de 0087 se conservan sus columnas y su filtro de opcionales.
+-- Conserva las columnas y el filtro de opcionales de la vista de 0087.
 do $$
 declare columnas text; opcionales boolean;
 begin
