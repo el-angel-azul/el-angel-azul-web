@@ -1938,6 +1938,7 @@ async function handleCommercial(req,res,url) {
 }
 
 const contractExtras=require('./lib/contract-extras');
+const extrasAccount=require('./lib/contract-extras-account');
 const studentBenefits=require('./lib/student-benefits');
 
 // El vendedor que viene de una oportunidad comercial es un usuario: se muestra su nombre.
@@ -2016,6 +2017,21 @@ async function handleAttention(req,res,url) {
     '/contratar':contractExtras.take,'/anular':contractExtras.annul}[action.toLowerCase()];
    const result=await save(contractId,await readJsonBody(req,5000),session.user);
    return json(res,result.creada?201:200,{ok:true,...result});
+  }
+ }
+ // Cuenta de opcionales del pasajero. Cobran Total, Caja con administración y el Administrador, que llegan con el rol
+ // admin; Administración arma la financiación y Atención solo mira.
+ const extrasAccountPath=/^\/pasajeros\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/financiar|\/cobrar)?$/i.exec(path);
+ if(extrasAccountPath) {
+  const [,passengerId,action='']=extrasAccountPath;
+  const allowed={puedeCobrar:session.role==='admin'&&session.perfil!=='administracion',puedeFinanciar:canAdminister(session)};
+  if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await extrasAccount.read(passengerId),...allowed});
+  if(req.method==='POST'&&action) {
+   const collecting=action.toLowerCase()==='/cobrar';
+   if(!allowed[collecting?'puedeCobrar':'puedeFinanciar'])return json(res,403,{ok:false,
+    error:collecting?'Los opcionales los cobra Caja.':'Tu cuenta no puede armar la financiación de un opcional.'});
+   const result=await (collecting?extrasAccount.collect:extrasAccount.finance)(passengerId,await readJsonBody(req,10000),session.user);
+   return json(res,result.creado?201:200,{ok:true,...result});
   }
  }
  const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);

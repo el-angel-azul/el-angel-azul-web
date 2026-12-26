@@ -267,6 +267,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
         <p role="status" data-account-status>${escape(message)}${latestReceipt?` <a href="/api/admin/pagos/${encodeURIComponent(latestReceipt)}/comprobante.pdf">Descargar comprobante</a>`:''}</p>
         ${!canCollect&&data.plan&&p.estado==='activo'?'<p class="at-notice">Los cobros los registra Caja.</p>':data.plan&&p.estado==='activo'?`<p data-session-notice>${sessionId?'':'Abrí Caja antes de cobrar.'}</p>${collectionForm(data,overdue)}`:`<p class="at-notice">${escape(collectionBlock)}</p>`}
         ${allocationHTML}
+        <div data-cash-extras></div>
         ${canRehabilitate&&data.mora?.estado==='pendiente_rehabilitacion'?`<form data-release class="admin-pasajeros-form">${paymentForm('Rehabilitar para viajar','<label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>')}</form>`:''}
         <h2>Últimos cobros</h2>
         ${data.pagos.map(row=>`<details><summary>${escape(row.fecha)} · ${escape(row.concepto)} · ${money(row.monto_centavos,row.moneda)} · ${row.estado==='confirmado'?'Confirmado':'Anulado'}</summary>
@@ -285,6 +286,14 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
             <label>Motivo<input name="motivo" minlength="3" maxlength="500" required></label>
             ${row.caja_cerrada?'<label><input type="checkbox" name="correccionSinDevolucion" required> Confirmo que fue un error de registro y no hubo devolución.</label>':''}`, {label:"Confirmar anulación", danger:true})}</form>`:''}
         </details>`).join('')||'<p>Este pasajero todavía no tiene cobros.</p>'}`;
+      // Los opcionales tienen su propio saldo y su propio cobro.
+      void import('./passenger-extras.js?v=20261223-1').then(({mountPassengerExtras})=>mountPassengerExtras(client.querySelector('[data-cash-extras]'),{
+        passengerId:id,request,money,esc:escape,onCollected:async (payment,form)=>{
+          latestReceipt=payment.id;
+          await (await cashReady)();
+          return refreshAfterChange('Cobro registrado.',form);
+        }
+      }));
       const collection=client.querySelector('[data-collect]');
       if (collection) {
         collection.querySelector('button[type="submit"]').disabled=!sessionId;

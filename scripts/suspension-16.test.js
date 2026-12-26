@@ -9,6 +9,7 @@ const accounts=require('../lib/student-accounts');
 const attention=require('../lib/attention');
 const benefits=require('../lib/student-benefits');
 const dashboard=require('../lib/student-dashboard');
+const extras=require('../lib/contract-extras-account');
 const ledger=require('../lib/payments-ledger');
 const surcharge=require('../lib/installment-surcharge');
 
@@ -213,6 +214,27 @@ test('los avisos y liberados cuentan la cuota del 20 desde el 16',async()=>{
   await benefits.configure(propio,{revision:0,cadaPasajeros:1,diasControl:60,porcentajeGrupal:0,pagoTotal:false,puntualidad:false,sinAtrasos:false,
     referencia:'Regla ficticia'},'admin');
   assert.deepEqual((await benefits.read(propio)).fueraDePlan.map(row=>row.id),suma?[pax]:[]);
+});
+
+test('un opcional impago no suspende el viaje, y cobrarlo no paga la cuota que lo suspende',async()=>{
+  const hoy=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Cordoba'}).format(new Date());
+  const pax=await pasajero(['2026-03-10']);
+  const catalogo=await one("insert into opcionales_contrato(contrato_id,nombre,precio_centavos,actor_username) values($1,'Excursión ficticia',1000000,'admin') returning id",[contract]);
+  const opcional=await one(`insert into opcionales_pasajero(id,opcional_id,pasajero_id,nombre,precio_centavos,actor_username)
+    values($1,$2,$3,'Excursión ficticia',1000000,'admin') returning id`,[randomUUID(),catalogo,pax]);
+  await extras.finance(pax,{id:randomUUID(),opcionalId:opcional,recargo:'0',revision:0,
+    cuotas:[{vencimiento:'2026-01-10',monto:'10000'}]},'admin');
+
+  assert.equal((await mora(pax,'2026-03-09')).estado,'al_dia','la cuota del opcional vencida en enero no cuenta');
+  assert.equal((await mora(pax,'2026-03-16')).ultimo_incumplimiento,'2026-03-16','suspende la cuota del viaje');
+
+  const turno=randomUUID();
+  await pool.query(`insert into caja_sesiones(id,abierta_por,inicial) values($1,'agente4','{"ARS":"0"}')`,[turno]);
+  await extras.collect(pax,{id:randomUUID(),opcionalId:opcional,fecha:hoy,monto:'4000',moneda:'ARS',medio:'transferencia',cajaSesionId:turno},'agente4');
+  assert.equal((await mora(pax,'2026-03-16')).vencido_centavos,'10000','lo cobrado del opcional no baja la mora del viaje');
+
+  await pagar(pax,'100','2026-03-15');
+  assert.equal((await mora(pax,hoy)).estado,'al_dia','con el viaje pago y el opcional a medio pagar');
 });
 
 test('la migración 0093 conserva las reglas y rehabilitaciones guardadas',async t=>{

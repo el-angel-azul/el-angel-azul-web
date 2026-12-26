@@ -333,7 +333,7 @@
       }else if(view==='cuenta-grupal'){
         const id=params.get('id');
         if(id&&params.get('seccion')==='opcionales'){
-          const extras=await import('/assets/js/modules/contract-extras.js?v=20261217-opcionales');
+          const extras=await import('/assets/js/modules/contract-extras.js?v=20261223-1');
           const back=new URLSearchParams(params);
           back.delete('vista'); back.delete('seccion');
           await extras.mount({contractId:id,backHref:link('cuenta-grupal',Object.fromEntries(back)),request,table,money,esc,show,content});
@@ -749,6 +749,12 @@
           ];
         },'cuenta-individual.csv');
         content.querySelector('[data-chequera-print]')?.addEventListener('click',()=>window.print());
+        if(['cuenta','bajas'].includes(tab)){
+          const extras=document.createElement('div');
+          content.append(extras);
+          const {mountPassengerExtras}=await import('/assets/js/modules/passenger-extras.js?v=20261223-1');
+          void mountPassengerExtras(extras,{passengerId:id,request,money,esc});
+        }
         if(tab==='documentos'){
           const requirements=content.querySelector('[data-at-document-requirements]');
           const refreshRequirements=()=>window.ElAngelAzulContractInformation.mount(requirements,{id,type:'pasajeros'});

@@ -10,8 +10,12 @@ integración. Los detalles de la reconciliación están en el
 
 ## Suspensión desde el 16: ronda 2 (26/12/2026)
 
-- **Rama:** `fran/ronda2-suspension-16`, sobre `fran/ronda2-recargo`, PR en
-  borrador. Migración `0093` sin aplicar en ninguna base real.
+- **Rama:** `fran/ronda2-suspension-16`, PR 150 en borrador hacia `main`.
+  Incluye el PR 149, que ya trae los PR 144 y 146, y se mergea después.
+  Migración `0093` sin aplicar en ninguna base real.
+- **Orden al publicar:** 0088, PR 144, 0087, PR 146, 0089, PR 149, 0093 y PR 150.
+  La `0093` da lo mismo antes o después de la `0090` y la `0091`.
+- **Opcionales:** un opcional impago no suspende el viaje.
 - **Qué hace:** la suspensión usa la fecha del recargo (`startsOn`) y el día de la
   transferencia. Ya no pide reglas de mora ni feriados: se quitaron el
   formulario, su ruta, el filtro de contratos sin cobertura y el indicador de
@@ -28,8 +32,8 @@ integración. Los detalles de la reconciliación están en el
 
 ## Recargo por pago fuera de término: ronda 2 (25/12/2026)
 
-- **Rama:** `fran/ronda2-recargo`, sobre `fran/ronda2-reapertura`, PR en
-  borrador. Migración `0089` aditiva, sin aplicar en ninguna base real.
+- **Rama:** `fran/ronda2-recargo`, PR 149 en borrador hacia `main`.
+  Incluye los PR 144 y 146 y se mergea después de ellos. Migración `0089` aditiva, sin aplicar en ninguna base real.
 - **Qué hace:** el cobro conserva su importe completo y `recargos_cobrados`
   guarda qué parte pagó el recargo de cada cuota. La vista `pagos_viaje`
   devuelve cada cobro sin esa parte: la usan el saldo, la refinanciación, la
@@ -40,16 +44,49 @@ integración. Los detalles de la reconciliación están en el
   `a_pagar_centavos`, con el recargo adentro. `monto_centavos` y
   `pendiente_centavos` siguen siendo solo la deuda del viaje.
 - **Para después:** la familia con fecha acordada el 20 o el 25 corre desde el 16.
-- **Orden al publicar:** `0087` antes que `0089`, porque las dos definen
-  `pagos_viaje` y la `0089` conserva el filtro de opcionales. Cada migración va
-  antes que su código.
+- **Orden al publicar:** 0088, PR 144, 0087, PR 146, 0089 y PR 149. La `0089`
+  exige la `0087`: conserva el filtro de opcionales de `pagos_viaje`.
+- **Junto con opcionales:** la vista `pagos_viaje` sale sin opcionales y sin
+  recargos. Un reporte que muestre el recargo aparte lee `pagos_manuales` con
+  `opcional_pasajero_id is null`; si leyera la vista, lo restaría dos veces.
+  El recargo de una financiación de opcionales se escribe a mano: no usa
+  `valor_recargo` ni `recargos_cobrados`.
 - **Prueba:** `scripts/recargo-cuotas.test.js` y
   `scripts/e2e/recargo-cuotas.e2e.js`, con datos ficticios.
 
+## Opcionales por pasajero, etapa B: cobro (23/12/2026)
+
+- **Estado:** rama `fran/opcionales-cobro`, PR en borrador. Migración **0087**
+  sin aplicar en ninguna base; va antes que el código. La rama ya incluye
+  `fran/integracion-ronda1` (`e1963d7e`): se mergea después de esa integración.
+- **Orden al publicar:** 0088, PR 144, 0087 y PR 146. El código del 144 funciona
+  con la 0087 ya aplicada, y el esquema final es igual en los dos órdenes.
+- **Vuelta atrás:** revertir el merge y dejar la 0087 aplicada. Solo es seguro si
+  todavía no hay cobros de opcionales: el código anterior los sumaría a la
+  cuenta del viaje.
+- **Dónde está:** sección «Opcionales» en Caja (pasajero), en la ficha del
+  pasajero de Atención (Chequera y pagos, Bajas) y en el listado del contrato
+  («Ver cuenta»). Es un solo módulo: `assets/js/modules/passenger-extras.js`.
+- **Perfiles:** cobran Total, Caja con administración y el Administrador.
+  Administración arma la financiación y ve la cuenta de cada pasajero.
+  Atención mira. El perfil `caja` anterior no entra a opcionales, y
+  `EAA_ADMINISTRACION_COBRA` no los alcanza.
+- **Separación del viaje:** toda suma de la cuenta del viaje lee la vista
+  `pagos_viaje`, no `pagos_manuales`. Una consulta nueva de saldo, cartera,
+  liberados o refinanciación tiene que usar esa vista.
+- **Moneda:** solo pesos (decisión del dueño, 26/12/2026). El servidor rechaza
+  otra moneda y la base también. El viaje y Turismo conservan las suyas.
+- **Pendiente del dueño:** qué se devuelve ante una baja. Hoy se conserva lo
+  pagado y se muestra «Devolución a definir».
+- **Pruebas:** `scripts/contract-extras-account.test.js`,
+  `scripts/contract-extras-view.test.js`, `scripts/e2e/opcionales.e2e.js` y
+  `scripts/e2e/opcionales-cobro.e2e.js`. Las pruebas que cobran sobre una base
+  anterior a 0087 usan `scripts/helpers/cobro-previo-0087.js`.
+
 ## Reapertura de Caja: ronda 2 (23/12/2026)
 
-- **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, PR en
-  borrador. Migración `0088` aditiva, sin aplicar en ninguna base real.
+- **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, ya
+  unida a esa rama. Migración `0088` aditiva, sin aplicar en ninguna base real.
 - **Qué hace:** `caja_reaperturas` guarda el cierre anterior completo, el motivo,
   el usuario y la hora. La base solo deja reabrir un turno cuyo cierre ya se
   conservó. Las correcciones previas a la reapertura quedan dentro del arqueo nuevo.
@@ -57,17 +94,15 @@ integración. Los detalles de la reconciliación están en el
   la pantalla de Caja no carga.
 - **Prueba:** `scripts/caja-reapertura.test.js` y
   `scripts/e2e/caja-reapertura.e2e.js`, con datos ficticios.
-- `migration-0077-compat.test.js` admite que falte la `0087`, reservada para
-  otra rama.
 
 ## Integración Ronda 1 (23/12/2026)
 
 - **Rama:** `fran/integracion-ronda1` (worktree `integracion-ronda1`), salida de
   `origin/main` (`ab08250c`). Reintegra **#143** (`fran/ronda1-permisos`),
   **#140** (`fran/ronda1-plata`), **#141** (`fran/ronda1-pantallas`) y **#142**
-  (`fran/ronda1-contratos`). Sin migraciones nuevas; no se tocó `main`,
-  Supabase ni los otros worktrees. Quedan afuera `fran/opcionales-cobro` (`0087`)
-  y `fran/ronda2-reapertura` (`0088`), que siguen sin commitear en sus carpetas.
+  (`fran/ronda1-contratos`). No se tocó `main`, Supabase
+  ni los otros worktrees. Después se unió `fran/ronda2-reapertura` (#145, `0088`).
+  Queda afuera `fran/opcionales-cobro` (`0087`), que se publica después.
 - **Conflictos resueltos:** `attention.js` (conserva `readOnly` y suma
   `overdueNotice`), `app.js` (excluye a `agencia` y aplica `adminVeCobros()`),
   `admin-navigation.js` (`Reservas` sin `agencia` en `cobranzas`),

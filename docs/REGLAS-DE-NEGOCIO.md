@@ -108,3 +108,12 @@ Administración hasta que se confirme la delegación para Operaciones.
   excedente queda como saldo a favor.
 - Configurar planes, confirmar cuentas e imputar
   desde Pagos es solo del administrador.
+- Opcionales (decisión del dueño, 23 y 26/12/2026): se cobran aparte del viaje,
+  con saldo propio por opcional y siempre en pesos argentinos: no se acepta otra
+  moneda ni se pide cotización. Se debe el precio más el
+  recargo que Administración escribe a mano; no hay recargo automático.
+  Administración define cantidad de cuotas, fechas e importes, y la suma tiene
+  que dar exacta. Los cobros se aplican a las cuotas en orden y se aceptan
+  pagos parciales. Cambiar la financiación conserva lo ya pagado. Todo cobro de
+  opcional exige un turno de Caja abierto. Cobrar un opcional no cambia cuotas, saldo, mora ni reincorporación
+  del viaje, y al revés. Un opcional con cobros confirmados no se anula.

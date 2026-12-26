@@ -9,9 +9,11 @@ const accounts=require('../lib/student-accounts');
 const attention=require('../lib/attention');
 const cash=require('../lib/cash-register');
 const ledger=require('../lib/payments-ledger');
+const extras=require('../lib/contract-extras-account');
 const reincorporation=require('../lib/student-reincorporation');
 const withdrawals=require('../lib/student-withdrawals');
 const surcharge=require('../lib/installment-surcharge');
+const delinquency=require('../lib/student-delinquency');
 const receipt=require('../lib/payment-receipt');
 const {PDFDocument,decodePDFRawStream}=require('pdf-lib');
 
@@ -263,6 +265,57 @@ test('en la baja el recargo cobrado va aparte de lo pagado por el viaje',async()
   await assert.rejects(liquidar('268000'),/superan lo efectivamente cobrado/);
   await assert.rejects(liquidar('0',String(CUOTA+RECARGO)),error=>error.statusCode===409);
   await liquidar('248000');
+});
+
+test('los opcionales quedan fuera de la cartera, y su recargo a mano no se mezcla con el del viaje',async()=>{
+  const pax=await pasajero(),hoy=delinquency.todayInCordoba();
+  const params=(extra={})=>new URLSearchParams({desde:'2026-03-16',hasta:hoy,q:'RECARGOS',...extra});
+  const cartera=async()=>{
+    const {filas,anulaciones,anulacionesSinFecha}=await accounts.portfolio(params());
+    return {filas,anulaciones,anulacionesSinFecha,detalle:(await accounts.portfolio(params({exportar:'anulaciones'}))).detalleAnulaciones};
+  };
+  const recargosCaja=async()=>(await cash.status()).actual.recargos;
+  const catalogo=await one("insert into opcionales_contrato(contrato_id,nombre,precio_centavos,actor_username) values($1,'Excursión ficticia',1000000,'admin') returning id",[contract]);
+  const opcional=await one(`insert into opcionales_pasajero(id,opcional_id,pasajero_id,nombre,precio_centavos,actor_username)
+    values($1,$2,$3,'Excursión ficticia',1000000,'admin') returning id`,[randomUUID(),catalogo,pax]);
+  const leer=async()=>(await extras.read(pax)).opcionales[0];
+
+  const antes=(await cartera()).filas[0];
+  const viaje=await cobrar(pax,'268000','2026-03-16');
+  const conViaje=await cartera();
+  assert.equal(BigInt(conViaje.filas[0].cobrado)-BigInt(antes.cobrado),BigInt(CUOTA),'el recargo se resta una sola vez');
+  assert.equal(BigInt(conViaje.filas[0].recargos)-BigInt(antes.recargos),BigInt(RECARGO));
+  assert.equal((await leer()).total_centavos,'1000000','pagar tarde el viaje no encarece el opcional');
+
+  await extras.finance(pax,{id:randomUUID(),opcionalId:opcional,recargo:'3000',revision:0,cuotas:[{vencimiento:'2026-03-10',monto:'13000'}]},'admin');
+  const financiado=await leer(),cuentaViaje=await cuenta(pax),enCaja=await recargosCaja();
+  assert.deepEqual([financiado.recargo_centavos,financiado.total_centavos],['300000','1300000']);
+  await surcharge.configure({importe:'25000'},'admin');
+  assert.deepEqual(await leer(),financiado,'el valor general no cambia lo escrito a mano');
+  await surcharge.configure({importe:String(RECARGO/100)},'admin');
+
+  // La cuota del opcional está vencida: se cobra lo financiado, sin el recargo del viaje.
+  const pagar=(monto,extra={})=>extras.collect(pax,{id:randomUUID(),opcionalId:opcional,fecha:hoy,monto,moneda:'ARS',medio:'transferencia',...extra},'agente4');
+  const pendiente=(await cuotas(pax)).find(row=>row.estado!=='pagada');
+  await assert.rejects(pagar('13000',{cuotaIds:[pendiente.id]}),error=>error.statusCode===400&&/no paga cuotas del viaje/.test(error.message));
+  await assert.rejects(pagar('13000.01'),error=>error.statusCode===409);
+  const {pago}=await pagar('13000');
+  assert.equal(pago.recargo_centavos,'0');
+  assert.equal((await leer()).saldo_centavos,'0');
+  assert.deepEqual(await cuenta(pax),cuentaViaje);
+  assert.deepEqual(await recargosCaja(),enCaja,'el arqueo no suma el recargo del opcional al del viaje');
+  assert.deepEqual(await cartera(),conViaje);
+
+  await assert.rejects(accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:pendiente.id,monto:'1'},'admin'),/no está disponible/);
+  await assert.rejects(pool.query('insert into recargos_cobrados(id,pago_id,cuota_id,monto_centavos,actor_username) values($1,$2,$3,1,$4)',
+    [randomUUID(),pago.id,pendiente.id,'admin']),/opcional/);
+  await anular(pago.id);
+  assert.deepEqual(await cartera(),conViaje,'tampoco figura entre las anulaciones');
+
+  await anular(viaje.id);
+  const final=await cartera();
+  assert.equal(final.filas[0].cobrado,antes.cobrado);
+  assert.equal(final.detalle.find(row=>row.pago_id===viaje.id).monto,'26800000','la anulación informa el cobro completo');
 });
 
 test('la caja, el arqueo, el comprobante y los reportes muestran el recargo separado',async()=>{
