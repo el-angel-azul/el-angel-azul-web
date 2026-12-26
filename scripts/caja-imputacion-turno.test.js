@@ -6,12 +6,13 @@ Object.assign(process.env,{
   EAA_ADMIN_PASSWORD:'Prueba-turno-admin-42',EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-turno-caja-42'
 });
 const db=require('../lib/db');
+const cash=require('../lib/cash-register');
 const ledger=require('../lib/payments-ledger');
 const {crearPoolLocal}=require('./helpers/pglite-pool');
 const {seedStudentDemo}=require('./helpers/demo-estudiantil');
 const {createAppServer}=require('../server');
 
-test('Caja imputa con su turno abierto: cobros de ese turno y créditos sin turno, nunca cobros de otro turno',async()=>{
+test('Caja imputa cobros confirmados con o sin turno abierto, sin modificar el efectivo ni el arqueo cerrado',async()=>{
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
     ?await require('./helpers/postgres-local').crearPostgresLocal():await crearPoolLocal();
   db.__test.setPool(pool);
@@ -42,17 +43,26 @@ test('Caja imputa con su turno abierto: cobros de ese turno y créditos sin turn
       headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
       body:JSON.stringify({id:randomUUID(),pagoId,cuotaId:quotaId,monto:'1.00'})});
 
-    assert.equal((await allocate(cashier,creditId)).status,409,'sin turno abierto Caja no imputa');
+    const closing=async()=>(await pool.query('select inicial,arqueo,cerrada_en,cerrada_por from caja_sesiones where id=$1',[closedShift])).rows[0];
+    const closedBefore=await closing();
+    assert.equal((await allocate(cashier,creditId)).status,201,'crédito sin turno, con la caja cerrada');
+    assert.equal((await allocate(cashier,otherShiftPayment)).status,201,'cobro de un turno cerrado, con la caja cerrada');
     const openShift=randomUUID();
-    await pool.query("insert into caja_sesiones(id,abierta_por,inicial) values($1,'agente4','{}')",[openShift]);
+    await pool.query("insert into caja_sesiones(id,abierta_por,inicial) values($1,'agente4','{\"ARS\":\"0\"}')",[openShift]);
     const ownShiftPayment=randomUUID();
     await pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username,caja_sesion_id)
       values($1,$2,'2026-01-07',300,'efectivo','Cobro del turno ficticio','agente4',$3)`,[ownShiftPayment,passengerId,openShift]);
 
     assert.equal((await allocate(cashier,creditId)).status,201,'crédito sin turno');
     assert.equal((await allocate(cashier,ownShiftPayment)).status,201,'cobro del turno abierto');
-    assert.equal((await allocate(cashier,otherShiftPayment)).status,409,'cobro de otro turno');
-    assert.equal((await allocate(admin,otherShiftPayment)).status,201,'Administración no tiene esa restricción');
+    const cashBefore=(await cash.status()).actual.esperado;
+    assert.equal((await allocate(cashier,otherShiftPayment)).status,201,'cobro de un turno cerrado, con otro turno abierto');
+    assert.equal((await allocate(admin,otherShiftPayment)).status,201,'Administrador');
+    assert.deepEqual((await cash.status()).actual.esperado,cashBefore,'el efectivo del turno abierto no cambia');
+    assert.deepEqual(await closing(),closedBefore,'el cierre y su arqueo no cambian');
+    const row=(await ledger.list()).find(payment=>payment.id===ownShiftPayment);
+    await ledger.annul(ownShiftPayment,{motivo:'Anulación ficticia',version:row._version},'agente4');
+    assert.equal((await allocate(cashier,ownShiftPayment)).status,400,'un cobro anulado no se imputa');
   } finally {
     if(server.listening) await new Promise(resolve=>server.close(resolve));
     await pool.close();

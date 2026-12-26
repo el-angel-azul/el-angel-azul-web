@@ -9,10 +9,19 @@
     const normalized=amountText(value);
     return normalized===null?0:Number(normalized);
   }
+  // Devuelve false solo si el importe supera el saldo y la persona decide no registrarlo.
+  function confirmOverpayment({monto,moneda='ARS',cotizacion,saldoCentavos}) {
+    if(saldoCentavos==null)return true;
+    const pesos=Number(monto)*(moneda.trim().toUpperCase()==='ARS'?1:Number(cotizacion));
+    const saldo=Number(saldoCentavos)/100;
+    if(!(Math.round(pesos*100)>Number(saldoCentavos)))return true;
+    const format=value=>value.toLocaleString('es-AR',{style:'currency',currency:'ARS'});
+    return window.confirm(`El importe (${format(pesos)}) supera el saldo pendiente (${format(saldo)}). La diferencia queda como saldo a favor. ¿Querés registrar el cobro igual?`);
+  }
   const accountError='No se pudo consultar la cuenta';
   function paymentData(passenger = {}) {
     const cobros=Array.isArray(passenger.cobros)?passenger.cobros:[];
-    const confirmados=cobros.filter(p=>p.estado==='confirmado');
+    const confirmados=cobros.filter(p=>p.estado==='confirmado'&&!p.opcional_pasajero_id);
     const centavos=confirmados.reduce((sum,p)=>sum+Number(p.monto_centavos||0),0);
     const account=passenger.cuenta;
     // Solo una baja ejecutada (la cuenta la informa) muestra «Dado de baja»; el texto de una planilla no alcanza.
@@ -38,5 +47,5 @@
   }
   // Mismo criterio que student-cash.js: la fecha operativa es la de Córdoba, no la del navegador.
   const todayInCordoba=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(date);
-  window.ElAngelAzulPayments={amountText,parseMoney,paymentData,installments,installmentSummary,paymentHistory,todayInCordoba};
+  window.ElAngelAzulPayments={amountText,parseMoney,confirmOverpayment,paymentData,installments,installmentSummary,paymentHistory,todayInCordoba};
 })();

@@ -22,6 +22,7 @@ const adminUsers = require("./lib/admin-users");
 const adminAccess = require("./lib/admin-access");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentDateRule = require("./lib/payment-date-rule");
+const installmentSurcharge = require("./lib/installment-surcharge");
 const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
@@ -131,10 +132,12 @@ const adminSessions = new Map();
 
 // SEGURIDAD: antes /api/admin/login no tenía ningún límite de intentos -
 // alguien podía probar contraseñas sin parar con un script. Bloqueo simple
-// en memoria: 5 intentos fallidos por IP, 15 minutos de espera después.
+// en memoria: 5 intentos fallidos por IP y usuario, 15 minutos de espera después.
 // No es un rate-limiter distribuido (se resetea si el proceso reinicia),
 // pero corta un ataque de fuerza bruta automatizado básico.
 const LOGIN_ATTEMPT_LIMIT = 5;
+// La oficina comparte la conexión: su tope es más alto para que una persona no frene al resto.
+const LOGIN_IP_ATTEMPT_LIMIT = 30;
 // Además del límite por IP (evadible si el proxy no fija X-Forwarded-For), cada
 // usuario tiene un tope propio más alto, para frenar la fuerza bruta rotando IP.
 const LOGIN_USER_ATTEMPT_LIMIT = 20;
@@ -468,7 +471,7 @@ function currentAdminSession(req) {
 // (liberados, bajas, refinanciaciones) sigue pidiendo el rol de administrador.
 const canAdminister=session=>session.role==='admin'||session.perfil==='administracion';
 // Administración no ve totales de plata: ingresos, egresos, saldos de caja ni lo cobrado por contrato.
-const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','deuda_vencida_por_bajas','devoluciones_pendientes',
   'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
 const withoutTotals=(session,row)=>session.perfil==='administracion'
   ? Object.fromEntries(Object.entries(row).filter(([key])=>!CONTRACT_TOTALS.includes(key))) : row;
@@ -865,17 +868,19 @@ async function handleSheets(req, res, url) {
       return json(res, 413, { ok: false, error: "Demasiadas eliminaciones para una sola escritura" });
     }
 
+    // Caja (con administración) llega con el rol de oficina: numera contratos y elimina paquetes de turismo.
+    const fullAdmin = adminSession?.role === "admin" || adminSession?.perfil === "tesoreria";
     const autoNumber = sheet === "CONTRATOS" && rows.some(row => row?.generar_codigo === "1");
-    if (autoNumber && (!POSTGRES_MIGRATION_ENABLED || adminSession?.role !== "admin")) {
-      return json(res, 403, { ok: false, error: "Solo Administración puede generar códigos de contrato grupal." });
+    if (autoNumber && (!POSTGRES_MIGRATION_ENABLED || !fullAdmin)) {
+      return json(res, 403, { ok: false, error: "Solo Caja (con administración), Total o el Administrador pueden generar códigos de contrato grupal." });
     }
     rows = sanitizeRows(rows, autoNumber ? [...SCHEMA[sheet], "generar_codigo"] : SCHEMA[sheet]);
     deleteIds = sanitizeDeleteIds(deleteIds);
     // Permisos: el rol agencia crea y edita, pero solo el administrador elimina registros
     // (grupos, contratos, pasajeros, planes, viajes de Turismo, etc.). La baja de un colegio
     // es una edición (activo = false) y se puede revertir, por eso la agencia sí puede.
-    if (deleteIds.length && adminSession?.role !== "admin") {
-      return json(res, 403, { ok: false, error: "Solo el administrador puede eliminar registros. Podés editarlos o darlos de baja." });
+    if (deleteIds.length && adminSession?.role !== "admin" && !(fullAdmin && sheet === "TURISMO")) {
+      return json(res, 403, { ok: false, error: "Solo Total o el administrador pueden eliminar registros. Podés editarlos o darlos de baja." });
     }
 
     if (POSTGRES_MIGRATION_ENABLED && (sheet === "FICHAS_ADHESION" || POSTGRES_SAVE_FN[sheet])) {
@@ -956,9 +961,12 @@ async function handleAdminAuth(req, res, url) {
     const payload = await readJsonBody(req, 20_000);
     const username = String(payload.username || "").trim().toLowerCase().slice(0, 100);
     const userKey = `user:${username}`;
+    const pairKey = `ip:${ip}:${username}`;
+    const connectionLimited = () => loginRateLimited(pairKey) || loginRateLimited(ip, LOGIN_IP_ATTEMPT_LIMIT) ||
+      loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT);
     const tooManyAttempts = () => json(res, 429, { ok: false, error: "Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar." });
     // Sin cookie de dispositivo, el pedido bloqueado se corta antes de consultar la base.
-    if (!deviceCookieValue(req, username) && (loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT))) {
+    if (!deviceCookieValue(req, username) && connectionLimited()) {
       return tooManyAttempts();
     }
     const password = String(payload.password || "").slice(0, 1000);
@@ -972,10 +980,11 @@ async function handleAdminAuth(req, res, url) {
     const deviceKeyName = device ? `device:${username}:${device}` : null;
     const limited = device
       ? loginRateLimited(deviceKeyName)
-      : loginRateLimited(ip) || loginRateLimited(userKey, LOGIN_USER_ATTEMPT_LIMIT);
+      : connectionLimited();
     if (limited) return tooManyAttempts();
     const failed = () => {
       registerFailedLogin(ip);
+      registerFailedLogin(pairKey);
       registerFailedLogin(userKey);
       if (deviceKeyName) registerFailedLogin(deviceKeyName);
     };
@@ -992,7 +1001,8 @@ async function handleAdminAuth(req, res, url) {
     // Entrar con el dispositivo no renueva los intentos de quien ataca rotando IP.
     if (deviceKeyName) clearLoginAttempts(deviceKeyName);
     else {
-      clearLoginAttempts(ip);
+      // El tope de la conexión no se renueva: una cuenta propia no devuelve intentos sobre las demás.
+      clearLoginAttempts(pairKey);
       clearLoginAttempts(userKey);
     }
     // Una cuenta mantiene una sola sesión activa. Un nuevo ingreso invalida
@@ -1309,7 +1319,7 @@ async function handlePublicFicha(req, res,signatureReader=storage) {
   if (body?.modalidad === "presencial" && !presencial) {
     return json(res,401,{ok:false,error:"Iniciá sesión en Atención para registrar una inscripción presencial."});
   }
-  if (presencial && !["admin","atencion","atencion_turismo"].includes(presencial.role)) {
+  if (presencial && !canAdminister(presencial)) {
     return json(res,403,{ok:false,error:"Tu cuenta no puede registrar inscripciones presenciales."});
   }
   if (presencial && !body.inscripcionCodigo) {
@@ -1515,7 +1525,7 @@ async function handleCashRegister(req, res, url) {
   if (req.method === "GET" && url.pathname === "/api/admin/caja/comprobantes") return json(res,200,{ok:true,comprobantes:await documents.paymentEvidence()});
   const proof = /^\/api\/admin\/caja\/comprobantes\/([^/]+)\/revisar$/.exec(url.pathname);
   if (req.method === "POST" && proof) return json(res,200,{ok:true,documento:await documents.reviewPaymentEvidence(proof[1],await readJsonBody(req,10000),session.user)});
-  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/devoluciones":cashRegister.refund,"/api/admin/caja/cerrar":cashRegister.close}[url.pathname];
+  const action = {"/api/admin/caja/conciliar":cashRegister.reconcile,"/api/admin/caja/abrir":cashRegister.open,"/api/admin/caja/egreso":cashRegister.expense,"/api/admin/caja/devoluciones":cashRegister.refund,"/api/admin/caja/cerrar":cashRegister.close,"/api/admin/caja/reabrir":cashRegister.reopen}[url.pathname];
   if (req.method !== "POST" || !action) return json(res, 405, {ok:false,error:"Método no permitido"});
   return json(res, 200, {ok:true,registro:await action(await readJsonBody(req, 10000),session.user)});
 }
@@ -1794,7 +1804,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,cuentas:await studentAccounts.list()});
     }
     if (url.pathname === "/api/admin/finanzas/cartera" && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el reporte de cartera."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar el reporte de cartera."});
       const corte=new Date().toISOString();
       const exporting=url.searchParams.get('exportar');
       if (exporting!==null && !['cartera','movimientos','vencimientos','anulaciones'].includes(exporting)) {
@@ -1835,24 +1845,24 @@ async function handleStudentAccounts(req, res, url) {
     }
     const history = /^\/api\/admin\/finanzas\/planes\/([^/]+)\/historial$/.exec(url.pathname);
     if (history && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar el historial de precios."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar el historial de precios."});
       return json(res,200,{ok:true,historial:await studentAccounts.priceHistory(safeDecode(history[1]))});
     }
     const plan = /^\/api\/admin\/finanzas\/planes\/([^/]+)$/.exec(url.pathname);
     const groupSimulation = /^\/api\/admin\/finanzas\/contratos\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
     if (groupSimulation && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar la simulación."});
       return json(res,200,{ok:true,...await studentAccounts.simulateGroupSecondDue(safeDecode(groupSimulation[1]),url.searchParams.get("fecha"))});
     }
     const simulation = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)\/simular-segundo-vencimiento$/.exec(url.pathname);
     if (simulation && req.method === "GET") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Administración puede consultar la simulación."});
+      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo Caja (con administración) y Total pueden consultar la simulación."});
       return json(res,200,{ok:true,cuotas:await studentAccounts.simulateSecondDue(safeDecode(simulation[1]),url.searchParams.get("fecha"))});
     }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
-    if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
+    if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans(),recargo_centavos:(await installmentSurcharge.read()).importe_centavos});
     if ((plan || passenger?.[2]) && req.method === "POST" && session.role !== "admin") {
-      return json(res,403,{ok:false,error:plan?"Solo Administración puede configurar planes.":"Solo Administración puede confirmar cuentas."});
+      return json(res,403,{ok:false,error:plan?"Solo Caja (con administración) y Total pueden configurar planes.":"Solo Caja (con administración) y Total pueden confirmar cuentas."});
     }
     if (plan && req.method === "POST") return json(res,200,{ok:true,plan:await studentAccounts.configure(safeDecode(plan[1]),body,session.user)});
     if (passenger && !passenger[2] && req.method === "GET") return json(res,200,{ok:true,...await studentAccounts.summary(safeDecode(passenger[1]))});
@@ -1861,7 +1871,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,result.creada?201:200,{ok:true,...result});
     }
     if (url.pathname === "/api/admin/finanzas/imputaciones" && req.method === "POST") {
-      if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Administración y Caja pueden imputar pagos."});
+      if (!["admin","caja"].includes(session.role)) return json(res,403,{ok:false,error:"Solo Caja y Total pueden imputar pagos."});
       const result = await studentAccounts.allocate(body,session.user,{turnoCaja:session.role==='caja'});
       return json(res,result.creada?201:200,{ok:true,...result});
     }
@@ -1935,6 +1945,7 @@ async function handleCommercial(req,res,url) {
 }
 
 const contractExtras=require('./lib/contract-extras');
+const extrasAccount=require('./lib/contract-extras-account');
 const studentBenefits=require('./lib/student-benefits');
 
 // El vendedor que viene de una oportunidad comercial es un usuario: se muestra su nombre.
@@ -1956,7 +1967,7 @@ async function handleAttention(req,res,url) {
  // Supervisión y Administración llegan como admin para leer: puedeEditar sale del permiso de su perfil.
  if(path==='/registro') {
   if(req.method==='GET') {
-   const puedeEditar=!adminAccess.access(session.perfil,'POST',url.pathname).denied;
+   const puedeEditar=!adminAccess.access(session.perfil||session.role,'POST',url.pathname).denied;
    return json(res,200,{ok:true,...await registryWithNames(await contractRegistry.list(url.searchParams)),
      puedeEditar,puedeEditarPrecios:puedeEditar&&session.role==='admin'});
   }
@@ -2013,6 +2024,21 @@ async function handleAttention(req,res,url) {
     '/contratar':contractExtras.take,'/anular':contractExtras.annul}[action.toLowerCase()];
    const result=await save(contractId,await readJsonBody(req,5000),session.user);
    return json(res,result.creada?201:200,{ok:true,...result});
+  }
+ }
+ // Cuenta de opcionales del pasajero. Cobran Total, Caja con administración y el Administrador, que llegan con el rol
+ // admin; Administración arma la financiación y Atención solo mira.
+ const extrasAccountPath=/^\/pasajeros\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/financiar|\/cobrar)?$/i.exec(path);
+ if(extrasAccountPath) {
+  const [,passengerId,action='']=extrasAccountPath;
+  const allowed={puedeCobrar:session.role==='admin'&&session.perfil!=='administracion',puedeFinanciar:canAdminister(session)};
+  if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await extrasAccount.read(passengerId),...allowed});
+  if(req.method==='POST'&&action) {
+   const collecting=action.toLowerCase()==='/cobrar';
+   if(!allowed[collecting?'puedeCobrar':'puedeFinanciar'])return json(res,403,{ok:false,
+    error:collecting?'Los opcionales los cobra Caja.':'Tu cuenta no puede armar la financiación de un opcional.'});
+   const result=await (collecting?extrasAccount.collect:extrasAccount.finance)(passengerId,await readJsonBody(req,10000),session.user);
+   return json(res,result.creado?201:200,{ok:true,...result});
   }
  }
  const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);
@@ -2140,7 +2166,7 @@ async function handleAttention(req,res,url) {
   const documentId=await withdrawals.writtenDocument(passengerId,requestId);
   return sendPrivateDocument(res,await documents.download(documentId,{actor:session.user}));
  }
- const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar))?$/.exec(path);
+ const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar|cancelar))?$/.exec(path);
  if(withdrawalsPath) {
   const [,passengerId,withdrawalId,action]=withdrawalsPath;
   if(req.method==='GET'&&!withdrawalId)return json(res,200,{ok:true,solicitudes:await withdrawals.list(passengerId)});
@@ -2149,6 +2175,7 @@ async function handleAttention(req,res,url) {
    const body=await readJsonBody(req,10000);
    if(action==='aprobar-liquidacion')return json(res,200,{ok:true,aprobacion:await withdrawals.approve(passengerId,withdrawalId,body,session.user)});
    if(action==='ejecutar')return json(res,200,{ok:true,ejecucion:await withdrawals.execute(passengerId,withdrawalId,body,session.user)});
+   if(action==='cancelar')return json(res,200,{ok:true,solicitud:await withdrawals.cancel(passengerId,withdrawalId,body,session.user)});
    if(action==='liquidacion') {
     const result=await withdrawals.prepare(passengerId,withdrawalId,body,session.user);
     return json(res,result.creada?201:200,{ok:true,...result});
@@ -2227,7 +2254,7 @@ async function handleLocalHistoricalImport(req,res,url,session,localBundleStorag
 
 async function handleBankAccounts(req,res,url,session) {
   if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar las cuentas bancarias.'});
-  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar las cuentas bancarias.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Total o el Administrador pueden gestionar las cuentas bancarias.'});
   if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Las cuentas bancarias requieren la base de datos habilitada.'});
   if(req.method==='POST'&&requireSameOrigin(req,res)) return;
   try {
@@ -2260,11 +2287,27 @@ async function handlePaymentDateRule(req,res,session) {
   }
 }
 
+async function handleSurcharge(req,res,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el recargo.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede configurar el recargo.'});
+  if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'El recargo requiere la base de datos habilitada.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  try {
+    if(req.method==='GET') return json(res,200,{ok:true,recargo:await installmentSurcharge.read()});
+    if(req.method==='POST') return json(res,200,{ok:true,recargo:await installmentSurcharge.configure(await readJsonBody(req,1000),session.user)});
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch(error) {
+    if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if(error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración del recargo.'});
+    throw error;
+  }
+}
+
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
     : ['productos','contactos'].includes(kind) ? ['admin','vendedor'].includes(session.role) : ['admin','agencia','atencion_turismo'].includes(session.role);
-  const canWrite = canRead && session.role!=='vendedor' && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
+  const canWrite = canRead && session.role!=='vendedor' && !adminAccess.readOnly(session) && !['destinos','disponibilidad','salidas','pasajeros','inicio'].includes(kind);
   if (!canRead || (req.method==='POST' && !canWrite)) return json(res,403,{ok:false,error:'Tu cuenta no tiene permiso para esta operación.'});
   if (!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Este módulo requiere la base de datos habilitada.'});
   if (req.method==='POST' && requireSameOrigin(req,res)) return;
@@ -2389,7 +2432,7 @@ function createAppServer({localBundleStorage}={}) {
       const userAccount=/^\/api\/admin\/usuarios(?:\/([a-z][a-z0-9_]{2,31}))?$/.exec(url.pathname);
       if(userAccount) {
         if(!attentionSession) return json(res,401,{ok:false,error:'Iniciá sesión para administrar cuentas.'});
-        if(attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede gestionar cuentas.'});
+        if(attentionSession.role!=='admin') return json(res,403,{ok:false,error:'Solo Total o el Administrador pueden gestionar cuentas.'});
         if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'La gestión de cuentas requiere la base habilitada.'});
         try {
           if(req.method==='GET' && !userAccount[1]) {
@@ -2415,6 +2458,7 @@ function createAppServer({localBundleStorage}={}) {
       }
       if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones','/api/admin/importaciones/local/contratos','/api/admin/importaciones/local/numeraciones','/api/admin/importaciones/local/tutores','/api/admin/importaciones/local/estado-grupal','/api/admin/importaciones/local/caja-historica'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
       if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
+      if(url.pathname==='/api/admin/configuracion/recargo') return await handleSurcharge(req,res,attentionSession);
       if(url.pathname==='/api/admin/configuracion/regla-fecha-cobro') return await handlePaymentDateRule(req,res,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);

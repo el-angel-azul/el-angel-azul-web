@@ -15,6 +15,25 @@
   const unallocatedWithdrawal = row => BigInt(row.cobrado_centavos) -
     BigInt(row.retencion_centavos) - BigInt(row.devolucion_centavos);
   const date=v=>v?new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short',...(String(v).includes('T')?{timeStyle:'short',hourCycle:'h23'}:{})}).format(new Date(String(v).length===10?v+'T12:00:00Z':v)):'Sin datos';
+  // Un importe que el perfil no recibe no se muestra: como cero parecería un dato.
+  const knownAmounts=rows=>rows.filter(([,value])=>value!==undefined).map(([name,value])=>[name,money(value)]);
+  // Cuotas del plan que nacerían vencidas. Lo pagado se acredita desde la primera.
+  const overdueNotice=(rows,paid=0,currency='ARS')=>{
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date());
+    let credit=BigInt(paid),count=0,debt=0n;
+    for(const row of rows||[]) {
+      const amount=BigInt(row.monto_centavos),applied=credit<amount?credit:amount;
+      credit-=applied;
+      if(row.vencimiento<today&&applied<amount) { count++; debt+=amount-applied; }
+    }
+    return count?`<p class="at-notice" data-at-overdue role="status">Atención: ${count} de las ${rows.length} cuotas de este plan ya ${count===1?'venció':'vencieron'} y suman ${money(debt,currency)} sin pagar. El pasajero empieza con esa deuda y puede quedar suspendido por mora. Si no corresponde, usá un plan con fechas nuevas.</p>`:'';
+  };
+  // La cuenta reincorporada conserva el nombre del plan anterior; sus cuotas son otras.
+  const accountPlan=account=>{
+    if(!account.cuenta?.reincorporacion_id) return account.cuenta?.plan_nombre;
+    const count=account.cuotas.filter(quota=>/^Reincorporación /.test(quota.concepto)).length;
+    return `Reincorporación en ${count} ${count===1?'cuota':'cuotas'}`;
+  };
   const paymentMeans={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta',mercado_pago:'Mercado Pago',qr:'QR de otro proveedor',otro:'Otro'};
   const label=v=>({pendiente:'Pendiente',revisada:'Revisada',observada:'Observada',aprobada:'Aprobada',rechazada:'Rechazada',duplicada:'Duplicada',activo:'Activo',baja:'Baja',vencida:'Vencida',cancelada:'Cancelada por baja',pagada:'Pagada',confirmado:'Confirmado',anulado:'Anulado',completa:'Completa',cargada:'Cargada'}[v]||v||'Sin datos');
   const badge=v=>`<span class="at-badge at-${esc(['observada','vencida','rechazada','aprobada','pagada','anulado'].includes(v)?v:'neutral')}">${esc(label(v))}</span>`;
@@ -47,6 +66,11 @@
     },'');
     return latest>deadline?`<p class="at-notice">El plan tiene vencimientos después de la fecha límite del contrato (${date(deadline)}). Último vencimiento: ${date(latest)}.</p>`:'';
   }
+  function quotaPrice(quota) {
+    const included=Number(quota.recargo_incluido_centavos),left=Number(quota.recargo_restante_centavos||0);
+    return money(quota.precio_centavos)+(included>0?`<small>Incluye ${money(included)} de recargo</small>`
+      :left>0?`<small>Desde el ${date(quota.recargo_desde)}: ${money(Number(quota.precio_centavos)+left)}</small>`:'');
+  }
   function accountDelinquency(account) {
     if (account.baja) return '';
     const mora=account.mora;
@@ -57,7 +81,8 @@
     }
     const overdue=account.cuotas.filter(q=>q.estado==='vencida');
     if (!overdue.length) return '';
-    const total=overdue.reduce((sum,q)=>sum+BigInt(q.pendiente_centavos),0n);
+    const total=overdue.reduce((sum,q)=>sum+BigInt(q.a_pagar_centavos),0n);
+    const surcharge=total-overdue.reduce((sum,q)=>sum+BigInt(q.pendiente_centavos),0n);
     const messages={
       suspendido:'Viaje suspendido por mora.',
       calendario_incompleto:'Falta cobertura de feriados para calcular la suspensión.',
@@ -65,11 +90,12 @@
     };
     const message=messages[mora?.estado];
     const next=mora?.proxima_suspension;
-    return `<p class="at-notice">${message?`<strong>${message}</strong> `:''}Saldo de cuotas vencidas: <strong>${money(total,account.cuenta.moneda)}</strong>.
+    return `<p class="at-notice">${message?`<strong>${message}</strong> `:''}Saldo de cuotas vencidas: <strong>${money(total,account.cuenta.moneda)}</strong>${surcharge>0n?`, incluye ${money(surcharge,account.cuenta.moneda)} de recargo`:''}.
       ${next?`Suspensión prevista el ${date(next)} si la cuota sigue impaga.`:''}</p>${suspension}`;
   }
-  const withdrawalState = {pendiente:'Pendiente de decisión',autorizada:'Autorizada por el dueño',rechazada:'Rechazada'};
-  const refinanceState={...withdrawalState,aplicada:'Aplicada',reemplazada:'Reemplazada'};
+  const decisionState = {pendiente:'Pendiente de decisión',autorizada:'Autorizada por el dueño',rechazada:'Rechazada'};
+  const withdrawalState = {...decisionState,cancelada:'Cancelada'};
+  const refinanceState={...decisionState,aplicada:'Aplicada',reemplazada:'Reemplazada'};
   const NOTE_ATTEMPT_PREFIX='eaa-attention-note:';
   const noteAttempts=new Map();
   const validNoteId=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -114,6 +140,8 @@
     try {sessionStorage.removeItem(key);} catch { /* El servidor conserva el resultado. */ }
   }
   let generation=0;
+  // Atención consulta: el servidor rechaza sus cambios y acá no se ofrecen.
+  let readOnly=false;
   async function request(path,body){let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});}catch(_){throw Error('No recibimos confirmación. Revisá la conexión y volvé a consultar antes de repetir el cambio.');}
     if(response.status===401) {
       window.dispatchEvent(new Event('eaa-admin-session-lost'));
@@ -124,7 +152,7 @@
   }
   function table(headers,rows){return `<div class="at-table-scroll" tabindex="0" role="region" aria-label="Tabla de ${esc(headers[0].toLowerCase())}"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function pager(params,next,pageSize=40){const offset=Number(params.get('offset')||0);return `<nav class="at-pagination" aria-label="Páginas de resultados">${offset?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),...(params.has('anio')?{anio:params.get('anio')}:{}),offset:Math.max(0,offset-pageSize)}))}">Anterior</a>`:''}<span>Página ${Math.floor(offset/pageSize)+1}</span>${next!==null?`<a class="at-button at-secondary" href="${esc(link(params.get('vista'),{q:params.get('q')||'',estado:params.get('estado')||'',...(params.has('vendedor')?{vendedor:params.get('vendedor')}:{}),...(params.has('pendiente')?{pendiente:params.get('pendiente')}:{}),...(params.has('contrato')?{contrato:params.get('contrato')}:{}),...(params.has('seccion')?{seccion:params.get('seccion')}:{}),...(params.has('anio')?{anio:params.get('anio')}:{}),offset:next}))}">Siguiente</a>`:''}</nav>`;}
-  async function mount(root,renderShell,{canManagePassenger=false,canDecide=canManagePassenger,verFichaMedica=false,reviewDraft=null,actor=''}={}){if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
+  async function mount(root,renderShell,{canManagePassenger=false,canDecide=canManagePassenger,verFichaMedica=false,reviewDraft=null,actor='',soloConsulta=readOnly}={}){readOnly=soloConsulta;if(actor)clearNoteAttempts(actor);const token=++generation,hash=location.hash,active=()=>token===generation&&hash===location.hash&&root.isConnected;
     const params=new URLSearchParams(hash.split('?')[1]||''),view=params.get('vista')||'inicio';
     if(validNoteId(params.get('id'))) params.set('id',params.get('id').toLowerCase());
     const listParams=Object.fromEntries(['q','estado','pendiente','contrato','offset','seccion']
@@ -132,7 +160,7 @@
     const passengerList = {...listParams};
     delete passengerList.seccion;
     if (params.get('lista')==='cuenta') passengerList.seccion='cuenta';
-    const tabs = [['inicio','Inicio'],['fichas','Inscripciones'],['pasajeros','Pasajeros'],['alta','Nueva ficha'],['cuenta-grupal','Cuenta grupal'],['registro','Registro'],['mora','Seguimiento de mora'],['recordatorios','Recordatorios'],['refinanciaciones','Refinanciaciones'],['bajas','Bajas']];
+    const tabs = [['inicio','Inicio'],['fichas','Inscripciones'],['pasajeros','Pasajeros'],...(readOnly?[]:[['alta','Nueva ficha']]),['cuenta-grupal','Cuenta grupal'],['registro','Registro'],['mora','Seguimiento de mora'],['recordatorios','Recordatorios'],['refinanciaciones','Refinanciaciones'],['bajas','Bajas']];
     renderShell(`<nav class="admin-section-tabs" aria-label="Secciones de Atención">
       ${tabs.map(([id,title]) => `<a href="${link(id)}" ${view===id?'class="is-active" aria-current="page"':''}>${esc(title)}</a>`).join('')}
     </nav><div class="attention"><section class="at-content" aria-busy="true"><p role="status">Consultando Atención…</p></section></div>`);
@@ -152,7 +180,7 @@
           <a href="${link('mora')}">Ver todos los casos de mora</a>
         </section>`:'';
 
-        show(`<div class="at-page-head"><div><h1>${params.get('vista')==='inicio'?'Solicitudes':'Todo listo para atender'}</h1><p>Revisá las fichas, encontrá al pasajero y seguí cada conversación.</p></div><a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a></div><div class="at-queues"><h2>Para continuar hoy</h2>${[['fichas',{estado:'pendiente'},'Inscripciones por revisar',d.pendientes,'pendiente'],['fichas',{estado:'revisada'},'Revisadas: falta aprobar',d.revisadas,'revisada'],['fichas',{estado:'observada'},'Para conversar con la familia',d.observadas,'observada'],['pasajeros',{},'Pasajeros registrados',d.pasajeros,'neutral'],...(d.controles_liberados_pendientes>0?[['cuenta-grupal',{seccion:'liberados',pendiente:'liberados'},'Controles de liberados pendientes',d.controles_liberados_pendientes,'pendiente']]:[]),...(d.aprobaciones_incompletas>0?[['fichas',{estado:'aprobacion_parcial'},'Aprobaciones incompletas',d.aprobaciones_incompletas,'observada']]:[]),...(d.vinculos_inconsistentes>0?[['fichas',{estado:'vinculo_inconsistente'},'Fichas con vínculo inconsistente',d.vinculos_inconsistentes,'observada']]:[])].map(([v,filter,title,n,state])=>`<a class="at-queue" href="${esc(link(v,filter))}"><span>${esc(title)}</span><span class="at-queue-end"><strong>${n}</strong>${icon('arrow')}</span></a>`).join('')}<a class="at-queue" href="${link('mora')}"><span>Seguimiento de mora<small>Cuotas vencidas y rehabilitaciones pendientes</small></span><span class="at-queue-end"><strong aria-label="${d.cuentas_con_vencidas} cuentas con cuotas vencidas">${d.cuentas_con_vencidas}</strong>${icon('arrow')}</span></a><a class="at-queue" href="${link('recordatorios',{plazo:'hoy'})}"><span>Recordatorios para hoy<small>Incluye los seguimientos vencidos</small></span><span class="at-queue-end"><strong>${d.recordatorios_hoy}</strong>${icon('arrow')}</span></a></div>${alerts}<div data-at-upcoming-suspensions></div><section class="at-section"><h2>Solicitudes de las familias</h2><div class="at-actions"><a class="at-button at-secondary" href="${link('bajas')}">Consultar bajas</a> <a class="at-button at-secondary" href="${link('refinanciaciones')}">Consultar refinanciaciones</a></div></section><section class="at-guidance"><h2>Una familia, toda su información</h2><p>Buscá por apellido, documento, colegio o contrato. Desde el pasajero podés consultar sus cuotas y pagos y anotar lo conversado en persona.</p><p>Los cobros se registran en Caja. Cambiar un plan o solicitar una baja requiere consultar al dueño.</p></section>`);
+        show(`<div class="at-page-head"><div><h1>${params.get('vista')==='inicio'?'Solicitudes':'Todo listo para atender'}</h1><p>Revisá las fichas, encontrá al pasajero y seguí cada conversación.</p></div>${readOnly?'':`<a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a>`}</div><div class="at-queues"><h2>Para continuar hoy</h2>${[['fichas',{estado:'pendiente'},'Inscripciones por revisar',d.pendientes,'pendiente'],['fichas',{estado:'revisada'},'Revisadas: falta aprobar',d.revisadas,'revisada'],['fichas',{estado:'observada'},'Para conversar con la familia',d.observadas,'observada'],['pasajeros',{},'Pasajeros registrados',d.pasajeros,'neutral'],...(d.controles_liberados_pendientes>0?[['cuenta-grupal',{seccion:'liberados',pendiente:'liberados'},'Controles de liberados pendientes',d.controles_liberados_pendientes,'pendiente']]:[]),...(d.aprobaciones_incompletas>0?[['fichas',{estado:'aprobacion_parcial'},'Aprobaciones incompletas',d.aprobaciones_incompletas,'observada']]:[]),...(d.vinculos_inconsistentes>0?[['fichas',{estado:'vinculo_inconsistente'},'Fichas con vínculo inconsistente',d.vinculos_inconsistentes,'observada']]:[])].map(([v,filter,title,n,state])=>`<a class="at-queue" href="${esc(link(v,filter))}"><span>${esc(title)}</span><span class="at-queue-end"><strong>${n}</strong>${icon('arrow')}</span></a>`).join('')}<a class="at-queue" href="${link('mora')}"><span>Seguimiento de mora<small>Cuotas vencidas y rehabilitaciones pendientes</small></span><span class="at-queue-end"><strong aria-label="${d.cuentas_con_vencidas} cuentas con cuotas vencidas">${d.cuentas_con_vencidas}</strong>${icon('arrow')}</span></a><a class="at-queue" href="${link('recordatorios',{plazo:'hoy'})}"><span>Recordatorios para hoy<small>Incluye los seguimientos vencidos</small></span><span class="at-queue-end"><strong>${d.recordatorios_hoy}</strong>${icon('arrow')}</span></a></div>${alerts}<div data-at-upcoming-suspensions></div><section class="at-section"><h2>Solicitudes de las familias</h2><div class="at-actions"><a class="at-button at-secondary" href="${link('bajas')}">Consultar bajas</a> <a class="at-button at-secondary" href="${link('refinanciaciones')}">Consultar refinanciaciones</a></div></section><section class="at-guidance"><h2>Una familia, toda su información</h2><p>Buscá por apellido, documento, colegio o contrato. Desde el pasajero podés consultar sus cuotas y pagos y anotar lo conversado en persona.</p><p>Los cobros se registran en Caja. Cambiar un plan o solicitar una baja requiere consultar al dueño.</p></section>`);
         if(d.cuentas_con_vencidas>0 && active()) {
           const upcoming=content.querySelector('[data-at-upcoming-suspensions]');
           const destination=link('mora',{estado:'proxima'});
@@ -198,15 +226,15 @@
               <a href="${link('recordatorios',{estado:'realizados'})}" ${completed?'aria-current="page"':''}>Realizados</a>
             </nav>
             <p data-reminder-status role="status">${esc(feedback)}</p>
-            ${data.rows.length?table(['Fecha programada','Seguimiento','Registró',completed?'Realizado por':'Acciones'],data.rows.map(row=>{
+            ${data.rows.length?table(['Fecha programada','Seguimiento','Registró',...(readOnly&&!completed?[]:[completed?'Realizado por':'Acciones'])],data.rows.map(row=>{
               const destination=row.pasajero_id?link('pasajeros',{id:row.pasajero_id,seccion:'seguimiento'})
                 :link('fichas',{id:row.ficha_id});
               const name=row.pasajero||[row.pasajero_apellido,row.pasajero_nombre].filter(Boolean).join(', ');
               const schedule=row.recordar_el<data.hoy?'Vencido':row.recordar_el===data.hoy?'Hoy':'Programado';
               return `<tr><td>${date(row.recordar_el)}${completed?'':`<small>${schedule}</small>`}</td>
                 <td><a href="${esc(destination)}">${esc(name)}</a><small>${esc(row.texto)}</small></td>
-                <td>${esc(row.actor_username)}</td><td>${completed?`${esc(row.completado_por)}<small>${date(row.completado_en)}</small>`:`<button type="button" class="at-button at-secondary"
-                data-complete-reminder="${esc(row.nota_id)}">Marcar realizado</button>`}</td></tr>`;
+                <td>${esc(row.actor_username)}</td>${completed?`<td>${esc(row.completado_por)}<small>${date(row.completado_en)}</small></td>`:readOnly?'':`<td><button type="button" class="at-button at-secondary"
+                data-complete-reminder="${esc(row.nota_id)}">Marcar realizado</button></td>`}</tr>`;
             })):`<p>No hay recordatorios ${completed?'realizados':'pendientes'} en esta página.</p>`}
             ${pager(params,data.next,40)}`))return;
           for(const button of content.querySelectorAll('[data-complete-reminder]')) button.onclick=async()=>{
@@ -265,7 +293,7 @@
             ${days>=1&&days<=3?`<small><strong>${days===1?'Suspensión prevista mañana':`Suspensión prevista en ${days} días`}</strong></small>`:''}
             ${row.proxima_suspension?`<small>Suspensión prevista el ${date(row.proxima_suspension)} si la cuota sigue impaga</small>`:''}
             ${row.ultimo_incumplimiento?`<small>Último incumplimiento el ${date(row.ultimo_incumplimiento)}</small>`:''}</td>
-          <td>${money(row.vencido_centavos,row.moneda)}<small>${row.cuotas_vencidas===0?'Cuotas vencidas saldadas':row.cuotas_vencidas+' '+(row.cuotas_vencidas===1?'cuota':'cuotas')}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos,row.moneda)} sin imputar`:''}</small>
+          <td>${money(row.a_pagar_centavos,row.moneda)}${Number(row.recargo_centavos)>0?`<small>Incluye ${money(row.recargo_centavos,row.moneda)} de recargo</small>`:''}<small>${row.cuotas_vencidas===0?'Cuotas vencidas saldadas':row.cuotas_vencidas+' '+(row.cuotas_vencidas===1?'cuota':'cuotas')}${Number(row.sin_imputar_centavos)>0?` · ${money(row.sin_imputar_centavos,row.moneda)} sin imputar`:''}</small>
             ${row.cuota_vencida_mas_antigua?`<small>Cuota más antigua · Primer vencimiento: ${date(row.cuota_vencida_mas_antigua.primero)}</small>
               ${row.cuota_vencida_mas_antigua.segundo?`<small>Segundo vencimiento pactado: ${date(row.cuota_vencida_mas_antigua.segundo)} · ${money(row.cuota_vencida_mas_antigua.segundo_importe_centavos,row.moneda)}</small>`:''}`:''}</td>
           <td>${row.ultimo_seguimiento?date(row.ultimo_seguimiento):'Sin notas presenciales'}</td>
@@ -299,7 +327,7 @@
           ? `<p class="at-notice">${d.contrato?`Contrato seleccionado <strong>${esc(d.contrato)}</strong>`:'El contrato seleccionado no está disponible.'}
             <a href="${link(view,{q:params.get('q')||'',pendiente:params.get('pendiente')||'',...(section?{seccion:section}:{})})}">Ver todos los contratos</a></p>`
           : '';
-        if(!show(`<div class="at-page-head"><div><h1>${view==='fichas'?'Inscripciones':'Pasajeros'}</h1><p>${view==='fichas'?'Revisá cada ficha antes de confirmar al pasajero.':'Su colegio, contrato, cuenta y seguimiento en un solo lugar.'}</p></div><a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a></div>${contractFilter}<form class="at-search" data-at-search>${view==='pasajeros'&&params.get('contrato')?`<input type="hidden" name="contrato" value="${esc(params.get('contrato'))}">`:''}<label><span>${view==='pasajeros'?'Buscar por pasajero, tutor, colegio o contrato':'Buscar por apellido, documento, colegio o contrato'}</span><div>${icon('search')}<input name="q" type="search" maxlength="100" value="${esc(params.get('q'))}" placeholder="Por ejemplo: González o 45111222"></div></label>${view==='fichas'?`<label>Estado<select name="estado"><option value="">Todos los estados</option><option value="aprobacion_parcial" ${params.get('estado')==='aprobacion_parcial'?'selected':''}>Aprobación incompleta</option><option value="vinculo_inconsistente" ${params.get('estado')==='vinculo_inconsistente'?'selected':''}>Vínculo inconsistente</option>${['pendiente','revisada','observada','aprobada','rechazada','duplicada'].map(s=>`<option value="${s}" ${params.get('estado')===s?'selected':''}>${label(s)}</option>`).join('')}</select></label>`:`<label>Filtrar pendientes<select name="pendiente"><option value="">Todos los pasajeros</option>
+        if(!show(`<div class="at-page-head"><div><h1>${view==='fichas'?'Inscripciones':'Pasajeros'}</h1><p>${view==='fichas'?'Revisá cada ficha antes de confirmar al pasajero.':'Su colegio, contrato, cuenta y seguimiento en un solo lugar.'}</p></div>${readOnly?'':`<a class="at-button" href="${link('alta')}">${icon('plus')}Nueva ficha</a>`}</div>${contractFilter}<form class="at-search" data-at-search>${view==='pasajeros'&&params.get('contrato')?`<input type="hidden" name="contrato" value="${esc(params.get('contrato'))}">`:''}<label><span>${view==='pasajeros'?'Buscar por pasajero, tutor, colegio o contrato':'Buscar por apellido, documento, colegio o contrato'}</span><div>${icon('search')}<input name="q" type="search" maxlength="100" value="${esc(params.get('q'))}" placeholder="Por ejemplo: González o 45111222"></div></label>${view==='fichas'?`<label>Estado<select name="estado"><option value="">Todos los estados</option><option value="aprobacion_parcial" ${params.get('estado')==='aprobacion_parcial'?'selected':''}>Aprobación incompleta</option><option value="vinculo_inconsistente" ${params.get('estado')==='vinculo_inconsistente'?'selected':''}>Vínculo inconsistente</option>${['pendiente','revisada','observada','aprobada','rechazada','duplicada'].map(s=>`<option value="${s}" ${params.get('estado')===s?'selected':''}>${label(s)}</option>`).join('')}</select></label>`:`<label>Filtrar pendientes<select name="pendiente"><option value="">Todos los pasajeros</option>
           <option value="plan" ${params.get('pendiente')==='plan'?'selected':''}>Sin plan confirmado</option>
           <option value="documentacion" ${params.get('pendiente')==='documentacion'?'selected':''}>Documentación general pendiente</option>
           <option value="imputacion" ${params.get('pendiente')==='imputacion'?'selected':''}>Cobros sin imputar</option>
@@ -311,7 +339,7 @@
       }else if(view==='cuenta-grupal'){
         const id=params.get('id');
         if(id&&params.get('seccion')==='opcionales'){
-          const extras=await import('/assets/js/modules/contract-extras.js?v=20261217-opcionales');
+          const extras=await import('/assets/js/modules/contract-extras.js?v=20261223-1');
           const back=new URLSearchParams(params);
           back.delete('vista'); back.delete('seccion');
           await extras.mount({contractId:id,backHref:link('cuenta-grupal',Object.fromEntries(back)),request,table,money,esc,show,content});
@@ -381,7 +409,7 @@
             ${showTotals?dl([['Cuentas confirmadas',String(data.cuentas)],['Total acordado',money(data.total)],['Cobrado',money(data.pagado)],['Saldo pendiente',money(data.pendiente)],['Saldo a favor',money(data.favor)]])
               :dl([['Cuentas confirmadas',String(data.cuentas)]])}
             ${showTotals?'<p>Los totales incluyen cuentas vigentes y excluyen bajas ejecutadas.</p>':'<p>Los totales de plata de cada contrato los ven Caja y Total. La cuenta y las cuotas de cada pasajero se consultan en su ficha.</p>'}
-            ${showTotals&&info.editable&&data.cuentas?'<details><summary>Simular segundo vencimiento del grupo</summary><form data-group-simulation class="admin-pasajeros-form"><p>Usa las imputaciones actuales y supone el recargo pactado desde el segundo vencimiento si queda saldo en la cuota. La simulación no registra cargos.</p><label>Fecha de simulación<input type="date" name="fecha" required></label><button type="submit" class="at-button">Calcular simulación</button><div role="status"></div></form></details>':''}
+            ${showTotals&&info.editable&&data.cuentas?'<details><summary>Simular segundo vencimiento del grupo</summary><form data-group-simulation class="admin-pasajeros-form"><p>Usa las imputaciones actuales y suma el recargo pactado desde el 16 del mes de la cuota si queda saldo. La simulación no registra cargos.</p><label>Fecha de simulación<input type="date" name="fecha" required></label><button type="submit" class="at-button">Calcular simulación</button><div role="status"></div></form></details>':''}
             ${BigInt(data.sin_imputar||0)>0n?`<p class="at-notice">Cobros sin imputar a cuotas: ${money(data.sin_imputar)}. Ya están incluidos en el saldo del grupo.
               <a href="${link('pasajeros',{contrato:id,pendiente:'imputacion'})}">Ver pasajeros con cobros sin imputar</a></p>`:''}
             ${showTotals?'<button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta grupal en CSV</button><p data-export-message role="status"></p>':''}
@@ -390,9 +418,9 @@
             </section>
             ${data.bajas_ejecutadas? `<section class="at-section" aria-label="Bajas y devoluciones del contrato">
               <h2>Bajas y devoluciones del contrato</h2>
-              ${dl([['Bajas ejecutadas',String(data.bajas_ejecutadas)],['Saldo cancelado',money(data.saldo_cancelado_por_bajas)],
-                ['Devoluciones pendientes',money(data.devoluciones_pendientes)],['Devoluciones registradas',money(data.devoluciones_registradas)],
-                ['Retenciones aprobadas',money(data.retenciones_por_bajas)],['Cobrado sin distribuir',money(data.cobrado_sin_distribuir_por_bajas)]])}
+              ${dl([['Bajas ejecutadas',String(data.bajas_ejecutadas)],...knownAmounts([['Saldo cancelado',data.saldo_cancelado_por_bajas],['Deuda vencida al dar de baja',data.deuda_vencida_por_bajas],
+                ['Devoluciones pendientes',data.devoluciones_pendientes],['Devoluciones registradas',data.devoluciones_registradas],
+                ['Retenciones aprobadas',data.retenciones_por_bajas],['Cobrado sin distribuir',data.cobrado_sin_distribuir_por_bajas]])])}
               <a class="at-button at-secondary" href="${link('bajas',{q:data.codigo_contrato,estado:'autorizada'})}">Consultar liquidaciones</a>
             </section>`:''}
             ${contract.oportunidad_id?`<section class="at-section"><h2>Origen comercial</h2>
@@ -412,9 +440,9 @@
             const group=await request(API+'/contratos/'+encodeURIComponent(id)+'/cuenta?exportar=1');
             return [
               ['Contrato grupal','Moneda','Cuentas confirmadas','Total acordado','Cobrado','Saldo pendiente','Saldo a favor',
-                'Bajas ejecutadas','Saldo cancelado por bajas','Devoluciones pendientes','Devoluciones registradas','Sin imputar'],
+                'Bajas ejecutadas','Saldo cancelado por bajas','Devoluciones pendientes','Devoluciones registradas','Sin imputar','Deuda vencida por bajas'],
               [csvText(group.codigo_contrato),'ARS',group.cuentas,...[group.total,group.pagado,group.pendiente,group.favor].map(csvMoney),
-                group.bajas_ejecutadas,...[group.saldo_cancelado_por_bajas,group.devoluciones_pendientes,group.devoluciones_registradas,group.sin_imputar].map(csvMoney)],
+                group.bajas_ejecutadas,...[group.saldo_cancelado_por_bajas,group.devoluciones_pendientes,group.devoluciones_registradas,group.sin_imputar,group.deuda_vencida_por_bajas].map(csvMoney)],
               [],
               ['Cuenta','Contrato individual','Plan','Versión','Moneda','Total acordado','Cobrado','Saldo pendiente','Saldo a favor','Sin imputar'],
               ...group.cuentas_detalle.map(row=>[csvText(row.id),csvText(row.contrato_individual),csvText(row.plan_nombre),
@@ -422,12 +450,12 @@
               ...(group.bajas_detalle.length?[
                 [],
                 ['Solicitud de baja','Contrato individual','Fecha de baja','Saldo cancelado','Devolución pendiente',
-                  'Devolución registrada','Fecha de devolución','Medio','Referencia','Registró','Cobrado al liquidar','Retención aprobada','Cobrado sin distribuir'],
+                  'Devolución registrada','Fecha de devolución','Medio','Referencia','Registró','Cobrado al liquidar','Retención aprobada','Cobrado sin distribuir','Deuda vencida'],
                 ...group.bajas_detalle.map(row=>[csvText(row.solicitud_id),csvText(row.contrato_individual),date(row.ejecutada_en),
                   ...[row.saldo_cancelado_centavos,row.devolucion_pendiente,row.devolucion_registrada].map(csvMoney),
                   row.fecha_devolucion?date(row.fecha_devolucion):'',csvText(paymentMeans[row.medio]),
                   csvText(row.referencia),csvText(row.actor),
-                  ...[row.cobrado_centavos,row.retencion_centavos,row.cobrado_sin_distribuir].map(csvMoney)])
+                  ...[row.cobrado_centavos,row.retencion_centavos,row.cobrado_sin_distribuir,row.deuda_vencida_centavos].map(csvMoney)])
               ]:[])
             ];
           },'cuenta-grupal.csv');
@@ -565,7 +593,7 @@
             <td>${badge(other.estado_revision)}</td><td><a href="${link('fichas',{...listParams,id:other.id})}">Abrir ficha</a></td></tr>`))}
         </section>`:'';
 
-        if(!show(`<a class="at-back" href="${link('fichas',listParams)}">${icon('back')}Inscripciones</a><div class="at-page-head"><div><h1>${esc(f.pasajero_apellido)}, ${esc(f.pasajero_nombre)}</h1><p>${esc(f.pasajero_tipo_documento)} ${esc(f.pasajero_numero_documento)} · Recibida ${date(f.created_at)}${f.origen==='admin_manual'?' · Presencial':''}</p></div>${badge(f.estado_revision)}</div><div class="at-detail-grid"><div><section class="at-section"><h2>Datos del pasajero</h2>${dl([['Nombre',f.pasajero_nombre],['Apellido',f.pasajero_apellido],['Documento',f.pasajero_tipo_documento+' '+f.pasajero_numero_documento],['Nacimiento',date(String(f.pasajero_nacimiento||'').slice(0,10))],['Sexo',f.pasajero_sexo]])}</section><section class="at-section"><h2>Colegio y viaje</h2>${dl([['Colegio',a.colegio],['Curso / división',f.grado+' '+f.division],['Destino',a.destino],['Contrato',a.codigo_contrato],['Plan elegido',plan?.nombre],['Cuotas',plan?.cuotas]])}</section><section class="at-section"><h2>Tutor responsable</h2>${dl([['Nombre',f.responsable_nombre],['Apellido',f.responsable_apellido],['Documento',f.responsable_tipo_documento+' '+f.responsable_numero_documento],['CUIL / CUIT',f.responsable_cuil_cuit],['Vínculo',f.responsable_parentesco],['Celular',f.responsable_celular],['Teléfono alternativo',f.responsable_telefono],['Correo',f.responsable_email]])}</section><section class="at-section"><h2>Domicilio</h2>${dl([['Calle y número',f.domicilio_calle+' '+f.domicilio_numero],['Piso / departamento',[f.domicilio_piso,f.domicilio_departamento].filter(Boolean).join(' / ')],['Barrio',f.domicilio_barrio],['Localidad',f.domicilio_localidad],['Provincia',f.domicilio_provincia],['Código postal',f.domicilio_codigo_postal]])}</section><section class="at-section"><h2>Ficha presentada</h2><p>${data.firmada?'La familia firmó esta ficha. El documento original se conserva.':'Falta la firma de la familia.'}</p><a class="at-button at-secondary" href="${esc(data.pdf)}" target="_blank" rel="noopener">${icon('file')}Abrir PDF firmado</a></section></div><aside class="at-review"><h2>${resolved?'Revisión finalizada':'Revisar inscripción'}</h2>${resolved?`<p>La ficha está ${esc(label(f.estado_revision).toLowerCase())}. El historial se conserva.</p>${f.estado_revision==='rechazada'&&f.motivo_rechazo?`<p>${esc(f.motivo_rechazo)}</p>`:''}${f.vinculo_inconsistente?'<p class="at-notice">Administración debe revisar el vínculo de esta ficha con su pasajero.</p>':''}${f.pasajero_id&&!f.vinculo_inconsistente?`<a class="at-button" href="${link('pasajeros',{id:f.pasajero_id})}">Abrir pasajero ${icon('arrow')}</a>`:''}`:`${f.pasajero_aprobacion_parcial?`<p class="at-notice">Una aprobación anterior guardó al pasajero. Administración debe revisar su registro y su cuenta.</p><a class="at-button at-secondary" href="${link('pasajeros',{id:f.pasajero_aprobacion_parcial})}">Revisar pasajero registrado</a>${canManagePassenger?`<a class="at-button at-secondary" href="#/admin/fichas?${esc(new URLSearchParams({ficha:id}))}">Abrir revisión administrativa</a>`:''}`:''}<p>Revisá los datos con la familia. Si encontrás un error, dejá la ficha observada y anotá qué hay que corregir.</p><form data-at-review><label>Resultado de la revisión<select name="estado"><option value="revisada">Datos revisados</option><option value="observada">Observada: requiere corrección</option>${f.pasajero_aprobacion_parcial?'':'<option value="aprobada">Aprobar y habilitar cuenta</option>'}${canResubmit?'<option value="rechazada">Habilitar un nuevo envío</option>':''}</select></label><label>Observación<textarea name="nota" rows="4" maxlength="4000" placeholder="Qué revisaste o qué falta conversar con la familia"></textarea></label><p data-at-resubmit hidden>La ficha firmada queda en el historial. La familia puede enviar una nueva ficha con los datos corregidos.</p><div data-at-approval hidden>${identityReview}<h3>Plan que se confirmará</h3><p>${esc(plan?.nombre||'Sin plan')} · ${esc(plan?.cuotas||'—')} cuotas · ${plan?.total_centavos?money(plan.total_centavos,plan.moneda):'Importes sin configurar'}</p>${deadlineNotice(plan,a.fecha_limite_pago)}${plan?.cronograma?.length?`<details><summary>Revisar vencimientos e importes</summary>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento'],plan.cronograma.map(q=>`<tr><td>${q.numero}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos,plan.moneda)}</td><td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos),plan.moneda):'—'}</td></tr>`))}</details>`:'<p class="at-notice">El administrador debe configurar las condiciones del plan antes de aprobar.</p>'}<label class="at-check"><input type="checkbox" name="familiaConfirmo">Revisé los datos y confirmé este plan y sus condiciones con la familia.</label><p>Se creará el pasajero con su cuenta. No se registrará ningún cobro.</p></div><button class="at-button" type="submit">Guardar revisión</button><p data-at-review-status role="status"></p><button class="at-button at-secondary" type="button" data-at-refresh-review hidden>Actualizar ficha y plan</button></form>`}<p class="at-small">La ficha firmada no se edita desde esta pantalla. Una corrección de sus datos requiere volver a confirmarla con la familia.</p></aside></div>${previousSubmissions}<section class="at-section"><h2>Seguimiento con la familia</h2><div data-at-notes></div></section>`))return;
+        if(!show(`<a class="at-back" href="${link('fichas',listParams)}">${icon('back')}Inscripciones</a><div class="at-page-head"><div><h1>${esc(f.pasajero_apellido)}, ${esc(f.pasajero_nombre)}</h1><p>${esc(f.pasajero_tipo_documento)} ${esc(f.pasajero_numero_documento)} · Recibida ${date(f.created_at)}${f.origen==='admin_manual'?' · Presencial':''}</p></div>${badge(f.estado_revision)}</div><div class="at-detail-grid"><div><section class="at-section"><h2>Datos del pasajero</h2>${dl([['Nombre',f.pasajero_nombre],['Apellido',f.pasajero_apellido],['Documento',f.pasajero_tipo_documento+' '+f.pasajero_numero_documento],['Nacimiento',date(String(f.pasajero_nacimiento||'').slice(0,10))],['Sexo',f.pasajero_sexo]])}</section><section class="at-section"><h2>Colegio y viaje</h2>${dl([['Colegio',a.colegio],['Curso / división',f.grado+' '+f.division],['Destino',a.destino],['Contrato',a.codigo_contrato],['Plan elegido',plan?.nombre],['Cuotas',plan?.cuotas]])}</section><section class="at-section"><h2>Tutor responsable</h2>${dl([['Nombre',f.responsable_nombre],['Apellido',f.responsable_apellido],['Documento',f.responsable_tipo_documento+' '+f.responsable_numero_documento],['CUIL / CUIT',f.responsable_cuil_cuit],['Vínculo',f.responsable_parentesco],['Celular',f.responsable_celular],['Teléfono alternativo',f.responsable_telefono],['Correo',f.responsable_email]])}</section><section class="at-section"><h2>Domicilio</h2>${dl([['Calle y número',f.domicilio_calle+' '+f.domicilio_numero],['Piso / departamento',[f.domicilio_piso,f.domicilio_departamento].filter(Boolean).join(' / ')],['Barrio',f.domicilio_barrio],['Localidad',f.domicilio_localidad],['Provincia',f.domicilio_provincia],['Código postal',f.domicilio_codigo_postal]])}</section><section class="at-section"><h2>Ficha presentada</h2><p>${data.firmada?'La familia firmó esta ficha. El documento original se conserva.':'Falta la firma de la familia.'}</p><a class="at-button at-secondary" href="${esc(data.pdf)}" target="_blank" rel="noopener">${icon('file')}Abrir PDF firmado</a></section></div><aside class="at-review"><h2>${resolved?'Revisión finalizada':readOnly?'Revisión pendiente':'Revisar inscripción'}</h2>${readOnly&&!resolved?'<p>Administración revisa y aprueba esta ficha.</p>':resolved?`<p>La ficha está ${esc(label(f.estado_revision).toLowerCase())}. El historial se conserva.</p>${f.estado_revision==='rechazada'&&f.motivo_rechazo?`<p>${esc(f.motivo_rechazo)}</p>`:''}${f.vinculo_inconsistente?'<p class="at-notice">Administración debe revisar el vínculo de esta ficha con su pasajero.</p>':''}${f.pasajero_id&&!f.vinculo_inconsistente?`<a class="at-button" href="${link('pasajeros',{id:f.pasajero_id})}">Abrir pasajero ${icon('arrow')}</a>`:''}`:`${f.pasajero_aprobacion_parcial?`<p class="at-notice">Una aprobación anterior guardó al pasajero. Administración debe revisar su registro y su cuenta.</p><a class="at-button at-secondary" href="${link('pasajeros',{id:f.pasajero_aprobacion_parcial})}">Revisar pasajero registrado</a>${canManagePassenger?`<a class="at-button at-secondary" href="#/admin/fichas?${esc(new URLSearchParams({ficha:id}))}">Abrir revisión administrativa</a>`:''}`:''}<p>Revisá los datos con la familia. Si encontrás un error, dejá la ficha observada y anotá qué hay que corregir.</p><form data-at-review><label>Resultado de la revisión<select name="estado"><option value="revisada">Datos revisados</option><option value="observada">Observada: requiere corrección</option>${f.pasajero_aprobacion_parcial?'':'<option value="aprobada">Aprobar y habilitar cuenta</option>'}${canResubmit?'<option value="rechazada">Habilitar un nuevo envío</option>':''}</select></label><label>Observación<textarea name="nota" rows="4" maxlength="4000" placeholder="Qué revisaste o qué falta conversar con la familia"></textarea></label><p data-at-resubmit hidden>La ficha firmada queda en el historial. La familia puede enviar una nueva ficha con los datos corregidos.</p><div data-at-approval hidden>${identityReview}<h3>Plan que se confirmará</h3><p>${esc(plan?.nombre||'Sin plan')} · ${esc(plan?.cuotas||'—')} cuotas · ${plan?.total_centavos?money(plan.total_centavos,plan.moneda):'Importes sin configurar'}</p>${deadlineNotice(plan,a.fecha_limite_pago)}${overdueNotice(plan?.cronograma,0,plan?.moneda)}${plan?.cronograma?.length?`<details><summary>Revisar vencimientos e importes</summary>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento'],plan.cronograma.map(q=>`<tr><td>${q.numero}</td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos,plan.moneda)}</td><td>${q.segundo_vencimiento?date(q.segundo_vencimiento)+' · '+money(BigInt(q.monto_centavos)+BigInt(q.recargo_segundo_centavos),plan.moneda):'—'}</td></tr>`))}</details>`:'<p class="at-notice">El administrador debe configurar las condiciones del plan antes de aprobar.</p>'}<label class="at-check"><input type="checkbox" name="familiaConfirmo">Revisé los datos y confirmé este plan y sus condiciones con la familia.</label><p>Se creará el pasajero con su cuenta. No se registrará ningún cobro.</p></div><button class="at-button" type="submit">Guardar revisión</button><p data-at-review-status role="status"></p><button class="at-button at-secondary" type="button" data-at-refresh-review hidden>Actualizar ficha y plan</button></form>`}<p class="at-small">La ficha firmada no se edita desde esta pantalla. Una corrección de sus datos requiere volver a confirmarla con la familia.</p></aside></div>${previousSubmissions}<section class="at-section"><h2>Seguimiento con la familia</h2><div data-at-notes></div></section>`))return;
         const form=content.querySelector('[data-at-review]');
         if(form) {
           const {estado,nota,familiaConfirmo,identidadConfirmada}=form.elements;
@@ -649,11 +677,11 @@
           ? `<details class="at-conditions"><summary>Estados de mora observados</summary>${table(['Fecha de observación','Estado','Último incumplimiento'],
             data.estados_mora.map(row=>`<tr><td>${date(row.observado_el)}</td><td>${esc(observedLabels[row.estado])}</td><td>${date(row.datos.ultimo_incumplimiento)}</td></tr>`))}</details>`
           : '';
-        const accountHTML=account.cuenta?`${account.baja?`<p class="at-notice">Cuenta cerrada por baja. Saldo dado de baja: ${money(account.baja.saldo_cancelado_centavos)}. ${account.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(account.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(account.baja.devolucion_pendiente_centavos)}.</p>`:''}${accountDelinquency(account)}${observedHistory}${rehabilitationHistory}<div class="at-account-summary"><div><span>Plan confirmado</span><strong>${esc(account.cuenta.plan_nombre)}</strong></div><div><span>Total acordado</span><strong>${money(account.cuenta.total_centavos)}</strong></div><div><span>Pagado</span><strong>${money(account.pagado_centavos)}</strong></div><div><span>Saldo pendiente</span><strong>${money(account.saldo_centavos)}</strong></div></div>${Number(account.saldo_favor_centavos)>0?`<p class="at-notice">Saldo a favor: ${money(account.saldo_favor_centavos)}.</p>`:''}${allocationNotice}<h2>Chequera del pasajero</h2>${account.cuenta.revision_cuenta>1?`<p>${account.cuenta.reincorporacion_id?'Reincorporación':'Refinanciada'} · versión ${account.cuenta.revision_cuenta}</p>`:''}<button type="button" class="at-button at-secondary" data-chequera-print>Imprimir chequera</button> <a class="at-button at-secondary" href="${API}/pasajeros/${encodeURIComponent(id)}/chequera.pdf">Descargar chequera en PDF</a> <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta individual en CSV</button><p data-export-message role="status"></p><p>El segundo importe es informativo. El saldo pendiente refleja las cuotas y los movimientos registrados.</p>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Imputado','Pendiente','Estado'],account.cuotas.map(q=>`<tr><td>${q.numero}<small>${esc(q.concepto)}</small></td><td>${date(q.vencimiento)}</td><td>${money(q.monto_centavos)}</td><td>${q.segundo_vencimiento ? date(q.segundo_vencimiento)+' · '+money(q.segundo_importe_centavos) : 'Sin 2.º vencimiento'}</td><td>${money(q.imputado_centavos)}${BigInt(q.credito_arrastrado_centavos||0)>0n?`<small>${money(q.credito_arrastrado_centavos)} de pagos anteriores</small>`:''}</td><td>${money(q.pendiente_centavos)}</td><td>${badge(q.estado)}</td></tr>`))}<details class="at-conditions"><summary>Condiciones del plan confirmado</summary><p>${esc(account.cuenta.condiciones||'Sin condiciones adicionales.')}</p></details>`:'<div class="at-empty"><h2>La cuenta todavía no está confirmada</h2><p>Pedí al administrador que revise la ficha y las condiciones del plan. No se calculan cuotas ni deuda estimada.</p></div>';
+        const accountHTML=account.cuenta?`${account.baja?`<p class="at-notice">Cuenta cerrada por baja. Saldo dado de baja: ${money(account.baja.saldo_cancelado_centavos)}. ${Number(account.baja.deuda_vencida_centavos)>0?`Deuda vencida registrada: ${money(account.baja.deuda_vencida_centavos)}. `:''}${account.baja.devolucion_registrada_centavos ? 'Devolución registrada: '+money(account.baja.devolucion_registrada_centavos) : 'Devolución pendiente: '+money(account.baja.devolucion_pendiente_centavos)}.</p>`:''}${accountDelinquency(account)}${observedHistory}${rehabilitationHistory}<div class="at-account-summary"><div><span>Plan confirmado</span><strong>${esc(accountPlan(account))}</strong></div><div><span>Total acordado</span><strong>${money(account.cuenta.total_centavos)}</strong></div><div><span>Pagado</span><strong>${money(account.pagado_centavos)}</strong></div><div><span>Saldo pendiente</span><strong>${money(account.saldo_centavos)}</strong></div>${Number(account.recargos_centavos)>0?`<div><span>Recargos cobrados, aparte del viaje</span><strong>${money(account.recargos_centavos)}</strong></div>`:''}</div>${Number(account.saldo_favor_centavos)>0?`<p class="at-notice">Saldo a favor: ${money(account.saldo_favor_centavos)}.</p>`:''}${allocationNotice}<h2>Chequera del pasajero</h2>${account.cuenta.revision_cuenta>1?`<p>${account.cuenta.reincorporacion_id?'Reincorporación':'Refinanciada'} · versión ${account.cuenta.revision_cuenta}</p>`:''}<button type="button" class="at-button at-secondary" data-chequera-print>Imprimir chequera</button> <a class="at-button at-secondary" href="${API}/pasajeros/${encodeURIComponent(id)}/chequera.pdf">Descargar chequera en PDF</a> <button type="button" class="at-button at-secondary" data-export-account>Exportar cuenta individual en CSV</button><p data-export-message role="status"></p><p>${account.cuotas.some(q=>q.recargo_desde)?'El recargo corre desde el 16 del mes de la cuota y se cobra una sola vez por cuota. No baja el saldo del viaje. ':''}El saldo pendiente refleja las cuotas y los movimientos registrados.</p>${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Imputado','Pendiente','Estado'],account.cuotas.map(q=>`<tr><td>${q.numero}<small>${esc(q.concepto)}</small></td><td>${date(q.vencimiento)}</td><td>${quotaPrice(q)}</td><td>${q.segundo_vencimiento ? date(q.segundo_vencimiento)+' · '+money(q.segundo_importe_centavos) : 'Sin 2.º vencimiento'}</td><td>${money(BigInt(q.imputado_centavos)+BigInt(q.recargo_cobrado_centavos))}${BigInt(q.credito_arrastrado_centavos||0)>0n?`<small>${money(q.credito_arrastrado_centavos)} de pagos anteriores</small>`:''}</td><td>${money(q.a_pagar_centavos)}</td><td>${badge(q.estado)}</td></tr>`))}<details class="at-conditions"><summary>Condiciones del plan confirmado</summary><p>${esc(account.cuenta.condiciones||'Sin condiciones adicionales.')}</p></details>`:'<div class="at-empty"><h2>La cuenta todavía no está confirmada</h2><p>Pedí al administrador que revise la ficha y las condiciones del plan. No se calculan cuotas ni deuda estimada.</p></div>';
         const summaryHTML=tab==='resumen'? `<section class="at-section"><h2>Resumen del pasajero</h2>${dl([
           ['Estado',label(p.estado)],['Contrato grupal',p.codigo_contrato],
           ['Última adhesión',data.fichas.length?label(data.fichas[0].estado_revision):'Sin adhesión vinculada'],
-          ['Plan',account.cuenta?.plan_nombre||p.plan],
+          ['Plan',accountPlan(account)||p.plan],
           ['Saldo vigente',account.cuenta?money(account.saldo_centavos,account.cuenta.moneda):'Sin cuenta'],
           ['Salida asignada',p.salida_nombre||'Sin asignar'],
           ['Documentación',label(p.documentacion_estado)],['Ficha médica',label(p.ficha_medica_estado)]
@@ -672,26 +700,27 @@
           ['Plan',p.plan],['Documentación',label(p.documentacion_estado)],['Ficha médica',label(p.ficha_medica_estado)]])}</section><section class="at-section"><h2>Tutores vinculados</h2>${tutors.length?tutors.map(t=>`<h3>${esc([t.nombre,t.apellido].filter(Boolean).join(' '))}${t.es_principal?' · Principal':''}</h3>${dl([['Documento',t.tipo_documento+' '+(t.numero_documento||'')],['Vínculo',t.vinculo],['CUIL / CUIT',t.cuil_cuit],['Teléfono',t.telefono],['Correo',t.email]])}`).join(''):'<p>No hay un tutor vinculado. Consultá con el administrador.</p>'}</section><section class="at-section"><h2>Observaciones internas</h2><p class="at-commercial-text">${esc(p.observaciones||'Sin observaciones internas.')}</p></section><p class="at-notice">Cambiar el plan o dar de baja al pasajero requiere consultar al dueño. Atención no modifica las condiciones financieras.</p>`:tab==='contrato'?`<section class="at-section"><h2>Contrato</h2>${dl([['Contrato grupal',p.codigo_contrato],['Contrato individual',p.contrato_individual],['Número de cliente',p.numero_cliente]])}
           ${p.contrato_id?`<a class="at-button at-secondary" href="${link('cuenta-grupal',{id:p.contrato_id})}">Ver contrato grupal</a>`:''}</section>
           <section class="at-section"><h2>Fichas de adhesión vinculadas</h2>
-          ${data.fichas.length?table(['Recibida','Canal','Estado','Acciones'],data.fichas.map(f=>`<tr><td>${date(f.created_at)}</td><td>${esc(({admin_manual:'Presencial',web:'Online',whatsapp:'WhatsApp',campana:'Campaña',referido:'Referido'})[f.origen]||f.origen)}</td><td>${badge(f.estado_revision)}</td><td><a href="${link('fichas',{id:f.id})}">Abrir ficha de adhesión</a></td></tr>`)):'<p>Este pasajero todavía no tiene una ficha de adhesión vinculada.</p>'}</section>`:tab==='cuenta'?`<section class="at-section" data-chequera>${p.contrato_id?`<p><a href="${link('cuenta-grupal',{id:p.contrato_id,origenPasajero:id})}">Consultar cuenta grupal</a></p>`:''}${benefitsHistory}${accountHTML}</section><section class="at-section"><h2>Pagos registrados por Caja</h2>${canManagePassenger?`<a class="at-button at-secondary" href="#/admin/caja?${esc(new URLSearchParams(cashParams))}">Abrir en Caja</a>`:''}<p>Historial por fecha. Los cobros anulados conservan el importe original y quedan fuera del saldo vigente.</p>${data.pagos.length?table(['Fecha','Medio','Concepto','Importe','Estado','Comprobante'],data.pagos.map(pay=>`<tr><td>${date(pay.fecha)}</td><td>${esc(paymentMeans[pay.medio]||pay.medio)}</td><td>${esc(pay.concepto)}<small>${esc(pay.referencia)}</small></td><td>${money(pay.monto_centavos,pay.moneda)}${pay.moneda_recibida? `<small>Recibido: ${money(pay.recibido_centavos,pay.moneda_recibida)}</small><small>Cotización: ${exchangeRate(pay.cotizacion_micros)} ${esc(pay.moneda)} por ${esc(pay.moneda_recibida)}</small>`:''}</td><td>${badge(pay.estado)}${pay.estado==='anulado'&&pay.motivo_anulacion?`<small>${esc(pay.motivo_anulacion)}${pay.anulado_por?' · '+esc(pay.anulado_por):''}</small>${pay.anulado_en?`<small>Anulado el ${date(pay.anulado_en.slice(0,10))} a las ${esc(pay.anulado_en.slice(11,16))}</small>`:''}`:''}${pay.estado==='confirmado'&&pay.medio==='transferencia'? `<small>${pay.acreditacion?'Acreditación verificada el '+esc(date(pay.acreditacion)):'Acreditación pendiente de verificar'}</small>`:''}</td><td><a href="${API}/pasajeros/${encodeURIComponent(id)}/pagos/${encodeURIComponent(pay.id)}/comprobante.pdf">Descargar PDF<span class="sr-only"> del cobro del ${date(pay.fecha)}</span></a></td></tr>`)):'<p>No hay pagos en esta página.</p>'}${paymentPagination}</section>`:tab==='documentos'?`<section class="at-section" data-at-document-requirements></section>${canManagePassenger?'<section class="at-section" data-at-documents></section>':''}`:tab==='medica'?`<section class="at-section">${canManagePassenger||verFichaMedica?`<p data-at-medical-status>Ficha médica: ${esc(label(p.ficha_medica_estado))}</p><div data-at-medical-record></div>`:`<h2>Ficha médica</h2><p>Estado: ${badge(p.ficha_medica_estado)}</p><p>Los datos de salud se consultan con un perfil autorizado.</p>`}</section>` :tab==='acceso'&&canManagePassenger?`<section class="at-section portal-admin-access" data-at-portal-access></section>`:tab==='bajas'?`<section class="at-section" data-at-withdrawals></section>`:tab==='refinanciaciones'?'<section class="at-section" data-at-refinancing></section>':tab==='reincorporacion'?'<section class="at-section" data-at-reincorporation></section>':`<section class="at-section"><h2>Seguimiento con la familia</h2><p>Registrá lo conversado en persona. Cada nota conserva su fecha y quién la escribió.</p><div data-at-notes></div></section>`}`))return;
+          ${data.fichas.length?table(['Recibida','Canal','Estado','Acciones'],data.fichas.map(f=>`<tr><td>${date(f.created_at)}</td><td>${esc(({admin_manual:'Presencial',web:'Online',whatsapp:'WhatsApp',campana:'Campaña',referido:'Referido'})[f.origen]||f.origen)}</td><td>${badge(f.estado_revision)}</td><td><a href="${link('fichas',{id:f.id})}">Abrir ficha de adhesión</a></td></tr>`)):'<p>Este pasajero todavía no tiene una ficha de adhesión vinculada.</p>'}</section>`:tab==='cuenta'?`<section class="at-section" data-chequera>${p.contrato_id?`<p><a href="${link('cuenta-grupal',{id:p.contrato_id,origenPasajero:id})}">Consultar cuenta grupal</a></p>`:''}${benefitsHistory}${accountHTML}</section><section class="at-section"><h2>Pagos registrados por Caja</h2>${canManagePassenger?`<a class="at-button at-secondary" href="#/admin/caja?${esc(new URLSearchParams(cashParams))}">Abrir en Caja</a>`:''}<p>Historial por fecha. Los cobros anulados conservan el importe original y quedan fuera del saldo vigente.</p>${data.pagos.length?table(['Fecha','Medio','Concepto','Importe','Estado','Comprobante'],data.pagos.map(pay=>`<tr><td>${date(pay.fecha)}</td><td>${esc(paymentMeans[pay.medio]||pay.medio)}</td><td>${esc(pay.concepto)}<small>${esc(pay.referencia)}</small></td><td>${money(pay.monto_centavos,pay.moneda)}${pay.moneda_recibida? `<small>Recibido: ${money(pay.recibido_centavos,pay.moneda_recibida)}</small><small>Cotización: ${exchangeRate(pay.cotizacion_micros)} ${esc(pay.moneda)} por ${esc(pay.moneda_recibida)}</small>`:''}${Number(pay.recargo_centavos)>0?`<small>Viaje: ${money(BigInt(pay.monto_centavos)-BigInt(pay.recargo_centavos),pay.moneda)} · Recargo: ${money(pay.recargo_centavos,pay.moneda)}</small>`:''}</td><td>${badge(pay.estado)}${pay.estado==='anulado'&&pay.motivo_anulacion?`<small>${esc(pay.motivo_anulacion)}${pay.anulado_por?' · '+esc(pay.anulado_por):''}</small>${pay.anulado_en?`<small>Anulado el ${date(pay.anulado_en.slice(0,10))} a las ${esc(pay.anulado_en.slice(11,16))}</small>`:''}`:''}${pay.estado==='confirmado'&&pay.medio==='transferencia'? `<small>${pay.acreditacion?'Acreditación verificada el '+esc(date(pay.acreditacion)):'Acreditación pendiente de verificar'}</small>`:''}</td><td><a href="${API}/pasajeros/${encodeURIComponent(id)}/pagos/${encodeURIComponent(pay.id)}/comprobante.pdf">Descargar PDF<span class="sr-only"> del cobro del ${date(pay.fecha)}</span></a></td></tr>`)):'<p>No hay pagos en esta página.</p>'}${paymentPagination}</section>`:tab==='documentos'?`<section class="at-section" data-at-document-requirements></section>${canManagePassenger?'<section class="at-section" data-at-documents></section>':''}`:tab==='medica'?`<section class="at-section">${canManagePassenger||verFichaMedica?`<p data-at-medical-status>Ficha médica: ${esc(label(p.ficha_medica_estado))}</p><div data-at-medical-record></div>`:`<h2>Ficha médica</h2><p>Estado: ${badge(p.ficha_medica_estado)}</p><p>Los datos de salud se consultan con un perfil autorizado.</p>`}</section>` :tab==='acceso'&&canManagePassenger?`<section class="at-section portal-admin-access" data-at-portal-access></section>`:tab==='bajas'?`<section class="at-section" data-at-withdrawals></section>`:tab==='refinanciaciones'?'<section class="at-section" data-at-refinancing></section>':tab==='reincorporacion'?'<section class="at-section" data-at-reincorporation></section>':`<section class="at-section"><h2>Seguimiento con la familia</h2><p>${readOnly?'':'Registrá lo conversado en persona. '}Cada nota conserva su fecha y quién la escribió.</p><div data-at-notes></div></section>`}`))return;
         bindAccountExport(content,async ({csvText,csvMoney})=>{
           const {cuenta:snapshot,pagos,liquidacion,contrato_grupal,contrato_individual}=await request(API+'/pasajeros/'+encodeURIComponent(id)+'/cuenta-exportacion');
           const converted=pagos.filter(pay=>pay.moneda_recibida);
           const transfers=pagos.filter(pay=>pay.medio==='transferencia');
           return [
-            ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar','Versión de cuenta'],
+            ['Contrato grupal','Contrato individual','Plan','Moneda','Total acordado','Pagado','Saldo pendiente','Saldo a favor','Sin imputar','Versión de cuenta','Recargos cobrados'],
             [csvText(contrato_grupal),csvText(contrato_individual),csvText(snapshot.cuenta.plan_nombre),csvText(snapshot.cuenta.moneda),
               ...[snapshot.cuenta.total_centavos,snapshot.pagado_centavos,snapshot.saldo_centavos,
-                snapshot.saldo_favor_centavos,snapshot.sin_imputar_centavos].map(csvMoney),snapshot.cuenta.revision_cuenta],
+                snapshot.saldo_favor_centavos,snapshot.sin_imputar_centavos].map(csvMoney),snapshot.cuenta.revision_cuenta,csvMoney(snapshot.recargos_centavos)],
             [],
-            ['Cuota','Concepto','Primer vencimiento','Importe','Segundo vencimiento','Segundo importe informado','Imputado','Pendiente','Estado','Crédito de pagos anteriores','Imputación directa'],
+            ['Cuota','Concepto','Primer vencimiento','Importe','Segundo vencimiento','Segundo importe informado','Imputado','Pendiente','Estado','Crédito de pagos anteriores','Imputación directa','Recargo cobrado','Recargo pendiente si se paga fuera de término'],
             ...snapshot.cuotas.map(q=>[q.numero,csvText(q.concepto),q.vencimiento,csvMoney(q.monto_centavos),
               q.segundo_vencimiento,q.segundo_vencimiento?csvMoney(q.segundo_importe_centavos):'',
               csvMoney(q.imputado_centavos),csvMoney(q.pendiente_centavos),label(q.estado),
-              csvMoney(q.credito_arrastrado_centavos),csvMoney(BigInt(q.imputado_centavos)-BigInt(q.credito_arrastrado_centavos||0))]),
+              csvMoney(q.credito_arrastrado_centavos),csvMoney(BigInt(q.imputado_centavos)-BigInt(q.credito_arrastrado_centavos||0)),
+              csvMoney(q.recargo_cobrado_centavos),csvMoney(q.recargo_restante_centavos)]),
             [],
-            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento','Motivo de anulación','Anulado por','Fecha y hora de anulación (Argentina)','Aplicado como crédito en chequera nueva','Importe vigente del cobro'],
+            ['Fecha de cobro','Medio','Concepto','Moneda','Importe','Estado','Referencia','Movimiento','Motivo de anulación','Anulado por','Fecha y hora de anulación (Argentina)','Aplicado como crédito en chequera nueva','Importe vigente del cobro','Recargo incluido en el importe','Fecha de la transferencia'],
             ...pagos.map(pay=>[pay.fecha,csvText(paymentMeans[pay.medio]||pay.medio),csvText(pay.concepto),
-              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id),csvText(pay.motivo_anulacion),csvText(pay.anulado_por),csvText(pay.anulado_en),pay.arrastrado?'Sí':'',csvMoney(pay.estado==='confirmado'?pay.monto_centavos:'0')]),
+              csvText(pay.moneda),csvMoney(pay.monto_centavos),label(pay.estado),csvText(pay.referencia),csvText(pay.id),csvText(pay.motivo_anulacion),csvText(pay.anulado_por),csvText(pay.anulado_en),pay.arrastrado?'Sí':'',csvMoney(pay.estado==='confirmado'?pay.monto_centavos:'0'),csvMoney(pay.recargo_centavos),pay.fecha_transferencia||'']),
             ...(transfers.length?[
               [],
               ['Movimiento de transferencia','Estado del cobro','Fecha de acreditación','Conciliación'],
@@ -709,11 +738,11 @@
             ...(liquidacion?[
               [],
               ['Liquidación de baja','Solicitud','Revisión','Fecha de baja','Registró','Moneda','Cobrado al liquidar',
-                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada','Valor actualizado del viaje','Cobrado sin distribuir'],
+                'Retención','Saldo cancelado','Devolución pendiente','Devolución registrada','Valor actualizado del viaje','Cobrado sin distribuir','Deuda vencida'],
               ['Baja ejecutada',csvText(liquidacion.solicitud_id),liquidacion.revision,
                 date(liquidacion.ejecutada_en),csvText(liquidacion.ejecutada_por),csvText(snapshot.cuenta.moneda),
                 ...[liquidacion.cobrado_centavos,liquidacion.retencion_centavos,snapshot.baja.saldo_cancelado_centavos,
-                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos,liquidacion.valor_viaje_centavos,unallocatedWithdrawal(liquidacion)].map(csvMoney)],
+                  snapshot.baja.devolucion_pendiente_centavos,snapshot.baja.devolucion_registrada_centavos,liquidacion.valor_viaje_centavos,unallocatedWithdrawal(liquidacion),snapshot.baja.deuda_vencida_centavos].map(csvMoney)],
               ...(liquidacion.devolucion_fecha?[
                 [],
                 ['Fecha de devolución','Medio','Referencia','Registró','Moneda','Importe'],
@@ -725,6 +754,12 @@
           ];
         },'cuenta-individual.csv');
         content.querySelector('[data-chequera-print]')?.addEventListener('click',()=>window.print());
+        if(['cuenta','bajas'].includes(tab)){
+          const extras=document.createElement('div');
+          content.append(extras);
+          const {mountPassengerExtras}=await import('/assets/js/modules/passenger-extras.js?v=20261223-1');
+          void mountPassengerExtras(extras,{passengerId:id,request,money,esc});
+        }
         if(tab==='documentos'){
           const requirements=content.querySelector('[data-at-document-requirements]');
           const refreshRequirements=()=>window.ElAngelAzulContractInformation.mount(requirements,{id,type:'pasajeros'});
@@ -736,7 +771,7 @@
         if(tab==='medica'&&(canManagePassenger||verFichaMedica)){
           const tutor=tutors.find(person=>person.es_principal)||tutors[0];
           window.ElAngelAzulMedicalRecord.mount(content.querySelector('[data-at-medical-record]'),{
-            id,soloLectura:!canManagePassenger,contacto:{pasajero:p.nombre,responsable:tutor?.nombre,telefono:tutor?.telefono,viaje:p.destino},
+            id,contacto:{pasajero:p.nombre,responsable:tutor?.nombre,telefono:tutor?.telefono,viaje:p.destino},
             onSaved:()=>{
               if(active()) content.querySelector('[data-at-medical-status]').textContent='Ficha médica: Cargada';
             }
@@ -750,7 +785,7 @@
         if(tab==='refinanciaciones')await refinancing(content.querySelector('[data-at-refinancing]'),p,account,canDecide,active);
         if(tab==='reincorporacion')await reincorporation(content.querySelector('[data-at-reincorporation]'),p,active);
 
-      }else if(view==='alta'){
+      }else if(view==='alta'&&!readOnly){
         const data=await request(API+'/contratos');
         if(!show(`<div class="at-page-head"><div><h1>Nueva ficha de adhesión</h1><p>Elegí el contrato del alumno para completar la ficha con la familia.</p></div></div><p class="at-notice">La ficha abre en otra pestaña. Completá los datos y la firma de la familia; después volvé a Inscripciones para revisar y aprobar. No se duplican pasajeros ni se registran cobros al enviarla.</p><label class="at-contract-search">Buscar colegio, curso o contrato<input type="search" data-at-contract-filter placeholder="Escribí el colegio o el número de contrato"></label><div data-at-contracts>${data.rows.length?data.rows.map(c=>`<article class="at-contract" data-at-contract-text="${esc([c.colegio,c.curso,c.division,c.codigo_contrato,c.destino].join(' ').toLocaleLowerCase('es'))}"><div><h2>${esc(c.colegio)}</h2><p>${esc(c.curso)} ${esc(c.division)} · ${esc(c.destino)} · ${esc(c.codigo_contrato)}</p></div><a class="at-button at-secondary" target="_blank" rel="noopener" href="/#/inscripcion?contrato=${esc(c.codigo)}&amp;modalidad=presencial">Completar ficha ${icon('arrow')}</a></article>`).join(''):'<div class="at-empty"><h2>No hay contratos con inscripción abierta</h2><p>Pedí al administrador que habilite el contrato del grupo. No se crean grupos ni contratos desde Atención.</p></div>'}</div><p data-at-contract-empty hidden>No encontramos un contrato con esa búsqueda.</p><p class="at-small">Se muestran hasta 200 contratos con inscripción abierta.</p>`))return;
         content.querySelector('[data-at-contract-filter]').oninput=e=>{let shown=0;content.querySelectorAll('[data-at-contract-text]').forEach(row=>{row.hidden=!row.dataset.atContractText.includes(e.target.value.trim().toLocaleLowerCase('es'));if(!row.hidden)shown++;});content.querySelector('[data-at-contract-empty]').hidden=shown!==0;};
@@ -886,7 +921,7 @@
     const blocked=!contexto||contexto.bloqueo;
     const price=contexto?.precio;
     root.innerHTML=`<h2>Reincorporación</h2>${feedback?`<p class="at-notice" role="status">${esc(feedback)}</p>`:''}
-      <p>La deuda es el precio vigente del contrato menos lo ya pagado, en cuotas nuevas. Lo pagado no se modifica ni se borra.</p>
+      <p>La deuda es el precio vigente del contrato menos lo ya pagado por el viaje, en cuotas nuevas. Lo pagado no se modifica ni se borra. Los recargos cobrados van aparte y los impagos no se suman.</p>
       ${contexto?dl([['Viaje',contexto.viaje?new Intl.DateTimeFormat('es-AR',{timeZone:'UTC',month:'long',year:'numeric'}).format(new Date(contexto.viaje)):'Sin fecha cargada'],
         ['Precio vigente',price?money(price.centavos)+' · desde el '+date(price.desde):'Sin precio vigente en el registro'],
         ['Pagado',money(contexto.pagado_centavos)],
@@ -897,8 +932,8 @@
       ${puedeGrabar&&!blocked?`<form data-simulate class="admin-pasajeros-form"><fieldset class="admin-payment-fields"><legend>1. Simular</legend>
         ${price?'':'<label>Monto vigente acordado<input name="monto" inputmode="decimal" required></label>'}
         <label>Cantidad de cuotas<input name="cuotas" type="number" min="1" max="23" placeholder="Hasta el mes anterior al viaje"></label>
-        <label>Día del segundo vencimiento<input name="segundoDia" type="number" min="1" max="28" placeholder="Sin segundo vencimiento"></label>
-        <label>Recargo del segundo vencimiento, por cuota<input name="recargo" inputmode="decimal" placeholder="Sin recargo"></label>
+        <label>Día del segundo vencimiento<input name="segundoDia" type="number" min="1" max="28" placeholder="16, si hay recargo"></label>
+        <label>Recargo del segundo vencimiento, por cuota<input name="recargo" inputmode="decimal" placeholder="Valor general de Configuración"></label>
       </fieldset><div class="admin-pasajeros-form-actions"><button type="submit" class="at-button at-secondary">Simular</button></div><p role="alert"></p></form><div data-preview aria-live="polite"></div>`:''}
       <h3>Reincorporaciones grabadas</h3>
       ${historial.length?table(['Fecha','Chequera','Precio aplicado','Pagado','Saldo en cuotas','Usuario','Motivo'],historial.map(row=>`<tr>
@@ -931,7 +966,7 @@
       preview.innerHTML=`<form data-record class="admin-pasajeros-form"><h3>2. Revisar y confirmar</h3>
         ${dl([['Monto vigente',money(simulation.monto_vigente_centavos)+(simulation.monto_origen==='manual'?' · cargado a mano':' · del registro')],
           ['Pagado, queda acreditado',money(simulation.pagado_centavos)],['Saldo en cuotas nuevas',money(saldo)]])}
-        ${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Recargo'],simulation.cuotas.map((q,i)=>`<tr data-quota>
+        ${table(['Cuota','Primer vencimiento','Importe','Segundo vencimiento','Recargo desde el 16'],simulation.cuotas.map((q,i)=>`<tr data-quota>
           <td>${i+1}</td>
           <td><input type="date" name="vencimiento" value="${esc(q.vencimiento)}" aria-label="Primer vencimiento de la cuota ${i+1}" required></td>
           <td><input name="monto" inputmode="decimal" value="${decimalUnits(q.monto_centavos)}" aria-label="Importe de la cuota ${i+1}" required></td>
@@ -979,7 +1014,7 @@
     const stale=row=>row.cuenta_cambio||row.propuesta?.pagado_centavos!==account.pagado_centavos||
       row.propuesta?.saldo_anterior_centavos!==account.saldo_centavos;
     root.innerHTML=`<h2>Refinanciación</h2>${feedback?`<p class="at-notice" role="status">${esc(feedback)}</p>`: ''}
-      ${!open && person.estado==='activo' && account.cuenta?`<form data-request-refinancing class="admin-pasajeros-form">
+      ${!readOnly && !open && person.estado==='activo' && account.cuenta?`<form data-request-refinancing class="admin-pasajeros-form">
         <label>Motivo conversado con la familia<textarea name="motivo" rows="3" minlength="3" maxlength="2000" required></textarea></label>
         <button type="submit" class="at-button">Registrar solicitud</button><p role="alert"></p>
       </form>`:''}
@@ -1012,6 +1047,7 @@
         ${row.estado==='aplicada'? `<p><a class="at-button at-secondary" href="${path}/${esc(row.id)}.pdf">Descargar constancia de refinanciación</a></p>`:''}
         ${row.estado==='autorizada'&&stale(row)?'<p class="at-notice">La cuenta cambió después de la autorización. Revisá la propuesta con el dueño antes de aplicar.</p>':''}
         ${row.estado==='autorizada'&&canDecide&&!stale(row)?`<form data-apply-refinancing="${esc(row.id)}">
+          ${overdueNotice(row.propuesta.plan.cronograma,row.propuesta.pagado_centavos)}
           <label class="at-check"><input type="checkbox" required> Confirmo aplicar el plan autorizado. Lo pagado se acredita desde las primeras cuotas de la nueva chequera.</label>
           <button type="submit" class="at-button">Aplicar refinanciación</button><p role="alert"></p></form>`:''}
         ${row.estado==='autorizada'&&canDecide?`<details><summary>Preparar una nueva autorización</summary>
@@ -1041,7 +1077,7 @@
         decision.querySelector('[data-refinancing-preview]').innerHTML=show&&selected?dl([
           ['Pagado',money(oferta.pagado_centavos)],['Saldo anterior',money(oferta.saldo_centavos)],
           ['Nuevo saldo propuesto',money(BigInt(selected.total_centavos)-BigInt(oferta.pagado_centavos))]
-        ]):'';
+        ])+overdueNotice(selected.cronograma,oferta.pagado_centavos):'';
       };
       decision.elements.estado.onchange=update;
       decision.elements.planId.onchange=update;
@@ -1105,7 +1141,10 @@
     let operationId = crypto.randomUUID();
     const dateText = row=>`${date(row.registrada_en)} · ${esc(row.registrada_por)} · ${row.canal==='presencial'?'Presencial':'Escrito'}`;
     const overdue = () => account.cuotas.filter(q=>q.estado==='vencida').reduce((sum,q)=>sum+BigInt(q.pendiente_centavos),0n);
-    const currentAccount = () => account.cuenta ? dl([['Pagado',money(account.pagado_centavos)],['Saldo vigente',money(account.saldo_centavos)],['Cuotas vencidas',money(overdue())],['Saldo a favor',money(account.saldo_favor_centavos)]]) : '<p>El pasajero todavía no tiene una cuenta confirmada.</p>';
+    // Mismo cálculo que guarda el servidor: lo cobrado sin imputar se descuenta de lo vencido.
+    const debt = () => account.cuenta ? overdue()-BigInt(account.sin_imputar_centavos) : 0n;
+    const debtNotice = () => debt()>0n ? `<p class="at-notice" data-withdrawal-debt>Tiene ${money(debt())} de cuotas vencidas sin pagar. La baja se puede hacer igual: la deuda queda registrada y después ya no se cobra desde el sistema.</p>` : '';
+    const currentAccount = () => account.cuenta ? dl([['Pagado',money(account.pagado_centavos)],...(Number(account.recargos_centavos)>0?[['Recargos cobrados, aparte del viaje',money(account.recargos_centavos)]]:[]),['Saldo vigente',money(account.saldo_centavos)],['Cuotas vencidas',money(overdue())],['Saldo a favor',money(account.saldo_favor_centavos)]]) : '<p>El pasajero todavía no tiene una cuenta confirmada.</p>';
     const asDecimal = cents => cents==null ? '' : (Number(cents)/100).toFixed(2);
     const recordedDeparture=item=>item.salida_al_preparar
       ? `<p>Salida al preparar la revisión: ${date(item.salida_al_preparar)} · ${item.dias_hasta_salida_al_preparar>=0
@@ -1117,8 +1156,9 @@
       const previous = revisions[0];
       const download=item=>`<p><a class="at-button at-secondary" href="${path}/${esc(row.id)}/liquidaciones/${esc(item.id)}.pdf">
         Descargar liquidación aprobada · revisión ${item.revision}</a></p>`;
-      const stale = !row.ejecucion && previous && (previous.cobrado_centavos!==account.pagado_centavos || previous.saldo_centavos!==account.saldo_centavos);
-      const departureChanged=!row.ejecucion&&previous?.salida_al_preparar&&previous.salida_al_preparar!==row.salida_programada;
+      const open = row.estado==='autorizada' && !row.ejecucion;
+      const stale = open && previous && (previous.cobrado_centavos!==account.pagado_centavos || previous.saldo_centavos!==account.saldo_centavos);
+      const departureChanged=open&&previous?.salida_al_preparar&&previous.salida_al_preparar!==row.salida_programada;
       return `<details ${previous?'open':''}><summary>Liquidación de baja${previous?' · revisión '+previous.revision:''}</summary>
         ${previous?`<p><strong>Revisión ${previous.revision} · ${previous.aprobada_en?'Aprobada':'Borrador'}</strong> · ${date(previous.preparada_en)} · ${esc(previous.preparada_por)}</p>
           <p>Cláusula aplicable: ${esc(previous.clausula)}</p>
@@ -1132,12 +1172,13 @@
           ${previous.aprobada_en?`<p>Autorizó: ${esc(previous.autoridad)} · Registró: ${esc(previous.aprobada_por)} · ${date(previous.aprobada_en)}</p>${download(previous)}`:''}
           ${row.ejecucion?`<p><strong>Baja ejecutada.</strong> ${date(row.ejecucion.ejecutada_en)} · ${esc(row.ejecucion.ejecutada_por)}</p>
             ${dl([['Saldo dado de baja',money(row.ejecucion.saldo_cancelado_centavos)],
+              ...(Number(row.ejecucion.deuda_vencida_centavos)>0 ? [['Deuda vencida registrada',money(row.ejecucion.deuda_vencida_centavos)]] : []),
               ...(row.devolucion_registrada_centavos ? [['Devolución registrada',money(row.devolucion_registrada_centavos)]] :
                 BigInt(row.ejecucion.devolucion_pendiente_centavos||0)>0n ? [['Devolución pendiente de registrar',money(row.ejecucion.devolucion_pendiente_centavos)]] : [])])}
             ${row.devolucion_registrada_centavos ? `<p>Comprobante: ${esc(row.devolucion_referencia)} · Registró: ${esc(row.devolucion_operador)} · ${date(row.devolucion_fecha)}</p>` :
               BigInt(row.ejecucion.devolucion_pendiente_centavos||0)===0n ? '<p>La liquidación no contempla una devolución.</p>' : ''}`:''}
-          ${canDecide&&!row.ejecucion&&!stale && (previous.aprobada_en?`<form data-withdrawal-final="ejecutar" data-solicitud="${esc(row.id)}" data-liquidacion="${esc(previous.id)}" class="at-note-form">
-            <fieldset><label class="at-check"><input type="checkbox" required> Confirmo la baja con esta revisión aprobada. Cualquier devolución se registra aparte.</label>
+          ${canDecide&&open&&!stale && (previous.aprobada_en?`<form data-withdrawal-final="ejecutar" data-solicitud="${esc(row.id)}" data-liquidacion="${esc(previous.id)}" class="at-note-form">
+            <fieldset>${debtNotice()}<label class="at-check"><input type="checkbox" required> Confirmo la baja con esta revisión aprobada. Cualquier devolución se registra aparte.</label>
             <button type="submit" class="at-button">Ejecutar baja</button></fieldset><p role="alert"></p></form>`:
             `<form data-withdrawal-final="aprobar-liquidacion" data-solicitud="${esc(row.id)}" data-liquidacion="${esc(previous.id)}" class="at-note-form">
               <fieldset><label>Dueño que autorizó esta revisión<input name="autoridad" required minlength="2" maxlength="120"></label>
@@ -1149,7 +1190,7 @@
               <p>${esc(item.clausula)}</p>${recordedDeparture(item)}<p>Valor ${money(item.valor_viaje_centavos)} · Cobrado ${money(item.cobrado_centavos)} · Saldo ${money(item.saldo_centavos)} · Retención ${money(item.retencion_centavos)} · Devolución ${money(item.devolucion_centavos)} · Cobrado sin distribuir ${money(unallocatedWithdrawal(item))}</p>
               ${item.aprobada_en?`<p>Autorizó: ${esc(item.autoridad)} · Registró: ${esc(item.aprobada_por)} · ${date(item.aprobada_en)}</p>${download(item)}`:'<p>Borrador</p>'}</li>`).join('')}
           </ul></details>`:''}`:''}
-        ${canDecide&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
+        ${canDecide&&open&&account.cuenta&&passenger.estado==='activo'?`<form data-withdrawal-draft="${esc(row.id)}" data-revision="${previous?.revision||0}" class="at-note-form"><fieldset>
           <legend>${previous?'Preparar nueva revisión':'Preparar borrador de liquidación'}</legend>
           <label>Cláusula aplicable<textarea name="clausula" required minlength="3" maxlength="2000" rows="3">${esc(previous?.clausula)}</textarea></label>
           ${row.salida_programada?`<p data-withdrawal-timing>Salida programada: ${date(row.salida_programada)} ·
@@ -1169,7 +1210,7 @@
       const {solicitudes} = await request(path);
       if (!active()) return;
       const hasCase = solicitudes.some(row=>['pendiente','autorizada'].includes(row.estado));
-      root.innerHTML = `<h2>Solicitud de baja</h2><p>Registrá el pedido de la familia. Administración deja constancia de la decisión del dueño.</p>
+      root.innerHTML = `<h2>Solicitud de baja</h2><p>${readOnly?'':'Registrá el pedido de la familia. '}Administración deja constancia de la decisión del dueño.</p>
         <p role="status">${esc(feedback)}</p><h3>Cuenta actual</h3>${currentAccount()}
         <div class="at-actions">
           <a href="${link('pasajeros',{id:passenger.id,seccion:'cuenta'})}">Consultar chequera y pagos</a>
@@ -1179,7 +1220,7 @@
           <div data-withdrawal-contract-content aria-live="polite"></div>
           <a href="${link('cuenta-grupal',{id:passenger.contrato_id,origenPasajero:passenger.id,origenSeccion:'bajas'})}">Abrir contrato grupal completo</a>
         </details>`:''}
-        ${!hasCase&&passenger.estado==='activo'?`<form data-withdrawal-create class="at-note-form"><fieldset>
+        ${!readOnly&&!hasCase&&passenger.estado==='activo'?`<form data-withdrawal-create class="at-note-form"><fieldset>
           <label>Canal del pedido<select name="canal"><option value="presencial">Presencial</option><option value="escrito">Escrito</option></select></label>
           <div data-withdrawal-written hidden>
             <label>Escrito original (opcional)<select name="escritoDocumentoId" disabled><option value="">Sin archivo vinculado</option></select></label>
@@ -1195,8 +1236,16 @@
           ${row.decidida_en?`<p>${date(row.decidida_en)} · Registró: ${esc(row.decidida_por)} · Decisión de: ${esc(row.nombre_autoriza)}</p><p>${esc(row.decision)}</p>
             ${row.cuenta_al_decidir?.sin_cuenta?'<p>Sin cuenta al decidir.</p>':`<p>Pagado al decidir: ${money(row.cuenta_al_decidir.pagado_centavos)} · Saldo: ${money(row.cuenta_al_decidir.saldo_centavos)} · Vencido: ${money(row.cuenta_al_decidir.vencido_centavos)}</p>`}
             ${row.estado==='autorizada'?(row.ejecucion?'':'<p>La solicitud está autorizada. Revisá la liquidación antes de ejecutar la baja.</p>')+liquidation(row):''}`:''}
+          ${row.estado==='cancelada'?`<p>Cancelada el ${date(row.cancelada_en)} · Registró: ${esc(row.cancelada_por)}</p><p>${esc(row.cancelacion_motivo)}</p>${row.liquidaciones?.length?liquidation(row):''}`:''}
+          ${canDecide&&row.estado==='autorizada'&&!row.ejecucion?`<details><summary>Cancelar solicitud autorizada</summary>
+            <form data-withdrawal-cancel="${esc(row.id)}" class="at-note-form"><fieldset>
+              <p>El pasajero sigue en el viaje. La decisión y las liquidaciones quedan en el historial.</p>
+              <label>Motivo de la cancelación<textarea name="motivo" required minlength="3" maxlength="2000" rows="3"></textarea></label>
+              <label class="at-check"><input type="checkbox" required> Confirmo que esta baja no se va a concretar.</label>
+              <button type="submit" class="at-button">Cancelar solicitud</button>
+            </fieldset><p role="alert"></p></form></details>`:''}
           ${canDecide&&row.estado==='pendiente'?`<details><summary>Registrar decisión del dueño</summary>
-            <form data-withdrawal-decision="${esc(row.id)}" class="at-note-form"><fieldset>
+            <form data-withdrawal-decision="${esc(row.id)}" class="at-note-form"><fieldset>${debtNotice()}
               <label>Decisión comunicada<select name="estado"><option value="autorizada">Autorizada</option><option value="rechazada">Rechazada</option></select></label>
               <label>Nombre del dueño consultado<input name="nombreAutoriza" required minlength="2" maxlength="120"></label>
               <label>Motivo de la decisión<textarea name="decision" required minlength="3" maxlength="2000" rows="3"></textarea></label>
@@ -1282,7 +1331,7 @@
         form.addEventListener('input',updateLimit);
         updateLimit();
       }
-      for(const form of root.querySelectorAll('[data-withdrawal-create],[data-withdrawal-decision],[data-withdrawal-draft],[data-withdrawal-final]')){
+      for(const form of root.querySelectorAll('[data-withdrawal-create],[data-withdrawal-decision],[data-withdrawal-draft],[data-withdrawal-final],[data-withdrawal-cancel]')){
         form.onsubmit = async event=>{
           event.preventDefault();
           const fieldset = form.querySelector('fieldset');
@@ -1291,11 +1340,13 @@
           const target = form.dataset.withdrawalDecision;
           const draft = form.dataset.withdrawalDraft;
           const finalAction = form.dataset.withdrawalFinal;
+          const cancelled = form.dataset.withdrawalCancel;
           const alert = form.querySelector('[role=alert]');
           alert.textContent = '';
           fieldset.disabled = true;
           try {
-            if(finalAction) {
+            if(cancelled) await request(path+'/'+encodeURIComponent(cancelled)+'/cancelar',{motivo:values.motivo,cancelacionConfirmada:true});
+            else if(finalAction) {
               await request(path+'/'+encodeURIComponent(form.dataset.solicitud)+'/'+finalAction,{
                 liquidacionId:form.dataset.liquidacion,autoridad:values.autoridad,
                 autorizacionConfirmada:finalAction==='aprobar-liquidacion',ejecucionConfirmada:finalAction==='ejecutar'
@@ -1320,7 +1371,7 @@
               await request(path,{...values,id:operationId});
               operationId=crypto.randomUUID();
             }
-            await read(finalAction==='ejecutar'?'Baja ejecutada.':finalAction?'Revisión aprobada.':draft?'Borrador guardado.':target?'Decisión guardada.':'Solicitud registrada.');
+            await read(cancelled?'Solicitud cancelada.':finalAction==='ejecutar'?'Baja ejecutada.':finalAction?'Revisión aprobada.':draft?'Borrador guardado.':target?'Decisión guardada.':'Solicitud registrada.');
           } catch(error) {
             if(active())alert.textContent=error.message;
           } finally {fieldset.disabled=false;}
@@ -1336,7 +1387,7 @@
     if(!root||!active())return;root.innerHTML='<p role="status">Consultando el seguimiento…</p>';
     try{let offset=0;const data=await request(`${API}/${kind}/${id}/notas`);if(!active())return;
       const row=n=>`<article class="at-note" data-note-id="${esc(n.id)}"><p>${esc(n.texto)}</p><footer><strong>${esc(n.actor_username)}</strong> · ${date(n.created_at)} · Presencial</footer></article>`;
-      root.innerHTML=`<form class="at-note-form"><label>Nueva nota de atención presencial<textarea name="texto" rows="3" required maxlength="4000" placeholder="Qué conversaron y cuál es el próximo paso"></textarea></label><label>Recordar el (opcional)<input name="recordarEl" type="date"></label><button class="at-button" type="submit">Guardar nota</button><p data-at-note-status role="status"></p></form><div data-at-history>${data.rows.length?data.rows.map(row).join(''):'<p data-at-no-notes>Todavía no hay notas de atención.</p>'}</div><button class="at-button at-secondary" data-at-more ${data.next===null?'hidden':''}>Ver notas anteriores</button>${data.fichas?.length?`<h3>Seguimiento de la inscripción</h3><p>Las conversaciones previas a la aprobación se conservan en la ficha original.</p>${data.fichas.map(f=>`<a class="at-button at-secondary" href="${link('fichas',{id:f})}">Abrir ficha de adhesión ${icon('arrow')}</a>`).join('')}`:''}`;
+      root.innerHTML=`<form class="at-note-form" ${readOnly?'hidden':''}><label>Nueva nota de atención presencial<textarea name="texto" rows="3" required maxlength="4000" placeholder="Qué conversaron y cuál es el próximo paso"></textarea></label><label>Recordar el (opcional)<input name="recordarEl" type="date"></label><button class="at-button" type="submit">Guardar nota</button><p data-at-note-status role="status"></p></form><div data-at-history>${data.rows.length?data.rows.map(row).join(''):'<p data-at-no-notes>Todavía no hay notas de atención.</p>'}</div><button class="at-button at-secondary" data-at-more ${data.next===null?'hidden':''}>Ver notas anteriores</button>${data.fichas?.length?`<h3>Seguimiento de la inscripción</h3><p>Las conversaciones previas a la aprobación se conservan en la ficha original.</p>${data.fichas.map(f=>`<a class="at-button at-secondary" href="${link('fichas',{id:f})}">Abrir ficha de adhesión ${icon('arrow')}</a>`).join('')}`:''}`;
       const key=noteAttemptKey(actor,kind,id);
       let noteId=readNoteAttempt(key);
       const form=root.querySelector('form'),notice=root.querySelector('[data-at-note-status]');
@@ -1397,5 +1448,5 @@
       const more=root.querySelector('[data-at-more]');offset=data.next;more.onclick=async()=>{more.disabled=true;try{const next=await request(`${API}/${kind}/${id}/notas?offset=${offset}`);if(!active())return;root.querySelector('[data-at-history]').insertAdjacentHTML('beforeend',next.rows.filter(n=>!root.querySelector(`[data-note-id="${n.id}"]`)).map(row).join(''));offset=next.next;more.hidden=offset===null;}catch(error){if(active()){notice.textContent=error.message;notice.setAttribute('role','alert');}}finally{if(active())more.disabled=false;}};
     }catch(error){if(active())root.innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" class="at-button at-secondary" data-at-notes-retry>Volver a consultar seguimiento</button>`;root.querySelector('[data-at-notes-retry]')?.addEventListener('click',()=>notes(root,kind,id,active,actor));}
   }
-  window.ElAngelAzulAttention={mount,clearNoteAttempts,clear:()=>{generation++;}};
+  window.ElAngelAzulAttention={overdueNotice,knownAmounts,mount,clearNoteAttempts,clear:()=>{generation++;}};
 })();
