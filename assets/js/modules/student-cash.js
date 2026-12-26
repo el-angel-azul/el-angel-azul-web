@@ -1,5 +1,5 @@
-import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261223-ronda1-integrada';
-import {mountTourismCash} from './tourism-cash.js?v=20261223-ronda1-integrada';
+import {mountCashRegister,bindForeignAmount,amountInput} from './cash-register.js?v=20261223-reapertura';
+import {mountTourismCash} from './tourism-cash.js?v=20261223-reapertura';
 
 const base='/api/admin/caja';
 const route='#/admin/caja';
@@ -89,7 +89,7 @@ function allocations(data) {
 }
 
 // canCollect=false: Administración mira la cuenta del pasajero, anula y rehabilita, pero no maneja la Caja ni cobra.
-export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate,canCollect=true}) {
+export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPassenger,canRehabilitate,canAllocate,canCollect=true,canReopen=false}) {
   const hash=location.hash,params=new URLSearchParams(hash.split('?')[1]||'');
   const tourism=canCollect&&params.get('unidad')==='turismo';
   const q=params.get('q')||'',offset=Number(params.get('offset')||0);
@@ -144,7 +144,7 @@ export async function mountStudentCash(root,renderShell,{canAnnul,canOpenPasseng
     transferState:params.get('estado')||'',transferUnit:params.get('unidadTransferencia')||'',
     transferContract:params.get('contratoTransferencia')||'',receivedFrom:params.get('cobradoDesde')||'',
     receivedUntil:params.get('cobradoHasta')||'',returnPortfolio:params.get('volverCartera')||'',
-    onlyDifferences:params.get('diferencia')==='1'});
+    onlyDifferences:params.get('diferencia')==='1',canReopen});
   const id=params.get('id');
   if (id) {
     async function refreshAfterChange(message, savedForm) {

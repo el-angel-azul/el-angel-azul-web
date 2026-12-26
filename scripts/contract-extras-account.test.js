@@ -312,3 +312,46 @@ test('un opcional con cobros no se anula; la baja conserva lo pagado y avisa la 
   assert.equal(report.filas.find(item => item.id === id).devolucion_a_definir, true);
   assert.equal(report.filas.find(item => item.id === unpaid).devolucion_a_definir, false);
 });
+
+test('reabrir la Caja conserva los cobros de opcionales y el arqueo nuevo los cuenta una sola vez', async () => {
+  const [passenger] = passengers, url = accountUrl(passenger);
+  const id = await take(passenger, '1000');
+  const expected = async () => (await cash.status()).actual?.esperado;
+  const close = async () => {
+    const {actual} = await cash.status();
+    await ok('tesoreria', '/api/admin/caja/cerrar', {sesionId: shift, contado:
+      Object.fromEntries(Object.entries(actual.esperado).map(([code, value]) => [code, String(Number(value) / 100)]))});
+  };
+  const start = BigInt((await expected()).ARS);
+  const first = payment(id, '300'), second = payment(id, '200'), trip = (await accounts.summary(passenger)).pagado_centavos;
+  await ok('tesoreria', url + '/cobrar', first);
+  await ok('tesoreria', url + '/cobrar', second);
+  await close();
+
+  // Con la Caja cerrada no se cobra, pero reintentar un cobro guardado no lo duplica.
+  assert.equal((await call('tesoreria', url + '/cobrar', payment(id, '1'))).status, 409);
+  assert.equal((await ok('tesoreria', url + '/cobrar', first)).creado, false);
+  // Corrección con la Caja cerrada: el opcional vuelve a deberse y el arqueo guardado no cambia.
+  const saved = (await one('select arqueo from caja_sesiones where id=$1', [shift])).arqueo;
+  const {_version} = (await cash.studentDetail(passenger)).pagos.find(row => row.id === second.id);
+  await ok('tesoreria', '/api/admin/pagos/' + second.id + '/anular',
+    {motivo: 'Prueba de corrección', version: _version, correccionSinDevolucion: true});
+  assert.equal((await read(passenger, id)).saldo_centavos, '70000');
+  assert.deepEqual((await one('select arqueo from caja_sesiones where id=$1', [shift])).arqueo, saved);
+
+  await ok('tesoreria', '/api/admin/caja/reabrir', {sesionId: shift, motivo: 'Se cerró por error'});
+  assert.equal(BigInt((await expected()).ARS) - start, 30000n);
+  const later = await ok('tesoreria', url + '/cobrar', payment(id, '700'));
+  assert.equal(later.pago.caja_sesion_id, shift);
+  assert.equal((await read(passenger, id)).saldo_centavos, '0');
+  assert.equal(BigInt((await expected()).ARS) - start, 100000n);
+  await close();
+
+  const report = await cash.closedSessions(new URLSearchParams());
+  const closed = report.cierres.find(row => row.id === shift);
+  assert.equal(BigInt(closed.arqueo.esperado.ARS) - start, 100000n);
+  assert.ok(Object.values(closed.arqueo.diferencia).every(value => value === '0'));
+  assert.deepEqual(closed.reaperturas[0].arqueo, saved);
+  assert.deepEqual(report.correcciones, []);
+  assert.equal((await accounts.summary(passenger)).pagado_centavos, trip);
+});

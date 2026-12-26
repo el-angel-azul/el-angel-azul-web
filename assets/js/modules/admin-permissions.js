@@ -7,6 +7,7 @@ export const permissionActions = [
   {id:'consultar-productos',label:'Consultar productos estudiantiles',method:'GET',path:'/api/admin/comercial/productos',profiles:['admin','vendedor','total','tesoreria','administracion'],status:200},
   {id:'editar-productos',label:'Crear o editar productos estudiantiles',method:'POST',path:'/api/admin/comercial/productos',profiles:['admin','total','tesoreria'],status:400},
   {id:'consultar-caja',label:'Consultar Caja',method:'GET',path:'/api/admin/caja',profiles:['admin','caja','total','tesoreria'],status:200},
+  {id:'reabrir-caja',label:'Reabrir la caja cerrada por error en el día',method:'POST',path:'/api/admin/caja/reabrir',profiles:['total','tesoreria'],status:400},
   {id:'aprobar-ficha',label:'Aprobar una ficha de adhesión',method:'POST',path:'/api/admin/atencion/fichas/:id/revision',body:{estado:'aprobada'},profiles:['admin','total','tesoreria','administracion'],status:404},
   {id:'cobrar',label:'Registrar un cobro estudiantil en Caja',method:'POST',path:'/api/admin/caja/pasajeros/:id/cobrar',profiles:['admin','caja','total','tesoreria'],status:400},
   {id:'anular',label:'Anular un cobro',method:'POST',path:'/api/admin/pagos/:id/anular',profiles:['admin','caja','total','tesoreria','administracion'],status:400},
