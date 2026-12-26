@@ -130,7 +130,7 @@ async function run() {
     assert.equal(await monto.inputValue(),'248000,00','transferida el 15 va sin recargo aunque se cargue después');
     await collect.locator('[type=submit]').click();
     await status.getByText('Cobro registrado.',{exact:false}).waitFor();
-    await page.waitForFunction(()=>/248\.000/.test(document.querySelector('[data-cash-client]').innerText.match(/Saldo pendiente:.*/)?.[0]));
+    await client.locator('p').filter({hasText:/Saldo pendiente:.*248\.000/}).waitFor();
     assert.equal((await accounts.summary(pax)).recargos_centavos,'2000000');
     console.log('ok | Vale la fecha de la transferencia');
 
