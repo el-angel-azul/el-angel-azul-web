@@ -1,38 +1,38 @@
 // Opcionales de un contrato: listado, quién tomó cuál, cuánto pagó y catálogo. El cobro está en passenger-extras.js.
 const fullName = row => row.apellido + ', ' + row.nombre;
-const HEADERS = ['Contrato individual', 'Apellido y nombre', 'Opcional', 'Moneda', 'Precio', 'Total con recargo', 'Pagado', 'Falta pagar'];
-const MONEY_FROM = 4;
+const HEADERS = ['Contrato individual', 'Apellido y nombre', 'Opcional', 'Precio', 'Total con recargo', 'Pagado', 'Falta pagar'];
+const MONEY_FROM = 3;
 
-// Los importes quedan en centavos para que cada formato los escriba. Pesos y dólares tienen su propio total.
+// Los importes quedan en centavos para que cada formato los escriba.
 // Sin sumas de plata (perfil Administración) la exportación trae solo el listado.
-export function exportTable({filas, totales, generales}) {
+export function exportTable({filas, totales, general}) {
   return {columns: HEADERS, rows: [
     ...filas.map(row => [row.contrato_individual || 'Sin número',
-      fullName(row) + (row.devolucion_a_definir ? ' (baja, devolución a definir)' : row.baja ? ' (baja, no suma)' : ''), row.opcional, row.moneda,
+      fullName(row) + (row.devolucion_a_definir ? ' (baja, devolución a definir)' : row.baja ? ' (baja, no suma)' : ''), row.opcional,
       row.precio_centavos, row.total_centavos, row.pagado_centavos, row.saldo_centavos]),
-    ...(generales ? [...totales.map(row => ['Total', row]), ...generales.map(row => ['Total general', row])] : [])
-      .map(([title, row]) => ['', title, row.opcional || '', row.moneda, '', row.total_centavos, row.pagado_centavos, row.saldo_centavos])
+    ...(general ? [...totales.map(row => ['Total', row]), ['Total general', general]] : [])
+      .map(([title, row]) => ['', title, row.opcional || '', '', row.total_centavos, row.pagado_centavos, row.saldo_centavos])
   ]};
 }
 
 export async function mount(view, feedback = {}) {
   const {contractId, backHref, request, table, money, esc, show, content} = view;
   const endpoint = '/api/admin/atencion/contratos/' + encodeURIComponent(contractId) + '/opcionales';
-  const {contrato, catalogo, filas, totales, generales, pasajeros, puedeEditar, puedeEditarCatalogo, sinTotales} = await request(endpoint);
+  const {contrato, catalogo, filas, totales, general, pasajeros, puedeEditar, puedeEditarCatalogo, sinTotales} = await request(endpoint);
   const code = contrato.codigo_contrato || 'sin número';
   const status = at => `<p role="status">${feedback.at === at ? esc(feedback.text) : ''}</p>`;
   const rows = filas.map(row => `<tr><td>${esc(row.contrato_individual || 'Sin número')}</td>
     <td>${esc(fullName(row))}${row.baja ? `<small>Baja · ${row.devolucion_a_definir ? 'devolución a definir' : 'no suma'}</small>` : ''}</td>
-    <td>${esc(row.opcional)}</td><td>${money(row.total_centavos, row.moneda)}</td><td>${money(row.pagado_centavos, row.moneda)}</td>
-    <td>${money(row.saldo_centavos, row.moneda)}</td>
+    <td>${esc(row.opcional)}</td><td>${money(row.total_centavos)}</td><td>${money(row.pagado_centavos)}</td>
+    <td>${money(row.saldo_centavos)}</td>
     <td><button type="button" class="at-button" data-account="${esc(row.pasajero_id)}" aria-label="Ver cuenta de ${esc(fullName(row))}">Ver cuenta</button>
       ${puedeEditar && row.pagado_centavos === '0' ? `<button type="button" class="at-button at-secondary" data-annul="${esc(row.id)}"
       aria-label="Anular ${esc(row.opcional)} de ${esc(fullName(row))}">Anular</button>` : ''}</td></tr>`);
-  const sums = (row, title) => `<tr><td>${title}</td><td>${row.cantidad}</td><td>${money(row.total_centavos, row.moneda)}</td>
-    <td>${money(row.pagado_centavos, row.moneda)}</td><td>${money(row.saldo_centavos, row.moneda)}</td></tr>`;
+  const sums = (row, title) => `<tr><td>${title}</td><td>${row.cantidad}</td><td>${money(row.total_centavos)}</td>
+    <td>${money(row.pagado_centavos)}</td><td>${money(row.saldo_centavos)}</td></tr>`;
   const summary = sinTotales ? totales.map(total => `<tr><td>${esc(total.opcional)}</td><td>${total.cantidad}</td></tr>`)
     : [...totales.map(total => sums(total, esc(total.opcional))),
-      ...generales.map(total => sums(total, `<strong>Total general en ${total.moneda === 'ARS' ? 'pesos' : 'dólares'}</strong>`))];
+      sums(general, '<strong>Total general</strong>')];
   const options = (list, label, selected) => list.map(item =>
     `<option value="${esc(item.id)}" ${item.id === selected ? 'selected' : ''}>${esc(label(item))}</option>`).join('');
 
@@ -55,7 +55,7 @@ export async function mount(view, feedback = {}) {
         <label>Pasajero<select name="pasajeroId" required><option value="">Elegí un pasajero</option>
           ${options(pasajeros, row => fullName(row) + (row.contrato_individual ? ' · ' + row.contrato_individual : ''))}</select></label>
         <label>Opcional<select name="opcionalId" required><option value="">Elegí un opcional</option>
-          ${options(catalogo, item => item.nombre + ' · ' + money(item.precio_centavos, item.moneda), feedback.opcionalId)}</select></label>
+          ${options(catalogo, item => item.nombre + ' · ' + money(item.precio_centavos), feedback.opcionalId)}</select></label>
         <button type="submit" class="at-button">Agregar</button><p role="alert"></p></form>`
         : `<p>${catalogo.length ? 'El contrato no tiene pasajeros activos.' : (puedeEditarCatalogo ? 'Primero cargá un opcional en el catálogo.' : 'Caja o Total tienen que cargar primero un opcional.')}</p>`}
     </section>
@@ -63,12 +63,11 @@ export async function mount(view, feedback = {}) {
     ${puedeEditar || puedeEditarCatalogo ? `<section class="at-section at-stack"><h2>Catálogo del contrato</h2>
       ${status('catalog')}
       ${catalogo.length ? table(puedeEditarCatalogo ? ['Opcional', 'Precio', 'Acciones'] : ['Opcional', 'Precio'], catalogo.map(item => `<tr><td>${esc(item.nombre)}</td>
-        <td>${money(item.precio_centavos, item.moneda)}</td>${puedeEditarCatalogo ? `<td><button type="button" class="at-button at-secondary" data-remove="${esc(item.id)}"
+        <td>${money(item.precio_centavos)}</td>${puedeEditarCatalogo ? `<td><button type="button" class="at-button at-secondary" data-remove="${esc(item.id)}"
           data-name="${esc(item.nombre)}" aria-label="Quitar ${esc(item.nombre)} del catálogo">Quitar</button></td>` : ''}</tr>`)) : '<p>Todavía no hay opcionales cargados.</p>'}
       ${puedeEditarCatalogo ? `<form data-add class="at-search">
         <label>Nombre<input name="nombre" required maxlength="120"></label>
-        <label>Moneda<select name="moneda"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
-        <label>Precio<input name="precio" type="number" min="0.01" max="999999999" step="0.01" required></label>
+        <label>Precio en pesos<input name="precio" type="number" min="0.01" max="999999999" step="0.01" required></label>
         <button type="submit" class="at-button">Cargar opcional</button><p role="alert"></p></form>`
         : '<p>Los precios los cargan Caja y Total.</p>'}
     </section>` : ''}`)) return;

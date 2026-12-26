@@ -54,8 +54,8 @@ async function run(){
     const passenger=(await pool.query(`select p.id from pasajeros p join personas per on per.id=p.persona_id
       where p.contrato_id=$1 and per.nombre='Bruno'`,[contract])).rows[0].id;
     const base='/api/admin/atencion/contratos/'+contract+'/opcionales';
-    for(const [nombre,precio,moneda] of [['Catamarán de prueba','25000','ARS'],['Excursión de prueba','100','USD']]) {
-      const {opcional}=await post(admin,base,{nombre,precio,moneda});
+    for(const [nombre,precio] of [['Catamarán de prueba','25000'],['Excursión de prueba','9000']]) {
+      const {opcional}=await post(admin,base,{nombre,precio});
       await post(admin,base+'/contratar',{id:randomUUID(),opcionalId:opcional.id,pasajeroId:passenger});
     }
 
@@ -95,15 +95,16 @@ async function run(){
     assert.equal(await cash.getByText(/^Saldo pendiente:/).innerText(),trip,'el saldo del viaje no cambia');
     await shot(cash,'3-caja-opcional-cobrado');
 
-    const dollars=cash.locator('[data-extra]').filter({hasText:'Excursión de prueba'});
-    await dollars.getByText('Cobrar',{exact:true}).click();
-    await dollars.getByLabel('Importe en dólares').fill('40');
-    await dollars.getByLabel('Cotización acordada en pesos').fill('1500');
-    await dollars.getByText(/Equivalente en pesos/).waitFor();
-    await dollars.getByLabel(/Confirmo la cotización/).check();
-    await shot(cash,'4-caja-cobro-en-dolares');
-    await dollars.getByRole('button',{name:'Registrar cobro'}).click();
-    await dollars.getByText(/Falta pagar:.*60,00/).waitFor();
+    // Pago parcial de otro opcional: solo pesos, sin moneda ni cotización.
+    const trek=cash.locator('[data-extra]').filter({hasText:'Excursión de prueba'});
+    await trek.getByText('Cobrar',{exact:true}).click();
+    assert.equal(await trek.locator('[name=moneda],[name=cotizacion]').count(),0);
+    await trek.getByLabel('Importe en pesos').fill('4.000,00');
+    await shot(cash,'4-caja-cobro-parcial');
+    await trek.getByRole('button',{name:'Registrar cobro'}).click();
+    await trek.getByText(/Falta pagar:.*5\.000,00/).waitFor();
+    // El cobro del viaje conserva sus monedas.
+    assert.equal(await cash.locator('[data-collect] [name=moneda]').count(),1);
 
     // Atención mira la cuenta y baja el comprobante, sin botones.
     const {context:attentionContext,page:attention}=await open('agente1',process.env.EAA_AGENTE1_PASSWORD);
@@ -115,7 +116,8 @@ async function run(){
     await shot(attention,'5-atencion-solo-lectura');
 
     await cash.goto(origin+'/admin/#/admin/atencion?vista=cuenta-grupal&seccion=opcionales&id='+contract);
-    await cash.getByText('Total general en dólares').waitFor();
+    await cash.getByText('Total general').waitFor();
+    assert.equal(await cash.getByText(/dólares|moneda/i).count(),0);
     await shot(cash,'6-listado-del-contrato');
 
     // Baja con opcionales pagados: se avisa y no se puede cobrar.
@@ -138,7 +140,7 @@ async function run(){
     }
     await shot(office,'8-administracion-celular');
     assert.deepEqual(pages.flatMap(page=>page.errors),[]);
-    console.log('Opcionales: financiación, cobro en pesos y dólares, saldo del viaje intacto, Atención en lectura y aviso de baja.');
+    console.log('Opcionales: financiación, cobro solo en pesos, saldo del viaje intacto, Atención en lectura y aviso de baja.');
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));

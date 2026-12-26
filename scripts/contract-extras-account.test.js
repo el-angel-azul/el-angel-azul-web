@@ -38,9 +38,9 @@ const read = async (passengerId, id, who = 'admin') =>
   (await ok(who, accountUrl(passengerId))).opcionales.find(row => row.id === id);
 
 // Carga un opcional en el catálogo y se lo anota al pasajero.
-async function take(passengerId, precio, moneda = 'ARS') {
+async function take(passengerId, precio) {
   const base = '/api/admin/atencion/contratos/' + contract + '/opcionales';
-  const {opcional} = await ok('admin', base, {nombre: 'Opcional ' + randomUUID().slice(0, 8), precio, moneda});
+  const {opcional} = await ok('admin', base, {nombre: 'Opcional ' + randomUUID().slice(0, 8), precio});
   const id = randomUUID();
   await ok('admin', base + '/contratar', {id, opcionalId: opcional.id, pasajeroId: passengerId});
   return id;
@@ -223,33 +223,36 @@ test('la financiación suma el recargo a la deuda, exige el importe exacto y no 
     values($1,$2,3,0,10000,'[{"numero":1,"vencimiento":"2027-01-01","importe_centavos":"9999"}]','admin')`, [randomUUID(), id]));
 });
 
-test('los dólares se cobran en dólares y nunca se suman con pesos', async () => {
+test('los opcionales se cargan y se cobran solo en pesos; el viaje sigue aceptando dólares', async () => {
   const [, , passenger] = passengers;
-  const dollars = await take(passenger, '100', 'USD'), pesos = await take(passenger, '30000');
-  const url = accountUrl(passenger), before = await cash.status();
-  const inPesos = await call('tesoreria', url + '/cobrar', payment(dollars, '100'));
-  assert.equal(inPesos.status, 409);
-  assert.match(inPesos.data.error, /USD/);
-  assert.equal((await call('tesoreria', url + '/cobrar', payment(dollars, '100', {moneda: 'USD'}))).status, 400);
-  assert.equal((await call('tesoreria', url + '/cobrar', payment(dollars, '100.01', inDollars))).status, 409);
-  await ok('tesoreria', url + '/cobrar', payment(dollars, '40', inDollars));
-  let row = await read(passenger, dollars);
-  assert.deepEqual([row.moneda, row.pagado_centavos, row.saldo_centavos], ['USD', '4000', '6000']);
+  const base = '/api/admin/atencion/contratos/' + contract + '/opcionales', url = accountUrl(passenger);
+  const catalog = await call('admin', base, {nombre: 'Opcional en dólares', precio: '100', moneda: 'USD'});
+  assert.equal(catalog.status, 400);
+  assert.match(catalog.data.error, /pesos/);
 
-  // Un opcional en pesos acepta dólares con la cotización acordada, igual que la Caja del viaje.
-  await ok('tesoreria', url + '/cobrar', payment(pesos, '10', inDollars));
-  row = await read(passenger, pesos);
-  assert.deepEqual([row.moneda, row.pagado_centavos, row.saldo_centavos], ['ARS', '1500000', '1500000']);
-  const after = await cash.status();
-  assert.equal(BigInt(after.actual.esperado.USD) - BigInt(before.actual.esperado.USD), 5000n);
-  assert.equal(after.actual.esperado.ARS, before.actual.esperado.ARS);
+  const id = await take(passenger, '30000'), before = (await cash.status()).actual.esperado;
+  for (const extra of [inDollars, {moneda: 'USD'}, {moneda: 'EUR', cotizacion: '1700', cotizacionConfirmada: true}, {cotizacion: '1500'}]) {
+    const paid = await call('tesoreria', url + '/cobrar', payment(id, '10', extra));
+    assert.equal(paid.status, 400, JSON.stringify(extra));
+  }
+  // La base también lo impide.
+  await assert.rejects(pool.query(`insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username,
+      caja_sesion_id,moneda_recibida,recibido_centavos,cotizacion_micros,opcional_pasajero_id)
+    values($1,$2,$3,1500000,'efectivo','Prueba','admin',$4,'USD',1000,1500000000,$5)`,
+  [randomUUID(), passenger, today, shift, id]), /pagos_manuales_opcional/);
+  assert.equal((await read(passenger, id)).pagado_centavos, '0');
+  assert.deepEqual((await cash.status()).actual.esperado, before);
 
-  const report = await ok('admin', '/api/admin/atencion/contratos/' + contract + '/opcionales');
-  assert.deepEqual(report.generales.map(item => item.moneda), ['ARS', 'USD']);
-  const usd = report.generales.find(item => item.moneda === 'USD');
-  assert.deepEqual([usd.total_centavos, usd.pagado_centavos, usd.saldo_centavos], ['10000', '4000', '6000']);
-  const own = report.filas.find(item => item.id === dollars);
-  assert.deepEqual([own.moneda, own.pagado_centavos, own.saldo_centavos], ['USD', '4000', '6000']);
+  // Sin indicar moneda es en pesos.
+  const {moneda, ...body} = payment(id, '10');
+  await ok('tesoreria', url + '/cobrar', body);
+  assert.equal((await read(passenger, id)).pagado_centavos, '1000');
+  const after = (await cash.status()).actual.esperado;
+  assert.equal(BigInt(after.ARS) - BigInt(before.ARS), 1000n);
+
+  await ok('tesoreria', '/api/admin/caja/pasajeros/' + passenger + '/cobrar',
+    {id: randomUUID(), cajaSesionId: shift, fecha: today, monto: '10', medio: 'efectivo', concepto: 'Pago de viaje', ...inDollars});
+  assert.equal(BigInt((await cash.status()).actual.esperado.USD) - BigInt(after.USD), 1000n);
 });
 
 test('cada perfil hace lo suyo: cobran Total y Caja con administración, financia Administración, Atención mira', async () => {
@@ -276,7 +279,7 @@ test('cada perfil hace lo suyo: cobran Total y Caja con administración, financi
   finally { delete process.env.EAA_ADMINISTRACION_COBRA; }
 
   const contractReport = await ok('administracion', '/api/admin/atencion/contratos/' + contract + '/opcionales');
-  assert.equal(contractReport.generales, undefined);
+  assert.equal(contractReport.general, undefined);
   assert.ok(contractReport.filas.find(row => row.id === id).saldo_centavos);
   assert.ok(contractReport.totales.every(row => row.total_centavos === undefined));
 

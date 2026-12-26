@@ -2,17 +2,12 @@
 -- Aplicar en la base oficial solo con autorización, antes de publicar el código que la usa.
 -- Correrla sin uso de Caja, dentro de begin; set local lock_timeout = '5s'; ... commit; (bloquea pagos_manuales un instante).
 
--- Hay opcionales en pesos y en dólares.
-alter table opcionales_contrato drop constraint opcionales_contrato_moneda_check,
-  add constraint opcionales_contrato_moneda_check check (moneda in ('ARS','USD'));
-alter table opcionales_pasajero drop constraint opcionales_pasajero_moneda_check,
-  add constraint opcionales_pasajero_moneda_check check (moneda in ('ARS','USD'));
-
--- Un cobro del libro paga como máximo un opcional. Nulo en todos los cobros del viaje.
+-- Un cobro del libro paga como máximo un opcional, siempre en pesos (0086 ya limita su precio a ARS).
+-- Nulo en todos los cobros del viaje.
 alter table pagos_manuales
   add column opcional_pasajero_id uuid references opcionales_pasajero(id) on delete restrict,
   add constraint pagos_manuales_opcional check (
-    opcional_pasajero_id is null or (pasajero_id is not null and caja_sesion_id is not null));
+    opcional_pasajero_id is null or (pasajero_id is not null and caja_sesion_id is not null and moneda_recibida is null));
 create index pagos_manuales_opcional_idx on pagos_manuales (opcional_pasajero_id);
 
 -- Los cobros que cuentan para la cuenta del viaje.
@@ -32,11 +27,9 @@ create table financiaciones_opcionales (
   unique (opcional_pasajero_id, revision)
 );
 
--- Lo cobrado de un opcional, en la moneda del opcional.
 create function cobrado_opcional(uuid) returns bigint language sql stable set search_path = public as $$
-  select coalesce(sum(case when o.moneda = 'ARS' then p.monto_centavos else p.recibido_centavos end), 0)::bigint
-  from pagos_manuales p join opcionales_pasajero o on o.id = p.opcional_pasajero_id
-  where p.opcional_pasajero_id = $1 and p.estado = 'confirmado'
+  select coalesce(sum(monto_centavos), 0)::bigint from pagos_manuales
+  where opcional_pasajero_id = $1 and estado = 'confirmado'
 $$;
 
 create function validar_financiacion_opcional() returns trigger language plpgsql set search_path = public as $$
@@ -65,7 +58,7 @@ create trigger trg_financiaciones_opcionales_historial before update or delete o
   for each row execute function impedir_cambio_cuenta_confirmada();
 
 create function validar_cobro_opcional() returns trigger language plpgsql set search_path = public as $$
-declare opcional opcionales_pasajero%rowtype; total bigint; importe bigint;
+declare opcional opcionales_pasajero%rowtype; total bigint;
 begin
   select * into opcional from opcionales_pasajero where id = new.opcional_pasajero_id for update;
   -- El reintento de un cobro ya guardado sigue hasta el «on conflict» del libro.
@@ -76,13 +69,9 @@ begin
   if opcional.anulado_en is not null or exists (select 1 from pasajeros where id = opcional.pasajero_id and estado <> 'activo') then
     raise exception 'El opcional está anulado o el pasajero está dado de baja.' using errcode = '23514', constraint = 'eaa_opcional';
   end if;
-  if opcional.moneda <> 'ARS' and new.moneda_recibida is distinct from opcional.moneda then
-    raise exception 'Este opcional se cobra en %.', opcional.moneda using errcode = '23514', constraint = 'eaa_opcional';
-  end if;
   total := coalesce((select total_centavos from financiaciones_opcionales where opcional_pasajero_id = opcional.id
     order by revision desc limit 1), opcional.precio_centavos);
-  importe := case when opcional.moneda = 'ARS' then new.monto_centavos else new.recibido_centavos end;
-  if new.estado = 'confirmado' and importe > total - cobrado_opcional(opcional.id) then
+  if new.estado = 'confirmado' and new.monto_centavos > total - cobrado_opcional(opcional.id) then
     raise exception 'El importe supera lo que falta pagar de este opcional.' using errcode = '23514', constraint = 'eaa_opcional';
   end if;
   return new;
