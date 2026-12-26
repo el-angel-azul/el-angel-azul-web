@@ -18,6 +18,6 @@
 | Conciliación de transferencias | `conciliaciones_transferencia` y documento asociado | Reconcilia el pago ya registrado. Adjuntar un comprobante no crea un cobro |
 | Mora y rehabilitación | `reglas_mora_contrato`, cuotas vigentes, cobros e imputaciones, `rehabilitaciones_viaje` | La suspensión se calcula por días hábiles. Caja registra la rehabilitación después del pago de las vencidas |
 | Refinanciaciones | `solicitudes_refinanciacion` y revisiones de `cuentas_pasajeros` | La nueva cuenta enlaza la autorización y conserva las cuotas e imputaciones de versiones previas |
-| Bajas y devoluciones | `solicitudes_baja`, `liquidaciones_baja`, `bajas_ejecutadas`, `caja_devoluciones` | La baja ejecutada conserva el importe autorizado. Caja registra la devolución una sola vez |
+| Bajas y devoluciones | `solicitudes_baja`, `liquidaciones_baja`, `bajas_ejecutadas`, `caja_devoluciones` | La baja ejecutada conserva el importe autorizado. Caja registra la devolución una sola vez. `reincorporaciones.baja_revertida_id` marca la baja de quien volvió: la vista `bajas_vigentes` la excluye y `devoluciones_revertidas` descuenta de lo pagado lo que se le devolvió |
 | Liberados | `reglas_liberados`, `confirmaciones_liberados`, `asignaciones_liberados` | Se conserva una confirmación por contrato. Los cupos asignados referencian al pasajero y respetan el total confirmado |
 | Reportes | Consultas sobre contratos, cuentas, cuotas, movimientos y salidas | Se calculan sobre los registros anteriores. Los arqueos cerrados conservan la foto original |

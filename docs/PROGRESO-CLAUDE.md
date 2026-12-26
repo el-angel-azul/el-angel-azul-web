@@ -8,6 +8,29 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Ronda 2: volver después de una baja (26/12/2026)
+
+- **Estado:** rama `fran/ronda2-volver`, PR en borrador sobre
+  `fran/ronda2-bajas`. Migración **0091** sin aplicar en ninguna base real; va
+  después de la 0090 y antes de publicar el código.
+- **Hecho:** Reincorporación acepta a quien tiene una baja vigente. Vuelve al
+  precio vigente menos lo pagado, sin la deuda de la baja y sin contar lo
+  devuelto. La baja queda como historial, con «Volvió al viaje el…». Después
+  puede pagar y darse de baja otra vez.
+- **Bloqueos:** devolución aprobada sin entregar, viaje que ya salió (desde el
+  mismo día de la salida), contrato inactivo y dos personas a la vez.
+- **Al unir con el recargo (PR 149, 0089):** lo pagado se lee de `pagos_viaje`
+  y además se restan las `devoluciones_revertidas`. Aplica a las sumas de
+  `lib/student-accounts.js`, `lib/attention.js` y `lib/student-benefits.js`. En
+  la subconsulta del listado, `pagos_manuales.pasajero_id` pasa a
+  `pagos_viaje.pasajero_id`. Agregar una prueba con un recargo cobrado antes de
+  la baja y la vuelta.
+- **Al unir con Bajas previstas (PR 148):** «trámite en curso» toma toda
+  solicitud autorizada; tiene que excluir las que ya fueron revertidas.
+- **Límites:** el criterio «sin atrasos previos» de Liberados todavía mira las
+  cuotas que vencieron mientras el pasajero estaba de baja. El ensayo histórico
+  sin conexión rechaza más de una baja por pasajero.
+
 ## Ronda 2: bajas con deuda y cancelación (23/12/2026)
 
 - **Estado:** rama `fran/ronda2-bajas`, PR en borrador sobre
@@ -20,8 +43,8 @@ integración. Los detalles de la reconciliación están en el
   otra o reincorporar.
 - **Cambio de regla:** la prueba que exigía pagar lo vencido antes de la baja
   ahora verifica la decisión nueva del dueño.
-- **Sigue:** definir las reglas para volver después de una baja. Hoy una baja
-  concretada tampoco admite cobros: falta decidir si la deuda se puede cobrar.
+- **Resuelto el 26/12/2026:** la deuda de la baja no se cobra y se puede volver.
+  Ver la sección anterior.
 
 ## Integración Ronda 1 (23/12/2026)
 

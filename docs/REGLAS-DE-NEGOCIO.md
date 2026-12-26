@@ -25,7 +25,18 @@
   Un pasajero con cuotas vencidas se puede dar de baja (dueño, 23/12/2026): la
   deuda vencida, menos lo cobrado sin imputar, queda registrada y visible, y lo
   pagado no cambia. Una baja autorizada se cancela con motivo mientras no se
-  haya concretado; la concretada no se revierte.
+  haya concretado.
+- Volver después de una baja (dueño, 26/12/2026). Se registra desde
+  Reincorporación, sobre el mismo pasajero y con la misma ficha.
+  - La deuda de la baja no se suma: vuelve al precio vigente de ese día menos lo
+    que pagó. Si no vuelve, esa deuda no se cobra; queda solo como registro.
+  - Cuenta todo lo pagado, también lo retenido en la baja. Lo ya devuelto no
+    cuenta. Una devolución aprobada sin entregar se entrega primero.
+  - Se puede hasta el día anterior a la salida y con el contrato activo.
+  - Lo registran Total, Caja con administración y Administración.
+  - La baja, su deuda y su liquidación no se modifican: la reincorporación queda
+    vinculada con la baja que revierte. Una baja vigente no admite cobros; quien
+    volvió puede pagar y darse de baja otra vez.
   Los liberados y las liquidaciones dependen de las cláusulas confirmadas.
 
 ### Segundo vencimiento en la auditoría de finalización
