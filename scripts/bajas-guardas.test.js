@@ -1,5 +1,6 @@
 // Guardas de dinero de la baja: la cuenta no puede cambiar entre preparar,
 // aprobar y ejecutar, y la baja ejecutada congela cobros e imputaciones.
+// Con cuotas vencidas la baja se concreta y registra la deuda; una autorizada sin concretar se cancela.
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-bajas-guardas-42'});
 const db=require('../lib/db'),accounts=require('../lib/student-accounts'),delinquency=require('../lib/student-delinquency');
@@ -19,7 +20,7 @@ async function pasajero() {
  return pax.id;
 }
 async function pagar(pax,monto) {
- const r=await call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'efectivo',concepto:'Cobro ficticio',referencia:''});
+ const r=await call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'transferencia',concepto:'Cobro ficticio',referencia:''});
  assert.equal(r.status,201,JSON.stringify(r.body));
  return r.body.pago;
 }
@@ -41,8 +42,10 @@ async function bajaLiquidada(pax) {
  assert.equal(r.status,201,JSON.stringify(r.body));
  const liquidacionId=r.body.liquidacion.id;
  return {
+  id,
   aprobar:()=>call(stage+'/aprobar-liquidacion',{liquidacionId,autoridad:'Dueño ficticio',autorizacionConfirmada:true}),
-  ejecutar:()=>call(stage+'/ejecutar',{liquidacionId,ejecucionConfirmada:true})
+  ejecutar:()=>call(stage+'/ejecutar',{liquidacionId,ejecucionConfirmada:true}),
+  cancelar:(motivo='La familia decidió seguir en el viaje')=>call(stage+'/cancelar',{motivo,cancelacionConfirmada:true})
  };
 }
 // Todo lo que una guarda debe dejar intacto cuando rechaza.
@@ -101,24 +104,89 @@ test('ejecutar la baja después de un cobro posterior a la aprobación devuelve 
  assert.deepEqual([antes.estado,antes.bajas],['activo',0]);
 });
 
-test('con cuotas vencidas impagas no se aprueba ni se ejecuta la baja',async t=>{
+test('con cuotas vencidas la baja se concreta, registra la deuda y no toca lo pagado',async()=>{
  const pax=await pasajero();
+ // De los $100 vencidos, la familia pagó $30 imputados y $20 que quedaron sin imputar: debe $50.
+ const pago=await pagar(pax,'30');await pagar(pax,'20');
+ assert.equal((await imputar(pago,(await accounts.summary(pax)).cuotas[0].id,'30')).status,201);
  const baja=await bajaLiquidada(pax);
  const antes=await foto(pax);
- assert.equal(antes.cuotas[0][0],'vencida');
+ assert.deepEqual(antes.cuotas[0],['vencida','7000']);
  const aprobacion=await baja.aprobar();
- assert.equal(aprobacion.status,409,JSON.stringify(aprobacion.body));
- assert.match(aprobacion.body.error,/vencidas/);
- assert.deepEqual(await foto(pax),antes);
- // Aprobada antes del vencimiento: al ejecutar, la cuota ya está vencida.
- t.mock.method(delinquency,'todayInCordoba',()=>'2025-01-05');
- try { assert.equal((await baja.aprobar()).status,200); } finally { t.mock.restoreAll(); }
- const aprobada=await foto(pax);
+ assert.equal(aprobacion.status,200,JSON.stringify(aprobacion.body));
  const ejecucion=await baja.ejecutar();
- assert.equal(ejecucion.status,409,JSON.stringify(ejecucion.body));
- assert.match(ejecucion.body.error,/vencidas/);
- assert.deepEqual(await foto(pax),aprobada);
- assert.deepEqual([aprobada.estado,aprobada.bajas],['activo',0]);
+ assert.equal(ejecucion.status,200,JSON.stringify(ejecucion.body));
+ assert.equal(String(ejecucion.body.ejecucion.deuda_vencida_centavos),'5000');
+ assert.equal(String(ejecucion.body.ejecucion.saldo_cancelado_centavos),'15000');
+ const despues=await foto(pax);
+ assert.deepEqual([despues.estado,despues.bajas],['baja',1]);
+ for(const dato of ['imputaciones','cobrado','pagado_centavos','sin_imputar_centavos']) assert.equal(despues[dato],antes[dato],dato);
+ // La deuda sigue a la vista en la cuenta, en la solicitud y en el contrato.
+ assert.equal((await accounts.summary(pax)).baja.deuda_vencida_centavos,'5000');
+ const {body:{solicitudes}}=await call('/api/admin/atencion/pasajeros/'+pax+'/bajas');
+ assert.equal(String(solicitudes[0].ejecucion.deuda_vencida_centavos),'5000');
+ const {body:contrato}=await call('/api/admin/atencion/contratos/'+contract+'/cuenta?detalle=1');
+ assert.equal(contrato.bajas_detalle.find(row=>row.solicitud_id===baja.id).deuda_vencida_centavos,'5000');
+ assert.equal(contrato.deuda_vencida_por_bajas,'5000');
+ // Repetir la ejecución devuelve la misma baja; una baja concretada ya no se cancela.
+ assert.equal((await baja.ejecutar()).status,200);
+ const tarde=await baja.cancelar();
+ assert.equal(tarde.status,409,JSON.stringify(tarde.body));
+ assert.match(tarde.body.error,/ya se concretó/);
+ assert.deepEqual(await foto(pax),despues);
+});
+
+test('una baja al día no registra deuda vencida',async()=>{
+ const pax=await pasajero();await alDia(pax);
+ const baja=await bajaLiquidada(pax);
+ assert.equal((await baja.aprobar()).status,200);
+ const r=await baja.ejecutar();
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(String(r.body.ejecucion.deuda_vencida_centavos),'0');
+});
+
+test('una baja autorizada sin concretar se cancela, conserva su historial y deja pedir otra',async()=>{
+ const pax=await pasajero();
+ const baja=await bajaLiquidada(pax);
+ assert.equal((await baja.aprobar()).status,200);
+ const antes=await foto(pax);
+ assert.equal((await baja.cancelar('')).status,400);
+ const sinConfirmar=await call('/api/admin/atencion/pasajeros/'+pax+'/bajas/'+baja.id+'/cancelar',{motivo:'Motivo ficticio'});
+ assert.equal(sinConfirmar.status,400);
+ const r=await baja.cancelar();
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.deepEqual([r.body.solicitud.estado,r.body.solicitud.cancelada_por,r.body.solicitud.cancelacion_motivo],
+  ['cancelada','admin','La familia decidió seguir en el viaje']);
+ assert.equal(r.body.solicitud.nombre_autoriza,'Dueño ficticio');
+ assert.deepEqual(await foto(pax),antes);
+ // El reintento del mismo pedido no duplica; otro motivo no pisa el guardado.
+ assert.equal((await baja.cancelar()).status,200);
+ assert.equal((await baja.cancelar('Otro motivo ficticio')).status,409);
+ assert.equal((await baja.ejecutar()).status,409);
+ const {rows:[{n}]}=await pool.query("select count(*)::int as n from eventos_administrativos where entidad_id=$1 and accion='cancelar_solicitud'",[baja.id]);
+ assert.equal(n,1);
+ const cola=await call('/api/admin/atencion/bajas?estado=cancelada');
+ assert.ok(cola.body.rows.some(row=>row.id===baja.id));
+ const {body:{contexto}}=await call('/api/admin/atencion/pasajeros/'+pax+'/reincorporaciones');
+ assert.equal(contexto.bloqueo,null);
+ const otra=await bajaLiquidada(pax);
+ assert.equal((await otra.aprobar()).status,200);
+ assert.equal((await otra.ejecutar()).status,200);
+});
+
+test('solo se cancela una solicitud autorizada; la base protege las demás',async()=>{
+ const pax=await pasajero(),id=randomUUID(),path='/api/admin/atencion/pasajeros/'+pax+'/bajas';
+ assert.equal((await call(path,{id,canal:'presencial',motivo:'Baja ficticia de prueba'})).status,201);
+ const r=await call(path+'/'+id+'/cancelar',{motivo:'Motivo ficticio',cancelacionConfirmada:true});
+ assert.equal(r.status,409,JSON.stringify(r.body));
+ const cancelar=solicitud=>pool.query("update solicitudes_baja set estado='cancelada',cancelada_por='admin',cancelada_en=now(),cancelacion_motivo='Motivo ficticio' where id=$1",[solicitud]);
+ await assert.rejects(cancelar(id),{code:'23514'});
+ const otro=await pasajero(),baja=await bajaLiquidada(otro);
+ await assert.rejects(pool.query("update solicitudes_baja set decision='Otra decisión' where id=$1",[baja.id]),{code:'23514'});
+ await assert.rejects(pool.query("update solicitudes_baja set estado='cancelada' where id=$1",[baja.id]),{code:'23514'});
+ assert.equal((await baja.aprobar()).status,200);
+ assert.equal((await baja.ejecutar()).status,200);
+ await assert.rejects(cancelar(baja.id),{code:'23514'});
 });
 
 test('tras ejecutar la baja, anular un cobro o imputarlo devuelve 409 y el saldo no cambia',async()=>{

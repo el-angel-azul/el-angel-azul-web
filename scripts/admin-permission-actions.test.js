@@ -13,6 +13,7 @@ const validationErrors={
  'aprobar-ficha':'No encontramos esa ficha.',
  cobrar:'Falta el identificador del pago. Recargá el formulario.',
  anular:'Escribí el motivo de anulación (entre 3 y 500 caracteres).',
+ 'reabrir-caja':'Identificador de Caja inválido.',
  conciliar:'Identificador de Caja inválido.',
  'editar-logistica':'Revisá la versión y las actividades del itinerario.',
  'autorizar-lista':'Confirmá la revisión de la lista antes de autorizarla.',
@@ -20,8 +21,8 @@ const validationErrors={
  'configurar-plan':'No encontramos ese plan.',
  'confirmar-cuenta':'No encontramos ese pasajero.',
  imputar:'Elegí un pago y una cuota válidos.',
- 'configurar-mora':'Revisá la vigencia, los días hábiles y las fechas de feriados del calendario.',
  'configurar-fecha-cobro':'Elegí una modalidad válida: solo hoy, o entre 1 y 90 días atrás o adelante.',
+ 'configurar-recargo':'Ingresá el recargo en pesos, con hasta dos decimales. Cero significa sin recargo.',
  'inscripcion-presencial':'Elegí un contrato desde Atención para registrar la inscripción presencial.',
  'generar-codigo-contrato':'No se guardó el pedido: Falta el id del contrato.'
 };
@@ -32,7 +33,7 @@ test('cada celda informativa coincide con la guarda HTTP real y las sondas no es
  try {
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
   const tables=['eventos_administrativos','pagos_manuales','imputaciones_pagos','conciliaciones_transferencia','fichas_adhesion','logistica_contingentes','autorizaciones_lista_contingente','viajes',
-    'condiciones_planes','cuentas_pasajeros','cuotas_pasajeros','reglas_mora_contrato','regla_fecha_cobro','numeracion_estudiantil','contratos'];
+    'condiciones_planes','cuentas_pasajeros','cuotas_pasajeros','reglas_mora_contrato','regla_fecha_cobro','valor_recargo','recargos_cobrados','numeracion_estudiantil','contratos'];
   const record=randomUUID();
   const request=(action,cookie)=>fetch(base+action.path.replaceAll(':id',record),{method:action.method,
     headers:{Origin:base,...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},

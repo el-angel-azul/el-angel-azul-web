@@ -2,7 +2,7 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-reincorporacion-admin-42',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-reincorporacion-atencion-42'
+  EAA_AGENTE1_PASSWORD:'Prueba-local-reincorporacion-administracion-42'
 });
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
@@ -22,6 +22,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDeparture:true});
+    await require('../helpers/cuenta-administracion').crearCuentaAdministracion(pool,'agente1');
     // El pasajero de demostración con un cobro, para ver lo pagado acreditado.
     const {rows:[target]}=await pool.query(`select p.id,p.contrato_id from pagos_manuales pm
       join pasajeros p on p.id=pm.pasajero_id where pm.estado='confirmado' order by pm.monto_centavos desc limit 1`);
@@ -75,8 +76,54 @@ async function run(){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'sin desborde en el celular');
     await page.getByRole('link',{name:'Ver chequera vigente'}).click();
     await page.getByText('Reincorporación · versión 2').waitFor();
+    // El nombre del plan anterior no describe la chequera nueva.
+    await page.getByText(/^Reincorporación en \d+ cuotas?$/).first().waitFor();
+
+    // Vuelta después de una baja con deuda vencida y una devolución: primero se entrega y después vuelve.
+    const withdrawals=require('../../lib/student-withdrawals'),cash=require('../../lib/cash-register');
+    const shot=name=>process.env.E2E_SCREENSHOTS&&page.screenshot({path:process.env.E2E_SCREENSHOTS+'/'+name,fullPage:true});
+    const request=randomUUID(),revision=randomUUID();
+    await withdrawals.open(target.id,{id:request,canal:'presencial',motivo:'Baja ficticia'},'admin');
+    await withdrawals.decide(target.id,request,{estado:'autorizada',nombreAutoriza:'Dueño ficticio',decision:'Autoriza la baja ficticia',decisionConfirmada:true},'admin');
+    await withdrawals.prepare(target.id,request,{id:revision,revision:0,pagadoCentavos:after.pagado_centavos,saldoCentavos:after.saldo_centavos,
+      clausula:'Cláusula ficticia',valorViaje:'2000000',retencion:'100000',devolucion:'75000'},'admin');
+    await withdrawals.approve(target.id,request,{liquidacionId:revision,autoridad:'Dueño ficticio',autorizacionConfirmada:true},'admin');
+    await withdrawals.execute(target.id,request,{liquidacionId:revision,ejecucionConfirmada:true},'admin');
+    await page.goto(screen);
+    await page.reload();
+    await page.getByText(/devolución aprobada sin entregar/).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Simular'}).count(),0);
+    await shot('vuelta-devolucion-pendiente.png');
+    const session=randomUUID();
+    await cash.open({id:session,inicial:{ARS:'0'}},'admin');
+    await cash.refund({solicitudId:request,sesionId:session,medio:'transferencia',monto:'75000',referencia:'Devolución ficticia',entregaConfirmada:true},'admin');
+    await page.setViewportSize({width:1440,height:900});
+    await page.reload();
+    await page.getByText('Ya devuelto, no cuenta como pagado',{exact:true}).waitFor();
+    await page.getByLabel('Cantidad de cuotas').fill('3');
+    await page.getByRole('button',{name:'Simular'}).click();
+    await save.waitFor();
+    await page.getByLabel('Motivo conversado con la familia').fill('La familia decidió volver al viaje');
+    await page.getByRole('checkbox',{name:/Confirmo la reincorporación/}).check();
+    await shot('vuelta-simulacion.png');
+    await save.click();
+    await page.getByText('Reincorporación grabada: chequera versión 3.').waitFor();
+    await page.getByText('Volvió después de una baja').waitFor();
+    const returned=await accounts.summary(target.id);
+    assert.equal(returned.baja,null);
+    assert.equal(BigInt(returned.pagado_centavos),BigInt(after.pagado_centavos)-7500000n);
+    await page.getByRole('link',{name:'Ver chequera vigente'}).click();
+    await page.getByText(/En una baja anterior se devolvieron/).waitFor();
+    await page.locator('[data-at-passenger-state]').getByText('Activo').waitFor();
+    await shot('vuelta-chequera.png');
+    await page.goto(screen.replace('seccion=reincorporacion','seccion=bajas'));
+    await page.getByText(/Volvió al viaje el .* Esta baja queda como historial/).waitFor();
+    await page.getByRole('button',{name:'Registrar solicitud'}).waitFor();
+    await shot('vuelta-historial-baja.png');
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'sin desborde en el celular');
     assert.deepEqual(errors,[]);
-    console.log('Reincorporación: monto a mano, precio del registro, simulación, validación, grabado y chequera en 390 px.');
+    console.log('Reincorporación: monto a mano, precio del registro, simulación, validación, grabado, chequera en 390 px y vuelta después de una baja.');
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));

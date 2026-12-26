@@ -2,7 +2,7 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-cartera-mora-42',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42'
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',EAA_AGENTE3_PASSWORD:'Prueba-local-administracion-42'
 });
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
@@ -10,6 +10,34 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
 const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
+const {crearCuentaAdministracion,cambiarCuenta}=require('../helpers/cuenta-administracion');
+
+async function seedPlannedWithdrawals(pool,contract) {
+  const {randomUUID}=require('node:crypto');
+  const accounts=require('../../lib/student-accounts'),ledger=require('../../lib/payments-ledger');
+  const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+  const {secondDue}=require('../../lib/installment-surcharge');
+  const overdue=day(-75),plans=[];
+  // Hace 15 días siempre cae en una cuota que ya está en mora y todavía no llegó a su segundo 15.
+  for(const [index,[apellido,vencimiento,pagado]] of [['Impaga Ficticia',overdue],['Parcial Ficticia',overdue,'50000'],['Prevista Ficticia',day(-15)]].entries()) {
+    const {rows:[{id:plan}]}=await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,2) returning id",[contract.contrato_id,'Plan ficticio previstas '+index]);
+    plans.push(plan);
+    const current=(await accounts.plans()).find(row=>row.id===plan);
+    const cuota=(numero,vence)=>({concepto:'Cuota '+numero,vencimiento:vence,monto:'150000',segundoVencimiento:secondDue(vence),recargoSegundo:'20000'});
+    const configured=await accounts.configure(plan,{version:current.version,planVersion:current.planVersion,moneda:'ARS',total:'300000',
+      cuotas:[cuota(1,vencimiento),cuota(2,day(60))]},'admin');
+    const {rows:[pax]}=await pool.query(`with persona as (insert into personas(nombre,apellido,numero_documento) values('Prueba',$1,$2) returning id)
+      insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
+      select persona.id,c.viaje_id,c.grupo_id,c.id,$3,'activo' from persona,contratos c where c.id=$4 returning id`,
+      [apellido,String(47990001+index),plan,contract.contrato_id]);
+    await accounts.confirm(pax.id,{planId:plan,version:configured.version,planVersion:configured.planVersion},'admin');
+    if(pagado) {
+      const {pago}=await ledger.create({id:randomUUID(),pasajeroId:pax.id,fecha:day(-1),monto:pagado,medio:'transferencia',concepto:'Cobro ficticio parcial'},'admin');
+      await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:(await accounts.summary(pax.id)).cuotas[0].id,monto:pagado},'admin');
+    }
+  }
+  return {plans,overdue};
+}
 
 async function run(){
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
@@ -19,6 +47,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDelinquency:true,withDeparture:true});
+    await crearCuentaAdministracion(pool,'agente3');
     const {rows:[contract]}=await pool.query(`select p.contrato_id, g.colegio_id, c.inscripcion_codigo from pasajeros p
       join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
       join grupos g on g.id=c.grupo_id where pe.nombre='Bruno'`);
@@ -36,6 +65,15 @@ async function run(){
     });
     assert.equal(login.status(),200);
     assert.equal((await context.request.get(origin+'/api/admin/finanzas/cartera')).status(),403);
+    // La cola de próximas suspensiones se consulta en un día fijo del mes que viene, sin depender de hoy.
+    const attention=require('../../lib/attention');
+    const nextMonth=(months,day)=>{
+      const [year,month]=require('../../lib/student-delinquency').todayInCordoba().split('-').map(Number);
+      return new Date(Date.UTC(year,month-1+months,day)).toISOString().slice(0,10);
+    };
+    let queueDay=nextMonth(1,5);
+    const readQueue=attention.delinquencyQueue;
+    attention.delinquencyQueue=params=>readQueue(params,params.get('estado')==='proxima'?{today:queueDay}:undefined);
     const page=await context.newPage();
     page.setDefaultTimeout(8000);
     const errors=[];
@@ -69,6 +107,43 @@ async function run(){
     } finally {
       await manager.close();
     }
+    // Bajas previstas: tres pasajeros ficticios, dos con la primera cuota vencida hace más de dos meses.
+    const {plans,overdue:expectedDue}=await seedPlannedWithdrawals(pool,contract);
+    const activos=async()=>(await pool.query("select count(*)::int as n from pasajeros where estado='activo'")).rows[0].n;
+    const activeBefore=await activos();
+    await page.goto(origin+'/admin/#/admin/atencion?vista=mora');
+    await page.getByRole('link',{name:'Bajas previstas',exact:true}).click();
+    await page.getByText('Es solo una consulta: no se dio ninguna baja.',{exact:true}).waitFor();
+    const entera=page.getByRole('row').filter({hasText:'Impaga Ficticia'}),parcial=page.getByRole('row').filter({hasText:'Parcial Ficticia'});
+    await entera.getByText('Correspondería la baja',{exact:true}).waitFor();
+    const expectedDates=require('../../lib/student-planned-withdrawals').dates(expectedDue);
+    const shortDate=iso=>new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date(iso+'T12:00:00Z'));
+    await entera.getByText('En mora desde el '+shortDate(expectedDates.mora_desde),{exact:true}).waitFor();
+    await entera.getByText('15 del segundo mes: '+shortDate(expectedDates.segundo_15),{exact:true}).waitFor();
+    await entera.getByRole('cell',{name:shortDate(expectedDates.baja_desde),exact:true}).waitFor();
+    await entera.getByText(/Incluye \$\s20[.\s]000,00 de recargo/).waitFor();
+    await page.getByRole('row').filter({hasText:'Prevista Ficticia'}).getByText('Prevista si no paga',{exact:true}).waitFor();
+    await parcial.getByText('A revisar',{exact:true}).waitFor();
+    await parcial.getByText('Pagó una parte de la cuota: la baja la decide una persona.',{exact:true}).waitFor();
+    assert.equal(await page.locator('.at-content').getByRole('button',{name:/baja/i}).count(),0,'la lista no ofrece dar bajas');
+    if(process.env.E2E_SCREENSHOTS) {
+      await page.screenshot({path:process.env.E2E_SCREENSHOTS+'/bajas-previstas-celular.png',fullPage:true});
+      await page.setViewportSize({width:1440,height:1400});
+      await page.screenshot({path:process.env.E2E_SCREENSHOTS+'/bajas-previstas.png'});
+      await page.setViewportSize({width:390,height:844});
+    }
+    await page.getByLabel('Buscar por pasajero, colegio o contrato').fill('Parcial');
+    await page.getByRole('button',{name:'Buscar',exact:true}).click();
+    await entera.waitFor({state:'detached'});
+    await parcial.waitFor();
+    assert.equal(await page.getByRole('link',{name:'Bajas previstas',exact:true}).getAttribute('aria-current'),'page');
+    await parcial.getByRole('link',{name:'Ver cuenta'}).click();
+    await page.getByRole('heading',{name:/Parcial Ficticia/}).waitFor();
+    assert.equal(await activos(),activeBefore);
+    assert.equal((await pool.query('select count(*)::int as n from solicitudes_baja')).rows[0].n,0);
+    // Quedan inactivos para que el resto del recorrido conserve sus cantidades.
+    await pool.query("update pasajeros set estado='pendiente' where plan_pago_id=any($1::uuid[])",[plans]);
+
     const wrongContract=await context.request.get(origin+'/api/admin/atencion/mora?contrato='+require('node:crypto').randomUUID());
     assert.deepEqual((await wrongContract.json()).rows,[]);
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora&contrato='+contract.contrato_id);
@@ -89,24 +164,14 @@ async function run(){
     await page.getByText('No hay casos para revisar en esta página',{exact:true}).waitFor();
     await states.getByRole('link',{name:'Todos',exact:true}).click();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
-    const delinquency=require('../../lib/student-delinquency');
-    const todayForAlert=delinquency.todayInCordoba();
-    const dayAt=offset=>new Date(Date.parse(todayForAlert)+offset*86_400_000).toISOString().slice(0,10);
-    const policies=await delinquency.rules(contract.contrato_id);
-    const nextDue=Array.from({length:25},(_,index)=>dayAt(-index-1))
-      .find(day=>{
-        const threshold=delinquency.startsSuspension(day,policies[0],policies);
-        return threshold>todayForAlert&&threshold<=dayAt(3);
-      });
-    assert.ok(nextDue,'La cuota ficticia debe poder generar un aviso dentro de tres días');
+    queueDay=nextMonth(1,14);
     {
       const alertAccounts=require('../../lib/student-accounts');
-      const attention=require('../../lib/attention');
       const plan=(await alertAccounts.plans()).find(item=>item.contrato_id===contract.contrato_id&&item.cuotas===6);
       const updated=await alertAccounts.configure(plan.id,{
         version:plan.version,planVersion:plan.planVersion,total:plan.total_centavos,moneda:'ARS',
         cuotas:plan.cronograma.map((quota,index)=>({
-          concepto:quota.concepto,monto:quota.monto_centavos,vencimiento:index===0?nextDue:quota.vencimiento
+          concepto:quota.concepto,monto:quota.monto_centavos,vencimiento:nextMonth(1+index,15)
         }))
       },'admin');
       const fixture=require('../helpers/ficha-ficticia');
@@ -138,13 +203,15 @@ async function run(){
     await upcomingAlerts.getByRole('link',{name:'Ver suspensiones previstas en los próximos 3 días'}).click();
     await page.waitForURL(/vista=mora&estado=proxima/);
     await page.getByRole('row').filter({hasText:'Aviso ficticio'})
-      .getByText(/Suspensión prevista (mañana|en [23] días)/).waitFor();
+      .getByText('Suspensión prevista en 2 días',{exact:true}).waitFor();
+    await page.getByRole('row').filter({hasText:'Aviso ficticio'}).getByText('Cuota por vencer').waitFor();
+    await page.getByRole('row').filter({hasText:'Aviso ficticio'}).getByText('Todavía sin vencer',{exact:true}).waitFor();
     await page.goto(queueUrl);
     await page.reload();
     await row.getByRole('cell',{name:/Suspendido por mora/}).waitFor();
     const debtCell=row.getByRole('cell').filter({hasText:'Primer vencimiento:'});
     await debtCell.getByText(/Segundo vencimiento pactado: .*268[.\s]000/).waitFor();
-    assert.match(await debtCell.innerText(),/^\$\s*248[.\s]000/);
+    assert.match(await debtCell.innerText(),/^\$\s*268[.\s]000,00\s*Incluye \$\s*20[.\s]000,00 de recargo/);
     await row.getByRole('link',{name:'Ver o anotar seguimiento'}).click();
     await page.getByRole('link',{name:'Documentación',exact:true}).click();
     const requirements=page.locator('[data-at-document-requirements]');
@@ -160,6 +227,8 @@ async function run(){
     await page.getByRole('link',{name:'Seguimiento',exact:true}).click();
     const notes=page.locator('[data-at-notes]');
     await notes.getByText(/la familia consultó en persona/).waitFor();
+    assert.equal(await notes.locator('form').isVisible(),false,'Atención lee el seguimiento sin poder anotar');
+    await cambiarCuenta(page,origin,'agente3');
     const note='La familia vino en persona y acordó consultar a Caja el lunes.';
     await notes.getByRole('textbox',{name:'Nueva nota de atención presencial'}).fill(note);
     const today=require('../../lib/student-delinquency').todayInCordoba();
@@ -170,7 +239,7 @@ async function run(){
     await notes.getByText('Nota guardada. El historial quedó actualizado.').waitFor();
     await page.reload();
     const saved=notes.locator('article').filter({hasText:note});
-    await saved.getByText('agente1',{exact:true}).waitFor();
+    await saved.getByText('agente3',{exact:true}).waitFor();
     assert.match(await saved.innerText(),/Presencial/);
     assert.equal(await saved.count(),1);
     const written=await noteResponse;
@@ -218,7 +287,7 @@ async function run(){
     assert.equal((await complete.json()).completado,false);
     const {rows:[reminder]}=await pool.query(
       'select completado_por from atencion_recordatorios where nota_id=$1',[noteInput.id]);
-    assert.equal(reminder.completado_por,'agente1');
+    assert.equal(reminder.completado_por,'agente3');
     const overview=await (await context.request.get(origin+'/api/admin/atencion/inicio')).json();
     assert.equal(overview.recordatorios_hoy,0);
     await page.getByRole('link',{name:'Pendientes',exact:true}).click();
@@ -226,11 +295,12 @@ async function run(){
     await page.getByRole('link',{name:'Realizados',exact:true}).click();
     const completed=page.getByRole('row').filter({hasText:note});
     await completed.getByRole('link',{name:/Bruno/}).waitFor();
-    assert.match(await completed.getByRole('cell').last().innerText(),/^agente1/);
+    assert.match(await completed.getByRole('cell').last().innerText(),/^agente3/);
     assert.equal(await completed.getByRole('button',{name:'Marcar realizado'}).count(),0);
     await page.reload();
     await completed.waitFor();
     assert.equal((await context.request.get(origin+'/api/admin/atencion/recordatorios?estado=invalido')).status(),400);
+    await cambiarCuenta(page,origin,'agente1');
     await page.goto(profilePath);
     await saved.waitFor();
 
@@ -241,7 +311,7 @@ async function run(){
     assert.equal(await page.getByRole('button',{name:/registrar cobro|rehabilitar/i}).count(),0);
     const notice=chequera.locator('.at-notice').filter({hasText:'Saldo de cuotas vencidas'});
     await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
-    assert.match(await notice.innerText(),/248[.\s]000/);
+    assert.match(await notice.innerText(),/268[.\s]000,00, incluye \$\s20[.\s]000,00 de recargo/);
     const {mora}=await require('../../lib/student-accounts').summary(id);
     const localized=iso=>new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date(iso+'T12:00:00Z'));
     await chequera.getByText(`Último incumplimiento el ${localized(mora.ultimo_incumplimiento)}. Cuota ${mora.cuota_incumplimiento.numero} con vencimiento el ${localized(mora.cuota_incumplimiento.vencimiento)}.`,
@@ -272,12 +342,14 @@ async function run(){
     assert.ok(checks.every(check=>check.estado==='suspendido'));
     process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
 
+    const recargo=overdue.recargo_desde&&today>=overdue.recargo_desde?Number(overdue.recargo_restante_centavos)/100:0;
+    const monto=String(248000+recargo);
     const {pago}=await ledger.create({
-      id:require('node:crypto').randomUUID(),pasajeroId:id,fecha:today,monto:'248000',
+      id:require('node:crypto').randomUUID(),pasajeroId:id,fecha:today,monto,
       medio:'efectivo',concepto:'Pago ficticio de cuota vencida'
     },'admin');
     await accounts.allocate({
-      id:require('node:crypto').randomUUID(),pagoId:pago.id,cuotaId:overdue.id,monto:'248000'
+      id:require('node:crypto').randomUUID(),pagoId:pago.id,cuotaId:overdue.id,monto
     },'admin');
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora&q=Bruno');
     assert.equal((await accounts.summary(id)).mora.estado,'pendiente_rehabilitacion');
@@ -342,10 +414,8 @@ async function run(){
     assert.match(csv,/"Pago ficticio de cuota vencida";[^\r\n]*"Anulado";[^\r\n]*"Anulación de pago ficticio";"admin"/);
     const familyPayments=await ledger.passengerHistory(pool,id);
     assert.ok(familyPayments.every(row=>!Object.hasOwn(row,'motivo_anulacion')&&!Object.hasOwn(row,'anulado_por')));
-    await pool.query('delete from reglas_mora_contrato');
-    await page.reload();
-    await notice.getByText('Falta una regla de mora aplicable a las cuotas vencidas.',{exact:true}).waitFor();
-    assert.match(await notice.innerText(),/248[.\s]000/);
+    await notice.getByText('Viaje suspendido por mora.',{exact:true}).waitFor();
+    assert.match(await notice.innerText(),/268[.\s]000/);
     await page.getByRole('link',{name:'Datos y tutor'}).click();
     const profile=page.locator('.at-section').filter({has:page.getByRole('heading',{name:'Pertenencia del pasajero'})});
     await profile.getByText('Salida ficticia Villa Carlos Paz',{exact:true}).waitFor();

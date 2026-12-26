@@ -341,6 +341,29 @@ async function capture(page,name) {
     await capture(page,'contrato-modal');
     await page.locator('[data-admin-contrato-edit-cancel]').first().click();
   });
+  await caso('Contratos: un grupo sin contrato figura «Sin cargar» y no consulta datos que no existen',async()=>{
+    const {rows:[group]}=await pool.query(`insert into grupos(legacy_id,viaje_id,colegio_id,curso,division)
+      select 'grupo-sin-contrato-ui',viaje_id,colegio_id,'5°','Z' from grupos where legacy_id='grupo-ui' returning id`);
+    const missing=[];
+    const listen=response=>{ if(response.status()===404) missing.push(response.url()); };
+    page.on('response',listen);
+    await page.goto(base+'/#/admin/contratos');await page.reload();
+    const row=page.getByRole('row').filter({hasText:'grupo-sin-contrato-ui'});
+    await row.getByText('Sin cargar',{exact:true}).waitFor();
+    await row.getByText('Sin código',{exact:true}).waitFor();
+    await page.getByText('Grupos sin contrato: 1',{exact:true}).waitFor();
+    await page.getByText('Códigos duplicados: 0',{exact:true}).waitFor();
+    await row.locator('[data-admin-contrato-edit]').click();
+    await page.getByText(/Guardá el contrato para cargar sus documentos/).waitFor();
+    assert.equal(await page.locator('[data-admin-contrato-edit-form] [name="estado"]').inputValue(),'Activo');
+    await page.waitForLoadState('networkidle');
+    await page.locator('[data-admin-contrato-edit-cancel]').first().click();
+    await row.getByText('Sin cargar',{exact:true}).waitFor();
+    page.off('response',listen);
+    assert.deepEqual(missing,[]);
+    await pool.query('delete from grupos where id=$1',[group.id]);
+    await page.reload();
+  });
   await caso('Pasajeros: cargar/cancelar y filtrar no pierden la fila',async()=>{
     await page.goto(base+'/#/admin/pasajeros');
     await page.locator('[data-admin-pasajeros-open-form]').click();
@@ -465,7 +488,7 @@ async function capture(page,name) {
     await page.locator('[data-admin-turismo-editor]').waitFor();await checkLayout(page,1440);
     await capture(page,'turismo-editor');
   });
-  await caso('Ficha: un error al crear pasajero no aprueba; un error posterior permite completar sin duplicar',async()=>{
+  await caso('Ficha sin precio: no se aprueba; una aprobación anterior incompleta se completa sin duplicar',async()=>{
     await page.goto(base+'/#/admin/fichas');await page.reload();
     await page.locator('[data-ficha-select]').first().click();
     // «Ver ficha» deja el detalle a la vista y el foco en su título (ISSUE-003: antes el detalle quedaba fuera de pantalla).
@@ -476,12 +499,25 @@ async function capture(page,name) {
     assert.ok(arriba>=-1&&arriba<altoVentana*0.4,'el detalle de la ficha tiene que quedar arriba en la vista, quedó a '+arriba+' px');
     assert.equal(await page.evaluate(()=>document.activeElement?.matches('[data-admin-fichas-detail] h2')),true,'el foco tiene que ir al título del detalle');
     await page.locator('[data-ficha-start-review]').click();
-    await page.locator('[data-ficha-aprobar]').waitFor();
-    if(await page.locator('[data-ficha-aprobar]').isDisabled()) {
-      await page.locator('[data-ficha-assign-field="grupoId"]').selectOption('grupo-ui');
-      await page.locator('[data-ficha-assign-field="contratoId"]').selectOption('contrato-ui');
-      await page.locator('[data-ficha-save-assignment]').click();
-    }
+    // Sin precio en el plan no hay botón: antes quedaba un pasajero activo sin cuenta.
+    await page.getByText(/el plan de esta ficha no tiene precio/).waitFor();
+    assert.equal(await page.locator('[data-ficha-aprobar]').count(),0);
+    const adhesion=(await pool.query('select id from fichas_adhesion')).rows[0].id;
+    const {rows:[assigned]}=await pool.query("select g.id as grupo_id,g.viaje_id,c.id as contrato_id from grupos g join contratos c on c.grupo_id=g.id where g.legacy_id='grupo-ui' and c.legacy_id='contrato-ui'");
+    await pool.query('update inscripciones set grupo_id=$1,contrato_id=$2',[assigned.grupo_id,assigned.contrato_id]);
+    const {rows:[source]}=await pool.query(`select pe.nombre,pe.apellido,pe.numero_documento as dni,i.plan_pago_id::text,
+      f.responsable_nombre,f.responsable_apellido,f.responsable_numero_documento as responsable_dni,f.responsable_email
+      from fichas_adhesion f join inscripciones i on i.id=f.inscripcion_id join personas pe on pe.id=i.persona_id where f.id=$1`,[adhesion]);
+    const partial=await db.savePasajerosAdmin([{...source,id:'pasajero-parcial-ui',grupo_id:'grupo-ui',contrato_id:'contrato-ui',estado:'Activo'}]);
+    assert.deepEqual(partial.failed,[]);
+    // La marca reproduce una aprobación anterior: hoy el servidor no crea ese pasajero sin precio.
+    const marked=await pool.query('update pasajeros set observaciones=$1 where persona_id=(select id from personas where numero_documento=$2)',
+      [`Creado desde ficha de adhesión ${adhesion}.`,source.dni]);
+    assert.equal(marked.rowCount,1);
+    await page.reload();
+    await page.locator('[data-admin-fichas-filter="revision"]').click();
+    await page.locator('[data-ficha-select]').first().click();
+    await page.getByRole('button',{name:'Completar aprobación',exact:true}).waitFor();
     assert.equal(await page.locator('[data-ficha-aprobar]').isEnabled(),true,await page.locator('.admin-fichas-detail').innerText());
     const before=Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n);
     // Aprobar crea el pasajero y la agencia no puede eliminarlo: pide confirmar con el resumen, y cancelar no cambia nada.
@@ -495,16 +531,11 @@ async function capture(page,name) {
     assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before);
     assert.equal(await page.locator('[data-ficha-aprobar]').isEnabled(),true,'cancelar deja el botón disponible');
     aceptar=true;
-    let failSheet='PASAJEROS';
+    const failSheet='FICHAS_ADHESION';
     await page.route('**/api/google-sheets',route=>route.request().method()==='POST'&&route.request().postDataJSON().sheet===failSheet?route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({ok:false,error:'Fallo simulado de aprobación'})}):route.continue());
     await page.locator('[data-ficha-aprobar]').click();
-    await page.getByText(/No se aprobó la ficha/).first().waitFor();
-    assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before);
-    assert.equal((await pool.query('select estado_revision from fichas_adhesion')).rows[0].estado_revision,'revisada');
-    failSheet='FICHAS_ADHESION';
-    await page.locator('[data-ficha-aprobar]').click();
     await page.getByText(/El pasajero quedó guardado/).first().waitFor();
-    assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before+1);
+    assert.equal((await pool.query('select estado_revision from fichas_adhesion')).rows[0].estado_revision,'revisada');
     await page.unroute('**/api/google-sheets');
     const fichaAprobadaId=await page.locator('[data-ficha-aprobar]').getAttribute('data-ficha-aprobar');
     await page.goto(base+'/#/admin/atencion?vista=fichas&estado=aprobacion_parcial');
@@ -513,7 +544,7 @@ async function capture(page,name) {
     await page.getByRole('button',{name:'Completar aprobación',exact:true}).waitFor();
     await page.locator('[data-ficha-aprobar]').click();
     await page.getByText(/Ficha aprobada. Se conservó el pasajero que ya estaba registrado/).first().waitFor();
-    assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before+1);
+    assert.equal(Number((await pool.query('select count(*) as n from pasajeros')).rows[0].n),before);
     assert.equal((await pool.query('select estado_revision from fichas_adhesion')).rows[0].estado_revision,'aprobada');
     // Tras aprobar se pasa a la siguiente ficha: el PDF se baja desde la ficha ya aprobada.
     await page.locator('[data-admin-fichas-filter="aprobadas"]').click();await page.locator('[data-ficha-select="'+fichaAprobadaId+'"]').click();await page.locator('[data-admin-fichas-detail] [data-ficha-pdf]').waitFor();
@@ -643,31 +674,16 @@ async function capture(page,name) {
 
     const numberState=page.locator('[data-system-field="numeracion-clientes"]');
     const contractState=page.locator('[data-system-field="numeracion-contratos"]');
-    const calendarState=page.locator('[data-system-field="calendario-mora"]');
     await numberState.getByText('Pendiente de configuración',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^0 de [1-9]\d*$/);
-    assert.match(await calendarState.innerText(),/^0 de [1-9]\d*$/);
+    await page.locator('[data-suspension-rule]').getByText('Desde el 16 del mes de la cuota',{exact:true}).waitFor();
     await pool.query(`insert into numeracion_estudiantil(clave,siguiente)
       select 'contrato:'||id::text,2 from contratos where legacy_id='contrato-ui'
       union all select 'cliente',100002`);
-    const today=(await pool.query("select (now() at time zone 'America/Argentina/Cordoba')::date::text as fecha")).rows[0].fecha;
-    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,$1::date-3,$1::date+1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
     await page.reload();
     await numberState.getByText('Configurada',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^1 de [1-9]\d*$/);
-    assert.match(await calendarState.innerText(),/^1 de [1-9]\d*$/);
-    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,$1::date-2,$1::date-1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
-    await page.reload();
-    await calendarState.getByText(/^0 de [1-9]\d*$/).waitFor();
-    await page.getByRole('link',{name:'Ver contratos sin cobertura de mora'}).click();
     const contractLink=page.getByRole('link',{name:'UI-001',exact:true});
-    await contractLink.click();
-    await page.getByRole('link',{name:'Contratos',exact:true}).click();
-    await contractLink.waitFor();
-    assert.equal(await page.locator('select[name=pendiente]').inputValue(),'mora');
-
     await page.goto(base+'/#/admin/configuracion');
     await page.getByRole('link',{name:'Ver contratos sin numeración'}).click();
     await page.getByRole('heading',{name:'Contratos grupales'}).waitFor();
@@ -837,11 +853,11 @@ async function capture(page,name) {
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
   });
-  await caso('Reglas de negocio abre el editor existente de mora por contrato',async()=>{
+  await caso('Reglas de negocio informa la suspensión desde el 16 y el enlace anterior sigue abriendo Pagos',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
-    await page.getByRole('link',{name:'Abrir reglas de mora por contrato'}).click();
-    await page.waitForURL(/admin\/pagos\?vista=reglas-mora/);
-    await page.locator('details[data-mora-config][open]').getByLabel('Contrato de la regla').waitFor();
+    await page.getByText('Vale para todos los contratos. El 15 inclusive está en término.',{exact:true}).waitFor();
+    await page.goto(base+'/admin/#/admin/pagos?vista=reglas-mora');
+    await page.getByRole('heading',{name:'Cuenta del pasajero',exact:true}).waitFor();
   });
   await caso('Reglas de negocio configura la fecha permitida de los cobros y la deja auditada',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
@@ -876,8 +892,16 @@ async function capture(page,name) {
     assert.equal(await p.locator('[data-admin-delete]').count(),0);
     assert.equal(await p.locator('.admin-sidebar [data-admin-category="configuracion"]').count(),0);
     assert.equal(await p.locator('.admin-shell-link').count(),0);
-    await p.goto(base+'/#/admin/pagos');await p.locator('[data-payment-form]').waitFor();
-    assert.equal(await p.locator('[data-payment-annul]').count(),0);
+    await p.goto(base+'/#/admin/pagos');await p.waitForURL(url=>!url.hash.startsWith('#/admin/pagos'));
+    assert.equal(await p.locator('[data-payment-form],[data-payment-annul]').count(),0);
+    assert.equal((await agent.request.get(base+'/api/admin/pagos')).status(),403);
+    const charges=[];
+    p.on('request',request=>{ if(/\/api\/admin\/(pagos|finanzas\/cuentas)$/.test(new URL(request.url()).pathname)) charges.push(request.url()); });
+    await p.goto(base+'/#/admin/pasajeros');await p.reload();
+    await p.getByRole('heading',{name:'Pasajeros encontrados'}).waitFor();
+    assert.equal(await p.getByRole('columnheader',{name:'Pago',exact:true}).count(),0);
+    assert.equal(await p.getByText(/No se pudo consultar la cuenta|Pago pendiente/).count(),0);
+    assert.deepEqual(charges,[],'no pide cobros que su perfil no recibe');
     const denied=await agent.request.post(base+'/api/admin/pagos/11111111-2222-4333-8444-555555555555/anular',{headers:{Origin:base},data:{motivo:'No autorizado'}});
     assert.equal(denied.status(),403);
     await agent.close();

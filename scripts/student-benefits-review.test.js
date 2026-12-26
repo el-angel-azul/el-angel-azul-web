@@ -18,7 +18,6 @@ test('Liberados registra el cambio de personas revisadas aunque los totales de m
   const plan=await first("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio',1) returning id",[contract.id]);
   const entry=(await accounts.plans()).find(row=>row.id===plan.id);
   const configured=await accounts.configure(plan.id,{version:entry.version,planVersion:entry.planVersion,moneda:'ARS',total:'100',cuotas:[{concepto:'Cuota ficticia',vencimiento:'2024-06-03',monto:'100'}]},'admin');
-  await delinquency.configure(contract.id,{vigenteDesde:'2024-06-01',calendarioHasta:'2030-12-31',diasHabiles:10,feriados:[]},'admin');
   const passengers=[];
   for(const [name,doc] of [['Primera persona','99007101'],['Segunda persona','99007102']]) {
    const person=await first('insert into personas(nombre,numero_documento) values($1,$2) returning id',[name,doc]);

@@ -18,7 +18,7 @@ La migración `supabase/migrations/0019_atencion_estudiantil.sql` agrega seguimi
 - Las fichas firmadas no se sobrescriben. Se puede observar el error y registrar la conversación. Falta acordar cómo la familia reconfirma una corrección antes de habilitar la modificación de esos datos.
 - Los requisitos documentales son los ya configurados por contrato; no se inventa una lista obligatoria.
 - Se consulta el cronograma de cuenta. La chequera oficial queda pendiente de formato y numeración.
-- No se habilita suspensión automática sin calendario de feriados confirmado ni flujo de rehabilitación de Caja. La regla acordada es 10 días hábiles, sin recargo y con rehabilitación exclusiva de Caja después de pagar vencidas. Los cobros sin imputar se distinguen de cuotas vencidas; no justifican una suspensión automática.
+- Una cuota impaga suspende el viaje desde el 16 de su mes, en todos los contratos y sin cargar feriados. La rehabilitación es exclusiva de Caja después de pagar las vencidas con su recargo. Los cobros sin imputar se distinguen de cuotas vencidas; no justifican una suspensión automática.
 - Cambios de plan, bajas y cancelaciones no se ofrecen a Atención hasta definir cómo registrar la autorización del dueño.
 - El seguimiento es presencial: no se configuran avisos por correo ni WhatsApp.
 

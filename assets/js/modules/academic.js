@@ -84,7 +84,7 @@
   }
 
   function renderControl(root, standaloneId = null, calendarFilters = null, initialPending = '', canClose = false, canAuthorize = false) {
-    const financial = {sin_cuenta:'Sin cuenta confirmada',sin_regla:'Sin regla de mora',calendario_incompleto:'Calendario incompleto',
+    const financial = {sin_cuenta:'Sin cuenta confirmada',
       no_activo:'Inscripción sin activar',suspendido:'Suspendido por mora',pendiente_rehabilitacion:'Pendiente de rehabilitación por Caja',
       al_dia:'Cuotas al día',cuotas_vencidas:'Cuotas vencidas sin suspensión'};
     const control = {bloqueado:'Bloqueado',requiere_revision:'Requiere revisión',sin_bloqueo_registrado:'Sin bloqueo registrado'};
@@ -95,6 +95,7 @@
     const controlReasons = {
       salida_inactiva:'Salida inactiva',pasajero_baja:'Pasajero dado de baja',inscripcion_inactiva:'Inscripción sin activar',
       caja:'Debe resolverlo Caja',sin_fecha:'Falta fecha de salida',cuenta:'Revisar la cuenta con Administración',
+      // Ya no se generan: quedan para leer las listas autorizadas antes de la suspensión desde el 16.
       sin_regla_mora:'Administración debe configurar la regla de mora',
       calendario_mora_incompleto:'Administración debe completar el calendario de feriados',
       ficha_medica:'Revisar la ficha médica',documentacion:'Revisar la documentación'

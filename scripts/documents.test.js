@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-documentos-local-42',EAA_AGENTE1_PASSWORD:'Prueba-documentos-agencia-42',EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-documentos-operaciones-42'});
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',EAA_ADMIN_PASSWORD:'Prueba-documentos-local-42',EAA_AGENTE1_PASSWORD:'Prueba-documentos-agencia-42',EAA_CAJA_USERS:'agente2',EAA_AGENTE2_PASSWORD:'Prueba-documentos-caja-42',EAA_OPERACIONES_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-documentos-operaciones-42'});
 const {PDFDocument}=require('pdf-lib'),db=require('../lib/db'),documents=require('../lib/documents'),{crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server');
 let pool,server,base,admin,agency,operations,portal,otherPortal,school,trip,group,contract,bytes;const pax=[],person=[],objects=new Map();let configured=true;const docs=[];
 async function request(path,body,session=admin,origin=base){return fetch(base+path,{method:body?'POST':'GET',headers:{Origin:origin,...(session?{Cookie:session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
@@ -41,7 +41,10 @@ test('revisión concurrente no pisa cambios; el rechazo explica qué corregir y 
 test('Caja revisa comprobantes privados solo contra transferencias conciliadas del mismo pasajero',async()=>{
  const queue='/api/admin/caja/comprobantes';
  assert.equal((await request(queue,null,portal)).status,401);
- const read=async()=> (await(await request(queue,null,agency)).json()).comprobantes;
+ assert.equal((await request(queue,null,agency)).status,403,'Agencia no revisa cobros');
+ const login=await request('/api/admin/login',{username:'agente2',password:process.env.EAA_AGENTE2_PASSWORD},null);
+ assert.equal(login.status,200);const cashier=login.headers.get('set-cookie').split(';')[0];
+ const read=async()=> (await(await request(queue,null,cashier)).json()).comprobantes;
  const proof=(await read()).find(row=>row.id===docs[1].id);
  assert.equal(proof.estado,'pendiente');
  assert.deepEqual(proof.pagos,[]);
@@ -55,31 +58,31 @@ test('Caja revisa comprobantes privados solo contra transferencias conciliadas d
  };
  const reconcile=async(id,reference)=>{
    const response=await request('/api/admin/caja/conciliar',{pagoId:id,cuenta:'Cuenta ficticia',referencia:reference,
-     moneda:'ARS',monto:'120.01',fechaAcreditacion:today},agency);
+     moneda:'ARS',monto:'120.01',fechaAcreditacion:today},cashier);
    assert.equal(response.status,200);
  };
  const own=await prepare(pax[0]),foreign=await prepare(pax[1]);
  const reviewPath=queue+'/'+proof.id+'/revisar';
  const approve={estado:'aprobado',pagoId:own,version:proof._version};
- assert.equal((await request(reviewPath,approve,agency)).status,409);
+ assert.equal((await request(reviewPath,approve,cashier)).status,409);
  await reconcile(own,'BANCO-123');
  await reconcile(foreign,'BANCO-456');
- assert.equal((await request(reviewPath,{...approve,pagoId:foreign},agency)).status,409);
- assert.equal((await request(reviewPath,approve,agency,'https://ajeno.invalid')).status,403);
+ assert.equal((await request(reviewPath,{...approve,pagoId:foreign},cashier)).status,409);
+ assert.equal((await request(reviewPath,approve,cashier,'https://ajeno.invalid')).status,403);
  assert.equal((await request(reviewPath,approve,portal)).status,401);
  assert.deepEqual((await read()).find(row=>row.id===proof.id).pagos.map(row=>row.id),[own]);
  const duplicate=(await(await request(ownList(pax[0]),uploadData('comprobante_pago'),portal)).json()).documento;
  const duplicateRow=(await read()).find(row=>row.id===duplicate.id);
- const concurrent=await Promise.all([request(reviewPath,approve,agency),
-   request(queue+'/'+duplicate.id+'/revisar',{...approve,version:duplicateRow._version},agency)]);
+ const concurrent=await Promise.all([request(reviewPath,approve,cashier),
+   request(queue+'/'+duplicate.id+'/revisar',{...approve,version:duplicateRow._version},cashier)]);
  assert.deepEqual(concurrent.map(row=>row.status).sort(),[200,409]);
  const rows=await read();
  const approved=rows.find(row=>row.pago_transferencia_id===own);
  const rejected=rows.find(row=>[proof.id,duplicate.id].includes(row.id)&&row.estado==='pendiente');
  const rejectPath=queue+'/'+rejected.id+'/revisar';
  assert.equal(approved.estado,'aprobado');
- assert.equal((await request(rejectPath,{estado:'rechazado',version:rejected._version},agency)).status,400);
- assert.equal((await request(rejectPath,{estado:'rechazado',version:rejected._version,observaciones:'Comprobante duplicado.'},agency)).status,200);
+ assert.equal((await request(rejectPath,{estado:'rechazado',version:rejected._version},cashier)).status,400);
+ assert.equal((await request(rejectPath,{estado:'rechazado',version:rejected._version,observaciones:'Comprobante duplicado.'},cashier)).status,200);
  const ownFiles=(await(await request(ownList(pax[0]),null,portal)).json()).documentos;
  assert.equal(ownFiles.find(row=>row.id===approved.id).estado,'aprobado');
  assert.equal(ownFiles.find(row=>row.id===rejected.id).observaciones,'Comprobante duplicado.');
