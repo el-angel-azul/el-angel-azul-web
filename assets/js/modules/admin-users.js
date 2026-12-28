@@ -1,9 +1,24 @@
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const roles={admin:'Administrador',agencia:'Agencia',atencion:'Atención',atencion_turismo:'Atención y Turismo',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones',total:'Total',tesoreria:'Caja (con administración)',administracion:'Administración'};
-// Los perfiles que hoy se asignan. Los anteriores siguen en las cuentas que ya los tienen.
-const current=['total','tesoreria','administracion','atencion','atencion_turismo'];
-const options=(keep,selected)=>Object.entries(roles).filter(([value])=>current.includes(value)||value===keep)
-  .map(([value,label])=>`<option value="${value}" ${selected===value?'selected':''}>${escape(label)}</option>`).join('');
+// Los tres perfiles que se asignan, con lo que hace cada uno.
+const current={
+  total:['Total','Ve y hace todo: plata, trámites, Configuración y cuentas.'],
+  tesoreria:['Caja con administración','Cobra, maneja la caja y hace toda la administración. No entra a Configuración.'],
+  administracion:['Administración','Inscribe, carga contratos y alumnos y sigue los trámites. No cobra.']
+};
+// Las cuentas que ya tienen uno de estos lo conservan hasta que alguien elija otro.
+const previous={admin:'Administrador',agencia:'Agencia',atencion:'Atención',atencion_turismo:'Atención y Turismo',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones'};
+const label=profile=>current[profile]?.[0]||previous[profile]||profile;
+const isPrevious=account=>account.usuario!=='admin'&&!current[account.perfil];
+const profileField=(selected,first)=>`<label>Perfil<select name="perfil" required aria-describedby="user-profile-help">${first}
+  ${Object.entries(current).map(([value,[name]])=>`<option value="${value}" ${selected===value?'selected':''}>${name}</option>`).join('')}
+  </select></label>
+  <ul id="user-profile-help" class="admin-users-profiles">${Object.values(current).map(([name,help])=>`<li><strong>${name}:</strong> ${help}</li>`).join('')}</ul>`;
+const personKey=name=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function repeatedNames(accounts) {
+  const groups=new Map();
+  for(const account of accounts) groups.set(personKey(account.nombre),[...(groups.get(personKey(account.nombre))||[]),account]);
+  return [...groups.values()].filter(group=>group.length>1);
+}
 
 const mounts=new WeakMap();
 
@@ -48,19 +63,25 @@ export async function mount(root,{onSessionLost}={}) {
   };
   function render(message='') {
     if(!active()) return;
+    const sorted=[...accounts].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+    const enabled=sorted.filter(account=>account.activo),disabled=sorted.filter(account=>!account.activo);
+    const table=(rows,caption)=>`<div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="${caption}"><table class="admin-pasajeros-table admin-users-table">
+        <caption class="sr-only">${caption}</caption><thead><tr><th scope="col">Persona</th><th scope="col">Usuario para entrar</th>
+        <th scope="col">Perfil</th><th scope="col">Ingreso</th><th scope="col">Acciones</th></tr></thead>
+        <tbody>${rows.map(account=>`<tr data-user-row="${escape(account.usuario)}"><td><strong>${escape(account.nombre)}</strong></td><td>${escape(account.usuario)}</td>
+          <td>${isPrevious(account)?'Perfil anterior: ':''}${escape(label(account.perfil))}</td>
+          <td>${!account.activo?'Deshabilitada':account.configurada?'<span class="admin-pasajeros-status is-ok">Puede entrar</span>':'<span class="admin-pasajeros-status is-pending">Falta la clave</span>'}</td>
+          <td><button type="button" class="admin-secondary-action" data-user-edit="${escape(account.usuario)}" aria-label="Editar cuenta ${escape(account.usuario)}">Editar</button></td></tr>`).join('')}</tbody>
+      </table></div>`;
     root.innerHTML=`<div class="admin-pasajeros-table-head">
-      <p>Administrá los nombres, la habilitación y los perfiles de las cuentas. Las claves se configuran en el servidor.</p>
+      <p>Quién entra al panel y qué puede hacer.</p>
       <div class="admin-pasajeros-form-actions"><button type="button" class="admin-secondary-action" data-user-create>Nueva cuenta</button>
       <button type="button" class="admin-secondary-action" data-users-refresh>Actualizar cuentas</button></div></div>
-      <p data-users-message role="status">${escape(message)}</p>
-      <div class="admin-pasajeros-table-wrap" tabindex="0" role="region" aria-label="Listado de cuentas"><table class="admin-pasajeros-table admin-users-table">
-        <caption class="sr-only">Cuentas del panel</caption><thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th>
-        <th scope="col">Perfil</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
-        <tbody>${accounts.map(account=>`<tr><th scope="row">${escape(account.usuario)}</th>
-          <td>${escape(account.nombre)}</td><td>${escape(roles[account.perfil]||account.perfil)}<br><small>${account.origen_perfil==='panel'?'Definido en el panel':'Configuración del servidor'}</small></td>
-          <td>${account.activo&&account.configurada?'Habilitada':!account.activo?'Deshabilitada':'Pendiente de clave en el servidor'}${account.credencial_env?`<br><small>Variable en Hostinger <code>${escape(account.credencial_env)}</code></small>`:''}</td>
-          <td><button type="button" class="admin-secondary-action" data-user-edit="${escape(account.usuario)}" aria-label="Editar cuenta ${escape(account.usuario)}">Editar</button></td></tr>`).join('')}</tbody>
-      </table></div><div data-users-form></div>`;
+      <p data-users-message role="status" tabindex="-1">${escape(message)}</p>
+      ${repeatedNames(enabled).map(group=>`<p class="admin-pasajeros-form-warning" data-users-repeated>${escape(group[0].nombre)} tiene ${group.length} cuentas habilitadas: ${escape(group.map(account=>account.usuario).join(', '))}. Si es la misma persona, dejá habilitada solo la que usa.</p>`).join('')}
+      ${table(enabled,'Cuentas del panel')}
+      ${disabled.length?`<details data-users-disabled><summary>Cuentas deshabilitadas (${disabled.length})</summary>${table(disabled,'Cuentas deshabilitadas')}</details>`:''}
+      <div data-users-form></div>`;
     root.querySelector('[data-users-refresh]').onclick=()=>void load();
     root.querySelector('[data-user-create]').onclick=()=>{
       if(!active()||saving) return;
@@ -80,27 +101,29 @@ export async function mount(root,{onSessionLost}={}) {
     const area=root.querySelector('[data-users-form]');
     area.innerHTML=`<form class="admin-pasajeros-form admin-users-form" data-user-form>
       <h3>Editar cuenta ${escape(editing.usuario)}</h3>
+      ${!editing.configurada?`<p class="admin-pasajeros-form-warning" data-user-missing-key>Falta la clave. Cargala en Hostinger, en la variable <code>${escape(editing.credencial_env||'EAA_'+editing.usuario.toUpperCase()+'_PASSWORD')}</code>, y reiniciá la aplicación.</p>`:''}
       <p>Al guardar cambios se cierran las sesiones de esta cuenta.</p>
       <fieldset><label>Nombre<input name="nombre" value="${escape(editing.nombre)}" required minlength="2" maxlength="120" autocomplete="off"></label>
-      ${editing.usuario!=='admin'?`<label>Perfil<select name="perfil">
-        ${!editing.provisionada?`<option value="" ${editing.perfil_asignado===null?'selected':''}>Usar perfil del servidor (${escape(roles[editing.perfil_servidor]||editing.perfil_servidor)})</option>`:''}
-        ${options(editing.perfil_asignado,editing.perfil_asignado)}
-      </select></label>`:''}
+      ${editing.usuario!=='admin'?profileField(editing.perfil,isPrevious(editing)?`<option value="${escape(editing.perfil)}" selected>Perfil anterior: ${escape(label(editing.perfil))}</option>`:''):''}
       <label><input name="activo" type="checkbox" ${editing.activo?'checked':''}> Cuenta habilitada</label>
       ${editing.usuario==='admin'?'<p>Para retirar esta cuenta debe haber otra cuenta Total o Administrador habilitada con su clave configurada.</p>':''}
       <div class="admin-pasajeros-form-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar cuenta</button>
       <button type="button" class="admin-pasajeros-secondary-button" data-user-cancel>Cancelar</button></div></fieldset>
       <p data-user-error role="alert"></p></form>`;
     area.querySelector('[name=nombre]').focus();
-    area.querySelector('[data-user-cancel]').onclick=()=>{editing=null;area.replaceChildren();};
+    area.querySelector('[data-user-cancel]').onclick=()=>{
+      const button=root.querySelector(`[data-user-edit="${editing.usuario}"]`);
+      editing=null;area.replaceChildren();button?.focus();
+    };
     area.querySelector('form').onsubmit=async event=>{
       event.preventDefault();
       const form=event.currentTarget;
       const fieldset=form.querySelector('fieldset');
       if(!active()||fieldset.disabled) return;
       const data={nombre:form.elements.nombre.value,activo:form.elements.activo.checked,version:editing.version};
-      if(form.elements.perfil) data.perfil=form.elements.perfil.value || null;
       const account=editing;
+      // Sin elegir otro perfil no se manda ninguno: la cuenta conserva el suyo.
+      if(form.elements.perfil && form.elements.perfil.value!==account.perfil) data.perfil=form.elements.perfil.value;
       fieldset.disabled=true;
       setSaving(true);
       try {
@@ -110,6 +133,7 @@ export async function mount(root,{onSessionLost}={}) {
         accounts=accounts.map(row=>row.usuario===account.usuario?result.cuenta:row);
         editing=null;
         render(result.cambiada?'Cuenta guardada. Se cerraron sus sesiones anteriores.':'La cuenta ya tiene esos datos.');
+        root.querySelector('[data-users-message]').focus();
       } catch(error) {
         if(active()&&form.isConnected) form.querySelector('[data-user-error]').textContent=error.message;
       } finally {fieldset.disabled=false;setSaving(false);}
@@ -120,25 +144,17 @@ export async function mount(root,{onSessionLost}={}) {
     const area=root.querySelector('[data-users-form]');
     area.innerHTML=`<form class="admin-pasajeros-form admin-users-form" data-user-create-form>
       <h3>Nueva cuenta del panel</h3>
-      <p>Elegí un usuario permanente y un perfil. Después cargá su clave en las variables de Hostinger.</p>
+      <p>El usuario para entrar no se puede cambiar después.</p>
       <fieldset><label>Usuario<input name="username" required minlength="3" maxlength="32" pattern="[a-z][a-z0-9_]{2,31}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="user-name-help"></label>
       <p id="user-name-help">Usá letras minúsculas, números y guion bajo. Empezá con una letra.</p>
       <label>Nombre<input name="nombre" required minlength="2" maxlength="120" autocomplete="off"></label>
-      <label>Perfil<select name="perfil" required><option value="">Elegí un perfil</option>
-        ${options()}
-      </select></label>
-      <p data-user-credential aria-live="polite"></p>
+      ${profileField(null,'<option value="">Elegí un perfil</option>')}
       <div class="admin-pasajeros-form-actions"><button type="submit" class="admin-pasajeros-primary-button">Crear cuenta</button>
       <button type="button" class="admin-pasajeros-secondary-button" data-user-create-cancel>Cancelar</button></div></fieldset>
       <p data-user-create-error role="alert"></p></form>`;
     const form=area.querySelector('form');
     form.elements.username.focus();
-    form.elements.username.oninput=()=>{
-      const username=form.elements.username.value;
-      const valid=/^[a-z][a-z0-9_]{2,31}$/.test(username) && !['admin','agencia','agente1','agente2','agente3','agente4','agente5'].includes(username);
-      form.querySelector('[data-user-credential]').textContent=valid?'Variable que vas a configurar en Hostinger: EAA_USUARIO_'+username.toUpperCase()+'_PASSWORD':'';
-    };
-    form.querySelector('[data-user-create-cancel]').onclick=()=>{creating=false;creationId=null;area.replaceChildren();};
+    form.querySelector('[data-user-create-cancel]').onclick=()=>{creating=false;creationId=null;area.replaceChildren();root.querySelector('[data-user-create]').focus();};
     form.onsubmit=async event=>{
       event.preventDefault();
       const fieldset=form.querySelector('fieldset');
@@ -154,9 +170,10 @@ export async function mount(root,{onSessionLost}={}) {
         let message='La cuenta ya estaba creada. Se recuperó su estado actual.';
         if(result.creada) {
           message='Cuenta creada.';
-          if(!result.cuenta.configurada) message+=' Configurá su clave en Hostinger para habilitar el ingreso.';
+          if(!result.cuenta.configurada) message+=' Le falta la clave para entrar: abrila con Editar para ver cómo cargarla.';
         }
         render(message);
+        root.querySelector('[data-users-message]').focus();
       } catch(error) {
         if(active()&&form.isConnected) form.querySelector('[data-user-create-error]').textContent=error.message;
       } finally {fieldset.disabled=false;setSaving(false);}
@@ -167,6 +184,7 @@ export async function mount(root,{onSessionLost}={}) {
     if((editing || creating) && !window.confirm('¿Descartar los cambios de la cuenta y actualizar la lista?')) return;
     loading=true;
     const refresh=root.querySelector('[data-users-refresh]');
+    const refocus=refresh&&document.activeElement===refresh;
     if(refresh) refresh.disabled=true;
     try {
       const data=await request('/api/admin/usuarios');
@@ -174,6 +192,7 @@ export async function mount(root,{onSessionLost}={}) {
       accounts=data.cuentas;
       editing=null;creating=false;creationId=null;
       render();
+      if(refocus) root.querySelector('[data-users-refresh]').focus();
     } catch(error) {
       if(active()) {
         const message=root.querySelector('[data-users-message]');

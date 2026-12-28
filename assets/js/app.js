@@ -3206,15 +3206,16 @@
             field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
           const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones",total:"Total",tesoreria:"Caja (con administración)",administracion:"Administración"};
+          const settingsView=currentHashParams().get("vista");
+          const managesUsers=!settingsView || settingsView==="usuarios";
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
-          else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          else if(!managesUsers) users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
               <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
-          const settingsView=currentHashParams().get("vista");
-          if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261223-ronda1-integrada");
+          if (data.cuentas && managesUsers) {
+            const userManagement=await import("./modules/admin-users.js?v=20261228-cuentas-simples");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;

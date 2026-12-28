@@ -8,6 +8,7 @@
     ['.admin-payment-ledger', 1100],
     ['.admin-colegios-table', 720],
     ['.admin-account-table', 720],
+    ['.admin-users-table', 680],
     ['.portal-private-table-wrap table', 660],
     ['.at-extras-list table', 600]
   ];

@@ -35,7 +35,7 @@ busca registros de turismo; en el resto, estudiantiles.
 Rediseño del 15/12/2026, a pedido del dueño: tres perfiles, sin perfiles de
 vendedor ni de solo lectura. Regla: no se sacan funciones por puesto, porque
 eso traba al equipo; solo se restringe lo de la plata. Se asignan desde
-Configuración → Usuarios y requieren la migración 0084. Los nombres son
+Configuración → Cuentas y perfiles y requieren la migración 0084. Los nombres son
 provisorios: cambian en un solo lugar por pantalla (los rótulos de
 `assets/js/modules/admin-users.js` y de `assets/js/app.js`). Los
 identificadores guardados son `total`, `tesoreria` (el perfil «Caja», con

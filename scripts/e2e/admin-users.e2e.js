@@ -36,15 +36,21 @@ const {createAppServer}=require('../../server');
     await page.getByRole('button',{name:'Editar cuenta agente1',exact:true}).waitFor();
     const accounts=page.getByRole('table',{name:'Cuentas del panel'});
     assert.equal(await accounts.locator('tbody tr').count(),6);
-    await accounts.getByRole('row').filter({hasText:'agente4'}).getByRole('cell',{name:'Pendiente de clave en el servidor',exact:true}).waitFor();
+    await accounts.getByRole('row').filter({hasText:'agente4'}).getByRole('cell',{name:'Falta la clave',exact:true}).waitFor();
     await page.getByRole('button',{name:'Editar cuenta agente1',exact:true}).click();
     const form=page.locator('[data-user-form]');
     await form.getByRole('textbox',{name:'Nombre',exact:true}).fill('Atención ficticia <segura>');
     await form.getByRole('checkbox',{name:'Cuenta habilitada'}).uncheck();
     await form.getByRole('button',{name:'Guardar cuenta',exact:true}).click();
     await page.getByText('Cuenta guardada. Se cerraron sus sesiones anteriores.',{exact:true}).waitFor();
-    await accounts.getByText('Atención ficticia <segura>',{exact:true}).waitFor();
-    await accounts.getByRole('row').filter({hasText:'agente1'}).getByRole('cell',{name:'Deshabilitada',exact:true}).waitFor();
+    assert.equal(await page.locator('[data-users-message]').evaluate(node=>document.activeElement===node),true);
+    const disabled=page.locator('[data-users-disabled]');
+    assert.equal(await disabled.evaluate(details=>details.open),false);
+    assert.equal(await accounts.getByText('agente1',{exact:true}).count(),0);
+    await disabled.getByText('Cuentas deshabilitadas (1)',{exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await disabled.getByText('Atención ficticia <segura>',{exact:true}).waitFor();
+    await disabled.getByRole('row').filter({hasText:'agente1'}).getByRole('cell',{name:'Deshabilitada',exact:true}).waitFor();
     assert.equal((await (await agent.request.get(origin+'/api/admin/me')).json()).authenticated,false);
     console.log('ok | Administración edita y deshabilita una cuenta, conserva el nombre literal y revoca su sesión');
 
@@ -54,7 +60,8 @@ const {createAppServer}=require('../../server');
     // El mensaje de la primera edición puede seguir visible mientras se guarda esta.
     // Esperar el estado actualizado antes de intentar el nuevo ingreso.
     await accounts.getByRole('row').filter({hasText:'agente1'})
-      .getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
+      .getByRole('cell',{name:'Puede entrar',exact:true}).waitFor();
+    assert.equal(await disabled.count(),0);
     await page.getByText('Cuenta guardada. Se cerraron sus sesiones anteriores.',{exact:true}).waitFor();
     assert.equal((await (await agent.request.get(origin+'/api/admin/me')).json()).authenticated,false);
     await login(agent,'agente1');
@@ -89,9 +96,11 @@ const {createAppServer}=require('../../server');
       await form.getByRole('textbox',{name:'Nombre',exact:true}).focus();
       assert.equal(await form.getByRole('textbox',{name:'Nombre',exact:true}).evaluate(input=>document.activeElement===input),true);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-      assert.ok(await accounts.evaluate(table=>table.getBoundingClientRect().width>=680));
+      // En celular cada cuenta es una tarjeta: nada queda fuera del ancho visible.
+      await page.waitForFunction(cards=>Boolean(document.querySelector('.admin-users-table').closest('.es-tarjetas'))===cards,width<680);
+      assert.equal(await accounts.evaluate(table=>table.parentElement.scrollWidth<=table.parentElement.clientWidth),true);
     }
-    console.log('ok | 1440px, 390px y 320px conservan la tabla legible con scroll interno y el foco del formulario');
+    console.log('ok | 1440px, 390px y 320px muestran todas las columnas sin desplazar de costado y conservan el foco del formulario');
     await form.getByRole('textbox',{name:'Nombre',exact:true}).fill('Administración ficticia');
     await form.getByRole('button',{name:'Guardar cuenta',exact:true}).click();
     await page.getByRole('button',{name:'Ingresar al panel',exact:true}).waitFor();

@@ -8,6 +8,23 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Cuentas y perfiles más simple (28/12/2026)
+
+- **Rama:** `fran/cuentas-simples`, salida de `fran/integracion-ronda1`
+  (`e1963d7e`). Se mergea después del PR 144. Sin migraciones y sin cambios en
+  el servidor.
+- **Lista:** persona, usuario para entrar, perfil e ingreso («Puede entrar» o
+  «Falta la clave»). Las deshabilitadas quedan plegadas al final. Dos cuentas
+  habilitadas con el mismo nombre muestran un aviso. En celular, tarjetas.
+- **Editor y alta:** solo Total, Caja con administración y Administración, con
+  una línea cada uno. Un perfil viejo figura como «Perfil anterior» y no se
+  manda al servidor si no se elige otro. La variable de la clave aparece solo al
+  abrir una cuenta sin clave.
+- **Se fue de la pantalla:** volver un agente a la configuración del servidor.
+  La API lo sigue aceptando.
+- **Prueba:** `admin-users`, `admin-profiles`, `admin-identities` y
+  `admin-workspace` en `scripts/e2e/`, con datos ficticios.
+
 ## Reapertura de Caja: ronda 2 (23/12/2026)
 
 - **Rama:** `fran/ronda2-reapertura`, sobre `fran/integracion-ronda1`, ya
