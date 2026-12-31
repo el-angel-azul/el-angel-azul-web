@@ -1060,7 +1060,7 @@ function staticFile(req, res, url) {
       return res.end();
     }
   }
-  const cleanPath = url.pathname === "/" ? "/index.html" : adminEntries.includes(requestedEntry) ? `/${requestedEntry}/index.html` : decodedPath;
+  const cleanPath = ["/viaje-egresados", "/viaje-egresados/"].includes(url.pathname) ? "/assets/campana-vsl/index.html" : url.pathname === "/" ? "/index.html" : adminEntries.includes(requestedEntry) ? `/${requestedEntry}/index.html` : decodedPath;
   const publicPath = cleanPath.replace(/^\/+/, "");
   const normalizedPublicPath = path.posix.normalize(publicPath);
   // assets/source/ guarda logos fuente pesados (14 MB) que ninguna página usa: no se publican.
@@ -1105,7 +1105,9 @@ function staticFile(req, res, url) {
     ".xml": "application/xml; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".woff2": "font/woff2",
-    ".ico": "image/x-icon"
+    ".ico": "image/x-icon",
+    ".ttf": "font/ttf",
+    ".mp4": "video/mp4"
   };
   // CSS y JS se revalidan con ETag: el navegador pregunta en cada visita pero recibe 304 sin cuerpo si no cambiaron,
   // así un deploy nuevo se ve enseguida sin volver a bajar ~400 KB. HTML y JSON siguen sin guardarse.
@@ -1128,6 +1130,22 @@ function staticFile(req, res, url) {
       res.writeHead(304, { "Cache-Control": cacheControl, ETag: headers.ETag, ...securityHeaders(req) });
       return res.end();
     }
+  }
+  if(ext==='.mp4') {
+    const size=fs.statSync(target).size;
+    headers['Accept-Ranges']='bytes';
+    if(req.headers.range) {
+      const match=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+      let start=0,end=size-1;
+      if(!match || (!match[1]&&!match[2])) {res.writeHead(416,{...headers,'Content-Range':`bytes */${size}`});return res.end();}
+      if(!match[1]) start=Math.max(0,size-Number(match[2]));
+      else {start=Number(match[1]);if(match[2])end=Math.min(Number(match[2]),size-1);}
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start) {res.writeHead(416,{...headers,'Content-Range':`bytes */${size}`});return res.end();}
+      res.writeHead(206,{...headers,'Content-Range':`bytes ${start}-${end}/${size}`,'Content-Length':end-start+1});
+      if(req.method==='HEAD')return res.end();
+      const stream=fs.createReadStream(target,{start,end});stream.on('error',()=>res.destroy());return stream.pipe(res);
+    }
+    headers['Content-Length']=size;
   }
   res.writeHead(200, headers);
   if (req.method === "HEAD") return res.end();
@@ -2292,7 +2310,10 @@ async function handleBusinessDirectory(req,res,url,kind,session) {
   }
 }
 
+const campaignLeads = require('./lib/campaign-leads');
+
 function createAppServer({localBundleStorage}={}) {
+  const campaignAttempts = new Map();
   const local=process.env.NODE_ENV==='test';
   if(!local) localBundleStorage=undefined;
   // Un reader por instancia: otra demo no reemplaza sus objetos privados y
@@ -2310,6 +2331,25 @@ function createAppServer({localBundleStorage}={}) {
       return json(res, 400, { ok: false, error: "Solicitud inválida" });
     }
     try {
+      if(url.pathname==='/api/public/campana/consultas') {
+        if(req.method!=='POST') return json(res,405,{ok:false,error:'Método no permitido.'});
+        if(requireSameOrigin(req,res)) return;
+        if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'Las consultas todavía no están habilitadas. Intentá más tarde.'});
+        const now=Date.now();
+        for(const [key,entry] of campaignAttempts) if(now-entry.at>60000) campaignAttempts.delete(key);
+        const ip=clientIp(req), entry=campaignAttempts.get(ip)||{at:now,count:0};
+        if(++entry.count>10 || (!campaignAttempts.has(ip) && campaignAttempts.size>=10000)) return json(res,429,{ok:false,error:'Esperá un minuto antes de volver a intentar.'});
+        campaignAttempts.set(ip,entry);
+        if(req.headers['content-type']?.split(';')[0]!=='application/json') return json(res,415,{ok:false,error:'Formato inválido.'});
+        try {
+          const result=await campaignLeads.save(await readJsonBody(req,5000),req.headers['idempotency-key']);
+          return json(res,result.creada?201:200,{ok:true,id:result.id});
+        } catch(error) {
+          if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+          console.error('No se pudo guardar consulta de campaña',safeErrorForLog(error));
+          return json(res,503,{ok:false,error:'No pudimos guardar tu consulta. Tus datos siguen acá; intentá nuevamente.'});
+        }
+      }
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }

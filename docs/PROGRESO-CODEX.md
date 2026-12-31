@@ -2644,3 +2644,8 @@ los 41 pendientes, comprobar el catálogo real de migraciones y aplicar solo las
 migraciones explícitamente autorizadas. 0078 no fue aplicada a Supabase real.
 Recargos automáticos y correo siguen sin habilitar. Ningún agente conserva una
 edición de producto pendiente de esta etapa.
+
+
+### Campaña VSL — preparación local para publicar
+
+Rama `agustin/landing-vsl`, desde main `ab08250c`. Nueva ruta `/viaje-egresados/` con diseño aprobado, video MP4 con rangos y API de consultas persistentes. Tabla privada separada, SQL reservado 0094 en `supabase/pendientes/` para no colisionar con 0087–0093 de Franco. No se cambiaron Home, panel ni cuentas. Prueba móvil integrada con PGlite: video reproduciendo/pausando y formulario completo con datos ficticios. Detalle y bloqueo en [publicación VSL](CAMPANA-VSL-PUBLICACION.md). Sin despliegue ni escritura oficial: revisión automática exige autorización específica para reconectar Hostinger a GitHub; también falta autorizar el alta de la tabla.

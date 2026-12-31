@@ -54,6 +54,9 @@ test("no queda el rosa viejo en el árbol (hex ni rgba)", () => {
   const extensiones = new Set([".css", ".js", ".html", ".svg", ".md", ".json"]);
   // assets/source guarda los logos originales del diseño y no se publica (ver server.js).
   const excluidos = new Set([".git", "node_modules", path.join("assets", "source")]);
+  // La landing de campaña conserva el rosa del rebranding aprobado por el dueño.
+  // Se usa solo sobre azul oscuro/texto oscuro y tiene su prueba de contraste abajo.
+  excluidos.add(path.join('assets','campana-vsl','campana.css'));
   const hallados = [];
   (function recorrer(dir) {
     for (const entrada of fs.readdirSync(path.join(raiz, dir), { withFileTypes: true })) {
@@ -65,3 +68,13 @@ test("no queda el rosa viejo en el árbol (hex ni rgba)", () => {
   })("");
   assert.deepEqual(hallados, []);
 });
+
+ test("la campaña mantiene contraste con su rosa aprobado y tipografía grande",()=>{
+  const css=fs.readFileSync(path.join(raiz,'assets/campana-vsl/campana.css'),'utf8');
+  const pink=css.match(/--pink:(#[0-9a-f]{6})/i)?.[1];
+  const background=css.match(/\.hero\{background:(#[0-9a-f]{6})/i)?.[1];
+  assert.ok(pink&&background);
+  assert.ok(contraste(pink,background)>=3);
+  assert.ok(contraste(pink,'#031a3a')>=4.5);
+  assert.match(css,/h1\{color:#fff\}h1 \.title-accent\{color:var\(--pink\)\}/);
+ });

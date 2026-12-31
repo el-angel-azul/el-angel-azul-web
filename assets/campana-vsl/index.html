@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#083b7a">
+  <meta name="description" content="Conocé la experiencia de viajar con El Ángel Azul y consultá por el viaje de tu colegio.">
+  <title>Tu próximo gran recuerdo · El Ángel Azul</title>
+  <link rel="icon" href="/assets/campana-vsl/assets/simbolo-blanco.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/campana-vsl/assets/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/assets/campana-vsl/campana.css?v=vsl-1">
+  <script src="/assets/campana-vsl/campana.js?v=vsl-1" defer></script>
+</head>
+<body>
+  <a class="skip" href="#consulta">Ir al formulario</a>
+  <main id="inicio">
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">EL MEJOR <span class="title-accent">VIAJE</span><br>DE TU <span class="title-accent">VIDA</span></h1>
+      <p class="hero-intro">Estás a un paso de empezar.</p>
+      <div class="film-wrap">
+        <div class="brand-sticker sticker-left" aria-hidden="true">
+          <svg class="sticker-graphic" viewBox="25 303 492 482" focusable="false">
+            <defs><clipPath id="sphere-crop"><rect x="20" y="300" width="487" height="490"/></clipPath></defs>
+            <ellipse cx="271" cy="545" rx="240" ry="235" fill="white"/>
+            <image href="/assets/campana-vsl/assets/logo-azul.svg" width="1080" height="1080" clip-path="url(#sphere-crop)"/>
+          </svg>
+        </div>
+        <div class="player" data-player>
+          <video id="vsl" playsinline preload="none" poster="assets/vsl-poster.jpg" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" aria-label="Presentación de viajes estudiantiles de El Ángel Azul">
+            <source src="/assets/campana-vsl/assets/vsl-maqueta.mp4" type="video/mp4">
+            Tu navegador no puede reproducir este video.
+          </video>
+          <button class="playback-toggle" id="play-toggle" type="button" aria-label="Reproducir video" hidden>
+            <span class="toggle-disc"><svg class="icon-play" viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="m9 5 11 7-11 7Z" fill="currentColor"/></svg><svg class="icon-pause" viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></span>
+          </button>
+          <div class="video-progress" aria-hidden="true"><span id="video-progress-fill"></span></div>
+        </div>
+        <p class="video-error" id="video-error" role="status" hidden>No pudimos reproducir el video. Recargá la página o seguí con tu consulta abajo.</p>
+      </div>
+    </section>
+    <section class="consultation" id="consulta" aria-label="Consultá por tu viaje">
+      <div class="form-shell">
+        <div class="step-heading"><span id="step-description">Para empezar</span><span id="step-count">1 / 3</span></div>
+        <ol class="steps" aria-label="Pasos de la consulta"><li aria-current="step"><span class="sr-only">Tu viaje</span></li><li><span class="sr-only">Tu colegio</span></li><li><span class="sr-only">Tu contacto</span></li></ol>
+        <form id="lead-form" novalidate>
+          <fieldset data-step="0">
+            <legend>Contanos de tu viaje</legend>
+            <div class="field-group"><label for="rol">Soy</label><select id="rol" name="rol" required><option value="">Elegí una opción</option><option value="madre">Mamá</option><option value="padre">Papá</option><option value="tutor">Tutor/a</option><option value="estudiante">Estudiante</option><option value="docente">Docente</option></select><p class="field-error" data-error="rol"></p></div>
+            <div class="field-group"><label for="destino">¿A dónde querés viajar?</label><select id="destino" name="destino" required><option value="">Elegí un destino</option><option value="camboriu">Camboriú</option><option value="carlos-paz">Carlos Paz</option><option value="bariloche">Bariloche</option></select><p class="field-error" data-error="destino"></p></div>
+            <label class="simple-check"><input type="checkbox" name="egresados"><span>Es un viaje de egresados</span></label>
+          </fieldset>
+          <fieldset data-step="1" hidden disabled>
+            <legend>¿De qué colegio son?</legend>
+            <div class="field-group"><label for="colegio">Colegio</label><input name="colegio" id="colegio" maxlength="160" placeholder="Nombre del colegio" required><p class="field-error" data-error="colegio"></p></div>
+            <div class="field-group"><label for="localidad">Ciudad o localidad</label><input name="localidad" id="localidad" autocomplete="address-level2" maxlength="100" placeholder="Ej.: Corrientes Capital" required><p class="field-error" data-error="localidad"></p></div>
+            <div class="field-group"><label for="anioViaje">Año del viaje</label><select name="anioViaje" id="anioViaje" required><option value="">Elegí el año</option></select><p class="field-error" data-error="anioViaje"></p></div>
+          </fieldset>
+          <fieldset data-step="2" hidden disabled>
+            <legend>¿Cómo te contactamos?</legend>
+            <div class="field-group"><label for="nombre">Tu nombre</label><input name="nombre" id="nombre" autocomplete="name" maxlength="120" placeholder="Nombre y apellido" required><p class="field-error" data-error="nombre"></p></div>
+            <div class="field-group"><label for="whatsapp">WhatsApp</label><input type="tel" name="whatsapp" id="whatsapp" autocomplete="tel" inputmode="tel" maxlength="25" placeholder="+54 9 379 123 4567" required aria-describedby="phone-help"><p class="field-hint" id="phone-help">Si sos menor, usá el WhatsApp de tu mamá, papá o tutor.</p><p class="field-error" data-error="whatsapp"></p></div>
+            <label class="consent"><input type="checkbox" name="consentimiento" required><span>Acepto que El Ángel Azul me contacte por esta consulta. <a href="#privacidad">Privacidad</a>.</span></label><p class="field-error" data-error="consentimiento"></p>
+            <details class="privacy" id="privacidad"><summary>Privacidad de tu consulta</summary><p>El formulario solicita datos de contacto y del colegio para que El Ángel Azul pueda responder una consulta de viaje. La consulta se guarda de forma privada para que el equipo pueda contactarte por WhatsApp. No se publica ni genera una inscripción, reserva o cobro. Podés pedir la corrección o eliminación de tus datos al equipo de El Ángel Azul. No instalamos rastreadores publicitarios en esta página.</p></details>
+          </fieldset>
+          <div class="honeypot" aria-hidden="true"><label for="website">Dejá este campo vacío</label><input name="website" id="website" tabindex="-1" autocomplete="off"></div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+          <div class="form-actions"><button type="button" class="back-button" id="back" hidden>Volver</button><button type="submit" class="next-button" id="next">Continuar</button></div>
+        </form>
+        <div id="success" class="success" role="status" tabindex="-1" hidden><h3>¡Primer paso, listo!</h3><p>Recibimos tu consulta. El equipo te contactará por WhatsApp.</p><button type="button" class="back-button" id="restart">Enviar otra consulta</button></div>
+        <noscript><p>Activá JavaScript para completar tu consulta.</p></noscript>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

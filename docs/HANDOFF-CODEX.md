@@ -3,6 +3,9 @@
 Escrito para el programador que sigue el trabajo (con Codex, Claude Code u otro agente). Primero `AGENTS.md` (reglas, checklist de sesión y qué puede hacer un agente). Después leé este archivo entero, `docs/ARQUITECTURA.md`, y seguí desde el primer paso pendiente de la sección 5.
 
 ## En curso
+
+Codex · `agustin/landing-vsl`: landing aislada, API pública de consultas y migración 0094; servidor/base y assets nuevos. No cambia Home, adhesión ni panel. Preparación solicitada para publicación; reconexión Hostinger bloqueada hasta autorización específica.
+
 Una fila por persona o agente. Cada uno edita solo su fila al empezar y al cerrar la sesión.
 
 | Quién | Rama | Paso | Archivos que toca | Actualizado |

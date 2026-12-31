@@ -1,0 +1,40 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {randomUUID}=require('node:crypto');
+process.env.NODE_ENV='test';
+process.env.EAA_POSTGRES_MIGRATION_ENABLED='true';
+process.env.DATABASE_URL='postgres://local:local@127.0.0.1/local_ficticia';
+const db=require('../lib/db');
+const {createAppServer}=require('../server');
+const lead=()=>({rol:'madre',destino:'camboriu',tipoViaje:'egresados',colegio:'Colegio ficticio',localidad:'Localidad ficticia',anioViaje:String(new Date().getFullYear()+1),nombre:'Persona ficticia',whatsapp:'+54 9 379 123 4567',consentimiento:true,website:'',campaign:{utm_source:'meta'}});
+test('landing pública: video móvil, validación, persistencia y reintentos sin duplicados',async()=>{
+ const {PGlite}=await import('@electric-sql/pglite');
+ const pg=new PGlite();
+ await pg.exec(fs.readFileSync('supabase/pendientes/0094_consultas_campana_estudiantil.sql','utf8'));
+ db.__test.setPool({query:(text,values)=>pg.query(text,values)});
+ const server=createAppServer();
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const base=`http://127.0.0.1:${server.address().port}`;
+ const post=(body,id=randomUUID(),origin=base)=>fetch(base+'/api/public/campana/consultas',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify(body)});
+ try {
+  const page=await fetch(base+'/viaje-egresados/');assert.equal(page.status,200);
+  const html=await page.text();assert.match(html,/EL MEJOR/);assert.doesNotMatch(html,/<header|<footer|Quiero mi viaje/);assert.match(html,/Camboriú/);assert.equal((html.match(/data-step=/g)||[]).length,3);
+  for(const path of ['/assets/campana-vsl/campana.js','/assets/campana-vsl/campana.css','/assets/campana-vsl/assets/BebasNeue-Regular.ttf','/assets/campana-vsl/assets/vsl-poster.jpg'])assert.equal((await fetch(base+path)).status,200);
+  const video=base+'/assets/campana-vsl/assets/vsl-maqueta.mp4';
+  const range=await fetch(video,{headers:{Range:'bytes=0-1023'}});assert.equal(range.status,206);assert.equal(range.headers.get('content-type'),'video/mp4');assert.equal((await range.arrayBuffer()).byteLength,1024);
+  assert.equal((await fetch(video,{headers:{Range:'bytes=999999999-'}})).status,416);
+  assert.equal((await fetch(video,{method:'HEAD'})).headers.get('accept-ranges'),'bytes');
+  assert.equal((await fetch(base+'/lib/campaign-leads.js')).status,404);
+  assert.equal((await post({...lead(),consentimiento:false})).status,400);
+  assert.equal((await post({...lead(),destino:'inventado'})).status,400);
+  assert.equal((await post({...lead(),whatsapp:'123'})).status,400);
+  assert.equal((await post(lead(),randomUUID(),'https://otro.invalid')).status,403);
+  const id=randomUUID();assert.equal((await post(lead(),id)).status,201);
+  assert.equal((await post(lead(),id)).status,200);
+  assert.equal((await post({...lead(),nombre:'Otra persona ficticia'},id)).status,409);
+  const rows=(await pg.query('select datos,estado from consultas_campana_estudiantil')).rows;
+  assert.equal(rows.length,1);assert.equal(rows[0].datos.destino,'camboriu');assert.equal(rows[0].estado,'pendiente');
+  assert.equal(rows[0].datos.privacidadVersion,'vsl-1');
+ }finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pg.close();}
+});
