@@ -22,8 +22,12 @@ MP4 H.264/AAC 720p, aproximadamente 15 MB, procedente de la edición local del u
 - Vista móvil 390 × 844 sobre la aplicación integrada: video reproduciendo con readyState 4, pausa y duración oculta; tres pasos completos y confirmación de guardado en base ficticia. Sin desbordamiento.
 - El contraste específico de esta campaña se prueba sin alterar el diseño del resto del sitio.
 
+Control final completo: `npm run check`, 854 pruebas; 792 aprobadas, 0 fallidas y 62 omitidas por requerir PostgreSQL/lector Excel del entorno CI.
+
 ## Estado de publicación
 
 **Sin publicar. Sin escrituras en la base oficial.** La inspección de Hostinger muestra Git desconectado y último despliegue `ab08250c` del 23/12/2026. La revisión automática bloqueó la reconexión por requerir autorización específica para el vínculo persistente Hostinger–GitHub.
 
 Para publicar: autorizar reconexión al repositorio `el-angel-azul/el-angel-azul-web`, integración a main y aplicación exclusiva de `0094_consultas_campana_estudiantil.sql` en El Ángel Azul - Pruebas (`kfjtvazbcaypzuethxav`). Aplicar solo esta migración tras comprobar que no exista; no aplicar las pendientes de otras ramas. Comprobar en el dominio final la página, el video y una consulta ficticia identificada, sin mensajes ni cobros.
+
+La revisión automática también rechazó el push de la rama a GitHub por requerir autorización explícita de ese destino de código. La rama solo existe localmente y no se abrió PR.
