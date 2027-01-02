@@ -281,6 +281,23 @@ test('suspensión, baja, vuelta y otro atraso: las cuotas viejas no suspenden, n
  }
 });
 
+test('ejemplo del dueño: 1.900.000 de hoy menos 700.000 pagados son 1.200.000, sin la deuda vieja',async()=>{
+ const id=(await pool.query("insert into planes_pago(contrato_id,nombre,cuotas) values($1,'Plan ficticio del ejemplo',2) returning id",[contract])).rows[0].id;
+ const actual=(await accounts.plans()).find(row=>row.id===id);
+ const terms=await accounts.configure(id,{version:actual.version,planVersion:actual.planVersion,moneda:'ARS',total:'1500000',cuotas:[
+  {concepto:'Cuota ficticia 1',vencimiento:'2025-01-10',monto:'900000'},{concepto:'Cuota ficticia 2',vencimiento:'2030-03-10',monto:'600000'}]},'admin');
+ const pax=await pasajero(id,terms);
+ ok(await imputar(await pagar(pax,'700000'),(await accounts.summary(pax)).cuotas[0].id,'700000'),201);
+ await darDeBaja(pax);
+ assert.equal((await historial(pax))[0].baja.deuda_vencida_centavos,20000000,'quedó debiendo 200.000, solo como registro');
+ const simulacion=ok(await simular(pax,'1900000'));
+ assert.deepEqual([simulacion.monto_vigente_centavos,simulacion.pagado_centavos,simulacion.saldo_centavos],['190000000','70000000','120000000']);
+ await volver(pax,'1900000');
+ const cuenta=await accounts.summary(pax);
+ assert.deepEqual([cuenta.cuenta.total_centavos,cuenta.pagado_centavos,cuenta.saldo_centavos],['190000000','70000000','120000000']);
+ assert.equal(cuenta.cuotas.filter(q=>q.estado!=='pagada').reduce((suma,q)=>suma+Number(q.monto_centavos),0),120000000);
+});
+
 test('si se devolvió todo, vuelve debiendo el precio vigente completo',async()=>{
  const pax=await pasajero();
  await pagar(pax,'100');
