@@ -155,6 +155,7 @@ test('una copia ficticia restaura chequera, comprobantes, arqueo y ficha médica
   }
 });
 
+const previo0089=require('./helpers/recargo-previo-0089');
 test('las migraciones posteriores a 0051 conservan datos existentes y protegen tablas nuevas',async()=>{
   const native=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
   const pool=native?await require('./helpers/postgres-local').crearPostgresLocal({hasta:51}):await crearPoolLocal({hasta:51});
@@ -164,6 +165,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
     assert.equal(new Set(before.map(row=>row.version)).size,26);
     assert.deepEqual(before.filter(row=>row.presente),[]);
     db.__test.setPool(pool);
+    await previo0089.prestar(pool);
     await seedStudentDemo(pool,{withDeparture:true});
     const {rows:[{pasajero_id:id}]}=await pool.query('select pasajero_id from pagos_manuales limit 1');
     const note={id:randomUUID(),texto:'Nota ficticia anterior a los recordatorios'};
@@ -196,6 +198,7 @@ test('las migraciones posteriores a 0051 conservan datos existentes y protegen t
       values($1,$2,1,'Cláusula ficticia anterior',10000,0,0,0,10000,'admin') returning *`,
       [randomUUID(),oldRequestId]);
     await pool.query("insert into numeracion_estudiantil(clave,siguiente) values ('contrato_grupal',67527)");
+    await previo0089.devolver(pool);
     await pool.migrate();
     const upgradedInventory=await inventory(pool);
     assertComplete(upgradedInventory);

@@ -21,6 +21,7 @@ export const permissionActions = [
   {id:'imputar',label:'Imputar un pago a cuotas',method:'POST',path:'/api/admin/finanzas/imputaciones',profiles:['admin','caja','total','tesoreria'],status:400},
   {id:'configurar-mora',label:'Configurar la regla de mora de un contrato',method:'POST',path:'/api/admin/finanzas/mora/contratos/:id',profiles:['admin','total'],status:400},
   {id:'configurar-fecha-cobro',label:'Configurar la fecha permitida de los cobros',method:'POST',path:'/api/admin/configuracion/regla-fecha-cobro',profiles:['admin','total'],status:400},
+  {id:'configurar-recargo',label:'Configurar el valor general del recargo',method:'POST',path:'/api/admin/configuracion/recargo',profiles:['admin','total'],status:400},
   {id:'inscripcion-presencial',label:'Registrar una inscripción presencial',method:'POST',path:'/api/public/fichas',body:{modalidad:'presencial'},profiles:['admin','total','tesoreria','administracion'],status:400},
   {id:'generar-codigo-contrato',label:'Generar el código de un contrato grupal',method:'POST',path:'/api/google-sheets',body:{sheet:'CONTRATOS',rows:[{generar_codigo:'1'}]},profiles:['admin','total','tesoreria'],status:200}
 ];

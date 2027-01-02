@@ -50,7 +50,8 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
         pasajero:{id:account.pasajero_id,contrato_id:contract.id,estado:'activo'},cuenta:account,
         cuotas:preloaded.quotasByAccount.get(account.id)||[],pagado:preloaded.paidByAccount.get(account.id)||'0'
       }});
-      assert.deepEqual(loaded,await accounts.summary(account.pasajero_id,'2024-06-19'));
+      // En un lote no se consulta el total de recargos cobrados.
+      assert.deepEqual(loaded,{...await accounts.summary(account.pasajero_id,'2024-06-19'),recargos_centavos:null});
     }
     const financialSnapshot=async()=> (await pool.query(`select
       (select count(*)::int from cuotas_pasajeros) as cuotas,
@@ -58,10 +59,10 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       (select count(*)::int from imputaciones_pagos) as imputaciones,
       (select count(*)::int from eventos_administrativos) as eventos`)).rows[0];
     const beforeSimulation=await financialSnapshot();
-    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-17'),{
+    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-15'),{
       cuotas_con_recargo:0,principal_centavos:'20000',recargo_centavos:'0',pendiente_proyectado_centavos:'20000'
     });
-    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-18'),{
+    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-16'),{
       cuotas_con_recargo:2,principal_centavos:'20000',recargo_centavos:'4000',pendiente_proyectado_centavos:'24000'
     });
     await assert.rejects(accounts.simulateGroupSecondDue(contract.id,'2024-02-30'),error=>error.statusCode===400);
@@ -156,8 +157,10 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
 
     assert.equal((await row('select estado from pasajeros where id=$1',[pax[0]])).estado,'activo');
 
+    // Transferidos hasta el 15: sin recargo, para medir solo la mora, que mira la fecha del cobro.
     const pay = async (id,date,amount='100')=>{
-      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:amount,medio:'efectivo',concepto:'Cobro ficticio'},'admin');
+      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:amount,medio:'transferencia',
+        fechaTransferencia:date<'2024-06-15'?date:'2024-06-15',concepto:'Cobro ficticio'},'admin');
       return pago;
     };
     const allocate = async (id,payment,amount='100')=>{
@@ -326,7 +329,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       const client=await pool.connect();
       return {...client,query(sql,params){
         if(sql.includes('where q.cuenta_id=any')) batches.push(params[0].length);
-        if(sql.includes('join pagos_manuales pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
+        if(sql.includes('join pagos_viaje pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
         return client.query(sql,params);
       }};
     }});
