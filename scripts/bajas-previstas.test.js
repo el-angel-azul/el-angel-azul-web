@@ -4,7 +4,7 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_
  EAA_ADMIN_PASSWORD:'Prueba-previstas-42',EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-previstas-at-42',EAA_AGENTE3_PASSWORD:'Prueba-previstas-ad-42'});
 const db=require('../lib/db'),accounts=require('../lib/student-accounts'),delinquency=require('../lib/student-delinquency'),
  ledger=require('../lib/payments-ledger'),attention=require('../lib/attention');
-const {crearPoolLocal}=require('./helpers/pglite-pool'),{crearCuentaAdministracion}=require('./helpers/cuenta-administracion');
+const {crearPoolLocal}=require('./helpers/pglite-pool'),{crearCuentaAdministracion}=require('./helpers/cuenta-administracion'),{inscriptoEl}=require('./helpers/inscripto-el');
 const {createAppServer}=require('../server');
 let pool,server,base,school,trip,dni=47100000;
 const one=async(sql,params)=>(await pool.query(sql,params)).rows[0];
@@ -18,11 +18,11 @@ async function contrato(codigo,{cuotas=PERIOD}={}) {
  const configured=await accounts.configure(plan,{version:row.version,planVersion:row.planVersion,moneda:'ARS',total:String(cuotas.length*100),cuotas},'admin');
  return {id,group,plan,configured};
 }
-async function pasajero(contract,apellido) {
+async function pasajero(contract,apellido,alta='2026-01-05') {
  const person=(await one("insert into personas(nombre,apellido,numero_documento) values('Ficticio',$1,$2) returning id",[apellido,String(dni++)])).id;
  const id=(await one(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado) values($1,$2,$3,$4,$5,'activo') returning id`,
   [person,trip,contract.group,contract.id,contract.plan])).id;
- await accounts.confirm(id,{planId:contract.plan,version:contract.configured.version,planVersion:contract.configured.planVersion},'admin');
+ await inscriptoEl(pool,alta,()=>accounts.confirm(id,{planId:contract.plan,version:contract.configured.version,planVersion:contract.configured.planVersion},'admin'));
  return id;
 }
 async function pagar(pax,monto,cuota) {
@@ -43,6 +43,7 @@ test.after(async()=>{if(server?.listening)await new Promise(r=>server.close(r));
 
 test('la mora corre desde el 16 del mes de la cuota y la baja se prevé 5 días hábiles después del 15 siguiente',()=>{
  const {dates}=require('../lib/student-planned-withdrawals');
+ const calculo=(due,feriados)=>dates(due.slice(0,8)+'16',feriados);
  for(const [due,mora_desde,segundo_15,baja_desde] of [
   ['2027-03-10','2027-03-16','2027-04-15','2027-04-22'],// el segundo 15 es jueves
   ['2027-03-15','2027-03-16','2027-04-15','2027-04-22'],
@@ -53,7 +54,7 @@ test('la mora corre desde el 16 del mes de la cuota y la baja se prevé 5 días 
   ['2026-12-31','2026-12-16','2027-01-15','2027-01-22'],
   ['2027-01-31','2027-01-16','2027-02-15','2027-02-22'],// lunes
   ['2028-02-29','2028-02-16','2028-03-15','2028-03-22']
- ]) assert.deepEqual(dates(due),{mora_desde,segundo_15,baja_desde},due);
+ ]) assert.deepEqual(calculo(due),{mora_desde,segundo_15,baja_desde},due);
 });
 
 test('el 15 está en término y el 16 no, también al cambiar de año',async()=>{

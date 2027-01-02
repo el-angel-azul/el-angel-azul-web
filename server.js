@@ -11,6 +11,7 @@ const medicalRecord = require('./lib/medical-record');
 const passengerPortal = require('./lib/passenger-portal');
 const studentAccounts = require('./lib/student-accounts');
 const attention = require('./lib/attention');
+const automaticWithdrawals = require('./lib/automatic-withdrawals');
 const db = require("./lib/db");
 const fichaValidation = require("./assets/js/modules/ficha-validation.js");
 const fichaPdf = require("./lib/ficha-pdf");
@@ -426,6 +427,18 @@ function auditSession(accion, session) {
 function sessionCookie(token, maxAgeSeconds, isSecureRequest = false) {
   const secureFlag = isSecureRequest ? " Secure;" : "";
   return `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly;${secureFlag} SameSite=Strict; Path=/; Max-Age=${maxAgeSeconds}; Priority=High`;
+}
+
+// Tarea diaria de bajas automáticas: la llama el programador del hosting con una clave propia, sin sesión del panel.
+// Sin la variable, o con una clave corta, rechaza todo. La respuesta solo trae cantidades.
+async function handleDailyWithdrawals(req, res) {
+  const key = process.env.EAA_TAREAS_CLAVE || "";
+  const received = /^Bearer (.+)$/.exec(req.headers.authorization || "")?.[1] || "";
+  if (key.length < 32 || !safePasswordEqual(key, received)) return json(res, 403, { ok: false, error: "No autorizado." });
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Método no permitido" });
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, { ok: false, error: "La base de datos no está habilitada." });
+  const result = await automaticWithdrawals.run();
+  return json(res, result.estado === "con_errores" ? 500 : 200, { ok: result.estado !== "con_errores", ...result });
 }
 
 function safePasswordEqual(expected, received) {
@@ -2081,7 +2094,11 @@ async function handleAttention(req,res,url) {
   }
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
-  if(path==='/mora/bajas-previstas')return json(res,200,{ok:true,...await attention.plannedWithdrawals(url.searchParams)});
+  if(path==='/mora/bajas-previstas') {
+   const can=action=>!adminAccess.access(session.perfil||session.role,'POST','/api/admin/atencion/mora/'+action).denied;
+   return json(res,200,{ok:true,...await attention.plannedWithdrawals(url.searchParams),
+    permisos:{configurar:can('bajas-automaticas'),pausar:can('pausas')}});
+  }
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
@@ -2160,6 +2177,8 @@ async function handleAttention(req,res,url) {
   const documentId=await withdrawals.writtenDocument(passengerId,requestId);
   return sendPrivateDocument(res,await documents.download(documentId,{actor:session.user}));
  }
+ const automatic={'/mora/bajas-automaticas':automaticWithdrawals.configure,'/mora/feriados':automaticWithdrawals.saveHolidays,'/mora/pausas':automaticWithdrawals.pause}[path];
+ if(automatic&&req.method==='POST')return json(res,200,{ok:true,...await automatic(await readJsonBody(req,20000),session.user)});
  const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar|cancelar))?$/.exec(path);
  if(withdrawalsPath) {
   const [,passengerId,withdrawalId,action]=withdrawalsPath;
@@ -2350,6 +2369,7 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
+      if (url.pathname === "/api/tareas/bajas-automaticas") return await handleDailyWithdrawals(req, res);
       const storedSession=currentAdminSession(req);
       if(storedSession && POSTGRES_MIGRATION_ENABLED && url.pathname.startsWith('/api/')) {
         const configured=configuredAdminUser(storedSession.user);

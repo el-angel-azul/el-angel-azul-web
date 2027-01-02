@@ -7,6 +7,7 @@ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_
 const db=require('../lib/db'),accounts=require('../lib/student-accounts'),delinquency=require('../lib/student-delinquency');
 const attention=require('../lib/attention'),benefits=require('../lib/student-benefits'),surcharge=require('../lib/installment-surcharge');
 const {crearPoolLocal}=require('./helpers/pglite-pool'),{createAppServer}=require('../server');
+const {inscriptoEl}=require('./helpers/inscripto-el');
 const postgres=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
 let pool,server,base,admin,plan,configured,trip,group,contract,caja,dni=47100000;
 
@@ -19,11 +20,11 @@ const login=async(username,password)=>{
  const r=await fetch(base+'/api/admin/login',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({username,password})});
  assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];
 };
-async function pasajero(planId=plan,terms=configured) {
+async function pasajero(planId=plan,terms=configured,alta='2024-01-02') {
  const {rows:[person]}=await pool.query("insert into personas(nombre,apellido,numero_documento) values('Pasajero','Ficticio',$1) returning id",[String(dni++)]);
  const {rows:[pax]}=await pool.query(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
   values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip,group,contract,planId]);
- await accounts.confirm(pax.id,{planId,version:terms.version,planVersion:terms.planVersion},'admin');
+ await inscriptoEl(pool,alta,()=>accounts.confirm(pax.id,{planId,version:terms.version,planVersion:terms.planVersion},'admin'));
  return pax.id;
 }
 const cobrar=(pax,monto)=>call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'transferencia',concepto:'Cobro ficticio',referencia:''});
@@ -252,7 +253,7 @@ test('suspensión, baja, vuelta y otro atraso: las cuotas viejas no suspenden, n
    await volver(pax);
 
    const nuevas=(await accounts.summary(pax)).cuotas.filter(q=>q.estado!=='pagada');
-   const dieciseis=surcharge.startsOn(nuevas[0].vencimiento),quince=dieciseis.slice(0,8)+'15';
+   const dieciseis=nuevas[0].vencimiento.slice(0,8)+'16',quince=dieciseis.slice(0,8)+'15';
    assert.equal(nuevas.length,2);
    const cola=async(estado,today)=>(await attention.delinquencyQueue(new URLSearchParams({contrato:contract,estado}),{today})).rows.find(row=>row.id===pax);
    // Hasta el 15 de su primera cuota nueva está al día, aunque antes de la baja haya debido dos.

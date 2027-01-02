@@ -12,10 +12,13 @@ const dashboard=require('../lib/student-dashboard');
 const extras=require('../lib/contract-extras-account');
 const ledger=require('../lib/payments-ledger');
 const surcharge=require('../lib/installment-surcharge');
+const {inscriptoEl}=require('./helpers/inscripto-el');
+
+const startsOn=vencimiento=>vencimiento.slice(0,8)+'16';
 
 let pool,trip,group,contract,dni=46300000;
 const one=async(sql,params)=>(await pool.query(sql,params)).rows[0].id;
-async function pasajero(vencimientos,{recargo='20',contrato=contract}={}) {
+async function pasajero(vencimientos,{recargo='20',contrato=contract,alta='2024-01-02'}={}) {
   const id=await one('insert into planes_pago(contrato_id,nombre,cuotas) values($1,$2,$3) returning id',[contrato,'Plan ficticio '+randomUUID(),vencimientos.length]);
   const current=(await accounts.plans()).find(row=>row.id===id);
   const configured=await accounts.configure(id,{version:0,planVersion:current.planVersion,moneda:'ARS',total:String(100*vencimientos.length),condiciones:'',
@@ -24,7 +27,7 @@ async function pasajero(vencimientos,{recargo='20',contrato=contract}={}) {
   const person=await one("insert into personas(nombre,apellido,numero_documento) values('Pasajero','Ficticio',$1) returning id",[String(dni++)]);
   const pax=await one(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
     values($1,$2,$3,$4,$5,'activo') returning id`,[person,trip,group,contrato,id]);
-  await accounts.confirm(pax,{planId:id,version:configured.version,planVersion:configured.planVersion},'admin');
+  await inscriptoEl(pool,alta,()=>accounts.confirm(pax,{planId:id,version:configured.version,planVersion:configured.planVersion},'admin'));
   return pax;
 }
 const mora=async(pax,fecha)=>(await accounts.summary(pax,fecha)).mora;
@@ -76,18 +79,20 @@ test('el 15 está en término y el 16 suspende, sin regla de mora ni feriados ca
 
 test('el corte es el del recargo: el mismo día suspende y encarece la cuota',async()=>{
   for(const vence of ['2026-04-10','2026-04-15','2026-04-16','2026-04-30']) {
-    const pax=await pasajero([vence]),corte=surcharge.startsOn(vence);
+    const pax=await pasajero([vence]),corte=startsOn(vence);
     const {mora:estado,cuotas:[cuota]}=await accounts.summary(pax,corte);
     assert.deepEqual([estado.estado,cuota.estado,cuota.a_pagar_centavos,cuota.recargo_desde],['suspendido','vencida','12000',corte],vence);
   }
 });
 
 test('las consultas SQL y el cálculo coinciden en qué cuota cuenta como vencida',async()=>{
+  const pax=await pasajero(['2030-01-10']);
   for(const vence of ['2026-01-01','2026-01-14','2026-01-15','2026-01-16','2026-01-20','2026-02-28','2026-12-31']) {
     for(let i=-20;i<=20;i++) {
       const dia=new Date(Date.parse(vence)+i*86400000).toISOString().slice(0,10);
-      const {rows:[row]}=await pool.query(`select ${surcharge.overdueFromSql('$1::date')}<=$2::date as vencida,(${surcharge.startsOnSql('$1::date')})::text as corte`,[vence,dia]);
-      assert.deepEqual([row.vencida,row.corte],[surcharge.isOverdue(vence,dia),surcharge.startsOn(vence)],vence+' al '+dia);
+      const {rows:[row]}=await pool.query(`select ${surcharge.overdueFromSql('$1::date','c')}<=$2::date as vencida,(${surcharge.startsOnSql('$1::date','c')})::text as corte
+        from cuentas_pasajeros c where c.pasajero_id=$3`,[vence,dia,pax]);
+      assert.deepEqual([row.vencida,row.corte],[vence<dia||startsOn(vence)<=dia,startsOn(vence)],vence+' al '+dia);
     }
   }
 });
@@ -209,7 +214,7 @@ test('los avisos y liberados cuentan la cuota del 20 desde el 16',async()=>{
   const vencidas=async()=>[(await attention.overview()).cuentas_con_vencidas,Number((await dashboard.overview()).indicadores.deuda_vencida)];
   const antes=await vencidas();
   const pax=await pasajero([fin],{contrato:propio});
-  const suma=hoy>=surcharge.startsOn(fin)?1:0;
+  const suma=hoy>=startsOn(fin)?1:0;
   assert.deepEqual(await vencidas(),[antes[0]+suma,antes[1]+suma*10000]);
   await benefits.configure(propio,{revision:0,cadaPasajeros:1,diasControl:60,porcentajeGrupal:0,pagoTotal:false,puntualidad:false,sinAtrasos:false,
     referencia:'Regla ficticia'},'admin');

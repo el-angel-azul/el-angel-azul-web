@@ -1,4 +1,4 @@
-// La base oficial recibe 0088, 0087, 0089, 0090, 0091 y 0093 en ese orden: tiene que quedar igual que en orden numérico y conservar los datos.
+// La base oficial recibe 0088, 0087, 0089, 0090, 0091, 0093 y 0094 en ese orden: tiene que quedar igual que en orden numérico y conservar los datos.
 require('./helpers/sin-secretos');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -24,7 +24,7 @@ const ESQUEMA=[
   "select indexname,indexdef from pg_indexes where schemaname='public' order by 1"
 ];
 
-test('0088, 0087, 0089, 0090, 0091 y 0093 dejan el mismo esquema que el orden numérico y no cambian datos',async()=>{
+test('0088, 0087, 0089, 0090, 0091, 0093 y 0094 dejan el mismo esquema que el orden numérico y no cambian datos',async()=>{
   const {PGlite}=await import('@electric-sql/pglite');
   const base=await crearPoolLocal({hasta:86}),copias=[];
   try {
@@ -47,11 +47,13 @@ test('0088, 0087, 0089, 0090, 0091 y 0093 dejan el mismo esquema que el orden nu
       assert.equal(libro.viaje,libro.libro,'los cobros existentes siguen contando completos para el viaje');
       return Promise.all(ESQUEMA.map(async query=>(await pg.query(query)).rows));
     };
-    assert.deepEqual(await aplicar(['0088','0087','0089','0090','0091','0093']),await aplicar(['0087','0088','0089','0090','0091','0093']));
+    assert.deepEqual(await aplicar(['0088','0087','0089','0090','0091','0093','0094']),await aplicar(['0087','0088','0089','0090','0091','0093','0094']));
 
     const sinOpcionales=new PGlite({loadDataDir:copia});
     copias.push(sinOpcionales);
     await assert.rejects(sinOpcionales.exec('begin;'+sql('0089')+'\ncommit;'),/impedir_opcional_en_viaje/,'la 0089 no entra sin la 0087');
+    await sinOpcionales.exec('rollback');
+    await assert.rejects(sinOpcionales.exec('begin;'+sql('0094')+'\ncommit;'),/baja_revertida_id/,'la 0094 no entra sin la 0091');
     await sinOpcionales.exec('rollback');
     await assert.rejects(sinOpcionales.exec('begin;'+sql('0093')+'\ncommit;'),/valor_recargo/,'la 0093 no entra sin la 0089');
   } finally {
