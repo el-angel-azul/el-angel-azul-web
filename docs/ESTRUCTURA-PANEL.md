@@ -14,10 +14,10 @@ en el navegador; en pantallas pequeñas empieza plegado.
 | Cobranza y mora | Morosidad (Administración) y Cartera | Administrador, Total, Caja (perfil de puesto): ambas; Administración: solo Morosidad |
 | Productos y colegios | Colegios y Productos estudiantiles | Administrador, Total, Caja (perfil de puesto) |
 | Salidas | Operaciones | Administrador, Total, Caja (perfil de puesto), Operaciones |
-| Comercial | Oportunidades | Total, Caja (perfil de puesto), Administración, Vendedor |
+| Comercial | Oportunidades | Administrador, Total, Caja (perfil de puesto), Administración, Vendedor |
 | Turismo | Cobrar, Reservas y Paquetes (Administración: Reservas y Paquetes) | Administrador, Total, Caja (perfil de puesto), Administración, Agencia y Atención y Turismo (sin Cobrar), Caja (cobros en Caja) |
 | Configuración | Pestañas de Configuración | Administrador, Total |
-| Actividad | Auditoría, con filtro por usuario | Total |
+| Actividad | Auditoría, con filtro por usuario | Administrador, Total |
 
 El registro de contratos lista los números por año, con precios por fecha.
 Administración, Caja, Total y el Administrador agregan y editan filas;
@@ -35,7 +35,7 @@ busca registros de turismo; en el resto, estudiantiles.
 Rediseño del 15/12/2026, a pedido del dueño: tres perfiles, sin perfiles de
 vendedor ni de solo lectura. Regla: no se sacan funciones por puesto, porque
 eso traba al equipo; solo se restringe lo de la plata. Se asignan desde
-Configuración → Usuarios y requieren la migración 0084. Los nombres son
+Configuración → Cuentas y perfiles y requieren la migración 0084. Los nombres son
 provisorios: cambian en un solo lugar por pantalla (los rótulos de
 `assets/js/modules/admin-users.js` y de `assets/js/app.js`). Los
 identificadores guardados son `total`, `tesoreria` (el perfil «Caja», con
@@ -57,6 +57,10 @@ abierto incluido) y aparece la entrada Caja. Con el permiso, la pantalla de
 Caja muestra también los totales del turno; ocultarlos no está hecho.
 `/api/admin/me` informa el permiso (`registraCobros`) para que el menú lo
 refleje.
+
+La cuenta `admin` es Total: `panelProfile` la traduce una sola vez, para los
+permisos y para el perfil que recibe el panel. Lo mismo vale para una cuenta
+que conserve el perfil anterior Administrador.
 
 El servidor decide: `lib/admin-access.js` traduce cada pedido de estos
 perfiles al rol que ya cubre la tarea (Total y Caja, al Administrador; las
@@ -96,8 +100,8 @@ la cuenta de un pasajero.
 
 **Al crear una cuenta** se ofrecen Total, Caja, Administración, Atención y
 Atención y Turismo. Los perfiles anteriores se conservan en las cuentas que ya
-los tienen. La cuenta `admin` se puede deshabilitar si queda otra cuenta Total
-o Administrador habilitada y con clave; la última, nunca.
+los tienen. La cuenta `admin` no se deshabilita ni cambia de perfil. De las demás
+cuentas Total o Administrador, siempre queda una habilitada y con clave.
 
 **Ingresos fallidos.** Se cuentan por conexión y usuario (5), por usuario (20) y
 por conexión (30), así una oficina que comparte internet no se bloquea por el
@@ -225,7 +229,7 @@ Las rutas anteriores del panel siguen habilitadas.
 
 | Perfil | Acciones habilitadas | Límites comprobados |
 |---|---|---|
-| Administrador | Acceso general, Configuración, reporte de cartera y gestión de accesos del portal | Las operaciones que cambian una cuenta siguen exigiendo las confirmaciones del flujo |
+| Administrador | Lo mismo que Total: acceso general, Configuración, reporte de cartera y gestión de accesos del portal | Las operaciones que cambian una cuenta siguen exigiendo las confirmaciones del flujo |
 | Atención | Consulta de inscripciones, cuentas, seguimiento, bajas y refinanciaciones | No registra ni modifica: los cambios los hace Administración |
 | Caja | Apertura, cobros y anulaciones, imputación, comprobantes y conciliación, egresos, cierre y rehabilitación cuando corresponde | Cartera administrativa y las demás áreas quedan fuera de su sesión |
 | Vendedor | Cartera comercial propia, oportunidades, reuniones, propuestas y reportes de su cartera | La asignación de vendedores y las demás áreas quedan fuera de su sesión |

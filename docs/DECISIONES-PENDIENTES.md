@@ -2,8 +2,9 @@
 
 | Decisión | Evidencia y efecto |
 |---|---|
-| Mora | La suspensión a los diez días hábiles y la rehabilitación por Caja están acordadas. Falta cargar los feriados y la vigencia reales y confirmar si existe una regla distinta de pérdida del plan a los dos meses |
-| Recargo | La rehabilitación requiere pagar solo las cuotas vencidas, sin recargo. Falta validar cuándo corresponde un importe diferente en el segundo vencimiento y cómo registrarlo |
+| Mora | La suspensión desde el 16 y la rehabilitación por Caja están definidas (diciembre de 2026, ver REGLAS-DE-NEGOCIO). Confirmar dos puntos: quien ya había pagado antes del cambio conserva el plazo anterior, y quien se inscribe o reincorpora después del 16 con una cuota de ese mes nace suspendido |
+| Recargo | Definido en diciembre de 2026 (ver REGLAS-DE-NEGOCIO). Queda para después, sin frenar la publicación, la familia con fecha acordada el 20 o el 25: por ahora corre desde el 16 |
+| Baja automática por mora | Programada y apagada de fábrica (migración 0094). Falta decidir cuándo encenderla, cargar los feriados del año y programar la tarea diaria en el hosting |
 | Liberados | Hay antecedentes de uno cada 100 y uno cada 10. Definir umbral, corte y condiciones por contrato |
 | Bajas y devoluciones | Validar cláusulas, retenciones, exigibilidad de seña y visto bueno. Mantener las fórmulas sin valor definitivo |
 | Cancelación de un viaje completo | El dueño debe ser consultado. Falta definir quién registra su decisión y qué corresponde hacer con las adhesiones, cuotas, cobros y devoluciones de todo el grupo |
@@ -49,7 +50,7 @@ Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan 
 
 ## Preguntas para la próxima reunión
 
-1. **Segundo vencimiento.** Si la familia paga después del primer vencimiento, ¿la diferencia es un importe fijo, un porcentaje de la cuota, ninguna, o la elige cada contrato?
+1. **Fecha acordada con la familia.** Si se acordó pagar el 20 o el 25, ¿desde qué día corre el recargo y quién lo autoriza?
 2. **Pagos parciales y adelantados.** ¿La familia puede pagar menos que una cuota o adelantar cuotas futuras? ¿Lo decide cada plan?
 3. **Reapertura de Caja.** Resuelta el 23/12/2026: la reabren Total y Caja con administración, el mismo día, con motivo obligatorio.
 4. **Turismo tradicional.** ¿Alcanza con la venta presencial registrada en Caja o se suman módulos de reservas con cupos, operaciones y proveedores?
@@ -63,7 +64,7 @@ Las decisiones por contrato requieren cargar el dato en cada contrato; no fijan 
 |---|---|---|
 | J-09 · Pérdida del precio congelado | Qué cláusulas permiten cambiar el precio y cómo se trata lo ya cobrado. | Verificar los contratos alcanzados y el saldo antes y después del cambio, con el precio anterior en el historial. |
 | J-10 · Pérdida de reserva | Cuándo se cancela una reserva contractual y si Caja puede recuperarla al rehabilitar al pasajero. | Verificar los efectos sobre la reserva y el contingente separados del estado de viaje. |
-| P-13 · Automatización de recargos | Fecha de devengamiento, tratamiento de abonos previos y reversión. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
+| P-13 · Automatización de recargos | Familias con fecha acordada el 20 o el 25. El resto ya está definido. | Conciliar un único cargo por cuota, con reintentos, pagos y anulaciones. |
 | P-17 · Automatización de caja | Qué tarea se automatiza, cuándo y para qué perfil. | Verificar el resultado acordado con un turno ficticio y conservar el conteo manual. |
 
 
@@ -97,3 +98,4 @@ La evidencia local disponible está en cada fila.
 | Cláusula completa aplicable, base de cálculo y tratamiento de la seña, retención y devolución. | L-04, L-07, L-09 |
 | Criterios por contrato para incluir pasajeros suspendidos o rehabilitados, efecto financiero del beneficio y frecuencia de revisión. | M-06, M-11, P-16 |
 | Qué estados de cuenta, acciones de Caja y avisos deben programarse, con qué frecuencia y para qué perfiles. La prevención de duplicados se debe verificar para cada operación que se habilite. | P-15, P-17, P-18, P-19 |
+| Qué se devuelve de los opcionales pagados cuando un pasajero se da de baja. Hoy se conserva el registro y se avisa «Devolución a definir». | Opcionales, etapa B |

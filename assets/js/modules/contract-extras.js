@@ -1,47 +1,52 @@
-// Opcionales de un contrato: listado, quién tomó cuál y catálogo. No registra cobros.
+// Opcionales de un contrato: listado, quién tomó cuál, cuánto pagó y catálogo. El cobro está en passenger-extras.js.
 const fullName = row => row.apellido + ', ' + row.nombre;
-const HEADERS = ['Contrato individual', 'Apellido y nombre', 'Opcional', 'Monto'];
+const HEADERS = ['Contrato individual', 'Apellido y nombre', 'Opcional', 'Precio', 'Total con recargo', 'Pagado', 'Falta pagar'];
+const MONEY_FROM = 3;
 
-// Mismas columnas que la pantalla. La última queda en centavos para que cada formato la escriba.
+// Los importes quedan en centavos para que cada formato los escriba.
 // Sin sumas de plata (perfil Administración) la exportación trae solo el listado.
-export function exportTable({filas, totales, total_centavos}) {
+export function exportTable({filas, totales, general}) {
   return {columns: HEADERS, rows: [
     ...filas.map(row => [row.contrato_individual || 'Sin número',
-      fullName(row) + (row.baja ? ' (baja, no suma)' : ''), row.opcional, row.precio_centavos]),
-    ...(total_centavos === undefined ? [] : [
-      ...totales.map(total => ['', 'Total', total.opcional, total.total_centavos]),
-      ['', 'Total general', '', total_centavos]])
+      fullName(row) + (row.devolucion_a_definir ? ' (baja, devolución a definir)' : row.baja ? ' (baja, no suma)' : ''), row.opcional,
+      row.precio_centavos, row.total_centavos, row.pagado_centavos, row.saldo_centavos]),
+    ...(general ? [...totales.map(row => ['Total', row]), ['Total general', general]] : [])
+      .map(([title, row]) => ['', title, row.opcional || '', '', row.total_centavos, row.pagado_centavos, row.saldo_centavos])
   ]};
 }
 
 export async function mount(view, feedback = {}) {
   const {contractId, backHref, request, table, money, esc, show, content} = view;
   const endpoint = '/api/admin/atencion/contratos/' + encodeURIComponent(contractId) + '/opcionales';
-  const {contrato, catalogo, filas, totales, total_centavos, pasajeros, puedeEditar, puedeEditarCatalogo, sinTotales} = await request(endpoint);
+  const {contrato, catalogo, filas, totales, general, pasajeros, puedeEditar, puedeEditarCatalogo, sinTotales} = await request(endpoint);
   const code = contrato.codigo_contrato || 'sin número';
   const status = at => `<p role="status">${feedback.at === at ? esc(feedback.text) : ''}</p>`;
   const rows = filas.map(row => `<tr><td>${esc(row.contrato_individual || 'Sin número')}</td>
-    <td>${esc(fullName(row))}${row.baja ? '<small>Baja · no suma</small>' : ''}</td>
-    <td>${esc(row.opcional)}${puedeEditar ? `<small><button type="button" class="at-button at-secondary" data-annul="${esc(row.id)}"
-      aria-label="Anular ${esc(row.opcional)} de ${esc(fullName(row))}">Anular</button></small>` : ''}</td>
-    <td>${money(row.precio_centavos)}</td></tr>`);
+    <td>${esc(fullName(row))}${row.baja ? `<small>Baja · ${row.devolucion_a_definir ? 'devolución a definir' : 'no suma'}</small>` : ''}</td>
+    <td>${esc(row.opcional)}</td><td>${money(row.total_centavos)}</td><td>${money(row.pagado_centavos)}</td>
+    <td>${money(row.saldo_centavos)}</td>
+    <td><button type="button" class="at-button" data-account="${esc(row.pasajero_id)}" aria-label="Ver cuenta de ${esc(fullName(row))}">Ver cuenta</button>
+      ${puedeEditar && row.pagado_centavos === '0' ? `<button type="button" class="at-button at-secondary" data-annul="${esc(row.id)}"
+      aria-label="Anular ${esc(row.opcional)} de ${esc(fullName(row))}">Anular</button>` : ''}</td></tr>`);
+  const sums = (row, title) => `<tr><td>${title}</td><td>${row.cantidad}</td><td>${money(row.total_centavos)}</td>
+    <td>${money(row.pagado_centavos)}</td><td>${money(row.saldo_centavos)}</td></tr>`;
   const summary = sinTotales ? totales.map(total => `<tr><td>${esc(total.opcional)}</td><td>${total.cantidad}</td></tr>`)
-    : totales.map(total => `<tr><td>${esc(total.opcional)}</td><td>${total.cantidad}</td><td>${money(total.total_centavos)}</td></tr>`)
-      .concat(`<tr><td><strong>Total general</strong></td><td></td><td><strong>${money(total_centavos)}</strong></td></tr>`);
+    : [...totales.map(total => sums(total, esc(total.opcional))),
+      sums(general, '<strong>Total general</strong>')];
   const options = (list, label, selected) => list.map(item =>
     `<option value="${esc(item.id)}" ${item.id === selected ? 'selected' : ''}>${esc(label(item))}</option>`).join('');
 
   if (!show(`<section class="at-section at-stack" data-extras-print>
       <a class="at-back" href="${esc(backHref)}">Volver al contrato</a>
       <h1>Opcionales · Contrato ${esc(code)}</h1>
-      <p>Lo que contrató cada pasajero. No registra cobros: se cobran aparte.</p>
+      <p>Lo que contrató cada pasajero. Se cobra aparte de las cuotas del viaje: abrí «Ver cuenta».</p>
       <div class="at-extras-actions">
         <button type="button" class="at-button at-secondary" data-print>Imprimir</button>
         <button type="button" class="at-button at-secondary" data-excel>Excel</button>
         <button type="button" class="at-button at-secondary" data-csv>CSV</button>
       </div>
       ${status('list')}
-      ${rows.length ? table(HEADERS, rows) + '<h2>' + (sinTotales ? 'Cantidades' : 'Totales') + '</h2>' + table(sinTotales ? ['Opcional', 'Pasajeros'] : ['Opcional', 'Pasajeros', 'Total'], summary)
+      ${rows.length ? table([...HEADERS.slice(0, 3), 'Total', 'Pagado', 'Falta pagar', 'Acciones'], rows) + '<h2>' + (sinTotales ? 'Cantidades' : 'Totales') + '</h2>' + table(sinTotales ? ['Opcional', 'Pasajeros'] : ['Opcional', 'Contratados', 'Total', 'Pagado', 'Falta pagar'], summary)
         : '<p>Todavía no hay opcionales contratados.</p>'}
     </section>
     ${puedeEditar ? `<section class="at-section at-stack"><h2>Agregar a un pasajero</h2>
@@ -87,15 +92,23 @@ export async function mount(view, feedback = {}) {
     const report = await request(endpoint + '?exportar=1');
     const {columns, rows} = exportTable(report);
     excel.downloadReport('opcionales_' + file, {titulo: 'Opcionales del contrato ' + code, corte: report.corte, filtros: []},
-      [{nombre: 'Opcionales', columnas: columns, filas: rows.map(row => [...row.slice(0, 3), Number(row[3]) / 100])}]);
+      [{nombre: 'Opcionales', columnas: columns, filas: rows.map(row => row.map((value, index) => index < MONEY_FROM || value === '' ? value : Number(value) / 100))}]);
   });
   csvButton.onclick = run(csvButton, listMessage, async () => {
     const csv = await import('/assets/js/modules/financial-csv.js');
     const {columns, rows} = exportTable(await request(endpoint + '?exportar=1'));
     csv.downloadCsv('opcionales-' + file + '.csv',
-      [columns, ...rows.map(row => [...row.slice(0, 3).map(csv.csvText), csv.csvMoney(row[3])])]);
+      [columns, ...rows.map(row => row.map((value, index) => index < MONEY_FROM || value === '' ? csv.csvText(value) : csv.csvMoney(value)))]);
   });
 
+  for (const button of content.querySelectorAll('[data-account]')) button.onclick = run(button, listMessage, async () => {
+    const row = filas.find(item => item.pasajero_id === button.dataset.account);
+    const {mountPassengerExtras} = await import('/assets/js/modules/passenger-extras.js?v=20261223-1');
+    if (!show(`<button type="button" class="at-button at-secondary" data-back>Volver al listado</button>
+      <h1>${esc(fullName(row))} · Contrato ${esc(row.contrato_individual || code)}</h1><div data-account-root></div>`)) return;
+    content.querySelector('[data-back]').onclick = () => reload();
+    await mountPassengerExtras(content.querySelector('[data-account-root]'), {passengerId: row.pasajero_id, request, money, esc});
+  });
   for (const button of content.querySelectorAll('[data-annul]')) button.onclick = run(button, listMessage, async () => {
     const motivo = window.prompt('Motivo de la anulación:');
     if (motivo === null) return;

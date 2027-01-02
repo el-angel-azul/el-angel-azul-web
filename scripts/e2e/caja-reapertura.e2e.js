@@ -60,11 +60,8 @@ async function run() {
     await openCash(other);
     assert.equal(await other.getByRole('button',{name:'Reabrir Caja'}).count(),0,'otro perfil no ve la reapertura');
     const {id}=(await pool.query('select id from caja_sesiones')).rows[0];
-    for(const username of ['agente4','admin']) {
-      const user=username==='agente4'?other:await session(username);
-      const refused=await user.context().request.post(origin+'/api/admin/caja/reabrir',{headers:{Origin:origin},data:{sesionId:id,motivo:'Intento ficticio'}});
-      assert.equal(refused.status(),403,username);
-    }
+    const refused=await other.context().request.post(origin+'/api/admin/caja/reabrir',{headers:{Origin:origin},data:{sesionId:id,motivo:'Intento ficticio'}});
+    assert.equal(refused.status(),403);
     console.log('ok | Solo los perfiles autorizados reabren la caja');
 
     const reopen=page.locator('[data-cash-action="/reabrir"]');
@@ -92,6 +89,18 @@ async function run() {
     await supervisor.goto(origin+'/admin/#/admin/configuracion?vista=auditoria&entidad=caja&accion=reabrir');
     await supervisor.getByText('Motivo: Se cerró antes del último cobro').waitFor();
     console.log('ok | La reapertura aparece en Actividad con usuario y motivo');
+
+    // La cuenta admin es Total: figura así en el menú, ve Comercial y Actividad, y reabre la caja.
+    const owner=await session('admin');
+    await openCash(owner);
+    assert.equal(await owner.locator('.admin-menu-account span').textContent(),'Total');
+    for(const category of ['comercial','actividad']) assert.equal(await owner.locator(`[data-admin-category="${category}"]`).count(),1,category);
+    const again=owner.locator('[data-cash-action="/reabrir"]');
+    await again.locator('[name=motivo]').fill('Se cerró por error otra vez');
+    await again.locator('[type=submit]').click();
+    await owner.getByText('Caja reabierta.').waitFor();
+    assert.equal((await pool.query("select count(*)::int as n from caja_reaperturas where actor='admin'")).rows[0].n,1);
+    console.log('ok | La cuenta admin figura como Total y reabre la caja desde la pantalla');
     assert.deepEqual(errors,[]);
   } finally {
     await browser?.close();

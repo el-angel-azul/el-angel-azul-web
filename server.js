@@ -11,6 +11,7 @@ const medicalRecord = require('./lib/medical-record');
 const passengerPortal = require('./lib/passenger-portal');
 const studentAccounts = require('./lib/student-accounts');
 const attention = require('./lib/attention');
+const automaticWithdrawals = require('./lib/automatic-withdrawals');
 const db = require("./lib/db");
 const fichaValidation = require("./assets/js/modules/ficha-validation.js");
 const fichaPdf = require("./lib/ficha-pdf");
@@ -22,6 +23,7 @@ const adminUsers = require("./lib/admin-users");
 const adminAccess = require("./lib/admin-access");
 const paymentsLedger = require("./lib/payments-ledger");
 const paymentDateRule = require("./lib/payment-date-rule");
+const installmentSurcharge = require("./lib/installment-surcharge");
 const paymentReceipt = require("./lib/payment-receipt");
 const cashRegister = require("./lib/cash-register");
 const catalog = require("./lib/catalog");
@@ -427,6 +429,18 @@ function sessionCookie(token, maxAgeSeconds, isSecureRequest = false) {
   return `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly;${secureFlag} SameSite=Strict; Path=/; Max-Age=${maxAgeSeconds}; Priority=High`;
 }
 
+// Tarea diaria de bajas automáticas: la llama el programador del hosting con una clave propia, sin sesión del panel.
+// Sin la variable, o con una clave corta, rechaza todo. La respuesta solo trae cantidades.
+async function handleDailyWithdrawals(req, res) {
+  const key = process.env.EAA_TAREAS_CLAVE || "";
+  const received = /^Bearer (.+)$/.exec(req.headers.authorization || "")?.[1] || "";
+  if (key.length < 32 || !safePasswordEqual(key, received)) return json(res, 403, { ok: false, error: "No autorizado." });
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Método no permitido" });
+  if (!POSTGRES_MIGRATION_ENABLED) return json(res, 503, { ok: false, error: "La base de datos no está habilitada." });
+  const result = await automaticWithdrawals.run();
+  return json(res, result.estado === "con_errores" ? 500 : 200, { ok: result.estado !== "con_errores", ...result });
+}
+
 function safePasswordEqual(expected, received) {
   const expectedHash = crypto.createHash("sha256").update(String(expected || "")).digest();
   const receivedHash = crypto.createHash("sha256").update(String(received || "")).digest();
@@ -470,7 +484,7 @@ function currentAdminSession(req) {
 // (liberados, bajas, refinanciaciones) sigue pidiendo el rol de administrador.
 const canAdminister=session=>session.role==='admin'||session.perfil==='administracion';
 // Administración no ve totales de plata: ingresos, egresos, saldos de caja ni lo cobrado por contrato.
-const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+const CONTRACT_TOTALS=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','deuda_vencida_por_bajas','devoluciones_pendientes',
   'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
 const withoutTotals=(session,row)=>session.perfil==='administracion'
   ? Object.fromEntries(Object.entries(row).filter(([key])=>!CONTRACT_TOTALS.includes(key))) : row;
@@ -480,7 +494,7 @@ function adminSessionPayload(session) {
   return {
     authenticated: true,
     user: session.user,
-    role: session.role,
+    role: adminAccess.panelProfile(session.role),
     registraCobros: adminAccess.administracionRegistraCobros(),
     label: session.label,
     expiresAt: session.expiresAt
@@ -1782,7 +1796,6 @@ async function handlePassengerPortal(req,res,url,signatureReader=storage) {
   }
 }
 
-const studentDelinquency = require("./lib/student-delinquency");
 
 function sendBooklet(req,res,pdf) {
   res.writeHead(200,{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="chequera.pdf"',
@@ -1825,12 +1838,6 @@ async function handleStudentAccounts(req, res, url) {
       }
       return json(res,200,{ok:true,...report});
     }
-    const rule = /^\/api\/admin\/finanzas\/mora\/contratos\/([^/]+)$/.exec(url.pathname);
-    if (rule && req.method === "GET") return json(res,200,{ok:true,...await studentDelinquency.calendarOverview(rule[1])});
-    if (rule && req.method === "POST") {
-      if (session.role !== "admin") return json(res,403,{ok:false,error:"Solo el administrador puede configurar la mora."});
-      return json(res,201,{ok:true,regla:await studentDelinquency.configure(rule[1],body,session.user)});
-    }
     const observe = /^\/api\/admin\/finanzas\/mora\/pasajeros\/([a-f0-9-]{36})\/observar$/i.exec(url.pathname);
     if (observe && req.method === "POST") {
       if (!canAdminister(session)) return json(res,403,{ok:false,error:"Tu cuenta no puede registrar observaciones de mora."});
@@ -1859,7 +1866,7 @@ async function handleStudentAccounts(req, res, url) {
       return json(res,200,{ok:true,cuotas:await studentAccounts.simulateSecondDue(safeDecode(simulation[1]),url.searchParams.get("fecha"))});
     }
     const passenger = /^\/api\/admin\/finanzas\/pasajeros\/([^/]+)(\/confirmar)?$/.exec(url.pathname);
-    if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans()});
+    if (url.pathname === "/api/admin/finanzas/planes" && req.method === "GET") return json(res,200,{ok:true,planes:await studentAccounts.plans(),recargo_centavos:(await installmentSurcharge.read()).importe_centavos});
     if ((plan || passenger?.[2]) && req.method === "POST" && session.role !== "admin") {
       return json(res,403,{ok:false,error:plan?"Solo Caja (con administración) y Total pueden configurar planes.":"Solo Caja (con administración) y Total pueden confirmar cuentas."});
     }
@@ -1944,6 +1951,7 @@ async function handleCommercial(req,res,url) {
 }
 
 const contractExtras=require('./lib/contract-extras');
+const extrasAccount=require('./lib/contract-extras-account');
 const studentBenefits=require('./lib/student-benefits');
 
 // El vendedor que viene de una oportunidad comercial es un usuario: se muestra su nombre.
@@ -2024,6 +2032,21 @@ async function handleAttention(req,res,url) {
    return json(res,result.creada?201:200,{ok:true,...result});
   }
  }
+ // Cuenta de opcionales del pasajero. Cobran Total, Caja con administración y el Administrador, que llegan con el rol
+ // admin; Administración arma la financiación y Atención solo mira.
+ const extrasAccountPath=/^\/pasajeros\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/opcionales(\/financiar|\/cobrar)?$/i.exec(path);
+ if(extrasAccountPath) {
+  const [,passengerId,action='']=extrasAccountPath;
+  const allowed={puedeCobrar:session.role==='admin'&&session.perfil!=='administracion',puedeFinanciar:canAdminister(session)};
+  if(req.method==='GET'&&!action)return json(res,200,{ok:true,...await extrasAccount.read(passengerId),...allowed});
+  if(req.method==='POST'&&action) {
+   const collecting=action.toLowerCase()==='/cobrar';
+   if(!allowed[collecting?'puedeCobrar':'puedeFinanciar'])return json(res,403,{ok:false,
+    error:collecting?'Los opcionales los cobra Caja.':'Tu cuenta no puede armar la financiación de un opcional.'});
+   const result=await (collecting?extrasAccount.collect:extrasAccount.finance)(passengerId,await readJsonBody(req,10000),session.user);
+   return json(res,result.creado?201:200,{ok:true,...result});
+  }
+ }
  const addendum=/^\/contratos\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/adendas$/i.exec(path);
  if(addendum && req.method==='POST') {
   if(!canAdminister(session))return json(res,403,{ok:false,error:'Tu cuenta no puede registrar adendas.'});
@@ -2071,6 +2094,11 @@ async function handleAttention(req,res,url) {
   }
   if(path==='/inicio')return json(res,200,{ok:true,...await attention.overview()});
   if(path==='/mora')return json(res,200,{ok:true,...await attention.delinquencyQueue(url.searchParams)});
+  if(path==='/mora/bajas-previstas') {
+   const can=action=>!adminAccess.access(session.perfil||session.role,'POST','/api/admin/atencion/mora/'+action).denied;
+   return json(res,200,{ok:true,...await attention.plannedWithdrawals(url.searchParams),
+    permisos:{configurar:can('bajas-automaticas'),pausar:can('pausas')}});
+  }
   if(path==='/refinanciaciones')return json(res,200,{ok:true,...await refinancing.queue(url.searchParams)});
   if(path==='/bajas')return json(res,200,{ok:true,...await withdrawals.queue(url.searchParams)});
   const statement=/^\/contratos\/([0-9a-f-]+)\/cuenta$/.exec(path);
@@ -2149,7 +2177,9 @@ async function handleAttention(req,res,url) {
   const documentId=await withdrawals.writtenDocument(passengerId,requestId);
   return sendPrivateDocument(res,await documents.download(documentId,{actor:session.user}));
  }
- const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar))?$/.exec(path);
+ const automatic={'/mora/bajas-automaticas':automaticWithdrawals.configure,'/mora/feriados':automaticWithdrawals.saveHolidays,'/mora/pausas':automaticWithdrawals.pause}[path];
+ if(automatic&&req.method==='POST')return json(res,200,{ok:true,...await automatic(await readJsonBody(req,20000),session.user)});
+ const withdrawalsPath=/^\/pasajeros\/([0-9a-f-]+)\/bajas(?:\/([0-9a-f-]+)\/(decision|liquidacion|aprobar-liquidacion|ejecutar|cancelar))?$/.exec(path);
  if(withdrawalsPath) {
   const [,passengerId,withdrawalId,action]=withdrawalsPath;
   if(req.method==='GET'&&!withdrawalId)return json(res,200,{ok:true,solicitudes:await withdrawals.list(passengerId)});
@@ -2158,6 +2188,7 @@ async function handleAttention(req,res,url) {
    const body=await readJsonBody(req,10000);
    if(action==='aprobar-liquidacion')return json(res,200,{ok:true,aprobacion:await withdrawals.approve(passengerId,withdrawalId,body,session.user)});
    if(action==='ejecutar')return json(res,200,{ok:true,ejecucion:await withdrawals.execute(passengerId,withdrawalId,body,session.user)});
+   if(action==='cancelar')return json(res,200,{ok:true,solicitud:await withdrawals.cancel(passengerId,withdrawalId,body,session.user)});
    if(action==='liquidacion') {
     const result=await withdrawals.prepare(passengerId,withdrawalId,body,session.user);
     return json(res,result.creada?201:200,{ok:true,...result});
@@ -2269,6 +2300,22 @@ async function handlePaymentDateRule(req,res,session) {
   }
 }
 
+async function handleSurcharge(req,res,session) {
+  if(!session) return json(res,401,{ok:false,error:'Iniciá sesión para consultar el recargo.'});
+  if(session.role!=='admin') return json(res,403,{ok:false,error:'Solo Administración puede configurar el recargo.'});
+  if(!POSTGRES_MIGRATION_ENABLED) return json(res,503,{ok:false,error:'El recargo requiere la base de datos habilitada.'});
+  if(req.method==='POST'&&requireSameOrigin(req,res)) return;
+  try {
+    if(req.method==='GET') return json(res,200,{ok:true,recargo:await installmentSurcharge.read()});
+    if(req.method==='POST') return json(res,200,{ok:true,recargo:await installmentSurcharge.configure(await readJsonBody(req,1000),session.user)});
+    return json(res,405,{ok:false,error:'Método no permitido.'});
+  } catch(error) {
+    if(error.statusCode) return json(res,error.statusCode,{ok:false,error:error.message});
+    if(error.code==='42P01') return json(res,503,{ok:false,error:'Falta aplicar la migración del recargo.'});
+    throw error;
+  }
+}
+
 async function handleBusinessDirectory(req,res,url,kind,session) {
   if (!session) return json(res,401,{ok:false,error:'Iniciá sesión para acceder a este módulo.'});
   const canRead = kind==='sucursales' ? session.role==='admin'
@@ -2322,6 +2369,7 @@ function createAppServer({localBundleStorage}={}) {
       if (url.pathname.startsWith("/api/") && apiRateLimited(req)) {
         return json(res, 429, { ok: false, error: "Demasiadas solicitudes. Probá de nuevo más tarde." });
       }
+      if (url.pathname === "/api/tareas/bajas-automaticas") return await handleDailyWithdrawals(req, res);
       const storedSession=currentAdminSession(req);
       if(storedSession && POSTGRES_MIGRATION_ENABLED && url.pathname.startsWith('/api/')) {
         const configured=configuredAdminUser(storedSession.user);
@@ -2424,6 +2472,7 @@ function createAppServer({localBundleStorage}={}) {
       }
       if(['/api/admin/importaciones/local','/api/admin/importaciones/local/ensayar','/api/admin/importaciones/local/copia','/api/admin/importaciones/local/revisiones','/api/admin/importaciones/local/contratos','/api/admin/importaciones/local/numeraciones','/api/admin/importaciones/local/tutores','/api/admin/importaciones/local/estado-grupal','/api/admin/importaciones/local/caja-historica'].includes(url.pathname)) return await handleLocalHistoricalImport(req,res,url,attentionSession,localBundleStorage);
       if(url.pathname==='/api/admin/configuracion/cuentas-bancarias') return await handleBankAccounts(req,res,url,attentionSession);
+      if(url.pathname==='/api/admin/configuracion/recargo') return await handleSurcharge(req,res,attentionSession);
       if(url.pathname==='/api/admin/configuracion/regla-fecha-cobro') return await handlePaymentDateRule(req,res,attentionSession);
       const directory = /^\/api\/admin\/(?:comercial\/(productos|contactos)|turismo\/(reservas|proveedores|consultas|disponibilidad|destinos|salidas|pasajeros|inicio)|configuracion\/(sucursales))$/.exec(url.pathname);
       if (directory) return await handleBusinessDirectory(req,res,url,directory[1]||directory[2]||directory[3],attentionSession);
@@ -2452,10 +2501,9 @@ function createAppServer({localBundleStorage}={}) {
               (select jsonb_build_object('siguiente',n.siguiente::text,'paso',n.paso,'temporada',n.temporada_grupal,'ocupado',
                 exists(select 1 from contratos c where c.codigo_contrato=n.siguiente::text))
                 from numeracion_estudiantil n where n.clave='contrato_grupal') as numeracion_grupal,
-              (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados,
-              (select count(*)::int from contratos_estudiantiles c where ${attention.COVERED_CONTRACT_SQL}) as contratos_con_calendario`);
-            const {contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,contratos_con_calendario,...counts}=row;
-            operacion={contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,contratos_con_calendario};
+              (select count(*)::int from contratos_estudiantiles c where ${attention.NUMBERED_CONTRACT_SQL}) as contratos_numerados`);
+            const {contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados,...counts}=row;
+            operacion={contratos_activos,numeracion_clientes,numeracion_grupal,contratos_numerados};
             conteos=counts;
             base='conectada';
           } catch(error) {

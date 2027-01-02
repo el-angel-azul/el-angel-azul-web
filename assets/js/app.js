@@ -74,8 +74,8 @@
       function loadAttentionResources() {
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
-          ["link", "assets/css/attention.css?v=20261217-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20261223-ronda1-integrada"]
+          ["link", "assets/css/attention.css?v=20261223-opcionales"],
+          ["script", "assets/js/modules/attention.js?v=20270102-baja-respuestas"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";
@@ -2268,7 +2268,7 @@
         </nav>`;
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
-        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones", total:"Total", tesoreria:"Caja (con administración)", administracion:"Administración"};
+        const identity = {admin:"Total", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones", total:"Total", tesoreria:"Caja (con administración)", administracion:"Administración"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
@@ -3086,10 +3086,10 @@
               <article><small>Serie de contratos grupales</small><strong data-system-field="numeracion-grupal">—</strong><small data-system-field="paso-numeracion-grupal"></small></article>
               <article><small>Numeración de clientes</small><strong data-system-field="numeracion-clientes">—</strong></article>
               <article><small>Contratos activos con numeración individual</small><strong data-system-field="numeracion-contratos">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=numeracion">Ver contratos sin numeración</a></article>
-              <article><small>Contratos activos cuya última regla de mora cubre hoy</small><strong data-system-field="calendario-mora">—</strong><a href="#/admin/atencion?vista=cuenta-grupal&amp;estado=activo&amp;pendiente=mora">Ver contratos sin cobertura de mora</a>${view==="reglas"?'<a href="#/admin/pagos?vista=reglas-mora">Abrir reglas de mora por contrato</a>':""}</article>
+              <article><small>Suspensión por cuota impaga</small><strong data-suspension-rule>Desde el 16 del mes de la cuota</strong><p>Vale para todos los contratos. El 15 inclusive está en término.</p></article>
             </div>
           </section>
-          ${view==="reglas"?'<section class="admin-turismo-panel admin-settings-data" data-payment-date-rule aria-live="polite"></section>':""}
+          ${view==="reglas"?'<section class="admin-turismo-panel admin-settings-data" data-payment-date-rule aria-live="polite"></section><section class="admin-turismo-panel admin-settings-data" data-installment-surcharge aria-live="polite"></section>':""}
           <section class="admin-turismo-panel admin-settings-data" data-admin-settings-accounts>
             <h2>Cuentas y perfiles</h2>
             <div data-system-users aria-live="polite"><p>Consultando cuentas…</p></div>
@@ -3108,7 +3108,7 @@
         const system=document.querySelector("[data-admin-system]");
         const counts=document.querySelector("[data-system-counts]");
         const targets = {usuarios:"[data-admin-settings-accounts]", perfiles:"[data-admin-settings-accounts]",
-          numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-system-field="calendario-mora"]',
+          numeraciones:'[data-system-field="numeracion-grupal"]', reglas:'[data-suspension-rule]',
           integraciones:'[data-system-field="correo"]', automatizaciones:'[data-system-field="observaciones-mora"]',
           'medios-pago':'[data-system-payment-means]'};
         const selector = Object.hasOwn(targets, view) ? targets[view] : null;
@@ -3121,6 +3121,8 @@
         }
         const dateRule=document.querySelector("[data-payment-date-rule]");
         if (dateRule) void import("./modules/payment-date-rule.js?v=20261208-fecha-cobro").then(module=>module.mountPaymentDateRule(dateRule));
+        const surchargeRoot=document.querySelector("[data-installment-surcharge]");
+        if (surchargeRoot) void import("./modules/installment-surcharge.js?v=20261226-suspension-16").then(module=>module.mountInstallmentSurcharge(surchargeRoot));
         const users=document.querySelector("[data-system-users]");
         const refresh=system.querySelector("[data-system-refresh]");
         const update=()=>loadAdminSystemStatus(system,counts,users,refresh);
@@ -3195,7 +3197,7 @@
             }));
           }
           if (data.operacion) {
-            const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados, contratos_con_calendario } = data.operacion;
+            const { contratos_activos, numeracion_clientes, numeracion_grupal, contratos_numerados } = data.operacion;
             field("numeracion-grupal",numeracion_grupal
               ? numeracion_grupal.ocupado ? `Código ${numeracion_grupal.siguiente} ya en uso` : `Próximo código: ${numeracion_grupal.siguiente}`
               : "Pendiente de configuración");
@@ -3203,27 +3205,29 @@
               `Incremento: ${numeracion_grupal.paso}`].filter(Boolean).join(" · "):"");
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
-            field("calendario-mora",`${contratos_con_calendario} de ${contratos_activos}`);
           }
-          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones",total:"Total",tesoreria:"Caja (con administración)",administracion:"Administración"};
+          const roles={admin:"Total",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones",total:"Total",tesoreria:"Caja (con administración)",administracion:"Administración"};
+          const settingsView=currentHashParams().get("vista");
+          const managesUsers=!settingsView || settingsView==="usuarios";
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
-          else users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
+          else if(!managesUsers) users.innerHTML=`<div class="admin-pasajeros-table-wrap"><table class="admin-pasajeros-table">
             <thead><tr><th scope="col">Cuenta</th><th scope="col">Perfil</th><th scope="col">Origen del perfil</th><th scope="col">Estado</th></tr></thead>
             <tbody>${data.cuentas.map(row=>`<tr><th scope="row">${escapeHtml(row.usuario)}</th>
               <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
-          const settingsView=currentHashParams().get("vista");
-          if (data.cuentas && (!settingsView || settingsView==="usuarios")) {
-            const userManagement=await import("./modules/admin-users.js?v=20261223-ronda1-integrada");
+          if (data.cuentas && managesUsers) {
+            const userManagement=await import("./modules/admin-users.js?v=20270102-admin-total");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261223-reapertura");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20270102-admin-total");
             if(!active()) return;
-            users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
-            const profileList = Object.entries(roles).map(([role, label]) => {
+            // admin es Total: no lleva columna propia.
+            const {admin:_admin,...profiles}=roles;
+            users.insertAdjacentHTML("beforeend",renderPermissionMatrix(profiles));
+            const profileList = Object.entries(profiles).map(([role, label]) => {
               const entries = adminNavigation.visibleCategories(role).map(category => category.label);
               return `<details><summary>${escapeHtml(label)}</summary><p>${escapeHtml(entries.join(", "))}</p></details>`;
             }).join("");
@@ -7234,6 +7238,7 @@ ${renderTutorReviewForm(tutor)}
                 <label data-payment-rate hidden>Cotización en pesos por unidad<input name="cotizacion" inputmode="decimal" value="${escapeHtml(draft.cotizacion)}" disabled></label>
                 <label data-payment-rate hidden><input name="cotizacionConfirmada" type="checkbox" ${draft.cotizacionConfirmada ? "checked" : ""} disabled> Confirmo la cotización acordada con el dueño</label>
                 <label>Medio de pago<select name="medio" required><option value="">Elegí un medio</option>${Object.entries(adminPagoMedios).map(([key,label])=>`<option value="${key}" ${draft.medio === key ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+                <label data-payment-transfer hidden>Fecha de la transferencia<input name="fechaTransferencia" type="date" value="${escapeHtml(draft.fechaTransferencia || draft.fecha)}" required disabled></label>
                 ${field("concepto", "Concepto", 'required maxlength="200" placeholder="Ej.: Cuota de marzo"')}
                 ${field("referencia", "Referencia o comprobante (opcional)", 'maxlength="120"')}
                 <input name="cajaSesionId" type="hidden"><p class="admin-payment-wide" data-payment-cash>Para registrar efectivo tiene que haber una Caja abierta.</p>
@@ -7252,12 +7257,12 @@ ${renderTutorReviewForm(tutor)}
           </section>` : ""}
         `);
         bindAdminShell();
-        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canManageAccounts: adminCanDelete(), openMoraRules: currentHashParams().get("vista") === "reglas-mora", canRehabilitate: ["caja", "total", "tesoreria", "administracion"].includes(adminSession?.role) });
+        window.ElAngelAzulAccounts?.mount(document.querySelector("[data-student-accounts]"), { initialPassenger: adminPagoDraft?.pasajeroId || "", onSessionLost: handleAdminSessionLost, canConfigureMora: adminCanDelete(), canManageAccounts: adminCanDelete(), canRehabilitate: ["caja", "total", "tesoreria", "administracion"].includes(adminSession?.role) });
         document.querySelectorAll('[data-payment-retry], [data-payment-refresh]').forEach(button => button.addEventListener('click', async () => { if(adminPagoSaving) return; button.disabled = true; await loadAdminPagos(); if(currentPath() === '/admin/pagos') renderAdminPagos(); }));
         const form = document.querySelector('[data-payment-form]');
         const cashRoot = document.querySelector('[data-cash-register]');
         const cashField = form?.elements.cajaSesionId;
-        if (cashRoot) import('./modules/cash-register.js?v=20261223-reapertura').then(({mountCashRegister}) => {
+        if (cashRoot) import('./modules/cash-register.js?v=20261226-suspension-16').then(({mountCashRegister}) => {
           if (!cashRoot.isConnected) return;
           return mountCashRegister(cashRoot, sessionId => {
             if (!cashField?.isConnected) return;
@@ -7280,8 +7285,20 @@ ${renderTutorReviewForm(tutor)}
             label.querySelector('input').required = foreign;
           }
         };
+        // Para el recargo vale el día de la transferencia; por defecto, el del cobro.
+        const updateTransfer = () => {
+          const {medio, fecha, fechaTransferencia: transfer} = form.elements;
+          transfer.disabled = medio.value !== 'transferencia';
+          form.querySelector('[data-payment-transfer]').hidden = transfer.disabled;
+          transfer.max = fecha.value;
+          if (!adminPagoDraft.fechaTransferencia || transfer.value > fecha.value) transfer.value = fecha.value;
+        };
         if (form) {
           updateCurrency();
+          updateTransfer();
+          form.addEventListener('change', event => {
+            if ([form.elements.medio, form.elements.fecha].includes(event.target)) updateTransfer();
+          });
           form.elements.moneda.addEventListener('input', () => {
             form.elements.cotizacionConfirmada.checked = false;
             updateCurrency();
@@ -7435,7 +7452,7 @@ ${renderTutorReviewForm(tutor)}
           bindAdminShell();
           const root = document.querySelector("[data-tourism-sales]");
           const cashRoot = document.querySelector("[data-tourism-cash]");
-          import('./modules/tourism-cash.js?v=20261223-reapertura').then(({mountTourismCash}) => {
+          import('./modules/tourism-cash.js?v=20261226-suspension-16').then(({mountTourismCash}) => {
             if (root.isConnected) return mountTourismCash(root,cashRoot,{canAnnul:adminCanDelete()});
           }).catch(() => {
             if (root.isConnected) root.querySelector('[role=alert]').textContent = "No se pudo abrir Cobranzas. Recargá la página.";
@@ -9669,7 +9686,7 @@ ${renderTutorReviewForm(tutor)}
           if (path === "/admin/caja") {
             const root = document.getElementById("app");
             try {
-              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261223-reapertura"),loadAttentionResources()]);
+              const [{mountStudentCash}] = await Promise.all([import("./modules/student-cash.js?v=20261226-suspension-opcionales"),loadAttentionResources()]);
               if (!isCurrent()) return;
               await mountStudentCash(root, html => {
                 root.innerHTML = renderAdminShell("caja",html);
@@ -9738,7 +9755,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin" && reads) {
-            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20261223-reapertura");
+            const {mountStudentDashboard} = await import("./modules/student-dashboard.js?v=20270101-baja-automatica");
             if (!isCurrent()) return;
             const root=document.getElementById("app");
             await mountStudentDashboard(root,html=>{
@@ -9748,7 +9765,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/pagos" && currentHashParams().get("informe")==="cartera" && (reads || session.role==="tesoreria")) {
-            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261208-json-seguro");
+            const {mountPortfolio}=await import("./modules/student-portfolio.js?v=20261226-suspension-16");
             if (!isCurrent() || currentHashParams().get("informe")!=="cartera") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("pagos",'<section data-portfolio class="admin-turismo-panel"></section>');
@@ -9770,7 +9787,7 @@ ${renderTutorReviewForm(tutor)}
             return;
           }
           if (path === "/admin/configuracion" && currentHashParams().get("vista")==="totales-cuentas" && reads) {
-            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261223-reapertura");
+            const {mountFinancialAccounts}=await import("./modules/cash-register.js?v=20261226-suspension-16");
             if (!isCurrent() || currentHashParams().get("vista")!=="totales-cuentas") return;
             const root=document.getElementById("app");
             root.innerHTML=renderAdminShell("configuracion",'<section data-financial-accounts class="admin-turismo-panel admin-settings-data"></section>');

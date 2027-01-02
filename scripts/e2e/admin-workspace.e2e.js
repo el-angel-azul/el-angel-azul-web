@@ -123,7 +123,7 @@ async function capture(page,name) {
     await loginPage.waitForURL('**/#/admin/atencion?vista=pasajeros');
     const links=await loginPage.locator('.admin-sidebar nav a').evaluateAll(anchors=>anchors.map(a=>new URL(a.href).hash));
     assert.deepEqual(links,['atencion?vista=pasajeros','atencion?vista=cuenta-grupal','atencion?vista=registro','fichas','caja','atencion?vista=mora',
-      'pagos?informe=cartera','colegios','comercial?vista=productos','operaciones','turismo?vista=cobranzas','configuracion'].map(route=>'#/admin/'+route));
+      'pagos?informe=cartera','colegios','comercial?vista=productos','operaciones','comercial','turismo?vista=cobranzas','configuracion','configuracion?vista=auditoria'].map(route=>'#/admin/'+route));
     assert.equal(await loginPage.locator('.admin-sidebar details[open]').count(),0);
   });
   await caso('Inicio abre directamente el informe de cierres de Caja',async()=>{
@@ -656,7 +656,7 @@ async function capture(page,name) {
     await cashier.locator('summary').click();
     await cashier.getByText('Caja, Turismo',{exact:true}).waitFor();
     await page.goto(base+'/admin/#/admin/configuracion?vista=usuarios');
-    await page.getByRole('table',{name:'Cuentas del panel'}).getByRole('row').filter({has:page.getByRole('rowheader',{name:'agente5',exact:true})}).getByRole('cell',{name:'Pendiente de clave en el servidor',exact:true}).waitFor();
+    await page.locator('[data-user-row=agente5]').getByText('Falta la clave',{exact:true}).waitFor();
     assert.equal(await profiles.count(),0);
     const login=await context.request.post(base+'/api/admin/login',{headers:{Origin:base},
       data:{username:'agente5',password:'Prueba-cuenta-inactiva'}});
@@ -669,36 +669,21 @@ async function capture(page,name) {
     const groups=page.locator('[data-system-counts] span').filter({hasText:/^\d+ Grupos$/}).locator('strong');
     assert.ok(Number(await groups.innerText())>0);
     const users=page.locator('[data-system-users]');
-    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})}).getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
-    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'agente5',exact:true})}).getByRole('cell',{name:'Pendiente de clave en el servidor',exact:true}).waitFor();
+    await page.locator('[data-user-row=admin]').getByText('Puede entrar',{exact:true}).waitFor();
+    await page.locator('[data-user-row=agente5]').getByText('Falta la clave',{exact:true}).waitFor();
 
     const numberState=page.locator('[data-system-field="numeracion-clientes"]');
     const contractState=page.locator('[data-system-field="numeracion-contratos"]');
-    const calendarState=page.locator('[data-system-field="calendario-mora"]');
     await numberState.getByText('Pendiente de configuración',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^0 de [1-9]\d*$/);
-    assert.match(await calendarState.innerText(),/^0 de [1-9]\d*$/);
+    await page.locator('[data-suspension-rule]').getByText('Desde el 16 del mes de la cuota',{exact:true}).waitFor();
     await pool.query(`insert into numeracion_estudiantil(clave,siguiente)
       select 'contrato:'||id::text,2 from contratos where legacy_id='contrato-ui'
       union all select 'cliente',100002`);
-    const today=(await pool.query("select (now() at time zone 'America/Argentina/Cordoba')::date::text as fecha")).rows[0].fecha;
-    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,$1::date-3,$1::date+1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
     await page.reload();
     await numberState.getByText('Configurada',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^1 de [1-9]\d*$/);
-    assert.match(await calendarState.innerText(),/^1 de [1-9]\d*$/);
-    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,$1::date-2,$1::date-1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
-    await page.reload();
-    await calendarState.getByText(/^0 de [1-9]\d*$/).waitFor();
-    await page.getByRole('link',{name:'Ver contratos sin cobertura de mora'}).click();
     const contractLink=page.getByRole('link',{name:'UI-001',exact:true});
-    await contractLink.click();
-    await page.getByRole('link',{name:'Contratos',exact:true}).click();
-    await contractLink.waitFor();
-    assert.equal(await page.locator('select[name=pendiente]').inputValue(),'mora');
-
     await page.goto(base+'/#/admin/configuracion');
     await page.getByRole('link',{name:'Ver contratos sin numeración'}).click();
     await page.getByRole('heading',{name:'Contratos grupales'}).waitFor();
@@ -729,8 +714,7 @@ async function capture(page,name) {
       pool.query=query;
     }
     await refresh.click();
-    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})})
-      .getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
+    await page.locator('[data-user-row=admin]').getByText('Puede entrar',{exact:true}).waitFor();
 
     await page.route('**/api/admin/estado-sistema',route=>route.abort());
     try {
@@ -745,7 +729,7 @@ async function capture(page,name) {
     await status.filter({hasText:'Base verificada'}).waitFor();
     assert.equal(await status.getAttribute('role'),'status');
     assert.equal(await groups.count(),1);
-    await users.getByRole('row').filter({has:page.getByRole('rowheader',{name:'admin',exact:true})}).getByRole('cell',{name:'Habilitada',exact:true}).waitFor();
+    await page.locator('[data-user-row=admin]').getByText('Puede entrar',{exact:true}).waitFor();
   });
   await caso('Configuración consulta y filtra los eventos de auditoría',async()=>{
     const passenger=(await db.listPasajerosAdmin()).find(row=>row.dni==='45111222');
@@ -868,11 +852,11 @@ async function capture(page,name) {
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
   });
-  await caso('Reglas de negocio abre el editor existente de mora por contrato',async()=>{
+  await caso('Reglas de negocio informa la suspensión desde el 16 y el enlace anterior sigue abriendo Pagos',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
-    await page.getByRole('link',{name:'Abrir reglas de mora por contrato'}).click();
-    await page.waitForURL(/admin\/pagos\?vista=reglas-mora/);
-    await page.locator('details[data-mora-config][open]').getByLabel('Contrato de la regla').waitFor();
+    await page.getByText('Vale para todos los contratos. El 15 inclusive está en término.',{exact:true}).waitFor();
+    await page.goto(base+'/admin/#/admin/pagos?vista=reglas-mora');
+    await page.getByRole('heading',{name:'Cuenta del pasajero',exact:true}).waitFor();
   });
   await caso('Reglas de negocio configura la fecha permitida de los cobros y la deja auditada',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');

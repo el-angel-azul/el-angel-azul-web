@@ -52,7 +52,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       assert.equal(login.status,200,username);
       const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
       const get=path=>fetch(origin+path,{headers});
-      assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      assert.equal((await (await get('/api/admin/me')).json()).role,role==='admin'?'total':role);
       assert.equal((await get(simulation)).status,role==='admin'?404:403,role+' simulación');
       const system=await get('/api/admin/estado-sistema');
       assert.equal(system.status,role==='admin'?200:403);
@@ -67,7 +67,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       if(role==='admin') {
         assert.deepEqual(await system.json(),{
           ok:true,base:'conectada',cuentas:profiles.map(([usuario,perfil])=>({usuario,perfil,origen_perfil:'servidor',habilitada:true})),conteos:{grupos:0,contratos:0,pasajeros:0,inscripciones:0,turismo:0,cobros:0,cierres:0},
-          operacion:{contratos_activos:0,numeracion_clientes:false,numeracion_grupal:null,contratos_numerados:0,contratos_con_calendario:0},
+          operacion:{contratos_activos:0,numeracion_clientes:false,numeracion_grupal:null,contratos_numerados:0},
           entorno:'pruebas',sesion_horas:8,cuentas_habilitadas:6,correo_configurado:false,firmas_configuradas:false,
           medios_pago:['efectivo','transferencia','tarjeta','mercado_pago','qr','otro'],
           automatizaciones:{observaciones_mora:false,intervalo_mora_minutos:15,ejecucion_mora:{estado:"no_iniciado",inicio:null,fin:null,resultado:null,error_codigo:null},ultima_ejecucion_mora:null}

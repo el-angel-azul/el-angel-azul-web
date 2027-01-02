@@ -17,6 +17,8 @@ async function allocation(pago,cuota,monto,id=crypto.randomUUID()){return reques
 test.before(async()=>{
  pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
   ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
+// Vencen en enero de 2027: las cuentas se confirman antes, para que la inscripción no corra la fecha de la mora.
+ await pool.query("alter table cuentas_pasajeros alter column created_at set default '2026-11-20'");
 db.__test.setPool(pool);server=createAppServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;const r=await request('/api/admin/login',{username:'admin',password:process.env.EAA_ADMIN_PASSWORD},null);cookie=r.headers.get('set-cookie').split(';')[0];
  const school=(await pool.query("insert into colegios(nombre) values ('Colegio ficticio cuentas') returning id")).rows[0].id;
  await write('GRUPOS',{id:'grupo-cuenta',colegio_id:school,nivel:'Secundaria',viaje:'Bariloche 2027',curso:'5°',division:'A',estado:'Activo'});
@@ -135,7 +137,7 @@ test('cobros actualizan saldo; imputación manual es idempotente y no acepta otr
  const simulation='/api/admin/finanzas/pasajeros/pax-cuenta/simular-segundo-vencimiento';
  assert.equal((await request(simulation+'?fecha=2027-01-20',null,null)).status,401);
  assert.equal((await request(simulation+'?fecha=2027-02-30')).status,400);
- for(const [date,extra,total] of [['2027-01-19','0','4000'],['2027-01-20','750','4750']]){
+ for(const [date,extra,total] of [['2027-01-15','0','4000'],['2027-01-16','750','4750'],['2027-01-20','750','4750']]){
   const response=await request(simulation+'?fecha='+date);
   assert.equal(response.status,200);
   assert.deepEqual((await response.json()).cuotas,[{
