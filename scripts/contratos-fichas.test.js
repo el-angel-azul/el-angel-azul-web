@@ -87,6 +87,19 @@ test('se avisa cuántas cuotas del plan ya vencieron y no cubre lo pagado',()=>{
   assert.equal(overdueNotice(undefined),'');
 });
 
+test('al inscribir después del 15, la cuota de ese mes todavía no cuenta como vencida',()=>{
+  const view=dia=>{
+    const window={},{Date:Real}=globalThis;
+    const Reloj=class extends Real {constructor(...args){super(...(args.length?args:[dia+'T12:00:00-03:00']));}};
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/js/modules/attention.js'),'utf8'),{window,Intl,BigInt,Date:Reloj});
+    return window.ElAngelAzulAttention.overdueNotice;
+  };
+  const rows=['2026-06-10','2026-07-10','2026-08-10'].map(vencimiento=>({vencimiento,monto_centavos:'10000'}));
+  assert.match(view('2026-07-15')(rows,0,'ARS',true),/2 de las 3 cuotas/);
+  assert.match(view('2026-07-16')(rows,0,'ARS',true),/1 de las 3 cuotas/);
+  assert.match(view('2026-07-16')(rows),/2 de las 3 cuotas/,'una refinanciación no corre la fecha');
+});
+
 test('un importe que el perfil no recibe no se muestra como cero',()=>{
   const {knownAmounts}=attentionView();
   const shown=JSON.parse(JSON.stringify(knownAmounts([['Oculto',undefined],['Cero real','0'],['Con dato','160000']])));

@@ -16,7 +16,7 @@ async function seedPlannedWithdrawals(pool,contract) {
   const {randomUUID}=require('node:crypto');
   const accounts=require('../../lib/student-accounts'),ledger=require('../../lib/payments-ledger');
   const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
-  const {secondDue}=require('../../lib/installment-surcharge');
+  const {secondDue}=require('../../lib/installment-surcharge'),{inscriptoEl}=require('../helpers/inscripto-el');
   const overdue=day(-75),plans=[];
   // Hace 15 días siempre cae en una cuota que ya está en mora y todavía no llegó a su segundo 15.
   for(const [index,[apellido,vencimiento,pagado]] of [['Impaga Ficticia',overdue],['Parcial Ficticia',overdue,'50000'],['Prevista Ficticia',day(-15)]].entries()) {
@@ -30,7 +30,7 @@ async function seedPlannedWithdrawals(pool,contract) {
       insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
       select persona.id,c.viaje_id,c.grupo_id,c.id,$3,'activo' from persona,contratos c where c.id=$4 returning id`,
       [apellido,String(47990001+index),plan,contract.contrato_id]);
-    await accounts.confirm(pax.id,{planId:plan,version:configured.version,planVersion:configured.planVersion},'admin');
+    await inscriptoEl(pool,day(-400),()=>accounts.confirm(pax.id,{planId:plan,version:configured.version,planVersion:configured.planVersion},'admin'));
     if(pagado) {
       const {pago}=await ledger.create({id:randomUUID(),pasajeroId:pax.id,fecha:day(-1),monto:pagado,medio:'transferencia',concepto:'Cobro ficticio parcial'},'admin');
       await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:(await accounts.summary(pax.id)).cuotas[0].id,monto:pagado},'admin');
@@ -113,19 +113,20 @@ async function run(){
     const activeBefore=await activos();
     await page.goto(origin+'/admin/#/admin/atencion?vista=mora');
     await page.getByRole('link',{name:'Bajas previstas',exact:true}).click();
-    await page.getByText('Es solo una consulta: no se dio ninguna baja.',{exact:true}).waitFor();
+    await page.getByText(/La baja automática está apagada.*Consultar esta pantalla no da bajas/).waitFor();
     const entera=page.getByRole('row').filter({hasText:'Impaga Ficticia'}),parcial=page.getByRole('row').filter({hasText:'Parcial Ficticia'});
     await entera.getByText('Correspondería la baja',{exact:true}).waitFor();
-    const expectedDates=require('../../lib/student-planned-withdrawals').dates(expectedDue);
+    const expectedDates=await (async({dates,calendar})=>dates(expectedDue.slice(0,8)+'16',(await calendar(pool)).holidays))(require('../../lib/student-planned-withdrawals'));
     const shortDate=iso=>new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Cordoba',dateStyle:'short'}).format(new Date(iso+'T12:00:00Z'));
     await entera.getByText('En mora desde el '+shortDate(expectedDates.mora_desde),{exact:true}).waitFor();
     await entera.getByText('15 del segundo mes: '+shortDate(expectedDates.segundo_15),{exact:true}).waitFor();
-    await entera.getByRole('cell',{name:shortDate(expectedDates.baja_desde),exact:true}).waitFor();
+    await entera.getByRole('cell',{name:shortDate(expectedDates.baja_desde)}).waitFor();
     await entera.getByText(/Incluye \$\s20[.\s]000,00 de recargo/).waitFor();
     await page.getByRole('row').filter({hasText:'Prevista Ficticia'}).getByText('Prevista si no paga',{exact:true}).waitFor();
     await parcial.getByText('A revisar',{exact:true}).waitFor();
     await parcial.getByText('Pagó una parte de la cuota: la baja la decide una persona.',{exact:true}).waitFor();
     assert.equal(await page.locator('.at-content').getByRole('button',{name:/baja/i}).count(),0,'la lista no ofrece dar bajas');
+    assert.equal(await page.locator('[data-automatic-withdrawals],[data-withdrawal-pause]').count(),0,'Atención solo consulta');
     if(process.env.E2E_SCREENSHOTS) {
       await page.screenshot({path:process.env.E2E_SCREENSHOTS+'/bajas-previstas-celular.png',fullPage:true});
       await page.setViewportSize({width:1440,height:1400});
