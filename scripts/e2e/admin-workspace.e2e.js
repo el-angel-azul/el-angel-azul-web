@@ -674,31 +674,16 @@ async function capture(page,name) {
 
     const numberState=page.locator('[data-system-field="numeracion-clientes"]');
     const contractState=page.locator('[data-system-field="numeracion-contratos"]');
-    const calendarState=page.locator('[data-system-field="calendario-mora"]');
     await numberState.getByText('Pendiente de configuración',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^0 de [1-9]\d*$/);
-    assert.match(await calendarState.innerText(),/^0 de [1-9]\d*$/);
+    await page.locator('[data-suspension-rule]').getByText('Desde el 16 del mes de la cuota',{exact:true}).waitFor();
     await pool.query(`insert into numeracion_estudiantil(clave,siguiente)
       select 'contrato:'||id::text,2 from contratos where legacy_id='contrato-ui'
       union all select 'cliente',100002`);
-    const today=(await pool.query("select (now() at time zone 'America/Argentina/Cordoba')::date::text as fecha")).rows[0].fecha;
-    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,$1::date-3,$1::date+1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
     await page.reload();
     await numberState.getByText('Configurada',{exact:true}).waitFor();
     assert.match(await contractState.innerText(),/^1 de [1-9]\d*$/);
-    assert.match(await calendarState.innerText(),/^1 de [1-9]\d*$/);
-    await pool.query(`insert into reglas_mora_contrato(contrato_id,vigente_desde,calendario_hasta,dias_habiles,actor)
-      select id,$1::date-2,$1::date-1,10,'prueba-configuracion' from contratos where legacy_id='contrato-ui'`,[today]);
-    await page.reload();
-    await calendarState.getByText(/^0 de [1-9]\d*$/).waitFor();
-    await page.getByRole('link',{name:'Ver contratos sin cobertura de mora'}).click();
     const contractLink=page.getByRole('link',{name:'UI-001',exact:true});
-    await contractLink.click();
-    await page.getByRole('link',{name:'Contratos',exact:true}).click();
-    await contractLink.waitFor();
-    assert.equal(await page.locator('select[name=pendiente]').inputValue(),'mora');
-
     await page.goto(base+'/#/admin/configuracion');
     await page.getByRole('link',{name:'Ver contratos sin numeración'}).click();
     await page.getByRole('heading',{name:'Contratos grupales'}).waitFor();
@@ -868,11 +853,11 @@ async function capture(page,name) {
       else process.env.EAA_MORA_HISTORIAL_AUTOMATICO=previous;
     }
   });
-  await caso('Reglas de negocio abre el editor existente de mora por contrato',async()=>{
+  await caso('Reglas de negocio informa la suspensión desde el 16 y el enlace anterior sigue abriendo Pagos',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');
-    await page.getByRole('link',{name:'Abrir reglas de mora por contrato'}).click();
-    await page.waitForURL(/admin\/pagos\?vista=reglas-mora/);
-    await page.locator('details[data-mora-config][open]').getByLabel('Contrato de la regla').waitFor();
+    await page.getByText('Vale para todos los contratos. El 15 inclusive está en término.',{exact:true}).waitFor();
+    await page.goto(base+'/admin/#/admin/pagos?vista=reglas-mora');
+    await page.getByRole('heading',{name:'Cuenta del pasajero',exact:true}).waitFor();
   });
   await caso('Reglas de negocio configura la fecha permitida de los cobros y la deja auditada',async()=>{
     await page.goto(base+'/admin/#/admin/configuracion?vista=reglas');

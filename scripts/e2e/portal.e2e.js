@@ -19,9 +19,6 @@ async function seed(context){
  guardian=(await pool.query("insert into responsables(nombre,apellido,email,telefono) values('María','Prueba','familia@example.com','3794123456') returning id")).rows[0].id;for(const id of pax.slice(0,2))await pool.query("insert into pasajero_responsables values($1,$2,'Madre',true)",[id,guardian]);
  const p=(await(await context.request.get(base+'/api/admin/finanzas/planes')).json()).planes[0];const saved=(await(await context.request.post(base+'/api/admin/finanzas/planes/'+plan,{headers:{Origin:base},data:{version:p.version,planVersion:p.planVersion,moneda:'ARS',total:'100.01',cuotas:[{concepto:'Primera cuota',vencimiento:shift(-35),monto:'40',segundoVencimiento:shift(-20),recargoSegundo:'25'},{concepto:'Segunda cuota',vencimiento:shift(60),monto:'60.01'}]}})).json()).plan;
  assert.equal((await context.request.post(base+'/api/admin/finanzas/pasajeros/'+pax[0]+'/confirmar',{headers:{Origin:base},data:{planId:plan,version:saved.version,planVersion:saved.planVersion}})).status(),201);await pool.query("insert into pagos_manuales(id,pasajero_id,fecha,monto_centavos,medio,concepto,actor_username) values(gen_random_uuid(),$1,'2026-11-27',1234,'transferencia','Cobro ficticio','admin')",[pax[0]]);
- await delinquency.configure(contract,{
-  vigenteDesde:shift(-40),calendarioHasta:shift(90),diasHabiles:10,feriados:[]
- },'admin');
  await pool.query("insert into solicitudes_refinanciacion(id,pasajero_id,motivo,registrada_por) values(gen_random_uuid(),$1,'Seguimiento interno ficticio','admin')",[pax[0]]);
  const ficha=require('../helpers/ficha-ficticia')({colegioId:school,planPagoId:plan});assert.equal((await context.request.post(base+'/api/public/fichas',{headers:{Origin:base},data:ficha})).status(),201);
 }
@@ -100,10 +97,10 @@ async function seed(context){
   const financing=client.locator('[data-portal-account]');
   await financing.getByText('Dos cuotas de prueba',{exact:true}).waitFor();
   await financing.getByText(/100,01/).waitFor();
-  await financing.getByText(/El segundo importe es informativo/).waitFor();
+  await financing.getByText(/Desde el 16 el recargo pasa a formar parte del precio/).waitFor();
   assert.match(await financing.locator('[data-portal-balance]').innerText(),/87,67/);
   const installments=financing.getByRole('region',{name:'Cuotas y vencimientos'});
-  await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/65,00/).waitFor();
+  await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/Incluye.*25,00 de recargo/).waitFor();
   await installments.getByRole('row').filter({hasText:'Segunda cuota'}).getByText(/60,01/).first().waitFor();
   const section=client.locator('[data-portal-requests]');
   await section.getByText('En revisión',{exact:false}).waitFor();
@@ -189,22 +186,21 @@ async function seed(context){
   }
   await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
   await compareMora('suspendido','4000');
-  assert.match(await notice.innerText(),/40,00/);
-  assert.doesNotMatch(await notice.innerText(),/65,00/);
-  assert.match(await notice.innerText(),/solo las cuotas vencidas, sin recargo/);
+  assert.match(await notice.innerText(),/Saldo de cuotas vencidas: \$\s65,00, incluye \$\s25,00 de recargo/);
+  assert.match(await notice.innerText(),/pagá las cuotas vencidas y pedí/);
   await notice.getByRole('button',{name:'Ver cuotas y pagos'}).click();
   assert.equal(await client.evaluate(()=>document.activeElement.textContent),'Plan de pago');
 
   const {pago}=await ledger.create({
-   id:randomUUID(),pasajeroId:pax[0],fecha:delinquency.todayInCordoba(),monto:'40',
-   medio:'efectivo',concepto:'Cuota vencida ficticia'
+   id:randomUUID(),pasajeroId:pax[0],fecha:delinquency.todayInCordoba(),monto:'65',
+   medio:'efectivo',concepto:'Cuota vencida ficticia con recargo'
   },'admin');
   const account=await accounts.summary(pax[0]);
-  await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'40'},'admin');
+  await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'65'},'admin');
   await client.reload();
   await notice.getByRole('heading',{name:'Falta la rehabilitación del viaje'}).waitFor();
   const paidInstallment=client.getByRole('row').filter({hasText:'Primera cuota'});
-  await paidInstallment.getByText(/Aplicado a la cuota:.*40,00/).waitFor();
+  await paidInstallment.getByText(/Aplicado a la cuota:.*65,00/).waitFor();
   await paidInstallment.getByText('Pagada',{exact:true}).waitFor();
   await compareMora('pendiente_rehabilitacion','0');
   await accounts.rehabilitate(pax[0],{motivo:'Cuota vencida ficticia acreditada'},'admin');
@@ -396,8 +392,12 @@ async function seed(context){
    fecha:'2026-11-27',monto:'1',medio:'efectivo',concepto:'Cobro en dólares ficticio',
    moneda:'USD',cotizacion:'1234.50',cotizacionConfirmada:true},'admin');
   await cash.close({sesionId:cashSession.id,contado:{ARS:'0',USD:'1'}},'admin');
-  const {mora}=await accounts.summary(pax[1]);
-  assert.equal(mora.estado,'cuotas_vencidas');
+  // El plazo de gracia depende del día del mes: la respuesta real se muestra como si faltaran días para el 16.
+  const mora={estado:'cuotas_vencidas',vencido_centavos:'12000',proxima_suspension:'2027-01-16'};
+  await client.route('**/api/portal/pasajeros/'+pax[1]+'/cuenta?incluir=pagos',async route=>{
+   const response=await route.fetch();
+   await route.fulfill({response,json:{...await response.json(),mora}});
+  });
   await client.goto(access);
   await client.locator('[data-portal-passenger]').selectOption(pax[1]);
   await client.getByText('Cotización: ARS 1.234,50 por USD',{exact:true}).waitFor();
@@ -405,6 +405,7 @@ async function seed(context){
   await notice.getByRole('heading',{name:'Tenés cuotas vencidas'}).waitFor();
   await notice.getByText(new RegExp('Suspensión prevista el '+mora.proxima_suspension.split('-').reverse().join('/'))).waitFor();
   assert.equal(await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).count(),0);
+  await client.getByText('Si una cuota sigue impaga el 16 de su mes, el viaje queda suspendido hasta que la pagues y Caja lo rehabilite.',{exact:true}).waitFor();
 
  });
  await caso('La cuenta de agencia no ve la gestión de accesos privados',async()=>{

@@ -71,7 +71,7 @@ async function seed(context){
     (select count(*)::int from pagos_manuales) as cobros,(select count(*)::int from imputaciones_pagos) as imputaciones,
     (select count(*)::int from eventos_administrativos) as eventos`)).rows[0];
   const before=await counts();
-  for(const [date,surcharge] of [[`${testYear}-01-19`,'0'],[`${testYear}-01-20`,'20']]) {
+  for(const [date,surcharge] of [[`${testYear}-01-15`,'0'],[`${testYear}-01-16`,'20']]) {
    const response=await context.request.get(endpoint+'?fecha='+date);assert.equal(response.status(),200);
    assert.deepEqual(await response.json(),{ok:true,cuotas_con_recargo:surcharge==='0'?0:1,
     principal_centavos:'10001',recargo_centavos:surcharge,pendiente_proyectado_centavos:String(10001n+BigInt(surcharge))});
@@ -99,7 +99,7 @@ async function seed(context){
   await widget.getByText('Simular segundo vencimiento',{exact:true}).click();
   const form=widget.locator('[data-second-due-simulation]');
   const output=widget.locator('[data-second-due-results]');
-  await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-19`);
+  await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-15`);
   await form.getByRole('button',{name:'Simular',exact:true}).click();
   await output.getByText(/Recargo simulado .*0,00.*Pendiente simulado .*40,00/s).waitFor();
   await form.getByLabel('Fecha de simulación').fill(`${testYear}-01-20`);
@@ -208,43 +208,14 @@ async function seed(context){
     assert.equal((await guest.request.get(path)).status(),403);
   } finally { await guest.close(); }
  });
- await caso('Mora permite revisar los feriados guardados en el calendario del contrato',async()=>{
-  const panel=widget.locator('[data-mora-config]');
-  await panel.evaluate(node=>node.open=true);
-  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
-  const rule=panel.locator('[data-mora-rule]');
-  await panel.getByText('Todavía no hay reglas de mora para este contrato.').waitFor();
-  await rule.locator('[name=vigenteDesde]').fill(`${testYear}-01-01`);
-  await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
-  await rule.locator('[name=calendarioHasta]').fill(`${testYear}-01-31`);
-  await rule.getByText(/El calendario termina antes del último vencimiento/).waitFor();
-  await rule.locator('[name=calendarioHasta]').fill(`${testYear}-02-10`);
-  await rule.locator('[data-mora-coverage]').waitFor({state:'hidden'});
-  await rule.locator('[name=feriados]').fill(`${testYear}-02-10\n${testYear}-01-11\n${testYear}-02-10`);
-  await rule.getByRole('button',{name:'Guardar regla de mora'}).click();
-  await panel.getByText('Feriados registrados (2)',{exact:true}).click();
-  assert.deepEqual(await panel.locator('[data-mora-rules] details li').allTextContents(),
-    [`${testYear}-01-11`,`${testYear}-02-10`]);
-  await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
-  const accounts=require('../../lib/student-accounts');
-  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
-  const current=await accounts.summary(passenger.id);
+ await caso('Ya no pide reglas de mora ni feriados por contrato',async()=>{
+  assert.equal(await widget.getByText(/Reglas de mora|Feriados|días hábiles/i).count(),0);
+  // Cobro anulado que después muestran los reportes de cartera.
   const ledger=require('../../lib/payments-ledger');
-  const {pago}=await ledger.create({
-    id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-02-01`,
-    monto:'60.01',medio:'transferencia',concepto:'Pago adelantado ficticio'
-  },'admin');
-  await accounts.allocate({id:require('node:crypto').randomUUID(),cuotaId:current.cuotas[1].id,
-    pagoId:pago.id,monto:'60.01'},'admin');
-  await panel.locator('[data-mora-contract]').selectOption('');
-  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
-  await rule.getByText(`Último vencimiento de las cuentas activas: ${testYear}-02-10.`).waitFor();
-  assert.equal(await panel.getByText(/Falta cobertura para calcular el plazo de mora/).count(),0);
+  const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
+  const {pago}=await ledger.create({id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-02-01`,
+    monto:'60.01',medio:'transferencia',concepto:'Pago adelantado ficticio'},'admin');
   await ledger.annul(pago.id,{version:pago._version,motivo:'Corrección ficticia del cobro adelantado'},'admin');
-  await panel.locator('[data-mora-contract]').selectOption('');
-  await panel.locator('[data-mora-contract]').selectOption({label:'CUENTAS-UI-001'});
-  await panel.getByText(`Falta cobertura para calcular el plazo de mora de la cuota del ${testYear}-02-10.`).waitFor();
-  await panel.evaluate(node=>node.open=false);
  });
  for(const width of [1440,390,320])await caso(`${width}px: cronograma editable y cuenta legible sin controles cortados`,async()=>{
   await page.setViewportSize({width,height:960});await widget.locator('.admin-account-plans').evaluate(node=>node.open=true);await widget.locator('[data-account-plan]').selectOption(planId);const geometry=await widget.evaluate(node=>({pageOverflow:document.documentElement.scrollWidth>innerWidth+1,small:[...node.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height<43.5).length,cut:[...node.querySelectorAll('input,select')].filter(n=>{const r=n.getBoundingClientRect();return r.width&&(r.left<0||r.right>innerWidth+1);}).map(n=>n.name)}));assert.equal(geometry.pageOverflow,false,JSON.stringify(geometry));assert.equal(geometry.small,0,JSON.stringify(geometry));assert.deepEqual(geometry.cut,[],JSON.stringify(geometry));await widget.scrollIntoViewIfNeeded();if(process.env.E2E_SCREENSHOTS){fs.mkdirSync(process.env.E2E_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_SCREENSHOTS,'cuentas-'+width+'.png')});}
@@ -294,7 +265,7 @@ async function seed(context){
   await page.getByText(/Colegio seleccionado · Colegio de prueba cuentas/).waitFor();
   const filteredTotal=portfolio.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Total filtrado'})});
   assert.deepEqual(await filteredTotal.getByRole('cell').allTextContents(),
-    ['ARS','1','0','ARS 0,00','ARS 100,01','ARS 0,00','ARS 100,01','ARS 60,01']);
+    ['ARS','1','0','ARS 0,00','ARS 0,00','ARS 100,01','ARS 0,00','ARS 100,01','ARS 60,01']);
   const schoolParams=new URLSearchParams(new URL(page.url()).hash.split('?')[1]);
   assert.match(schoolParams.get('colegio'),/^[a-f0-9-]{36}$/);
   assert.equal(schoolParams.get('desde'),`${testYear}-02-01`);
@@ -311,7 +282,7 @@ async function seed(context){
   await portfolio.getByRole('link',{name:'Colegio de prueba cuentas',exact:true}).waitFor();
   const {rows:[passenger]}=await pool.query('select id from pasajeros where legacy_id=$1',[paxId]);
   await require('../../lib/payments-ledger').create({
-   id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-01-20`,
+   id:require('node:crypto').randomUUID(),pasajeroId:passenger.id,fecha:`${testYear}-01-15`,
    monto:'15',medio:'transferencia',concepto:'Pago ficticio sin imputar'
   },'admin');
   await page.reload();
@@ -505,11 +476,11 @@ async function seed(context){
   assert.equal(profile.pagos.length,100);
   const movements=individual.split('\r\n');
   const movementHeader=movements.find(line=>line.startsWith('"Fecha de cobro"'));
-  assert.ok(movementHeader.endsWith(';"Importe vigente del cobro"'));
+  assert.ok(movementHeader.endsWith(';"Importe vigente del cobro";"Recargo incluido en el importe";"Fecha de la transferencia"'));
   const confirmed=movements.find(line=>line.includes('"Pago ficticio sin imputar";"ARS";"15,00";"Confirmado"'));
   const annulled=movements.find(line=>line.includes('"Cobro ficticio de revisión";"ARS";"50,00";"Anulado"'));
-  assert.ok(confirmed.endsWith(';"15,00"'));
-  assert.ok(annulled?.endsWith(';"0,00"'));
+  assert.ok(confirmed.endsWith(';"15,00";"0,00";""'));
+  assert.match(annulled||'',/;"0,00";"0,00";"\d{4}-\d{2}-\d{2}"$/);
   assert.ok(annulled.includes('"Anulación ficticia de revisión"'));
   await page.getByText('Los cobros anulados conservan el importe original',{exact:false}).waitFor();
  });
@@ -583,8 +554,8 @@ async function seed(context){
   const exportEvent=page.waitForEvent('download');
   await page.getByRole('button',{name:'Exportar cartera en CSV',exact:true}).click();
   const csv=fs.readFileSync(await (await exportEvent).path(),'utf8').split('\r\n');
-  assert.ok(csv[0].endsWith(';"Transferencias por acreditar en el período"'));
-  assert.ok(csv[1].endsWith(';"17,25"'));
+  assert.ok(csv[0].endsWith(';"Transferencias por acreditar en el período";"Recargos cobrados en el período"'));
+  assert.ok(csv[1].endsWith(';"17,25";"0,00"'));
   const portfolioUrl=page.url();
   await page.getByRole('link',{name:'Transferencias por acreditar: ARS 17,25',exact:true}).click();
   const transfers=page.locator('[data-cash-transfers]');
