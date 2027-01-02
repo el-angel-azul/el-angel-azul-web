@@ -87,7 +87,41 @@ sin recargo.
   esas conservan el plazo que tenían. Lo que siga impago toma la regla nueva.
 - La regla rige desde el día en que se aplica la 0093. Las rehabilitaciones y el
   historial guardados no se modifican.
-- La baja automática es otro trabajo: la suspensión no da de baja a nadie.
+- La suspensión no da de baja a nadie: eso lo hace la baja automática.
+
+### Baja automática por mora (migración 0094, sin aplicar)
+
+Reglas del dueño, 01/2027:
+
+- Si la misma cuota sigue impaga, la baja corresponde 5 días hábiles después del
+  15 del segundo mes. No cuentan sábados, domingos ni feriados. Ejemplo: cuota
+  del 10/07/2026, segundo 15 el sábado 15/08, feriado el 17/08, baja el 24/08.
+- Pagar el 15 está en término. Vale el día de la transferencia, no el de carga.
+- Si pagó una parte de la cuota, la decide una persona y figura en la lista.
+- Quien ya debía dos meses al encenderla también recibe la baja.
+- Quien se inscribe o se reincorpora después del 15 tiene hasta el 16 del mes
+  siguiente para la cuota de ese mes: se corren juntos recargo, suspensión,
+  lista y baja. Refinanciar no corre la fecha.
+- La fecha de inscripción es la de la primera cuenta del pasajero. Una cuenta
+  importada no corre ninguna fecha. La cuota de un mes anterior a la inscripción
+  queda a revisar.
+- No se da con un comprobante sin revisar, plata sin imputar, cupo de liberado,
+  viaje ya salido, contrato inactivo, una baja o refinanciación en trámite, o
+  una pausa vigente. Cada caso figura en la lista con su motivo.
+- La pausa lleva motivo y fecha, y vale hasta ese día inclusive. La cargan Total
+  y Caja con administración.
+- Solo Total la enciende, la apaga y carga los feriados. Encender exige confirmar
+  el número de bajas de ese día.
+- Freno: si una corrida supera el límite (10 por defecto), no da ninguna y avisa.
+  Solo lo pasa el número que Total confirmó, hasta una semana y en una corrida.
+- Sin el calendario de feriados del año en curso no se da ninguna baja.
+- Lo pagado queda registrado. La retención y la devolución no se inventan: la
+  liquidación queda pendiente y se carga después. Si la persona vuelve antes, ya
+  no se liquida.
+- Para volver paga el precio de hoy menos lo pagado: 1.900.000 menos 700.000 son
+  1.200.000. La deuda vieja queda como registro.
+- Liberados: a quien volvió le cuentan los atrasos de antes de la baja y los de
+  después de volver, no los que vencieron mientras estaba de baja.
 
 ### Segundo vencimiento en la auditoría de finalización
 

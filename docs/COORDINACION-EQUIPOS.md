@@ -68,7 +68,9 @@ Se necesita reconciliar el orden antes de incorporar esos archivos.
 
 ### Migraciones y bloqueos
 
-- `0091_volver_de_baja.sql` reservada para el frente Contratos (26/12/2026). Agrega `reincorporaciones.baja_revertida_id` y las vistas `bajas_vigentes` y `devoluciones_revertidas`; reemplaza la unicidad de baja por pasajero por la de baja vigente. No cambia filas existentes. Toca `supabase/migrations/` y `lib/` (zona de Codex). Sin aplicar en Supabase: va después de la 0090 y antes de publicar el código. La baja automática usa la siguiente, 0092.
+- `0094_baja_automatica.sql` reservada para el frente Contratos (01/01/2027). Crea `calendarios_feriados`, `feriados`, `configuracion_bajas_automaticas`, `pausas_baja`, `corridas_bajas_automaticas` y `bajas_automaticas`; admite el canal `automatica` en `solicitudes_baja` y una baja de «Sistema» sin liquidación en `bajas_ejecutadas`. No cambia filas existentes y nace apagada. Sin aplicar en Supabase: va después de la 0093 y antes de publicar el código. La 0092 queda sin usar: la baja automática necesita la 0093 y el número respeta el orden de aplicación.
+
+- `0091_volver_de_baja.sql` reservada para el frente Contratos (26/12/2026). Agrega `reincorporaciones.baja_revertida_id` y las vistas `bajas_vigentes` y `devoluciones_revertidas`; reemplaza la unicidad de baja por pasajero por la de baja vigente. No cambia filas existentes. Toca `supabase/migrations/` y `lib/` (zona de Codex). Sin aplicar en Supabase: va después de la 0090 y antes de publicar el código. La baja automática usa la 0094.
 
 - `0090_cancelar_baja_y_deuda.sql` reservada para el frente Contratos (23/12/2026). Agrega el estado `cancelada` y sus tres datos a `solicitudes_baja`, y `deuda_vencida_centavos` a `bajas_ejecutadas`; reemplaza la función que protege el historial de solicitudes. No cambia filas existentes. Toca `supabase/migrations/`, `lib/student-withdrawals.js`, `lib/student-accounts.js`, `lib/attention.js` y `server.js` (zona de Codex). Sin aplicar en Supabase: va antes de publicar el código. Las 0087, 0088 y 0089 están reservadas por otras ramas.
 

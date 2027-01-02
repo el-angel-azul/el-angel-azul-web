@@ -8,6 +8,29 @@ El PR #83 es el último trabajo de Franco identificado para esta
 integración. Los detalles de la reconciliación están en el
 [reporte integral](AUDITORIA-INTEGRAL-ESTADO-ACTUAL.md).
 
+## Baja automática por mora (01/01/2027)
+
+- **Estado:** rama `fran/baja-automatica`, PR en borrador hacia `main`. Incluye
+  el PR 148 y se mergea después de él. Migración **0094** sin aplicar en ninguna
+  base real: va después de la 0093 y antes de publicar el código. La 0092 queda
+  sin usar.
+- **Nace apagada.** La enciende Total en Seguimiento de mora › Bajas previstas,
+  confirmando cuántas bajas se darían ese día. Apagarla es inmediato.
+- **Quién da las bajas:** solo `POST /api/tareas/bajas-automaticas`, con la clave
+  `EAA_TAREAS_CLAVE` (32 caracteres o más) en `Authorization: Bearer`. Sin la
+  variable rechaza todo. Ninguna pantalla da bajas.
+- **Cada baja** bloquea al pasajero, vuelve a calcular y se firma «Sistema», con
+  cuota, fechas y deuda. La liquidación queda pendiente y se carga después desde
+  la misma solicitud.
+- **Feriados:** 2026 sale del calendario oficial. 2027 no estaba publicado al
+  programarla: hasta que Total lo cargue, el sistema no da bajas y lo avisa.
+- **Fecha única:** `startsOnSql`, en `lib/installment-surcharge.js`. La usan
+  recargo, suspensión, lista y baja.
+- **Liberados:** lo que venció mientras estaba de baja ya no cuenta como atraso.
+- **Falta:** OK del dueño, aplicar la 0094, cargar los feriados y programar la
+  tarea en el hosting.
+- **Prueba:** `scripts/baja-automatica.test.js`, `scripts/e2e/baja-automatica.e2e.js`.
+
 ## Bajas previstas (26/12/2026)
 
 - **Estado:** rama `fran/bajas-previstas`, PR 148 en borrador hacia `main`.
@@ -22,11 +45,8 @@ integración. Los detalles de la reconciliación están en el
   regla de mora del contrato.
 - **Quien volvió de una baja:** su baja revertida no cuenta como trámite y las
   cuotas de antes no lo ponen en la lista. Una cuota nueva impaga sí.
-- **Límite:** los días hábiles van de lunes a viernes; no hay un calendario
-  general de feriados para descontarlos.
-- **Sigue:** la baja automática no está programada. Faltan dos reglas del dueño:
-  cuánto paga quien vuelve y desde cuándo corre la mora de quien se inscribe
-  después del 15.
+- **Sigue:** la baja automática y los feriados están en la rama
+  `fran/baja-automatica`.
 
 ## Suspensión desde el 16: ronda 2 (26/12/2026)
 

@@ -26,6 +26,7 @@ acreditan el estado de la rama probada.
 | Atención | `/api/admin/atencion/` | `lib/attention.js`, contratos, refinanciaciones, bajas y liberados |
 | Registro de contratos | `/api/admin/atencion/registro` | `lib/contract-registry.js` (filas y precios por fecha) y `lib/registry-import.js` (importador del Excel, solo simulación) |
 | Reincorporación al precio vigente | `/api/admin/atencion/pasajeros/{id}/reincorporaciones` | `lib/student-reincorporation.js` (simular y grabar una versión nueva de la cuenta) |
+| Baja automática por mora | `/api/tareas/bajas-automaticas` (tarea diaria, con clave) y `/api/admin/atencion/mora/{bajas-automaticas,feriados,pausas}` | `lib/automatic-withdrawals.js` (encendido, feriados, pausas y corrida) y `lib/student-planned-withdrawals.js` (a quién le corresponde) |
 | Comercial estudiantil | `/api/admin/comercial` | `lib/student-commercial.js` y `lib/group-contract.js` |
 | Contratos y salidas | `/api/admin/atencion/contratos/` y `/api/admin/academico/` | `lib/group-contract.js`, `lib/academic.js` y documentos |
 | Finanzas | `/api/admin/finanzas/` y `/api/admin/pagos` | `lib/student-accounts.js`, `lib/student-delinquency.js` y `lib/payments-ledger.js` |
