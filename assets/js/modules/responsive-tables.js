@@ -10,7 +10,7 @@
     ['.admin-account-table', 720],
     ['.admin-users-table', 680],
     ['.portal-private-table-wrap table', 660],
-    ['.at-extras-list table', 600]
+    ['.at-extras-list table', 860]
   ];
   const EXCLUIDAS = '.admin-fichas-table';
   const vistas = new WeakSet();

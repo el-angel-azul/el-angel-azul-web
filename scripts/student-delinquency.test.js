@@ -12,7 +12,7 @@ const attention = require('../lib/attention');
 const portal = require('../lib/passenger-portal');
 const {crearPoolLocal} = require('./helpers/pglite-pool');
 
-test('la mora espera diez días hábiles, conserva la inscripción y requiere rehabilitación de Caja',async()=>{
+test('la mora suspende desde el 16, conserva la inscripción y requiere rehabilitación de Caja',async()=>{
   const pool = process.env.EAA_TEST_POSTGRES_LOCAL==='1'
     ? await require('./helpers/postgres-local').crearPostgresLocal() : await crearPoolLocal();
   db.__test.setPool(pool);
@@ -50,7 +50,8 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
         pasajero:{id:account.pasajero_id,contrato_id:contract.id,estado:'activo'},cuenta:account,
         cuotas:preloaded.quotasByAccount.get(account.id)||[],pagado:preloaded.paidByAccount.get(account.id)||'0'
       }});
-      assert.deepEqual(loaded,await accounts.summary(account.pasajero_id,'2024-06-19'));
+      // En un lote no se consulta el total de recargos cobrados.
+      assert.deepEqual(loaded,{...await accounts.summary(account.pasajero_id,'2024-06-19'),recargos_centavos:null});
     }
     const financialSnapshot=async()=> (await pool.query(`select
       (select count(*)::int from cuotas_pasajeros) as cuotas,
@@ -58,51 +59,27 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       (select count(*)::int from imputaciones_pagos) as imputaciones,
       (select count(*)::int from eventos_administrativos) as eventos`)).rows[0];
     const beforeSimulation=await financialSnapshot();
-    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-17'),{
+    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-15'),{
       cuotas_con_recargo:0,principal_centavos:'20000',recargo_centavos:'0',pendiente_proyectado_centavos:'20000'
     });
-    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-18'),{
+    assert.deepEqual(await accounts.simulateGroupSecondDue(contract.id,'2024-06-16'),{
       cuotas_con_recargo:2,principal_centavos:'20000',recargo_centavos:'4000',pendiente_proyectado_centavos:'24000'
     });
     await assert.rejects(accounts.simulateGroupSecondDue(contract.id,'2024-02-30'),error=>error.statusCode===400);
     await assert.rejects(accounts.simulateGroupSecondDue(randomUUID(),'2024-06-18'),error=>error.statusCode===404);
     assert.deepEqual(await financialSnapshot(),beforeSimulation);
-    assert.deepEqual((await accounts.summary(pax[0],'2024-06-19')).mora,{
-      estado:'sin_regla',vencido_centavos:'10000',proxima_suspension:null
-    });
     assert.equal((await attention.overview()).cuentas_con_vencidas,2);
     await pool.query("update pasajeros set estado='pendiente' where id=$1",[pax[1]]);
     assert.equal((await attention.overview()).cuentas_con_vencidas,1);
     await pool.query("update pasajeros set estado='activo' where id=$1",[pax[1]]);
-    const withoutCalendar=await delinquency.calendarOverview(contract.id);
-    assert.equal(withoutCalendar.vencido_mas_antiguo_sin_cobertura,'2024-06-03');
-    assert.equal(withoutCalendar.proximo_vencimiento_sin_cobertura,null);
-    const beforePolicy=(await inspectDeparture()).find(row=>row.id===pax[0]);
-    assert.equal(beforePolicy.control,'requiere_revision');
-    assert.equal(beforePolicy.estado_financiero,'sin_regla');
-    assert.ok(beforePolicy.motivos_control.includes('sin_regla_mora'));
-    assert.equal(beforePolicy.motivos_control.includes('caja'),false);
-    const settings={vigenteDesde:'2024-06-01',calendarioHasta:'2024-12-31',diasHabiles:10,feriados:['2024-06-10']};
-    process.env.EAA_MORA_HISTORIAL_AUTOMATICO='true';
-    try {
-      await delinquency.configure(contract.id,settings,'admin');
-    } finally {
-      delete process.env.EAA_MORA_HISTORIAL_AUTOMATICO;
-    }
-    const {rows:calendarHistory}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id',[pax[0]]);
-    assert.deepEqual(calendarHistory.map(row=>row.estado),['sin_regla','suspendido']);
-    await pool.query('delete from historial_estados_mora');
-
-    assert.equal((await delinquency.calendarOverview(contract.id)).vencido_mas_antiguo_sin_cobertura,null);
-    await assert.rejects(delinquency.configure(contract.id,settings,'admin'),e=>e.statusCode===409);
-    const warning=(await accounts.summary(pax[0],'2024-06-18')).mora;
+    const warning=(await accounts.summary(pax[0],'2024-06-15')).mora;
     assert.equal(warning.estado,'cuotas_vencidas');
-    assert.equal(warning.proxima_suspension,'2024-06-19');
+    assert.equal(warning.proxima_suspension,'2024-06-16');
     const upcoming=new URLSearchParams({contrato:contract.id,estado:'proxima'});
-    const beforeSuspension=await attention.delinquencyQueue(upcoming,{today:'2024-06-18'});
-    assert.equal(beforeSuspension.rows.find(row=>row.id===pax[0]).proxima_suspension,'2024-06-19');
-    assert.equal((await attention.delinquencyQueue(upcoming,{today:'2024-06-19'})).rows.some(row=>row.id===pax[0]),false);
-    const suspended=await accounts.summary(pax[0],'2024-06-19');
+    const beforeSuspension=await attention.delinquencyQueue(upcoming,{today:'2024-06-15'});
+    assert.equal(beforeSuspension.rows.find(row=>row.id===pax[0]).proxima_suspension,'2024-06-16');
+    assert.equal((await attention.delinquencyQueue(upcoming,{today:'2024-06-16'})).rows.some(row=>row.id===pax[0]),false);
+    const suspended=await accounts.summary(pax[0],'2024-06-16');
     assert.equal(suspended.mora.estado,'suspendido');
     assert.equal(suspended.cuenta.total_centavos,'10000');
     assert.equal(suspended.saldo_centavos,'10000');
@@ -128,23 +105,19 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.ok(benefitsSummary.fueraDePlan.every(row=>row.estado==='suspendido'));
     assert.equal(benefitQuotaReads.length,1);
     assert.equal(benefitQuotaReads[0].length,2);
-    assert.equal(ruleReads,1);
-    ruleReads=0;
     const controls=await inspectDeparture();
     assert.equal(controls.length,2);
     assert.equal(controls.find(row=>row.id===pax[0]).control,'bloqueado');
-    assert.equal(ruleReads,1);
-    ruleReads=0;
     const queueForContract=await attention.delinquencyQueue(new URLSearchParams({contrato:contract.id}));
     db.__test.setPool(pool);
     assert.deepEqual(new Set(queueForContract.rows.map(row=>row.id)),new Set(pax));
-    assert.equal(ruleReads,1);
+    assert.equal(ruleReads,0,'la suspensión no depende de las reglas por contrato');
     await attention.addNote('pasajeros',pax[0],{id:randomUUID(),texto:'Seguimiento presencial ficticio'},'admin');
     const queue=async (query='')=>(await attention.delinquencyQueue(new URLSearchParams({q:query}))).rows;
     const listed=(await queue('99000100'))[0];
     assert.equal(listed.id,pax[0]);
     assert.equal(listed.estado_mora,'suspendido');
-    assert.equal(listed.ultimo_incumplimiento,'2024-06-19');
+    assert.equal(listed.ultimo_incumplimiento,'2024-06-16');
     assert.equal(listed.vencido_centavos,'10000');
     assert.ok(listed.ultimo_seguimiento);
     assert.equal(Object.hasOwn(listed,'documento'),false);
@@ -157,7 +130,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal((await row('select estado from pasajeros where id=$1',[pax[0]])).estado,'activo');
 
     const pay = async (id,date,amount='100')=>{
-      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:amount,medio:'efectivo',concepto:'Cobro ficticio'},'admin');
+      const {pago} = await ledger.create({id:randomUUID(),pasajeroId:id,fecha:date,monto:amount,medio:'transferencia',concepto:'Cobro ficticio'},'admin');
       return pago;
     };
     const allocate = async (id,payment,amount='100')=>{
@@ -169,9 +142,10 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const partlyPaid=await accounts.summary(pax[0],'2024-06-20');
     assert.equal(partlyPaid.cuotas[0].segundo_importe_centavos,'12000');
     assert.equal(partlyPaid.mora.estado,'suspendido');
-    assert.equal(partlyPaid.mora.vencido_centavos,'6000');
+    assert.equal(partlyPaid.mora.vencido_centavos,'8000','los primeros $20 cubren el recargo');
     await assert.rejects(accounts.rehabilitate(pax[0],{motivo:'Pagó parcialmente en Caja'},'admin'),e=>e.statusCode===409);
-    await allocate(pax[0],await pay(pax[0],'2024-06-20','60'),'60');
+    const rest = await pay(pax[0],'2024-06-20','80');
+    await allocate(pax[0],rest,'80');
     const pendingRelease=await accounts.summary(pax[0]);
     assert.equal(pendingRelease.mora.estado,'pendiente_rehabilitacion');
     assert.equal(pendingRelease.cuenta.id,suspended.cuenta.id);
@@ -194,25 +168,25 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.deepEqual(await queue('99000100'),[]);
     assert.equal((await portal.account(identity,pax[0])).mora.estado,'al_dia');
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'sin_bloqueo_registrado');
-    await ledger.annul(late.id,{motivo:'Corrección ficticia',version:late._version},'admin');
+    await ledger.annul(rest.id,{motivo:'Corrección ficticia',version:rest._version},'admin');
     const afterReversal=await accounts.summary(pax[0]);
     assert.equal(afterReversal.mora.estado,'suspendido');
     assert.equal(afterReversal.cuenta.id,suspended.cuenta.id);
     assert.equal(afterReversal.cuenta.total_centavos,'10000');
-    assert.equal(afterReversal.saldo_centavos,'4000');
+    assert.equal(afterReversal.saldo_centavos,'8000');
     assert.deepEqual(await passengerAssignment(),assignment);
     assert.equal((await inspectDeparture()).find(row=>row.id===pax[0]).control,'bloqueado');
-    await allocate(pax[0],await pay(pax[0],'2024-06-24','40'),'40');
+    await allocate(pax[0],await pay(pax[0],'2024-06-24','80'),'80');
     assert.equal((await accounts.summary(pax[0])).mora.estado,'pendiente_rehabilitacion');
     await accounts.rehabilitate(pax[0],{motivo:'Nueva acreditación comprobada'},'admin');
 
     const records=(await attention.passenger(pax[0])).rehabilitaciones;
     assert.deepEqual(records.map(({actor,motivo,hasta_incumplimiento})=>({actor,motivo,hasta_incumplimiento})),[
-      {actor:'admin',motivo:'Nueva acreditación comprobada',hasta_incumplimiento:'2024-06-19'},
-      {actor:'admin',motivo:'Cuotas vencidas verificadas',hasta_incumplimiento:'2024-06-19'}
+      {actor:'admin',motivo:'Nueva acreditación comprobada',hasta_incumplimiento:'2024-06-16'},
+      {actor:'admin',motivo:'Cuotas vencidas verificadas',hasta_incumplimiento:'2024-06-16'}
     ]);
     assert.deepEqual((await attention.passenger(pax[1])).rehabilitaciones,[]);
-    await allocate(pax[1],await pay(pax[1],'2024-06-18'));
+    await allocate(pax[1],await pay(pax[1],'2024-06-15'));
     assert.equal((await accounts.summary(pax[1])).mora.estado,'al_dia');
     // CR-2: cobros fechados en 2024 e imputados hoy cambiaron suspensiones ya ocurridas; quedan en el historial
     // aunque la observación automática esté apagada. La de pax[1] se levantó sin rehabilitación.
@@ -235,41 +209,6 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     assert.equal(report.salidas[0].activos,2);
     assert.equal(report.salidas[0].pendientes,2);
 
-    const accountScope={contrato_id:contract.id};
-    const pastQuota={id:randomUUID(),vencimiento:'2024-06-03',monto_centavos:'10000',
-      credito_arrastrado_centavos:'10000',pendiente_centavos:'0'};
-    assert.equal((await delinquency.status(pool,{id:randomUUID(),estado:'activo'},accountScope,[pastQuota],'2024-06-19')).estado,'al_dia');
-    const uncovered={...pastQuota,vencimiento:'2024-05-15',pendiente_centavos:'10000',credito_arrastrado_centavos:'0'};
-    assert.equal((await delinquency.status(pool,{id:randomUUID(),estado:'activo'},accountScope,[uncovered],'2024-06-19')).estado,'sin_regla');
-
-    const yearEnd={...uncovered,vencimiento:'2024-12-30'};
-    const active={id:randomUUID(),estado:'activo'};
-    assert.equal((await delinquency.status(pool,active,accountScope,[yearEnd],'2025-01-15')).estado,'calendario_incompleto');
-    await delinquency.configure(contract.id,{
-      vigenteDesde:'2025-01-01',calendarioHasta:'2025-12-31',diasHabiles:30,feriados:['2025-01-01']
-    },'admin');
-    const continued=await delinquency.status(pool,active,accountScope,[yearEnd],'2025-01-15');
-    assert.equal(continued.estado,'suspendido');
-    assert.equal(continued.ultimo_incumplimiento,'2025-01-15');
-
-    const longWeekend={
-      vigente_desde:'2024-06-01',calendario_hasta:'2024-06-30',dias_habiles:10,
-      feriados:['2024-06-20','2024-06-21']
-    };
-    const julyCalendar={
-      vigente_desde:'2024-07-01',calendario_hasta:'2024-12-31',dias_habiles:30,feriados:[]
-    };
-    const graceQuota={...uncovered,vencimiento:'2024-06-19'};
-    const holidaysByContract=new Map([[contract.id,[julyCalendar,longWeekend]]]);
-    const statusOn=day=>delinquency.status(pool,active,accountScope,[graceQuota],day,holidaysByContract);
-    const lastBusinessDay=await statusOn('2024-07-05');
-    assert.equal(lastBusinessDay.estado,'cuotas_vencidas');
-    assert.equal(lastBusinessDay.proxima_suspension,'2024-07-06');
-    const firstSuspendedDay=await statusOn('2024-07-06');
-    assert.equal(firstSuspendedDay.estado,'suspendido');
-    assert.equal(firstSuspendedDay.ultimo_incumplimiento,'2024-07-06');
-
-    assert.equal(delinquency.startsSuspension('2024-06-03',{dias_habiles:10,calendario_hasta:'2024-06-10',feriados:[]}),null);
     const beforeJob=await accounts.summary(pax[0]);
     const postgres=process.env.EAA_TEST_POSTGRES_LOCAL==='1';
     if(postgres) {
@@ -308,7 +247,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
     const {rows:observed}=await pool.query('select estado from historial_estados_mora where pasajero_id=$1 order by id',[pax[0]]);
     assert.deepEqual(observed.map(row=>row.estado),[beforeJob.mora.estado,beforeJob.mora.estado,'no_activo']);
 
-    // Los cobros después del vencimiento y dentro de la gracia siguen siendo
+    // Los cobros después del vencimiento y hasta el 15 siguen siendo
     // candidatos de la consulta, pero no deben ocupar filas de la bandeja.
     const overdueIds=[];
     for(let index=0;index<23;index++) {
@@ -326,7 +265,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       const client=await pool.connect();
       return {...client,query(sql,params){
         if(sql.includes('where q.cuenta_id=any')) batches.push(params[0].length);
-        if(sql.includes('join pagos_manuales pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
+        if(sql.includes('join pagos_viaje pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
         return client.query(sql,params);
       }};
     }});
@@ -350,11 +289,4 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
   } finally {
     await pool.close();
   }
-});
-
-test('una cuota conserva su plazo al continuar en el calendario siguiente',()=>{
-  const original={vigente_desde:'2024-06-01',dias_habiles:3,calendario_hasta:'2024-06-30',feriados:[]};
-  const next={vigente_desde:'2024-07-01',dias_habiles:10,calendario_hasta:'2024-12-31',feriados:['2024-07-01']};
-  assert.equal(delinquency.startsSuspension('2024-06-27',original,[next,original]),'2024-07-04');
-  assert.equal(delinquency.startsSuspension('2024-06-27',original,[{...next,vigente_desde:'2024-07-02'},original]),null);
 });

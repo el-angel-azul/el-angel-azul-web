@@ -135,7 +135,7 @@ test('cobros actualizan saldo; imputación manual es idempotente y no acepta otr
  const simulation='/api/admin/finanzas/pasajeros/pax-cuenta/simular-segundo-vencimiento';
  assert.equal((await request(simulation+'?fecha=2027-01-20',null,null)).status,401);
  assert.equal((await request(simulation+'?fecha=2027-02-30')).status,400);
- for(const [date,extra,total] of [['2027-01-19','0','4000'],['2027-01-20','750','4750']]){
+ for(const [date,extra,total] of [['2027-01-15','0','4000'],['2027-01-16','750','4750'],['2027-01-20','750','4750']]){
   const response=await request(simulation+'?fecha='+date);
   assert.equal(response.status,200);
   assert.deepEqual((await response.json()).cuotas,[{
