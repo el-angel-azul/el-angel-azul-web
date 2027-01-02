@@ -100,10 +100,10 @@ async function seed(context){
   const financing=client.locator('[data-portal-account]');
   await financing.getByText('Dos cuotas de prueba',{exact:true}).waitFor();
   await financing.getByText(/100,01/).waitFor();
-  await financing.getByText(/El segundo importe es informativo/).waitFor();
+  await financing.getByText(/Desde el 16 el recargo pasa a formar parte del precio/).waitFor();
   assert.match(await financing.locator('[data-portal-balance]').innerText(),/87,67/);
   const installments=financing.getByRole('region',{name:'Cuotas y vencimientos'});
-  await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/65,00/).waitFor();
+  await installments.getByRole('row').filter({hasText:'Primera cuota'}).getByText(/Incluye.*25,00 de recargo/).waitFor();
   await installments.getByRole('row').filter({hasText:'Segunda cuota'}).getByText(/60,01/).first().waitFor();
   const section=client.locator('[data-portal-requests]');
   await section.getByText('En revisión',{exact:false}).waitFor();
@@ -189,22 +189,21 @@ async function seed(context){
   }
   await notice.getByRole('heading',{name:'Viaje suspendido por mora'}).waitFor();
   await compareMora('suspendido','4000');
-  assert.match(await notice.innerText(),/40,00/);
-  assert.doesNotMatch(await notice.innerText(),/65,00/);
-  assert.match(await notice.innerText(),/solo las cuotas vencidas, sin recargo/);
+  assert.match(await notice.innerText(),/Saldo de cuotas vencidas: \$\s65,00, incluye \$\s25,00 de recargo/);
+  assert.match(await notice.innerText(),/pagá las cuotas vencidas y pedí/);
   await notice.getByRole('button',{name:'Ver cuotas y pagos'}).click();
   assert.equal(await client.evaluate(()=>document.activeElement.textContent),'Plan de pago');
 
   const {pago}=await ledger.create({
-   id:randomUUID(),pasajeroId:pax[0],fecha:delinquency.todayInCordoba(),monto:'40',
-   medio:'efectivo',concepto:'Cuota vencida ficticia'
+   id:randomUUID(),pasajeroId:pax[0],fecha:delinquency.todayInCordoba(),monto:'65',
+   medio:'efectivo',concepto:'Cuota vencida ficticia con recargo'
   },'admin');
   const account=await accounts.summary(pax[0]);
-  await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'40'},'admin');
+  await accounts.allocate({id:randomUUID(),pagoId:pago.id,cuotaId:account.cuotas[0].id,monto:'65'},'admin');
   await client.reload();
   await notice.getByRole('heading',{name:'Falta la rehabilitación del viaje'}).waitFor();
   const paidInstallment=client.getByRole('row').filter({hasText:'Primera cuota'});
-  await paidInstallment.getByText(/Aplicado a la cuota:.*40,00/).waitFor();
+  await paidInstallment.getByText(/Aplicado a la cuota:.*65,00/).waitFor();
   await paidInstallment.getByText('Pagada',{exact:true}).waitFor();
   await compareMora('pendiente_rehabilitacion','0');
   await accounts.rehabilitate(pax[0],{motivo:'Cuota vencida ficticia acreditada'},'admin');

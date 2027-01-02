@@ -165,7 +165,7 @@ test('reincorporar al precio vigente conserva cuotas y cobros, deja auditoría y
 
     const receipt=await ledger.receipt(payment.id);
     await assert.rejects(ledger.annul(payment.id,{version:receipt._version,motivo:'Corrección ficticia'},'admin'),/reincorporación/);
-    const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:'2027-08-01',medio:'efectivo',monto:'50',concepto:'Cobro posterior ficticio'},'admin');
+    const newPayment=await ledger.create({id:randomUUID(),pasajeroId:id,fecha:after.cuotas[1].vencimiento.slice(0,8)+'10',medio:'efectivo',monto:'50',concepto:'Cobro posterior ficticio'},'admin');
     await assert.rejects(accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:oldQuotas[0].id,monto:'50'},'admin'),/cuota vigente/);
     assert.equal((await accounts.allocate({id:randomUUID(),pagoId:newPayment.pago.id,cuotaId:after.cuotas[1].id,monto:'50'},'admin')).creada,true);
 

@@ -350,6 +350,11 @@ function incomeByUnit(rows,title='Ingresos por unidad') {
   </details>`;
 }
 
+function surchargeList(rows,title='Recargos incluidos en los ingresos') {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  return `<p data-cash-surcharges><strong>${escape(title)}</strong> · ${rows.map(row=>`${escape(means[row.medio] || row.medio)}: ARS ${amount(row.centavos)}`).join(' · ')}</p>`;
+}
+
 function reopenings(rows,initial) {
   return (Array.isArray(rows) ? rows : []).map(row=>`<details data-cash-reopening>
     <summary>Reabierta el ${escape(date(row.creada_en))} por ${escape(row.actor)} · ${escape(row.motivo)}</summary>
@@ -371,6 +376,7 @@ function closedSession(session,index) {
     ${arqueo.observacion?`<p><strong>Observación del cierre</strong> · ${escape(arqueo.observacion)}</p>`:''}
     ${reopenings(session.reaperturas,session.inicial)}
     <h4>Ingresos</h4>${!Array.isArray(arqueo.ingresos) ? '<p>Sin registro de ingresos.</p>' : `<ul>${income.join('') || '<li>Sin ingresos</li>'}</ul>`}
+    ${surchargeList(arqueo.recargos)}
     ${incomeByUnit(arqueo.ingresosPorUnidad)}
     <h4>Egresos</h4>${!Array.isArray(arqueo.egresos) ? '<p>Sin registro de egresos.</p>' : expenseList(arqueo.egresos)}
     <h4>Devoluciones</h4>${!Array.isArray(arqueo.devoluciones) ? '<p>Sin registro de devoluciones.</p>' : refundList(arqueo.devoluciones)}
@@ -411,10 +417,11 @@ function exportShift(session) {
     session.id,date(session.abierta_en),date(session.cerrada_en),csvCurrency(code),
     csvMoney(inicial?.[code]||0),recordedCsv(arqueo.esperado?.[code]),
     recordedCsv(arqueo.contado?.[code]),recordedCsv(arqueo.diferencia?.[code]),
-    csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion)
+    csvText(session.abierta_por),csvText(session.cerrada_por),csvText(arqueo.observacion),
+    Array.isArray(arqueo.recargos)?csvMoney(code==='ARS'?arqueo.recargos.reduce((sum,row)=>sum+BigInt(row.centavos),0n):0n):''
   ]);
   downloadCsv('arqueo-caja-'+session.id+'.csv',[
-    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre'],
+    ['Turno','Apertura del turno','Cierre del turno','Moneda','Efectivo inicial','Esperado','Contado','Diferencia','Abierta por','Cerrada por','Observación del cierre','Recargos incluidos en los ingresos'],
     ...rows
   ]);
 }
@@ -502,6 +509,7 @@ export async function mountCashRegister(root, onSession, { panel, transferQuery 
           ${cashCountTable(actual.inicial, actual.esperado)}
           <h3>Ingresos registrados</h3>
           ${actual.ingresos.length ? `<ul>${actual.ingresos.map(row=>`<li>${escape(means[row.medio] || row.medio)} · ${escape(row.moneda)} ${amount(row.centavos)}</li>`).join('')}</ul>` : '<p>Todavía no hay ingresos vinculados.</p>'}
+          ${surchargeList(actual.recargos)}
           ${incomeByUnit(actual.ingresosPorUnidad)}
           <h3>Egresos de efectivo</h3>
           ${expenseList(actual.egresos)}
