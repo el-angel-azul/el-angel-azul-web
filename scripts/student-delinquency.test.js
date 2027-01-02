@@ -326,7 +326,7 @@ test('la mora espera diez días hábiles, conserva la inscripción y requiere re
       const client=await pool.connect();
       return {...client,query(sql,params){
         if(sql.includes('where q.cuenta_id=any')) batches.push(params[0].length);
-        if(sql.includes('join pagos_manuales pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
+        if(sql.includes('join pagos_viaje pm')&&sql.includes('group by ca.id')) paymentBatches.push(params[0].length);
         return client.query(sql,params);
       }};
     }});
