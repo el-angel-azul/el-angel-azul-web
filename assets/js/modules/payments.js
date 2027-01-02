@@ -21,7 +21,7 @@
   const accountError='No se pudo consultar la cuenta';
   function paymentData(passenger = {}) {
     const cobros=Array.isArray(passenger.cobros)?passenger.cobros:[];
-    const confirmados=cobros.filter(p=>p.estado==='confirmado');
+    const confirmados=cobros.filter(p=>p.estado==='confirmado'&&!p.opcional_pasajero_id);
     const centavos=confirmados.reduce((sum,p)=>sum+Number(p.monto_centavos||0),0);
     const account=passenger.cuenta;
     // Solo una baja ejecutada (la cuenta la informa) muestra «Dado de baja»; el texto de una planilla no alcanza.

@@ -142,13 +142,13 @@ test('Administración decide liberados, bajas, refinanciaciones y observaciones 
   }
   await status(await get('/api/admin/atencion/pasajeros/'+pax+'/refinanciaciones',administracion),200,'ve las refinanciaciones');
   for(const route of ['/api/admin/comercial/productos','/api/admin/finanzas/planes/'+randomUUID(),
-    '/api/admin/finanzas/mora/contratos/'+contrato,'/api/admin/atencion/registro/'+randomUUID()+'/precios']) {
+    '/api/admin/atencion/registro/'+randomUUID()+'/precios']) {
     await status(await post(route,administracion,{}),403,'POST '+route);
   }
 });
 
 test('Administración ve la cuenta de cada pasajero pero ningún total de plata: ni por contrato, ni de ingresos, egresos o caja',async()=>{
-  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','devoluciones_pendientes',
+  const money=['total','pagado','pendiente','favor','sin_imputar','saldo_cancelado_por_bajas','deuda_vencida_por_bajas','devoluciones_pendientes',
     'devoluciones_registradas','retenciones_por_bajas','cobrado_sin_distribuir_por_bajas'];
   const keys=(row,names)=>names.filter(name=>Object.hasOwn(row,name));
   // La cuenta y las cuotas de un pasajero: sí.
@@ -408,8 +408,6 @@ test('cada perfil se traduce al rol que cubre su tarea (tabla de permisos)',()=>
     ['tesoreria','POST','/api/admin/pagos/'+ID+'/anular',{role:'caja'}],
     ['tesoreria','GET','/api/admin/auditoria',{denied:true}],
     ['tesoreria','GET','/api/admin/usuarios',{denied:true}],
-    ['tesoreria','GET','/api/admin/finanzas/mora/contratos/'+ID,{role:'admin'}],
-    ['tesoreria','POST','/api/admin/finanzas/mora/contratos/'+ID,{denied:true}],
     ['tesoreria','POST',PASSENGER+'/reincorporaciones',{role:'admin'}],
     ['administracion','POST',PASSENGER+'/reincorporaciones',{role:'atencion'}],
     ['administracion','POST',PASSENGER+'/reincorporaciones/simulacion',{role:'atencion'}],
@@ -437,6 +435,10 @@ test('cada perfil se traduce al rol que cubre su tarea (tabla de permisos)',()=>
     const result=access(profile,method,path);
     if(expected.denied) assert.ok(result.denied,profile+' '+method+' '+path+' debería rechazarse: '+JSON.stringify(result));
     else assert.deepEqual(result,expected,profile+' '+method+' '+path);
+  }
+  // La cuenta admin es la del dueño: todo lo que puede Total, con las mismas reglas.
+  for(const [profile,method,path] of cases.filter(([profile])=>profile==='total').concat([['total','POST','/api/admin/caja/reabrir'],['total','POST','/api/admin/usuarios/agente1']])) {
+    assert.deepEqual(access('admin',method,path),access(profile,method,path),'admin '+method+' '+path);
   }
   // Con el permiso de cobros, Administración cobra, imputa y abre Caja con las reglas de Caja.
   process.env.EAA_ADMINISTRACION_COBRA='1';

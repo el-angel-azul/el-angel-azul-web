@@ -8,6 +8,8 @@ async function crearPoolLocal({copia,hasta=Infinity} = {}) {
   const pg = new PGlite(copia ? {loadDataDir:copia} : {});
   const migrate=copia?undefined:prepararMigraciones(pg);
   if (migrate) await migrate(hasta);
+  // Las pruebas usan cuotas y cobros de años anteriores: la suspensión desde el 16 rige para todos.
+  if (migrate && hasta===Infinity) await pg.query("update valor_recargo set suspension_desde='2000-01-01'");
   const cliente = { query: (text, values) => pg.query(text, values), release() {} };
   // PGlite tiene una sola sesión SQL: emular el préstamo exclusivo de una
   // conexión de pg evita entremezclar BEGIN de dos pedidos HTTP simultáneos.

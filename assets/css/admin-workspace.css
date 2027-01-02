@@ -1036,6 +1036,23 @@ body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-users-table {
 body[data-app-entry="admin"] [data-admin-settings-accounts] .admin-users-form {
   margin-top: 24px;
 }
+body[data-app-entry="admin"] [data-system-users] > :is(.admin-pasajeros-table-wrap, .admin-pasajeros-form-warning, details) {
+  margin-top: 16px;
+}
+body[data-app-entry="admin"] [data-users-disabled] > .admin-pasajeros-table-wrap {
+  margin-top: 8px;
+}
+body[data-app-entry="admin"] .admin-users-form fieldset > :is(.admin-users-profiles, .admin-pasajeros-form-actions) {
+  grid-column: 1 / -1;
+}
+body[data-app-entry="admin"] .admin-users-profiles {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
 body[data-app-entry="admin"] [data-audit] .at-search {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));

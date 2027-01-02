@@ -161,7 +161,7 @@ test("login, sesión, ruta privada y logout funcionan con mismo origen", async (
   });
   assert.equal(login.status, 200);
   assert.equal(login.json?.authenticated, true);
-  assert.equal(login.json?.role, "admin");
+  assert.equal(login.json?.role, "total"); // La cuenta admin es Total.
 
   const cookie = String(login.headers["set-cookie"]?.[0] || "").split(";")[0];
   assert.ok(cookie.startsWith("eaa_admin_session="));
