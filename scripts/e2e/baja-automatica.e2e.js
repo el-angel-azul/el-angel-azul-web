@@ -77,6 +77,7 @@ async function run() {
     const configurar=page.locator('[data-automatic-withdrawals]'),abrir=()=>configurar.getByText('Configurar la baja automática',{exact:true}).click();
     await abrir();
     const encender=configurar.locator('[data-automatic-switch=true]');
+    await encender.getByText('Cargá las transferencias antes de la hora de la tarea diaria.').waitFor();
     await encender.getByRole('checkbox',{name:'Revisé la lista y confirmo 1 baja.'}).check();
     await foto('apagada');
     await encender.getByRole('button',{name:'Encender con 1 baja'}).click();

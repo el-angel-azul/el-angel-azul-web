@@ -75,7 +75,7 @@
         if (attentionResources) return attentionResources;
         attentionResources = Promise.all([
           ["link", "assets/css/attention.css?v=20261223-opcionales"],
-          ["script", "assets/js/modules/attention.js?v=20270101-baja-automatica"]
+          ["script", "assets/js/modules/attention.js?v=20270102-baja-respuestas"]
         ].map(([tag, url]) => new Promise((resolve, reject) => {
           const node = document.createElement(tag);
           node.dataset.attentionResource = "true";

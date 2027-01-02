@@ -27,6 +27,8 @@ integración. Los detalles de la reconciliación están en el
 - **Fecha única:** `startsOnSql`, en `lib/installment-surcharge.js`. La usan
   recargo, suspensión, lista y baja.
 - **Liberados:** lo que venció mientras estaba de baja ya no cuenta como atraso.
+  La cuota del mes de una inscripción o vuelta posterior al 15 cuenta desde el 16
+  del mes siguiente (`benefitDueSql`, sobre la fecha única).
 - **Falta:** OK del dueño, aplicar la 0094, cargar los feriados y programar la
   tarea en el hosting.
 - **Prueba:** `scripts/baja-automatica.test.js`, `scripts/e2e/baja-automatica.e2e.js`.

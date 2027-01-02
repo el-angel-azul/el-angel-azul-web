@@ -235,6 +235,19 @@ test('vale la fecha de la transferencia aunque se cargue tarde, y un pago parcia
  assert.deepEqual([await estado(enFecha),await estado(parcial),await estado(impago)],['activo','activo','baja']);
 });
 
+test('con una cuota paga en parte y otra impaga entera, la baja es por la impaga entera',async()=>{
+ const pax=await pasajero(await contrato(['2026-07-10','2026-08-10','2031-03-10']));
+ await pagar(pax,'40',{transferida:'2026-07-10'});
+ // Julio, paga en parte, llega a su fecha el 24/08 y la decide una persona. Agosto, entera, llega el 22/09.
+ await encender('2026-08-24');
+ assert.equal((await fila(pax,'2026-08-24')).situacion,'revisar');
+ assert.equal((await correr('2026-08-24')).dadas,0);
+ assert.equal((await correr('2026-09-21')).dadas,0);
+ assert.deepEqual([(await correr('2026-09-22')).dadas,await estado(pax)],[1,'baja']);
+ assert.equal((await one(`select q.numero from bajas_automaticas b join solicitudes_baja s on s.id=b.solicitud_id join cuotas_pasajeros q on q.id=b.cuota_id
+  where s.pasajero_id=$1`,[pax])).numero,2);
+});
+
 test('no corre dos veces: repetir la tarea o lanzarla a la vez da una sola baja por cuenta y cuota',async()=>{
  const todos=[await moroso(),await moroso(),await moroso()],today='2026-08-24',antes=await bajas();
  await encender(today);
@@ -408,7 +421,7 @@ test('liberados: a quien volvió le cuentan los atrasos de antes de la baja y de
  const contract=await contrato(['2026-03-10','2026-05-10','2031-03-10']);
  await benefits.configure(contract.id,{revision:0,cadaPasajeros:1,diasControl:30,porcentajeGrupal:0,pagoTotal:false,puntualidad:false,sinAtrasos:true,referencia:'Regla ficticia'},'admin');
  // Baja el 20/04 y vuelta el 20/06: la cuota de mayo venció mientras estaba de baja.
- const volvio=async({pagoMarzo,cuotaNueva})=>{
+ const volvio=async({pagoMarzo,cuotaNueva,pagoNueva})=>{
   const pax=await pasajero(contract),old=await one('select * from cuentas_pasajeros where pasajero_id=$1',[pax]),baja=randomUUID(),vuelta=randomUUID();
   await pagar(pax,'100',{transferida:pagoMarzo});
   const cuota=await one('select id from cuotas_pasajeros where cuenta_id=$1 and numero=2',[old.id]);
@@ -423,11 +436,33 @@ test('liberados: a quien volvió le cuentan los atrasos de antes de la baja y de
     values($1,$2,$3,$4,'ARS',20000,$5::jsonb,$6,'admin',2,$7) returning id)
    insert into cuotas_pasajeros(cuenta_id,numero,concepto,vencimiento,monto_centavos) select id,1,'Reincorporación 1/1',$8::date,20000 from nueva`,
    [pax,old.plan_id,contract.id,old.plan_version,cronograma,old.condiciones,vuelta,cuotaNueva]));
+  if(pagoNueva) await pagar(pax,'200',{transferida:pagoNueva});
   return (await benefits.read(contract.id)).proyeccion.con_atrasos;// Acumula los casos anteriores.
  };
  assert.equal(await volvio({pagoMarzo:'2026-03-09',cuotaNueva:'2031-04-10'}),0,'lo que venció mientras estaba de baja no cuenta');
  assert.equal(await volvio({pagoMarzo:'2026-03-20',cuotaNueva:'2031-04-10'}),1,'pagó tarde antes de la baja');
  assert.equal(await volvio({pagoMarzo:'2026-03-09',cuotaNueva:'2026-08-10'}),2,'se atrasó después de volver');
+ // Volvió el 20/06: la cuota de ese mes tiene plazo hasta el 15/07.
+ assert.equal(await volvio({pagoMarzo:'2026-03-09',cuotaNueva:'2026-06-10',pagoNueva:'2026-07-15'}),2,'pagó la cuota del mes en que volvió dentro del plazo');
+ assert.equal(await volvio({pagoMarzo:'2026-03-09',cuotaNueva:'2026-06-10',pagoNueva:'2026-07-16'}),3,'el 16 del mes siguiente ya es atraso');
+});
+
+test('liberados: a quien se inscribió después del 15, la cuota de ese mes le cuenta desde el 16 del mes siguiente',async()=>{
+ const casos=[
+  ['2026-03-16','2026-04-15',0,'se inscribió el 16 y pagó el último día del plazo'],
+  ['2026-03-16','2026-04-16',1,'se inscribió el 16 y pagó un día tarde'],
+  ['2026-03-16',null,1,'se inscribió el 16 y no pagó'],
+  ['2026-03-15','2026-03-16',1,'se inscribió el 15: cuenta desde el vencimiento impreso, como siempre'],
+  ['2026-02-20','2026-03-10',0,'se inscribió el mes anterior y pagó el día del vencimiento'],
+  ['2026-02-20','2026-03-11',1,'se inscribió el mes anterior: sin cambios']
+ ];
+ for(const [alta,pago,atrasos,motivo] of casos) {
+  const contract=await contrato(['2026-03-10','2031-03-10']),pax=await pasajero(contract,{alta});
+  await benefits.configure(contract.id,{revision:0,cadaPasajeros:1,diasControl:30,porcentajeGrupal:0,pagoTotal:false,puntualidad:true,sinAtrasos:true,referencia:'Regla ficticia'},'admin');
+  if(pago) await pagar(pax,'100',{transferida:pago});
+  const {con_atrasos,elegibles}=(await benefits.read(contract.id)).proyeccion;
+  assert.deepEqual([con_atrasos,elegibles],[atrasos,1-atrasos],motivo);
+ }
 });
 
 test('la ruta de la tarea diaria rechaza todo sin una clave propia y larga',async()=>{

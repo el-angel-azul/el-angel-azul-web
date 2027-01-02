@@ -97,7 +97,11 @@ Reglas del dueño, 01/2027:
   15 del segundo mes. No cuentan sábados, domingos ni feriados. Ejemplo: cuota
   del 10/07/2026, segundo 15 el sábado 15/08, feriado el 17/08, baja el 24/08.
 - Pagar el 15 está en término. Vale el día de la transferencia, no el de carga.
-- Si pagó una parte de la cuota, la decide una persona y figura en la lista.
+- Si pagó una parte de la cuota, la decide una persona y figura en la lista. Si
+  además debe entera otra cuota que llega a la fecha, recibe la baja por esa.
+- Un pago en término cargado después de la baja no la anula: la persona se
+  reincorpora. Por eso las transferencias se cargan antes de la hora de la tarea
+  diaria, y la pantalla de encendido lo recuerda.
 - Quien ya debía dos meses al encenderla también recibe la baja.
 - Quien se inscribe o se reincorpora después del 15 tiene hasta el 16 del mes
   siguiente para la cuota de ese mes: se corren juntos recargo, suspensión,
@@ -121,7 +125,10 @@ Reglas del dueño, 01/2027:
 - Para volver paga el precio de hoy menos lo pagado: 1.900.000 menos 700.000 son
   1.200.000. La deuda vieja queda como registro.
 - Liberados: a quien volvió le cuentan los atrasos de antes de la baja y los de
-  después de volver, no los que vencieron mientras estaba de baja.
+  después de volver, no los que vencieron mientras estaba de baja. A quien se
+  inscribe o se reincorpora después del 15, la cuota de ese mes le cuenta como
+  atraso desde el 16 del mes siguiente. Para el resto cuenta desde el vencimiento
+  impreso.
 
 ### Segundo vencimiento en la auditoría de finalización
 

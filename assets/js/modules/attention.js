@@ -180,6 +180,7 @@
       ${filtered?'<p>Para encenderla o confirmar la lista, quitá primero la búsqueda y el filtro de contrato.</p>'
       :!auto.activa||count>auto.limite?`<form data-automatic-switch="true" class="at-note-form"><fieldset>
         <p>Hoy se ${count===1?'daría':'darían'} ${bajas(count)}, también a quienes ya debían dos meses. La tarea diaria las da en su próxima corrida.</p>
+        <p><strong>Cargá las transferencias antes de la hora de la tarea diaria.</strong> Si alguien pagó en término y el pago se carga después de la baja, tiene que reincorporarse.</p>
         <label>Límite por día<input type="number" name="limite" min="1" max="200" step="1" value="${auto.limite}" required></label>
         <p>Si un día hay más bajas que ese límite, no se da ninguna y se avisa acá. La única excepción es el número que confirmás ahora, que vale una semana.</p>
         ${confirm}
