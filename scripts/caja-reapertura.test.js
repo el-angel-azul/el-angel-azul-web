@@ -107,10 +107,10 @@ test('solo se reabre el último turno y el mismo día del cierre, en hora argent
   await assert.rejects(cash.reopen({sesionId:shift,motivo},'agente5'),conflict);
 });
 
-test('solo Total y Caja con administración pueden reabrir',()=>{
+test('solo Total, la cuenta admin y Caja con administración pueden reabrir',()=>{
   const path='/api/admin/caja/reabrir';
-  for(const profile of ['total','tesoreria']) assert.deepEqual(access(profile,'POST',path),{role:'caja'},profile);
-  for(const profile of ['admin','caja','agencia','administracion','atencion','atencion_turismo','vendedor','operaciones']) {
+  for(const profile of ['total','admin','tesoreria']) assert.deepEqual(access(profile,'POST',path),{role:'caja'},profile);
+  for(const profile of ['caja','agencia','administracion','atencion','atencion_turismo','vendedor','operaciones']) {
     assert.ok(access(profile,'POST',path).denied,profile);
   }
 });

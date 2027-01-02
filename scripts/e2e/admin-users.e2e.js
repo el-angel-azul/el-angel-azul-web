@@ -89,8 +89,10 @@ const {createAppServer}=require('../../server');
     console.log('ok | Un conflicto conserva el formulario y actualizar recupera la versión vigente');
 
     await page.getByRole('button',{name:'Editar cuenta admin',exact:true}).click();
-    assert.equal(await form.getByRole('checkbox',{name:'Cuenta habilitada'}).isDisabled(),false);
-    assert.equal(await form.getByRole('checkbox',{name:'Cuenta habilitada'}).isChecked(),true);
+    await accounts.locator('[data-user-row="admin"]').getByRole('cell',{name:'Total',exact:true}).waitFor();
+    assert.equal(await form.getByRole('checkbox',{name:'Cuenta habilitada'}).count(),0);
+    assert.equal(await form.getByRole('combobox',{name:'Perfil',exact:true}).count(),0);
+    await form.getByText('Esta cuenta no cambia de perfil ni se puede deshabilitar.').waitFor();
     for(const width of [1440,390,320]) {
       await page.setViewportSize({width,height:900});
       await form.getByRole('textbox',{name:'Nombre',exact:true}).focus();

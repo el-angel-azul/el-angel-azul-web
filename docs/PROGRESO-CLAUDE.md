@@ -11,8 +11,13 @@ integración. Los detalles de la reconciliación están en el
 ## Cuentas y perfiles más simple (28/12/2026)
 
 - **Rama:** `fran/cuentas-simples`, salida de `fran/integracion-ronda1`
-  (`e1963d7e`). Se mergea después del PR 144. Sin migraciones y sin cambios en
-  el servidor.
+  (`e1963d7e`). PR 152 en borrador hacia `main`; ya incluye el PR 148 y se
+  mergea después de él. No agrega migraciones.
+- **La cuenta `admin` es Total** (decisión del 01/01/2027): `panelProfile`, en
+  `lib/admin-access.js`, la traduce para todos los permisos y para el panel.
+  Ahora reabre la caja, rehabilita para viajar y ve Comercial y Actividad en el
+  menú. Como Total, para cobrar Turismo desde Caja necesita el turno abierto. No
+  se puede deshabilitar ni cambiar de perfil.
 - **Lista:** persona, usuario para entrar, perfil e ingreso («Puede entrar» o
   «Falta la clave»). Las deshabilitadas quedan plegadas al final. Dos cuentas
   habilitadas con el mismo nombre muestran un aviso. En celular, tarjetas.
@@ -23,7 +28,8 @@ integración. Los detalles de la reconciliación están en el
 - **Se fue de la pantalla:** volver un agente a la configuración del servidor.
   La API lo sigue aceptando.
 - **Prueba:** `admin-users`, `admin-profiles`, `admin-identities` y
-  `admin-workspace` en `scripts/e2e/`, con datos ficticios.
+  `admin-workspace` en `scripts/e2e/`, con datos ficticios. La cuenta `admin`:
+  `scripts/ronda1-permisos.test.js` y las e2e de Caja.
 
 ## Bajas previstas (26/12/2026)
 

@@ -2268,7 +2268,7 @@
         </nav>`;
         const mode = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
         const collapsed = state.collapsed?.[mode] ?? (mode === "mobile");
-        const identity = {admin:"Administrador", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones", total:"Total", tesoreria:"Caja (con administración)", administracion:"Administración"};
+        const identity = {admin:"Total", agencia:"Agencia", caja:"Caja", atencion:"Atención al Cliente", atencion_turismo:"Atención y Turismo", vendedor:"Vendedor", operaciones:"Operaciones", total:"Total", tesoreria:"Caja (con administración)", administracion:"Administración"};
         return `
           <div class="layout admin-layout admin-navigation-layout">
             <a href="#admin-content" class="admin-skip-navigation" data-admin-skip>Ir al contenido del panel</a>
@@ -3206,7 +3206,7 @@
             field("numeracion-clientes",numeracion_clientes?"Configurada":"Pendiente de configuración");
             field("numeracion-contratos",`${contratos_numerados} de ${contratos_activos}`);
           }
-          const roles={admin:"Administrador",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones",total:"Total",tesoreria:"Caja (con administración)",administracion:"Administración"};
+          const roles={admin:"Total",agencia:"Agencia",atencion:"Atención",atencion_turismo:"Atención y Turismo",caja:"Caja",vendedor:"Vendedor",operaciones:"Operaciones",total:"Total",tesoreria:"Caja (con administración)",administracion:"Administración"};
           const settingsView=currentHashParams().get("vista");
           const managesUsers=!settingsView || settingsView==="usuarios";
           if(!data.cuentas) users.textContent="No se pudieron consultar las cuentas.";
@@ -3216,16 +3216,18 @@
               <td>${escapeHtml(roles[row.perfil]||row.perfil)}</td><td>${row.origen_perfil==="panel"?"Definido en el panel":"Configuración del servidor"}</td><td>${row.habilitada?"Habilitada":"Deshabilitada"}</td></tr>`).join("")}</tbody>
           </table></div>`;
           if (data.cuentas && managesUsers) {
-            const userManagement=await import("./modules/admin-users.js?v=20261228-cuentas-simples");
+            const userManagement=await import("./modules/admin-users.js?v=20270102-admin-total");
             if(!active()) return;
             await userManagement.mount(users,{onSessionLost:()=>{if(active()){sessionLost=true;handleAdminSessionLost();}}});
             if(!active()) return;
           }
           if (settingsView === "perfiles" && adminNavigation) {
-            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20261226-suspension-16");
+            const {renderPermissionMatrix}=await import("./modules/admin-permissions.js?v=20270102-admin-total");
             if(!active()) return;
-            users.insertAdjacentHTML("beforeend",renderPermissionMatrix(roles));
-            const profileList = Object.entries(roles).map(([role, label]) => {
+            // admin es Total: no lleva columna propia.
+            const {admin:_admin,...profiles}=roles;
+            users.insertAdjacentHTML("beforeend",renderPermissionMatrix(profiles));
+            const profileList = Object.entries(profiles).map(([role, label]) => {
               const entries = adminNavigation.visibleCategories(role).map(category => category.label);
               return `<details><summary>${escapeHtml(label)}</summary><p>${escapeHtml(entries.join(", "))}</p></details>`;
             }).join("");

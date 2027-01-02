@@ -61,7 +61,7 @@ test('un administrador nominal entra a Configuración y crea oportunidades con u
 test('las otras cuatro cuentas personales tienen acceso total y se pueden retirar sin borrar su historial',async()=>{
  for(const [username,nombre] of [['elena','Elena Ojeda'],['fernando','Fernando Lacuanza'],['guille','Guille Gilbert'],['manito','Manito']]){
   await create(username,nombre,'admin');const session=await login(username);
-  assert.equal(session.response.status,200);assert.equal(session.data.role,'admin');
+  assert.equal(session.response.status,200);assert.equal(session.data.role,'total');
   assert.equal((await api('/api/admin/usuarios',undefined,session.cookie)).status,200);
   assert.equal((await save(username,{activo:false},hugo)).status,200);
   assert.equal((await login(username)).response.status,401);
@@ -104,8 +104,10 @@ test('deshabilitar conserva la identidad y evita login y nuevas asignaciones',as
  assert.equal((await account('juliana',hugo)).activo,false);
 });
 
-test('admin se retira sin borrado solo después de habilitar un reemplazo; no permite dejar el panel sin administrador',async()=>{
- assert.equal((await save('admin',{activo:false},hugo)).status,200);
+test('admin no se deshabilita aunque haya un reemplazo; si ya lo estaba, no se puede dejar el panel sin administrador',async()=>{
+ assert.equal((await save('admin',{activo:false},hugo)).status,409);
+ assert.equal((await save('admin',{nombre:'Cuenta principal ficticia'},hugo)).status,200);
+ await pool.query("update admin_usuarios set activo=false where username='admin'");
  assert.equal((await login('admin',process.env.EAA_ADMIN_PASSWORD)).response.status,401);
  assert.equal((await api('/api/admin/usuarios',undefined,hugo)).status,200);
  assert.equal((await save('hugo',{activo:false},hugo)).status,409);

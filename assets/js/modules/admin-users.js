@@ -8,6 +8,8 @@ const current={
 // Las cuentas que ya tienen uno de estos lo conservan hasta que alguien elija otro.
 const previous={admin:'Administrador',agencia:'Agencia',atencion:'Atención',atencion_turismo:'Atención y Turismo',caja:'Caja',vendedor:'Vendedor',operaciones:'Operaciones'};
 const label=profile=>current[profile]?.[0]||previous[profile]||profile;
+// La cuenta admin tiene los mismos permisos que Total.
+const profileName=account=>label(account.usuario==='admin'?'total':account.perfil);
 const isPrevious=account=>account.usuario!=='admin'&&!current[account.perfil];
 const profileField=(selected,first)=>`<label>Perfil<select name="perfil" required aria-describedby="user-profile-help">${first}
   ${Object.entries(current).map(([value,[name]])=>`<option value="${value}" ${selected===value?'selected':''}>${name}</option>`).join('')}
@@ -69,7 +71,7 @@ export async function mount(root,{onSessionLost}={}) {
         <caption class="sr-only">${caption}</caption><thead><tr><th scope="col">Persona</th><th scope="col">Usuario para entrar</th>
         <th scope="col">Perfil</th><th scope="col">Ingreso</th><th scope="col">Acciones</th></tr></thead>
         <tbody>${rows.map(account=>`<tr data-user-row="${escape(account.usuario)}"><td><strong>${escape(account.nombre)}</strong></td><td>${escape(account.usuario)}</td>
-          <td>${isPrevious(account)?'Perfil anterior: ':''}${escape(label(account.perfil))}</td>
+          <td>${isPrevious(account)?'Perfil anterior: ':''}${escape(profileName(account))}</td>
           <td>${!account.activo?'Deshabilitada':account.configurada?'<span class="admin-pasajeros-status is-ok">Puede entrar</span>':'<span class="admin-pasajeros-status is-pending">Falta la clave</span>'}</td>
           <td><button type="button" class="admin-secondary-action" data-user-edit="${escape(account.usuario)}" aria-label="Editar cuenta ${escape(account.usuario)}">Editar</button></td></tr>`).join('')}</tbody>
       </table></div>`;
@@ -99,14 +101,15 @@ export async function mount(root,{onSessionLost}={}) {
   function renderForm() {
     if(!active()) return;
     const area=root.querySelector('[data-users-form]');
+    const fixed=editing.usuario==='admin'&&editing.activo;
     area.innerHTML=`<form class="admin-pasajeros-form admin-users-form" data-user-form>
       <h3>Editar cuenta ${escape(editing.usuario)}</h3>
       ${!editing.configurada?`<p class="admin-pasajeros-form-warning" data-user-missing-key>Falta la clave. Cargala en Hostinger, en la variable <code>${escape(editing.credencial_env||'EAA_'+editing.usuario.toUpperCase()+'_PASSWORD')}</code>, y reiniciá la aplicación.</p>`:''}
       <p>Al guardar cambios se cierran las sesiones de esta cuenta.</p>
       <fieldset><label>Nombre<input name="nombre" value="${escape(editing.nombre)}" required minlength="2" maxlength="120" autocomplete="off"></label>
       ${editing.usuario!=='admin'?profileField(editing.perfil,isPrevious(editing)?`<option value="${escape(editing.perfil)}" selected>Perfil anterior: ${escape(label(editing.perfil))}</option>`:''):''}
-      <label><input name="activo" type="checkbox" ${editing.activo?'checked':''}> Cuenta habilitada</label>
-      ${editing.usuario==='admin'?'<p>Para retirar esta cuenta debe haber otra cuenta Total o Administrador habilitada con su clave configurada.</p>':''}
+      ${fixed?'<p>Perfil: <strong>Total</strong>. Esta cuenta no cambia de perfil ni se puede deshabilitar.</p>'
+        :`<label><input name="activo" type="checkbox" ${editing.activo?'checked':''}> Cuenta habilitada</label>`}
       <div class="admin-pasajeros-form-actions"><button type="submit" class="admin-pasajeros-primary-button">Guardar cuenta</button>
       <button type="button" class="admin-pasajeros-secondary-button" data-user-cancel>Cancelar</button></div></fieldset>
       <p data-user-error role="alert"></p></form>`;
@@ -120,7 +123,7 @@ export async function mount(root,{onSessionLost}={}) {
       const form=event.currentTarget;
       const fieldset=form.querySelector('fieldset');
       if(!active()||fieldset.disabled) return;
-      const data={nombre:form.elements.nombre.value,activo:form.elements.activo.checked,version:editing.version};
+      const data={nombre:form.elements.nombre.value,activo:fixed||form.elements.activo.checked,version:editing.version};
       const account=editing;
       // Sin elegir otro perfil no se manda ninguno: la cuenta conserva el suyo.
       if(form.elements.perfil && form.elements.perfil.value!==account.perfil) data.perfil=form.elements.perfil.value;

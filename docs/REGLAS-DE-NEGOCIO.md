@@ -116,9 +116,11 @@ Administración hasta que se confirme la delegación para Operaciones.
 - Caja imputa cualquier cobro confirmado, con o sin turno abierto y aunque su
   turno ya esté cerrado (decisión del 23/12/2026). Imputar no cambia el
   efectivo ni el arqueo.
-- Si la caja se cierra por error, ese mismo día (hora de Córdoba) Total o Caja
-  con administración reabren el mismo turno, con motivo obligatorio (decisión
-  del 23/12/2026). Ningún otro perfil puede, tampoco el Administrador. Sigue
+- La cuenta `admin` puede todo lo que puede Total y no se puede deshabilitar ni
+  cambiar de perfil (decisión del 01/01/2027).
+- Si la caja se cierra por error, ese mismo día (hora de Córdoba) Total, la
+  cuenta `admin` o Caja con administración reabren el mismo turno, con motivo
+  obligatorio (decisión del 23/12/2026). Ningún otro perfil puede. Sigue
   habiendo un turno por día. El cierre anterior se conserva con sus números y
   quién, cuándo y por qué se reabrió. Al cerrar de nuevo, el arqueo se calcula
   completo. Un turno anterior no se reabre si ya hubo otro después.

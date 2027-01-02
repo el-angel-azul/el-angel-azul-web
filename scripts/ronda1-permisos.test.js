@@ -199,17 +199,39 @@ test('Actividad resume cobros, fichas, pasajeros, bajas, notas y Comercial, sin 
   for(const as of PROFILES.filter(profile=>profile!=='total')) assert.equal((await send('/api/admin/auditoria',{as})).status,403,as);
 });
 
-test('admin se puede deshabilitar si queda otra cuenta Total o Administrador; la última nunca',async()=>{
+test('la cuenta admin no se deshabilita ni cambia de perfil; sin ella, la última cuenta Total tampoco',async()=>{
   const accounts=async as=>new Map((await send('/api/admin/usuarios',{as})).data.cuentas.map(row=>[row.usuario,row]));
   const save=async(username,as,changes)=>{
     const {nombre,activo,version}=(await accounts(as)).get(username);
     return send('/api/admin/usuarios/'+username,{as,body:{nombre,activo,version,...changes}});
   };
-  assert.equal((await save('admin','total',{activo:false})).status,200);
+  const refused=await save('admin','total',{activo:false});
+  assert.equal(refused.status,409);
+  assert.equal(refused.data.error,'La cuenta admin no se puede deshabilitar.');
+  assert.equal((await save('admin','total',{perfil:'administracion'})).status,400);
+  assert.equal((await save('admin','total',{nombre:'Cuenta principal ficticia'})).status,200);
+  session.admin=(await login('admin',PASSWORD)).cookie;
+  // Si ya estaba deshabilitada de antes, se puede volver a habilitar y mientras tanto queda otra Total.
+  await pool.query("update admin_usuarios set activo=false where username='admin'");
   assert.equal((await save('p_total','total',{activo:false})).status,409,'es la última');
   assert.equal((await save('p_total','total',{perfil:'administracion'})).status,409,'tampoco puede cambiar de perfil');
   assert.equal((await save('p_total','total',{nombre:'Cuenta ficticia renombrada'})).status,200);
   session.total=(await login('p_total',PASSWORD)).cookie;
   assert.equal((await save('admin','total',{activo:true})).status,200);
   assert.equal((await save('p_total','total',{activo:false})).status,200,'con admin habilitado sí se puede');
+});
+
+test('la cuenta admin se presenta como Total y hace lo que antes solo hacía Total',async()=>{
+  const entered=await login('admin',PASSWORD);
+  session.admin=entered.cookie;
+  assert.equal(entered.data.role,'total');
+  assert.equal((await send('/api/admin/me',{as:'admin'})).data.role,'total');
+  const shift=randomUUID();
+  assert.equal((await send('/api/admin/caja/abrir',{as:'admin',body:{id:shift,inicial:{ARS:'0'}}})).status,200);
+  assert.equal((await send('/api/admin/caja/cerrar',{as:'admin',body:{sesionId:shift,contado:{ARS:'0'}}})).status,200);
+  const reopened=await send('/api/admin/caja/reabrir',{as:'admin',body:{sesionId:shift,motivo:'Cierre ficticio por error'}});
+  assert.equal(reopened.status,200,reopened.text);
+  assert.equal((await one('select actor from caja_reaperturas where sesion_id=$1',[shift])).actor,'admin');
+  // Rehabilitar llega a la validación: antes se rechazaba por perfil.
+  assert.equal((await send('/api/admin/finanzas/mora/pasajeros/'+pax+'/rehabilitar',{as:'admin',body:{}})).status,400);
 });

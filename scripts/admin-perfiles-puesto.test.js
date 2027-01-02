@@ -436,6 +436,10 @@ test('cada perfil se traduce al rol que cubre su tarea (tabla de permisos)',()=>
     if(expected.denied) assert.ok(result.denied,profile+' '+method+' '+path+' debería rechazarse: '+JSON.stringify(result));
     else assert.deepEqual(result,expected,profile+' '+method+' '+path);
   }
+  // La cuenta admin es la del dueño: todo lo que puede Total, con las mismas reglas.
+  for(const [profile,method,path] of cases.filter(([profile])=>profile==='total').concat([['total','POST','/api/admin/caja/reabrir'],['total','POST','/api/admin/usuarios/agente1']])) {
+    assert.deepEqual(access('admin',method,path),access(profile,method,path),'admin '+method+' '+path);
+  }
   // Con el permiso de cobros, Administración cobra, imputa y abre Caja con las reglas de Caja.
   process.env.EAA_ADMINISTRACION_COBRA='1';
   try {

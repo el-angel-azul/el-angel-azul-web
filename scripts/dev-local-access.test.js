@@ -42,7 +42,7 @@ test('modo local libre: entra sin clave, tolera cookies viejas y conserva la pro
     assert.equal(me.status, 200);
     const usuario = await me.json();
     assert.equal(usuario.authenticated, true);
-    assert.equal(usuario.role, 'admin');
+    assert.equal(usuario.role, 'total');
     const direct = await fetch(local.base + '/admin/contratos/', {redirect:'manual'});
     assert.equal(direct.status,200);
     assert.equal(direct.headers.get('location'),null);

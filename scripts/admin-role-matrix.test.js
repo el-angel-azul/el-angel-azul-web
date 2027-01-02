@@ -52,7 +52,7 @@ test('cada perfil administrativo accede a su área y conserva las restricciones 
       assert.equal(login.status,200,username);
       const headers={Cookie:login.headers.get('set-cookie').split(';')[0]};
       const get=path=>fetch(origin+path,{headers});
-      assert.equal((await (await get('/api/admin/me')).json()).role,role);
+      assert.equal((await (await get('/api/admin/me')).json()).role,role==='admin'?'total':role);
       assert.equal((await get(simulation)).status,role==='admin'?404:403,role+' simulación');
       const system=await get('/api/admin/estado-sistema');
       assert.equal(system.status,role==='admin'?200:403);
