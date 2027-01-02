@@ -146,7 +146,6 @@ test('un cobro con fecha anterior al umbral que levanta una suspensión ya ocurr
     const passenger=await row(`insert into pasajeros(persona_id,viaje_id,grupo_id,contrato_id,plan_pago_id,estado)
       values($1,$2,$3,$4,$5,'activo') returning id`,[person.id,trip.id,group.id,contract.id,plan.id]);
     await accounts.confirm(passenger.id,{planId:plan.id,version:configured.version,planVersion:configured.planVersion},'admin');
-    await delinquency.configure(contract.id,{vigenteDesde:'2024-01-01',calendarioHasta:'2030-12-31',diasHabiles:10,feriados:[]},'admin');
     const summary=await accounts.summary(passenger.id);
     assert.equal(summary.mora.estado,'suspendido');
 
