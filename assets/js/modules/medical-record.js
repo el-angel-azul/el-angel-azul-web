@@ -193,7 +193,7 @@
     </div>`;
   }
 
-  function mount(root, { id, mode = 'admin', contacto = null, soloLectura = false, onSessionLost = () => {}, onSaved = () => {} }) {
+  function mount(root, { id, mode = 'admin', contacto = null, onSessionLost = () => {}, onSaved = () => {} }) {
     if (!root || !id || !V) return;
     roots.add(root);
     root.classList.add('medical-record');
@@ -215,13 +215,6 @@
         catch (_) { const campo = root.querySelector('[data-medical-notify-text]'); campo.select(); aviso.textContent = 'Seleccionamos el mensaje: copialo con Ctrl+C o Cmd+C.'; }
       });
       const form = root.querySelector('form');
-      if (soloLectura) {
-        if (!ficha.revision) { form.remove(); return; }
-        form.querySelector('[name="consentimiento"]').closest('label').remove();
-        form.querySelector('.medical-actions').remove();
-        form.querySelectorAll('input,select,textarea').forEach((campo) => { campo.disabled = true; });
-        return;
-      }
       form.addEventListener('change', (event) => {
         const n = event.target;
         if (n.name === 'cobertura.tipo') root.querySelector('[data-coverage-detail]').hidden = !n.value || n.value === 'sin_cobertura';
@@ -259,7 +252,7 @@
       if (error.status === 401 && mode === 'portal') onSessionLost();
       root.innerHTML = '<h3>Ficha médica</h3><p role="alert"></p><button type="button" data-medical-retry>Volver a intentar</button>';
       root.querySelector('[role="alert"]').textContent = error.message;
-      root.querySelector('[data-medical-retry]').onclick = () => mount(root, { id, mode, contacto, soloLectura, onSessionLost });
+      root.querySelector('[data-medical-retry]').onclick = () => mount(root, { id, mode, contacto, onSessionLost });
     });
   }
 

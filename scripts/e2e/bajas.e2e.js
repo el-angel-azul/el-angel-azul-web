@@ -1,7 +1,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',EAA_AGENTE3_PASSWORD:'Prueba-local-administracion-42',
   EAA_CAJA_USERS:'agente4',EAA_AGENTE4_PASSWORD:'Prueba-local-caja-42',EAA_ADMIN_PASSWORD:'Prueba-local-bajas-42'
 });
 const assert=require('node:assert/strict');
@@ -12,6 +12,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
 const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
+const {crearCuentaAdministracion,cambiarCuenta}=require('../helpers/cuenta-administracion');
 
 async function run(){
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
@@ -21,6 +22,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDelinquency:true});
+    await crearCuentaAdministracion(pool,'agente3');
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -61,11 +63,15 @@ async function run(){
     assert.equal(upload.status(),201);
     const {documento:original}=await upload.json();
     const other=await documents.upload('pasajeros',suspended.id,{...file,id:randomUUID()},'agente1');
+    const create=attention.locator('[data-withdrawal-create]');
+    await attention.getByRole('link',{name:'Baja',exact:true}).waitFor();
+    await attention.waitForLoadState('networkidle');
+    assert.equal(await create.count(),0,'Atención consulta las bajas sin poder pedirlas');
+    await cambiarCuenta(attention,origin,'agente3');
     const rejected=await attention.request.post(origin+'/api/admin/atencion/pasajeros/'+passenger.id+'/bajas',{
       headers:{Origin:origin},data:{id:randomUUID(),canal:'escrito',motivo:'Pedido ficticio',escritoDocumentoId:other.documento.id}
     });
     assert.equal(rejected.status(),409);
-    const create=attention.locator('[data-withdrawal-create]');
     await attention.getByRole('link',{name:'Consultar contrato e inscripción'}).click();
     await attention.getByRole('link',{name:'Ver contrato grupal'}).waitFor();
     await attention.getByRole('link',{name:'Baja',exact:true}).click();
@@ -74,9 +80,9 @@ async function run(){
     await create.getByLabel('Motivo del pedido').fill('Pedido escrito ficticio de la familia.');
     await create.getByRole('button',{name:'Registrar solicitud'}).click();
     await attention.getByText('Pendiente de decisión',{exact:true}).waitFor();
-    await attention.reload();
+    await cambiarCuenta(attention,origin,'agente1');
     const writtenRequest=attention.locator('article').filter({hasText:'Pedido escrito ficticio de la familia.'});
-    await writtenRequest.getByText(/agente1 · Escrito/).waitFor();
+    await writtenRequest.getByText(/agente3 · Escrito/).waitFor();
     const originalLink=writtenRequest.getByRole('link',{name:/Descargar escrito original/});
     const download=await attention.request.get(origin+await originalLink.getAttribute('href'));
     assert.equal(download.status(),200);

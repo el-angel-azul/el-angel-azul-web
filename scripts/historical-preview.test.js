@@ -752,13 +752,13 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
       cotizacion:'10.000001',cotizacionConfirmada:true,
       medio:'transferencia',concepto:'Transferencia ficticia para cotejo',cajaSesionId:cashSession.id},'admin');
     input.Sheets.PAGOS[0].push('pago_fecha_acreditacion');
-    const transferRow=['66727','45996701','12/07/2027','10','Transferencia','confirmado','','','13/07/2027'];
+    const transferRow=['66727','45996701','12/07/2027','10','Transferencia','confirmado','','','13/07/2026'];
     input.Sheets.PAGOS.push(transferRow);
     assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[
       {fila:4,estado:'transferencia_sin_acreditar_en_base',fecha_base:null}
     ]);
     await cash.reconcile({pagoId:transferId,cuenta:'Cuenta ficticia',referencia:'BANCO-FICTICIO-13',
-      moneda:'USD',monto:'1',fechaAcreditacion:'2027-07-13'},'agente4');
+      moneda:'USD',monto:'1',fechaAcreditacion:'2026-07-13'},'agente4');
     assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
     input.Sheets.PAGOS[0].push('pago_cuenta_acreditacion','pago_referencia_extracto');
     const accountColumn=input.Sheets.PAGOS[0].indexOf('pago_cuenta_acreditacion');
@@ -789,12 +789,12 @@ test('el contraste separa totales coincidentes, distintos y contratos ausentes e
     transferRow[rateColumn]='10,000001';
     transferRow[8]='14/07/2027';
     assert.deepEqual((await check()).contraste.resultados[0].cobros.diferencias,[
-      {fila:4,estado:'fecha_de_acreditacion_distinta',fecha_base:'2027-07-13'}
+      {fila:4,estado:'fecha_de_acreditacion_distinta',fecha_base:'2026-07-13'}
     ]);
     const activeTransfer=(await ledger.list()).find(row=>row.id===transferId);
     await ledger.annul(transferId,{motivo:'Anular transferencia ficticia',version:activeTransfer._version},'admin');
     transferRow[5]='anulado';
-    transferRow[8]='13/07/2027';
+    transferRow[8]='13/07/2026';
     assert.equal((await check()).contraste.resultados[0].cobros.estado,'coincide');
     const withdrawals=require('../lib/student-withdrawals');
     const withdrawalId=require('node:crypto').randomUUID();

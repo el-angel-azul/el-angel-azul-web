@@ -2,7 +2,7 @@ require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
   EAA_ADMIN_PASSWORD:'Prueba-local-cartera-mora-42',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42'
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',EAA_AGENTE3_PASSWORD:'Prueba-local-administracion-42'
 });
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
@@ -10,6 +10,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
 const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
+const {crearCuentaAdministracion,cambiarCuenta}=require('../helpers/cuenta-administracion');
 
 async function run(){
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
@@ -19,6 +20,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool,{withDelinquency:true,withDeparture:true});
+    await crearCuentaAdministracion(pool,'agente3');
     const {rows:[contract]}=await pool.query(`select p.contrato_id, g.colegio_id, c.inscripcion_codigo from pasajeros p
       join personas pe on pe.id=p.persona_id join contratos c on c.id=p.contrato_id
       join grupos g on g.id=c.grupo_id where pe.nombre='Bruno'`);
@@ -160,6 +162,8 @@ async function run(){
     await page.getByRole('link',{name:'Seguimiento',exact:true}).click();
     const notes=page.locator('[data-at-notes]');
     await notes.getByText(/la familia consultó en persona/).waitFor();
+    assert.equal(await notes.locator('form').isVisible(),false,'Atención lee el seguimiento sin poder anotar');
+    await cambiarCuenta(page,origin,'agente3');
     const note='La familia vino en persona y acordó consultar a Caja el lunes.';
     await notes.getByRole('textbox',{name:'Nueva nota de atención presencial'}).fill(note);
     const today=require('../../lib/student-delinquency').todayInCordoba();
@@ -170,7 +174,7 @@ async function run(){
     await notes.getByText('Nota guardada. El historial quedó actualizado.').waitFor();
     await page.reload();
     const saved=notes.locator('article').filter({hasText:note});
-    await saved.getByText('agente1',{exact:true}).waitFor();
+    await saved.getByText('agente3',{exact:true}).waitFor();
     assert.match(await saved.innerText(),/Presencial/);
     assert.equal(await saved.count(),1);
     const written=await noteResponse;
@@ -218,7 +222,7 @@ async function run(){
     assert.equal((await complete.json()).completado,false);
     const {rows:[reminder]}=await pool.query(
       'select completado_por from atencion_recordatorios where nota_id=$1',[noteInput.id]);
-    assert.equal(reminder.completado_por,'agente1');
+    assert.equal(reminder.completado_por,'agente3');
     const overview=await (await context.request.get(origin+'/api/admin/atencion/inicio')).json();
     assert.equal(overview.recordatorios_hoy,0);
     await page.getByRole('link',{name:'Pendientes',exact:true}).click();
@@ -226,11 +230,12 @@ async function run(){
     await page.getByRole('link',{name:'Realizados',exact:true}).click();
     const completed=page.getByRole('row').filter({hasText:note});
     await completed.getByRole('link',{name:/Bruno/}).waitFor();
-    assert.match(await completed.getByRole('cell').last().innerText(),/^agente1/);
+    assert.match(await completed.getByRole('cell').last().innerText(),/^agente3/);
     assert.equal(await completed.getByRole('button',{name:'Marcar realizado'}).count(),0);
     await page.reload();
     await completed.waitFor();
     assert.equal((await context.request.get(origin+'/api/admin/atencion/recordatorios?estado=invalido')).status(),400);
+    await cambiarCuenta(page,origin,'agente1');
     await page.goto(profilePath);
     await saved.waitFor();
 

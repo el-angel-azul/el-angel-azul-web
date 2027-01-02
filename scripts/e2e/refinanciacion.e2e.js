@@ -1,7 +1,7 @@
 require('../helpers/sin-secretos');
 Object.assign(process.env,{
   NODE_ENV:'test',DATABASE_URL:'pglite-en-memoria',EAA_POSTGRES_MIGRATION_ENABLED:'true',
-  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',
+  EAA_ATENCION_USERS:'agente1',EAA_AGENTE1_PASSWORD:'Prueba-local-atencion-42',EAA_AGENTE3_PASSWORD:'Prueba-local-administracion-42',
   EAA_ADMIN_PASSWORD:'Prueba-local-refinanciacion-42'
 });
 const assert=require('node:assert/strict');
@@ -11,6 +11,7 @@ const {crearPoolLocal}=require('../helpers/pglite-pool');
 const {seedStudentDemo}=require('../helpers/demo-estudiantil');
 const db=require('../../lib/db');
 const {createAppServer}=require('../../server');
+const {crearCuentaAdministracion,cambiarCuenta}=require('../helpers/cuenta-administracion');
 
 async function run(){
   const pool=process.env.EAA_TEST_POSTGRES_LOCAL==='1'
@@ -21,6 +22,7 @@ async function run(){
   let browser;
   try {
     await seedStudentDemo(pool);
+    await crearCuentaAdministracion(pool,'agente3');
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
     browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
@@ -41,8 +43,14 @@ async function run(){
     const attention=await session('agente1',process.env.EAA_AGENTE1_PASSWORD);
     await attention.goto(path);
     const create=attention.locator('[data-request-refinancing]');
+    await attention.getByRole('link',{name:'Refinanciación',exact:true}).waitFor();
+    await attention.waitForLoadState('networkidle');
+    assert.equal(await create.count(),0,'Atención consulta las refinanciaciones sin poder pedirlas');
+    await cambiarCuenta(attention,origin,'agente3');
     await create.getByLabel('Motivo conversado con la familia').fill('La familia solicita distribuir el saldo en seis cuotas.');
     await create.getByRole('button',{name:'Registrar solicitud'}).click();
+    await attention.locator('summary').filter({hasText:'Pendiente de decisión'}).waitFor();
+    await cambiarCuenta(attention,origin,'agente1');
     await attention.locator('summary').filter({hasText:'Pendiente de decisión'}).waitFor();
     assert.equal(await attention.locator('[data-decide-refinancing]').count(),0);
 
@@ -69,6 +77,21 @@ async function run(){
       await decision.getByRole('button',{name:'Guardar decisión'}).click();
 
     }
+    // Un plan con cuotas que ya vencieron y el pago no cubre se avisa antes de autorizar.
+    const offerRoute='**/api/admin/atencion/pasajeros/*/refinanciaciones';
+    await admin.route(offerRoute,async route=>{
+      const response=await route.fetch();
+      const body=await response.json();
+      body.oferta.pagado_centavos='0';
+      for(const plan of body.oferta.planes) plan.cronograma[0].vencimiento='2020-01-10';
+      await route.fulfill({response,json:body});
+    });
+    await admin.reload();
+    await decision.locator('[name=estado]').selectOption('autorizada');
+    await decision.locator('[name=planId]').selectOption({index:1});
+    await decision.getByText(/\d+ de las \d+ cuotas de este plan ya venci/).waitFor();
+    await admin.unroute(offerRoute);
+    await admin.reload();
     await authorize(/813[.\s]000/);
     await admin.locator('[data-apply-refinancing]').waitFor();
     await admin.goto(start);

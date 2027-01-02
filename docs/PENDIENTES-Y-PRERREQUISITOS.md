@@ -25,7 +25,7 @@ etapa. Fuente principal: AUDITORIA-MATRIZ.md y TAREAS-AUDITORIA.md.
 | H-08 | Recargos | PARCIAL | Diferencia del segundo importe simulable sin asentar dinero. | Definir devengamiento y reversión antes de incorporar el recargo al saldo real. |
 | H-09 | Bonificaciones | PARCIAL | Importes pactados y revisiones anteriores conservados. | Definir elegibilidad, monto/porcentaje, autorización y distribución; falta registro de bonificaciones con esa regla. |
 | H-10 | Ajustes | PARCIAL | Anulaciones y reversiones conservan movimiento original. | Definir motivos, vigencia, autorización y reversión de ajustes independientes; no confundirlos con anular un cobro. |
-| I-13 | Reapertura autorizada | NO IMPLEMENTADA | Cierre y arqueo conservados; no hay reapertura. | Definir quién autoriza, qué operaciones permite el turno reabierto y cómo conservar ambos cierres. |
+| I-13 | Reapertura autorizada | NO IMPLEMENTADA | En PR sin publicar: migración 0088 y pantalla en `fran/ronda2-reapertura`; el cierre anterior se conserva. | Aplicar la 0088 antes de publicar, con OK del dueño. |
 | J-02 | Segundo vencimiento | PARCIAL | Dos fechas e importes en plan, cuenta, chequera y portal. | Confirmar cuándo el segundo importe integra deuda exigible; la fecha informada no genera un cargo por sí sola. |
 | J-03 | Recargos | PARCIAL | Simulación por fecha y rehabilitación sin recargo. | Definir efecto contable, pagos previos y reversión por contrato. |
 | J-09 | Pérdida del precio congelado | NO IMPLEMENTADA | La suspensión operativa impide viajar y conserva el precio. | Definir la cláusula de pérdida del precio congelado y el tratamiento de lo pagado; no hay implementación de ese cambio. |

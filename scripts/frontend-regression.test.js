@@ -62,7 +62,7 @@ test("la navegación aplica el perfil antes de abrir el módulo solicitado", () 
   const vm = require("node:vm");
   const start = appSource.indexOf("const adminRoleHome =");
   const end = appSource.indexOf("let adminSession", start);
-  const canAccess = vm.runInNewContext(appSource.slice(start, end) + "adminCanAccessPath;");
+  const canAccess = vm.runInNewContext(appSource.slice(start, end) + "adminCanAccessPath;", { currentHashParams: () => new URLSearchParams() });
   assert.equal(canAccess("/admin/configuracion", "admin"), true);
   assert.equal(canAccess("/admin/configuracion", "agencia"), false);
   assert.equal(canAccess("/admin/colegios", "agencia"), true);

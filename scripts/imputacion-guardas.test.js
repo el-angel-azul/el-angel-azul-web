@@ -37,7 +37,7 @@ async function pasajero({trip,group,contract,plan,configured}) {
  return pax.id;
 }
 async function pagar(pax,monto) {
- const r=await call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'efectivo',concepto:'Cobro ficticio',referencia:''});
+ const r=await call('/api/admin/pagos',{id:randomUUID(),pasajeroId:pax,fecha:delinquency.todayInCordoba(),monto,medio:'transferencia',concepto:'Cobro ficticio',referencia:''});
  assert.equal(r.status,201,JSON.stringify(r.body));
  return r.body.pago;
 }

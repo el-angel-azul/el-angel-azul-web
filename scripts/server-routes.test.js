@@ -486,7 +486,7 @@ test("el rol agencia puede editar pero no eliminar registros; el administrador s
   assert.notEqual((await escribir(admin, { sheet: "GRUPOS", rows: [], deleteIds: ["00000000-0000-0000-0000-000000000001"] })).status, 403);
 });
 
-test("generar el código de un contrato grupal es solo de Administración", async () => {
+test("generar el código de un contrato grupal no es de la agencia", async () => {
   const origin = `http://127.0.0.1:${port}`;
   const body = { sheet: "CONTRATOS", rows: [{ id: "00000000-0000-0000-0000-000000000001", generar_codigo: "1" }] };
   assert.equal((await request({ method: "POST", path: "/api/google-sheets", headers: { origin }, body })).status, 401);
@@ -495,7 +495,7 @@ test("generar el código de un contrato grupal es solo de Administración", asyn
   const cookie = String(login.headers["set-cookie"]?.[0] || "").split(";")[0];
   const response = await request({ method: "POST", path: "/api/google-sheets", headers: { origin, cookie }, body });
   assert.equal(response.status, 403);
-  assert.equal(response.json?.error, "Solo Administración puede generar códigos de contrato grupal.");
+  assert.equal(response.json?.error, "Solo Caja (con administración), Total o el Administrador pueden generar códigos de contrato grupal.");
 });
 
 test("las entradas físicas del panel abren con sesión y redirigen al acceso cuando no la hay", async () => {

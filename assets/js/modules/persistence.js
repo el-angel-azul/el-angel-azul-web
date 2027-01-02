@@ -227,6 +227,7 @@
     url.searchParams.set("sheet", sheet);
     if (config.token) url.searchParams.set("token", config.token);
     const response = await fetch(url.toString(), { method: "GET" });
+    if (response.status === 401) throw Object.assign(new Error("La sesión terminó."), { status: 401 });
     const payload = await response.json();
     if (!payload.ok) throw new Error(payload.error || "No se pudo leer Google Sheets");
     return Array.isArray(payload.rows) ? payload.rows : [];
