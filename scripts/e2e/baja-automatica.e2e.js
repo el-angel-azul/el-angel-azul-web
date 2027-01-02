@@ -95,6 +95,22 @@ async function run() {
     await encender.getByRole('button',{name:'Encender con 1 baja'}).click();
     await aviso.getByText('La baja automática está encendida.').waitFor();
     await aviso.getByRole('alert').getByText(/La tarea diaria no está corriendo todavía/).waitFor();
+
+    // La cuenta admin puede lo mismo que Total: la apaga, la vuelve a encender y tiene a mano los feriados y la pausa.
+    await cambiarCuenta(page,origin,'admin');
+    await aviso.getByText('La baja automática está encendida.').waitFor();
+    await abrir();
+    await configurar.getByRole('button',{name:'Apagar la baja automática'}).click();
+    await aviso.getByText(/La baja automática está apagada/).waitFor();
+    await abrir();
+    await feriados.getByRole('button',{name:'Guardar los feriados'}).waitFor();
+    await impaga.getByText('Pausar la baja',{exact:true}).waitFor();
+    await encender.getByRole('checkbox').check();
+    await encender.getByRole('button',{name:'Encender con 1 baja'}).click();
+    await aviso.getByText('La baja automática está encendida.').waitFor();
+    assert.equal((await pool.query('select actor from configuracion_bajas_automaticas')).rows[0].actor,'admin');
+    await cambiarCuenta(page,origin,'agente1');
+
     await page.reload();await impaga.waitFor();
     assert.equal(await estado(passengers['Impaga Ficticia']),'activo','encender y mirar no da bajas');
 

@@ -10,11 +10,11 @@ integración. Los detalles de la reconciliación están en el
 
 ## Baja automática por mora (01/01/2027)
 
-- **Estado:** rama `fran/baja-automatica`, PR en borrador hacia `main`. Incluye
-  el PR 148 y se mergea después de él. Migración **0094** sin aplicar en ninguna
+- **Estado:** rama `fran/baja-automatica`, PR 154 en borrador hacia `main`. Incluye
+  los PR 148 y 152 y se mergea después de ellos. Migración **0094** sin aplicar en ninguna
   base real: va después de la 0093 y antes de publicar el código. La 0092 queda
   sin usar.
-- **Nace apagada.** La enciende Total en Seguimiento de mora › Bajas previstas,
+- **Nace apagada.** La enciende Total o la cuenta `admin` en Seguimiento de mora › Bajas previstas,
   confirmando cuántas bajas se darían ese día. Apagarla es inmediato.
 - **Quién da las bajas:** solo `POST /api/tareas/bajas-automaticas`, con la clave
   `EAA_TAREAS_CLAVE` (32 caracteres o más) en `Authorization: Bearer`. Sin la
@@ -30,6 +30,29 @@ integración. Los detalles de la reconciliación están en el
 - **Falta:** OK del dueño, aplicar la 0094, cargar los feriados y programar la
   tarea en el hosting.
 - **Prueba:** `scripts/baja-automatica.test.js`, `scripts/e2e/baja-automatica.e2e.js`.
+
+## Cuentas y perfiles más simple (28/12/2026)
+
+- **Rama:** `fran/cuentas-simples`, salida de `fran/integracion-ronda1`
+  (`e1963d7e`). PR 152 en borrador hacia `main`; ya incluye el PR 148 y se
+  mergea después de él. No agrega migraciones.
+- **La cuenta `admin` es Total** (decisión del 01/01/2027): `panelProfile`, en
+  `lib/admin-access.js`, la traduce para todos los permisos y para el panel.
+  Ahora reabre la caja, rehabilita para viajar y ve Comercial y Actividad en el
+  menú. Como Total, para cobrar Turismo desde Caja necesita el turno abierto. No
+  se puede deshabilitar ni cambiar de perfil.
+- **Lista:** persona, usuario para entrar, perfil e ingreso («Puede entrar» o
+  «Falta la clave»). Las deshabilitadas quedan plegadas al final. Dos cuentas
+  habilitadas con el mismo nombre muestran un aviso. En celular, tarjetas.
+- **Editor y alta:** solo Total, Caja con administración y Administración, con
+  una línea cada uno. Un perfil viejo figura como «Perfil anterior» y no se
+  manda al servidor si no se elige otro. La variable de la clave aparece solo al
+  abrir una cuenta sin clave.
+- **Se fue de la pantalla:** volver un agente a la configuración del servidor.
+  La API lo sigue aceptando.
+- **Prueba:** `admin-users`, `admin-profiles`, `admin-identities` y
+  `admin-workspace` en `scripts/e2e/`, con datos ficticios. La cuenta `admin`:
+  `scripts/ronda1-permisos.test.js` y las e2e de Caja.
 
 ## Bajas previstas (26/12/2026)
 

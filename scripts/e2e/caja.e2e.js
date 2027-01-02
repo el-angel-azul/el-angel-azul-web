@@ -610,13 +610,13 @@ async function run() {
     await dashboardHistory.getByText('Diferencias de efectivo por moneda',{exact:true}).waitFor();
 
     const brunoId=new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('id');
-    const unauthorized=await adminContext.request.post(origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar',{
-      headers:{Origin:origin},data:{motivo:'Intento ficticio con perfil administrativo'}
+    const unauthorized=await operationsContext.request.post(origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar',{
+      headers:{Origin:origin},data:{motivo:'Intento ficticio con perfil de operaciones'}
     });
     assert.equal(unauthorized.status(),403);
     await adminPage.goto(page.url());
     await adminPage.getByText('Cuotas vencidas pagadas. Falta rehabilitar al pasajero para viajar.',{exact:true}).waitFor();
-    assert.equal(await adminPage.locator('[data-release]').count(),0);
+    assert.equal(await adminPage.locator('[data-release]').count(),1,'la cuenta admin rehabilita igual que Total');
     const release=client.locator('[data-release]');
     const releasePath=origin+'/api/admin/finanzas/mora/pasajeros/'+brunoId+'/rehabilitar';
     const lostRelease=async route=>{

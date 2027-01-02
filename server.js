@@ -494,7 +494,7 @@ function adminSessionPayload(session) {
   return {
     authenticated: true,
     user: session.user,
-    role: session.role,
+    role: adminAccess.panelProfile(session.role),
     registraCobros: adminAccess.administracionRegistraCobros(),
     label: session.label,
     expiresAt: session.expiresAt

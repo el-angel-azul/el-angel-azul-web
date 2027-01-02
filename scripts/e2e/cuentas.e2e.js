@@ -126,7 +126,7 @@ async function seed(context){
   await widget.locator('[data-account-balance]').getByText(/100,01/).waitFor();
   assert.equal((await pool.query('select count(*)::int as n from pagos_manuales')).rows[0].n,0);
  });
- await caso('Administración ve la rehabilitación pendiente sin un botón de Caja',async()=>{
+ await caso('La cuenta admin ve la rehabilitación pendiente y puede resolverla, igual que Total',async()=>{
   const endpoint='**/api/admin/finanzas/pasajeros/*';
   await page.route(endpoint,async route=>{
    const response=await route.fetch();
@@ -135,9 +135,8 @@ async function seed(context){
   },{times:1});
   const refresh=widget.getByRole('button',{name:'Actualizar cuenta',exact:true});
   await refresh.click();
-  const notice=widget.getByRole('status').filter({hasText:'La rehabilitación queda pendiente en Caja.'});
+  const notice=widget.getByRole('button',{name:'Rehabilitar viaje'});
   await notice.waitFor();
-  assert.equal(await widget.getByRole('button',{name:'Rehabilitar viaje'}).count(),0);
   await refresh.click();
   await notice.waitFor({state:'hidden'});
  });

@@ -455,11 +455,11 @@ test('mirar las pantallas no da bajas, aun encendida y con bajas que corresponde
  assert.deepEqual([resumen.corresponde,automatica.activa,await estado(pax),await bajas()],[1,true,'activo',antes]);
 });
 
-test('permisos: la enciende y carga feriados solo Total; la pausa, Total y Caja con administración',async()=>{
+test('permisos: la encienden y cargan feriados Total y admin; la pausan, ellos y Caja con administración',async()=>{
  const permitidos=ruta=>PROFILES.filter(perfil=>!access(perfil,'POST','/api/admin/atencion/mora/'+ruta).denied);
- assert.deepEqual([permitidos('bajas-automaticas'),permitidos('feriados'),permitidos('pausas')],[['total'],['total'],['total','tesoreria']]);
+ assert.deepEqual([permitidos('bajas-automaticas'),permitidos('feriados'),permitidos('pausas')],[['admin','total'],['admin','total'],['admin','total','tesoreria']]);
  const pax=await moroso();
- const esperado={admin:[403,403],agente1:[200,200],agente2:[403,200],agente3:[403,403],agente4:[403,403],agente5:[403,403]};
+ const esperado={admin:[200,200],agente1:[200,200],agente2:[403,200],agente3:[403,403],agente4:[403,403],agente5:[403,403]};
  for(const [usuario,[configurar,pausar]] of Object.entries(esperado)) {
   const cookie=await login(usuario,process.env[`EAA_${usuario.toUpperCase()}_PASSWORD`]),path='/api/admin/atencion/mora/';
   assert.equal((await call(path+'bajas-automaticas',{cookie,body:{activa:false}})).status,configurar,usuario);
