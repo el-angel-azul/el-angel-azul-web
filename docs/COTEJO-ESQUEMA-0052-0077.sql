@@ -1,4 +1,5 @@
 -- Las dos restricciones de identidades admiten también su definición exacta de 0079 y de 0084.
+-- La función del historial de bajas admite también su definición exacta de 0090.
 -- Inventario de solo lectura de objetos 0052–0077 de esta rama.
 -- 0076 es reenvios_ficha_idempotentes; 0077 es fecha_salida_liquidacion_baja.
 -- La presencia/firma de estos objetos NO demuestra que se haya ejecutado
@@ -89,7 +90,7 @@ with esperados(version,tipo,tabla,miembro,definicion_esperada) as (
   ('0072','trigger','autorizaciones_lista_contingente','autorizacion_lista_historial','6c6f4815a9064fa80e7edcc4c2ff434c'),
   ('0074','trigger','admin_usuarios','identidad_administrativa_permanente','b9faf0b3e46ae3be5c4cbcbb1f57896c'),
   ('0075','trigger','cuentas_bancarias','cuentas_bancarias_updated_at','b3a43efa0c33df5ddde77847ab442fe1'),
-  ('0057','función','proteger_historial_solicitud_baja()',null,'830247ea8253af496a089090b8477916'),
+  ('0057','función','proteger_historial_solicitud_baja()',null,'830247ea8253af496a089090b8477916|57f65cccaf6b843f47f4ec6782ce9539'),
   ('0074','función','proteger_identidad_administrativa()',null,'0bebdbc4cc61c73a7c4b676fb3779cf1'),
   ('0076','restricción','reenvios_ficha','reenvios_ficha_check','a5460c6284c709461de8635775bf0329'),
   ('0076','restricción','reenvios_ficha','reenvios_ficha_check1','a7852305ff1520961c7541e2b41f2bf7'),
@@ -111,7 +112,7 @@ select e.version,e.tipo,concat_ws('.',e.tabla,e.miembro) as objeto,
   when 'trigger' then coalesce(not t.tgisinternal and t.tgenabled in ('O','A')
     and md5(pg_catalog.pg_get_triggerdef(t.oid,false))=e.definicion_esperada,false)
   when 'función' then coalesce(p.prokind='f' and p.prorettype='pg_catalog.trigger'::regtype
-    and md5(p.prosrc)=e.definicion_esperada,false)
+    and md5(p.prosrc)=any(string_to_array(e.definicion_esperada,'|')),false)
   else coalesce(a.attname is not null and pg_catalog.format_type(a.atttypid,a.atttypmod)=e.definicion_esperada,false)
  end as presente
 from esperados e
